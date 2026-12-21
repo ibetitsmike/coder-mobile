@@ -42,6 +42,13 @@ internal data class ChatQuery(
     val search: String = "",
     val projectId: String? = null,
 ) {
+    // disablePinnedReordering (ChatsPanel.tsx:216-231): result filters narrow
+    // the pinned list, so a move would send a position the full list does not
+    // have. Search results are the same narrowed view.
+    val hasResultFilters: Boolean
+        get() = search.isNotBlank() || filters.prStatuses.isNotEmpty() || filters.unread ||
+            filters.statuses.isNotEmpty() || filters.sources != ChatFilters.default.sources
+
     fun hasMore(rawCount: Int): Boolean = search.isBlank() && rawCount >= pageLimit
 
     fun url(origin: HttpUrl, offset: Int): HttpUrl {

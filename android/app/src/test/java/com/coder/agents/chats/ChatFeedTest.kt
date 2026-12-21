@@ -179,6 +179,73 @@ class ChatFeedTest {
         assertEquals(listOf("0"), working.preview(waiting, "0", ChatEdit.Pin(true)).map { it.id })
     }
 
+    @Test fun `reorder renumbers the pins in the middle at both ends and clamps past the last`() {
+        val pins = listOf(
+            first[0].copy(pinOrder = 1),
+            first[1].copy(pinOrder = 2),
+            first[2].copy(pinOrder = 3),
+        )
+        fun order(id: String, position: Int) =
+            ChatQuery().preview(pins, id, ChatEdit.Reorder(position))
+                .filter { (it.pinOrder ?: 0) > 0 }.sortedBy { it.pinOrder }.map { it.id }
+        // Move up sends the row's index: the middle pin takes the top.
+        assertEquals(listOf("1", "0", "2"), order("1", 1))
+        // Move down sends index + 2: the first pin moves below the second.
+        assertEquals(listOf("1", "0", "2"), order("0", 2))
+        // The last pin moves up to the top and the first moves down to the end.
+        assertEquals(listOf("2", "0", "1"), order("2", 1))
+        assertEquals(listOf("1", "2", "0"), order("0", 3))
+        // The server clamps the position into the pinned count.
+        assertEquals(listOf("1", "2", "0"), order("0", 9))
+        // Unknown and unpinned chats leave the rows alone.
+        val unchanged = ChatQuery().preview(pins, "missing", ChatEdit.Reorder(1))
+        assertEquals(pins, unchanged)
+        assertEquals(pins, ChatQuery().preview(pins, first[3].id, ChatEdit.Reorder(1)))
+    }
+
+    @Test fun `a committed reorder survives a stale page, a live watch frame and a failed refetch`() = runBlocking {
+        val pins = listOf(
+            first[0].copy(pinOrder = 1),
+            first[1].copy(pinOrder = 2),
+            first[2].copy(pinOrder = 3),
+        )
+        val stale = CompletableDeferred<ChatPage>()
+        var calls = 0
+        val feed = ChatFeed(ChatQuery()) {
+            when (++calls) {
+                1 -> ChatPage(pins, 3)
+                2 -> stale.await()
+                3 -> throw IOException()
+                // The server renumbered every pin around the moved chat.
+                else -> ChatPage(listOf(pins[1].copy(pinOrder = 1), pins[0].copy(pinOrder = 2), pins[2]), 3)
+            }
+        }
+        val job = launch { feed.run() }
+        withTimeout(2000) {
+            yield()
+            feed.refresh()
+            yield()
+            feed.committed("1", ChatEdit.Reorder(1))
+            // A watch frame for the moved chat arrives while the request runs.
+            feed.update(ChatWatch("status_change", pins[1].copy(updatedAt = Instant.EPOCH.plusSeconds(60)), null, null, null))
+            stale.complete(ChatPage(pins, 3))
+            yield()
+            assertTrue(feed.failed)
+            // The optimistic renumbering holds: the moved pin leads, the
+            // watch frame did not restore its old position.
+            assertEquals(listOf("0", "1", "2"), feed.rows!!.map { it.id })
+            assertEquals(listOf(2, 1, 3), feed.rows!!.map { it.pinOrder })
+            assertEquals(listOf("1", "0", "2"),
+                feed.rows!!.filter { (it.pinOrder ?: 0) > 0 }.sortedBy { it.pinOrder }.map { it.id })
+            feed.refresh()
+            yield()
+            assertFalse(feed.failed)
+            assertEquals(listOf("1", "0", "2"), feed.rows!!.map { it.id })
+            assertEquals(listOf(1, 2, 3), feed.rows!!.map { it.pinOrder })
+        }
+        job.cancelAndJoin()
+    }
+
     @Test fun `a committed pin survives stale inflight results and failed refetch until canonical order arrives`() = runBlocking {
         val pending = CompletableDeferred<ChatPage>()
         val rows = listOf(first[0].copy(pinOrder = 3), first[1])

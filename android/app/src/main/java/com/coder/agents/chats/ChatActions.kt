@@ -13,8 +13,8 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 
 internal enum class ChatAction {
-    Pin, Unpin, MarkRead, MarkUnread, Rename, Move, ShowSubagents, HideSubagents,
-    ViewPullRequest, CopyId, CopyBranch, Archive, Unarchive
+    Pin, Unpin, MoveUp, MoveDown, MarkRead, MarkUnread, Rename, Move, ShowSubagents,
+    HideSubagents, ViewPullRequest, CopyId, CopyBranch, Archive, Unarchive
 }
 
 internal enum class FamilyBlock { Active, Paused }
@@ -87,10 +87,35 @@ internal val ChatDiff.pullNumber: String? get() {
 
 internal const val maxChatTitle = 200
 
+// Where Move up and Move down send a pinned chat, as 1-based pin_order values
+// (ChatsPanel.tsx handleDragEnd). The web hides both while result filters or a
+// search narrow the list, and each at its limit rather than disabling it.
+internal data class PinMoves(val up: Int?, val down: Int?) {
+    companion object {
+        val none = PinMoves(null, null)
+
+        fun pinned(index: Int, count: Int, hasResultFilters: Boolean): PinMoves {
+            if (hasResultFilters || index < 0 || index >= count) return none
+            return PinMoves(index.takeIf { it > 0 }, (index + 2).takeIf { it <= count })
+        }
+    }
+}
+
+// getOwnPinnedChats (site/src/pages/AgentsPage/utils/pinnedChats.ts): the
+// owner's pins in pin order.
+internal fun List<ChatSummary>.ownPins(userId: String): List<ChatSummary> =
+    filter { (it.pinOrder ?: 0) > 0 && it.canActAsOwner(userId) }.sortedBy { it.pinOrder }
+
+internal fun List<ChatSummary>.pinMoves(id: String, userId: String, hasResultFilters: Boolean): PinMoves {
+    val pins = ownPins(userId)
+    return PinMoves.pinned(pins.indexOfFirst { it.id == id }, pins.size, hasResultFilters)
+}
+
 internal sealed interface ChatEdit {
     data class Pin(val pinned: Boolean) : ChatEdit
     data class Read(val read: Boolean) : ChatEdit
     data class Move(val projectId: String?) : ChatEdit
+    data class Reorder(val position: Int) : ChatEdit
     data class Rename(val title: String) : ChatEdit
     data class Archive(val archived: Boolean) : ChatEdit
 }
@@ -98,6 +123,7 @@ internal sealed interface ChatEdit {
 internal fun ConversationRequests.change(edit: ChatEdit): Request {
     val field = when (edit) {
         is ChatEdit.Pin -> JSONObject().put("pin_order", if (edit.pinned) 1 else 0)
+        is ChatEdit.Reorder -> JSONObject().put("pin_order", edit.position)
         is ChatEdit.Read -> JSONObject().put("read", edit.read)
         is ChatEdit.Move -> {
             require(edit.projectId == null || validResourceId(edit.projectId) && edit.projectId != nilUuid)
