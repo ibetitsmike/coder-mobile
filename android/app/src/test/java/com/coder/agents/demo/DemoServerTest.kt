@@ -81,6 +81,21 @@ class DemoServerTest {
         }
     }
 
+    @Test fun `a favorite workspace moves to the front of the demo list and back`() = runBlocking {
+        demo { session ->
+            withTimeout(10_000) {
+                val builds = WorkspaceBuilds(origin, session::request)
+                suspend fun rows() = decodeWorkspacePage(session.get(WorkspaceRequests(origin).page("owner:me", 0))).rows
+                val before = rows()
+                builds.setFavorite(before.last(), true)
+                assertEquals(before.last().id, rows().first().id)
+                assertTrue(rows().first().favorite)
+                builds.setFavorite(before.last(), false)
+                assertEquals(before.map { it.id }, rows().map { it.id })
+            }
+        }
+    }
+
     @Test fun `inbox and preferences reset between demos and unhandled requests never escape`() = runBlocking {
         val inbox = InboxRequests(origin)
         val settings = PersonalSettingsRequests(origin)

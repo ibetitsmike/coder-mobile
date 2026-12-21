@@ -50,11 +50,12 @@ internal class DemoWorkspaces(fixture: (String) -> String) {
                             "outdated:true" -> workspace.optBoolean("outdated")
                             else -> workspace.getString("name").contains(term, ignoreCase = true)
                         } }
-                    }
+                    }.sortedByDescending { it.optBoolean("favorite") }
                     JSONObject().put("workspaces", page(url, rows)).put("count", rows.size).toString()
                 }
                 row == null -> null
                 segments.size == 4 -> row.toString()
+                segments.last() == "favorite" -> { row.put("favorite", method == "PUT"); "" }
                 segments.last() == "dormant" -> { row.remove("dormant_at"); "" }
                 segments.last() != "builds" -> null
                 method == "GET" -> page(url, histories.getJSONArray(id).rows()).toString()
