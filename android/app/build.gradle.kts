@@ -53,9 +53,9 @@ android {
         buildTypes.getByName("release").signingConfig = releaseSigning
     }
 
-    sourceSets.getByName("main").assets.srcDir("../../shared/rendering/assets")
+    sourceSets.getByName("main").assets.srcDirs("../../shared/rendering/assets", "../../shared/demo/assets")
     sourceSets.getByName("test").resources.srcDirs(
-        "../../shared/fixtures", "../../shared/goldens", "src/main/assets",
+        "../../shared/fixtures", "../../shared/goldens", "../../shared/demo/assets", "src/main/assets",
     )
     buildFeatures { compose = true }
     compileOptions {

@@ -626,7 +626,7 @@ handoff's voice for device-only screens. Approved copy:
 The demo's content is fiction written for it: the chat titles, summaries and
 messages, the projects with their instructions, the personal skill, the
 workspaces with their build and agent logs, the templates and the pull
-requests in `ios/Packages/CoderCore/Sources/CoderDemo/Resources`, and the scripted replies in
+requests in `shared/demo/assets/demo`, and the scripted replies in
 `replies.json`, which answer whatever the user sends. `ios/tools/demo/build_fixtures.py`
 holds the source text of all of it. The replies read as an agent's ordinary
 work on that fiction; the badge, not the reply, says it is a demo.

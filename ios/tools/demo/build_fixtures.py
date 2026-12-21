@@ -4,7 +4,7 @@
 Run from ios/:
 
     python3 tools/demo/build_fixtures.py \\
-        --out Packages/CoderCore/Sources/CoderDemo/Resources \\
+        --out ../shared/demo/assets/demo \\
         --workspace-template ../shared/fixtures/workspace-detail/captured-local.json
 
 Every shape comes from ../shared/fixtures/ or the pinned web source; every name, title

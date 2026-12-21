@@ -13,6 +13,7 @@ other platform's toolchain. Run platform commands from `ios/` or `android/`.
 
 ## Shared resources
 
+- `shared/demo/assets/demo/` holds the synthetic deployment and scripted replies bundled by both clients.
 - [Wire fixtures](shared/fixtures/README.md) are test inputs, not app assets.
 - `shared/fixtures/contracts/` pairs synthetic wire inputs with expected results.
   Both native test suites run the same context usage cases.

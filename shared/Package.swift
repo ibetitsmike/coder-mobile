@@ -3,8 +3,12 @@ import PackageDescription
 
 let package = Package(
     name: "Shared",
-    products: [.library(name: "RenderingAssets", targets: ["RenderingAssets"])],
+    products: [
+        .library(name: "RenderingAssets", targets: ["RenderingAssets"]),
+        .library(name: "DemoAssets", targets: ["DemoAssets"]),
+    ],
     targets: [
+        .target(name: "DemoAssets", path: "demo", resources: [.process("assets/demo")]),
         .target(
             name: "RenderingAssets",
             path: "rendering",
