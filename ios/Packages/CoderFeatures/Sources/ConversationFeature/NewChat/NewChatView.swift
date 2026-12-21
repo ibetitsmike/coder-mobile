@@ -370,18 +370,24 @@ private struct NewChatPage: View {
                     Label {
                         Text(verbatim: Self.name(organization))
                     } icon: {
-                        MenuImage.tile(name: Self.name(organization), image: nil, colorScheme: colorScheme, scale: displayScale)
+                        MenuImage.tile(
+                            name: Self.name(organization), image: icons?.image(for: organization.icon),
+                            colorScheme: colorScheme, scale: displayScale
+                        )
                     }
                 }
             }
         } label: {
             runsInCapsule {
-                LetterTile(Self.name(selected), size: Self.capsuleTileSize)
+                ProjectIcon(name: Self.name(selected), icon: selected.icon, size: Self.capsuleTileSize)
                 capsuleText(Self.name(selected))
             }
         }
         .disabled(model.isSubmitting)
         .accessibilityLabel(L10n.format("newChat.organization.a11y", Self.name(selected)))
+        .task(id: model.permittedOrganizations.map(\.icon)) {
+            for organization in model.permittedOrganizations { icons?.load(organization.icon) }
+        }
     }
 
     private static func name(_ organization: Organization) -> String {

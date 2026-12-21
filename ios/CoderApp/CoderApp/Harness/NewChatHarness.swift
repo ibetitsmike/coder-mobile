@@ -14,6 +14,7 @@ enum NewChatHarness {
     /// Which organizations let the user create chats.
     enum Access {
         case granted
+        case multiple
         /// None: the product denial.
         case none
         /// Only Data Science, not the project's Coder.
@@ -44,23 +45,24 @@ enum NewChatHarness {
         cache shared: QueryCache? = nil, createChat: (@Sendable (CreateChatRequest) async throws -> Chat)? = nil
     ) -> NewChatModel {
         let now = Date()
-        func organization(_ id: String, _ name: String, _ displayName: String, isDefault: Bool) -> Organization {
+        func organization(_ id: String, _ name: String, _ displayName: String, icon: String = "", isDefault: Bool) -> Organization {
             AgentsHarness.decode(Organization.self, [
-                "id": id, "name": name, "display_name": displayName, "icon": "", "description": "",
+                "id": id, "name": name, "display_name": displayName, "icon": icon, "description": "",
                 "created_at": AgentsHarness.stamp(now), "updated_at": AgentsHarness.stamp(now), "is_default": isDefault,
                 "default_org_member_roles": [],
             ])
         }
-        let coder = organization(AgentsHarness.organizationID, "coder", "Coder", isDefault: true)
-        let dataScience = organization("4d1e6a52-0000-4000-8000-0000000000d5", "data-science", "Data Science", isDefault: false)
+        let coder = organization(AgentsHarness.organizationID, "coder", "Coder", icon: "/icon/coder.svg", isDefault: true)
+        let dataScience = organization("4d1e6a52-0000-4000-8000-0000000000d5", "data-science", "Data Science", icon: "/icon/jupyter.svg", isDefault: false)
         let research = organization("4d1e6a52-0000-4000-8000-0000000000e6", "research", "Research", isDefault: false)
         let organizations: [Organization] = switch access {
         case .granted: [coder]
+        case .multiple: [coder, dataScience, research]
         case .none, .otherOrganization: [coder, dataScience]
         case .unlistedOrganization: [dataScience, research]
         }
         let permitted: [Organization] = switch access {
-        case .granted: [coder]
+        case .granted, .multiple: organizations
         case .none: []
         case .otherOrganization, .unlistedOrganization: [dataScience]
         }
@@ -89,8 +91,12 @@ enum NewChatHarness {
                 guard attachesWorkspace else { return WorkspacesResponse(workspaces: [], count: 0) }
                 return try await workspaces.workspaces("owner:me", 0, 0)
             },
-            mcpServers: { _ in servers },
-            models: { _ in models },
+            mcpServers: { $0 == coder.id ? servers : [] },
+            models: { organizationID in
+                var catalog = models
+                for index in catalog.models.indices { catalog.models[index].organizationID = organizationID }
+                return catalog
+            },
             modelOverrides: { _ in overrides },
             uploadFile: { _, _, _, _ in uploaded },
             createChat: createChat ?? { _ in throw CancellationError() },
