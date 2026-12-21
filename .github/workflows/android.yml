@@ -1,0 +1,36 @@
+name: Android
+
+on:
+  pull_request:
+    paths:
+      - android/**
+      - shared/**
+      - .github/workflows/android.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Android tests, lint and builds
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - name: Test, lint and build debug and unsigned release artifacts
+        working-directory: android
+        run: >-
+          ./gradlew --no-daemon --max-workers=4
+          :app:test :app:assembleDebug :app:assembleDebugAndroidTest
+          :app:assembleRelease :app:bundleRelease :app:lintDebug :app:lintRelease
