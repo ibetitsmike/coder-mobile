@@ -113,6 +113,16 @@ class ChatSummaryTest {
         assertEquals(listOf("r", "c", "a"), decodeChatPage(body, search = true).rows.map { it.id })
     }
 
+    @Test fun `the archived view keeps archived roots the active view skips`() {
+        val child = JSONObject().put("id", "c").put("parent_chat_id", "r").put("title", "Child")
+            .put("status", "running").put("updated_at", "2026-11-13T22:27:24Z")
+        val root = JSONObject(child.toString()).put("id", "r").put("parent_chat_id", JSONObject.NULL)
+        val archived = JSONObject(root.toString()).put("id", "a").put("archived", true)
+        val body = "[$root,$archived]"
+        assertEquals(listOf("r"), decodeChatPage(body).rows.map { it.id })
+        assertEquals(listOf("a"), decodeChatPage(body, archived = true).rows.map { it.id })
+    }
+
     @Test fun `rejects the capture envelope`() {
         assertThrows(JSONException::class.java) { decodeChatPage(fixture("chats-sidebar-default")) }
     }
