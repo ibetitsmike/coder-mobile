@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -52,7 +54,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.coder.agents.R
-import com.coder.agents.chats.ChatFilter
+import com.coder.agents.chats.ChatFilters
 import com.coder.agents.chats.ChatProject
 import com.coder.agents.ui.theme.CoderTheme
 
@@ -62,8 +64,8 @@ internal fun AgentToolbar(
     inbox: @Composable () -> Unit,
     input: String,
     onInput: (String) -> Unit,
-    filter: ChatFilter,
-    onFilter: (ChatFilter) -> Unit,
+    filters: ChatFilters,
+    onFilters: (ChatFilters) -> Unit,
     projects: List<ChatProject>,
     counts: Map<String?, Int>?,
     scope: String?,
@@ -101,33 +103,23 @@ internal fun AgentToolbar(
             }
         }
         Box {
-            val current = stringResource(filter.label)
-            IconButton(onClick = { filtering = true }, modifier = Modifier.semantics { stateDescription = current }) {
-                Icon(painterResource(R.drawable.ic_filter), stringResource(R.string.ws_filter),
-                    tint = if (filter == ChatFilter.All) colors.contentPrimary else colors.contentLink)
-            }
-            AgentMenu(filtering, onDismissRequest = { filtering = false }) {
-                for (option in ChatFilter.entries) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(option.label)) },
-                        modifier = Modifier.semantics { selected = filter == option },
-                        trailingIcon = { ScopeCheck(filter == option) },
-                        onClick = { filtering = false; onFilter(option) },
-                    )
+            val count = filters.modifiedCount
+            val label = stringResource(R.string.filter_agents)
+            val state = filterTitle(count).takeIf { count > 0 }
+            IconButton(onClick = { filtering = true }, modifier = Modifier.semantics {
+                contentDescription = label
+                if (state != null) stateDescription = state
+            }) {
+                BadgedBox(badge = { if (count > 0) Badge { Text(count.toString()) } }) {
+                    Icon(painterResource(R.drawable.ic_filter), null,
+                        tint = if (count > 0) colors.contentLink else colors.contentPrimary)
                 }
             }
         }
+        if (filtering) ChatFilterSheet(filters, onFilters) { filtering = false }
         if (!searching) inbox()
     }
 }
-
-private val ChatFilter.label: Int
-    get() = when (this) {
-        ChatFilter.All -> R.string.toolbar_filter_all
-        ChatFilter.Unread -> R.string.chat_row_unread
-        ChatFilter.OpenPr -> R.string.toolbar_filter_open_pr
-        ChatFilter.Working -> R.string.working
-    }
 
 @Composable
 private fun ScopeHeading(

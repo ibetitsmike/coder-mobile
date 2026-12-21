@@ -1,0 +1,27 @@
+<resources>
+    <string name="filter_agents">Filter agents</string>
+    <string name="filter_title">Filters</string>
+    <string name="filter_title_one">Filter (1)</string>
+    <string name="filter_grouped_by">Grouped by</string>
+    <string name="filter_group_date">Date</string>
+    <string name="filter_group_status">Status</string>
+    <string name="filter_pr_status">PR status</string>
+    <string name="filter_pr_draft">Draft</string>
+    <string name="filter_pr_open">Open</string>
+    <string name="filter_pr_merged">Merged</string>
+    <string name="filter_pr_closed">Closed</string>
+    <string name="filter_pr_none">No PR</string>
+    <string name="filter_chat_status">Chat status</string>
+    <string name="filter_source">Source</string>
+    <string name="filter_source_created_by_me">Created by me</string>
+    <string name="filter_source_shared_with_me">Shared with me</string>
+    <string name="filter_unread">Unread</string>
+    <string name="filter_archive_status">Chat archive status</string>
+    <string name="filter_active">Active</string>
+    <string name="filter_archived">Archived</string>
+    <string name="filter_reset">Reset filters</string>
+    <plurals name="filter_title_many">
+        <item quantity="one">Filters (%1$d)</item>
+        <item quantity="other">Filters (%1$d)</item>
+    </plurals>
+</resources>

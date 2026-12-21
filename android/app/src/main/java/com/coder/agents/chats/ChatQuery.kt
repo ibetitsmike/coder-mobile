@@ -6,17 +6,39 @@ import org.json.JSONArray
 internal const val pageLimit = 50
 private const val searchLimit = 50
 
-internal fun HttpUrl.ownedChats(offset: Int, term: String?): HttpUrl.Builder = resolve("/api/v2/chats")!!.newBuilder()
+internal fun HttpUrl.chats(offset: Int, q: String): HttpUrl.Builder = resolve("/api/v2/chats")!!.newBuilder()
     .addQueryParameter("limit", pageLimit.toString())
     .addQueryParameter("offset", offset.coerceAtLeast(0).toString())
-    .addQueryParameter("q", listOfNotNull("archived:false", term, "source:created_by_me").joinToString(" "))
+    .addQueryParameter("q", q)
 
+internal fun HttpUrl.ownedChats(offset: Int, term: String?): HttpUrl.Builder {
+    val terms = ChatFilters.default.qTerms
+    val q = if (term == null) terms else listOf(terms.first(), term) + terms.drop(1)
+    return chats(offset, q.joinToString(" "))
+}
+
+// The segmented control over the list (docs/12 D8). Each segment is a preset
+// of the same filter state the filter sheet edits.
 internal enum class ChatFilter(val term: String?) {
-    All(null), Unread("has_unread:true"), OpenPr("pr_status:open"), Working("status:running,interrupting")
+    All(null), Unread("has_unread:true"), OpenPr("pr_status:open"), Working("status:running,interrupting");
+
+    fun apply(filters: ChatFilters): ChatFilters {
+        val base = filters.copy(prStatuses = emptyList(), unread = false, statuses = emptyList())
+        return when (this) {
+            All -> base
+            Unread -> base.copy(unread = true)
+            OpenPr -> base.copy(prStatuses = listOf(PrStatus.Open))
+            Working -> base.copy(statuses = listOf(ChatStatusOption.Running))
+        }
+    }
+
+    companion object {
+        fun presetOf(filters: ChatFilters): ChatFilter? = entries.firstOrNull { it.apply(filters) == filters }
+    }
 }
 
 internal data class ChatQuery(
-    val filter: ChatFilter = ChatFilter.All,
+    val filters: ChatFilters = ChatFilters.default,
     val search: String = "",
     val projectId: String? = null,
 ) {
@@ -28,8 +50,8 @@ internal data class ChatQuery(
             val text = search.replace("\"", "").trim().ifEmpty { " " }
             origin.resolve("/api/v2/chats")!!.newBuilder()
                 .addQueryParameter("limit", searchLimit.toString())
-                .addQueryParameter("q", listOfNotNull(filter.term, "search:\"$text\"").joinToString(" "))
-        } else origin.ownedChats(offset, filter.term)
+                .addQueryParameter("q", listOfNotNull(ChatFilter.presetOf(filters)?.term, "search:\"$text\"").joinToString(" "))
+        } else origin.chats(offset, filters.qTerms.joinToString(" "))
         projectId?.let { builder.addQueryParameter("project_id", it) }
         return builder.build()
     }

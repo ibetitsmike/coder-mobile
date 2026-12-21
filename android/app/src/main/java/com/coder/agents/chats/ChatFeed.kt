@@ -102,28 +102,43 @@ internal class ChatFeed(val query: ChatQuery, private val fetch: suspend (Int) -
         val invalidate = when (event.kind) {
             "created", "deleted", "project_change", "status_change" -> event.parentId == null || query.search.isNotBlank()
             "title_change", "action_required" -> query.search.isNotBlank()
-            "diff_status_change" -> query.filter == ChatFilter.OpenPr || query.search.isNotBlank()
+            "diff_status_change" -> query.filters.prStatuses.isNotEmpty() || query.search.isNotBlank()
             else -> false
         }
         if (invalidate) refresh()
     }
 
     private fun patch(data: List<ChatSummary>, event: ChatWatch, active: String?): List<ChatSummary> {
-        val updated = event.applyTo(data, allowInsert = query.search.isBlank() && query.matches(event.chat), activeChat = active)
+        val updated = event.applyTo(data, allowInsert = query.search.isBlank() && query.accepts(event.chat), activeChat = active)
         if (query.search.isNotBlank() && event.parentId != null) {
             val flat = event.copy(chat = event.chat.copy(parentId = null))
             return flat.applyTo(updated, allowInsert = false, activeChat = active)
         }
-        return if (event.parentId == null) updated.filter { it.id != event.chat.id || query.matches(it) } else updated
+        // A merged row stays in place even when it stops matching: the list
+        // refetch that follows the event reloads every loaded page, the same
+        // rule the web and iOS use. Search results still drop the row until
+        // their own refetch lands.
+        val drop = query.search.isNotBlank() && event.parentId == null
+        return if (drop) updated.filter { it.id != event.chat.id || query.matches(it) } else updated
     }
 }
 
-internal fun ChatQuery.matches(row: ChatSummary): Boolean = (projectId == null || row.projectId == projectId) && when (filter) {
-    ChatFilter.All -> true
-    ChatFilter.Unread -> row.unread
-    ChatFilter.OpenPr -> row.openPr
-    ChatFilter.Working -> row.status == "running" || row.status == "interrupting"
-}
+// Which newly created root chats a list accepts: the archive and chat status
+// filters of the query key, like the web's prepend
+// (site/src/api/queries/chats.ts:210-253), plus the client-side read filter
+// and the project scope Android sends as project_id.
+internal fun ChatQuery.accepts(row: ChatSummary): Boolean = (projectId == null || row.projectId == projectId) &&
+    row.archived == filters.archived && (!filters.unread || row.unread) && filters.includesStatus(row.status)
+
+// The preset term a search keeps client-side; a sheet state with no matching
+// preset adds no filter pill to the search query.
+internal fun ChatQuery.matches(row: ChatSummary): Boolean = (projectId == null || row.projectId == projectId) &&
+    when (ChatFilter.presetOf(filters)) {
+        ChatFilter.Unread -> row.unread
+        ChatFilter.OpenPr -> row.openPr
+        ChatFilter.Working -> row.status == "running" || row.status == "interrupting"
+        else -> true
+    }
 
 internal fun List<ChatSummary>.chat(id: String): ChatSummary? =
     find { it.id == id } ?: firstNotNullOfOrNull { root -> root.children.find { it.id == id } }
@@ -139,7 +154,7 @@ internal fun ChatQuery.preview(rows: List<ChatSummary>, id: String, edit: ChatEd
     }
     return rows.mapNotNull { row ->
         when {
-            row.id == id -> change(row).takeIf { (search.isNotBlank() || !it.archived) && matches(it) }
+            row.id == id -> change(row).takeIf { search.isNotBlank() || (it.archived == filters.archived && matches(it)) }
             row.children.any { it.id == id } -> row.copy(children = row.children.map { if (it.id == id) change(it) else it })
             else -> row
         }

@@ -32,6 +32,7 @@ internal class DemoChats(
     private val spoken = replies.filter { reply -> reply.getJSONArray("steps").rows().none { it.optString("role") == "tool" } }
     private var nextReply = 0
     private var nextId = chats.values.flatMap { it.messages }.maxOf { it.getLong("id") } + 1
+    private val userId by lazy { JSONObject(fixture("user")).getString("id") }
 
     fun handle(method: String, url: HttpUrl, body: JSONObject): String? {
         val path = url.encodedPath
@@ -85,14 +86,23 @@ internal class DemoChats(
         val query = url.queryParameter("q").orEmpty()
         val project = url.queryParameter("project_id")
         val term = query.substringAfter("search:\"", "").substringBefore('"')
-        val filters = query.substringBefore("search:").split(' ')
+        fun field(key: String): String? = query.substringBefore("search:").split(' ')
+            .firstOrNull { it.startsWith("$key:") }?.substringAfter(':')
+        val archived = field("archived")?.toBooleanStrictOrNull()
+        val unread = field("has_unread") == "true"
+        val prStatuses = field("pr_status")?.split(',')?.filter(String::isNotEmpty)?.toSet()
+        val statuses = field("status")?.split(',')?.filter(String::isNotEmpty)?.toSet()
+        val sources = field("source")?.split(',')?.filter(String::isNotEmpty)?.toSet()
         val matches = chats.values.filter { chat ->
             val row = chat.row
+            val state = row.optJSONObject("diff_status")?.optString("pull_request_state").orEmpty()
+            val mine = row.optString("owner_id") == userId
             (project == null || row.optString("project_id") == project) &&
-                ("archived:false" !in filters || !chat.archived) &&
-                ("has_unread:true" !in filters || row.optBoolean("has_unread")) &&
-                ("pr_status:open" !in filters || row.optJSONObject("diff_status")?.optString("pull_request_state") == "open") &&
-                ("status:running,interrupting" !in filters || chat.turn != null) &&
+                (archived == null || chat.archived == archived) &&
+                (!unread || row.optBoolean("has_unread")) &&
+                (prStatuses == null || state in prStatuses || ("none" in prStatuses && state.isEmpty())) &&
+                (statuses == null || row.getString("status") in statuses) &&
+                (sources == null || (mine && "created_by_me" in sources) || (!mine && "shared_with_me" in sources)) &&
                 (row.getString("title").contains(term, true) || chat.messages.any { it.text().contains(term, true) })
         }.map { it.row }.sortedByDescending { Instant.parse(it.getString("updated_at")) }
         return JSONArray(matches.drop(url.queryParameter("offset")?.toInt() ?: 0)
