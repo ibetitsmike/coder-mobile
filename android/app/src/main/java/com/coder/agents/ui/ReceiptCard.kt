@@ -34,7 +34,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.coder.agents.R
@@ -66,6 +65,16 @@ internal class ReceiptCache {
 }
 
 @Composable
+internal fun Modifier.receiptRule(): Modifier {
+    if (!LocalInsideReceipt.current) return this
+    val color = CoderTheme.colors.borderDefault
+    return drawBehind {
+        val stroke = 1.dp.toPx()
+        drawLine(color, Offset(0f, stroke / 2), Offset(size.width, stroke / 2), stroke)
+    }
+}
+
+@Composable
 internal fun ReceiptCard(row: TranscriptRow, receipt: Receipt, transcript: Transcript, tools: Transcript.Tools,
     live: MessageContent, expanded: Boolean, toggle: () -> Unit, modifier: Modifier, content: @Composable () -> Unit) {
     val colors = CoderTheme.colors
@@ -83,10 +92,7 @@ internal fun ReceiptCard(row: TranscriptRow, receipt: Receipt, transcript: Trans
         ReceiptButton(row, lines, labels, tally, receipt.failures > 0, !expanded && receipt.shape == ReceiptShape.Line,
             expanded, toggle, modifier)
         if (expanded) {
-            Column(Modifier.padding(start = 18.dp, end = 8.dp, bottom = 10.dp).drawBehind {
-                val x = if (layoutDirection == LayoutDirection.Ltr) 0f else size.width
-                drawLine(colors.borderDefault, Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
-            }.padding(start = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 4.dp)) {
                 CompositionLocalProvider(LocalInsideReceipt provides true, content = content)
             }
         }
@@ -136,8 +142,8 @@ private fun ReceiptButton(row: TranscriptRow, lines: List<ReceiptLine>, labels: 
         Column(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalArrangement = Arrangement.Center) {
             if (!single) Row(Modifier.fillMaxWidth().heightIn(min = 38.dp).padding(vertical = 5.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (row.working) CoderSpinner(15.dp, colors.contentLink, label = null, periodMillis = 1100)
-                else Icon(painterResource(R.drawable.ic_receipt_list), null, Modifier.size(15.dp), colors.contentSecondary)
+                if (row.working) CoderSpinner(16.dp, colors.contentLink, label = null, periodMillis = 1100)
+                else Icon(painterResource(R.drawable.ic_receipt_list), null, Modifier.size(16.dp), colors.contentSecondary)
                 Text(title, Modifier.weight(1f), color = colors.contentSecondary, style = style)
                 if (inline) ReceiptTally(tally, failures)
                 Chevron(expanded)
@@ -155,7 +161,7 @@ private fun ReceiptButton(row: TranscriptRow, lines: List<ReceiptLine>, labels: 
 }
 
 @Composable
-private fun Chevron(expanded: Boolean) {
+internal fun Chevron(expanded: Boolean) {
     Icon(painterResource(R.drawable.ic_conversation_chevron), null, Modifier.size(14.dp).disclosure(expanded),
         CoderTheme.colors.contentSecondary)
 }
@@ -186,7 +192,7 @@ private fun PickedLine(line: ReceiptLine, label: String, now: Long, single: Bool
     } else null
     Row(Modifier.fillMaxWidth().heightIn(min = 32.dp).padding(vertical = 5.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(painterResource(if (failed) R.drawable.ic_error else line.icon()), null, Modifier.size(15.dp), when {
+        Icon(painterResource(if (failed) R.drawable.ic_error else line.icon()), null, Modifier.size(16.dp), when {
             failed -> colors.contentDestructive
             line.running -> colors.contentLink
             else -> colors.contentSecondary
@@ -202,6 +208,14 @@ private fun PickedLine(line: ReceiptLine, label: String, now: Long, single: Bool
 }
 
 @Composable
+internal fun ExitCode(code: Int) {
+    val colors = CoderTheme.colors
+    Text(stringResource(R.string.tool_exit_code, code), color = colors.badgeRedContent,
+        style = CoderTheme.type.diff.copy(lineHeight = 18.sp),
+        modifier = Modifier.background(colors.badgeRedSurface, RoundedCornerShape(4.dp)).padding(horizontal = 5.dp))
+}
+
+@Composable
 private fun LineDetails(line: ReceiptLine, duration: String?) {
     val colors = CoderTheme.colors
     val style = CoderTheme.type.diff.copy(lineHeight = 18.sp)
@@ -209,8 +223,7 @@ private fun LineDetails(line: ReceiptLine, duration: String?) {
         if (line.added > 0) Text("+${line.added}", style = style, color = colors.gitAdded)
         if (line.removed > 0) Text("−${line.removed}", style = style, color = colors.gitDeleted)
         line.exitCode?.let {
-            Text(stringResource(R.string.tool_exit_code, it), style = style, color = colors.badgeRedContent,
-                modifier = Modifier.background(colors.badgeRedSurface, RoundedCornerShape(4.dp)).padding(horizontal = 5.dp))
+            ExitCode(it)
         }
         line.signalLabel()?.let {
             Icon(painterResource(R.drawable.ic_signal), null, Modifier.size(14.dp), colors.contentSecondary)

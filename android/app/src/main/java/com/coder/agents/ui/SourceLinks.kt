@@ -69,7 +69,7 @@ internal fun WebSearch(pages: List<SourceLink>, args: JSONObject?, running: Bool
         }
     }
     ToolCard(label.text, null, running, failed,
-        initiallyExpanded = false, secondaryLabel = count, content = body)
+        initiallyExpanded = false, secondaryLabel = count, leadingIcon = { ToolIcon("web_search", running) }, content = body)
 }
 
 @Composable

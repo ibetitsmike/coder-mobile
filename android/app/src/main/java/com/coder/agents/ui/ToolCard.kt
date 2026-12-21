@@ -11,9 +11,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,6 +39,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.AnnotatedString
@@ -64,6 +67,7 @@ internal fun ToolCard(
     initiallyExpanded: Boolean,
     leadingIcon: (@Composable () -> Unit)? = null,
     actions: (@Composable () -> Unit)? = null,
+    copy: Pair<String, String>? = null,
     file: DiffFile? = null,
     open: (() -> Unit)? = null,
     secondaryLabel: String? = null,
@@ -80,16 +84,16 @@ internal fun ToolCard(
     val recessed = LocalInsideReceipt.current
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(8.dp),
+        shape = if (recessed) RectangleShape else RoundedCornerShape(8.dp),
         color = if (recessed) colors.surfaceSecondary else colors.surfacePrimary,
         contentColor = colors.contentPrimary,
         border = if (recessed) null else BorderStroke(1.dp, colors.borderDefault),
     ) {
-        Column {
+        Column(Modifier.receiptRule()) {
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 48.dp)
+                    .heightIn(min = if (recessed) 44.dp else 48.dp)
                     .then(when {
                         open != null -> Modifier.clickable(onClick = open)
                         toggles -> Modifier.toggleable(expanded) { expanded = it }
@@ -97,13 +101,13 @@ internal fun ToolCard(
                     })
                     .padding(start = if (recessed) 0.dp else 12.dp, end = if (showChevron || recessed) 0.dp else 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(if (recessed) 8.dp else 10.dp),
             ) {
                 if (file != null) Icon(painterResource(R.drawable.ic_queue_edit), null,
                     Modifier.size(16.dp), tint = colors.contentSecondary)
                 leadingIcon?.invoke()
                 Text(
-                    label, style = if (proseHeader || recessed) type.bodySmall else type.code,
+                    label, style = if (recessed) type.bodySmall.copy(fontSize = 13.5.sp) else if (proseHeader) type.bodySmall else type.code,
                     color = if (recessed) colors.contentSecondary else colors.contentPrimary,
                     maxLines = if (proseHeader) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f).padding(vertical = if (proseHeader) 8.dp else 0.dp),
@@ -118,12 +122,11 @@ internal fun ToolCard(
                         }
                     }
                 } else Trailing(running, failed, exitCode)
-                if (recessed && secondaryLabel != null) Text(secondaryLabel, style = type.mono, color = colors.contentSecondary)
-                if (proseHeader && toggles) {
-                    Icon(painterResource(R.drawable.ic_conversation_chevron), null,
-                        Modifier.size(16.dp).disclosure(expanded), tint = colors.contentSecondary)
-                }
+                if (recessed && secondaryLabel != null) Text(secondaryLabel, style = type.diff, color = colors.contentSecondary)
                 actions?.invoke()
+                if (copy != null && (expanded || !recessed)) CopyButton(copy.first, copy.second)
+                if (toggles && open == null && (proseHeader || recessed)) Chevron(expanded)
+                else if (recessed && !showChevron) Spacer(Modifier.width(14.dp))
             }
             if (showButton) {
                 OutlinedButton(onClick = { expanded = true }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
@@ -170,6 +173,7 @@ private fun Trailing(running: Boolean, failed: Boolean, exitCode: Int?) {
             val label = stringResource(R.string.tool_call_running)
             Box(Modifier.clearAndSetSemantics { contentDescription = label }) { CoderSpinner() }
         }
+        LocalInsideReceipt.current && exitCode != null && exitCode != 0 -> ExitCode(exitCode)
         exitCode != null && exitCode != 0 -> Text(
             stringResource(R.string.tool_exit_code, exitCode),
             style = type.caption,

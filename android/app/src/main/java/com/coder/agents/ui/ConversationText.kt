@@ -82,14 +82,19 @@ internal fun ThinkingBlock(text: String, mode: String, streaming: Boolean) {
     val title = display.heading?.let { stringResource(R.string.thinking_about, it) }
         ?: display.preview ?: stringResource(R.string.thinking)
     val label = display.preview?.let { stringResource(R.string.thinking_preview, it) }
+    val recessed = LocalInsideReceipt.current
     Column {
         val toggle = if (hasBody) Modifier.toggleable(value = expanded, role = Role.Button, onValueChange = { manual = it })
             else Modifier
         Row(
-            Modifier.fillMaxWidth().then(toggle).heightIn(min = if (hasBody) 48.dp else 32.dp).padding(horizontal = 4.dp),
+            Modifier.fillMaxWidth().receiptRule().then(toggle)
+                .heightIn(min = if (recessed) 44.dp else if (hasBody) 48.dp else 32.dp)
+                .padding(horizontal = if (recessed) 0.dp else 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (hasBody) Icon(
+            if (recessed) Icon(painterResource(R.drawable.ic_receipt_lightbulb), null, Modifier.size(16.dp),
+                tint = if (streaming) colors.contentLink else colors.contentSecondary)
+            else if (hasBody) Icon(
                 painterResource(R.drawable.ic_conversation_chevron),
                 contentDescription = null,
                 modifier = Modifier.size(16.dp).disclosure(expanded),
@@ -97,17 +102,18 @@ internal fun ThinkingBlock(text: String, mode: String, streaming: Boolean) {
             )
             Text(
                 title,
-                style = CoderTheme.type.bodySmall,
+                style = if (recessed) CoderTheme.type.bodySmall.copy(fontSize = 13.5.sp) else CoderTheme.type.bodySmall,
                 color = colors.contentSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = if (hasBody) 6.dp else 0.dp).then(
+                modifier = Modifier.weight(1f).padding(start = if (recessed) 8.dp else if (hasBody) 6.dp else 0.dp).then(
                     if (label != null) Modifier.clearAndSetSemantics { contentDescription = label } else Modifier,
                 ),
             )
+            if (recessed && hasBody) Chevron(expanded)
         }
         if (expanded && hasBody) {
-            val body = Modifier.padding(start = 26.dp, top = 4.dp)
+            val body = Modifier.padding(start = if (recessed) 24.dp else 26.dp, top = 4.dp, bottom = if (recessed) 10.dp else 0.dp)
             val modifier = if (disclosure == ThinkingDisclosure.Preview) {
                 val scroll = rememberScrollState()
                 LaunchedEffect(display.body.length) { scroll.scrollTo(0) }
