@@ -725,6 +725,7 @@ struct NewChatModelTests {
         try await plain.start()
         defer { plain.stop() }
         #expect(!plain.model.showsOrganizations)
+        #expect(plain.model.showsOrganizationPicker)
         #expect(!plain.server.calls.contains { $0.hasPrefix("authcheck") })
 
         let entitled = try NewChatFixture(
@@ -943,7 +944,7 @@ struct NewChatModelTests {
         open.yield(organizations.filter { $0.id == orgA })
         try await fixture.until { model.permittedOrganizations.map(\.id) == [orgA] }
         #expect(model.effectiveOrganization?.id == orgA)
-        #expect(!model.showsOrganizationPicker)
+        #expect(model.showsOrganizationPicker)
     }
 
     @Test("A cached empty permitted list is denied; no data yet is pending (AgentCreateForm.tsx:390-394)")

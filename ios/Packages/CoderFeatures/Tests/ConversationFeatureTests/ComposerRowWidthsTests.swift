@@ -8,7 +8,7 @@ import UIKit
 
 /// The composer row's width rules (`ComposerRowWidths`): only the model
 /// chip shrinks, never past its cap on one row or below its minimum, and
-/// a chip that wraps (New chat's MCP chip) moves to a row of its own
+/// a chip that wraps moves to a row of its own
 /// before it would truncate (composer brief SPEC 3 and 10).
 struct ComposerRowWidthsTests {
     typealias Item = ComposerRowWidths.Item
@@ -166,6 +166,25 @@ struct ComposerRowWidthsTests {
         #expect(short.trailing == [50, 34, 34])
     }
 
+    @Test("New chat keeps Add MCPs beside the model and moves mic and Send together only when necessary")
+    func newChatActionsWrapTogether() {
+        let leading = [plus, chip(280, minimum: 170), Item(width: 110)]
+        let actions = [mic, send]
+        let exact = ComposerRowWidths.span([34, 170, 110, 34, 34])
+        let fits = ComposerRowWidths.resolve(
+            total: exact, isOneRow: false, hasText: false, leading: leading, trailing: actions, wrapsTrailing: true
+        )
+        #expect(!fits.wraps)
+        #expect(fits.leading == [34, 170, 110])
+        let tight = ComposerRowWidths.resolve(
+            total: exact - 1, isOneRow: false, hasText: false, leading: leading, trailing: actions, wrapsTrailing: true
+        )
+        #expect(tight.trailingBelow)
+        #expect(tight.trailing == [34, 34])
+        #expect(tight.wrapped.isEmpty)
+        #expect(tight.leading == [34, 249, 110])
+    }
+
     @Test func noTextKeepsTheControlsOnOneRow() {
         let widths = ComposerRowWidths.resolve(
             total: 352, isOneRow: false, hasText: false,
@@ -219,7 +238,7 @@ struct ComposerRowWidths390Tests {
         }
         .composerChip()
         .fixedSize()
-        return Item(width: width(chip), wraps: true)
+        return Item(width: width(chip))
     }
 
     /// The open chat's controls under the text in a phone of this width:
@@ -255,8 +274,13 @@ struct ComposerRowWidths390Tests {
         let trailing = (newChat ? [ComposerMetrics.roundButton] : [ComposerMetrics.ring, ComposerMetrics.roundButton])
             .map { Item(width: $0) } + [Item(width: ComposerMetrics.roundButton)]
         let widths = ComposerRowWidths.resolve(
-            total: newChat ? 370 : 344 + 8, isOneRow: false, hasText: false, leading: leading, trailing: trailing
+            total: newChat ? 370 : 344 + 8, isOneRow: false, hasText: !newChat,
+            leading: leading, trailing: trailing, wrapsTrailing: newChat
         )
+        if newChat {
+            #expect(widths.leading.last == mcpChip.width)
+            #expect(widths.wrapped.isEmpty)
+        }
         return (widths.leading[planFirst ? 2 : 1], widths.wraps)
     }
 
@@ -276,8 +300,8 @@ struct ComposerRowWidths390Tests {
         arguments: [
             ("low", false, false, 13, false), ("medium", false, false, 9, false), ("high", false, false, 12, false),
             ("xhigh", false, false, 11, false), (nil, false, false, 17, false), ("high", true, false, 7, false),
-            ("low", false, true, 17, true), ("medium", false, true, 15, true), ("high", false, true, 17, true),
-            ("xhigh", false, true, 17, true), (nil, false, true, 13, false), ("high", true, true, 13, true),
+            ("low", false, true, 16, true), ("medium", false, true, 13, true), ("high", false, true, 15, true),
+            ("xhigh", false, true, 14, true), (nil, false, true, 13, false), ("high", true, true, 10, true),
         ] as [(String?, Bool, Bool, Int, Bool)]
     )
     func longNameAt390(effort: String?, planFirst: Bool, newChat: Bool, characters: Int, wraps: Bool) {

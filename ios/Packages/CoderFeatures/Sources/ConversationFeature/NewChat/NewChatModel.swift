@@ -314,7 +314,7 @@ public final class NewChatModel {
     }
 
     public var showsOrganizationPicker: Bool {
-        showsOrganizations && isOrganizationSettled && permittedOrganizations.count > 1
+        isOrganizationSettled && effectiveOrganization != nil
     }
 
     /// Asks first when attachments would be dropped (`AgentCreateForm.tsx:1006-1016`).
