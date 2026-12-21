@@ -307,11 +307,40 @@ or open `android/` in Android Studio. The Gradle wrapper downloads Gradle.
 ```sh
 ./gradlew :app:assembleDebug :app:assembleRelease :app:test :app:lint
 ./gradlew :app:installDebug
-adb shell am start -n com.coder.agents/.MainActivity
+adb shell am start -n com.coder.mobile/com.coder.agents.MainActivity
 ```
 
 Unit tests use the repository's `shared/fixtures/` directory. They do not contact
-a deployment. The release APK is unsigned.
+a deployment. Use JDK 21 for tests as well as builds: older JDKs can split
+emoji sequences in the streaming text tests.
+
+The installed app ID is `com.coder.mobile`. The Kotlin namespace remains
+`com.coder.agents`. Installations with the previous app ID are separate apps
+and do not share sessions or drafts. The OAuth redirect URI is
+`com.coder.mobile://oauth2/callback`.
+
+## Release builds
+
+Release builds are unsigned without a signing configuration. To sign locally,
+keep the keystore and its properties file outside the checkout. Set
+`ANDROID_KEYSTORE_PROPERTIES` to the file path or use the default
+`~/.config/coder-play/keystore.properties`. Use an absolute path for `storeFile`.
+These environment variables override the corresponding properties:
+
+| Environment variable | Property |
+| --- | --- |
+| `ANDROID_KEYSTORE_PATH` | `storeFile` |
+| `ANDROID_KEYSTORE_PASSWORD` | `storePassword` |
+| `ANDROID_KEY_ALIAS` | `keyAlias` |
+| `ANDROID_KEY_PASSWORD` | `keyPassword` |
+
+The defaults are version code `1` and version name `0.1.0`. Use a new,
+higher version code for every Play upload. For example, to build a bundle
+without uploading it:
+
+```sh
+./gradlew :app:bundleRelease -PcoderVersionCode=2 -PcoderVersionName=0.1.1
+```
 
 ## Compare the designs
 
@@ -323,18 +352,18 @@ and version, not the result of a live compatibility check.
 
 ```sh
 adb shell cmd uimode night yes
-adb shell am start -S -n com.coder.agents/.DesignActivity --es CoderScreen 01-welcome
-adb shell am start -S -n com.coder.agents/.DesignActivity --es CoderScreen 02-deployment-url
-adb shell am start -S -n com.coder.agents/.DesignActivity --es CoderScreen 03-notifications-and-lock
-adb shell am start -S -n com.coder.agents/.DesignActivity --es CoderScreen 04-chats
-adb shell am start -S -n com.coder.agents/.DesignActivity --es CoderScreen 05-chat-actions
-adb shell am start -S -n com.coder.agents/.DesignActivity --es CoderScreen 06-conversation
-adb shell am start -S -n com.coder.agents/.DesignActivity --es CoderScreen 07-panel-git
-adb shell am start -S -n com.coder.agents/.DesignActivity --es CoderScreen 08-composer-model-picker
-adb shell am start -S -n com.coder.agents/.DesignActivity --es CoderScreen 09-workspaces
-adb shell am start -S -n com.coder.agents/.DesignActivity --es CoderScreen 10-workspace-actions
-adb shell am start -S -n com.coder.agents/.DesignActivity --es CoderScreen 13-expanded-chats
-adb shell am start -S -n com.coder.agents/.DesignActivity --es CoderScreen 14-expanded-panel
+adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 01-welcome
+adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 02-deployment-url
+adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 03-notifications-and-lock
+adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 04-chats
+adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 05-chat-actions
+adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 06-conversation
+adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 07-panel-git
+adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 08-composer-model-picker
+adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 09-workspaces
+adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 10-workspace-actions
+adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 13-expanded-chats
+adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 14-expanded-panel
 adb shell cmd uimode night no
 ```
 
