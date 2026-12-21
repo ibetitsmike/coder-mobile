@@ -3,6 +3,19 @@
 This is the native Kotlin and Jetpack Compose client. It runs on Android 13
 (API 33) or later. It builds independently of the iOS app.
 
+## Try it offline
+
+Choose **Try the Demo** on Welcome to explore sample chats, send a message,
+review a diff, or restart a workspace. Replies are scripted and commands do
+not run. The Demo badge identifies the sample account. **Settings > Exit Demo**
+returns to Welcome. A new demo starts with the original samples.
+
+The demo does not sign in, save credentials, register device alerts or
+configure the app lock. Deployment pages and file uploads require a real
+deployment. The sample data comes from `shared/demo/assets/demo/`.
+
+## Connect to a deployment
+
 Enter the deployment’s canonical host or
 paste an HTTPS dashboard URL. After a short pause the app checks the origin's
 build information and OAuth metadata. It does not follow redirects or send
@@ -322,6 +335,11 @@ or open `android/` in Android Studio. The Gradle wrapper downloads Gradle.
 ./gradlew :app:installDebug
 adb shell am start -n com.coder.mobile/com.coder.agents.MainActivity
 ```
+
+When a screen, request or stream changes, check the offline demo too. Use
+`./gradlew :app:testDebugUnitTest --tests '*DemoServerTest'` to check the
+production client against the bundled data. Check an action live, reopen the
+screen to verify it, then exit and start a new demo to confirm the reset.
 
 Unit tests use the repository's `shared/fixtures/` directory. They do not contact
 a deployment. Use JDK 21 for tests as well as builds: older JDKs can split
