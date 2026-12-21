@@ -389,6 +389,21 @@ class ChatFeedTest {
         assertTrue(writes.pending.isEmpty())
     }
 
+    @Test fun `pins count as moving until every pin, move or archive write settles`() = runBlocking {
+        val gate = CompletableDeferred<Unit>()
+        val writes = ChatWrites { _, _ -> gate.await() }
+        writes.submit(this, "a", ChatEdit.Read(true))
+        assertFalse(writes.movingPins)
+        val edits = listOf(ChatEdit.Reorder(2), ChatEdit.Pin(false), ChatEdit.Archive(true))
+        edits.forEachIndexed { index, edit -> writes.submit(this, "$index", edit) }
+        for (index in edits.indices) {
+            assertTrue(writes.movingPins)
+            assertTrue(writes.consume("$index", writes.pending.getValue("$index")))
+        }
+        gate.complete(Unit)
+        assertFalse(writes.movingPins)
+    }
+
     @Test fun `independent chats write concurrently and a stale consume never drops the replacement`() = runBlocking {
         val release = CompletableDeferred<Unit>()
         val dispatches = mutableListOf<Pair<String, ChatEdit>>()

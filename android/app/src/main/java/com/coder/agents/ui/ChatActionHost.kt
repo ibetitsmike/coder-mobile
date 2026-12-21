@@ -70,6 +70,9 @@ internal class ChatActionState(val source: ChatSource, retainedRename: MutableSt
         else transient = ActionTarget(id, action, fromList)
     }
 
+    fun pinMoves(rows: List<ChatSummary>, id: String, query: ChatQuery): PinMoves =
+        if (query.narrowsPins || source.writes.movingPins) PinMoves.none else rows.pinMoves(id, source.userId)
+
     fun dismiss() {
         rename = null
         transient = null
@@ -126,8 +129,7 @@ internal fun ChatActionHost(
     val expanded = if (target.fromList && feed.query.search.isBlank() && row != null) expansion.isExpanded(id) else null
     // Move up and Move down act on the pinned order from the list row only,
     // as the web reorders pins by drag in its sidebar (ChatMenuSurface.list).
-    val moves = if (target.fromList) feed.rows.orEmpty().pinMoves(id, source.userId, feed.query.narrowsPins)
-    else PinMoves.none
+    val moves = if (target.fromList) state.pinMoves(feed.rows.orEmpty(), id, feed.query) else PinMoves.none
     val options = chat?.actions(source.userId, current != null, expanded, target.fromList)
         .orEmpty().withPinMoves(moves)
     if (chat == null || action != null && (action !in options || !chat.enabled(action))) {

@@ -88,14 +88,13 @@ internal val ChatDiff.pullNumber: String? get() {
 internal const val maxChatTitle = 200
 
 // Where Move up and Move down send a pinned chat, as 1-based pin_order values
-// (ChatsPanel.tsx handleDragEnd). The web hides both while result filters or a
-// search narrow the list, and each at its limit rather than disabling it.
+// (ChatsPanel.tsx handleDragEnd). Each is null at its end of the list.
 internal data class PinMoves(val up: Int?, val down: Int?) {
     companion object {
         val none = PinMoves(null, null)
 
-        fun pinned(index: Int, count: Int, narrowed: Boolean): PinMoves {
-            if (narrowed || index < 0 || index >= count) return none
+        fun pinned(index: Int, count: Int): PinMoves {
+            if (index < 0 || index >= count) return none
             return PinMoves(index.takeIf { it > 0 }, (index + 2).takeIf { it <= count })
         }
     }
@@ -106,9 +105,9 @@ internal data class PinMoves(val up: Int?, val down: Int?) {
 internal fun List<ChatSummary>.ownPins(userId: String): List<ChatSummary> =
     filter { (it.pinOrder ?: 0) > 0 && it.canActAsOwner(userId) }.sortedBy { it.pinOrder }
 
-internal fun List<ChatSummary>.pinMoves(id: String, userId: String, narrowed: Boolean): PinMoves {
+internal fun List<ChatSummary>.pinMoves(id: String, userId: String): PinMoves {
     val pins = ownPins(userId)
-    return PinMoves.pinned(pins.indexOfFirst { it.id == id }, pins.size, narrowed)
+    return PinMoves.pinned(pins.indexOfFirst { it.id == id }, pins.size)
 }
 
 internal sealed interface ChatEdit {

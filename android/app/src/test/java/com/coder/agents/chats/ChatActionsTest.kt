@@ -101,23 +101,21 @@ class ChatActionsTest {
         assertEquals(0L, proposal.body!!.contentLength())
     }
 
-    @Test fun `move up and move down hide at the pinned ends and while the list is narrowed`() {
-        assertEquals(PinMoves(null, 2), PinMoves.pinned(0, 3, narrowed = false))
-        assertEquals(PinMoves(1, 3), PinMoves.pinned(1, 3, narrowed = false))
-        assertEquals(PinMoves(2, null), PinMoves.pinned(2, 3, narrowed = false))
-        assertEquals(PinMoves.none, PinMoves.pinned(0, 1, narrowed = false))
-        assertEquals(PinMoves.none, PinMoves.pinned(1, 3, narrowed = true))
-        assertEquals(PinMoves.none, PinMoves.pinned(3, 3, narrowed = false))
-        assertEquals(PinMoves.none, PinMoves.pinned(-1, 3, narrowed = false))
+    @Test fun `move up and move down hide at the pinned ends`() {
+        assertEquals(PinMoves(null, 2), PinMoves.pinned(0, 3))
+        assertEquals(PinMoves(1, 3), PinMoves.pinned(1, 3))
+        assertEquals(PinMoves(2, null), PinMoves.pinned(2, 3))
+        assertEquals(PinMoves.none, PinMoves.pinned(0, 1))
+        assertEquals(PinMoves.none, PinMoves.pinned(3, 3))
+        assertEquals(PinMoves.none, PinMoves.pinned(-1, 3))
         val mine = chat.copy(pinOrder = 1)
         val shared = chat.copy(id = "shared", pinOrder = 2, ownerId = "other")
         val rows = listOf(mine, shared, chat.copy(id = "last", pinOrder = 3))
-        assertEquals(PinMoves(1, null), rows.pinMoves("last", "me", narrowed = false))
-        assertEquals(PinMoves(null, 2), rows.pinMoves(mine.id, "me", narrowed = false))
+        assertEquals(PinMoves(1, null), rows.pinMoves("last", "me"))
+        assertEquals(PinMoves(null, 2), rows.pinMoves(mine.id, "me"))
         // Another user's pin is never in the owner's order (pinnedChats.ts).
-        assertEquals(PinMoves.none, rows.pinMoves(shared.id, "me", narrowed = false))
-        assertEquals(PinMoves.none, rows.pinMoves("missing", "me", narrowed = false))
-        assertEquals(PinMoves.none, rows.pinMoves(mine.id, "me", narrowed = true))
+        assertEquals(PinMoves.none, rows.pinMoves(shared.id, "me"))
+        assertEquals(PinMoves.none, rows.pinMoves("missing", "me"))
     }
 
     @Test fun `the subagent disclosure mirrors expansion state on roots with visible children only`() {
