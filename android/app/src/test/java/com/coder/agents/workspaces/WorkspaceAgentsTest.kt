@@ -1,0 +1,75 @@
+package com.coder.agents.workspaces
+
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class WorkspaceAgentsTest {
+    private val sample = """{
+        "id":"w", "owner_id":"me", "owner_name":"demo", "name":"dev", "template_id":"template",
+        "template_name":"linux", "outdated":false, "automatic_updates":"never",
+        "latest_build":{"workspace_id":"w", "id":"b", "template_version_id":"v", "initiator_id":"me",
+        "status":"running", "transition":"start", "job":{"status":"succeeded"},
+        "template_version_name":"v4", "resources":[{"agents":[
+            {"id":"agent-one", "name":"main", "status":"connected", "lifecycle_state":"ready",
+             "parent_id":null, "health":{"healthy":true},
+             "troubleshooting_url":"https://demo.coder.invalid/troubleshooting",
+             "apps":[{"id":"app-one", "slug":"code", "display_name":"Code", "health":"healthy",
+                      "icon":"/emojis/1f5a5.png", "subdomain":true, "subdomain_name":"code"}]},
+            {"id":"agent-two", "name":"side", "status":"connected", "lifecycle_state":"starting",
+             "parent_id":"agent-one"}]}]}
+    }"""
+
+    private fun workspace() = decodeWorkspace(JSONObject(sample))
+
+    @Test fun `apps report the web visibility rule`() {
+        fun app(health: String, hidden: Boolean = false) = AgentApp("a", "code", health = health, hidden = hidden)
+        assertTrue(app("healthy").offered && app("disabled").offered)
+        assertFalse(app("initializing").offered || app("unhealthy").offered)
+        assertFalse(app("healthy", hidden = true).offered)
+        assertFalse(app("hologram").offered)
+    }
+
+    @Test fun `metadata status follows collection time age and errors`() {
+        fun metadata(age: Int, interval: Int = 10, timeout: Int = 5, error: String = "", collected: String? = null) =
+            decodeAgentMetadata(JSONArray().put(JSONObject()
+                .put("result", JSONObject().put("age", age).put("value", "41%").put("error", error)
+                    .put("collected_at", collected ?: "2026-01-01T10:00:00Z"))
+                .put("description", JSONObject().put("key", "cpu").put("display_name", "CPU")
+                    .put("interval", interval).put("timeout", timeout)))).single()
+
+        val fresh = metadata(age = 3)
+        assertEquals("CPU", fresh.label)
+        assertEquals("41%", fresh.value)
+        assertFalse(fresh.loading || fresh.stale || fresh.failed)
+        assertTrue(metadata(age = 21).stale)
+        assertTrue(metadata(age = 21, interval = 0).let { !it.stale && !it.failed })
+        assertTrue(metadata(age = 3, error = "script failed").failed)
+        assertTrue(metadata(age = 0, collected = "1970-01-01T00:00:00Z").loading)
+        assertTrue(metadata(age = 0, collected = "not-a-time").loading)
+    }
+
+    @Test fun `ssh command prefers the short host for a single owned agent`() {
+        val agent = workspace().agents.first()
+        val single = workspace().copy(agents = listOf(agent))
+        assertEquals("ssh dev.coder", sshCommand(single, agent, "me", "coder.", "coder"))
+        assertEquals("ssh main.dev.demo.coder", sshCommand(single, agent, "other", "coder.", "coder"))
+        // A host matching the legacy prefix needs the full hostname.
+        assertEquals("ssh main.dev.demo.coder", sshCommand(single, agent, "me", "dev.", "coder"))
+        assertEquals("coder ssh demo/dev", sshCommand(single, agent, "me", null, null))
+        assertEquals(
+            "coder ssh demo/dev.main",
+            sshCommand(single.copy(agents = listOf(agent, workspace().agents[1])), agent, "me", null, null))
+    }
+
+    @Test fun `sub agents and troubleshooting survive the fixture shapes`() {
+        val agents = workspace().agents
+        assertEquals("agent-one", agents[0].id)
+        assertEquals("agent-one", agents[1].parentId)
+        assertEquals("https://demo.coder.invalid/troubleshooting", agents[0].troubleshooting)
+        assertTrue(agents[0].health.healthy && agents[0].health.reason == null)
+    }
+}

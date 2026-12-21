@@ -18,6 +18,8 @@ internal data class WorkspaceBuild(
     val initiator: String? = null,
     val created: Instant? = null,
     val logsOverflowed: Boolean = false,
+    val versionName: String? = null,
+    val deadline: Instant? = null,
 ) {
     val active get() = status.isActiveBuild()
 }
@@ -44,6 +46,8 @@ internal data class Workspace(
     val deleting: Boolean = false,
     val chatId: String? = null,
     val templateIcon: String? = null,
+    val health: WorkspaceHealth = WorkspaceHealth(),
+    val agents: List<WorkspaceAgent> = emptyList(),
 )
 
 internal data class WorkspacePage(val rows: List<Workspace>, val total: Int)
@@ -70,12 +74,15 @@ internal fun decodeWorkspaceBuild(row: JSONObject, workspaceId: String): Workspa
         initiator = row.string("initiator_id"),
         created = row.time("created_at"),
         logsOverflowed = job?.opt("logs_overflowed") == true,
+        versionName = row.string("template_version_name"),
+        deadline = row.time("deadline"),
     )
 }
 
 internal fun decodeWorkspace(row: JSONObject): Workspace {
     val id = row.id("id")
-    val build = decodeWorkspaceBuild(row.getJSONObject("latest_build"), id)
+    val latest = row.getJSONObject("latest_build")
+    val build = decodeWorkspaceBuild(latest, id)
     val outdated = row.optBoolean("outdated")
     return Workspace(
         id = id,
@@ -93,16 +100,18 @@ internal fun decodeWorkspace(row: JSONObject): Workspace {
         allowsCancel = row.optBoolean("template_allow_user_cancel_workspace_jobs"),
         dormant = !row.isNull("dormant_at"),
         deleting = !row.isNull("deleting_at"),
+        health = decodeWorkspaceHealth(row),
+        agents = decodeWorkspaceAgents(latest),
     )
 }
 
-private fun JSONObject.string(key: String) = (opt(key) as? String)?.takeIf { it.isNotBlank() }
+internal fun JSONObject.string(key: String) = (opt(key) as? String)?.takeIf { it.isNotBlank() }
 
 internal fun validWorkspaceId(value: String) = validResourceId(value) && value != nilUuid && ',' !in value
 
-private fun JSONObject.id(key: String) = string(key)?.takeIf(::validWorkspaceId) ?: throw JSONException("Invalid $key")
+internal fun JSONObject.id(key: String) = string(key)?.takeIf(::validWorkspaceId) ?: throw JSONException("Invalid $key")
 
-private fun JSONObject.time(key: String): Instant? = try {
+internal fun JSONObject.time(key: String): Instant? = try {
     string(key)?.let(Instant::parse)
 } catch (_: DateTimeParseException) {
     null
