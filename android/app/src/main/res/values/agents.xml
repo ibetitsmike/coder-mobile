@@ -5,6 +5,7 @@
     <string name="chat_clear">Clear filters</string>
     <string name="chat_none">No chats yet</string>
     <string name="chat_pinned">Pinned</string>
+    <string name="chat_shared">Shared with you</string>
     <string name="chat_today">Today</string>
     <string name="chat_yesterday">Yesterday</string>
     <string name="chat_week">Past 7 days</string>

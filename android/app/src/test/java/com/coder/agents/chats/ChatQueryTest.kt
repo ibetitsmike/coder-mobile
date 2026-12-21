@@ -33,7 +33,7 @@ class ChatQueryTest {
         assertEquals(
             "https://coder.example.com/api/v2/chats" +
                 "?limit=50&offset=0&q=archived%3Afalse%20has_unread%3Atrue%20source%3Acreated_by_me",
-            url(ChatQuery(filter = ChatFilter.Unread)).toString(),
+            url(ChatQuery(ChatFilter.Unread.apply(ChatFilters.default))).toString(),
         )
     }
 
@@ -41,7 +41,7 @@ class ChatQueryTest {
         assertEquals(
             "https://coder.example.com/api/v2/chats" +
                 "?limit=50&offset=0&q=archived%3Afalse%20pr_status%3Aopen%20source%3Acreated_by_me",
-            url(ChatQuery(filter = ChatFilter.OpenPr)).toString(),
+            url(ChatQuery(ChatFilter.OpenPr.apply(ChatFilters.default))).toString(),
         )
     }
 
@@ -49,7 +49,7 @@ class ChatQueryTest {
         assertEquals(
             "https://coder.example.com/api/v2/chats" +
                 "?limit=50&offset=0&q=archived%3Afalse%20status%3Arunning%2Cinterrupting%20source%3Acreated_by_me",
-            url(ChatQuery(filter = ChatFilter.Working)).toString(),
+            url(ChatQuery(ChatFilter.Working.apply(ChatFilters.default))).toString(),
         )
     }
 
@@ -63,7 +63,7 @@ class ChatQueryTest {
             "https://coder.example.com/api/v2/chats" +
                 "?limit=50&offset=100&q=archived%3Afalse%20status%3Arunning%2Cinterrupting%20source%3Acreated_by_me" +
                 "&project_id=p2",
-            url(ChatQuery(filter = ChatFilter.Working, projectId = "p2"), offset = 100).toString(),
+            url(ChatQuery(ChatFilter.Working.apply(ChatFilters.default), projectId = "p2"), offset = 100).toString(),
         )
     }
 
@@ -112,17 +112,17 @@ class ChatQueryTest {
         assertEquals(
             "https://coder.example.com/api/v2/chats?limit=50" +
                 "&q=has_unread%3Atrue%20search%3A%22fix%22",
-            url(ChatQuery(filter = ChatFilter.Unread, search = "fix")).toString(),
+            url(ChatQuery(ChatFilter.Unread.apply(ChatFilters.default), search = "fix")).toString(),
         )
         assertEquals(
             "https://coder.example.com/api/v2/chats?limit=50" +
                 "&q=status%3Arunning%2Cinterrupting%20search%3A%22fix%22",
-            url(ChatQuery(filter = ChatFilter.Working, search = "fix")).toString(),
+            url(ChatQuery(ChatFilter.Working.apply(ChatFilters.default), search = "fix")).toString(),
         )
         assertEquals(
             "https://coder.example.com/api/v2/chats?limit=50" +
                 "&q=pr_status%3Aopen%20search%3A%22fix%22",
-            url(ChatQuery(filter = ChatFilter.OpenPr, search = "fix")).toString(),
+            url(ChatQuery(ChatFilter.OpenPr.apply(ChatFilters.default), search = "fix")).toString(),
         )
     }
 

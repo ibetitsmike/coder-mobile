@@ -111,6 +111,12 @@ counts appear once the unfiltered list has loaded completely. Search uses the
 deployment's search endpoint and shows up to 50 matches, including chats
 outside the current page. Search is not limited to active chats you created.
 
+The filter sheet picks the pull request and chat statuses, the source, unread
+chats and the archive view, and can group the list by date or chat status.
+Quick filter chips below the toolbar apply the unread, open pull request and
+working presets. The list stays filtered as chats change and refetches when an
+event can move a row in or out of the current filters.
+
 Long press a chat for its actions. On a parent row, choose **Show subagents**
 or **Hide subagents** without leaving the conversation. Opening an agent
 from a tool card expands its parent in the list.

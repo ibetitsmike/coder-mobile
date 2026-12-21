@@ -49,7 +49,9 @@ internal class DeploymentChats(
 
     override suspend fun page(query: ChatQuery, offset: Int): ChatPage {
         val body = session.get(query.url(origin, offset))
-        val page = withContext(Dispatchers.Default) { decodeChatPage(body, search = query.search.isNotBlank()) }
+        val page = withContext(Dispatchers.Default) {
+            decodeChatPage(body, search = query.search.isNotBlank(), archived = query.filters.archived)
+        }
         if (query.search.isBlank()) page.rows.forEach { observe(it, null) }
         return page
     }

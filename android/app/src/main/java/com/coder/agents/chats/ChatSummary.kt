@@ -57,13 +57,14 @@ internal data class ChatDiff(
 
 internal data class ChatPage(val rows: List<ChatSummary>, val rawCount: Int)
 
-internal fun decodeChatPage(body: String, search: Boolean = false): ChatPage {
+internal fun decodeChatPage(body: String, search: Boolean = false, archived: Boolean = false): ChatPage {
     val rows = JSONArray(body)
     val chats = ArrayList<ChatSummary>(rows.length())
     val children = mutableMapOf<String, MutableList<ChatSummary>>()
     for (index in 0 until rows.length()) {
         val chat = rows.getJSONObject(index)
-        if (!search && chat.optBoolean("archived")) continue
+        // The archived view keeps the archived roots the active view skips.
+        if (!search && chat.optBoolean("archived") != archived) continue
         val parent = chat.optional("parent_chat_id")
         if (!search && !parent.isNullOrEmpty()) {
             children.getOrPut(parent) { mutableListOf() }.add(chat.toChatSummary(includeChildren = false))

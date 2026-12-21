@@ -79,7 +79,7 @@ class ChatFeedTest {
         val child = first[1].copy(unread = true, parentId = "0")
         val row = first[0].copy(unread = true, children = listOf(child))
         val page = CompletableDeferred<ChatPage>()
-        val feed = ChatFeed(ChatQuery(ChatFilter.Unread)) { page.await() }
+        val feed = ChatFeed(ChatQuery(ChatFilter.Unread.apply(ChatFilters.default))) { page.await() }
         val job = launch { feed.run() }
         yield()
         feed.viewing(child.id)
@@ -138,7 +138,7 @@ class ChatFeedTest {
     @Test fun `optimistic changes do not mutate fresh socket state and retain child scope`() = runBlocking {
         val child = first[1].copy(parentId = "0", unread = true)
         val root = first[0].copy(children = listOf(child), projectId = "p", unread = true)
-        val query = ChatQuery(ChatFilter.Unread, projectId = "p")
+        val query = ChatQuery(ChatFilter.Unread.apply(ChatFilters.default), projectId = "p")
         val feed = ChatFeed(query) { ChatPage(listOf(root), 1) }
         val job = launch { feed.run() }
         yield()
@@ -155,6 +155,28 @@ class ChatFeedTest {
         assertEquals(changed, feed.rows!!.chat(child.id))
         assertEquals(root.copy(children = listOf(changed)), feed.rows!!.single())
         job.cancelAndJoin()
+    }
+
+    @Test fun `an unread list drops read rows under any filter mix and no other filter drops a row early`() = runBlocking {
+        val rows = first.take(3).map { it.copy(unread = true) }
+        val mixes = listOf(
+            ChatFilters.default.selectUnread(true).selectPR(PrStatus.Open, true),
+            ChatFilters.default.selectUnread(true).selectStatus(ChatStatusOption.Waiting, false),
+        )
+        for (filters in mixes) {
+            val feed = ChatFeed(ChatQuery(filters)) { ChatPage(rows, rows.size) }
+            val job = launch { feed.run() }
+            yield()
+            feed.viewing("0")
+            assertEquals(listOf("1", "2"), feed.rows!!.map { it.id })
+            assertEquals(listOf("2"), feed.query.preview(feed.rows!!, "1", ChatEdit.Read(true)).map { it.id })
+            job.cancelAndJoin()
+        }
+        // A row that no longer matches Working stays until the refetch, also when it is read or pinned.
+        val working = ChatQuery(ChatFilter.Working.apply(ChatFilters.default))
+        val waiting = listOf(rows[0].copy(status = "waiting"))
+        assertEquals(listOf("0"), working.preview(waiting, "0", ChatEdit.Read(true)).map { it.id })
+        assertEquals(listOf("0"), working.preview(waiting, "0", ChatEdit.Pin(true)).map { it.id })
     }
 
     @Test fun `a committed pin survives stale inflight results and failed refetch until canonical order arrives`() = runBlocking {
@@ -182,6 +204,100 @@ class ChatFeedTest {
         yield()
         assertEquals(2, feed.rows!!.last().pinOrder)
         job.cancelAndJoin()
+    }
+
+    @Test fun `accepted inserts follow the archive, unread, chat status and project filters`() {
+        val row = ChatSummary("c", "Title", "waiting", Instant.EPOCH)
+        assertTrue(ChatQuery().accepts(row))
+        assertFalse(ChatQuery().accepts(row.copy(archived = true)))
+        assertTrue(ChatQuery(ChatFilters(archived = true)).accepts(row.copy(archived = true)))
+        assertFalse(ChatQuery(ChatFilters(archived = true)).accepts(row))
+        assertTrue(ChatQuery(ChatFilters(unread = true)).accepts(row.copy(unread = true)))
+        assertFalse(ChatQuery(ChatFilters(unread = true)).accepts(row))
+        val working = ChatQuery(ChatFilter.Working.apply(ChatFilters.default))
+        assertTrue(working.accepts(row.copy(status = "running")))
+        assertTrue(working.accepts(row.copy(status = "interrupting")))
+        assertFalse(working.accepts(row))
+        assertFalse(ChatQuery(projectId = "p").accepts(row))
+        assertTrue(ChatQuery(projectId = "p").accepts(row.copy(projectId = "p")))
+    }
+
+    @Test fun `a merged row stays in a filtered list until refetch and a search row drops when it stops matching`() = runBlocking {
+        val filters = ChatFilter.Working.apply(ChatFilters.default)
+        val row = first[0]
+        val merged = row.copy(status = "waiting", updatedAt = Instant.EPOCH.plusSeconds(60))
+        val refetch = CompletableDeferred<ChatPage>()
+        val calls = Channel<Int>(Channel.UNLIMITED)
+        var n = 0
+        val feed = ChatFeed(ChatQuery(filters)) {
+            calls.trySend(++n)
+            if (n == 1) ChatPage(listOf(row), 1) else refetch.await()
+        }
+        val job = launch { feed.run() }
+        withTimeout(2000) {
+            assertEquals(1, calls.receive())
+            feed.update(ChatWatch("status_change", merged, null, null, null))
+            // The event refetches, but until the response lands the row stays in place.
+            assertEquals(listOf("waiting"), feed.rows!!.map { it.status })
+            refetch.complete(ChatPage(listOf(row), 1))
+            assertEquals(2, calls.receive())
+            assertEquals(listOf("running"), feed.rows!!.map { it.status })
+        }
+        job.cancelAndJoin()
+
+        val search = CompletableDeferred<ChatPage>()
+        var m = 0
+        val searched = ChatFeed(ChatQuery(filters, search = "fix")) {
+            calls.trySend(++m + 100)
+            if (m == 1) ChatPage(listOf(row.copy(title = "fix")), 1) else search.await()
+        }
+        val searchJob = launch { searched.run() }
+        withTimeout(2000) {
+            assertEquals(101, calls.receive())
+            searched.update(ChatWatch("status_change", merged, null, null, null))
+            // Search results drop the row until their own refetch lands.
+            assertTrue(searched.rows!!.isEmpty())
+            search.complete(ChatPage(listOf(row.copy(title = "fix")), 1))
+            assertEquals(102, calls.receive())
+            assertEquals(listOf("running"), searched.rows!!.map { it.status })
+        }
+        searchJob.cancelAndJoin()
+    }
+
+    @Test fun `a diff status change refetches only when pull request filters are applied`() = runBlocking {
+        val filters = ChatFilters.default.selectPR(PrStatus.Open, true)
+        val diff = ChatDiff(DiffRef("origin", "main"), "open", "https://example.org/pull/1", 1, 0)
+        val pending = CompletableDeferred<ChatPage>()
+        val calls = Channel<Int>(Channel.UNLIMITED)
+        var n = 0
+        val feed = ChatFeed(ChatQuery(filters)) {
+            calls.trySend(++n)
+            if (n == 1) ChatPage(first.take(1), 1) else pending.await()
+        }
+        val job = launch { feed.run() }
+        withTimeout(2000) {
+            assertEquals(1, calls.receive())
+            feed.update(ChatWatch("diff_status_change", first[0].copy(primary = diff), diff, null, null))
+            assertEquals(2, calls.receive())
+            pending.complete(ChatPage(first.take(1), 1))
+            yield()
+            // The refetch converges on the canonical page state.
+            assertEquals(first.take(1), feed.rows)
+        }
+        job.cancelAndJoin()
+
+        // Without pull request filters the same event merges in place only.
+        var m = 0
+        val plain = ChatFeed(ChatQuery()) {
+            if (++m > 1) throw IllegalStateException("unexpected refetch")
+            ChatPage(first.take(1), 1)
+        }
+        val plainJob = launch { plain.run() }
+        yield()
+        plain.update(ChatWatch("diff_status_change", first[0].copy(primary = diff), diff, null, null))
+        yield()
+        assertEquals(listOf("open"), plain.rows!!.map { it.primary?.state })
+        plainJob.cancelAndJoin()
     }
 
     @Test fun `an accepted edit outlives the screen and blocks a second edit until consumed`() = runBlocking {

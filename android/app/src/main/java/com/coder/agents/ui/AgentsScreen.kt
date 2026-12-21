@@ -108,7 +108,7 @@ internal class ChatSelection {
     var creating by mutableStateOf(false)
     var chatId by mutableStateOf<String?>(null)
     private var fromWorkspace = false
-    var filter by mutableStateOf(ChatFilter.All)
+    var filters by mutableStateOf(ChatFilters.default)
     var projectId by mutableStateOf<String?>(null)
 
     val backToChats: Boolean
@@ -135,9 +135,9 @@ internal class ChatSelection {
 
     companion object {
         val saver = listSaver<ChatSelection, String>(
-            save = { listOf(it.filter.name, it.projectId.orEmpty(), it.chatId.orEmpty(), it.creating.toString(), it.section.name, it.fromWorkspace.toString()) },
+            save = { listOf(it.filters.saved(), it.projectId.orEmpty(), it.chatId.orEmpty(), it.creating.toString(), it.section.name, it.fromWorkspace.toString()) },
             restore = { saved -> ChatSelection().apply {
-                filter = ChatFilter.entries.firstOrNull { it.name == saved[0] } ?: ChatFilter.All
+                filters = ChatFilters.restore(saved[0])
                 projectId = saved[1].ifEmpty { null }
                 chatId = saved.getOrNull(2)?.takeIf(::validResourceId)
                 creating = saved.getOrNull(3).toBoolean()
@@ -172,7 +172,7 @@ internal fun AgentsScreen(
         if (input.isNotBlank()) delay(500)
         search = input
     }
-    val query = ChatQuery(selection.filter, search, selection.projectId)
+    val query = ChatQuery(selection.filters, search, selection.projectId)
     val feed = retain(query, source) { ChatFeed(query) { offset -> source.page(query, offset) } }
     val expansion = retain(source) { SubagentExpansion() }
     val tree = feed.rows.takeIf { query.search.isBlank() }
@@ -316,15 +316,20 @@ private fun ChatList(
     val chats = remember(feed.rows, pending) {
         feed.rows?.let { rows -> pending.entries.fold(rows) { data, (id, change) -> query.preview(data, id, change.edit) } }
     }
-    val groups = remember(chats, now) { grouped(chats.orEmpty(), now.atZone(ZoneId.systemDefault()).toLocalDate()) }
+    val groups = remember(chats, now, query.filters.groupBy) {
+        grouped(chats.orEmpty(), now.atZone(ZoneId.systemDefault()).toLocalDate(), query.filters.groupBy, actions.source.userId)
+    }
     val counts = remember(chats, query, feed.nextOffset) {
         if (feed.nextOffset == null && query == ChatQuery()) chats?.groupingBy { it.projectId }?.eachCount() else null
     }
     val colors = CoderTheme.colors
     val type = CoderTheme.type
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets(top = 44.dp)))) {
-        AgentToolbar(account, inbox, input, onInput, selection.filter, { selection.filter = it },
+        AgentToolbar(account, inbox, input, onInput, selection.filters, { selection.filters = it },
             projects, counts, selection.projectId, { selection.projectId = it }, preview, pane)
+        QuickFilters(ChatFilter.presetOf(selection.filters), feed.rows.orEmpty().any { it.unread }) {
+            selection.filters = it.apply(selection.filters)
+        }
         val unreachable = feed.failure?.deploymentUnreachable == true
         if (feed.failed || projectError) {
             Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -381,7 +386,10 @@ private fun ChatList(
                             val filtered = query != ChatQuery()
                             Text(stringResource(if (filtered) R.string.chat_no_matches else R.string.chat_none), style = type.body)
                             if (filtered) TextButton(onClick = {
-                                selection.filter = ChatFilter.All
+                                // The web's "Clear filters" keeps archive status and group-by
+                                // (ChatsPanel.tsx:475-483) and resets Source to the default.
+                                selection.filters = ChatFilter.All.apply(
+                                    ChatFilters(archived = selection.filters.archived, groupBy = selection.filters.groupBy))
                                 onInput("")
                                 selection.projectId = null
                             }) { Text(stringResource(R.string.chat_clear)) }
@@ -448,17 +456,37 @@ private fun ChatItem(row: ChatSummary, now: Instant, onChat: (String) -> Unit, a
     }
 }
 
-internal fun grouped(chats: List<ChatSummary>, today: LocalDate): Map<Int, List<ChatSummary>> {
+// CHAT_STATUS_GROUP_ORDER (site/src/api/queries/chats.ts:70-77).
+private val statusHeadings = linkedMapOf(
+    "requires_action" to R.string.chat_row_requires_action,
+    "error" to R.string.error,
+    "running" to R.string.working,
+    "interrupting" to R.string.conversation_interrupting,
+    "waiting" to R.string.chat_row_idle,
+    "paused" to R.string.chat_row_paused,
+)
+
+// Pinned, Shared with you, then date or status sections in the web's order. A
+// status this version does not know joins Idle.
+internal fun grouped(chats: List<ChatSummary>, today: LocalDate, groupBy: ChatListGroupBy, userId: String): Map<Int, List<ChatSummary>> {
     val zone = ZoneId.systemDefault()
-    return chats.sortedBy { it.pinOrder?.takeIf { n -> n > 0 } ?: Int.MAX_VALUE }.groupBy { row ->
+    fun heading(row: ChatSummary): Int {
         val date = row.updatedAt.atZone(zone).toLocalDate()
-        when {
+        return when {
+            row.ownerId != null && row.ownerId != userId -> R.string.chat_shared
             (row.pinOrder ?: 0) > 0 -> R.string.chat_pinned
+            groupBy == ChatListGroupBy.ChatStatus -> statusHeadings[row.status] ?: R.string.chat_row_idle
             date >= today -> R.string.chat_today
             date == today.minusDays(1) -> R.string.chat_yesterday
             date >= today.minusDays(7) -> R.string.chat_week
             else -> R.string.chat_older
         }
+    }
+    val groups = chats.groupBy(::heading)
+    val order = listOf(R.string.chat_pinned, R.string.chat_shared) + statusHeadings.values +
+        listOf(R.string.chat_today, R.string.chat_yesterday, R.string.chat_week, R.string.chat_older)
+    return order.distinct().mapNotNull { id -> groups[id]?.let { id to it } }.toMap().mapValues { (id, rows) ->
+        if (id == R.string.chat_pinned) rows.sortedBy { it.pinOrder } else rows
     }
 }
 
