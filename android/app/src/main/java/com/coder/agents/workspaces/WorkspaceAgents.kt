@@ -149,6 +149,15 @@ private fun JSONArray?.strings(): List<String> = buildList {
     for (index in 0 until length()) (opt(index) as? String)?.takeIf { it.isNotBlank() }?.let { add(it) }
 }
 
+// /api/v2/deployment/ssh builds the host names the SSH command may use.
+// Blank values mean the deployment does not advertise that form.
+internal data class SshConfig(val prefix: String?, val suffix: String?)
+
+internal fun decodeSshConfig(row: JSONObject) = SshConfig(
+    prefix = row.string("hostname_prefix"),
+    suffix = row.string("hostname_suffix"),
+)
+
 internal fun decodeWorkspaceHealth(row: JSONObject): WorkspaceHealth {
     val health = row.optJSONObject("health") ?: return WorkspaceHealth()
     val failing = health.optJSONArray("failing_agents").strings()

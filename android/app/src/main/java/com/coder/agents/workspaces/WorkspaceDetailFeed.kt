@@ -4,16 +4,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import com.coder.agents.auth.Session
 import com.coder.agents.auth.SessionExpired
+import com.coder.agents.auth.coderHttp
 import com.coder.agents.auth.watch
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import okhttp3.Request
+import okhttp3.WebSocket
 import org.json.JSONException
 import org.json.JSONObject
 
@@ -24,6 +25,7 @@ import org.json.JSONObject
 internal class WorkspaceDetailFeed(
     private val session: Session,
     private val requests: BuildRequests,
+    private val sockets: WebSocket.Factory = coderHttp,
 ) {
     var workspace by mutableStateOf<Workspace?>(null)
         private set
@@ -32,6 +34,9 @@ internal class WorkspaceDetailFeed(
     var failure by mutableStateOf<Exception?>(null)
         private set
     val metadata = mutableStateMapOf<String, List<AgentMetadata>>()
+    var ssh by mutableStateOf<SshConfig?>(null)
+        private set
+    private val connectedAgents = MutableStateFlow<List<String>>(emptyList())
 
     suspend fun run(id: String) = coroutineScope {
         val url = requests.workspace(id)
@@ -39,6 +44,8 @@ internal class WorkspaceDetailFeed(
         fun apply(row: JSONObject) {
             if (row.id("id") != id) throw JSONException("Mismatched workspace")
             workspace = decodeWorkspace(row)
+            connectedAgents.value = workspace?.agents.orEmpty()
+                .filter { it.status == "connected" }.map { it.id }
         }
         suspend fun fetch() {
             loading = true
@@ -56,8 +63,11 @@ internal class WorkspaceDetailFeed(
             }
         }
         launch {
+            ssh = fetchSsh()
+        }
+        launch {
             fetch()
-            session.watch({ watch }, onOpen = { fetch() }) { frame ->
+            session.watch({ watch }, sockets, onOpen = { fetch() }) { frame ->
                 try {
                     val event = JSONObject(frame)
                     if (event.optString("type") == "data") apply(event.getJSONObject("data"))
@@ -67,9 +77,7 @@ internal class WorkspaceDetailFeed(
             }
         }
         launch {
-            snapshotFlow {
-                workspace?.agents.orEmpty().filter { it.status == "connected" }.map { it.id }
-            }.distinctUntilChanged().collectLatest { agents ->
+            connectedAgents.collectLatest { agents ->
                 coroutineScope {
                     for (agentId in agents) launch { watchMetadata(agentId) }
                 }
@@ -79,7 +87,7 @@ internal class WorkspaceDetailFeed(
 
     private suspend fun watchMetadata(agentId: String) {
         val url = requests.agentMetadata(agentId)
-        session.watch({ url }, onOpen = {}) { frame ->
+        session.watch({ url }, sockets, onOpen = {}) { frame ->
             try {
                 val event = JSONObject(frame)
                 if (event.optString("type") != "data") return@watch
@@ -88,5 +96,18 @@ internal class WorkspaceDetailFeed(
                 // Skip a frame the decoder cannot read.
             }
         }
+    }
+
+    // The SSH host suffix is auxiliary: a failed fetch keeps null and the page
+    // falls back to the plain coder ssh command, but an expired session still
+    // reaches the caller.
+    private suspend fun fetchSsh(): SshConfig? = try {
+        decodeSshConfig(JSONObject(session.get(requests.sshConfig)))
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: SessionExpired) {
+        throw e
+    } catch (_: Exception) {
+        null
     }
 }
