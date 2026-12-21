@@ -285,8 +285,7 @@ private struct NewChatPage: View {
     /// little room for the prompt beneath it.
     private var pinsRunsIn: Bool { verticalSizeClass != .compact }
 
-    /// The project, with the organization before it when there is a choice
-    /// (`AgentCreateForm.tsx:993-1040`).
+    /// Keep the destination visible even when only one organization permits chat creation.
     private var runsInBar: some View {
         HStack(spacing: CoderMetrics.space8) {
             if model.showsOrganizationPicker, let organization = model.effectiveOrganization {
@@ -511,7 +510,7 @@ private struct NewChatPage: View {
                     .padding(.horizontal, 16)
             }
             let mcpMenu = ComposerMCPMenu(model: model, manageTarget: mcpConnectionsPage == nil ? nil : $mcpManageTarget)
-            ComposerRowLayout(isOneRow: false, controlsOutset: 0) {
+            ComposerRowLayout(isOneRow: false, controlsOutset: 0, wrapsTrailing: true) {
                 ComposerPlusMenu(mcp: mcpMenu) { plusActions }
                     .layoutValue(key: ComposerSlot.self, value: .leading)
                 if model.isPlanFirst {
@@ -539,11 +538,9 @@ private struct NewChatPage: View {
                         .layoutValue(key: ComposerSlot.self, value: .leading)
                         .layoutValue(key: ComposerWraps.self, value: true)
                 }
-                if let mcpMenu, !isInline || mcpMenu.activeCount > 0 {
+                if let mcpMenu {
                     mcpMenu.chip
                         .layoutValue(key: ComposerSlot.self, value: .leading)
-                        .layoutValue(key: ComposerWraps.self, value: !isInline)
-                        .layoutValue(key: ComposerDrops.self, value: isInline)
                 }
                 if model.dictation.isRecording {
                     DictationLevelView(dictation: model.dictation)

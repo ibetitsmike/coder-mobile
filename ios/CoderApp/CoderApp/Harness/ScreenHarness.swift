@@ -114,6 +114,12 @@ enum ScreenHarness {
         Route(ids: ["Debug-NewChatOrganizations"]) { _ in
             AnyView(HarnessNewChat(access: .multiple).environment(\.remoteIcons, IconPickerHarness.store))
         },
+        Route(ids: ["Debug-NewChatControls"]) { _ in
+            let catalog = ConversationHarness.modelCatalog(now: Date(), modelName: HarnessDictationEngine.longModelName)
+            let model = NewChatHarness.model(prompt: "Fix the flaky test and verify the result.", models: catalog, startsWithMCPs: false)
+            model.selectProject(nil)
+            return AnyView(HarnessNewChat(model: model).environment(\.remoteIcons, IconPickerHarness.store))
+        },
         Route(ids: ["NewChat-Workspace"]) { _ in
             AnyView(HarnessNewChat(attachesWorkspace: true))
         },

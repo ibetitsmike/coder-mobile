@@ -799,10 +799,8 @@ struct ComposerModelChip: View {
     /// The name's lines over the effort at accessibility sizes.
     var stackedNameLines = 2
 
-    /// The name truncates down to about five characters, then the chip after
-    /// it moves to its own row (DECISIONS D91). The brief's 64 pt chip
-    /// minimum left New chat at 390 pt with "Sonn..." beside its effort and
-    /// the MCP chip.
+    /// Keep about five characters of the name beside the effort before
+    /// moving controls to another row (DECISIONS P13).
     static let minimumNameWidth: CGFloat = 60
     /// The most the name takes on one row: the brief's 220 pt chip cap less
     /// the padding and the chevron.
@@ -1004,7 +1002,8 @@ struct ComposerRowWidths: Equatable {
     /// fit.
     var compacts = false
 
-    var wraps: Bool { !wrapped.isEmpty }
+    var trailingBelow = false
+    var wraps: Bool { trailingBelow || !wrapped.isEmpty }
 
     static let spacing: CGFloat = ComposerMetrics.spacing
     static let preferredTextWidth: CGFloat = 200
@@ -1014,7 +1013,9 @@ struct ComposerRowWidths: Equatable {
         widths.reduce(0, +) + spacing * CGFloat(max(widths.count - 1, 0))
     }
 
-    static func resolve(total: CGFloat, isOneRow: Bool, hasText: Bool, leading: [Item], trailing: [Item]) -> ComposerRowWidths {
+    static func resolve(
+        total: CGFloat, isOneRow: Bool, hasText: Bool, leading: [Item], trailing: [Item], wrapsTrailing: Bool = false
+    ) -> ComposerRowWidths {
         // The order of giving way: compact forms, then the controls that
         // drop, then the shrinking ones below their natural width.
         if (leading + trailing).contains(where: \.drops) {
@@ -1038,13 +1039,20 @@ struct ComposerRowWidths: Equatable {
             }
             var widths = resolve(
                 total: total, isOneRow: isOneRow, hasText: hasText,
-                leading: leading.filter { !$0.drops }, trailing: trailing.filter { !$0.drops }
+                leading: leading.filter { !$0.drops }, trailing: trailing.filter { !$0.drops }, wrapsTrailing: wrapsTrailing
             )
             widths.drops = true
             return widths
         }
         var (widths, overflows) = fit(total: total, isOneRow: isOneRow, hasText: hasText, leading: leading, trailing: trailing)
         guard !isOneRow else { return widths }
+        // In New chat, keep MCPs beside the model and move the actions as a group.
+        if overflows, wrapsTrailing, !trailing.isEmpty {
+            var stacked = resolve(total: total, isOneRow: false, hasText: hasText, leading: leading, trailing: [])
+            stacked.trailing = widths.trailing
+            stacked.trailingBelow = true
+            return stacked
+        }
         // Wrap the last wrapping control first, until the row fits.
         var kept = leading
         var moved: [Item] = []
@@ -1115,6 +1123,7 @@ struct ComposerRowLayout: Layout {
     /// Under the text the controls start this far left of it, so the plus
     /// button sits as close to the card's edge as on one row.
     var controlsOutset: CGFloat = 8
+    var wrapsTrailing = false
 
     private struct Parts {
         var leading: [LayoutSubview] = []
@@ -1172,7 +1181,7 @@ struct ComposerRowLayout: Layout {
     private func widths(_ parts: Parts, total: CGFloat) -> ComposerRowWidths {
         ComposerRowWidths.resolve(
             total: total + outset, isOneRow: isOneRow, hasText: parts.text != nil,
-            leading: items(parts.leading), trailing: items(parts.trailing)
+            leading: items(parts.leading), trailing: items(parts.trailing), wrapsTrailing: wrapsTrailing
         )
     }
 
@@ -1196,18 +1205,30 @@ struct ComposerRowLayout: Layout {
         }
     }
 
+    /// A wrapped workspace can share the last row with the actions.
+    private func trailingSpace(_ widths: ComposerRowWidths, parts: Parts, rows: [[LayoutSubview]], total: CGFloat) -> CGFloat {
+        guard widths.trailingBelow else { return 0 }
+        let height = controlsHeight(parts.trailing)
+        if let last = widths.wrapped.last, let views = rows.last,
+           ComposerRowWidths.span(last + widths.trailing) <= total + outset {
+            return max(0, height - controlsHeight(views, widths: last))
+        }
+        return rowSpacing + height
+    }
+
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let total = proposal.width ?? 360
         let widths = widths(parts(subviews), total: total)
         let parts = parts(subviews).dropping(widths.drops).shown
         let (row, wrapped) = split(parts.leading, count: widths.wrapped.joined().count)
         let textHeight = parts.text?.sizeThatFits(ProposedViewSize(width: isOneRow ? widths.text : total, height: nil)).height ?? 0
-        let controls = controlsHeight(row + parts.trailing)
-        let wrappedHeight = zip(wrappedRows(wrapped, widths: widths.wrapped), widths.wrapped)
+        let controls = controlsHeight(widths.trailingBelow ? row : row + parts.trailing)
+        let rows = wrappedRows(wrapped, widths: widths.wrapped)
+        let wrappedHeight = zip(rows, widths.wrapped)
             .reduce(0) { $0 + rowSpacing + controlsHeight($1.0, widths: $1.1) }
         let textRow = parts.text == nil ? 0 : textHeight + rowSpacing
         let height = isOneRow ? max(textHeight, controls) : textRow + controls + wrappedHeight
-        return CGSize(width: total, height: height)
+        return CGSize(width: total, height: height + trailingSpace(widths, parts: parts, rows: rows, total: total))
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
@@ -1219,13 +1240,13 @@ struct ComposerRowLayout: Layout {
         }
         let (row, wrapped) = split(parts.leading, count: widths.wrapped.joined().count)
         let textSize = parts.text?.sizeThatFits(ProposedViewSize(width: isOneRow ? widths.text : bounds.width, height: nil)) ?? .zero
-        let controls = controlsHeight(row + parts.trailing)
+        let controls = controlsHeight(widths.trailingBelow ? row : row + parts.trailing)
         let rows = wrappedRows(wrapped, widths: widths.wrapped)
         let wrappedHeight = zip(rows, widths.wrapped).reduce(0) { $0 + rowSpacing + controlsHeight($1.0, widths: $1.1) }
 
         // Controls share one row under the text, or around it centred while
         // it is a single line; wrapped controls go on a row below.
-        let rowMinY = bounds.maxY - controls - wrappedHeight
+        let rowMinY = bounds.maxY - controls - wrappedHeight - trailingSpace(widths, parts: parts, rows: rows, total: bounds.width)
         func placeRow(_ views: [LayoutSubview], widths: [CGFloat], from startX: CGFloat, minY: CGFloat, height rowHeight: CGFloat) {
             var x = startX
             for (view, width) in zip(views, widths) {
@@ -1237,7 +1258,9 @@ struct ComposerRowLayout: Layout {
         }
         let leadingX = bounds.minX - outset
         placeRow(row, widths: widths.leading, from: leadingX, minY: rowMinY, height: controls)
-        placeRow(parts.trailing, widths: widths.trailing, from: bounds.maxX - ComposerRowWidths.span(widths.trailing), minY: rowMinY, height: controls)
+        let actionsHeight = widths.trailingBelow ? controlsHeight(parts.trailing) : controls
+        placeRow(parts.trailing, widths: widths.trailing, from: bounds.maxX - ComposerRowWidths.span(widths.trailing),
+                 minY: widths.trailingBelow ? bounds.maxY - actionsHeight : rowMinY, height: actionsHeight)
         var wrappedY = rowMinY + controls
         for (views, rowWidths) in zip(rows, widths.wrapped) {
             let height = controlsHeight(views, widths: rowWidths)
