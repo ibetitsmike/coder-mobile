@@ -38,8 +38,16 @@ letter and the selected checkmark. Choose **Data Science**, cancel, and check
 that the project and attachment remain. Repeat and continue. Verify the new
 icon, **No project**, no attachment, the original draft and an enabled
 **Send** button. Open the menu again and pick **Research** to check both
-responsiveness and the letter fallback. `Agents-NewChat` exercises the single-organization
-case. Also enter **Try the Demo** from Welcome without `-CoderScreen` to test
+responsiveness and the letter fallback.
+
+Use `Debug-NewChatControls` on the closed Duo display (`--display=1` for
+screenshots) and on iPad. The sole organization should open a checked menu
+before **No project**. With the keyboard open, verify **Add MCPs** stays
+beside the model, then enable GitHub and check **1 MCP**. Mic and Send
+should stay together on the right, below the chips only when needed.
+`Agents-NewChat` adds Plan first and `NewChat-Workspace` adds a workspace.
+
+Also enter **Try the Demo** from Welcome without `-CoderScreen` to test
 the production navigation path. If a chat opens, return to **All chats**
 on iPhone. Tap the visible **New chat** button, not the hidden keyboard
 shortcut with the same label. The demo has only one organization.

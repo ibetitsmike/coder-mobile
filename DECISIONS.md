@@ -288,6 +288,11 @@ Amended for the Projects list tabs and activity (2026-12-09):
   (404) the activity comes from the loaded chats with the same precedence,
   the rows sort by name and show no time.
 
+New chat shows the organization before the project even with only one
+permitted organization (product owner, 2026-12-21). Unlike the web's
+`showOrgSelector`, it always identifies the destination. Permissions still
+limit the choices.
+
 ### O9 The account button is on every tab root; one top-bar control size (2026-12-10)
 
 The handoff puts the avatar on the Agents screens only (screens 15 and 29).
@@ -334,6 +339,15 @@ skip checks, so these local alerts do not guarantee push delivery.
 The first check establishes a quiet baseline. Checks stop on opt-out or
 sign-out. This does not extend foreground list polling beyond the visible
 screen or allow a persistent background connection.
+
+### O11 Android's new chat keeps its scope in view (2026-12-21)
+
+New chat on Android shows organization and project pills above the message
+field and an MCP servers pill below it. The organization pill stays when
+there is only one organization, where the web hides its selector, so people
+can always see where a chat will run. The MCP pill shows even when no server
+is available and opens **Manage** from there. The plus menu keeps its MCP
+entry and no longer lists the project.
 
 ## Parity choices
 
@@ -530,9 +544,9 @@ the effort:
   which leaves the name about two more characters. A model with no
   efforts, or an effort not in its list, shows the name only.
 - Only the name truncates. The name keeps at least 60 pt (about five
-  characters) before the chip after it moves to its own row; the brief's
-  64 pt chip minimum left New chat at 390 pt with "Sonn..." beside the MCP
-  chip, so there the MCP chip now wraps under the row. On one row the name
+  characters) before controls move to another row. New chat keeps MCPs
+  on the first row and moves mic and Send together to the bottom right
+  when space runs out (product owner, 2026-12-21). On one row the name
   takes at most 185 pt, the brief's 220 pt chip cap less the padding and
   the chevron.
 - At accessibility sizes the effort goes under the name inside the chip
@@ -561,10 +575,9 @@ selector in the open chat (`AgentChatInput.tsx:1351-1366`, servers from
   shows from 466 pt as before (P12). On the Duo cover this shows "2 MCPs"
   without the percentage.
 - The MCP chip never shrinks and never wraps in the open chat; it leaves
-  the row instead. The standalone New chat sheet keeps its wrap rule (P13).
-  Inline New chat on iPad follows the open chat's drop rule. Both iPad
-  composers keep inactive MCPs in the plus menu only. The web instead
-  moves badges that do not fit into a "+N" popover
+  the row instead. On iPad the open chat keeps inactive MCPs in the plus
+  menu only. Both forms of New chat follow P13, including "Add MCPs".
+  The web instead moves badges that do not fit into a "+N" popover
   (`ChatToolBadges.tsx:109-197`); iOS has the plus menu's MCP row for
   that.
 

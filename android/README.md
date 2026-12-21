@@ -268,10 +268,11 @@ at the cursor or replace selected text. Long press an action to check its
 command and description. **More** lists actions beyond the first three.
 Choosing an action edits the draft without sending it.
 
-Use **New chat** to start a conversation. If your deployment offers multiple
-permitted organizations, tap the organization above the message field.
-Search by display name or slug. The picker shows deployment icons or falls
-back to initials. Use the plus menu to choose a project or attach a workspace.
+Use **New chat** to start a conversation. The pills above the message field
+show the organization and project. Search organizations by display name or
+slug, or choose **No project** to clear the project. Tap **MCP servers**
+below the composer to change which servers are on. Use the plus menu to
+attach a workspace.
 Changing organizations keeps your prompt, clears both selections and asks
 before removing attachments tied to the previous organization.
 The first message uses the deployment's available models and your personal

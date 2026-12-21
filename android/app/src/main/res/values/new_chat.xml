@@ -4,6 +4,7 @@
     <string name="new_chat_workspace_search" tools:ignore="TypographyEllipsis">Search workspaces...</string>
     <string name="new_chat_workspace_empty">No workspaces found</string>
     <string name="new_chat_workspace_hint">Describe the task. The agent starts in the workspace above.</string>
+    <string name="new_chat_mcp_active">MCP servers · %1$d on</string>
     <string name="new_chat_org">Organization: %1$s</string>
     <string name="new_chat_org_search">Find organization…</string>
     <string name="new_chat_org_change">Change organization?</string>

@@ -42,7 +42,7 @@ enum NewChatHarness {
         prompt: String? = nil, inProject: Bool = false, projectActions: Bool = false, personalSkills: [SkillMetadata]? = nil,
         models catalog: OrganizationChatModelsResponse? = nil, setup: AgentSetupService = .member, access: Access = .granted,
         debug: DebugBuild? = nil, link: String? = nil, attachesWorkspace: Bool = false,
-        cache shared: QueryCache? = nil, createChat: (@Sendable (CreateChatRequest) async throws -> Chat)? = nil
+        startsWithMCPs: Bool = true, cache shared: QueryCache? = nil, createChat: (@Sendable (CreateChatRequest) async throws -> Chat)? = nil
     ) -> NewChatModel {
         let now = Date()
         func organization(_ id: String, _ name: String, _ displayName: String, icon: String = "", isDefault: Bool) -> Organization {
@@ -130,6 +130,7 @@ enum NewChatHarness {
         }
         cache.setData(.chatProjects, as: [ChatProject].self) { _ in projects }
         let storage = DraftStorage.inMemory()
+        if !startsWithMCPs { storage.write("agents.selected-mcp-server-ids.\(coder.id)", "[]") }
         if attachesWorkspace { storage.write("agents.selected-workspace-id", WorkspacesHarness.coderDevWorkspaceID) }
         let model = NewChatModel(
             service: service, cache: cache, storage: storage, entryProject: inProject ? projects.first : nil,
