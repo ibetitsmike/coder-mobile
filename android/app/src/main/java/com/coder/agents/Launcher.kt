@@ -6,16 +6,14 @@ import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
 import android.graphics.drawable.Icon
 import androidx.glance.appwidget.updateAll
-import com.coder.agents.auth.CredentialStore
-import com.coder.agents.auth.Deployments
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.auth.OAuth
+import com.coder.agents.auth.SavedSessions
 import com.coder.agents.auth.SessionExpired
 import com.coder.agents.auth.SignedIn
 import com.coder.agents.auth.appLockKey
 import com.coder.agents.auth.configuredKey
 import com.coder.agents.auth.preferences
-import com.coder.agents.auth.sessionKey
 import com.coder.agents.chats.AttentionSnapshot
 import com.coder.agents.chats.loadAttention
 import java.io.IOException
@@ -66,7 +64,7 @@ internal object Launcher {
         }
         val fresh = try {
             withContext(Dispatchers.IO) {
-                val account = Deployments.decode(CredentialStore(context).read(sessionKey)).active ?: return@withContext null
+                val account = SavedSessions.get(context).load().active ?: return@withContext null
                 val prefs = context.preferences(account)
                 if (!prefs.getBoolean(configuredKey, false) || prefs.getBoolean(appLockKey, false)) return@withContext null
                 val oauth = OAuth()

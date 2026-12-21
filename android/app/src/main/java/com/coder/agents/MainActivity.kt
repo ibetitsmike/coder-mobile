@@ -39,8 +39,10 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.coder.agents.alerts.AlertDestinations
 import com.coder.agents.alerts.BuildAlert
 import com.coder.agents.alerts.ChatAlert
+import com.coder.agents.alerts.alertOwner
 import com.coder.agents.auth.Appearance
 import com.coder.agents.auth.SessionExpired
 import com.coder.agents.auth.SignInModel
@@ -54,7 +56,7 @@ import com.coder.agents.ui.DeploymentScreen
 import com.coder.agents.ui.HomeSection
 import com.coder.agents.ui.WelcomeScreen
 import com.coder.agents.ui.theme.CoderTheme
-import java.io.IOException
+import kotlinx.coroutines.CancellationException
 import net.openid.appauth.AuthorizationService
 
 class MainActivity : ComponentActivity() {
@@ -105,8 +107,20 @@ class MainActivity : ComponentActivity() {
                         }, dismiss = { switching = false },
                             approveAvatar = if (avatarApproved) null else ({ avatarApproved = true; switching = false }))
                     }
+                    val alert = entries.pending as? AlertRoute
+                    val owner = remember(alert, model.deployments) {
+                        alert?.let { model.deployments.alertOwner(this@MainActivity, it.key) }
+                    }
                     when {
                         model.loading -> Box(contentAlignment = Alignment.Center) { CoderSpinner() }
+                        owner != null && signedIn?.session?.account !== owner -> {
+                            Box(contentAlignment = Alignment.Center) { CoderSpinner() }
+                            LaunchedEffect(alert, model.busy) {
+                                if (!model.busy) model.select(owner) {
+                                    if (entries.pending === alert) entries.clear()
+                                }
+                            }
+                        }
                         signedIn == null || model.adding -> {
                             key(model.adding) { Onboarding(model, switch.takeIf { model.deployments.others.isNotEmpty() }) }
                             picker()
@@ -173,13 +187,31 @@ private fun OpenEntry(target: AppEntry, entries: AppEntries, signedIn: SignedIn,
                         selection.section = HomeSection.Workspaces
                         null
                     }
-                    null -> null
+                    null -> {
+                        val routes = AlertDestinations(signedIn.prefs)
+                        val route = routes.find(target.key)
+                        if (route?.build != null) {
+                            val row = signedIn.workspaces.builds.alertedBuild(route.id.removePrefix("workspace/"),
+                                route.build, signedIn.session.account.id)
+                            if (entries.pending !== target) return@LaunchedEffect
+                            if (routes.find(target.key) != route) {
+                                entries.clear()
+                                return@LaunchedEffect
+                            }
+                            signedIn.workspaces.requestedLog = row
+                            selection.section = HomeSection.Workspaces
+                        }
+                        if (route != null) routes.consume(target.key)
+                        route?.id?.takeIf { route.build == null }
+                    }
                 }
             } catch (_: SessionExpired) {
                 entries.clear()
                 onExpired()
                 return@LaunchedEffect
-            } catch (_: IOException) {
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
                 if (entries.pending === target) failed = true
                 return@LaunchedEffect
             }

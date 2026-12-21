@@ -30,9 +30,19 @@ After sign-in, choose notification categories and an optional app lock.
 Android handles authentication on return to the app. **Settings > Notifications**
 controls device alerts and links to the deployment's notification settings.
 In **Settings**, change the app lock, theme or active account, or sign out.
-Blocked notification categories open Android settings. The app posts alerts for
-changes it observes while connected in the foreground. It does not use a
-push relay or keep a connection open in the background.
+Blocked notification categories open Android settings. Foreground alerts do not require background checks.
+
+**Background checks** is off by default. Choose 15, 30, 60 or 120 minutes
+for each saved account in **Settings > Notifications**. Changing the interval
+does not request notification permission. Android may delay or skip checks.
+With network access and notifications allowed, the app compares recent
+owned chats and workspace builds against a quiet first snapshot. Changes
+between checks can be missed. Live progress and reply actions are foreground
+features. The app does not use a push relay or hold a background socket open.
+
+Checks leave the selected deployment alone. Tapping a background alert
+switches to its account, just like selecting that deployment, and respects
+app lock. Signing out stops that account's checks and clears its alerts.
 
 Tap the bell in the chat list to see the deployment's **Inbox**. The badge
 counts unread notifications, not unread chats. Mark individual notifications
@@ -358,6 +368,7 @@ adb shell cmd uimode night yes
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 01-welcome
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 02-deployment-url
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 03-notifications-and-lock
+adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen notification-settings
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 04-chats
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 05-chat-actions
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 06-conversation

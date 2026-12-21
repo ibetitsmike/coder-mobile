@@ -1,0 +1,103 @@
+package com.coder.agents.alerts
+
+import com.coder.agents.auth.Account
+import com.coder.agents.auth.Tokens
+import com.coder.agents.chats.pageLimit
+import java.io.IOException
+import kotlinx.coroutines.runBlocking
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import org.json.JSONException
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Test
+
+class AlertReadsTest {
+    private val origin = "https://coder.example.com".toHttpUrl()
+    private val account = Account(origin, "client", origin, origin, "user", "tester", Tokens("auth", "refresh"))
+
+    private fun reads(respond: (HttpUrl) -> String): Pair<AlertReads, MutableList<String>> {
+        val requested = mutableListOf<String>()
+        return AlertReads(account) { url ->
+            requested.add(url.toString())
+            respond(url)
+        } to requested
+    }
+
+    private fun chat(id: String, status: String = "running", owner: String = "user", extra: String = "") =
+        """{"id":"$id","title":"$id","status":"$status","owner_id":"$owner","updated_at":"2026-01-02T03:04:05Z"$extra}"""
+
+    private fun workspace(id: String, owner: String) = """{"id":"$id","owner_id":"$owner","owner_name":"demo","name":"dev",
+        "template_id":"template","template_name":"linux","latest_build":{"workspace_id":"$id","id":"b","status":"failed"}}"""
+
+    @Test fun `chats reads just one full owned page and includes finished turns`() = runBlocking {
+        val filler = (2 until pageLimit).joinToString(",") { chat("chat$it", owner = "other") }
+        val (reads, requested) = reads { "[${chat("waiting", "waiting")},${chat("paused", "paused")},$filler]" }
+        assertEquals(listOf("waiting", "paused"), reads.chats().map { it.id })
+        val url = requested.single().toHttpUrl()
+        assertEquals("/api/v2/chats", url.encodedPath)
+        assertEquals("50", url.queryParameter("limit"))
+        assertEquals("0", url.queryParameter("offset"))
+        assertEquals("archived:false source:created_by_me", url.queryParameter("q"))
+    }
+
+    @Test fun `chats filters subagents shared archived and invalid rows`() = runBlocking {
+        val child = chat("child", extra = ",\"parent_chat_id\":\"root\"")
+        val archived = chat("old", extra = ",\"archived\":true")
+        val (reads, _) = reads {
+            "[${chat("root")},$child,${chat("shared", owner = "other")},$archived,${chat("../bad")}]"
+        }
+        assertEquals(listOf("root"), reads.chats().map { it.id })
+    }
+
+    @Test fun `chats propagates read failures`() {
+        val (failing, _) = reads { throw IOException("offline") }
+        assertThrows(IOException::class.java) { runBlocking { failing.chats() } }
+        val (broken, _) = reads { "not json" }
+        assertThrows(JSONException::class.java) { runBlocking { broken.chats() } }
+    }
+
+    @Test fun `builds reads the first owner page and keeps owned rows`() = runBlocking {
+        val (reads, requested) = reads {
+            "{\"workspaces\":[${workspace("ws", "user")},${workspace("shared", "someone")}],\"count\":2}"
+        }
+        assertEquals(listOf("ws"), reads.builds().map { it.id })
+        val url = requested.single().toHttpUrl()
+        assertEquals("/api/v2/workspaces", url.encodedPath)
+        assertEquals("owner:me", url.queryParameter("q"))
+        assertEquals("25", url.queryParameter("limit"))
+        assertEquals("0", url.queryParameter("offset"))
+    }
+
+    @Test fun `builds propagates read failures`() {
+        val (failing, requested) = reads { throw IOException("offline") }
+        assertThrows(IOException::class.java) { runBlocking { failing.builds() } }
+        assertEquals(1, requested.size)
+    }
+
+    private val questionPage = """{"turn_start_id":1,"messages":[
+        {"id":4,"role":"tool","content":[{"type":"tool-result","tool_call_id":"q","result":{}}]},
+        {"id":3,"role":"assistant","content":[{"type":"tool-call","tool_name":"ask_user_question","tool_call_id":"q",
+        "args":{"questions":[{"question":"Proceed?","options":[{"label":"Yes"},{"label":"No"},{"label":"Other"}]}]}}]}]}"""
+
+    @Test fun `question resolves the pending ask from one bounded page`() = runBlocking {
+        val (reads, requested) = reads { questionPage }
+        val question = reads.question("chat")!!
+        assertEquals("q", question.id)
+        assertEquals(listOf("Proceed?"), question.questions.map { it.question })
+        assertEquals(listOf("Yes", "No"), question.choices)
+        val url = requested.single().toHttpUrl()
+        assertEquals("/api/v2/chats/chat/messages", url.encodedPath)
+        assertEquals("50", url.queryParameter("limit"))
+        assertNull(url.queryParameter("before_id"))
+        assertNull(url.queryParameter("after_id"))
+    }
+
+    @Test fun `question returns null without a pending ask and propagates failures`() {
+        val (reads, _) = reads { "{\"messages\":[]}" }
+        assertNull(runBlocking { reads.question("chat") })
+        val (failing, _) = reads { throw IOException("offline") }
+        assertThrows(IOException::class.java) { runBlocking { failing.question("chat") } }
+    }
+}

@@ -4,6 +4,7 @@ import android.app.KeyguardManager
 import android.app.NotificationManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.SharedPreferences
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ScrollState
@@ -31,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.coder.agents.R
+import com.coder.agents.alerts.backgroundMinutesKey
 import com.coder.agents.auth.Appearance
 import com.coder.agents.auth.SignedIn
 import com.coder.agents.ui.theme.CoderTheme
@@ -55,7 +57,7 @@ internal fun SettingsScreen(account: SignedIn, scroll: ScrollState, onExpired: (
                     else OrganizationChoice(organizations) { org -> McpSettings(account.session, org, onExpired) }
                 }
             }
-            SettingsRoute.Notifications -> NotificationSettings(account, back)
+            SettingsRoute.Notifications -> NotificationSettings(account.prefs, account.session.account.origin, back)
         }
         return
     }
@@ -124,8 +126,7 @@ private fun SettingsGroup(content: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
-private fun NotificationSettings(account: SignedIn, onBack: () -> Unit) {
-    val prefs = account.prefs
+internal fun NotificationSettings(prefs: SharedPreferences, origin: HttpUrl, onBack: () -> Unit) {
     val context = LocalContext.current
     val manager = context.getSystemService(NotificationManager::class.java)
     var revision by remember { mutableIntStateOf(0) }
@@ -161,7 +162,11 @@ private fun NotificationSettings(account: SignedIn, onBack: () -> Unit) {
             }
         })
         if (!enabled) TextButton(onClick = { systemSettings(null) }) { Text(stringResource(R.string.allow_notifications)) }
-        DashboardLink(R.string.inbox_settings, account.session.account.origin.resolve("/settings/notifications")!!)
+        BackgroundCheckSettings(prefs.getInt(backgroundMinutesKey, 0)) { value ->
+            prefs.edit { putInt(backgroundMinutesKey, value) }
+            revision++
+        }
+        DashboardLink(R.string.inbox_settings, origin.resolve("/settings/notifications")!!)
     }
 }
 

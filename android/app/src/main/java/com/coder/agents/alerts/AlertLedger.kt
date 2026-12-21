@@ -1,0 +1,95 @@
+package com.coder.agents.alerts
+
+import com.coder.agents.chats.ChatSummary
+import com.coder.agents.ui.NotificationKind
+import com.coder.agents.workspaces.Workspace
+import java.time.Instant
+import okio.ByteString.Companion.encodeUtf8
+import org.json.JSONArray
+import org.json.JSONObject
+
+// Only transition markers survive process death, not chat or workspace content.
+internal class AlertLedger(encoded: String? = null) {
+    private data class Mark(val status: String, val time: Instant, val announced: Boolean)
+    private val seen = linkedMapOf<String, Mark>()
+    private var chatsReady = false
+    private var buildsReady = false
+
+    init {
+        if (encoded != null) runCatching {
+            val state = JSONObject(encoded)
+            val rows = state.getJSONArray("rows")
+            require(rows.length() <= 256)
+            for (index in 0 until rows.length()) {
+                val row = rows.getJSONArray(index)
+                seen[row.getString(0)] = Mark(row.getString(1), Instant.parse(row.getString(2)), row.getBoolean(3))
+            }
+            chatsReady = state.getBoolean("chats")
+            buildsReady = state.getBoolean("builds")
+        }.onFailure { seen.clear(); chatsReady = false; buildsReady = false }
+    }
+
+    fun encode(): String {
+        val rows = JSONArray()
+        for ((key, mark) in seen) rows.put(JSONArray().put(key).put(mark.status).put(mark.time.toString()).put(mark.announced))
+        return JSONObject().put("chats", chatsReady).put("builds", buildsReady).put("rows", rows).toString()
+    }
+
+    private fun record(key: String, mark: Mark) {
+        seen.remove(key)
+        seen[key] = mark
+        if (seen.size > 256) seen.remove(seen.keys.first())
+    }
+
+    private fun ChatSummary.key() = "chat/$id".encodeUtf8().sha256().hex()
+    private fun Workspace.key() = "build/${build.id}".encodeUtf8().sha256().hex()
+
+    fun foreground(chat: ChatSummary): Boolean {
+        val key = chat.key()
+        val old = seen[key]
+        if (old != null && old.time > chat.updatedAt) return false
+        val announced = old?.announced == true && old.status == chat.status
+        record(key, Mark(chat.status, chat.updatedAt, announced))
+        return !announced
+    }
+
+    fun foreground(row: Workspace): Boolean {
+        val key = row.key()
+        val previous = seen[key]
+        if (previous?.status == "failed") return !previous.announced
+        val announced = previous?.announced == true
+        record(key, Mark(row.build.status, Instant.EPOCH, announced))
+        return !announced
+    }
+
+    fun chats(rows: List<ChatSummary>): List<Pair<ChatSummary, NotificationKind>> {
+        val changes = rows.mapNotNull { row ->
+            val key = row.key()
+            val old = seen[key]
+            if (old != null && old.time > row.updatedAt) return@mapNotNull null
+            val kind = if (!chatsReady || old?.status == row.status) null else when (row.status) {
+                "requires_action" -> NotificationKind.NeedsYou
+                "error" -> NotificationKind.Failures
+                "waiting", "paused" -> NotificationKind.Finishes.takeIf { old?.status == "running" }
+                else -> null
+            }
+            record(key, Mark(row.status, row.updatedAt, kind != null || old?.status == row.status && old.announced))
+            kind?.let { row to it }
+        }
+        chatsReady = true
+        return changes
+    }
+
+    fun builds(rows: List<Workspace>): List<Workspace> {
+        val changes = rows.filter { row ->
+            val key = row.key()
+            val old = seen[key]
+            if (old?.status == "failed") return@filter false
+            val failed = buildsReady && row.build.status == "failed"
+            record(key, Mark(row.build.status, Instant.EPOCH, failed))
+            failed
+        }
+        buildsReady = true
+        return changes
+    }
+}

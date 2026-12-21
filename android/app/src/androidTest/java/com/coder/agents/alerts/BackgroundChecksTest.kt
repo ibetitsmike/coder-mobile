@@ -1,0 +1,157 @@
+package com.coder.agents.alerts
+
+import android.app.NotificationManager
+import androidx.core.content.edit
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.work.NetworkType
+import androidx.work.WorkManager
+import com.coder.agents.auth.Account
+import com.coder.agents.auth.Deployments
+import com.coder.agents.auth.OAuth
+import com.coder.agents.auth.SavedSessions
+import com.coder.agents.auth.Tokens
+import com.coder.agents.auth.configuredKey
+import com.coder.agents.auth.preferences
+import com.coder.agents.createChannels
+import com.coder.agents.ui.NotificationKind
+import java.time.Instant
+import java.util.UUID
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Test
+
+class BackgroundChecksTest {
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val manager = context.getSystemService(NotificationManager::class.java)
+    private val work = WorkManager.getInstance(context)
+    private val origin = "https://${UUID.randomUUID()}.invalid/".toHttpUrl()
+    private val account = Account(origin, "client", origin.resolve("token")!!, origin.resolve("revoke")!!,
+        "user", "tester", Tokens("first", "refresh"))
+    private val prefs = context.preferences(account)
+    private val checks = BackgroundChecks(context, account)
+    private val started = CompletableDeferred<Unit>()
+    private val resume = CompletableDeferred<Unit>()
+    @Volatile private var pause = false
+    @Volatile private var status = "running"
+    private val requests = mutableListOf<String>()
+    private val api = OAuth(OkHttpClient.Builder().addInterceptor { chain ->
+        val request = chain.request()
+        requests.add(request.url.encodedPath)
+        if (pause && request.method == "GET") {
+            started.complete(Unit)
+            runBlocking { withTimeout(5_000) { resume.await() } }
+        }
+        val body = when (request.url.encodedPath) {
+            "/api/v2/chats" -> """[{"id":"chat","title":"Example","status":"$status","owner_id":"user",
+                "updated_at":"2026-12-10T12:00:0${requests.size}Z"}]"""
+            "/api/v2/workspaces" -> """{"workspaces":[],"count":0}"""
+            else -> "{}"
+        }
+        Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("")
+            .body(body.toResponseBody()).build()
+    }.build())
+    private val saved = SavedSessions(api, { null }, {}, { checks.disable() })
+
+    @Before fun setup() {
+        createChannels(context)
+        prefs.edit { putBoolean(configuredKey, true); putInt(backgroundMinutesKey, 15) }
+        runBlocking { saved.load(); saved.select(account, existing = false) }
+        checks.schedule()
+    }
+
+    @After fun cleanup() {
+        resume.complete(Unit)
+        checks.disable()
+        prefs.edit { clear() }
+    }
+
+    @Test fun updatesOneConnectedPeriodicJobAndCancelsOnSignOut() {
+        val id = checks.generation!!
+        fun jobs() = work.getWorkInfosForUniqueWork("alerts:$id").get(10, TimeUnit.SECONDS).filterNot { it.state.isFinished }
+        val first = jobs().single()
+        assertEquals(NetworkType.CONNECTED, first.constraints.requiredNetworkType)
+        for (minutes in listOf(30, 60, 120, 15)) {
+            prefs.edit { putInt(backgroundMinutesKey, minutes) }
+            checks.schedule()
+            val updated = jobs().single()
+            assertEquals(first.id, updated.id)
+            assertEquals(TimeUnit.MINUTES.toMillis(minutes.toLong()), updated.periodicityInfo!!.repeatIntervalMillis)
+        }
+        runBlocking { saved.session(account).signOut() }
+        assertTrue(jobs().isEmpty())
+        assertNull(checks.generation)
+    }
+
+    @Test fun alertLookupNeverFallsBackToAnotherAccountWithTheSameUserAndChat() {
+        val second = "https://${UUID.randomUUID()}.invalid/".toHttpUrl()
+        val active = Account(second, "client", second.resolve("token")!!, second.resolve("revoke")!!,
+            account.id, "tester", Tokens("other", "another"))
+        val deployments = Deployments(active, listOf(account))
+        val routes = AlertDestinations(prefs)
+        val alert = ChatAlert(Turn("chat", "Example", "requires_action", Instant.EPOCH, null, NotificationKind.NeedsYou))
+        routes.remember(alert) {}
+        assertSame(account, deployments.alertOwner(context, alert.key))
+        assertSame(account, deployments.select(account).alertOwner(context, alert.key))
+        assertNull(Deployments(active).alertOwner(context, alert.key))
+        assertNull(AlertDestinations(context.preferences(active)).find(alert.key))
+        routes.consume(alert.key)
+        assertNull(deployments.alertOwner(context, alert.key))
+    }
+
+    @Test fun systemPermissionGatesReadsAndRestartDoesNotRepeatAlerts() = runBlocking {
+        val id = checks.generation!!
+        val initial = manager.activeNotifications.map { it.tag }.toSet()
+        fun alerts() = manager.activeNotifications.filter { it.id == 3 && it.tag !in initial }
+        suspend fun run() = withContext(Dispatchers.Main) { BackgroundChecks(context, account).run(id, saved) }
+        run()
+        assertTrue(alerts().isEmpty())
+        if (!manager.areNotificationsEnabled()) {
+            assertTrue(requests.isEmpty())
+            return@runBlocking
+        }
+        assertTrue("/api/v2/chats" in requests)
+        status = "requires_action"
+        run()
+        val first = withTimeout(5_000) {
+            while (alerts().isEmpty()) delay(50)
+            alerts().single()
+        }
+        assertEquals(NotificationKind.NeedsYou.key, first.notification.channelId)
+        val routes = AlertDestinations(prefs)
+        assertEquals("chat", routes.find(first.tag)?.id)
+        run()
+        assertEquals(first.tag, alerts().single().tag)
+        checks.disable()
+        assertNull(routes.find(first.tag))
+        withTimeout(5_000) { while (alerts().isNotEmpty()) delay(50) }
+    }
+
+    @Test fun disablingDuringReadDropsTheLateResponse() = runBlocking {
+        if (!manager.areNotificationsEnabled()) return@runBlocking
+        val id = checks.generation!!
+        withContext(Dispatchers.Main) { checks.run(id, saved) }
+        status = "requires_action"
+        pause = true
+        val pending = async(Dispatchers.Main) { checks.run(id, saved) }
+        withTimeout(5_000) { started.await() }
+        saved.remove(account)
+        resume.complete(Unit)
+        pending.await()
+        assertNull(checks.generation)
+        assertTrue(manager.activeNotifications.none { AlertDestinations(prefs).find(it.tag.orEmpty()) != null })
+    }
+}

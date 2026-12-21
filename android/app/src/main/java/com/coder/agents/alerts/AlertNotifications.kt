@@ -57,7 +57,13 @@ internal class AlertNotifications(private val context: Context, private val host
     fun allowed(kind: NotificationKind): Boolean = manager.areNotificationsEnabled() &&
         (manager.getNotificationChannel(kind.key)?.importance ?: 0) > NotificationManager.IMPORTANCE_NONE
 
-    fun clear() = manager.cancelAll()
+    fun clear() {
+        manager.activeNotifications.filter { it.id == 1 || it.id == 2 }.forEach { manager.cancel(it.tag, it.id) }
+    }
+
+    fun cancelBackground(key: String) = manager.cancel(key, 3)
+    fun postBackground(alert: Alert, locked: Boolean) = post(alert, locked, background = true)
+
     fun cancel(alert: Alert, replying: Boolean) {
         if (replying && allowed(alert.kind)) {
             manager.notify(alert.tag, 1, builder(alert).setContentTitle(context.getString(R.string.app_name))
@@ -94,10 +100,10 @@ internal class AlertNotifications(private val context: Context, private val host
         manager.notify(2, summary.build())
     }
 
-    private fun post(alert: Alert, locked: Boolean) {
+    private fun post(alert: Alert, locked: Boolean, background: Boolean = false) {
         val intent = Intent(context, MainActivity::class.java).setAction(AlertRoute.prefix + alert.key)
         val open = PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE)
-        val notification = builder(alert).setContentIntent(open).setDeleteIntent(broadcast(alert.key, "dismiss"))
+        val notification = builder(alert).setContentIntent(open)
         if (locked) {
             notification.setVisibility(NotificationCompat.VISIBILITY_SECRET)
                 .setContentTitle(context.getString(R.string.app_name)).setContentText(context.getString(alert.kind.title))
@@ -112,6 +118,11 @@ internal class AlertNotifications(private val context: Context, private val host
             notification.setContentTitle(alert.title.ifBlank { context.getString(R.string.app_name) }).setSubText(host)
                 .setContentText(text).setStyle(NotificationCompat.BigTextStyle().bigText(text))
         }
+        if (background) {
+            manager.notify(alert.key, 3, notification.setAutoCancel(true).build())
+            return
+        }
+        notification.setDeleteIntent(broadcast(alert.key, "dismiss"))
         if (alert is BuildAlert) {
             if (!locked && alert.retry) notification.addAction(action(alert, "retry", context.getString(R.string.chat_retry)).build())
             notification.addAction(0, context.getString(R.string.ws_build_log), open)

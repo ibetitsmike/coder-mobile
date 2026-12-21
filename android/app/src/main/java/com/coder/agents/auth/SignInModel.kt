@@ -100,8 +100,8 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
     var signedIn by mutableStateOf<SignedIn?>(null)
         private set
     private val session get() = signedIn?.session
-    var deployments by mutableStateOf(Deployments())
-        private set
+    private val saved = SavedSessions.get(application)
+    val deployments get() = saved.deployments
     var adding by mutableStateOf(false)
         private set
     var loading by mutableStateOf(true)
@@ -121,14 +121,17 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
     init {
         viewModelScope.launch {
             try {
-                deployments = Deployments.decode(store.read(sessionKey))
-                deployments.active?.let(::attach)
+                saved.load().active?.let { attach(it) }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
                 error = R.string.sign_in_again
             } finally {
                 loading = false
+            }
+            launch {
+                snapshotFlow { session?.takeUnless { busy || it.account === deployments.active } }
+                    .collect { if (it != null) expired(it) }
             }
             snapshotFlow { signedIn?.takeUnless { busy || it.lockEnabled } }.collectLatest { active ->
                 try {
@@ -140,20 +143,12 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
-    private fun attach(account: Account) {
+    private suspend fun attach(account: Account) {
         val prefs = getApplication<Application>().preferences(account)
-        val current = Session(account, oauth) { updated ->
-            if (updated == null) save(deployments.withoutActive())
-            else store.write(sessionKey, deployments.encode())
-        }
+        val current = saved.session(account)
         val draftKey = "drafts:${account.preferenceKey}:${account.clientId}"
         val drafts = ChatDraftStore({ store.read(draftKey) }, { store.write(draftKey, it) })
         signedIn = SignedIn(current, prefs, viewModelScope, getApplication(), drafts) { expired(current) }
-    }
-
-    private suspend fun save(next: Deployments) {
-        store.write(sessionKey, next.encode())
-        deployments = next
     }
 
     private fun closeActive() {
@@ -170,15 +165,16 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
         adding = value
     }
 
-    fun select(account: Account) {
-        if (busy || account !in deployments.others) return
+    fun select(account: Account, onFailure: () -> Unit = {}) {
+        if (busy || account !in deployments.others) return onFailure()
         busy = true
         viewModelScope.launch {
             try {
-                activate(account)
+                activate(account, existing = true)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
+                onFailure()
                 error = R.string.sign_in_failed
             } finally {
                 busy = false
@@ -186,13 +182,13 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
-    private suspend fun activate(account: Account) {
-        session?.deactivate()
+    private suspend fun activate(account: Account, existing: Boolean) {
+        session?.let { saved.detach(it) }
         closeActive()
         try {
-            save(deployments.select(account))
+            saved.select(account, existing)
         } catch (e: Exception) {
-            deployments.active?.let(::attach)
+            deployments.active?.let { attach(it) }
             throw e
         }
         resetSignInRecovery()
@@ -270,7 +266,7 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
             try {
                 val account = oauth.exchange(endpoints, original.clientId, code, verifier)
                 try {
-                    activate(account)
+                    activate(account, existing = false)
                 } catch (e: Exception) {
                     runCatching { oauth.revoke(account.revokeUrl, account.clientId, account.tokens.refresh) }
                     throw e
@@ -293,6 +289,7 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
         val current = session ?: return
         if (busy) return
         busy = true
+        signedIn?.alerts?.background?.disable()
         closeActive()
         viewModelScope.launch {
             try {
@@ -300,7 +297,7 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                runCatching { save(deployments.withoutActive()) }
+                runCatching { saved.remove(current.account) }
                 error = R.string.revoke_failed
             } finally {
                 signedIn = null

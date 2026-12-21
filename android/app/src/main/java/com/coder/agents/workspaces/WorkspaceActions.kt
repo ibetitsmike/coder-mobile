@@ -74,7 +74,8 @@ internal class BuildRequests(private val origin: HttpUrl) {
         return origin.resolve("/api/v2/$resource")!!.newBuilder().addPathSegment(id)
     }
 
-    fun workspace(row: Workspace) = api("workspaces", row.id).build()
+    fun workspace(row: Workspace) = workspace(row.id)
+    fun workspace(id: String) = api("workspaces", id).build()
     fun template(row: Workspace) = api("templates", row.templateId).build()
     fun version(id: String) = api("templateversions", id).build()
     fun logs(id: String, after: Long = 0): HttpUrl {
