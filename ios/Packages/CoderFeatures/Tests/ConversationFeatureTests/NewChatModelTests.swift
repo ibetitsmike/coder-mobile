@@ -114,7 +114,11 @@ final class NewChatFixture {
             projects: { projects },
             workspaces: fetchWorkspaces ?? { workspaces },
             mcpServers: fetchServers ?? { _ in mcp },
-            models: { _ in models },
+            models: { organizationID in
+                var catalog = models
+                for index in catalog.models.indices { catalog.models[index].organizationID = organizationID }
+                return catalog
+            },
             modelOverrides: fetchOverrides ?? { _ in overrides },
             uploadFile: { _, name, mediaType, data in
                 server.recordUpload(name: name, mediaType: mediaType, data: data)
@@ -791,6 +795,32 @@ struct NewChatModelTests {
         #expect(model.effectiveOrganization?.id == orgB)
         #expect(model.attachments.isEmpty)
         #expect(fixture.storage.read(NewChatModel.organizationKey) == orgB)
+    }
+
+    @Test("Switching organization sends the new organization ID without the previous project")
+    func permittedOrganizationSelectionScope() async throws {
+        let fixture = try NewChatFixture(
+            organizations: [["id": orgB, "name": "b", "icon": "/emojis/1f338.png"]],
+            projects: true
+        )
+        try await fixture.start()
+        defer { fixture.stop() }
+        let model = fixture.model
+        let orgBRecord = try #require(model.permittedOrganizations.first { $0.id == orgB })
+        model.selectProject(try #require(model.projectOptions.first))
+        #expect(model.showsOrganizationPicker)
+        model.requestOrganization(orgBRecord)
+        #expect(model.pendingOrganizationChange == nil)
+        #expect(model.effectiveOrganization?.icon == "/emojis/1f338.png")
+        #expect(model.selectedProject == nil)
+        #expect(model.projectOptions.isEmpty)
+        fixture.reloadOrganization()
+        model.text = "Go"
+        try await fixture.until { model.canSend }
+        _ = await model.send()
+        let body = try #require(fixture.createBody)
+        #expect(body.contains(#""organization_id":"\#(orgB)""#))
+        #expect(!body.contains("project_id"))
     }
 
     @Test("No permitted organization denies the page")
