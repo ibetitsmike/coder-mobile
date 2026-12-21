@@ -32,12 +32,31 @@ import com.coder.agents.conversation.SkillOption
 import com.coder.agents.ui.theme.CoderTheme
 import kotlinx.coroutines.launch
 
-private enum class Selector(val title: Int) {
-    Project(R.string.projects_title),
-    Workspace(R.string.new_chat_workspace),
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun NewChatLayout(
+    onBack: () -> Unit,
+    backEnabled: Boolean,
+    workspace: String?,
+    content: @Composable () -> Unit,
+) {
+    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets(top = 44.dp)))) {
+        TopAppBar(windowInsets = WindowInsets(0), navigationIcon = {
+            IconButton(onClick = onBack, enabled = backEnabled) {
+                Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back))
+            }
+        }, title = {
+            Column {
+                Text(stringResource(R.string.new_chat), style = CoderTheme.type.barTitle)
+                if (workspace != null) Text(workspace, style = CoderTheme.type.listSupporting,
+                    color = CoderTheme.colors.contentSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        })
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState(), reverseScrolling = true),
+            verticalArrangement = Arrangement.Bottom) { content() }
+    }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun NewChatScreen(
     form: NewChat,
@@ -51,7 +70,7 @@ internal fun NewChatScreen(
     val colors = CoderTheme.colors
     val focus = remember { FocusRequester() }
     var firstFocus by remember { mutableStateOf(true) }
-    var selector by remember { mutableStateOf<Selector?>(null) }
+    var showWorkspaces by remember { mutableStateOf(false) }
     var revision by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
     BackHandler(enabled = state.submitting) {}
@@ -101,26 +120,12 @@ internal fun NewChatScreen(
             }
         }
     }
-    val workspacePicker = if (state.canDraft) ({ selector = Selector.Workspace }) else null
+    val workspacePicker = if (state.canDraft) ({ showWorkspaces = true }) else null
     val workspace = state.availableWorkspaces.find { it.id == state.workspace }
     val available = state.projects(projects)
-    val project = available.find { it.id == state.project }
     val org = state.organizations.find { it.id == state.organization }
-    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets(top = 44.dp)))) {
-        TopAppBar(windowInsets = WindowInsets(0), navigationIcon = {
-            IconButton(onClick = onBack, enabled = !state.submitting) {
-                Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back))
-            }
-        }, title = {
-            Column {
-                Text(stringResource(R.string.new_chat), style = type.barTitle)
-                val subtitle = listOfNotNull(workspace?.name, project?.name).joinToString(" · ")
-                if (subtitle.isNotEmpty()) Text(subtitle, style = type.listSupporting, color = colors.contentSecondary,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        })
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Bottom)) {
+    NewChatLayout(onBack, !state.submitting, workspace?.name) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             when {
                 state.loading -> CoderSpinner()
                 state.denied -> {
@@ -135,23 +140,21 @@ internal fun NewChatScreen(
                 workspace != null -> Text(stringResource(R.string.new_chat_workspace_hint), style = type.bodySmall, color = colors.contentSecondary)
             }
         }
-        if (state.denied) return@Column
+        if (state.denied) return@NewChatLayout
         val dashboard = rememberComposerDashboard { revision++ }
         val catalog = state.options?.catalog.takeUnless { state.loading }
         AgentSetupNotice(agentSetupNotice(catalog, state.setup), dashboard)
         ModelKeyHelp(catalog, form.apiKeys, dashboard)
         val mcp = rememberMcpPicker(state.options?.mcp, state.mcpIds, form.mcpConnections, state.organization,
-            if (state.enabled) form::toggleMcp else null, dashboard)
+            if (state.enabled) form::toggleMcp else null, dashboard, showEmpty = true)
         val voice = rememberVoiceInput(state.draft, state.enabled, form::edit)
         val typing = state.enabled && voice.preview == null
         val usage = rememberComposerContext()
         val projectAction = remember(state.skillScope) { mutableStateOf<SkillOption?>(null) }
-        OrganizationSelector(state.organizations, org, enabled = !state.submitting && !state.loading,
-            removesAttachments = state.draft.files.any { !it.staged }) {
-            form.chooseOrganization(it)
-            revision++
-        }
-        ComposerSurface(state.model == null, typing, form::edit, content = {
+        if (org != null) NewChatPickers(state.organizations, org, available, state.project,
+            enabled = !state.submitting && !state.loading, removesAttachments = state.draft.files.any { !it.staged },
+            onOrganization = { form.chooseOrganization(it); revision++ }, onProject = if (typing) form::chooseProject else null)
+        ComposerSurface(state.model == null, typing, form::edit, scrollContent = false, content = {
             ComposerAttachments(state.draft.files, creating = true, enabled = typing, edit = form::edit)
             SkillEditor(voice.preview ?: state.draft, menu, false, typing, focus, state.modifierEnter,
                 projectAction = projectAction, muted = state.submitting || voice.partial,
@@ -161,11 +164,6 @@ internal fun NewChatScreen(
                 state.canSend, state.submitting, onSend = { send() }, menu = {
                     ComposerMenu(typing, pick.takeIf { typing }, workspace?.name, workspacePicker, mcp,
                         state.planning, form::plan) { dismiss ->
-                        if (org != null) {
-                            val label = project?.name ?: stringResource(R.string.new_chat_no_project)
-                            DropdownMenuItem(text = { Text(stringResource(R.string.new_chat_project, label)) },
-                                enabled = state.enabled, onClick = { dismiss(); selector = Selector.Project })
-                        }
                         if (typing && !menu?.projectActions.isNullOrEmpty()) ProjectSkillActions(menu.projectActions) {
                             dismiss()
                             projectAction.value = it
@@ -178,20 +176,15 @@ internal fun NewChatScreen(
                     else ModelPlaceholder(catalog)
                 })
         }
+        if (mcp != null) McpPill(mcp, enabled = !state.submitting && !state.loading)
     }
-    val which = selector ?: return
-    val title = stringResource(which.title)
-    AgentSheet(onDismissRequest = { selector = null }, skipPartiallyExpanded = false,
-        modifier = Modifier.semantics { paneTitle = title }) {
-        when (which) {
-            Selector.Project -> ChoiceList(listOf("" to stringResource(R.string.new_chat_no_project)) + available.map { it.id to it.name },
-                project?.id.orEmpty(), R.string.new_chat_project_search, R.string.new_chat_project_empty) {
-                selector = null
-                form.chooseProject(it.ifEmpty { null })
-            }
-            Selector.Workspace -> ChoiceList(state.availableWorkspaces.map { it.id to it.name }, state.workspace,
+    if (showWorkspaces) {
+        val title = stringResource(R.string.new_chat_workspace)
+        AgentSheet(onDismissRequest = { showWorkspaces = false }, skipPartiallyExpanded = false,
+            modifier = Modifier.semantics { paneTitle = title }) {
+            ChoiceList(state.availableWorkspaces.map { it.id to it.name }, state.workspace,
                 R.string.new_chat_workspace_search, R.string.new_chat_workspace_empty) {
-                selector = null
+                showWorkspaces = false
                 form.chooseWorkspace(it.takeUnless { id -> id == state.workspace })
             }
         }

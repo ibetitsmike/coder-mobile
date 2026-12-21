@@ -38,8 +38,9 @@ internal fun rememberMcpPicker(
     organization: String?,
     toggle: ((String) -> Unit)?,
     open: (HttpUrl) -> Unit,
+    showEmpty: Boolean = false,
 ): McpPicker? {
-    if (servers == null || servers.enabled.isEmpty()) return null
+    if (servers == null || (!showEmpty && servers.enabled.isEmpty())) return null
     var expanded by remember { mutableStateOf(false) }
     val rows = remember(servers, ids) {
         servers.enabled.map { server ->

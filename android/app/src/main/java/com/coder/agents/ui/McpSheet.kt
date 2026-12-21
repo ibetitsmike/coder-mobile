@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -85,7 +86,8 @@ private fun McpSheetContent(
             Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
+            if (rows.isEmpty()) Spacer(Modifier.weight(1f))
+            else Text(
                 if (disconnectedCount == 0) stringResource(R.string.mcp_all_connected)
                 else pluralStringResource(R.plurals.mcp_disconnected, disconnectedCount, disconnectedCount),
                 style = type.caption,
