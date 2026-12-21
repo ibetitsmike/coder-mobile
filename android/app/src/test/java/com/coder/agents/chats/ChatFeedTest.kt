@@ -157,6 +157,28 @@ class ChatFeedTest {
         job.cancelAndJoin()
     }
 
+    @Test fun `an unread list drops read rows under any filter mix and no other filter drops a row early`() = runBlocking {
+        val rows = first.take(3).map { it.copy(unread = true) }
+        val mixes = listOf(
+            ChatFilters.default.selectUnread(true).selectPR(PrStatus.Open, true),
+            ChatFilters.default.selectUnread(true).selectStatus(ChatStatusOption.Waiting, false),
+        )
+        for (filters in mixes) {
+            val feed = ChatFeed(ChatQuery(filters)) { ChatPage(rows, rows.size) }
+            val job = launch { feed.run() }
+            yield()
+            feed.viewing("0")
+            assertEquals(listOf("1", "2"), feed.rows!!.map { it.id })
+            assertEquals(listOf("2"), feed.query.preview(feed.rows!!, "1", ChatEdit.Read(true)).map { it.id })
+            job.cancelAndJoin()
+        }
+        // A row that no longer matches Working stays until the refetch, also when it is read or pinned.
+        val working = ChatQuery(ChatFilter.Working.apply(ChatFilters.default))
+        val waiting = listOf(rows[0].copy(status = "waiting"))
+        assertEquals(listOf("0"), working.preview(waiting, "0", ChatEdit.Read(true)).map { it.id })
+        assertEquals(listOf("0"), working.preview(waiting, "0", ChatEdit.Pin(true)).map { it.id })
+    }
+
     @Test fun `a committed pin survives stale inflight results and failed refetch until canonical order arrives`() = runBlocking {
         val pending = CompletableDeferred<ChatPage>()
         val rows = listOf(first[0].copy(pinOrder = 3), first[1])

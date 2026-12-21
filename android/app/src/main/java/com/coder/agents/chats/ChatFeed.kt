@@ -140,6 +140,12 @@ internal fun ChatQuery.matches(row: ChatSummary): Boolean = (projectId == null |
         else -> true
     }
 
+// Which edited rows a list keeps before its refetch. Like the web's select
+// (site/src/api/queries/chats.ts:1326-1366), only the read filter applies,
+// whatever it is combined with; chat and PR status wait for the server.
+private fun ChatQuery.keeps(row: ChatSummary): Boolean = (projectId == null || row.projectId == projectId) &&
+    row.archived == filters.archived && (!filters.unread || row.unread)
+
 internal fun List<ChatSummary>.chat(id: String): ChatSummary? =
     find { it.id == id } ?: firstNotNullOfOrNull { root -> root.children.find { it.id == id } }
 
@@ -154,7 +160,7 @@ internal fun ChatQuery.preview(rows: List<ChatSummary>, id: String, edit: ChatEd
     }
     return rows.mapNotNull { row ->
         when {
-            row.id == id -> change(row).takeIf { search.isNotBlank() || (it.archived == filters.archived && matches(it)) }
+            row.id == id -> change(row).takeIf { search.isNotBlank() || keeps(it) }
             row.children.any { it.id == id } -> row.copy(children = row.children.map { if (it.id == id) change(it) else it })
             else -> row
         }
