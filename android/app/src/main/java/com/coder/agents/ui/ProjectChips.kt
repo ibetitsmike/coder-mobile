@@ -111,8 +111,12 @@ internal fun ProjectSheetRow(project: ChatProject, count: Int?, selected: Boolea
 
 @Composable
 internal fun ProjectTile(project: ChatProject, loadIcon: Boolean = true) {
-    val icon = LocalProjectIcons.current?.image(project.icon, loadIcon)
-    val name = project.name
+    IconTile(project.name, project.icon, loadIcon)
+}
+
+@Composable
+internal fun IconTile(name: String, source: String?, loadIcon: Boolean = true) {
+    val icon = LocalProjectIcons.current?.image(source, loadIcon)
     val colors = CoderTheme.colors
     Box(
         Modifier.clearAndSetSemantics {}.size(20.dp).background(colors.surfaceSecondary, RoundedCornerShape(4.dp))

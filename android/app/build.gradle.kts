@@ -31,6 +31,7 @@ android {
         applicationId = "com.coder.mobile"
         minSdk = 33
         targetSdk = 36
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         versionCode = providers.gradleProperty("coderVersionCode").orNull?.let {
             requireNotNull(it.toIntOrNull()?.takeIf { code -> code in 1..2_100_000_000 }) {
                 "coderVersionCode must be a positive Google Play version code"
@@ -77,6 +78,7 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.12.2")
     implementation("androidx.glance:glance-appwidget:1.2.0")
     implementation("androidx.window:window:1.5.0")
+    implementation("androidx.work:work-runtime:2.11.2")
     implementation("androidx.browser:browser:1.9.0")
     implementation("net.openid:appauth:0.11.1")
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.10.0")
@@ -87,6 +89,8 @@ dependencies {
     implementation("org.commonmark:commonmark-ext-footnotes:0.33.0")
     implementation("org.commonmark:commonmark-ext-gfm-strikethrough:0.33.0")
     implementation("org.commonmark:commonmark-ext-gfm-tables:0.33.0")
+    androidTestImplementation("androidx.test:runner:1.7.0")
+    androidTestImplementation("androidx.test.ext:junit:1.3.0")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
     testImplementation("org.json:json:20250517")

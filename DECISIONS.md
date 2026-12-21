@@ -322,6 +322,19 @@ The size does not grow with Dynamic Type, as the system bar's does not; the
 controls show the large content viewer instead, and a crowded regular bar
 drops the tab titles before any control shrinks.
 
+### O10 Android can check for notifications in the background (2026-12-21)
+
+[Issue #1](https://github.com/ibetitsmike/coder-mobile/issues/1) makes a
+narrow exception to handoff rule 8 and docs/12 G21 and G25. For each saved
+account that opts in, Android may use WorkManager to read recent chats and
+workspace builds over the existing authenticated APIs, even when the app is
+closed. The user chooses 15, 30, 60 or 120 minutes. Android may delay or
+skip checks, so these local alerts do not guarantee push delivery.
+
+The first check establishes a quiet baseline. Checks stop on opt-out or
+sign-out. This does not extend foreground list polling beyond the visible
+screen or allow a persistent background connection.
+
 ## Parity choices
 
 Calls made to match the web where the product owner may want something

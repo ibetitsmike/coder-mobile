@@ -42,7 +42,7 @@ private val choicesSaver = Saver<NotificationChoices, BooleanArray>(
     restore = { NotificationChoices(it[0], it[1], it[2], it[3], it[4]) },
 )
 
-private fun createChannels(context: Context) {
+internal fun createChannels(context: Context) {
     val manager = context.getSystemService(NotificationManager::class.java)
     manager.createNotificationChannels(NotificationKind.entries.map {
         NotificationChannel(

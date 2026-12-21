@@ -45,6 +45,7 @@ import com.coder.agents.ui.DeploymentScreen
 import com.coder.agents.ui.HomeSection
 import com.coder.agents.ui.NotificationChoices
 import com.coder.agents.ui.NotificationsScreen
+import com.coder.agents.ui.NotificationSettings
 import com.coder.agents.ui.WelcomeScreen
 import com.coder.agents.ui.WorkspaceScreen
 import com.coder.agents.ui.theme.CoderTheme
@@ -79,6 +80,9 @@ class DesignActivity : ComponentActivity() {
                                 Discovery.Found(it, "v2.35", Endpoints(url, url, url, url, url))
                             },
                             onContinue = { screen = "03-notifications-and-lock" },
+                        )
+                        "notification-settings" -> NotificationSettings(
+                            getSharedPreferences("design-notifications", MODE_PRIVATE), "https://coder.example.com/".toHttpUrl(), ::finish,
                         )
                         "03-notifications-and-lock" -> NotificationsScreen(
                             choices, canLock = true, onChange = { choices = it }, onBack = ::finish,
@@ -126,7 +130,7 @@ class DesignActivity : ComponentActivity() {
                             SampleThread(composer, { screen = "04-chats" }) { screen = "07-panel-git" }
                             if (screen == "07-panel-git") SampleGit(composer) { screen = "06-conversation" }
                         }
-                        "08-composer-model-picker" -> composer.NewChat { screen = "04-chats" }
+                        "08-composer-model-picker", "new-chat-organization" -> composer.NewChat { screen = "04-chats" }
                         else -> WelcomeScreen(onConnect = { screen = "02-deployment-url" }, onDocs = ::finish)
                     }
                 }

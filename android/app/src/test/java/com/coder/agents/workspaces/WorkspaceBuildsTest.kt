@@ -59,6 +59,19 @@ class WorkspaceBuildsTest {
         }
     }
 
+    @Test fun `alert opens the original build only for the owning workspace`() = runBlocking {
+        val alerts = WorkspaceBuilds(origin) { request ->
+            when (request.url.encodedPath) {
+                "/api/v2/workspaces/w" -> workspace.toString()
+                "/api/v2/workspacebuilds/old" -> """{"id":"old","workspace_id":"w","status":"failed"}"""
+                else -> error("unexpected request")
+            }
+        }
+        assertNull(alerts.alertedBuild("w", "old", "someone-else"))
+        assertEquals("b", alerts.alertedBuild("w", "b", "u")?.build?.id)
+        assertEquals("old", alerts.alertedBuild("w", "old", "u")?.build?.id)
+    }
+
     private fun run(action: WorkspaceAction, row: Workspace = decodeWorkspace(workspace)) = runBlocking {
         builds.run(row, action) { refreshes++ }
     }

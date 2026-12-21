@@ -31,6 +31,15 @@ class NewChatRequestsTest {
             "b":{"action":"create","object":{"resource_type":"chat","owner_id":"me","organization_id":"b"}}}}""")
     }
 
+    @Test fun `organization icons decode when present and drop missing, null or blank values`() {
+        val orgs = decodeOrganizations("""[
+            {"id":"a","name":"one"}, {"id":"b","name":"two","icon":null},
+            {"id":"c","name":"three","icon":" "}, {"id":"d","name":"four","icon":"/icons/logo.svg"},
+            {"id":"e","name":"five","icon":"https://cdn.example.com/icon.png"}
+        ]""")
+        assertEquals(listOf(null, null, null, "/icons/logo.svg", "https://cdn.example.com/icon.png"), orgs.map { it.icon })
+    }
+
     @Test fun `workspace and override catalogs are scoped to self`() {
         assertEquals("$host/api/v2/workspaces?q=owner%3Ame&limit=0", requests.workspaces.toString())
         assertEquals("$host/api/v2/organizations/org/members/me/chats/model-overrides", requests.overrides("org").toString())

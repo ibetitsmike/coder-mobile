@@ -111,6 +111,9 @@ enum ScreenHarness {
         Route(ids: ["Agents-NewChat"]) { _ in
             AnyView(HarnessNewChat())
         },
+        Route(ids: ["Debug-NewChatOrganizations"]) { _ in
+            AnyView(HarnessNewChat(access: .multiple).environment(\.remoteIcons, IconPickerHarness.store))
+        },
         Route(ids: ["NewChat-Workspace"]) { _ in
             AnyView(HarnessNewChat(attachesWorkspace: true))
         },
