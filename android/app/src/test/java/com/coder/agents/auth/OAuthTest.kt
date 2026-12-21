@@ -61,7 +61,7 @@ class OAuthTest {
         assertEquals(listOf("POST /register", "GET /clients/client"), requests.map { "${it.method} ${it.url.encodedPath}" })
         val json = JSONObject(Buffer().apply { requests.first().body!!.writeTo(this) }.readUtf8())
         assertEquals("none", json.getString("token_endpoint_auth_method"))
-        assertEquals("com.coder.agents://oauth2/callback", json.getJSONArray("redirect_uris").getString(0))
+        assertEquals("com.coder.mobile://oauth2/callback", json.getJSONArray("redirect_uris").getString(0))
         assertEquals("Bearer management", requests.last().header("Authorization"))
     }
 

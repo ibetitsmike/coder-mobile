@@ -19,7 +19,7 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
-internal const val callbackUri = "com.coder.agents://oauth2/callback"
+internal const val callbackUri = "com.coder.mobile://oauth2/callback"
 internal const val sessionKey = "session"
 
 internal class OAuth(private val http: OkHttpClient = coderHttp) {

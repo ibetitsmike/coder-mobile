@@ -55,9 +55,13 @@ xcodebuild -project CoderApp/CoderApp.xcodeproj -scheme CoderApp \
   TestFlight app (`com.coder.agents`, displayed as Coder.com).
 - [feedback.swift](tools/device/feedback.swift) downloads tester feedback.
 
-Use a full checkout for TestFlight. Its build number counts all commits
-reachable from HEAD, including Android history. Run
-`tools/device/testflight.sh --export` to sign and export to `build/TestFlight/Export/` without uploading.
+Set `CODER_BUILD_NUMBER` to a positive integer before running the TestFlight
+script. Reserve a number higher than all previously uploaded and pending
+builds for the app. Use one sequence across machines and release branches.
+The script does not derive a build number from Git or query App Store Connect.
+
+To sign and export to `build/TestFlight/Export/` without uploading, run
+`tools/device/testflight.sh --export` from `ios/` with that variable set.
 
 The install and TestFlight scripts stamp builds with the short commit SHA.
 Settings shows the SHA beside the version, with `-dirty` for uncommitted

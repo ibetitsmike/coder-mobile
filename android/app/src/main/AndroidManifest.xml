@@ -67,7 +67,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="com.coder.agents" android:host="oauth2" android:path="/callback" />
+                <data android:scheme="${applicationId}" android:host="oauth2" android:path="/callback" />
             </intent-filter>
         </activity>
         <receiver android:name=".alerts.AlertReceiver" android:exported="false" />

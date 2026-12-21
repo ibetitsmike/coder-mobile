@@ -1,8 +1,26 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application") version "8.13.2"
     id("org.jetbrains.kotlin.android") version "2.2.21"
     id("org.jetbrains.kotlin.plugin.compose") version "2.2.21"
 }
+
+val signingPropertiesPath = providers.environmentVariable("ANDROID_KEYSTORE_PROPERTIES").orNull
+val signingProperties = Properties().apply {
+    val propertiesFile = file(signingPropertiesPath ?: "${System.getProperty("user.home")}/.config/coder-play/keystore.properties")
+    if (signingPropertiesPath != null || propertiesFile.isFile) {
+        propertiesFile.inputStream().use { load(it) }
+    }
+}
+
+fun signingValue(environment: String, property: String): String? =
+    providers.environmentVariable(environment).orNull ?: signingProperties.getProperty(property)
+
+val releaseStoreFile = signingValue("ANDROID_KEYSTORE_PATH", "storeFile")
+val releaseStorePassword = signingValue("ANDROID_KEYSTORE_PASSWORD", "storePassword")
+val releaseKeyAlias = signingValue("ANDROID_KEY_ALIAS", "keyAlias")
+val releaseKeyPassword = signingValue("ANDROID_KEY_PASSWORD", "keyPassword")
 
 android {
     namespace = "com.coder.agents"
@@ -10,11 +28,29 @@ android {
     buildToolsVersion = "36.0.0"
 
     defaultConfig {
-        applicationId = "com.coder.agents"
+        applicationId = "com.coder.mobile"
         minSdk = 33
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1"
+        versionCode = providers.gradleProperty("coderVersionCode").orNull?.let {
+            requireNotNull(it.toIntOrNull()?.takeIf { code -> code in 1..2_100_000_000 }) {
+                "coderVersionCode must be a positive Google Play version code"
+            }
+        } ?: 1
+        versionName = providers.gradleProperty("coderVersionName").orNull?.also {
+            require(it.isNotBlank()) { "coderVersionName must not be blank" }
+        } ?: "0.1.0"
+    }
+
+    val signingValues = listOf(releaseStoreFile, releaseStorePassword, releaseKeyAlias, releaseKeyPassword)
+    if (signingValues.any { it != null }) {
+        require(signingValues.none { it.isNullOrBlank() }) { "Incomplete Android release signing configuration" }
+        val releaseSigning = signingConfigs.create("release") {
+            storeFile = file(requireNotNull(releaseStoreFile))
+            storePassword = releaseStorePassword
+            keyAlias = releaseKeyAlias
+            keyPassword = releaseKeyPassword
+        }
+        buildTypes.getByName("release").signingConfig = releaseSigning
     }
 
     sourceSets.getByName("main").assets.srcDir("../../shared/rendering/assets")
