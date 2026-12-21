@@ -113,6 +113,13 @@ internal fun WorkspaceActions(
                 }
                 ActionRow(actionIcon, action.label) { choose(action) }
             }
+            if (row.ownerId == controller.userId) {
+                ActionRow(if (row.favorite) R.drawable.ic_star_off else R.drawable.ic_star,
+                    if (row.favorite) R.string.ws_unfavorite else R.string.ws_favorite) {
+                    controller.submitFavorite(row)
+                    dismiss()
+                }
+            }
             ActionRow(R.drawable.ic_build_log, R.string.ws_build_log) { log = true }
         }
     }

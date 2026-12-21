@@ -63,6 +63,11 @@ internal class WorkspaceFeed(
         if (!loading && failure == null) request.compareAndSet(null, nextOffset ?: return)
     }
 
+    // A local change to the published page. The next load replaces it with the server's rows.
+    fun patch(id: String, update: (Workspace) -> Workspace) {
+        page = page?.let { current -> current.copy(rows = current.rows.map { if (it.id == id) update(it) else it }) }
+    }
+
     suspend fun run(focus: () -> String? = { null }) {
         refresh()
         while (true) {

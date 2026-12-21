@@ -91,6 +91,15 @@ class WorkspaceActionsTest {
             "stop":{"object":$target,"action":"stop"},"update":{"object":$target,"action":"update"}}}""")
     }
 
+    @Test fun `favorite sends an empty put or delete on the workspace favorite path`() {
+        for ((on, method) in listOf(true to "PUT", false to "DELETE")) {
+            val request = requests.favorite(row, on)
+            assertEquals(method, request.method)
+            assertEquals("/api/v2/workspaces/w/favorite", request.url.encodedPath)
+            request.assertBody("")
+        }
+    }
+
     @Test fun `build log requests omit the cursor for a snapshot and append the int64 cursor after`() {
         assertEquals("https://coder.example.com:9443/api/v2/workspacebuilds/build/logs", requests.logs(build.id).toString())
         assertNull(requests.logs(build.id).query)

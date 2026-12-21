@@ -68,6 +68,10 @@ internal fun WorkspaceDetail(
                 Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back))
             }
             Text(stringResource(R.string.workspaces_title), Modifier.weight(1f), style = type.listTitle)
+            if (row.ownerId == controller.userId) IconButton(onClick = { controller.submitFavorite(row, detail) }) {
+                Icon(painterResource(if (row.favorite) R.drawable.ic_star_filled else R.drawable.ic_star),
+                    stringResource(if (row.favorite) R.string.ws_unfavorite else R.string.ws_favorite))
+            }
             IconButton(onClick = feed::refresh, enabled = !feed.loading) {
                 Icon(painterResource(R.drawable.ic_git_refresh), stringResource(R.string.git_refresh))
             }
