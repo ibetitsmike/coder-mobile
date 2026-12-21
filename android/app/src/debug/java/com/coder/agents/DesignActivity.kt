@@ -14,8 +14,12 @@ import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import com.coder.agents.auth.Account
 import com.coder.agents.auth.Discovery
 import com.coder.agents.auth.Endpoints
+import com.coder.agents.auth.OAuth
+import com.coder.agents.auth.Session
+import com.coder.agents.auth.Tokens
 import com.coder.agents.chats.ChatAction
 import com.coder.agents.chats.actions
 import com.coder.agents.chats.ChatWrites
@@ -49,15 +53,22 @@ import com.coder.agents.ui.NotificationSettings
 import com.coder.agents.ui.WelcomeScreen
 import com.coder.agents.ui.WorkspaceScreen
 import com.coder.agents.ui.theme.CoderTheme
+import com.coder.agents.workspaces.BuildRequests
 import com.coder.agents.workspaces.Workspace
+import com.coder.agents.workspaces.WorkspaceDetailFeed
 import com.coder.agents.workspaces.WorkspaceBuild
 import com.coder.agents.workspaces.WorkspaceBuilds
 import com.coder.agents.workspaces.WorkspaceController
 import com.coder.agents.workspaces.WorkspaceFeed
 import com.coder.agents.workspaces.WorkspacePage
+import java.io.IOException
 import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
 
 class DesignActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -117,7 +128,8 @@ class DesignActivity : ComponentActivity() {
                                     })
                                 },
                                 workspaces = { list ->
-                                    WorkspaceScreen(workspaces, list, host, ::finish, chat, openDashboard = { finish() },
+                                    WorkspaceScreen(workspaces, remember { sampleDetailFeed() }, list, host, ::finish,
+                                        chat, openDashboard = { finish() },
                                         initialActions = "quota-api".takeIf { screen == "10-workspace-actions" })
                                 },
                                 settings = {
@@ -323,6 +335,21 @@ private fun SampleGit(composer: SampleComposer, pane: Boolean = false, expanded:
             composer.add(it)
             if (pane) panel = panel.copy(comment = null) else dismiss()
         }, onViewPr = {})
+}
+
+// A detail feed whose requests all fail: the harness detail page falls back
+// to the row it opened from, the same way a network error does.
+private fun sampleDetailFeed(): WorkspaceDetailFeed {
+    val origin = "https://coder.example.com".toHttpUrl()
+    val account = Account(origin, "client", origin.resolve("token")!!, origin.resolve("revoke")!!,
+        "sample", "demo", Tokens("first", "refresh"))
+    val session = Session(account, OAuth(OkHttpClient.Builder()
+        .addInterceptor { throw IOException() }.build())) {}
+    val sockets = object : WebSocket.Factory {
+        override fun newWebSocket(request: Request, listener: WebSocketListener): WebSocket =
+            throw IOException()
+    }
+    return WorkspaceDetailFeed(session, BuildRequests(origin), sockets)
 }
 
 private fun sampleWorkspaces(scope: CoroutineScope): WorkspaceController {

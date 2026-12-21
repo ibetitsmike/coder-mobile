@@ -25,6 +25,15 @@
     <string name="ws_history_empty">No results found</string>
     <string name="ws_no_logs">No logs available</string>
     <string name="ws_chats">Agent chats</string>
+    <string name="ws_unhealthy">Unhealthy</string>
+    <string name="ws_details">Details</string>
+    <string name="ws_detail_owner">Owner</string>
+    <string name="ws_detail_template">Template</string>
+    <string name="ws_detail_version">Version</string>
+    <string name="ws_detail_last_used">Last used</string>
+    <string name="ws_detail_ssh">SSH</string>
+    <string name="ws_ssh_copy">Copy SSH command</string>
+    <string name="ws_apps">Open</string>
     <string name="ws_activate">Activate</string>
     <string name="ws_start">Start</string>
     <string name="ws_restart">Restart</string>

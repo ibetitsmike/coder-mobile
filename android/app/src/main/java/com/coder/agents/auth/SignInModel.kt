@@ -28,6 +28,7 @@ import com.coder.agents.demo.DemoServer
 import com.coder.agents.workspaces.WorkspaceBuilds
 import com.coder.agents.workspaces.WorkspaceController
 import com.coder.agents.workspaces.WorkspaceRequests
+import com.coder.agents.workspaces.WorkspaceDetailFeed
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -88,6 +89,7 @@ internal class SignedIn(
         pages.feed(query, session::request)
     }
     val workspaceLogs = WorkspaceToolLogs(session, workspaces.builds, expired)
+    val workspaceDetail = WorkspaceDetailFeed(session, workspaces.builds.requests)
     val alerts = if (session.demo == null) AgentAlerts(application, session, prefs, scope, workspaces, expired) else null
     val chats = DeploymentChats(session, { chat, kind -> alerts?.observe(chat, kind) })
     private val drafts = ConcurrentHashMap<String, Composer>()

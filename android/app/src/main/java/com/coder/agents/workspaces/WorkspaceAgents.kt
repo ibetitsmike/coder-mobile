@@ -3,6 +3,8 @@ package com.coder.agents.workspaces
 import com.coder.agents.R
 import com.coder.agents.conversation.partTime
 import java.time.Instant
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -219,3 +221,39 @@ internal fun sshCommand(
         else "ssh ${agent.name}.${workspace.name}.${workspace.ownerName}.$suffix"
     }
 }
+
+// The characters encodeURIComponent leaves alone, for an app slug.
+private const val slugKeep = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.!~*'()"
+
+// getAppHref (site/src/modules/apps/apps.ts:131-168) reduced to the forms a
+// phone can open. Android never queries the regions API, so a subdomain app
+// falls back to the path form on the deployment origin. A command app opens
+// the web terminal and an external URL the browser cannot take (a custom
+// protocol, or a $SESSION_TOKEN placeholder that would need token minting)
+// has no link here.
+internal fun agentAppUrl(
+    app: AgentApp,
+    workspace: Workspace,
+    agent: WorkspaceAgent,
+    origin: HttpUrl,
+): HttpUrl? {
+    if (app.external) {
+        val url = app.url ?: return null
+        if (url.contains("\$SESSION_TOKEN")) return null
+        return url.toHttpUrlOrNull()
+    }
+    if (app.command != null) return null
+    val base = origin.toString().removeSuffix("/")
+    val slug = encodeSlug(app.slug)
+    return "$base/@${workspace.ownerName}/${workspace.name}.${agent.name}/apps/$slug/".toHttpUrlOrNull()
+}
+
+// Keep the trailing slash: the backend redirects a path app without it.
+private fun encodeSlug(value: String) = buildString {
+    for (byte in value.toByteArray(Charsets.UTF_8)) {
+        val char = byte.toInt().toChar()
+        if (char in slugKeep) append(char) else append('%').append(HEX[(byte.toInt() shr 4) and 0xF]).append(HEX[byte.toInt() and 0xF])
+    }
+}
+
+private const val HEX = "0123456789ABCDEF"

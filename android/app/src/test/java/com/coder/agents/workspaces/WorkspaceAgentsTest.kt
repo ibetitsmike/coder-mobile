@@ -2,8 +2,10 @@ package com.coder.agents.workspaces
 
 import org.json.JSONArray
 import org.json.JSONObject
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -71,5 +73,38 @@ class WorkspaceAgentsTest {
         assertEquals("agent-one", agents[1].parentId)
         assertEquals("https://demo.coder.invalid/troubleshooting", agents[0].troubleshooting)
         assertTrue(agents[0].health.healthy && agents[0].health.reason == null)
+    }
+
+    @Test fun `app links keep the path form with a trailing slash and percent encoded slugs`() {
+        val origin = "https://coder.example.com/".toHttpUrl()
+        val agent = workspace().agents.first()
+        val app = agent.apps.single().copy(subdomain = false, subdomainName = null)
+        assertEquals("https://coder.example.com/@demo/dev.main/apps/code/",
+            agentAppUrl(app, workspace(), agent, origin).toString())
+        val spaced = app.copy(slug = "50 off")
+        assertEquals("https://coder.example.com/@demo/dev.main/apps/50%20off/",
+            agentAppUrl(spaced, workspace(), agent, origin).toString())
+    }
+
+    @Test fun `subdomain apps fall back to the path form without a region`() {
+        val origin = "https://coder.example.com/".toHttpUrl()
+        val agent = workspace().agents.first()
+        val url = agentAppUrl(agent.apps.single(), workspace(), agent, origin)
+        assertEquals("https://coder.example.com/@demo/dev.main/apps/code/", url.toString())
+    }
+
+    @Test fun `command apps and unusable external urls have no link`() {
+        val origin = "https://coder.example.com/".toHttpUrl()
+        val agent = workspace().agents.first()
+        assertNull(agentAppUrl(AgentApp("a", "run", command = "top"), workspace(), agent, origin))
+        assertNull(agentAppUrl(AgentApp("a", "ide", external = true, url = "vscode://coder.coder-remote/open"),
+            workspace(), agent, origin))
+        assertNull(agentAppUrl(AgentApp("a", "ide", external = true,
+            url = "vscode://coder.coder-remote/open?url=https://coder.example.com&token=\$SESSION_TOKEN"),
+            workspace(), agent, origin))
+        assertEquals("https://status.example.com/",
+            agentAppUrl(AgentApp("a", "status", external = true, url = "https://status.example.com/"),
+                workspace(), agent, origin).toString())
+        assertNull(agentAppUrl(AgentApp("a", "broken", external = true), workspace(), agent, origin))
     }
 }

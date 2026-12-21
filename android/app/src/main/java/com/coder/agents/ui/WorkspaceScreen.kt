@@ -43,6 +43,7 @@ import okhttp3.HttpUrl
 @Composable
 internal fun WorkspaceScreen(
     controller: WorkspaceController,
+    detail: WorkspaceDetailFeed,
     list: LazyListState,
     host: String,
     onExpired: () -> Unit,
@@ -117,12 +118,12 @@ internal fun WorkspaceScreen(
     val rows = remember(page, controller.filter) { page?.rows.orEmpty().filter(controller.filter::matches) }
     val error = feed.failure
     val filtered = query != WorkspaceQuery() || controller.filter != WorkspaceFilter.All
-    val detail = detailId?.let { id -> page?.rows?.firstOrNull { it.id == id } }
-    if (detailId != null && page != null && detail == null) LaunchedEffect(detailId) { detailId = null }
-    if (detail != null) {
+    val row = detailId?.let { id -> page?.rows?.firstOrNull { it.id == id } }
+    if (detailId != null && page != null && row == null) LaunchedEffect(detailId) { detailId = null }
+    if (row != null) {
         Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-            WorkspaceActions(controller, detail, now, icons.image(detail.templateIcon), onExpired, onChat,
-                dashboard = { dashboard(detail) }, dismiss = { detailId = null }, asPage = true)
+            WorkspaceActions(controller, detail, row, now, icons.image(row.templateIcon), onExpired, onChat,
+                dashboard = { dashboard(row) }, dismiss = { detailId = null }, asPage = true)
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
         }
         return
@@ -196,7 +197,7 @@ internal fun WorkspaceScreen(
     if (selected != null && page != null) {
         val row = rows.firstOrNull { it.id == selected }
         if (row == null || error != null) LaunchedEffect(selected) { selected = null }
-        else WorkspaceActions(controller, row, now, icons.image(row.templateIcon), onExpired, onChat,
+        else WorkspaceActions(controller, null, row, now, icons.image(row.templateIcon), onExpired, onChat,
             dashboard = { dashboard(row) }, dismiss = { selected = null })
     }
 }
