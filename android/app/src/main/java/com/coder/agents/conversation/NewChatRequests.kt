@@ -6,7 +6,8 @@ import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
 
-internal data class Organization(val id: String, val name: String, val default: Boolean, val slug: String = name)
+internal data class Organization(val id: String, val name: String, val default: Boolean, val slug: String = name,
+    val icon: String? = null)
 internal data class ChatWorkspace(val id: String, val name: String, val organization: String, val connected: Boolean = false)
 internal data class ModelOverride(val model: String? = null, val effort: String? = null)
 
@@ -15,7 +16,8 @@ internal fun decodeOrganizations(body: String): List<Organization> {
     return List(rows.length()) { index ->
         val row = rows.getJSONObject(index)
         Organization(row.getString("id"), row.optional("display_name")?.takeIf { it.isNotBlank() } ?: row.getString("name"),
-            row.optBoolean("is_default"), row.getString("name"))
+            row.optBoolean("is_default"), row.getString("name"),
+            row.optional("icon")?.takeIf { it.isNotBlank() })
     }.filter { validResourceId(it.id) }
 }
 

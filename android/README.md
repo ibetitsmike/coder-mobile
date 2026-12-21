@@ -246,8 +246,11 @@ command and description. **More** lists actions beyond the first three.
 Choosing an action edits the draft without sending it.
 
 Use **New chat** to start a conversation. If your deployment offers multiple
-permitted organizations, choose one before selecting a project. Use the plus
-menu to attach a workspace. Switching organizations clears both selections.
+permitted organizations, tap the organization above the message field.
+Search by display name or slug. The picker shows deployment icons or falls
+back to initials. Use the plus menu to choose a project or attach a workspace.
+Changing organizations keeps your prompt, clears both selections and asks
+before removing attachments tied to the previous organization.
 The first message uses the deployment's available models and your personal
 root override when applicable. Tap the model name to choose another model.
 The model list stays open so you can adjust **Effort** at the bottom when
@@ -359,6 +362,7 @@ adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es C
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 05-chat-actions
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 06-conversation
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 07-panel-git
+adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen new-chat-organization
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 08-composer-model-picker
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 09-workspaces
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 10-workspace-actions

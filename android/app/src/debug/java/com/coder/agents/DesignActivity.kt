@@ -126,7 +126,7 @@ class DesignActivity : ComponentActivity() {
                             SampleThread(composer, { screen = "04-chats" }) { screen = "07-panel-git" }
                             if (screen == "07-panel-git") SampleGit(composer) { screen = "06-conversation" }
                         }
-                        "08-composer-model-picker" -> composer.NewChat { screen = "04-chats" }
+                        "08-composer-model-picker", "new-chat-organization" -> composer.NewChat { screen = "04-chats" }
                         else -> WelcomeScreen(onConnect = { screen = "02-deployment-url" }, onDocs = ::finish)
                     }
                 }

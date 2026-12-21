@@ -6,6 +6,9 @@
     <string name="new_chat_workspace_hint">Describe the task. The agent starts in the workspace above.</string>
     <string name="new_chat_org">Organization: %1$s</string>
     <string name="new_chat_org_search">Find organization…</string>
+    <string name="new_chat_org_change">Change organization?</string>
+    <string name="new_chat_org_attachments">Changing organization will remove your current attachments.</string>
+    <string name="new_chat_org_continue">Continue</string>
     <string name="new_chat_org_empty">No organizations found</string>
     <string name="new_chat_project">Project: %1$s</string>
     <string name="new_chat_project_search">Search…</string>

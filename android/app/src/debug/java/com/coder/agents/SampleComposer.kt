@@ -20,6 +20,7 @@ internal class SampleComposer(screen: String?) {
         const val line = "deadline := time.Now().Add(r.timeout)"
     }
 
+    private val newChat = screen == "new-chat-organization"
     private val picker = screen == "08-composer-model-picker"
     private val models = listOf("Opus", "Sonnet", "Haiku").map {
         ChatModel(it, "$it 5.5", "anthropic", "Anthropic", listOf("low", "medium", "high", "xhigh"), "high")
@@ -52,7 +53,7 @@ internal class SampleComposer(screen: String?) {
     fun Controls(current: ConversationView? = null) {
         val focus = remember { FocusRequester() }
         var planning by remember { mutableStateOf(false) }
-        var running by remember { mutableStateOf(!picker) }
+        var running by remember { mutableStateOf(!picker && !newChat) }
         val view = if (queue == null) null else current?.copy(history = queue, composer = editor)
         fun change(action: QueueChange) {
             val next = view?.beginQueue(action) ?: return
@@ -99,11 +100,25 @@ internal class SampleComposer(screen: String?) {
             }, title = {
                 Column {
                     Text(stringResource(R.string.new_chat), style = CoderTheme.type.barTitle)
-                    Text("coder-dev-demo · Platform API", style = CoderTheme.type.listSupporting, color = CoderTheme.colors.contentSecondary)
+                    if (!newChat) Text("coder-dev-demo · Platform API", style = CoderTheme.type.listSupporting, color = CoderTheme.colors.contentSecondary)
                 }
             })
             Spacer(Modifier.weight(1f))
-            Text(stringResource(R.string.new_chat_workspace_hint), Modifier.padding(16.dp),
+            if (newChat) {
+                val organizations = remember { listOf(
+                    Organization("1", "Engineering", true, "eng"),
+                    Organization("2", "Mobile Platform", false, "android"),
+                    Organization("3", "Research and Development", false, "labs"),
+                ) }
+                var selected by remember { mutableStateOf(organizations.first()) }
+                OrganizationSelector(organizations, selected, enabled = true, removesAttachments = false, icon = {
+                    when (it.id) {
+                        "1" -> Icon(painterResource(R.drawable.ic_workspaces), null, Modifier.size(20.dp))
+                        "2" -> Icon(painterResource(R.drawable.ic_bot), null, Modifier.size(20.dp))
+                        else -> IconTile(it.name, null)
+                    }
+                }) { id -> selected = organizations.first { it.id == id } }
+            } else Text(stringResource(R.string.new_chat_workspace_hint), Modifier.padding(16.dp),
                 style = CoderTheme.type.bodySmall, color = CoderTheme.colors.contentSecondary)
             Controls()
         }

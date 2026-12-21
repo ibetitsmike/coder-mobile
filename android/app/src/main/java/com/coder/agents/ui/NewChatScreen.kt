@@ -33,7 +33,6 @@ import com.coder.agents.ui.theme.CoderTheme
 import kotlinx.coroutines.launch
 
 private enum class Selector(val title: Int) {
-    Organization(R.string.new_chat_org_search),
     Project(R.string.projects_title),
     Workspace(R.string.new_chat_workspace),
 }
@@ -147,6 +146,11 @@ internal fun NewChatScreen(
         val typing = state.enabled && voice.preview == null
         val usage = rememberComposerContext()
         val projectAction = remember(state.skillScope) { mutableStateOf<SkillOption?>(null) }
+        OrganizationSelector(state.organizations, org, enabled = !state.submitting && !state.loading,
+            removesAttachments = state.draft.files.any { !it.staged }) {
+            form.chooseOrganization(it)
+            revision++
+        }
         ComposerSurface(state.model == null, typing, form::edit, content = {
             ComposerAttachments(state.draft.files, creating = true, enabled = typing, edit = form::edit)
             SkillEditor(voice.preview ?: state.draft, menu, false, typing, focus, state.modifierEnter,
@@ -157,11 +161,6 @@ internal fun NewChatScreen(
                 state.canSend, state.submitting, onSend = { send() }, menu = {
                     ComposerMenu(typing, pick.takeIf { typing }, workspace?.name, workspacePicker, mcp,
                         state.planning, form::plan) { dismiss ->
-                        if (org != null && state.organizations.size > 1) {
-                            DropdownMenuItem(text = { Text(stringResource(R.string.new_chat_org, org.name)) },
-                                enabled = !state.submitting && !state.loading,
-                                onClick = { dismiss(); selector = Selector.Organization })
-                        }
                         if (org != null) {
                             val label = project?.name ?: stringResource(R.string.new_chat_no_project)
                             DropdownMenuItem(text = { Text(stringResource(R.string.new_chat_project, label)) },
@@ -185,11 +184,6 @@ internal fun NewChatScreen(
     AgentSheet(onDismissRequest = { selector = null }, skipPartiallyExpanded = false,
         modifier = Modifier.semantics { paneTitle = title }) {
         when (which) {
-            Selector.Organization -> ChoiceList(state.organizations.map { it.id to it.name }, state.organization,
-                R.string.new_chat_org_search, R.string.new_chat_org_empty) {
-                selector = null
-                if (it != state.organization) { form.chooseOrganization(it); revision++ }
-            }
             Selector.Project -> ChoiceList(listOf("" to stringResource(R.string.new_chat_no_project)) + available.map { it.id to it.name },
                 project?.id.orEmpty(), R.string.new_chat_project_search, R.string.new_chat_project_empty) {
                 selector = null
@@ -211,10 +205,15 @@ internal fun ChoiceList(
     prompt: Int,
     empty: Int,
     disabled: Map<String, String> = emptyMap(),
+    aliases: Map<String, String> = emptyMap(),
+    leading: @Composable ((String) -> Unit)? = null,
     onPick: (String) -> Unit,
 ) {
     var query by remember { mutableStateOf("") }
-    val filtered = items.filter { it.second.contains(query.trim(), ignoreCase = true) }
+    val term = query.trim()
+    val filtered = items.filter { (id, name) ->
+        name.contains(term, ignoreCase = true) || aliases[id]?.contains(term, ignoreCase = true) == true
+    }
     OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         singleLine = true, placeholder = { Text(stringResource(prompt)) })
     LazyColumn(Modifier.fillMaxWidth().selectableGroup(), contentPadding = PaddingValues(16.dp)) {
@@ -224,6 +223,10 @@ internal fun ChoiceList(
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
                 .selectable(id == selected, enabled = reason == null, role = Role.RadioButton, onClick = { onPick(id) }),
                 verticalAlignment = Alignment.CenterVertically) {
+                if (leading != null) {
+                    leading(id)
+                    Spacer(Modifier.width(12.dp))
+                }
                 Column(Modifier.weight(1f)) {
                     Text(name, style = CoderTheme.type.listTitle,
                         color = if (reason == null) CoderTheme.colors.contentPrimary else CoderTheme.colors.contentSecondary)
