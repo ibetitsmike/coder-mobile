@@ -38,12 +38,14 @@ internal class WorkspaceDetailFeed(
     val metadata = mutableStateMapOf<String, List<AgentMetadata>>()
     var ssh by mutableStateOf<SshConfig?>(null)
         private set
+    private var watching by mutableStateOf(false)
     var appHost by mutableStateOf<String?>(null)
         private set
 
-    // The list knows the chat, and is newer right after an action starts a build.
+    // The list keeps polling, so it wins while the watch is down and right
+    // after an action starts a build. Only the list knows the chat.
     fun current(row: Workspace): Workspace {
-        val live = workspace?.takeIf { it.id == row.id } ?: return row
+        val live = workspace?.takeIf { watching && it.id == row.id } ?: return row
         val listed = row.build.created
         if (listed != null && live.build.created?.isBefore(listed) == true) return row
         return live.copy(chatId = row.chatId)
@@ -55,6 +57,7 @@ internal class WorkspaceDetailFeed(
             failure = null
             metadata.clear()
         }
+        watching = false
         val connectedAgents = MutableStateFlow<List<String>>(emptyList())
         val url = requests.workspace(id)
         fun apply(row: JSONObject) {
@@ -82,7 +85,8 @@ internal class WorkspaceDetailFeed(
         launch { appHost = wildcard() }
         launch {
             fetch()
-            session.watch({ requests.watch(id) }, sockets, onOpen = { fetch() }) { frame ->
+            session.watch({ requests.watch(id) }, sockets, onOpen = { fetch(); watching = failure == null },
+                onDisconnect = { watching = false }) { frame ->
                 try {
                     val event = JSONObject(frame)
                     if (event.optString("type") == "data") apply(event.getJSONObject("data"))
@@ -102,14 +106,18 @@ internal class WorkspaceDetailFeed(
 
     private suspend fun watchMetadata(agentId: String) {
         val url = requests.agentMetadata(agentId)
-        session.watch({ url }, sockets, onOpen = {}) { frame ->
-            try {
-                val event = JSONObject(frame)
-                if (event.optString("type") != "data") return@watch
-                metadata[agentId] = decodeAgentMetadata(event.getJSONArray("data"))
-            } catch (_: JSONException) {
-                // Skip a frame the decoder cannot read.
+        try {
+            session.watch({ url }, sockets, onOpen = {}, onDisconnect = { metadata.remove(agentId) }) { frame ->
+                try {
+                    val event = JSONObject(frame)
+                    if (event.optString("type") != "data") return@watch
+                    metadata[agentId] = decodeAgentMetadata(event.getJSONArray("data"))
+                } catch (_: JSONException) {
+                    // Skip a frame the decoder cannot read.
+                }
             }
+        } finally {
+            metadata.remove(agentId)
         }
     }
 
