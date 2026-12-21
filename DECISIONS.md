@@ -335,6 +335,15 @@ The first check establishes a quiet baseline. Checks stop on opt-out or
 sign-out. This does not extend foreground list polling beyond the visible
 screen or allow a persistent background connection.
 
+### O11 Android's new chat keeps its scope in view (2026-12-21)
+
+New chat on Android shows organization and project pills above the message
+field and an MCP servers pill below it. The organization pill stays when
+there is only one organization, where the web hides its selector, so people
+can always see where a chat will run. The MCP pill shows even when no server
+is available and opens **Manage** from there. The plus menu keeps its MCP
+entry and no longer lists the project.
+
 ## Parity choices
 
 Calls made to match the web where the product owner may want something
