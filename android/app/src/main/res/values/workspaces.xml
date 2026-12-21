@@ -1,4 +1,4 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="ws_search">Search workspaces</string>
     <string name="ws_filter">Filter</string>
     <string name="ws_filter_shared">Include shared workspaces</string>
@@ -50,12 +50,12 @@
     <string name="ws_cancel_running">Are you sure you want to cancel the build for workspace \"%1$s\"? This will stop the current build process.</string>
     <string name="ws_confirm">Confirm</string>
     <string name="ws_action_failed">Failed to build workspace \"%1$s\".</string>
-    <string name="agent_state_connecting">Connecting...</string>
+    <string name="agent_state_connecting" tools:ignore="TypographyEllipsis">Connecting...</string>
     <string name="agent_state_disconnected">Disconnected</string>
     <string name="agent_state_timeout">Timeout</string>
     <string name="agent_state_ready">Ready</string>
-    <string name="agent_state_starting">Starting...</string>
-    <string name="agent_state_stopping">Stopping...</string>
+    <string name="agent_state_starting" tools:ignore="TypographyEllipsis">Starting...</string>
+    <string name="agent_state_stopping" tools:ignore="TypographyEllipsis">Stopping...</string>
     <string name="agent_state_shutdown_timeout">Shutdown script timeout</string>
     <string name="agent_state_shutdown_error">Shutdown script failed</string>
     <string name="agent_state_stopped">Stopped</string>
