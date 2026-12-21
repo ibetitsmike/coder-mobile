@@ -156,6 +156,7 @@ internal fun ComposerSurface(
     disabled: Boolean,
     canAttach: Boolean,
     edit: ((ComposerDraft) -> ComposerDraft) -> Unit,
+    scrollContent: Boolean = true,
     content: @Composable () -> Unit,
     toolbar: @Composable () -> Unit,
 ) {
@@ -164,7 +165,9 @@ internal fun ComposerSurface(
         .background(CoderTheme.colors.surfaceSecondary, shape)
         .composerDrop(canAttach, shape) { files -> edit { it.copy(files = it.files + files) } }
         .padding(4.dp)) {
-        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) { content() }
+        if (scrollContent) {
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) { content() }
+        } else content()
         toolbar()
     }
 }

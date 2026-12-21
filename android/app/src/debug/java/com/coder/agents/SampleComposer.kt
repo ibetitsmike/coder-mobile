@@ -8,12 +8,14 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.coder.agents.chats.ChatProject
 import com.coder.agents.conversation.*
 import com.coder.agents.conversation.Composer
 import com.coder.agents.git.addComment
 import com.coder.agents.git.appendCommit
 import com.coder.agents.ui.*
 import com.coder.agents.ui.theme.CoderTheme
+import okhttp3.HttpUrl.Companion.toHttpUrl
 
 internal class SampleComposer(screen: String?) {
     companion object {
@@ -72,7 +74,7 @@ internal class SampleComposer(screen: String?) {
         val voice = rememberVoiceInput(draft, !running && !editing, ::edit)
         val context = rememberComposerContext(current ?: ConversationView())
         val toggle = { planning = !planning }
-        ComposerSurface(false, true, ::edit, content = {
+        ComposerSurface(false, true, ::edit, scrollContent = current != null, content = {
             if (view != null) EditAndQueue(view, { change(QueueChange.Edit(it.id, false)) }, ::change)
             draft.comments.forEachIndexed { index, comment ->
                 PendingComment(comment, true) { draft = draft.copy(comments = draft.comments.filterIndexed { i, _ -> i != index }) }
@@ -91,36 +93,39 @@ internal class SampleComposer(screen: String?) {
         }
     }
 
-    @OptIn(ExperimentalMaterial3Api::class)
     @Composable
     fun NewChat(back: () -> Unit) {
-        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets(top = 44.dp)))) {
-            TopAppBar(windowInsets = WindowInsets(0), navigationIcon = {
-                IconButton(onClick = back) { Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back)) }
-            }, title = {
-                Column {
-                    Text(stringResource(R.string.new_chat), style = CoderTheme.type.barTitle)
-                    if (!newChat) Text("coder-dev-demo · Platform API", style = CoderTheme.type.listSupporting, color = CoderTheme.colors.contentSecondary)
+        NewChatLayout(back, true, if (newChat) null else "coder-dev-demo · Platform API") {
+            if (!newChat) {
+                Text(stringResource(R.string.new_chat_workspace_hint), Modifier.padding(16.dp),
+                    style = CoderTheme.type.bodySmall, color = CoderTheme.colors.contentSecondary)
+                Controls()
+                return@NewChatLayout
+            }
+            val organizations = remember { listOf(
+                Organization("1", "Engineering", true, "eng"),
+                Organization("2", "Mobile Platform", false, "android"),
+                Organization("3", "Research and Development", false, "labs"),
+            ) }
+            var selected by remember { mutableStateOf(organizations.first()) }
+            var project by remember(selected) { mutableStateOf<String?>(null) }
+            val projects = listOf(ChatProject("api", "Platform API"), ChatProject("web", "Dashboard"))
+            NewChatPickers(organizations, selected, projects, project, enabled = true, removesAttachments = false,
+                onOrganization = { id -> selected = organizations.first { it.id == id } }, onProject = { project = it }) {
+                when (it.id) {
+                    "1" -> Icon(painterResource(R.drawable.ic_workspaces), null, Modifier.size(20.dp))
+                    "2" -> Icon(painterResource(R.drawable.ic_bot), null, Modifier.size(20.dp))
+                    else -> IconTile(it.name, null)
                 }
-            })
-            Spacer(Modifier.weight(1f))
-            if (newChat) {
-                val organizations = remember { listOf(
-                    Organization("1", "Engineering", true, "eng"),
-                    Organization("2", "Mobile Platform", false, "android"),
-                    Organization("3", "Research and Development", false, "labs"),
-                ) }
-                var selected by remember { mutableStateOf(organizations.first()) }
-                OrganizationSelector(organizations, selected, enabled = true, removesAttachments = false, icon = {
-                    when (it.id) {
-                        "1" -> Icon(painterResource(R.drawable.ic_workspaces), null, Modifier.size(20.dp))
-                        "2" -> Icon(painterResource(R.drawable.ic_bot), null, Modifier.size(20.dp))
-                        else -> IconTile(it.name, null)
-                    }
-                }) { id -> selected = organizations.first { it.id == id } }
-            } else Text(stringResource(R.string.new_chat_workspace_hint), Modifier.padding(16.dp),
-                style = CoderTheme.type.bodySmall, color = CoderTheme.colors.contentSecondary)
+            }
             Controls()
+            val servers = remember { McpServers(listOf("GitHub", "Linear").map {
+                McpServer(it, it, forced = false, defaultOn = false, oauth = false, connected = true, description = "")
+            }) }
+            var ids by remember(selected) { mutableStateOf(emptyList<String>()) }
+            val mcp = rememberMcpPicker(servers, ids, "https://example.invalid/".toHttpUrl(), selected.id,
+                toggle = { servers.toggle(it, ids)?.let { next -> ids = next } }, open = {})
+            if (mcp != null) McpPill(mcp, enabled = true)
         }
     }
 }
