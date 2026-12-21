@@ -232,14 +232,46 @@ class WorkspaceDetailFeedTest {
             if (request.url.encodedPath == "/api/v2/workspaces/w") body(200, row("2026-12-01T10:00:00Z").toString())
             else body(404, "{}")
         }
-        val feed = WorkspaceDetailFeed(session(client), BuildRequests(origin), frames(emptyMap()))
+        val feed = WorkspaceDetailFeed(session(client), BuildRequests(origin), frames(mapOf(
+            "/api/v2/workspaces/w/watch-ws" to { listener -> open(listener) })))
         val job = launch { feed.run("w") }
-        withTimeout(3000) { while (feed.workspace == null) kotlinx.coroutines.delay(10) }
+        val row = decodeWorkspace(row("2026-12-01T10:00:00Z")).copy(name = "listed")
+        withTimeout(3000) { while (feed.current(row) === row) kotlinx.coroutines.delay(10) }
         val listed = decodeWorkspace(row("2026-12-01T10:00:00Z")).copy(chatId = "chat", name = "listed")
         assertEquals("dev", feed.current(listed).name)
         assertEquals("chat", feed.current(listed).chatId)
         val started = decodeWorkspace(row("2026-12-01T10:05:00Z")).copy(name = "listed")
         assertEquals("listed", feed.current(started).name)
+        job.cancelAndJoin()
+    }
+
+    @Test fun `the list stays in charge until the workspace watch connects`() = runBlocking {
+        val client = okhttp { request ->
+            if (request.url.encodedPath == "/api/v2/workspaces/w") body(200, workspaceJson("starting").toString())
+            else body(404, "{}")
+        }
+        val feed = WorkspaceDetailFeed(session(client), BuildRequests(origin), frames(emptyMap()))
+        val job = launch { feed.run("w") }
+        withTimeout(3000) { while (feed.workspace == null) kotlinx.coroutines.delay(10) }
+        assertEquals("running", feed.current(decodeWorkspace(workspaceJson("running"))).build.status)
+        job.cancelAndJoin()
+    }
+
+    @Test fun `metadata clears when its socket drops`() = runBlocking {
+        val client = okhttp { request ->
+            if (request.url.encodedPath == "/api/v2/workspaces/w") body(200, workspaceJson().toString()) else body(404, "{}")
+        }
+        var metadataSocket: WebSocketListener? = null
+        val frame = JSONObject().put("type", "data").put("data", metadataJson()).toString()
+        val feed = WorkspaceDetailFeed(session(client), BuildRequests(origin), frames(mapOf(
+            "/api/v2/workspaces/w/watch-ws" to { listener -> open(listener) },
+            "/api/v2/workspaceagents/a1/watch-metadata-ws" to { listener ->
+                if (metadataSocket == null) { metadataSocket = listener; open(listener, frame) }
+            })))
+        val job = launch { feed.run("w") }
+        withTimeout(3000) { while (feed.metadata.isEmpty()) kotlinx.coroutines.delay(10) }
+        metadataSocket!!.onFailure(TestSocket(Request.Builder().url(origin).build()), IOException(), null)
+        withTimeout(3000) { while (feed.metadata.isNotEmpty()) kotlinx.coroutines.delay(10) }
         job.cancelAndJoin()
     }
 }
