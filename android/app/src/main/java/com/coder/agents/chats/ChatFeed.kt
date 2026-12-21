@@ -146,13 +146,28 @@ internal fun ChatQuery.matches(row: ChatSummary): Boolean = (projectId == null |
 private fun ChatQuery.keeps(row: ChatSummary): Boolean = (projectId == null || row.projectId == projectId) &&
     row.archived == filters.archived && (!filters.unread || row.unread)
 
+// reorderPinnedChat's onMutate (site/src/api/queries/chats.ts:2255-2288):
+// the moved pin takes the 1-based position and the other pins renumber
+// around it. Unknown or unpinned chats leave the rows alone.
+internal fun reorderPins(rows: List<ChatSummary>, id: String, position: Int): List<ChatSummary> {
+    val pins = rows.filter { (it.pinOrder ?: 0) > 0 }.sortedBy { it.pinOrder }.toMutableList()
+    val index = pins.indexOfFirst { it.id == id }
+    if (index < 0) return rows
+    val moved = pins.removeAt(index)
+    pins.add(minOf(maxOf(position - 1, 0), pins.size), moved)
+    val orders = pins.withIndex().associate { (order, pin) -> pin.id to order + 1 }
+    return rows.map { row -> orders[row.id]?.let { row.copy(pinOrder = it) } ?: row }
+}
+
 internal fun List<ChatSummary>.chat(id: String): ChatSummary? =
     find { it.id == id } ?: firstNotNullOfOrNull { root -> root.children.find { it.id == id } }
 
 internal fun ChatQuery.preview(rows: List<ChatSummary>, id: String, edit: ChatEdit): List<ChatSummary> {
     if (edit is ChatEdit.Rename) return rows
+    if (edit is ChatEdit.Reorder) return reorderPins(rows, id, edit.position)
     fun change(row: ChatSummary): ChatSummary = when (edit) {
         is ChatEdit.Pin -> row.copy(pinOrder = if (edit.pinned) 1 + (rows.maxOfOrNull { it.pinOrder ?: 0 } ?: 0) else 0)
+        is ChatEdit.Reorder -> row
         is ChatEdit.Read -> row.copy(unread = !edit.read)
         is ChatEdit.Move -> row.copy(projectId = edit.projectId, children = row.children.map { it.copy(projectId = edit.projectId) })
         is ChatEdit.Archive -> row.copy(archived = edit.archived, pinOrder = 0)

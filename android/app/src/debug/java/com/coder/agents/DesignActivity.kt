@@ -101,8 +101,8 @@ class DesignActivity : ComponentActivity() {
                             choices, canLock = true, onChange = { choices = it }, onBack = ::finish,
                             onAllow = { screen = "04-chats" }, onSkip = { screen = "04-chats" },
                         )
-                        "04-chats", "05-chat-actions", "09-workspaces", "10-workspace-actions",
-                        "13-expanded-chats", "14-expanded-panel" -> {
+                        "04-chats", "05-chat-actions", "05-chat-actions-pinned", "09-workspaces",
+                        "10-workspace-actions", "13-expanded-chats", "14-expanded-panel" -> {
                             val panel = screen == "14-expanded-panel"
                             val expanded = screen == "13-expanded-chats" || panel
                             val selection = remember {
@@ -111,6 +111,7 @@ class DesignActivity : ComponentActivity() {
                                     if (screen == "09-workspaces" || screen == "10-workspace-actions") section = HomeSection.Workspaces
                                 }
                             }
+                            SampleSource.secondPin = screen == "05-chat-actions-pinned"
                             val scope = rememberCoroutineScope()
                             val workspaces = remember { sampleWorkspaces(scope) }
                             val chat: (String) -> Unit = { screen = "06-conversation" }
@@ -118,7 +119,11 @@ class DesignActivity : ComponentActivity() {
                             AgentsScreen(host, SampleSource, selection,
                                 account = { AccountButton(host, "JL", onAccount = ::finish) },
                                 onExpired = ::finish, onChat = chat, onCreate = { screen = "08-composer-model-picker" },
-                                initialActions = "3".takeIf { screen == "05-chat-actions" },
+                                initialActions = when (screen) {
+                                    "05-chat-actions" -> "3"
+                                    "05-chat-actions-pinned" -> "6"
+                                    else -> null
+                                },
                                 detail = if (!expanded) null else { width, list ->
                                     AgentPanes(width, true, list, chat = { split ->
                                         val back = { screen = "04-chats" }
@@ -155,6 +160,9 @@ class DesignActivity : ComponentActivity() {
 }
 
 private object SampleSource : ChatSource {
+    // The pinned reorder example adds a second pin so the sheet of the last
+    // pinned chat shows both Move up and Move down.
+    var secondPin = false
     override val userId = "sample"
     override val writes = ChatWrites { _, _ -> }
     override suspend fun propose(id: String) = "Add workspace quota endpoint"
@@ -165,16 +173,16 @@ private object SampleSource : ChatSource {
     )
 
     override suspend fun page(query: ChatQuery, offset: Int): ChatPage {
-        val rows = sampleChats().filter { query.matches(it) && it.title.contains(query.search.trim(), ignoreCase = true) }
+        val rows = sampleChats(secondPin).filter { query.matches(it) && it.title.contains(query.search.trim(), ignoreCase = true) }
         return ChatPage(rows, rows.size)
     }
 
     override suspend fun watch(onOpen: () -> Unit, onUpdate: (ChatWatch) -> Unit) = Unit
 }
 
-private fun sampleChats(): List<ChatSummary> {
+private fun sampleChats(secondPin: Boolean = false): List<ChatSummary> {
     val now = Instant.now()
-    return listOf(
+    val rows = listOf(
         ChatSummary("1", "Migrate auth callbacks to OIDC", "requires_action", now.minusSeconds(120),
             unread = true, pinOrder = 1, projectId = "p", lastTurn = "Asked: keep the legacy callback route?"),
         ChatSummary("2", "Fix flaky provisioner test", "running", now,
@@ -184,7 +192,10 @@ private fun sampleChats(): List<ChatSummary> {
         ChatSummary("4", "Investigate slow dashboard queries", "error", now.minusSeconds(18000),
             projectId = "d", lastTurn = "Workspace startup failed"),
         ChatSummary("5", "Draft release notes for 2.35", "paused", now.minusSeconds(21600)),
-    ).map { it.copy(ownerId = "sample", organizationId = "org") }
+    )
+    val pinned = ChatSummary("6", "Onboard the analytics agent", "waiting", now.minusSeconds(600),
+        pinOrder = 2, lastTurn = "Shared the first-run checklist")
+    return (if (secondPin) rows + pinned else rows).map { it.copy(ownerId = "sample", organizationId = "org") }
 }
 
 @Composable

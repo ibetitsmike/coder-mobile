@@ -1,6 +1,8 @@
 <resources>
     <string name="action_sheet_title">Chat actions</string>
     <string name="action_pin">Pin</string>
+    <string name="action_move_up">Move up</string>
+    <string name="action_move_down">Move down</string>
     <string name="action_unpin">Unpin</string>
     <string name="action_mark_read">Mark as read</string>
     <string name="action_mark_unread">Mark as unread</string>
@@ -20,6 +22,7 @@
     <string name="action_loading_projects">Loading projects…</string>
     <string name="action_pin_failed">Failed to pin agent.</string>
     <string name="action_unpin_failed">Failed to unpin agent.</string>
+    <string name="action_reorder_failed">Failed to reorder pinned agents.</string>
     <string name="action_read_failed">Failed to mark agent as read.</string>
     <string name="action_unread_failed">Failed to mark agent as unread.</string>
     <string name="action_move_failed">Failed to move chat.</string>

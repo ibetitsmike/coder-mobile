@@ -84,6 +84,7 @@ class ChatActionsTest {
         }
         check(ChatEdit.Pin(true), """{"pin_order":1}""")
         check(ChatEdit.Pin(false), """{"pin_order":0}""")
+        check(ChatEdit.Reorder(2), """{"pin_order":2}""")
         check(ChatEdit.Read(true), """{"read":true}""")
         check(ChatEdit.Read(false), """{"read":false}""")
         check(ChatEdit.Rename(" Title  "), """{"title":"Title"}""")
@@ -98,6 +99,23 @@ class ChatActionsTest {
         assertEquals("POST", proposal.method)
         assertEquals("/api/v2/chats/chat%20number/title/propose", proposal.url.encodedPath)
         assertEquals(0L, proposal.body!!.contentLength())
+    }
+
+    @Test fun `move up and move down hide at the pinned ends`() {
+        assertEquals(PinMoves(null, 2), PinMoves.pinned(0, 3))
+        assertEquals(PinMoves(1, 3), PinMoves.pinned(1, 3))
+        assertEquals(PinMoves(2, null), PinMoves.pinned(2, 3))
+        assertEquals(PinMoves.none, PinMoves.pinned(0, 1))
+        assertEquals(PinMoves.none, PinMoves.pinned(3, 3))
+        assertEquals(PinMoves.none, PinMoves.pinned(-1, 3))
+        val mine = chat.copy(pinOrder = 1)
+        val shared = chat.copy(id = "shared", pinOrder = 2, ownerId = "other")
+        val rows = listOf(mine, shared, chat.copy(id = "last", pinOrder = 3))
+        assertEquals(PinMoves(1, null), rows.pinMoves("last", "me"))
+        assertEquals(PinMoves(null, 2), rows.pinMoves(mine.id, "me"))
+        // Another user's pin is never in the owner's order (pinnedChats.ts).
+        assertEquals(PinMoves.none, rows.pinMoves(shared.id, "me"))
+        assertEquals(PinMoves.none, rows.pinMoves("missing", "me"))
     }
 
     @Test fun `the subagent disclosure mirrors expansion state on roots with visible children only`() {

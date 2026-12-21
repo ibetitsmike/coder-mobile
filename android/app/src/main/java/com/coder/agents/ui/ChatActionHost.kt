@@ -70,6 +70,9 @@ internal class ChatActionState(val source: ChatSource, retainedRename: MutableSt
         else transient = ActionTarget(id, action, fromList)
     }
 
+    fun pinMoves(rows: List<ChatSummary>, id: String, query: ChatQuery): PinMoves =
+        if (query.narrowsPins || source.writes.movingPins) PinMoves.none else rows.pinMoves(id, source.userId)
+
     fun dismiss() {
         rename = null
         transient = null
@@ -124,7 +127,11 @@ internal fun ChatActionHost(
     if (action == ChatAction.Rename && current != null && view?.record == null && view?.failure == null) return
     val chat = if (current == null) row else view?.actionSummary(row)?.takeIf { it.id == id }
     val expanded = if (target.fromList && feed.query.search.isBlank() && row != null) expansion.isExpanded(id) else null
-    val options = chat?.actions(source.userId, current != null, expanded, target.fromList).orEmpty()
+    // Move up and Move down act on the pinned order from the list row only,
+    // as the web reorders pins by drag in its sidebar (ChatMenuSurface.list).
+    val moves = if (target.fromList) state.pinMoves(feed.rows.orEmpty(), id, feed.query) else PinMoves.none
+    val options = chat?.actions(source.userId, current != null, expanded, target.fromList)
+        .orEmpty().withPinMoves(moves)
     if (chat == null || action != null && (action !in options || !chat.enabled(action))) {
         LaunchedEffect(target) { state.dismiss() }
         return
@@ -186,6 +193,11 @@ internal fun ChatActionHost(
             scope.launch { state.snackbar.showSnackbar(resources.getString(message)) }
         }
         ChatAction.Pin, ChatAction.Unpin -> LaunchedEffect(target) { write(ChatEdit.Pin(action == ChatAction.Pin)) }
+        ChatAction.MoveUp, ChatAction.MoveDown -> {
+            val position = if (action == ChatAction.MoveUp) moves.up else moves.down
+            if (position == null) LaunchedEffect(target) { state.dismiss() }
+            else LaunchedEffect(target) { write(ChatEdit.Reorder(position)) }
+        }
         ChatAction.MarkRead, ChatAction.MarkUnread -> LaunchedEffect(target) { write(ChatEdit.Read(action == ChatAction.MarkRead)) }
         ChatAction.Archive, ChatAction.Unarchive -> LaunchedEffect(target) { write(ChatEdit.Archive(action == ChatAction.Archive)) }
     }
@@ -203,11 +215,25 @@ internal fun Context.copyChatValue(chat: ChatSummary, action: ChatAction): Int =
     R.string.action_copy_failed
 }
 
+// The move rows sit right under the pin toggle, as the menu draws pin,
+// move up and move down together (ChatActionsMenuContent).
+private fun List<ChatAction>.withPinMoves(moves: PinMoves): List<ChatAction> {
+    val added = buildList {
+        if (moves.up != null) add(ChatAction.MoveUp)
+        if (moves.down != null) add(ChatAction.MoveDown)
+    }
+    if (added.isEmpty()) return this
+    val anchor = indexOfFirst { it == ChatAction.Pin || it == ChatAction.Unpin }
+    if (anchor < 0) return this
+    return take(anchor + 1) + added + drop(anchor + 1)
+}
+
 private fun ChatEdit.failure() = when (this) {
     is ChatEdit.Pin -> if (pinned) R.string.action_pin_failed else R.string.action_unpin_failed
     is ChatEdit.Read -> if (read) R.string.action_read_failed else R.string.action_unread_failed
     is ChatEdit.Move -> R.string.action_move_failed
     is ChatEdit.Archive -> if (archived) R.string.action_archive_failed else R.string.action_unarchive_failed
+    is ChatEdit.Reorder -> R.string.action_reorder_failed
     is ChatEdit.Rename -> R.string.rename_chat_failed
 }
 
