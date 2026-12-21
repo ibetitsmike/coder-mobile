@@ -83,13 +83,13 @@ internal fun ToolCard(
     val toggles = diff != null || !detail.isNullOrBlank() || content != null
     val recessed = LocalInsideReceipt.current
     Surface(
-        modifier = Modifier.fillMaxWidth().receiptRule(),
+        modifier = Modifier.fillMaxWidth(),
         shape = if (recessed) RectangleShape else RoundedCornerShape(8.dp),
         color = if (recessed) colors.surfaceSecondary else colors.surfacePrimary,
         contentColor = colors.contentPrimary,
         border = if (recessed) null else BorderStroke(1.dp, colors.borderDefault),
     ) {
-        Column {
+        Column(Modifier.receiptRule()) {
             Row(
                 Modifier
                     .fillMaxWidth()

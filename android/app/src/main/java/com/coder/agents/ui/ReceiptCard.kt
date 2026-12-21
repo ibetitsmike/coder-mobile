@@ -68,7 +68,10 @@ internal class ReceiptCache {
 internal fun Modifier.receiptRule(): Modifier {
     if (!LocalInsideReceipt.current) return this
     val color = CoderTheme.colors.borderDefault
-    return drawBehind { drawLine(color, Offset.Zero, Offset(size.width, 0f), 1.dp.toPx()) }
+    return drawBehind {
+        val stroke = 1.dp.toPx()
+        drawLine(color, Offset(0f, stroke / 2), Offset(size.width, stroke / 2), stroke)
+    }
 }
 
 @Composable
