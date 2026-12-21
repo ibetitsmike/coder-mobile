@@ -91,8 +91,12 @@ enum NewChatHarness {
                 guard attachesWorkspace else { return WorkspacesResponse(workspaces: [], count: 0) }
                 return try await workspaces.workspaces("owner:me", 0, 0)
             },
-            mcpServers: { _ in servers },
-            models: { _ in models },
+            mcpServers: { $0 == coder.id ? servers : [] },
+            models: { organizationID in
+                var catalog = models
+                for index in catalog.models.indices { catalog.models[index].organizationID = organizationID }
+                return catalog
+            },
             modelOverrides: { _ in overrides },
             uploadFile: { _, _, _, _ in uploaded },
             createChat: createChat ?? { _ in throw CancellationError() },
