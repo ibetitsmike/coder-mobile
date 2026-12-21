@@ -94,7 +94,7 @@ class MainActivity : ComponentActivity() {
             CoderTheme(dark) {
                 Surface(Modifier.fillMaxSize()) {
                     if (demo != null) {
-                        val selection = remember(demo) { ChatSelection() }
+                        val selection = rememberSaveable(demo, saver = ChatSelection.saver) { ChatSelection() }
                         AttachmentDownloads(demo.session) {
                             AgentsHome(demo, selection, false, onExpired = model::exitDemo,
                                 onSwitch = { selection.section = HomeSection.Settings }, onSignOut = model::exitDemo)
