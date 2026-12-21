@@ -1,0 +1,3 @@
+# Written by ios/tools/emoji/build_emoji_data.py; reviewers can skip them.
+ios/Packages/CoderFeatures/Sources/ProjectsFeature/Resources/EmojiPickerData.json linguist-generated=true
+ios/Packages/CoderCore/Sources/CoderDemo/BuiltinIcons/icon/** linguist-generated=true

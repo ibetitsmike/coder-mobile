@@ -1,0 +1,287 @@
+package com.coder.agents.ui
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import com.coder.agents.R
+import com.coder.agents.auth.HttpFailure
+import com.coder.agents.auth.SessionExpired
+import com.coder.agents.auth.deploymentUnreachable
+import com.coder.agents.ui.theme.CoderTheme
+import com.coder.agents.workspaces.*
+import java.time.Instant
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+
+private val WorkspaceAction.label get() = when (this) {
+    WorkspaceAction.Activate -> R.string.ws_activate
+    WorkspaceAction.Start -> R.string.ws_start
+    WorkspaceAction.Stop -> R.string.composer_stop
+    WorkspaceAction.Restart -> R.string.ws_restart
+    WorkspaceAction.Update -> R.string.ws_update
+    WorkspaceAction.Cancel -> android.R.string.cancel
+    WorkspaceAction.Retry -> R.string.chat_retry
+}
+
+@Composable
+internal fun WorkspaceActions(
+    controller: WorkspaceController,
+    row: Workspace,
+    now: Instant,
+    icon: ImageBitmap?,
+    onExpired: () -> Unit,
+    onChat: (String) -> Unit,
+    dashboard: () -> Unit,
+    dismiss: () -> Unit,
+    asPage: Boolean = false,
+) {
+    val colors = CoderTheme.colors
+    val title = stringResource(R.string.ws_actions)
+    val builds = controller.builds
+    var log by rememberSaveable(row.id) { mutableStateOf(false) }
+    var confirming by remember(row.build, row.activeVersion) { mutableStateOf<WorkspaceAction?>(null) }
+    var access by remember(row.build) { mutableStateOf<WorkspaceAccess?>(null) }
+    var error by remember(row.build) { mutableStateOf<Exception?>(null) }
+    var attempt by remember { mutableIntStateOf(0) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle, attempt, row.build) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            error = null
+            access = null
+            try {
+                access = builds.access(row)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: SessionExpired) {
+                onExpired()
+            } catch (e: Exception) {
+                error = e
+            }
+        }
+    }
+    val available = if (controller.feed.failure == null) access?.let(row::actions).orEmpty() else emptyList()
+    fun submit(action: WorkspaceAction) {
+        confirming = null
+        if (action in available) controller.submit(row, action)
+        if (!asPage) dismiss()
+    }
+    fun choose(action: WorkspaceAction) {
+        when (action) {
+            WorkspaceAction.Activate, WorkspaceAction.Start, WorkspaceAction.Retry -> submit(action)
+            else -> confirming = action
+        }
+    }
+    val actions = available.filterNot { controller.busy(row.id, it) }
+    val controls: @Composable () -> Unit = {
+        error?.let { WorkspaceError(it) { attempt++ } }
+        if (error == null && (access == null || controller.busy(row.id))) {
+            Box(Modifier.fillMaxWidth().height(52.dp), contentAlignment = Alignment.Center) { CoderSpinner() }
+        }
+        if (asPage) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                actions.forEachIndexed { index, action ->
+                    if (index == 0) Button(onClick = { choose(action) }) { Text(stringResource(action.label), style = CoderTheme.type.button) }
+                    else OutlinedButton(onClick = { choose(action) }) { Text(stringResource(action.label), style = CoderTheme.type.button) }
+                }
+            }
+        } else {
+            for (action in actions) {
+                val actionIcon = when (action) {
+                    WorkspaceAction.Activate, WorkspaceAction.Start -> R.drawable.ic_start
+                    WorkspaceAction.Stop -> R.drawable.ic_stop
+                    WorkspaceAction.Cancel -> R.drawable.ic_queue_remove
+                    else -> R.drawable.ic_git_refresh
+                }
+                ActionRow(actionIcon, action.label) { choose(action) }
+            }
+            ActionRow(R.drawable.ic_build_log, R.string.ws_build_log) { log = true }
+        }
+    }
+    val links: @Composable () -> Unit = {
+        row.chatId?.let { chat ->
+            ActionRow(R.drawable.ic_agents, R.string.ws_chats) { dismiss(); onChat(chat) }
+        }
+        HorizontalDivider(color = colors.borderDefault)
+        ActionRow(R.drawable.ic_external, R.string.ws_open_dashboard, R.string.ws_dashboard_detail) {
+            if (!asPage) dismiss()
+            dashboard()
+        }
+    }
+    if (asPage) {
+        WorkspaceDetail(controller, row, now, onExpired, dismiss, controls, links)
+    } else if (log) {
+        key(row.build.id) { BuildLog(builds, row, now, onExpired) { log = false } }
+    } else {
+        AgentSheet(onDismissRequest = dismiss, modifier = Modifier.semantics { paneTitle = title }) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+                WorkspaceRow(row.rowData(controller.userId, icon), now,
+                    Modifier.padding(horizontal = 8.dp), header = true)
+                HorizontalDivider(color = colors.borderDefault)
+                controls()
+                links()
+            }
+        }
+    }
+    confirming?.takeIf { it in available }?.let { action ->
+        BuildConfirmation(builds, row, action, onExpired, { confirming = null }) { submit(action) }
+    }
+}
+
+@Composable
+private fun ActionRow(icon: Int, label: Int, detail: Int? = null, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = if (detail == null) 52.dp else 64.dp)
+        .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 24.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Icon(painterResource(icon), null, tint = CoderTheme.colors.contentSecondary)
+        Column {
+            Text(stringResource(label), style = CoderTheme.type.listTitle)
+            if (detail != null) Text(stringResource(detail), color = CoderTheme.colors.contentSecondary, style = CoderTheme.type.listSupporting)
+        }
+    }
+}
+
+@Composable
+private fun BuildConfirmation(
+    builds: WorkspaceBuilds,
+    row: Workspace,
+    action: WorkspaceAction,
+    onExpired: () -> Unit,
+    dismiss: () -> Unit,
+    submit: () -> Unit,
+) {
+    val (title, message) = when (action) {
+        WorkspaceAction.Stop -> R.string.ws_stop_title to R.string.ws_stop_confirm
+        WorkspaceAction.Restart -> R.string.ws_restart_title to R.string.ws_restart_confirm
+        WorkspaceAction.Update -> R.string.ws_update_title to R.string.ws_update_confirm
+        WorkspaceAction.Cancel -> R.string.ws_cancel_title to if (row.build.jobStatus == "pending") R.string.ws_cancel_pending else R.string.ws_cancel_running
+        else -> return
+    }
+    var notes by remember { mutableStateOf<String?>(null) }
+    var error by remember { mutableStateOf<Exception?>(null) }
+    var attempt by remember { mutableIntStateOf(0) }
+    if (action == WorkspaceAction.Update) LaunchedEffect(row.activeVersion, attempt) {
+        error = null
+        try {
+            notes = builds.releaseNotes(row)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: SessionExpired) {
+            onExpired()
+        } catch (e: Exception) {
+            error = e
+        }
+    }
+    AlertDialog(
+        onDismissRequest = dismiss,
+        title = { Text(stringResource(title), style = CoderTheme.type.heading) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(if (action == WorkspaceAction.Update) stringResource(message) else stringResource(message, row.name),
+                    style = CoderTheme.type.body)
+                if (action == WorkspaceAction.Update) {
+                    error?.let { WorkspaceError(it) { attempt++ } }
+                    if (error == null && notes == null) CoderSpinner()
+                    notes?.takeIf { it.isNotBlank() }?.let { MessageMarkdown(it) }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = submit, enabled = action != WorkspaceAction.Update || notes != null) {
+                Text(stringResource(if (action == WorkspaceAction.Cancel) R.string.ws_confirm else action.label))
+            }
+        },
+        dismissButton = { TextButton(onClick = dismiss) { Text(stringResource(android.R.string.cancel)) } },
+    )
+}
+
+@Composable
+internal fun BuildLog(builds: WorkspaceBuilds, row: Workspace, now: Instant, onExpired: () -> Unit, dismiss: () -> Unit) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val title = stringResource(R.string.ws_build_log)
+    val build = row.build
+    val lines = remember { mutableStateListOf<BuildLogLine>() }
+    var history by rememberSaveable(row.id) { mutableStateOf(false) }
+    var loaded by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<Exception?>(null) }
+    var attempt by remember { mutableIntStateOf(0) }
+    if (history) {
+        BuildHistorySheet(builds, row, now, onExpired) { history = false }
+        return
+    }
+    LaunchedEffect(lifecycle, build.active, attempt) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            error = null
+            try {
+                do {
+                    val page = builds.logs(build, lines.lastOrNull()?.id ?: 0)
+                    lines.addAll(page)
+                    loaded = true
+                    if (build.active) delay(5_000)
+                } while (build.active)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: SessionExpired) {
+                onExpired()
+            } catch (e: Exception) {
+                error = e
+            }
+        }
+    }
+    AgentSheet(onDismissRequest = dismiss, modifier = Modifier.semantics { paneTitle = title }) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(title, Modifier.weight(1f), style = CoderTheme.type.heading)
+                TextButton(onClick = { history = true }) { Text(stringResource(R.string.ws_history)) }
+            }
+            Text(row.name, style = CoderTheme.type.mono)
+            error?.let { WorkspaceError(it) { attempt++ } }
+            if (!loaded && error == null) CoderSpinner()
+            if (loaded && lines.isEmpty() && error == null) Text(stringResource(R.string.ws_no_logs), style = CoderTheme.type.body)
+            SelectionContainer {
+                LazyColumn(contentPadding = PaddingValues(vertical = 12.dp)) {
+                    items(lines.size) { index ->
+                        val line = lines[index]
+                        if (line.stage.isNotBlank() && lines.getOrNull(index - 1)?.stage != line.stage) {
+                            Text(line.stage, Modifier.padding(vertical = 8.dp), style = CoderTheme.type.listTitle)
+                        }
+                        val colors = CoderTheme.colors
+                        val color = when (line.level) {
+                            "error" -> colors.contentDestructive
+                            "warn" -> colors.contentWarning
+                            else -> colors.contentPrimary
+                        }
+                        Text(line.output, style = CoderTheme.type.mono, color = color)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun WorkspaceError(error: Exception, host: String? = null, retry: () -> Unit) {
+    val message = if (host != null && error.deploymentUnreachable) stringResource(R.string.unreachable, host)
+        else (error as? HttpFailure)?.apiMessage ?: stringResource(R.string.chat_load_failed)
+    Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(message, Modifier.weight(1f), style = CoderTheme.type.bodySmall, color = CoderTheme.colors.contentDestructive, maxLines = 3)
+        TextButton(onClick = retry) { Text(stringResource(R.string.chat_retry)) }
+    }
+}

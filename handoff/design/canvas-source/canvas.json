@@ -1,0 +1,67 @@
+{
+  "v": 3,
+  "createdOnFiles": {"v": 1, "at": "2026-11-19T12:00:00Z"},
+  "title": "Coder Agents for iOS",
+  "launch": {"view": "canvas"},
+  "pages": [],
+  "boards": {
+    "Main.dc.html": {"x": 0, "y": 0, "w": 390, "h": 844, "title": "01 Welcome", "radius": 44, "is_interactive": true},
+    "Onboarding-URL.dc.html": {"x": 470, "y": 0, "w": 390, "h": 844, "title": "02 Deployment URL", "radius": 44, "is_interactive": true},
+    "Onboarding-Found.dc.html": {"x": 940, "y": 0, "w": 390, "h": 844, "title": "03 Deployment found", "radius": 44, "is_interactive": true},
+    "Onboarding-Error.dc.html": {"x": 1410, "y": 0, "w": 390, "h": 844, "title": "04 Can't connect", "radius": 44, "is_interactive": true},
+    "Onboarding-Authorize.dc.html": {"x": 1880, "y": 0, "w": 390, "h": 844, "title": "05 Sign in and authorize", "radius": 44, "is_interactive": true},
+    "Onboarding-Ready.dc.html": {"x": 2350, "y": 0, "w": 390, "h": 844, "title": "06 Notifications and lock", "radius": 44, "is_interactive": true},
+
+    "Agents-Chats.dc.html": {"x": 0, "y": 1264, "w": 390, "h": 844, "title": "Chats", "radius": 44, "is_interactive": true},
+    "Agents-ChatActions.dc.html": {"x": 470, "y": 1264, "w": 390, "h": 844, "title": "Chat actions", "radius": 44},
+    "Agents-NewChat.dc.html": {"x": 940, "y": 1264, "w": 390, "h": 844, "title": "New chat", "radius": 44, "is_interactive": true},
+    "Agents-Conversation.dc.html": {"x": 1410, "y": 1264, "w": 390, "h": 844, "title": "Conversation", "radius": 44, "is_interactive": true},
+    "Agents-NeedsInput.dc.html": {"x": 1880, "y": 1264, "w": 390, "h": 844, "title": "Agent asks a question", "radius": 44, "is_interactive": true},
+    "Agents-PanelGit.dc.html": {"x": 2350, "y": 1264, "w": 390, "h": 844, "title": "Panel: Git", "radius": 44, "is_interactive": true},
+    "Agents-Diff.dc.html": {"x": 2820, "y": 1264, "w": 390, "h": 844, "title": "Diff and line comments", "radius": 44, "is_interactive": true},
+    "Agents-PanelTerminal.dc.html": {"x": 3290, "y": 1264, "w": 390, "h": 844, "title": "Panel: Terminal and more", "radius": 44, "is_interactive": true},
+    "Agents-Projects.dc.html": {"x": 3760, "y": 1264, "w": 390, "h": 844, "title": "Projects", "radius": 44, "is_interactive": true},
+    "Agents-Project.dc.html": {"x": 4230, "y": 1264, "w": 390, "h": 844, "title": "Project", "radius": 44, "is_interactive": true},
+    "Agents-Settings.dc.html": {"x": 4700, "y": 1264, "w": 390, "h": 844, "title": "Settings", "radius": 44, "is_interactive": true},
+    "Agents-SettingsGeneral.dc.html": {"x": 5170, "y": 1264, "w": 390, "h": 844, "title": "Settings: General", "radius": 44, "is_interactive": true},
+
+    "Workspaces-List.dc.html": {"x": 0, "y": 2528, "w": 390, "h": 844, "title": "Workspaces", "radius": 44, "is_interactive": true},
+    "Workspaces-Filter.dc.html": {"x": 470, "y": 2528, "w": 390, "h": 844, "title": "Filter", "radius": 44, "is_interactive": true},
+    "Workspaces-Actions.dc.html": {"x": 940, "y": 2528, "w": 390, "h": 844, "title": "Workspace actions", "radius": 44},
+    "Workspaces-Detail.dc.html": {"x": 1410, "y": 2528, "w": 390, "h": 844, "title": "Workspace", "radius": 44, "is_interactive": true},
+    "Workspaces-Build.dc.html": {"x": 1880, "y": 2528, "w": 390, "h": 844, "title": "Starting, build log", "radius": 44, "is_interactive": true},
+
+    "DuoClosed-URL.dc.html": {"x": 0, "y": 3792, "w": 474, "h": 696, "title": "Duo closed: Deployment URL", "radius": 36},
+    "DuoClosed-Chats.dc.html": {"x": 554, "y": 3792, "w": 474, "h": 696, "title": "Duo closed: Chats", "radius": 36},
+    "DuoClosed-Conversation.dc.html": {"x": 1108, "y": 3792, "w": 474, "h": 696, "title": "Duo closed: Conversation", "radius": 36},
+    "DuoClosed-Workspaces.dc.html": {"x": 1662, "y": 3792, "w": 474, "h": 696, "title": "Duo closed: Workspaces", "radius": 36},
+
+    "DuoOpen-Onboarding.dc.html": {"x": 0, "y": 4908, "w": 904, "h": 640, "title": "Duo opened: Onboarding", "radius": 28},
+    "DuoOpen-Chats.dc.html": {"x": 984, "y": 4908, "w": 904, "h": 640, "title": "Duo opened: Chats and conversation", "radius": 28},
+    "DuoOpen-Panel.dc.html": {"x": 1968, "y": 4908, "w": 904, "h": 640, "title": "Duo opened: Conversation and right panel", "radius": 28},
+    "DuoOpen-Project.dc.html": {"x": 2952, "y": 4908, "w": 904, "h": 640, "title": "Duo opened: Project", "radius": 28},
+    "DuoOpen-Workspaces.dc.html": {"x": 3936, "y": 4908, "w": 904, "h": 640, "title": "Duo opened: Workspaces", "radius": 28}
+  },
+  "order": [
+    "Main.dc.html", "Onboarding-URL.dc.html", "Onboarding-Found.dc.html", "Onboarding-Error.dc.html", "Onboarding-Authorize.dc.html", "Onboarding-Ready.dc.html",
+    "Agents-Chats.dc.html", "Agents-ChatActions.dc.html", "Agents-NewChat.dc.html", "Agents-Conversation.dc.html", "Agents-NeedsInput.dc.html", "Agents-PanelGit.dc.html", "Agents-Diff.dc.html", "Agents-PanelTerminal.dc.html", "Agents-Projects.dc.html", "Agents-Project.dc.html", "Agents-Settings.dc.html", "Agents-SettingsGeneral.dc.html",
+    "Workspaces-List.dc.html", "Workspaces-Filter.dc.html", "Workspaces-Actions.dc.html", "Workspaces-Detail.dc.html", "Workspaces-Build.dc.html",
+    "DuoClosed-URL.dc.html", "DuoClosed-Chats.dc.html", "DuoClosed-Conversation.dc.html", "DuoClosed-Workspaces.dc.html",
+    "DuoOpen-Onboarding.dc.html", "DuoOpen-Chats.dc.html", "DuoOpen-Panel.dc.html", "DuoOpen-Project.dc.html", "DuoOpen-Workspaces.dc.html"
+  ],
+  "notes": {
+    "t-onboarding": {"x": 0, "y": -300, "text": "Onboarding", "kind": "title1", "maxW": 2740},
+    "t-agents": {"x": 0, "y": 964, "text": "Coder Agents", "kind": "title1", "maxW": 5560},
+    "t-workspaces": {"x": 0, "y": 2228, "text": "Workspaces", "kind": "title1", "maxW": 2270},
+    "t-duo-closed": {"x": 0, "y": 3492, "text": "iPhone Duo, closed", "kind": "title1", "maxW": 2136},
+    "t-duo-open": {"x": 0, "y": 4608, "text": "iPhone Duo, opened", "kind": "title1", "maxW": 4840},
+    "n-onboarding": {"x": -460, "y": 0, "w": 380, "fill": "purple", "text": "Shell client. The user enters a deployment URL; the app reads /.well-known/oauth-authorization-server, registers itself as a public client (RFC 7591), and signs in with PKCE in the system browser sheet. Tokens stay in the Keychain. Nothing else is stored on the device."},
+    "n-agents": {"x": -460, "y": 1264, "w": 380, "fill": "purple", "text": "Mirrors the web product: Pinned, Projects, Chats. Statuses: Working, Requires action, Idle, Paused, Error. The web right panel (Summary, Git, Terminal, plus Browser and Desktop) becomes a pull-up sheet on iPhone. Line comments and Commit write into the composer, as on the web. Chrome is system components throughout: Liquid Glass tab bar and toolbar buttons, inset lists, segmented controls, sheets, context menus, swipe actions."},
+    "n-workspaces": {"x": -460, "y": 2528, "w": 380, "fill": "purple", "text": "List, filter, start, stop, restart, update, cancel and retry builds. Flows that need template parameters, settings, or deletion hand off to the dashboard."},
+    "n-duo-closed": {"x": -460, "y": 3792, "w": 380, "fill": "gray", "text": "Assumed cover display: 474 x 696 pt. Same compact layout as iPhone. The screen is shorter and wider, so large titles collapse into the bar and rows carry more on one line."},
+    "n-duo-open": {"x": -460, "y": 4908, "w": 380, "fill": "gray", "text": "Assumed inner display: 904 x 640 pt. The system tab bar moves to the top of the wide window, as it does on iPad. Two panes at most: list plus content, or content plus the right panel as a real sidebar. Opening the panel collapses the list."}
+  },
+  "designSystems": [
+    {"title": "Coder Brand Design System", "namespace": "coderbranddesignsystem_907b27", "artifact": "https://claude.ai/code/artifact/77b5aabc-d30b-485c-b253-ea1c583fe2c5", "version": "1795097179-e587", "copiedAt": "2026-11-19T12:00:00Z"}
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "external_url": "https://github.com/coder/coder",
+  "version": "v2.39.0",
+  "dashboard_url": "https://demo.coder.invalid",
+  "telemetry": false,
+  "oauth2_provider": true,
+  "workspace_proxy": false,
+  "agent_api_version": "1.0",
+  "provisioner_api_version": "1.20",
+  "upgrade_message": "",
+  "deployment_id": "d7d56424-26b7-539d-a80b-503ae491d5fd",
+  "webpush_public_key": ""
+}

@@ -1,0 +1,9 @@
+[
+  {
+    "id": "78339770-90c6-58a2-b446-89d338182bd7",
+    "type": "openai-compat",
+    "name": "demo",
+    "display_name": "Demo models",
+    "enabled": true
+  }
+]

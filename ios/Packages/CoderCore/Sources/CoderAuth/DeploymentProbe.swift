@@ -1,0 +1,129 @@
+import CoderAPI
+import CoderModels
+import Foundation
+
+/// What the capability check learned about a deployment that passed it.
+public struct DeploymentCapabilities: Equatable, Sendable {
+    public var deployment: DeploymentID
+    public var buildInfo: BuildInfoResponse
+    /// Round trip of the build info request (docs/10 screen 03).
+    public var roundTrip: Duration
+    /// An `https` connection that passed system trust evaluation.
+    public var tlsVerified: Bool
+    public var registration: ClientRegistration
+}
+
+/// Runs the onboarding capability check: build info, version, OAuth2
+/// provider, authorization server metadata and client registration (docs/03
+/// sections 1, 2.1 and 2.2, docs/10 screens 03 and 04).
+public struct DeploymentProbe: Sendable {
+    private let http: OAuth2HTTP
+    private let vault: CredentialVault
+    private let clock = ContinuousClock()
+
+    public init(http: OAuth2HTTP, vault: CredentialVault) {
+        self.http = http
+        self.vault = vault
+    }
+
+    public var lastRequest: AuthRequestRecord? { http.lastRequest }
+
+    public func run(baseURL: URL) async throws(AuthFailure) -> DeploymentCapabilities {
+        guard let deployment = DeploymentID(baseURL: baseURL) else { throw .notCoder }
+
+        let start = clock.now
+        let buildInfoRequest = API.getBuildInfo().urlRequest(baseURL: deployment.baseURL)
+        let (data, response) = try await http.send(buildInfoRequest)
+        let roundTrip = clock.now - start
+        guard (200..<300).contains(response.statusCode),
+              let buildInfo = try? WireJSON.decoder.decode(BuildInfoResponse.self, from: data)
+        else {
+            if response.statusCode == 429 { throw .rateLimited }
+            throw .notCoder
+        }
+        guard ServerVersion.isSupported(buildInfo.version) else {
+            throw .versionUnsupported(version: buildInfo.version, minimum: ServerVersion.minimumSupported.description)
+        }
+        guard buildInfo.oauth2Provider == true else { throw .providerDisabled }
+
+        let advertised = try await discover(deployment)
+        let rebased = advertised.rebased(onto: deployment)
+        func reachable(_ url: URL) -> URL {
+            guard rebased != nil, LoopbackHost.contains(url) else { return url }
+            return LoopbackHost.rebase(url, onto: deployment) ?? url
+        }
+        let registration = try await ensureRegistration(deployment, endpoints: rebased ?? advertised, clientURI: reachable)
+        return DeploymentCapabilities(
+            deployment: deployment,
+            buildInfo: buildInfo,
+            roundTrip: roundTrip,
+            tlsVerified: deployment.baseURL.scheme == "https",
+            registration: registration
+        )
+    }
+
+    private func discover(_ deployment: DeploymentID) async throws(AuthFailure) -> OAuth2Endpoints {
+        let (data, response) = try await http.send(OAuth2Requests.discovery(baseURL: deployment.baseURL))
+        if response.statusCode == 404 { throw .providerDisabled }
+        guard (200..<300).contains(response.statusCode) else {
+            throw OAuth2HTTP.failure(status: response.statusCode, data: data)
+        }
+        guard let metadata = try? WireJSON.decoder.decode(OAuth2AuthorizationServerMetadata.self, from: data),
+              let endpoints = OAuth2Endpoints(metadata)
+        else { throw .unexpectedResponse(status: response.statusCode, body: OAuth2HTTP.snippet(data)) }
+        return endpoints
+    }
+
+    /// Reuses the stored client when the server still knows it, otherwise
+    /// registers a new one. One client per install and deployment, because
+    /// the server keeps one token per client and user (docs/03 section 7).
+    /// `clientURI` moves the server's client management URL with rebased
+    /// endpoints.
+    private func ensureRegistration(
+        _ deployment: DeploymentID,
+        endpoints: OAuth2Endpoints,
+        clientURI: (URL) -> URL
+    ) async throws(AuthFailure) -> ClientRegistration {
+        if let saved = try storedRegistration(deployment) {
+            var stored = saved
+            stored.registrationClientURI = clientURI(saved.registrationClientURI)
+            stored.endpoints = endpoints
+            let (_, response) = try await http.send(OAuth2Requests.clientConfiguration(stored))
+            if (200..<300).contains(response.statusCode) {
+                if stored != saved { try save(stored, deployment) }
+                return stored
+            }
+            if response.statusCode == 429 { throw .rateLimited }
+            // 401 `Client not found` or `Invalid registration access token`:
+            // the client was deleted on the server. Register again.
+            try save(nil, deployment)
+        }
+
+        guard let registrationEndpoint = endpoints.registration else { throw .registrationDisabled }
+        let (data, response) = try await http.send(OAuth2Requests.register(endpoint: registrationEndpoint))
+        if response.statusCode == 403 { throw .registrationDisabled }
+        guard (200..<300).contains(response.statusCode) else {
+            throw OAuth2HTTP.failure(status: response.statusCode, data: data)
+        }
+        guard let body = try? WireJSON.decoder.decode(OAuth2ClientRegistrationResponse.self, from: data),
+              let registrationClientURI = URL(string: body.registrationClientURI)
+        else { throw .unexpectedResponse(status: response.statusCode, body: OAuth2HTTP.snippet(data)) }
+        let registration = ClientRegistration(
+            clientID: body.clientID,
+            registrationAccessToken: body.registrationAccessToken,
+            registrationClientURI: clientURI(registrationClientURI),
+            redirectURI: OAuth2ClientIdentity.redirectURI,
+            endpoints: endpoints
+        )
+        try save(registration, deployment)
+        return registration
+    }
+
+    private func storedRegistration(_ deployment: DeploymentID) throws(AuthFailure) -> ClientRegistration? {
+        do { return try vault.registration(for: deployment) } catch { throw .storage(String(describing: error)) }
+    }
+
+    private func save(_ registration: ClientRegistration?, _ deployment: DeploymentID) throws(AuthFailure) {
+        do { try vault.setRegistration(registration, for: deployment) } catch { throw .storage(String(describing: error)) }
+    }
+}

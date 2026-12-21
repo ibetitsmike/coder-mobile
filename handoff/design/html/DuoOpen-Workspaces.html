@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=904">
+<title>Duo opened: Workspaces</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../kit/colors_and_type.css">
+<link rel="stylesheet" href="../kit/ios.css">
+<style>html, body { margin: 0; background: #000; }</style>
+</head>
+<body>
+<div class="k-screen" style="width: 904px; height: 640px;">
+  <div class="k-topbar" style="margin-top: 10px;">
+    <div class="k-hstack" style="gap: 8px; width: 160px;">
+      <button class="k-iconbtn" aria-label="Hide workspace list"><svg class="k-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg></button>
+      <span class="k-mono">owner:me</span>
+    </div>
+    <nav class="k-tabbar k-glass" aria-label="Sections">
+      <button class="k-tab"><svg class="k-i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Agents</button>
+      <button class="k-tab is-on"><svg class="k-i sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>Workspaces</button>
+      <button class="k-tab"><svg class="k-i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></svg>Settings</button>
+    </nav>
+    <div class="k-hstack" style="gap: 8px; width: 160px; justify-content: flex-end;">
+      <button class="k-iconbtn" aria-label="Search workspaces"><svg class="k-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.300-4.300"/></svg></button>
+      <button class="k-iconbtn" aria-label="Filter"><svg class="k-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M7 12h10M10 18h4"/></svg></button>
+    </div>
+  </div>
+
+  <div class="k-fill" style="display: flex; border-top: 1px solid var(--k-line);">
+    <div class="k-pane" style="width: 350px; flex: none;">
+      <div class="k-chips" style="margin: 12px 12px 0;">
+        <button class="k-chip is-on">All 6</button>
+        <button class="k-chip">Running</button>
+        <button class="k-chip">Stopped</button>
+        <button class="k-chip">Failed</button>
+      </div>
+      <div class="k-group" style="margin: 12px 12px 0;">
+        <button class="k-row" aria-current="true" style="background: rgba(151, 71, 255, 0.2) !important;"><span class="k-letter lg">C</span><span class="k-row-main"><span class="k-row-title k-clip" style="font-size: 15px;">coder-dev-jordan</span><span class="k-row-sub k-clip">Coder dev · just now</span></span><span class="k-badge run">Running</span></button>
+        <button class="k-row"><span class="k-letter lg">C</span><span class="k-row-main"><span class="k-row-title k-clip" style="font-size: 15px;">quota-api</span><span class="k-row-sub k-clip">Coder dev · 1h ago</span></span><span class="k-badge run">Running</span></button>
+        <button class="k-row"><span class="k-letter lg g">D</span><span class="k-row-main"><span class="k-row-title k-clip" style="font-size: 15px;">docs-preview</span><span class="k-row-sub k-clip">Docs · 40s</span></span><span class="k-badge info"><span class="k-spin blue" style="width: 10px; height: 10px;"></span>Starting</span></button>
+        <button class="k-row"><span class="k-letter lg b">M</span><span class="k-row-main"><span class="k-row-title k-clip" style="font-size: 15px;">gpu-sandbox</span><span class="k-row-sub k-clip k-info">ML GPU · Outdated</span></span><span class="k-badge">Stopped</span></button>
+        <button class="k-row"><span class="k-letter lg c">C</span><span class="k-row-main"><span class="k-row-title k-clip" style="font-size: 15px;">legacy-auth</span><span class="k-row-sub k-clip k-warn">Build failed 5h ago</span></span><span class="k-badge err">Failed</span></button>
+        <button class="k-row"><span class="k-letter lg b">U</span><span class="k-row-main"><span class="k-row-title k-clip" style="font-size: 15px;">scratch</span><span class="k-row-sub k-clip">Ubuntu · last week</span></span><span class="k-badge">Stopped</span></button>
+      </div>
+    </div>
+
+    <div class="k-pane k-fill" style="padding: 20px 20px 0;">
+      <div class="k-hstack" style="gap: 12px;">
+        <div class="k-col k-fill" style="gap: 6px;">
+          <h1 class="k-h2 k-clip" style="font-size: 20px;">coder-dev-jordan</h1>
+          <div class="k-hstack" style="gap: 8px;"><span class="k-badge run"><span class="k-dot run" style="width: 6px; height: 6px; box-shadow: none;"></span>Running</span><span class="k-mono k-clip">Coder dev</span></div>
+        </div>
+        <button class="k-btn sm quiet"><svg class="k-i sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>Stop</button>
+        <button class="k-btn sm quiet"><svg class="k-i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.700L21 8M21 3v5h-5"/></svg>Restart</button>
+        <button class="k-btn sm"><svg class="k-i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 17 6-6-6-6M12 19h8"/></svg>Terminal</button>
+      </div>
+
+      <div class="k-group" style="margin: 16px 0 0;">
+        <div class="k-row">
+          <svg class="k-i k-t2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+          <span class="k-row-main"><span class="k-row-title" style="font-size: 15px;">Stops at 7:00 PM</span><span class="k-row-sub">In 2h 14m, when you stop using it</span></span>
+          <button class="k-btn sm quiet" style="min-height: 36px; padding: 0 14px !important;">+1 hour</button>
+        </div>
+      </div>
+
+      <div class="k-group" style="margin: 12px 0 0; padding: 14px 16px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px;">
+        <div class="k-col" style="gap: 6px;"><span class="k-mono">CPU</span><span class="k-row-title">34%</span><div class="k-bar"><i style="width: 34%;"></i></div></div>
+        <div class="k-col" style="gap: 6px;"><span class="k-mono">MEMORY</span><span class="k-row-title">5.1 / 16 GB</span><div class="k-bar"><i style="width: 32%;"></i></div></div>
+        <div class="k-col" style="gap: 6px;"><span class="k-mono">DISK</span><span class="k-row-title">41 / 100 GB</span><div class="k-bar"><i style="width: 41%;"></i></div></div>
+      </div>
+
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px;">
+        <div class="k-group" style="margin: 0;">
+          <button class="k-row" style="min-height: 50px;"><svg class="k-i k-t2" viewBox="0 0 24 24" aria-hidden="true"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg><span class="k-row-main"><span class="k-row-title" style="font-size: 15px;">VS Code in browser</span></span></button>
+          <button class="k-row" style="min-height: 50px;"><svg class="k-i k-t2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></svg><span class="k-row-main"><span class="k-row-title" style="font-size: 15px;">Port 3000 · coderd</span></span></button>
+        </div>
+        <div class="k-group" style="margin: 0;">
+          <button class="k-row" style="min-height: 100px;">
+            <span class="k-slot"><span class="k-spin" role="img" aria-label="Working"></span></span>
+            <span class="k-row-main"><span class="k-mono" style="text-transform: uppercase;">Agent chat here</span><span class="k-row-title k-clip" style="font-size: 15px;">Fix flaky provisioner test</span><span class="k-stat"><span class="a">+42</span> <span class="d">&minus;7</span></span></span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

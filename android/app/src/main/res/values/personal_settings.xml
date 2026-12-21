@@ -1,0 +1,41 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="personal_settings_title">General</string>
+
+    <string name="personal_instructions_title">Personal instructions</string>
+    <string name="personal_instructions_help">Applied to all your conversations. Only visible to you.</string>
+    <string name="personal_instructions_loading" tools:ignore="TypographyEllipsis">Loading personal instructions...</string>
+    <string name="personal_instructions_placeholder">Additional behavior, style, and tone preferences</string>
+    <string name="personal_instructions_clear">Clear</string>
+    <string name="personal_instructions_save">Save</string>
+    <string name="personal_instructions_saved">Saved</string>
+    <string name="personal_instructions_failed">Failed to save personal instructions.</string>
+    <plurals name="personal_invisible">
+        <item quantity="one">This text contains %1$d invisible Unicode character that could hide content. These will be stripped on save.</item>
+        <item quantity="other">This text contains %1$d invisible Unicode characters that could hide content. These will be stripped on save.</item>
+    </plurals>
+
+    <string name="personal_display_label">Display</string>
+    <string name="personal_mode_auto">Auto</string>
+    <string name="personal_mode_preview">Preview</string>
+    <string name="personal_mode_expanded">Always expanded</string>
+    <string name="personal_mode_collapsed">Always collapsed</string>
+    <string name="personal_thinking_title">Thinking display</string>
+    <string name="personal_thinking_help">How thinking blocks should be displayed by default. \'Auto\' fully expands during streaming, then auto-collapses when done. \'Preview\' auto-expands with a height constraint during streaming. \'Always expanded\' shows full content. \'Always collapsed\' keeps them collapsed.</string>
+    <string name="personal_thinking_failed">Failed to save your thinking display preference.</string>
+    <string name="personal_shell_title">Shell output display</string>
+    <string name="personal_shell_help">How shell command output should be displayed by default. \'Auto\' opens running commands and completed commands with output, then keeps empty output collapsed. \'Always expanded\' opens shell output by default. \'Always collapsed\' keeps it collapsed.</string>
+    <string name="personal_shell_failed">Failed to save your shell output display preference.</string>
+    <string name="personal_diff_title">Code diff display</string>
+    <string name="personal_diff_help">Controls how code edit diffs appear. \'Auto\' starts single-file writes collapsed and opens multi-file edits with a height-constrained preview. \'Always expanded\' opens diffs by default; \'Always collapsed\' keeps them collapsed.</string>
+    <string name="personal_diff_failed">Failed to save your code diff display preference.</string>
+    <string name="personal_collapse_title">Collapse assistant steps</string>
+    <string name="personal_collapse_help">Fold each run of steps into a short summary: how long the agent worked, what changed, and what failed. Answers and questions stay visible.</string>
+    <string name="personal_collapse_failed">Failed to save your collapse assistant steps preference.</string>
+
+    <string name="personal_shortcut_label">Keyboard shortcuts</string>
+    <string name="personal_shortcut_title">Require Cmd/Ctrl+Enter to send messages</string>
+    <string name="personal_shortcut_help">Require Cmd/Ctrl+Enter to send agent messages. When enabled, Enter inserts a newline instead.</string>
+    <string name="personal_shortcut_failed">Failed to save your keyboard shortcut preference.</string>
+
+    <string name="personal_footer">These settings live on your deployment. Changes here show up on the web, and the other way around.</string>
+</resources>

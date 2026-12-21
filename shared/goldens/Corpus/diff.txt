@@ -1,0 +1,12 @@
+diff --git a/main.go b/main.go
+index 3b18e51..a9c4f2d 100644
+--- a/main.go
++++ b/main.go
+@@ -10,7 +10,8 @@ func main() {
+ 	ctx := context.Background()
+-	if err := run(ctx); err != nil {
++	ctx, cancel := context.WithTimeout(ctx, time.Minute)
++	defer cancel()
++	if err := run(ctx); err != nil {
+ 		log.Fatal(err)
+ 	}

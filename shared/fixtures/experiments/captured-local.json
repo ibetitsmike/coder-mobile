@@ -1,0 +1,13 @@
+[
+  "chat-virtual-desktop",
+  "mcp-server-http",
+  "example-chat-todos",
+  "example-nested-subagents",
+  "example-agent-definitions",
+  "plugins",
+  "example-subagent-isolation",
+  "example-chat-wakeups",
+  "example-family-messages",
+  "example-pinned-skills",
+  "example-workflows"
+]

@@ -1,0 +1,45 @@
+{
+  "866d1d14-3758-55d9-a655-71edda26d9d1": {
+    "owner": {
+      "id": "9d2e2e42-7cb1-57e5-90c6-d2a98de60c49",
+      "username": "demo",
+      "name": "Demo User",
+      "avatar_url": ""
+    },
+    "users": [],
+    "groups": [
+      {
+        "id": "49e04d68-4a28-51fd-a09d-3f2bee09c587",
+        "name": "Everyone",
+        "display_name": "",
+        "organization_id": "49e04d68-4a28-51fd-a09d-3f2bee09c587",
+        "members": [],
+        "total_member_count": 2,
+        "avatar_url": "",
+        "quota_allowance": 0,
+        "source": "user",
+        "organization_name": "demo",
+        "organization_display_name": "Demo",
+        "role": "use"
+      }
+    ]
+  },
+  "0b5c7a2e-6f1d-5a3c-8e9b-4d2f6a7c1e05": {
+    "owner": {
+      "id": "5e8a1f3c-2b7d-5c4e-9a6f-8d1b3e5c7a92",
+      "username": "alex",
+      "name": "Alex Rivera",
+      "avatar_url": ""
+    },
+    "users": [
+      {
+        "id": "9d2e2e42-7cb1-57e5-90c6-d2a98de60c49",
+        "username": "demo",
+        "name": "Demo User",
+        "avatar_url": "",
+        "role": "use"
+      }
+    ],
+    "groups": []
+  }
+}

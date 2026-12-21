@@ -1,0 +1,213 @@
+package com.coder.agents.chats
+
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import org.json.JSONException
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ChatQueryTest {
+    @Test fun `a full search cannot repeat the first page forever`() {
+        assertFalse(ChatQuery(search = "bug").hasMore(50))
+    }
+
+    private val origin = "https://coder.example.com".toHttpUrl()
+
+    private fun url(query: ChatQuery, offset: Int = 0) = query.url(origin, offset)
+
+    private fun fixture(name: String) = requireNotNull(javaClass.getResourceAsStream("/$name/captured-local.json"))
+        .bufferedReader().use { it.readText() }
+
+    @Test fun `default query matches the web sidebar first page`() {
+        assertEquals(
+            "https://coder.example.com/api/v2/chats" +
+                "?limit=50&offset=0&q=archived%3Afalse%20source%3Acreated_by_me",
+            url(ChatQuery()).toString(),
+        )
+    }
+
+    @Test fun `unread chip narrows with has_unread and keeps the source term`() {
+        assertEquals(
+            "https://coder.example.com/api/v2/chats" +
+                "?limit=50&offset=0&q=archived%3Afalse%20has_unread%3Atrue%20source%3Acreated_by_me",
+            url(ChatQuery(filter = ChatFilter.Unread)).toString(),
+        )
+    }
+
+    @Test fun `open pr chip filters on open pull request status`() {
+        assertEquals(
+            "https://coder.example.com/api/v2/chats" +
+                "?limit=50&offset=0&q=archived%3Afalse%20pr_status%3Aopen%20source%3Acreated_by_me",
+            url(ChatQuery(filter = ChatFilter.OpenPr)).toString(),
+        )
+    }
+
+    @Test fun `working chip expands running with interrupting`() {
+        assertEquals(
+            "https://coder.example.com/api/v2/chats" +
+                "?limit=50&offset=0&q=archived%3Afalse%20status%3Arunning%2Cinterrupting%20source%3Acreated_by_me",
+            url(ChatQuery(filter = ChatFilter.Working)).toString(),
+        )
+    }
+
+    @Test fun `a project folder keeps project_id and offsets pages`() {
+        assertEquals(
+            "https://coder.example.com/api/v2/chats" +
+                "?limit=50&offset=50&q=archived%3Afalse%20source%3Acreated_by_me&project_id=p1",
+            url(ChatQuery(projectId = "p1"), offset = 50).toString(),
+        )
+        assertEquals(
+            "https://coder.example.com/api/v2/chats" +
+                "?limit=50&offset=100&q=archived%3Afalse%20status%3Arunning%2Cinterrupting%20source%3Acreated_by_me" +
+                "&project_id=p2",
+            url(ChatQuery(filter = ChatFilter.Working, projectId = "p2"), offset = 100).toString(),
+        )
+    }
+
+    @Test fun `a negative offset is clamped to zero`() {
+        assertEquals(
+            "https://coder.example.com/api/v2/chats" +
+                "?limit=50&offset=0&q=archived%3Afalse%20source%3Acreated_by_me",
+            url(ChatQuery(), offset = -1).toString(),
+        )
+    }
+
+    @Test fun `search sends only the search token with the search limit`() {
+        assertEquals(
+            "https://coder.example.com/api/v2/chats?limit=50&q=search%3A%22deploy%20script%22",
+            url(ChatQuery(search = "deploy script")).toString(),
+        )
+    }
+
+    @Test fun `search and lists keep the selected project scope`() {
+        assertEquals(
+            "https://coder.example.com/api/v2/chats?limit=50&q=search%3A%22bug%22&project_id=p1",
+            url(ChatQuery(search = "bug", projectId = "p1")).toString(),
+        )
+        assertEquals(
+            "https://coder.example.com/api/v2/chats" +
+                "?limit=50&offset=0&q=archived%3Afalse%20source%3Acreated_by_me&project_id=p1",
+            url(ChatQuery(projectId = "p1")).toString(),
+        )
+    }
+
+    @Test fun `search strips double quotes from the text`() {
+        assertEquals(
+            "https://coder.example.com/api/v2/chats?limit=50&q=search%3A%22quoted%20phrase%22",
+            url(ChatQuery(search = "quoted \"phrase\"")).toString(),
+        )
+    }
+
+    @Test fun `text made only of quotes forces an empty result`() {
+        assertEquals(
+            "https://coder.example.com/api/v2/chats?limit=50&q=search%3A%22%20%22",
+            url(ChatQuery(search = "\"\"\"")).toString(),
+        )
+    }
+
+    @Test fun `a selected chip becomes an explicit pill in search`() {
+        assertEquals(
+            "https://coder.example.com/api/v2/chats?limit=50" +
+                "&q=has_unread%3Atrue%20search%3A%22fix%22",
+            url(ChatQuery(filter = ChatFilter.Unread, search = "fix")).toString(),
+        )
+        assertEquals(
+            "https://coder.example.com/api/v2/chats?limit=50" +
+                "&q=status%3Arunning%2Cinterrupting%20search%3A%22fix%22",
+            url(ChatQuery(filter = ChatFilter.Working, search = "fix")).toString(),
+        )
+        assertEquals(
+            "https://coder.example.com/api/v2/chats?limit=50" +
+                "&q=pr_status%3Aopen%20search%3A%22fix%22",
+            url(ChatQuery(filter = ChatFilter.OpenPr, search = "fix")).toString(),
+        )
+    }
+
+    @Test fun `blank search falls back to the list query`() {
+        assertEquals(
+            url(ChatQuery()).toString(),
+            url(ChatQuery(search = "   ")).toString(),
+        )
+    }
+
+    @Test fun `offset is not sent while searching`() {
+        val url = url(ChatQuery(search = "deploy"), offset = 100)
+        assertEquals(null, url.queryParameter("offset"))
+        assertEquals("50", url.queryParameter("limit"))
+    }
+
+    @Test fun `has more follows the fifty row page rule`() {
+        assertTrue(ChatQuery().hasMore(50))
+        assertTrue(ChatQuery().hasMore(51))
+        assertFalse(ChatQuery().hasMore(49))
+        assertFalse(ChatQuery().hasMore(0))
+    }
+
+    @Test fun `projects come from the experimental projects endpoint`() {
+        assertEquals(
+            "https://coder.example.com/api/experimental/chats/projects",
+            projectsUrl(origin).toString(),
+        )
+        assertEquals(
+            "https://other.example.org/api/experimental/chats/projects",
+            projectsUrl("https://other.example.org/".toHttpUrl()).toString(),
+        )
+    }
+
+    @Test fun `decodes project id name and organization`() {
+        val projects = decodeProjects(JSONObject(fixture("chat-projects")).getJSONArray("body").toString())
+        assertEquals(2, projects.size)
+        assertEquals(
+            listOf(
+                ChatProject("10000029-0000-4000-8000-000000000041", "Maintainer", "10000035-0000-4000-8000-000000000053",
+                    "/emojis/1f6e0.png"),
+                ChatProject("10000021-0000-4000-8000-000000000033", "Web app", "10000035-0000-4000-8000-000000000053"),
+            ),
+            projects,
+        )
+    }
+
+    @Test fun `project decoding needs both id and name`() {
+        val rows = decodeProjects(
+            """[{"id":"p1","name":"Alpha","organization_id":"o1"},
+                {"id":"p2","name":"Beta","description":"d"}]""",
+        )
+        assertEquals(listOf("p1", "p2"), rows.map { it.id })
+        assertEquals(listOf("Alpha", "Beta"), rows.map { it.name })
+
+        assertThrows(JSONException::class.java) {
+            decodeProjects("""[{"id":"p1"}]""")
+        }
+        assertThrows(JSONException::class.java) {
+            decodeProjects("""[{"name":"No id"}]""")
+        }
+        assertThrows(JSONException::class.java) {
+            decodeProjects("""[{"id":"p1","name":null}]""")
+        }
+    }
+
+    @Test fun `decodes project icons only as nonblank strings`() {
+        val rows = decodeProjects(
+            """[{"id":"p1","name":"Alpha","icon":"/emojis/1f6e0.png"},
+                {"id":"p2","name":"Beta","icon":"/icon/github.svg?blackWithColor"},
+                {"id":"p3","name":"Gamma","icon":"https://pics.example.org/i.svg"},
+                {"id":"p4","name":"Delta","icon":""},
+                {"id":"p5","name":"Epsilon"},
+                {"id":"p6","name":"Zeta","icon":42},
+                {"id":"p7","name":"Eta","icon":null},
+                {"id":"p8","name":"Theta","icon":"   "}]""".trimIndent(),
+        )
+        assertEquals(
+            listOf("/emojis/1f6e0.png", "/icon/github.svg?blackWithColor", "https://pics.example.org/i.svg"),
+            rows.take(3).map { it.icon },
+        )
+        assertEquals(listOf(null, null, null, null, null), rows.drop(3).map { it.icon })
+    }
+
+    @Test fun `rejects the capture envelope`() {
+        assertThrows(JSONException::class.java) { decodeProjects(fixture("chat-projects")) }
+    }
+}

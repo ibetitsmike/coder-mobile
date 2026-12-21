@@ -1,0 +1,10 @@
+<resources>
+    <string name="chat_row_idle">Idle</string>
+    <string name="chat_row_paused">Paused</string>
+    <string name="chat_row_unread">Unread</string>
+    <string name="chat_row_requires_action">Requires action</string>
+    <plurals name="chat_unread_count">
+        <item quantity="one">%1$d unread chat</item>
+        <item quantity="other">%1$d unread chats</item>
+    </plurals>
+</resources>

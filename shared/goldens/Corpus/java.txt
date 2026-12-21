@@ -1,0 +1,14 @@
+package com.coder.example;
+
+import java.util.List;
+
+public final class Greeter {
+    private static final String PREFIX = "Hello, ";
+
+    @Override
+    public String toString() { return "Greeter"; }
+
+    public List<String> greet(List<String> names) {
+        return names.stream().map(n -> PREFIX + n + '!').toList();
+    }
+}

@@ -1,0 +1,29 @@
+{
+  "f9c3f99b-ce38-563e-bc0c-2d57bea36daa": {
+    "id": "f9c3f99b-ce38-563e-bc0c-2d57bea36daa",
+    "template_id": "aa7d0f6a-3833-5bef-9dbc-5bab0252aff4",
+    "created_at": "2025-11-02T12:00:00.000000Z",
+    "updated_at": "2025-12-02T12:00:00.000000Z",
+    "name": "v12",
+    "message": "Refresh the base image and pin the toolchain.",
+    "archived": false
+  },
+  "cc86e8c5-ecc0-5243-8824-4e975a9456ce": {
+    "id": "cc86e8c5-ecc0-5243-8824-4e975a9456ce",
+    "template_id": "97534b4f-1e74-5338-b575-3c97f47f0a42",
+    "created_at": "2025-11-02T12:00:00.000000Z",
+    "updated_at": "2025-12-02T12:00:00.000000Z",
+    "name": "v12",
+    "message": "Refresh the base image and pin the toolchain.",
+    "archived": false
+  },
+  "648a38e9-b5da-5a49-8202-06caf067725c": {
+    "id": "648a38e9-b5da-5a49-8202-06caf067725c",
+    "template_id": "97534b4f-1e74-5338-b575-3c97f47f0a42",
+    "created_at": "2025-10-03T12:00:00.000000Z",
+    "updated_at": "2025-11-02T12:00:00.000000Z",
+    "name": "v11",
+    "message": "Node 20 base image.",
+    "archived": false
+  }
+}

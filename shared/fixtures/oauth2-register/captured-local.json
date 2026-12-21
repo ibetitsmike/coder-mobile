@@ -1,0 +1,18 @@
+{
+  "client_id": "10000084-0000-4000-8000-000000000132",
+  "client_id_issued_at": 1769904000,
+  "redirect_uris": [
+    "coder-ios://oauth2/callback"
+  ],
+  "client_name": "Coder for iOS",
+  "grant_types": [
+    "authorization_code",
+    "refresh_token"
+  ],
+  "response_types": [
+    "code"
+  ],
+  "token_endpoint_auth_method": "none",
+  "registration_access_token": "[redacted]",
+  "registration_client_uri": "http://127.0.0.1:3000/oauth2/clients/10000084-0000-4000-8000-000000000132"
+}

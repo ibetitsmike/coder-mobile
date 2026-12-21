@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=390">
+<title>New chat</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../kit/colors_and_type.css">
+<link rel="stylesheet" href="../kit/ios.css">
+<style>html, body { margin: 0; background: #000; }</style>
+</head>
+<body>
+<div class="k-screen" style="width: 390px; height: 844px;">
+  <div class="k-safe"></div>
+  <div class="k-nav">
+    <a class="k-iconbtn" href="Agents-Chats.html" aria-label="Close"><svg class="k-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></a>
+    <span class="k-nav-title">New chat</span>
+    <span style="width: 44px;"></span>
+  </div>
+
+  <div class="k-label" style="padding-top: 12px;">Runs in</div>
+  <div class="k-group">
+    <button class="k-row">
+      <span class="k-letter lg">P</span>
+      <span class="k-row-main"><span class="k-row-sub">Project</span><span class="k-row-title k-clip">Platform API</span></span>
+      <svg class="k-i sm k-t3" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+    </button>
+    <button class="k-row">
+      <span class="k-tile"><svg class="k-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span>
+      <span class="k-row-main"><span class="k-row-sub">Workspace</span><span class="k-row-title k-clip">None attached</span></span>
+      <svg class="k-i sm k-t3" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+    </button>
+  </div>
+  <p class="k-xs" style="padding: 8px 20px 0;">Optional. Without one, the agent creates a workspace when it needs it.</p>
+
+  <div class="k-fill" style="padding: 20px 20px 0; display: flex; flex-direction: column; gap: 14px;">
+    <label for="prompt" class="k-mono" style="text-transform: uppercase; letter-spacing: 0.05em;">Prompt</label>
+    <textarea id="prompt" placeholder="Ask Coder to build, fix bugs, or explore your project..." style="flex: 1; width: 100%; resize: none; background: none; border: 0; outline: 0; color: #fff; font-family: var(--k-ui); font-size: 18px; line-height: 1.45; padding: 0;">The quota endpoint returns 500 when a user belongs to no groups. Reproduce it from the attached log, fix it, and add a regression test.</textarea>
+    <div class="k-hstack" style="gap: 8px; flex: none;">
+      <span class="k-pill" style="padding-left: 6px !important;"><span class="k-tile" style="width: 32px; height: 32px;"><svg class="k-i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6"/></svg></span>coderd-500.log<button aria-label="Remove coderd-500.log" style="display: inline-flex; padding: 12px 0 12px 4px;"><svg class="k-i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></span>
+    </div>
+  </div>
+
+  <div style="flex: none; padding: 14px 12px 0; display: flex; gap: 8px; overflow: hidden;">
+    <button class="k-pill" aria-pressed="true" style="background: rgba(188, 124, 255, 0.18) !important; border-color: rgba(188, 124, 255, 0.5) !important; color: var(--k-accent-t) !important;"><svg class="k-i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg>Plan first</button>
+    <button class="k-pill">Sonnet 5.5<svg class="k-i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+    <button class="k-pill"><svg class="k-i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/><circle cx="12" cy="12" r="3"/></svg>MCP · 2</button>
+  </div>
+  <div style="flex: none; padding: 10px 12px 36px; display: flex; align-items: center; gap: 8px;">
+    <button class="k-iconbtn" aria-label="Attach file"><svg class="k-i" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.4 11.1-9.2 9.2a6 6 0 0 1-8.500-8.500l9.2-9.2a4 4 0 0 1 5.700 5.700l-9.2 9.2a2 2 0 0 1-2.800-2.800l8.500-8.500"/></svg></button>
+    <button class="k-iconbtn" aria-label="Skills"><span style="font-family: var(--k-code); font-size: 18px;">/</span></button>
+    <span class="k-fill"></span>
+    <button class="k-iconbtn" aria-label="Voice input"><svg class="k-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10v1a7 7 0 0 1-14 0v-1M12 18v4"/></svg></button>
+    <a class="k-send" href="Agents-Conversation.html" aria-label="Send"><svg class="k-i" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 7-7 7 7M12 19V5"/></svg></a>
+  </div>
+</div>
+</body>
+</html>

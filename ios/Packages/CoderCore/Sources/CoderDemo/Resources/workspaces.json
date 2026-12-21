@@ -1,0 +1,705 @@
+[
+  {
+    "id": "58214e84-4735-5358-88ef-730918b8fb6a",
+    "created_at": "2025-12-11T12:00:00.000000Z",
+    "updated_at": "2025-12-11T12:00:00.000000Z",
+    "owner_id": "9d2e2e42-7cb1-57e5-90c6-d2a98de60c49",
+    "owner_name": "demo",
+    "owner_avatar_url": "",
+    "organization_id": "49e04d68-4a28-51fd-a09d-3f2bee09c587",
+    "organization_name": "demo",
+    "template_id": "aa7d0f6a-3833-5bef-9dbc-5bab0252aff4",
+    "template_name": "docker-go",
+    "template_display_name": "Go on Docker",
+    "template_icon": "",
+    "template_allow_user_cancel_workspace_jobs": false,
+    "template_active_version_id": "f9c3f99b-ce38-563e-bc0c-2d57bea36daa",
+    "template_require_active_version": false,
+    "template_use_classic_parameter_flow": false,
+    "latest_build": {
+      "id": "d1a2d375-e813-56a3-be8a-e13594041f24",
+      "created_at": "2026-01-01T10:00:00.000000Z",
+      "updated_at": "2026-01-01T10:00:00.000000Z",
+      "workspace_id": "58214e84-4735-5358-88ef-730918b8fb6a",
+      "workspace_name": "storefront-api",
+      "workspace_owner_id": "9d2e2e42-7cb1-57e5-90c6-d2a98de60c49",
+      "workspace_owner_name": "demo",
+      "template_version_id": "f9c3f99b-ce38-563e-bc0c-2d57bea36daa",
+      "template_version_name": "v12",
+      "build_number": 4,
+      "transition": "start",
+      "initiator_id": "9d2e2e42-7cb1-57e5-90c6-d2a98de60c49",
+      "initiator_name": "demo",
+      "job": {
+        "id": "24446d00-003b-5750-bdc3-4bb48b26bc4d",
+        "created_at": "2026-01-01T10:00:00.000000Z",
+        "started_at": "2026-01-01T10:00:00.000000Z",
+        "completed_at": "2026-01-01T10:00:04.000000Z",
+        "status": "succeeded",
+        "worker_id": "5f0df0a2-092f-5f5d-9759-71cd84e0d074",
+        "file_id": "9a8038ad-67dc-5168-a2f7-06681575b933",
+        "tags": {
+          "owner": "",
+          "scope": "organization"
+        },
+        "queue_position": 0,
+        "queue_size": 0,
+        "organization_id": "49e04d68-4a28-51fd-a09d-3f2bee09c587",
+        "initiator_id": "9d2e2e42-7cb1-57e5-90c6-d2a98de60c49",
+        "input": {
+          "workspace_build_id": "d1a2d375-e813-56a3-be8a-e13594041f24"
+        },
+        "type": "workspace_build",
+        "metadata": {
+          "template_version_name": "",
+          "template_id": "00000000-0000-0000-0000-000000000000",
+          "template_name": "",
+          "template_display_name": "",
+          "template_icon": ""
+        },
+        "logs_overflowed": false
+      },
+      "reason": "initiator",
+      "resources": [
+        {
+          "id": "73192b8c-d89e-508f-8461-de73421039f5",
+          "created_at": "2026-01-01T10:00:00.000000Z",
+          "job_id": "24446d00-003b-5750-bdc3-4bb48b26bc4d",
+          "workspace_transition": "start",
+          "type": "docker_container",
+          "name": "workspace",
+          "hide": false,
+          "icon": "",
+          "agents": [
+            {
+              "id": "a3d1f8ca-04cb-562d-9f6b-3bc3702b6979",
+              "parent_id": null,
+              "created_at": "2026-01-01T10:00:00.000000Z",
+              "updated_at": "2026-01-01T11:56:00.000000Z",
+              "first_connected_at": "2026-01-01T10:00:00.000000Z",
+              "last_connected_at": "2026-01-01T11:56:00.000000Z",
+              "disconnected_at": null,
+              "started_at": "2026-01-01T10:00:00.000000Z",
+              "ready_at": "2026-01-01T10:00:00.000000Z",
+              "status": "connected",
+              "lifecycle_state": "ready",
+              "name": "main",
+              "resource_id": "73192b8c-d89e-508f-8461-de73421039f5",
+              "architecture": "arm64",
+              "environment_variables": {},
+              "operating_system": "linux",
+              "logs_length": 511,
+              "logs_overflowed": false,
+              "version": "v2.39.0",
+              "api_version": "1.0",
+              "apps": [],
+              "latency": {
+                "Demo Relay": {
+                  "preferred": true,
+                  "latency_ms": 12.5
+                }
+              },
+              "connection_timeout_seconds": 120,
+              "troubleshooting_url": "https://demo.coder.invalid/troubleshooting",
+              "subsystems": [],
+              "health": {
+                "healthy": true
+              },
+              "display_apps": [
+                "port_forwarding_helper"
+              ],
+              "log_sources": [
+                {
+                  "workspace_agent_id": "a3d1f8ca-04cb-562d-9f6b-3bc3702b6979",
+                  "id": "6d5c62eb-d1ee-5619-8f3b-77861a42ed40",
+                  "created_at": "2026-01-01T10:00:00.000000Z",
+                  "display_name": "Startup Script",
+                  "icon": "/emojis/25b6-fe0f.png"
+                }
+              ],
+              "scripts": [
+                {
+                  "id": "dbf3f4bd-05d1-524a-8247-318cc67e3942",
+                  "log_source_id": "6d5c62eb-d1ee-5619-8f3b-77861a42ed40",
+                  "log_path": "coder-startup-script.log",
+                  "script": "#!/bin/sh\nset -e\ngit -C \"$HOME/storefront-api\" pull --ff-only\n",
+                  "cron": "",
+                  "run_on_start": true,
+                  "run_on_stop": false,
+                  "start_blocks_login": false,
+                  "timeout": 0,
+                  "display_name": "Startup Script",
+                  "resource_address": "",
+                  "exit_code": 0,
+                  "status": "ok"
+                }
+              ],
+              "startup_script_behavior": "non-blocking"
+            }
+          ],
+          "daily_cost": 0
+        },
+        {
+          "id": "071a9108-463a-5e17-8ec2-c4b30d4e73cc",
+          "created_at": "2026-01-01T10:00:00.000000Z",
+          "job_id": "24446d00-003b-5750-bdc3-4bb48b26bc4d",
+          "workspace_transition": "start",
+          "type": "docker_volume",
+          "name": "home_volume",
+          "hide": false,
+          "icon": "",
+          "daily_cost": 0
+        }
+      ],
+      "deadline": null,
+      "max_deadline": null,
+      "status": "running",
+      "daily_cost": 0,
+      "matched_provisioners": {
+        "count": 0,
+        "available": 0,
+        "most_recently_seen": null
+      },
+      "template_version_preset_id": null,
+      "has_external_agent": false
+    },
+    "latest_app_status": null,
+    "outdated": false,
+    "name": "storefront-api",
+    "last_used_at": "2026-01-01T11:56:00.000000Z",
+    "deleting_at": null,
+    "dormant_at": null,
+    "health": {
+      "healthy": true,
+      "failing_agents": []
+    },
+    "automatic_updates": "never",
+    "allow_renames": false,
+    "favorite": false,
+    "next_start_at": null,
+    "is_prebuild": false
+  },
+  {
+    "id": "4f89f265-2e86-505d-a454-44435e04df07",
+    "created_at": "2025-12-23T12:00:00.000000Z",
+    "updated_at": "2025-12-23T12:00:00.000000Z",
+    "owner_id": "9d2e2e42-7cb1-57e5-90c6-d2a98de60c49",
+    "owner_name": "demo",
+    "owner_avatar_url": "",
+    "organization_id": "49e04d68-4a28-51fd-a09d-3f2bee09c587",
+    "organization_name": "demo",
+    "template_id": "97534b4f-1e74-5338-b575-3c97f47f0a42",
+    "template_name": "docker-node",
+    "template_display_name": "Node on Docker",
+    "template_icon": "",
+    "template_allow_user_cancel_workspace_jobs": false,
+    "template_active_version_id": "cc86e8c5-ecc0-5243-8824-4e975a9456ce",
+    "template_require_active_version": false,
+    "template_use_classic_parameter_flow": false,
+    "latest_build": {
+      "id": "55040b4a-0dcf-5c56-9708-3fb16a61f913",
+      "created_at": "2026-01-01T09:00:00.000000Z",
+      "updated_at": "2026-01-01T09:00:00.000000Z",
+      "workspace_id": "4f89f265-2e86-505d-a454-44435e04df07",
+      "workspace_name": "mobile-app",
+      "workspace_owner_id": "9d2e2e42-7cb1-57e5-90c6-d2a98de60c49",
+      "workspace_owner_name": "demo",
+      "template_version_id": "cc86e8c5-ecc0-5243-8824-4e975a9456ce",
+      "template_version_name": "v12",
+      "build_number": 4,
+      "transition": "start",
+      "initiator_id": "9d2e2e42-7cb1-57e5-90c6-d2a98de60c49",
+      "initiator_name": "demo",
+      "job": {
+        "id": "e3357e0a-d30b-5b14-a707-1b856254af35",
+        "created_at": "2026-01-01T09:00:00.000000Z",
+        "started_at": "2026-01-01T09:00:00.000000Z",
+        "completed_at": "2026-01-01T09:00:04.000000Z",
+        "status": "succeeded",
+        "worker_id": "5f0df0a2-092f-5f5d-9759-71cd84e0d074",
+        "file_id": "6fd39ff1-c984-5eee-ad25-d9492d31e02c",
+        "tags": {
+          "owner": "",
+          "scope": "organization"
+        },
+        "queue_position": 0,
+        "queue_size": 0,
+        "organization_id": "49e04d68-4a28-51fd-a09d-3f2bee09c587",
+        "initiator_id": "9d2e2e42-7cb1-57e5-90c6-d2a98de60c49",
+        "input": {
+          "workspace_build_id": "55040b4a-0dcf-5c56-9708-3fb16a61f913"
+        },
+        "type": "workspace_build",
+        "metadata": {
+          "template_version_name": "",
+          "template_id": "00000000-0000-0000-0000-000000000000",
+          "template_name": "",
+          "template_display_name": "",
+          "template_icon": ""
+        },
+        "logs_overflowed": false
+      },
+      "reason": "initiator",
+      "resources": [
+        {
+          "id": "bcdba8d3-0e6d-520a-ad88-687370b30e89",
+          "created_at": "2026-01-01T09:00:00.000000Z",
+          "job_id": "e3357e0a-d30b-5b14-a707-1b856254af35",
+          "workspace_transition": "start",
+          "type": "docker_container",
+          "name": "workspace",
+          "hide": false,
+          "icon": "",
+          "agents": [
+            {
+              "id": "365ca14f-3a84-5e73-bd5d-58b6d8bee4fd",
+              "parent_id": null,
+              "created_at": "2026-01-01T09:00:00.000000Z",
+              "updated_at": "2026-01-01T10:25:00.000000Z",
+              "first_connected_at": "2026-01-01T09:00:00.000000Z",
+              "last_connected_at": "2026-01-01T10:25:00.000000Z",
+              "disconnected_at": null,
+              "started_at": "2026-01-01T09:00:00.000000Z",
+              "ready_at": "2026-01-01T09:00:00.000000Z",
+              "status": "connected",
+              "lifecycle_state": "ready",
+              "name": "main",
+              "resource_id": "bcdba8d3-0e6d-520a-ad88-687370b30e89",
+              "architecture": "arm64",
+              "environment_variables": {},
+              "operating_system": "linux",
+              "logs_length": 511,
+              "logs_overflowed": false,
+              "version": "v2.39.0",
+              "api_version": "1.0",
+              "apps": [],
+              "latency": {
+                "Demo Relay": {
+                  "preferred": true,
+                  "latency_ms": 12.5
+                }
+              },
+              "connection_timeout_seconds": 120,
+              "troubleshooting_url": "https://demo.coder.invalid/troubleshooting",
+              "subsystems": [],
+              "health": {
+                "healthy": true
+              },
+              "display_apps": [
+                "port_forwarding_helper"
+              ],
+              "log_sources": [
+                {
+                  "workspace_agent_id": "365ca14f-3a84-5e73-bd5d-58b6d8bee4fd",
+                  "id": "67ac9666-84b8-503e-bcab-5c6322cefae7",
+                  "created_at": "2026-01-01T09:00:00.000000Z",
+                  "display_name": "Startup Script",
+                  "icon": "/emojis/25b6-fe0f.png"
+                }
+              ],
+              "scripts": [
+                {
+                  "id": "605d911c-8193-5edb-b17f-72ee45338d5f",
+                  "log_source_id": "67ac9666-84b8-503e-bcab-5c6322cefae7",
+                  "log_path": "coder-startup-script.log",
+                  "script": "#!/bin/sh\nset -e\ngit -C \"$HOME/mobile-app\" pull --ff-only\n",
+                  "cron": "",
+                  "run_on_start": true,
+                  "run_on_stop": false,
+                  "start_blocks_login": false,
+                  "timeout": 0,
+                  "display_name": "Startup Script",
+                  "resource_address": "",
+                  "exit_code": 0,
+                  "status": "ok"
+                }
+              ],
+              "startup_script_behavior": "non-blocking"
+            }
+          ],
+          "daily_cost": 0
+        },
+        {
+          "id": "8f0c7d2a-5ad7-538a-b0e2-0debb26000db",
+          "created_at": "2026-01-01T09:00:00.000000Z",
+          "job_id": "e3357e0a-d30b-5b14-a707-1b856254af35",
+          "workspace_transition": "start",
+          "type": "docker_volume",
+          "name": "home_volume",
+          "hide": false,
+          "icon": "",
+          "daily_cost": 0
+        }
+      ],
+      "deadline": null,
+      "max_deadline": null,
+      "status": "running",
+      "daily_cost": 0,
+      "matched_provisioners": {
+        "count": 0,
+        "available": 0,
+        "most_recently_seen": null
+      },
+      "template_version_preset_id": null,
+      "has_external_agent": false
+    },
+    "latest_app_status": null,
+    "outdated": false,
+    "name": "mobile-app",
+    "last_used_at": "2026-01-01T10:25:00.000000Z",
+    "deleting_at": null,
+    "dormant_at": null,
+    "health": {
+      "healthy": true,
+      "failing_agents": []
+    },
+    "automatic_updates": "never",
+    "allow_renames": false,
+    "favorite": false,
+    "next_start_at": null,
+    "is_prebuild": false
+  },
+  {
+    "id": "f485c87c-6b73-58d6-b1cb-faaf58e2861a",
+    "created_at": "2025-11-22T12:00:00.000000Z",
+    "updated_at": "2025-11-22T12:00:00.000000Z",
+    "owner_id": "9d2e2e42-7cb1-57e5-90c6-d2a98de60c49",
+    "owner_name": "demo",
+    "owner_avatar_url": "",
+    "organization_id": "49e04d68-4a28-51fd-a09d-3f2bee09c587",
+    "organization_name": "demo",
+    "template_id": "97534b4f-1e74-5338-b575-3c97f47f0a42",
+    "template_name": "docker-node",
+    "template_display_name": "Node on Docker",
+    "template_icon": "",
+    "template_allow_user_cancel_workspace_jobs": false,
+    "template_active_version_id": "cc86e8c5-ecc0-5243-8824-4e975a9456ce",
+    "template_require_active_version": false,
+    "template_use_classic_parameter_flow": false,
+    "latest_build": {
+      "id": "68c62373-b51b-5055-8e6d-10c60d763b07",
+      "created_at": "2025-12-31T08:00:00.000000Z",
+      "updated_at": "2025-12-31T08:00:00.000000Z",
+      "workspace_id": "f485c87c-6b73-58d6-b1cb-faaf58e2861a",
+      "workspace_name": "docs-site",
+      "workspace_owner_id": "9d2e2e42-7cb1-57e5-90c6-d2a98de60c49",
+      "workspace_owner_name": "demo",
+      "template_version_id": "648a38e9-b5da-5a49-8202-06caf067725c",
+      "template_version_name": "v11",
+      "build_number": 4,
+      "transition": "stop",
+      "initiator_id": "9d2e2e42-7cb1-57e5-90c6-d2a98de60c49",
+      "initiator_name": "demo",
+      "job": {
+        "id": "75fffca5-2bc4-5ff4-8b96-d65f773586ed",
+        "created_at": "2025-12-31T08:00:00.000000Z",
+        "started_at": "2025-12-31T08:00:00.000000Z",
+        "completed_at": "2025-12-31T08:00:04.000000Z",
+        "status": "succeeded",
+        "worker_id": "5f0df0a2-092f-5f5d-9759-71cd84e0d074",
+        "file_id": "55236506-de9a-553a-b517-41188da3f584",
+        "tags": {
+          "owner": "",
+          "scope": "organization"
+        },
+        "queue_position": 0,
+        "queue_size": 0,
+        "organization_id": "49e04d68-4a28-51fd-a09d-3f2bee09c587",
+        "initiator_id": "9d2e2e42-7cb1-57e5-90c6-d2a98de60c49",
+        "input": {
+          "workspace_build_id": "68c62373-b51b-5055-8e6d-10c60d763b07"
+        },
+        "type": "workspace_build",
+        "metadata": {
+          "template_version_name": "",
+          "template_id": "00000000-0000-0000-0000-000000000000",
+          "template_name": "",
+          "template_display_name": "",
+          "template_icon": ""
+        },
+        "logs_overflowed": false
+      },
+      "reason": "initiator",
+      "resources": [
+        {
+          "id": "61233bae-9b88-5e80-85a7-9c234160daf7",
+          "created_at": "2025-12-31T08:00:00.000000Z",
+          "job_id": "75fffca5-2bc4-5ff4-8b96-d65f773586ed",
+          "workspace_transition": "stop",
+          "type": "docker_container",
+          "name": "workspace",
+          "hide": false,
+          "icon": "",
+          "agents": [],
+          "daily_cost": 0
+        },
+        {
+          "id": "0cc00518-7b97-5ddf-8a9a-19494ad18f8b",
+          "created_at": "2025-12-31T08:00:00.000000Z",
+          "job_id": "75fffca5-2bc4-5ff4-8b96-d65f773586ed",
+          "workspace_transition": "stop",
+          "type": "docker_volume",
+          "name": "home_volume",
+          "hide": false,
+          "icon": "",
+          "daily_cost": 0
+        }
+      ],
+      "deadline": null,
+      "max_deadline": null,
+      "status": "stopped",
+      "daily_cost": 0,
+      "matched_provisioners": {
+        "count": 0,
+        "available": 0,
+        "most_recently_seen": null
+      },
+      "template_version_preset_id": null,
+      "has_external_agent": false
+    },
+    "latest_app_status": null,
+    "outdated": true,
+    "name": "docs-site",
+    "last_used_at": "2025-12-31T10:00:00.000000Z",
+    "deleting_at": null,
+    "dormant_at": null,
+    "health": {
+      "healthy": true,
+      "failing_agents": []
+    },
+    "automatic_updates": "never",
+    "allow_renames": false,
+    "favorite": false,
+    "next_start_at": null,
+    "is_prebuild": false
+  },
+  {
+    "id": "9c6301e3-0ecc-5361-8188-5716d754c76b",
+    "created_at": "2025-11-22T12:00:00.000000Z",
+    "updated_at": "2025-11-22T12:00:00.000000Z",
+    "owner_id": "9d2e2e42-7cb1-57e5-90c6-d2a98de60c49",
+    "owner_name": "demo",
+    "owner_avatar_url": "",
+    "organization_id": "49e04d68-4a28-51fd-a09d-3f2bee09c587",
+    "organization_name": "demo",
+    "template_id": "97534b4f-1e74-5338-b575-3c97f47f0a42",
+    "template_name": "docker-node",
+    "template_display_name": "Node on Docker",
+    "template_icon": "",
+    "template_allow_user_cancel_workspace_jobs": false,
+    "template_active_version_id": "cc86e8c5-ecc0-5243-8824-4e975a9456ce",
+    "template_require_active_version": false,
+    "template_use_classic_parameter_flow": false,
+    "latest_build": {
+      "id": "2ac00df2-ae39-56b0-b5c5-53bded292fa6",
+      "created_at": "2025-12-31T08:00:00.000000Z",
+      "updated_at": "2025-12-31T08:00:00.000000Z",
+      "workspace_id": "9c6301e3-0ecc-5361-8188-5716d754c76b",
+      "workspace_name": "billing-worker",
+      "workspace_owner_id": "9d2e2e42-7cb1-57e5-90c6-d2a98de60c49",
+      "workspace_owner_name": "demo",
+      "template_version_id": "cc86e8c5-ecc0-5243-8824-4e975a9456ce",
+      "template_version_name": "v12",
+      "build_number": 4,
+      "transition": "stop",
+      "initiator_id": "9d2e2e42-7cb1-57e5-90c6-d2a98de60c49",
+      "initiator_name": "demo",
+      "job": {
+        "id": "c39d8002-61e8-50a9-8ed3-c17e7266c0c9",
+        "created_at": "2025-12-31T08:00:00.000000Z",
+        "started_at": "2025-12-31T08:00:00.000000Z",
+        "completed_at": "2025-12-31T08:00:04.000000Z",
+        "status": "succeeded",
+        "worker_id": "5f0df0a2-092f-5f5d-9759-71cd84e0d074",
+        "file_id": "55236506-de9a-553a-b517-41188da3f584",
+        "tags": {
+          "owner": "",
+          "scope": "organization"
+        },
+        "queue_position": 0,
+        "queue_size": 0,
+        "organization_id": "49e04d68-4a28-51fd-a09d-3f2bee09c587",
+        "initiator_id": "9d2e2e42-7cb1-57e5-90c6-d2a98de60c49",
+        "input": {
+          "workspace_build_id": "2ac00df2-ae39-56b0-b5c5-53bded292fa6"
+        },
+        "type": "workspace_build",
+        "metadata": {
+          "template_version_name": "",
+          "template_id": "00000000-0000-0000-0000-000000000000",
+          "template_name": "",
+          "template_display_name": "",
+          "template_icon": ""
+        },
+        "logs_overflowed": false
+      },
+      "reason": "initiator",
+      "resources": [
+        {
+          "id": "dd0ca24a-86d7-556f-bd0b-31750482928f",
+          "created_at": "2025-12-31T08:00:00.000000Z",
+          "job_id": "c39d8002-61e8-50a9-8ed3-c17e7266c0c9",
+          "workspace_transition": "stop",
+          "type": "docker_container",
+          "name": "workspace",
+          "hide": false,
+          "icon": "",
+          "agents": [],
+          "daily_cost": 0
+        },
+        {
+          "id": "43d5be2f-1c33-54ba-9344-a058ccd2ebe2",
+          "created_at": "2025-12-31T08:00:00.000000Z",
+          "job_id": "c39d8002-61e8-50a9-8ed3-c17e7266c0c9",
+          "workspace_transition": "stop",
+          "type": "docker_volume",
+          "name": "home_volume",
+          "hide": false,
+          "icon": "",
+          "daily_cost": 0
+        }
+      ],
+      "deadline": null,
+      "max_deadline": null,
+      "status": "stopped",
+      "daily_cost": 0,
+      "matched_provisioners": {
+        "count": 0,
+        "available": 0,
+        "most_recently_seen": null
+      },
+      "template_version_preset_id": null,
+      "has_external_agent": false
+    },
+    "latest_app_status": null,
+    "outdated": false,
+    "name": "billing-worker",
+    "last_used_at": "2025-12-30T16:00:00.000000Z",
+    "deleting_at": null,
+    "dormant_at": null,
+    "health": {
+      "healthy": true,
+      "failing_agents": []
+    },
+    "automatic_updates": "never",
+    "allow_renames": false,
+    "favorite": false,
+    "next_start_at": null,
+    "is_prebuild": false
+  },
+  {
+    "id": "dd88b24a-97e0-5091-bd9b-374dc4ad2741",
+    "created_at": "2025-11-22T12:00:00.000000Z",
+    "updated_at": "2025-11-22T12:00:00.000000Z",
+    "owner_id": "9d2e2e42-7cb1-57e5-90c6-d2a98de60c49",
+    "owner_name": "demo",
+    "owner_avatar_url": "",
+    "organization_id": "49e04d68-4a28-51fd-a09d-3f2bee09c587",
+    "organization_name": "demo",
+    "template_id": "97534b4f-1e74-5338-b575-3c97f47f0a42",
+    "template_name": "docker-node",
+    "template_display_name": "Node on Docker",
+    "template_icon": "",
+    "template_allow_user_cancel_workspace_jobs": false,
+    "template_active_version_id": "cc86e8c5-ecc0-5243-8824-4e975a9456ce",
+    "template_require_active_version": false,
+    "template_use_classic_parameter_flow": false,
+    "latest_build": {
+      "id": "03fa4edb-195e-531b-b79c-cb147e3fdaa8",
+      "created_at": "2025-12-31T08:00:00.000000Z",
+      "updated_at": "2025-12-31T08:00:00.000000Z",
+      "workspace_id": "dd88b24a-97e0-5091-bd9b-374dc4ad2741",
+      "workspace_name": "data-pipeline",
+      "workspace_owner_id": "9d2e2e42-7cb1-57e5-90c6-d2a98de60c49",
+      "workspace_owner_name": "demo",
+      "template_version_id": "648a38e9-b5da-5a49-8202-06caf067725c",
+      "template_version_name": "v11",
+      "build_number": 4,
+      "transition": "start",
+      "initiator_id": "9d2e2e42-7cb1-57e5-90c6-d2a98de60c49",
+      "initiator_name": "demo",
+      "job": {
+        "id": "50e08053-38ad-56d2-ae1c-3d78eeb1ed39",
+        "created_at": "2025-12-31T08:00:00.000000Z",
+        "started_at": "2025-12-31T08:00:00.000000Z",
+        "completed_at": "2025-12-31T08:00:04.000000Z",
+        "status": "failed",
+        "worker_id": "5f0df0a2-092f-5f5d-9759-71cd84e0d074",
+        "file_id": "55236506-de9a-553a-b517-41188da3f584",
+        "tags": {
+          "owner": "",
+          "scope": "organization"
+        },
+        "queue_position": 0,
+        "queue_size": 0,
+        "organization_id": "49e04d68-4a28-51fd-a09d-3f2bee09c587",
+        "initiator_id": "9d2e2e42-7cb1-57e5-90c6-d2a98de60c49",
+        "input": {
+          "workspace_build_id": "03fa4edb-195e-531b-b79c-cb147e3fdaa8"
+        },
+        "type": "workspace_build",
+        "metadata": {
+          "template_version_name": "",
+          "template_id": "00000000-0000-0000-0000-000000000000",
+          "template_name": "",
+          "template_display_name": "",
+          "template_icon": ""
+        },
+        "logs_overflowed": false,
+        "error": "exit status 1: the container \"data-pipeline\" exited before the agent connected"
+      },
+      "reason": "initiator",
+      "resources": [
+        {
+          "id": "27a33faa-a494-54a7-a16f-a657431d0efc",
+          "created_at": "2025-12-31T08:00:00.000000Z",
+          "job_id": "50e08053-38ad-56d2-ae1c-3d78eeb1ed39",
+          "workspace_transition": "start",
+          "type": "docker_container",
+          "name": "workspace",
+          "hide": false,
+          "icon": "",
+          "agents": [],
+          "daily_cost": 0
+        },
+        {
+          "id": "c39ba973-0366-5929-848a-cc15346b60e6",
+          "created_at": "2025-12-31T08:00:00.000000Z",
+          "job_id": "50e08053-38ad-56d2-ae1c-3d78eeb1ed39",
+          "workspace_transition": "start",
+          "type": "docker_volume",
+          "name": "home_volume",
+          "hide": false,
+          "icon": "",
+          "daily_cost": 0
+        }
+      ],
+      "deadline": null,
+      "max_deadline": null,
+      "status": "failed",
+      "daily_cost": 0,
+      "matched_provisioners": {
+        "count": 0,
+        "available": 0,
+        "most_recently_seen": null
+      },
+      "template_version_preset_id": null,
+      "has_external_agent": false
+    },
+    "latest_app_status": null,
+    "outdated": true,
+    "name": "data-pipeline",
+    "last_used_at": "2025-12-29T09:00:00.000000Z",
+    "deleting_at": null,
+    "dormant_at": null,
+    "health": {
+      "healthy": true,
+      "failing_agents": []
+    },
+    "automatic_updates": "never",
+    "allow_renames": false,
+    "favorite": false,
+    "next_start_at": null,
+    "is_prebuild": false
+  }
+]

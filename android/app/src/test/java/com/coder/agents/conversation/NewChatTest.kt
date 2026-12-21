@@ -1,0 +1,415 @@
+package com.coder.agents.conversation
+
+import com.coder.agents.auth.Account
+import com.coder.agents.auth.OAuth
+import com.coder.agents.auth.Session
+import com.coder.agents.auth.Tokens
+import com.coder.agents.chats.ChatProject
+import kotlinx.coroutines.runBlocking
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
+import okio.Buffer
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+internal class TestFile(private val media: String, private val size: Long? = null) : LocalFile {
+    override fun describe() = FileInfo("report", media, size)
+    override fun open() = "example".byteInputStream()
+}
+
+class NewChatTest {
+    private val chatUploads = mutableListOf<String?>()
+    private var uploadStatus = 201
+    private var firstStatus = 200
+    private var cleanupStatus = 200
+    private var archived = 0
+    private val messages = mutableListOf<JSONObject>()
+    private val prefs = mutableMapOf<String, String>()
+    private val created = mutableListOf<JSONObject>()
+    private var refuse = true
+    private var overridesUnavailable = false
+    private var denied = false
+    private var noModels = false
+
+    private fun form(preferences: String = "{}"): NewChat {
+        val origin = "https://coder.example.com".toHttpUrl()
+        val account = Account(origin, "client", origin, origin, "user", "tester", Tokens("auth", "refresh"))
+        val oauth = OAuth(OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            val path = request.url.encodedPath
+            fun body() = JSONObject(Buffer().also { request.body!!.writeTo(it) }.readUtf8())
+            val (status, response) = when (path) {
+                "/api/v2/organizations" -> 200 to """[{"id":"a","name":"one","is_default":true},
+                    {"id":"b","name":"two"},{"id":"c","name":"hidden"}]"""
+                "/api/v2/entitlements" -> 404 to ""
+                "/api/v2/authcheck" -> if (body().getJSONObject("checks").has("createChat")) 200 to """{"createChat":${!denied}}"""
+                    else if (body().getJSONObject("checks").has("editDeploymentConfig")) 200 to """{"editDeploymentConfig":false}"""
+                    else 200 to """{"a":true,"b":true,"c":false}"""
+                "/api/v2/workspaces" -> 200 to """{"workspaces":[{"id":"wa","name":"dev","organization_id":"a",
+                    "latest_build":{"resources":[{"agents":[{"id":"root","status":"connected"}]}]}},
+                    {"id":"wb","name":"test","organization_id":"b"}]}"""
+                "/api/v2/users/me/preferences" -> 200 to preferences
+                "/api/v2/chats/files" -> {
+                    chatUploads.add(request.url.queryParameter("organization"))
+                    uploadStatus to """{"id":"sent"}"""
+                }
+                "/api/v2/chats/created/workspace-files" -> uploadStatus to
+                    """{"path":"/report","name":"report","media_type":"text/html","size":7,"workspace_id":"wa"}"""
+                "/api/v2/chats/created/messages" -> {
+                    messages.add(body())
+                    firstStatus to "{}"
+                }
+                "/api/v2/chats/created" -> {
+                    if (request.method == "PATCH" && body().getBoolean("archived")) archived++
+                    cleanupStatus to "{}"
+                }
+                "/api/v2/chats" -> {
+                    created.add(body())
+                    if (refuse) 403 to """{"message":"Denied"}""" else 201 to """{"id":"created"}"""
+                }
+                else -> {
+                    val org = request.url.pathSegments[3]
+                    when {
+                        path.endsWith("/model-overrides") -> if (overridesUnavailable) 503 to "" else 200 to
+                            """{"enabled":true,"root":{"is_set":true,"mode":"model","model_config_id":"second","reasoning_effort":"low"}}"""
+                        path.endsWith("/chats/models") -> if (noModels) 200 to """{"providers":[],"models":[]}""" else 200 to
+                            """{"providers":[{"id":"p","available":true,"type":"provider"}],
+                            "models":[{"id":"first","organization_id":"$org","enabled":true,"model":"First","ai_provider_id":"p"},
+                            {"id":"second","organization_id":"$org","enabled":true,"model":"Second","ai_provider_id":"p",
+                            "reasoning_efforts":["low","medium","high"]}]}"""
+                        path.endsWith("/mcp-servers") -> 200 to """[{"id":"s","availability":"force_on","enabled":true},
+                            {"id":"optional","availability":"default_off","enabled":true}]"""
+                        else -> 404 to ""
+                    }
+                }
+            }
+            Response.Builder().request(request).code(status).protocol(Protocol.HTTP_1_1).message("")
+                .body(response.toResponseBody()).build()
+        }.build())
+        return NewChat(Session(account, oauth) {}, prefs::get) { key, value ->
+            if (value == null) prefs.remove(key) else prefs[key] = value
+        }
+    }
+
+    @Test fun `creation waits for permission and personal overrides even when models load`() = runBlocking {
+        val form = form()
+        denied = true
+        form.load()
+        assertTrue(form.state.denied)
+        form.edit { it.changed("blocked") }
+        form.submit(emptyList())
+        denied = false
+        overridesUnavailable = true
+        form.load()
+        assertTrue(form.state.failed)
+        assertFalse(form.state.enabled)
+        form.submit(emptyList())
+        assertTrue(created.isEmpty())
+        overridesUnavailable = false
+        form.load()
+        assertEquals(listOf("a", "b"), form.state.organizations.map { it.id })
+        assertEquals("a", form.state.organization)
+        assertEquals("second", form.state.model?.id)
+        assertEquals("low", form.state.effort)
+        assertTrue(form.state.enabled)
+    }
+
+    @Test fun `setup is independent of model availability and cleared across organizations`() = runBlocking {
+        val form = form()
+        form.load()
+        assertTrue(form.state.enabled)
+        assertNull(form.state.setup)
+        form.loadSetup()
+        assertEquals(ModelSetup.Member, form.state.setup)
+        form.chooseOrganization("b")
+        assertNull(form.state.setup)
+        form.loadSetup()
+        assertNull(form.state.setup)
+    }
+
+    @Test fun `MCP choice persists for its organization but cannot follow an organization switch`() = runBlocking {
+        val form = form()
+        form.load()
+        form.toggleMcp("s")
+        assertNull(form.state.pickedMcp)
+        form.toggleMcp("optional")
+        assertEquals(listOf("s", "optional"), form.state.mcpIds)
+        form.chooseOrganization("b")
+        assertNull(form.state.pickedMcp)
+        form.load()
+        assertEquals(listOf("s"), form.state.mcpIds)
+        form.chooseOrganization("a")
+        form.load()
+        assertEquals(listOf("s", "optional"), form.state.mcpIds)
+        form.edit { it.changed("request") }
+        form.submit(emptyList())
+        assertEquals(form.state.mcpIds, created.single().getJSONArray("mcp_server_ids").strings())
+        assertEquals("https://coder.example.com/agents/settings/mcp-connections", form.mcpConnections.toString())
+    }
+
+    @Test fun `loading requires a modifier but an absent saved shortcut defaults to Enter`() = runBlocking {
+        val form = form()
+        assertTrue(form.state.modifierEnter)
+        form.load()
+        assertFalse(form.state.modifierEnter)
+    }
+
+    @Test fun `saved shortcut keeps modifier required after loading`() = runBlocking {
+        val form = form("""{"agent_chat_send_shortcut":"modifier_enter"}""")
+        form.load()
+        assertTrue(form.state.enabled)
+        assertTrue(form.state.modifierEnter)
+    }
+
+    @Test fun `organization switch invalidates project and workspace and preserves prompt`() = runBlocking {
+        val form = form()
+        form.load()
+        form.chooseWorkspace("wb")
+        assertNull(form.state.workspace)
+        form.chooseWorkspace("wa")
+        form.chooseProject("project-a")
+        form.edit { it.changed("request") }
+        form.chooseOrganization("c")
+        assertEquals("a", form.state.organization)
+        form.chooseOrganization("b")
+        assertFalse(form.state.canSend)
+        form.load()
+        assertEquals("request", form.state.draft.text)
+        assertEquals("b", form.state.organization)
+        assertNull(form.state.workspace)
+        assertNull(form.state.project)
+        assertEquals(listOf("wb"), form.state.availableWorkspaces.map { it.id })
+        form.chooseEffort("medium")
+        form.chooseModel("first")
+        assertNull(form.state.effort)
+        form.chooseModel("second")
+        assertEquals("medium", form.state.effort)
+        form.chooseProject("project-a")
+        form.chooseWorkspace("wb")
+        form.plan()
+        form.submit(listOf(ChatProject("project-a", "x", "a")))
+        assertFalse(created.single().has("project_id"))
+        assertEquals("wb", created.single().getString("workspace_id"))
+        assertEquals("plan", created.single().getString("plan_mode"))
+        assertEquals("s", created.single().getJSONArray("mcp_server_ids").getString(0))
+        assertEquals("Denied", form.state.error)
+        assertEquals("request", form.state.draft.text)
+        refuse = false
+        form.submit(emptyList())
+        form.submit(emptyList())
+        assertEquals(2, created.size)
+        assertEquals("created", form.state.created)
+        assertEquals("", form.state.draft.text)
+        form.clear()
+        form.load()
+        assertEquals("b", form.state.organization)
+        assertEquals("wb", form.state.workspace)
+        assertEquals("medium", form.state.effort)
+        assertNull(form.state.project)
+    }
+
+    @Test fun `workspace choice works without a model but generation and planning stay disabled`() = runBlocking {
+        val form = form()
+        form.load()
+        assertTrue(form.state.enabled)
+        form.chooseOrganization("b")
+        assertFalse(form.state.canDraft)
+        noModels = true
+        form.load()
+        assertNull(form.state.model)
+        assertFalse(form.state.enabled)
+        form.share("Keep", emptyList())
+        assertFalse(form.state.canSend)
+        assertTrue(form.state.canDraft)
+        form.chooseWorkspace("wa")
+        assertNull(form.state.workspace)
+        form.chooseWorkspace("wb")
+        assertEquals("wb", form.state.workspace)
+        assertEquals("wb", prefs["agents.selected-workspace-id"])
+        form.chooseWorkspace(null)
+        assertNull(form.state.workspace)
+        assertNull(prefs["agents.selected-workspace-id"])
+        assertEquals("Keep", form.state.draft.text)
+        form.plan()
+        assertFalse(form.state.planning)
+        form.chooseModel("first")
+        assertNull(form.state.draft.model)
+        form.submit(emptyList())
+        assertTrue(created.isEmpty())
+        denied = true
+        form.load()
+        assertTrue(form.state.denied)
+        assertFalse(form.state.canDraft)
+    }
+
+    private suspend fun NewChat.attach(source: LocalFile): DraftFile {
+        val file = DraftFile(source)
+        edit { it.copy(files = it.files + file) }
+        upload(file)
+        return state.draft.files.last()
+    }
+
+    @Test fun `an empty catalog allows a draft and chat uploads but no workspace upload or submission`() = runBlocking {
+        val form = form()
+        noModels = true
+        form.load()
+        form.chooseWorkspace("wa")
+        assertEquals("wa", form.state.connectedWorkspace)
+        form.edit { it.changed("Keep") }
+        assertEquals("Keep", form.state.draft.text)
+        assertEquals(UploadIssue.NoWorkspace, form.attach(TestFile("application/zip")).issue)
+        assertEquals(UploadedFile.Chat("sent"), form.attach(TestFile("text/plain")).result)
+        assertEquals(listOf("a"), chatUploads)
+        assertFalse(form.state.canSend)
+        form.submit(emptyList())
+        assertTrue(created.isEmpty())
+        noModels = false
+        form.load()
+        assertTrue(form.state.canSend)
+        assertEquals("Keep", form.state.draft.text)
+        assertEquals(UploadedFile.Chat("sent"), form.state.draft.files.last().result)
+        assertEquals(listOf("a"), chatUploads)
+    }
+
+    @Test fun `wrong agent and oversized files fail locally while uploaded files stay in the same organization`() = runBlocking {
+        val workspace = JSONObject("""{"latest_build":{"resources":[{"agents":[{"id":"one","status":"connected"},
+            {"id":"two","status":"disconnected"}]}]}}""")
+        assertFalse(BoundWorkspace.decode(workspace).uploads("two"))
+        assertTrue(BoundWorkspace.decode(workspace).uploads(null))
+        assertTrue(BoundWorkspace.decode(workspace).uploads("missing"))
+        val form = form()
+        form.load()
+        assertEquals(UploadIssue.NoWorkspace, form.attach(TestFile("text/html")).issue)
+        assertEquals(UploadIssue.TooLarge(10485761L), form.attach(TestFile("text/plain", 10485761L)).issue)
+        assertFalse(form.state.canSend)
+        assertEquals(UploadedFile.Chat("sent"), form.attach(TestFile("text/plain")).result)
+        assertTrue(form.state.canSend)
+        form.clear()
+        form.load()
+        assertTrue(form.state.canSend)
+        form.chooseOrganization("b")
+        form.load()
+        assertTrue(form.state.draft.files.isEmpty())
+    }
+
+    private fun sharedImage() = TestFile("image/png").let { DraftFile(it, it.describe(), deferred = true) }
+
+    @Test fun `shared content appends literal text and does not upload until send in the selected organization`() = runBlocking {
+        val form = form()
+        val image = sharedImage()
+        form.share("Draft", listOf(image))
+        form.load()
+        form.share("/review https://example.com", emptyList())
+        form.clear()
+        form.load()
+        form.chooseOrganization("b")
+        form.load()
+        assertTrue(form.state.canSend)
+        assertEquals(listOf(image), form.state.draft.files)
+        assertFalse(image.uploading)
+        assertTrue(chatUploads.isEmpty())
+        form.submit(emptyList())
+        val parts = created.single().getJSONArray("content")
+        assertEquals(2, parts.length())
+        assertEquals("Draft\n/review https://example.com", parts.getJSONObject(0).getString("text"))
+        assertEquals("sent", parts.getJSONObject(1).getString("file_id"))
+        assertEquals("Denied", form.state.error)
+        refuse = false
+        form.submit(emptyList())
+        assertEquals(listOf("b"), chatUploads)
+        assertEquals("created", form.state.created)
+    }
+
+    @Test fun `shared image alone needs no workspace and failed upload does not create a shell`() = runBlocking {
+        val form = form()
+        form.load()
+        val image = sharedImage()
+        form.share("", listOf(image))
+        assertTrue(form.state.canSend)
+        uploadStatus = 503
+        form.submit(emptyList())
+        assertTrue(created.isEmpty())
+        val rejected = form.state.draft.files.single()
+        assertTrue(rejected.issue is UploadIssue.Failed)
+        assertFalse(form.state.canSend)
+        assertTrue(form.state.enabled)
+        form.edit { it.replace(rejected, null) }
+        form.share("", listOf(sharedImage()))
+        uploadStatus = 201
+        refuse = false
+        form.submit(emptyList())
+        assertEquals("sent", created.single().getJSONArray("content").getJSONObject(0).getString("file_id"))
+        assertTrue(messages.isEmpty())
+    }
+
+    @Test fun `shared images and deferred workspace files arrive in the same initial message`() = runBlocking {
+        val form = form()
+        form.load()
+        form.chooseWorkspace("wa")
+        form.attach(TestFile("text/html"))
+        form.share("", listOf(sharedImage()))
+        refuse = false
+        form.submit(emptyList())
+        assertEquals(0, created.single().getJSONArray("content").length())
+        val parts = messages.single().getJSONArray("content")
+        assertEquals("sent", parts.getJSONObject(0).getString("file_id"))
+        assertEquals("wa", parts.getJSONObject(1).getString("workspace_file_workspace_id"))
+    }
+
+    @Test fun `deferred creation archives unused shells and retries uploads before sending one complete message`() = runBlocking {
+        val form = form()
+        form.load()
+        form.chooseWorkspace("wa")
+        form.plan()
+        assertTrue(form.attach(TestFile("text/html")).deferred)
+        assertTrue(form.state.canSend)
+        form.attach(TestFile("text/plain"))
+        val draft = form.state.draft
+        refuse = false
+        uploadStatus = 503
+        form.submit(emptyList())
+        assertEquals(1, archived)
+        assertEquals(0, created.single().getJSONArray("content").length())
+        assertTrue(messages.isEmpty())
+        assertEquals(draft, form.state.draft)
+        uploadStatus = 201
+        firstStatus = 503
+        form.submit(emptyList())
+        assertEquals(2, archived)
+        assertEquals(draft, form.state.draft)
+        val message = messages.single()
+        assertEquals("plan", message.getString("plan_mode"))
+        assertEquals("sent", message.getJSONArray("content").getJSONObject(0).getString("file_id"))
+        assertEquals("wa", message.getJSONArray("content").getJSONObject(1).getString("workspace_file_workspace_id"))
+        cleanupStatus = 409
+        form.submit(emptyList())
+        assertEquals("created", form.state.created)
+        assertTrue(form.state.draft.empty)
+    }
+
+    @Test fun `project actions do not leak into a reopened form or a chat after losing the project`() = runBlocking {
+        val form = form()
+        form.load()
+        val option = SkillOption(Skill(SkillSource.Project, "review", ""), "/review")
+        fun choose() {
+            form.chooseProject("project")
+            form.edit { it.changed("/").insert(SlashTrigger(0, ""), option) }
+            assertTrue(form.state.canSend)
+        }
+        choose()
+        form.clear()
+        form.load()
+        assertFalse(form.state.canSend)
+        choose()
+        form.submit(emptyList())
+        assertTrue(created.isEmpty())
+        assertFalse(form.state.canSend)
+    }
+}

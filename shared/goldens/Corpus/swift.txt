@@ -1,0 +1,26 @@
+import SwiftUI
+
+/// A row in the chats list.
+struct ChatRow: View {
+    let title: String
+    var unread: Int = 0
+    @State private var pressed = false
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(title).font(.body)
+            if unread > 0 {
+                Text("\(unread)").monospacedDigit()
+            }
+        }
+        .task { await load() }
+    }
+
+    private func load() async {
+        guard !pressed else { return }
+        let items = try? await API.shared.chats(limit: 25)
+        print(items?.count ?? 0, #function)
+    }
+}
+
+actor Counter { var value = 0; func bump() -> Int { value += 1; return value } }

@@ -1,0 +1,16 @@
+{
+  "id": "9d2e2e42-7cb1-57e5-90c6-d2a98de60c49",
+  "username": "demo",
+  "name": "Demo User",
+  "email": "demo@example.com",
+  "created_at": "2025-10-03T12:00:00.000000Z",
+  "updated_at": "2026-01-01T11:55:00.000000Z",
+  "last_seen_at": "2026-01-01T11:55:00.000000Z",
+  "status": "active",
+  "login_type": "password",
+  "organization_ids": [
+    "49e04d68-4a28-51fd-a09d-3f2bee09c587"
+  ],
+  "roles": [],
+  "has_ai_seat": true
+}

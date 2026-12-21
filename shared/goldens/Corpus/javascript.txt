@@ -1,0 +1,11 @@
+// Debounce a function.
+export function debounce(fn, ms = 150) {
+  let timer = null;
+  return function (...args) {
+    clearTimeout(timer);
+    timer = setTimeout(() => fn.apply(this, args), ms);
+  };
+}
+
+const re = /^v(\d+)\.(\d+)$/u;
+console.log(re.test("v1.2"), typeof undefined, 0x1f, 1e3, `t ${1 + 1}`);

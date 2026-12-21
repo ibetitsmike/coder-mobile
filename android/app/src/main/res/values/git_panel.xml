@@ -1,0 +1,35 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="git_open">Open panel</string>
+    <string name="git_close">Close panel</string>
+    <string name="git_show_list">Show chat list</string>
+    <string name="git_title">Git</string>
+    <string name="git_refresh">Refresh</string>
+    <string name="git_refresh_failed">Unable to refresh git status.</string>
+    <string name="git_offline">Connection lost. Reconnecting…</string>
+    <string name="git_branch">Branch</string>
+    <string name="git_pr">PR #%1$s</string>
+    <string name="git_view_pr">View PR</string>
+    <string name="git_pull_request">Pull request #%1$s</string>
+    <string name="git_draft_pr">Draft pull request #%1$s</string>
+    <string name="git_working">Working changes</string>
+    <string name="git_empty">No file changes.</string>
+    <string name="git_unavailable">Git is not set up for this chat.</string>
+    <string name="git_waiting">Waiting for Git status</string>
+    <string name="git_no_pushed">No pushed changes yet</string>
+    <string name="git_no_diff">No file changes to display.</string>
+    <string name="git_loading">Loading diff</string>
+    <string name="git_show_diff">Show diff</string>
+    <string name="git_commit">Commit</string>
+    <string name="git_prompt" translatable="false">Commit and push the working changes</string>
+    <string name="git_explain">Adds \"%1$s\" to your message. The agent runs git, not this app.</string>
+    <string name="git_comment_hint" tools:ignore="TypographyEllipsis">Add a comment...</string>
+    <string name="git_add">Add to chat</string>
+    <plurals name="git_ahead">
+        <item quantity="one">%1$d commit ahead of %2$s</item>
+        <item quantity="other">%1$d commits ahead of %2$s</item>
+    </plurals>
+    <plurals name="git_unpushed">
+        <item quantity="one">%1$d working change is not pushed yet</item>
+        <item quantity="other">%1$d working changes are not pushed yet</item>
+    </plurals>
+</resources>

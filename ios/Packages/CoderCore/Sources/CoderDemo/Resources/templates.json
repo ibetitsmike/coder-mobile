@@ -1,0 +1,58 @@
+[
+  {
+    "id": "aa7d0f6a-3833-5bef-9dbc-5bab0252aff4",
+    "created_at": "2025-11-02T12:00:00.000000Z",
+    "updated_at": "2025-12-02T12:00:00.000000Z",
+    "organization_id": "49e04d68-4a28-51fd-a09d-3f2bee09c587",
+    "organization_name": "demo",
+    "organization_display_name": "Demo",
+    "organization_icon": "",
+    "name": "docker-go",
+    "display_name": "Go on Docker",
+    "icon": "",
+    "active_version_id": "f9c3f99b-ce38-563e-bc0c-2d57bea36daa",
+    "description": "A go on docker template for the demo.",
+    "build_time_stats": {
+      "start": {
+        "P50": 42000,
+        "P95": 61000
+      },
+      "stop": {
+        "P50": 18000,
+        "P95": 24000
+      }
+    },
+    "deprecated": false,
+    "deprecation_message": "",
+    "require_active_version": false,
+    "allow_user_cancel_workspace_jobs": false
+  },
+  {
+    "id": "97534b4f-1e74-5338-b575-3c97f47f0a42",
+    "created_at": "2025-11-02T12:00:00.000000Z",
+    "updated_at": "2025-12-02T12:00:00.000000Z",
+    "organization_id": "49e04d68-4a28-51fd-a09d-3f2bee09c587",
+    "organization_name": "demo",
+    "organization_display_name": "Demo",
+    "organization_icon": "",
+    "name": "docker-node",
+    "display_name": "Node on Docker",
+    "icon": "",
+    "active_version_id": "cc86e8c5-ecc0-5243-8824-4e975a9456ce",
+    "description": "A node on docker template for the demo.",
+    "build_time_stats": {
+      "start": {
+        "P50": 42000,
+        "P95": 61000
+      },
+      "stop": {
+        "P50": 18000,
+        "P95": 24000
+      }
+    },
+    "deprecated": false,
+    "deprecation_message": "",
+    "require_active_version": false,
+    "allow_user_cancel_workspace_jobs": false
+  }
+]

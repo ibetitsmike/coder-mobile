@@ -1,0 +1,10 @@
+diff --git a/r.go b/r.go
+--- a/r.go
++++ b/r.go
+@@ -1,3 +1,5 @@
+ a
+-	return compute(alpha, beta)
++	log.Println("start")
++	defer done()
++	return compute(alpha, beta, gamma)
+ z

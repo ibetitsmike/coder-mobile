@@ -1,0 +1,65 @@
+[
+  {
+    "id": "866d1d14-3758-55d9-a655-71edda26d9d1",
+    "organization_id": "49e04d68-4a28-51fd-a09d-3f2bee09c587",
+    "owner_id": "9d2e2e42-7cb1-57e5-90c6-d2a98de60c49",
+    "name": "Storefront",
+    "description": "The checkout and cart service.",
+    "icon": "/icon/demo-storefront.png",
+    "limit_templates": false,
+    "templates": [],
+    "hidden_template_count": 0,
+    "member_count": 1,
+    "group_count": 1,
+    "shared_with_everyone": true,
+    "created_at": "2025-12-02T12:00:00.000000Z",
+    "updated_at": "2025-12-02T12:00:00.000000Z",
+    "permissions": {
+      "update": true,
+      "delete": true,
+      "share": false
+    }
+  },
+  {
+    "id": "f128273b-8938-5be4-bff5-8de3855b0d66",
+    "organization_id": "49e04d68-4a28-51fd-a09d-3f2bee09c587",
+    "owner_id": "9d2e2e42-7cb1-57e5-90c6-d2a98de60c49",
+    "name": "Mobile app",
+    "description": "The shopping app for phones.",
+    "icon": "/icon/demo-mobile.png",
+    "limit_templates": false,
+    "templates": [],
+    "hidden_template_count": 0,
+    "member_count": 1,
+    "group_count": 0,
+    "shared_with_everyone": false,
+    "created_at": "2025-12-14T12:00:00.000000Z",
+    "updated_at": "2025-12-14T12:00:00.000000Z",
+    "permissions": {
+      "update": true,
+      "delete": true,
+      "share": false
+    }
+  },
+  {
+    "id": "0b5c7a2e-6f1d-5a3c-8e9b-4d2f6a7c1e05",
+    "organization_id": "49e04d68-4a28-51fd-a09d-3f2bee09c587",
+    "owner_id": "5e8a1f3c-2b7d-5c4e-9a6f-8d1b3e5c7a92",
+    "name": "Design system",
+    "description": "Shared components and tokens.",
+    "icon": "/icon/github.svg",
+    "limit_templates": false,
+    "templates": [],
+    "hidden_template_count": 0,
+    "member_count": 2,
+    "group_count": 0,
+    "shared_with_everyone": false,
+    "created_at": "2025-11-18T12:00:00.000000Z",
+    "updated_at": "2025-11-18T12:00:00.000000Z",
+    "permissions": {
+      "update": false,
+      "delete": false,
+      "share": false
+    }
+  }
+]

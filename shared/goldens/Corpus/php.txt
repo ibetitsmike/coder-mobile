@@ -1,0 +1,17 @@
+<?php
+declare(strict_types=1);
+
+namespace App;
+
+final class Repo
+{
+    public function __construct(private readonly \PDO $db) {}
+
+    /** @return array<int, string> */
+    public function names(int $limit = 10): array
+    {
+        $stmt = $this->db->prepare("SELECT name FROM users LIMIT :l");
+        $stmt->execute(["l" => $limit]);
+        return array_column($stmt->fetchAll(), "name");
+    }
+}

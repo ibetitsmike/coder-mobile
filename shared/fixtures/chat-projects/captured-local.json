@@ -1,0 +1,41 @@
+{
+  "status": 200,
+  "body": [
+    {
+      "id": "10000029-0000-4000-8000-000000000041",
+      "organization_id": "10000035-0000-4000-8000-000000000053",
+      "owner_id": "10000023-0000-4000-8000-000000000035",
+      "name": "Maintainer",
+      "description": "[redacted 108 chars]",
+      "icon": "/emojis/1f6e0.png",
+      "limit_templates": false,
+      "templates": [],
+      "hidden_template_count": 0,
+      "created_at": "2026-02-01T04:51:00.000291Z",
+      "updated_at": "2026-02-01T04:51:00.000291Z",
+      "permissions": {
+        "update": true,
+        "delete": true,
+        "share": true
+      }
+    },
+    {
+      "id": "10000021-0000-4000-8000-000000000033",
+      "organization_id": "10000035-0000-4000-8000-000000000053",
+      "owner_id": "10000023-0000-4000-8000-000000000035",
+      "name": "Web app",
+      "description": "",
+      "icon": "",
+      "limit_templates": false,
+      "templates": [],
+      "hidden_template_count": 0,
+      "created_at": "2026-02-01T00:17:00.000017Z",
+      "updated_at": "2026-02-01T00:17:00.000017Z",
+      "permissions": {
+        "update": true,
+        "delete": true,
+        "share": true
+      }
+    }
+  ]
+}

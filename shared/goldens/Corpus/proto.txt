@@ -1,0 +1,16 @@
+syntax = "proto3";
+
+package coder.agent.v2;
+
+import "google/protobuf/timestamp.proto";
+
+message Stats {
+  int64 rx_bytes = 1;
+  map<string, double> latency_ms = 2;
+  repeated string names = 3;
+  google.protobuf.Timestamp collected_at = 4;
+}
+
+service Agent {
+  rpc UpdateStats(Stats) returns (Stats);
+}

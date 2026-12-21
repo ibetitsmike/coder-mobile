@@ -1,0 +1,192 @@
+[
+  {
+    "id": "F01",
+    "block": {"step_count": 4, "is_live": false, "is_partial": false, "turn_ended": true, "started_at": "2026-12-18T09:00:00Z", "ended_at": "2026-12-18T09:01:49Z"},
+    "tools": [
+      {"tool_name": "read_file", "args": {"path": "safe_error.go"}, "call_created_at": "2026-12-18T09:00:01Z", "result": {"content": "..."}, "result_created_at": "2026-12-18T09:00:01Z"},
+      {"tool_name": "edit_files", "args": {"files": [{"path": "safe_error.go", "edits": [{"search": "a", "replace": "b"}]}]}, "call_created_at": "2026-12-18T09:00:05Z", "result": {"files": [{"path": "safe_error.go", "diff": "--- a/x\n+++ b/x\n@@ -1,2 +1,4 @@\n ctx\n-old\n+new1\n+new2\n+new3\n"}]}, "result_created_at": "2026-12-18T09:00:05Z"},
+      {"tool_name": "execute", "args": {"command": "go test ./..."}, "call_created_at": "2026-12-18T09:00:08Z", "result": {"output": "", "exit_code": 1, "wall_duration_ms": 3000}, "result_created_at": "2026-12-18T09:00:11Z", "parsed_commands": [["go", "test", "./..."]], "is_error": false},
+      {"tool_name": "edit_files", "args": {"files": [{"path": "safe_error.go", "edits": [{"search": "a", "replace": "b"}]}]}, "call_created_at": "2026-12-18T09:00:20Z", "result": {"files": [{"path": "safe_error.go", "diff": "--- a/x\n+++ b/x\n@@ -1,1 +1,3 @@\n ctx\n+new1\n+new2\n"}]}, "result_created_at": "2026-12-18T09:00:20Z"},
+      {"tool_name": "edit_files", "args": {"files": [{"path": "safe_error_test.go", "edits": [{"search": "a", "replace": "b"}]}]}, "call_created_at": "2026-12-18T09:00:24Z", "result": {"files": [{"path": "safe_error_test.go", "diff": "--- a/y\n+++ b/y\n@@ -1,2 +1,2 @@\n ctx\n-old\n+new\n"}]}, "result_created_at": "2026-12-18T09:00:24Z"},
+      {"tool_name": "execute", "args": {"command": "go test ./..."}, "call_created_at": "2026-12-18T09:01:00Z", "result": {"output": "", "exit_code": 0, "wall_duration_ms": 39000}, "result_created_at": "2026-12-18T09:01:39Z", "parsed_commands": [["go", "test", "./..."]], "is_error": false}
+    ],
+    "expected": {"shape": "card", "header": "Worked for 1m 49s", "steps": "4 steps", "lines": [{"label": "Edited 2 files", "added": 6, "removed": 2}, {"label": "Ran go test", "duration": "39s"}], "tally": "2 commands · 3 edits · 1 read · 1 failed"}
+  },
+  {
+    "id": "F02",
+    "block": {"step_count": 1, "is_live": false, "is_partial": false, "turn_ended": true, "started_at": "2026-12-18T09:00:00Z", "ended_at": "2026-12-18T09:00:05Z"},
+    "tools": [
+      {"tool_name": "execute", "args": {"command": "go test ./coderd/x/chatd/..."}, "call_created_at": "2026-12-18T09:00:01Z", "result": {"output": "", "exit_code": 1, "wall_duration_ms": 3000}, "result_created_at": "2026-12-18T09:00:04Z", "parsed_commands": [["go", "test", "./coderd/x/chatd/..."]], "is_error": false}
+    ],
+    "expected": {"shape": "line", "lines": [{"label": "Ran go test", "exit_code": 1, "duration": "3s"}]}
+  },
+  {
+    "id": "F03",
+    "block": {"step_count": 10, "is_live": false, "is_partial": false, "turn_ended": true, "started_at": "2026-12-18T09:00:00Z", "ended_at": "2026-12-18T09:13:49Z"},
+    "tools": [
+      {"tool_name": "read_file", "args": {"path": "a.go"}, "call_created_at": "2026-12-18T09:00:01Z", "result": {"content": "..."}, "result_created_at": "2026-12-18T09:00:01Z"},
+      {"tool_name": "read_file", "args": {"path": "b.go"}, "call_created_at": "2026-12-18T09:00:02Z", "result": {"content": "..."}, "result_created_at": "2026-12-18T09:00:02Z"},
+      {"tool_name": "read_file", "args": {"path": "c.go"}, "call_created_at": "2026-12-18T09:00:03Z", "result": {"content": "..."}, "result_created_at": "2026-12-18T09:00:03Z"},
+      {"tool_name": "execute", "args": {"command": "git push"}, "call_created_at": "2026-12-18T09:00:06Z", "result": {"output": "", "exit_code": 0, "wall_duration_ms": 4000}, "result_created_at": "2026-12-18T09:00:10Z", "parsed_commands": [["git", "push"]], "is_error": false},
+      {"tool_name": "execute", "args": {"command": "gh pr checks --watch"}, "call_created_at": "2026-12-18T09:00:12Z", "result": {"output": "", "exit_code": 1, "wall_duration_ms": 811000}, "result_created_at": "2026-12-18T09:13:43Z", "parsed_commands": [["gh", "pr", "checks", "--watch"]], "is_error": false}
+    ],
+    "expected": {"shape": "card", "header": "Worked for 13m 49s", "steps": "10 steps", "lines": [{"label": "Ran gh pr", "exit_code": 1, "duration": "13m 31s"}, {"label": "Ran git push", "duration": "4s"}], "tally": "2 commands · 3 reads · 1 failed"}
+  },
+  {
+    "id": "F04",
+    "block": {"step_count": 5, "is_live": true, "is_partial": false, "turn_ended": false, "started_at": "2026-12-18T09:00:00Z", "now": "2026-12-18T09:08:27Z"},
+    "tools": [
+      {"tool_name": "execute", "args": {"command": "git push"}, "call_created_at": "2026-12-18T09:00:04Z", "result": {"output": "", "exit_code": 0, "wall_duration_ms": 4000}, "result_created_at": "2026-12-18T09:00:08Z", "parsed_commands": [["git", "push"]], "is_error": false},
+      {"tool_name": "execute", "args": {"command": "gh pr checks --watch"}, "call_created_at": "2026-12-18T09:00:16Z", "parsed_commands": [["gh", "pr", "checks", "--watch"]], "running": true}
+    ],
+    "expected": {"shape": "card", "live": true, "header": "Working for 8m 27s", "steps": "5 steps", "lines": [{"label": "Running gh pr…", "running": true, "elapsed": "8m 11s"}], "tally": null}
+  },
+  {
+    "id": "F05",
+    "block": {"step_count": 1, "is_live": true, "is_partial": false, "turn_ended": false, "started_at": "2026-12-18T09:00:00Z", "now": "2026-12-18T09:00:12Z", "streaming_thinking": {"text": "**The gofumpt diff**\n\nThe import groups ...", "created_at": "2026-12-18T09:00:08Z"}},
+    "tools": [
+      {"tool_name": "read_file", "args": {"path": "a.go"}, "call_created_at": "2026-12-18T09:00:01Z", "result": {"content": "..."}, "result_created_at": "2026-12-18T09:00:01Z"}
+    ],
+    "expected": {"shape": "card", "live": true, "header": "Working for 12s", "steps": "1 step", "lines": [{"label": "Thinking about the gofumpt diff", "running": true, "elapsed": "4s"}], "tally": null}
+  },
+  {
+    "id": "F06",
+    "block": {"step_count": 2, "is_live": false, "is_partial": false, "turn_ended": true, "started_at": "2026-12-18T09:00:00Z", "ended_at": "2026-12-18T09:02:10Z"},
+    "tools": [
+      {"tool_name": "execute", "args": {"command": "git status"}, "call_created_at": "2026-12-18T09:00:01Z", "result": {"output": "", "exit_code": 0, "wall_duration_ms": 1000}, "result_created_at": "2026-12-18T09:00:02Z", "parsed_commands": [["git", "status"]], "is_error": false},
+      {"tool_name": "execute", "args": {"command": "pnpm test"}, "call_created_at": "2026-12-18T09:00:04Z", "result": {"output": "", "exit_code": -1, "wall_duration_ms": 124000, "canceled": true, "success": false, "error": "tool call was canceled while running"}, "result_created_at": "2026-12-18T09:02:08Z", "parsed_commands": [["pnpm", "test"]], "is_error": false}
+    ],
+    "expected": {"shape": "card", "header": "Worked for 2m 10s", "steps": "2 steps", "lines": [{"label": "Ran pnpm test", "signal": "kill", "duration": "2m 04s"}], "tally": "2 commands"}
+  },
+  {
+    "id": "F07",
+    "block": {"step_count": 2, "is_live": false, "is_partial": false, "turn_ended": true, "started_at": "2026-12-18T09:00:00Z", "ended_at": "2026-12-18T09:00:08Z"},
+    "tools": [
+      {"tool_name": "code_execution", "args": {}, "call_created_at": "2026-12-18T09:00:01Z", "result": {}, "result_created_at": "2026-12-18T09:00:06Z", "provider_executed": true}
+    ],
+    "expected": {"shape": "header", "header": "Worked for 8s", "steps": "2 steps", "lines": []}
+  },
+  {
+    "id": "F08",
+    "block": {"step_count": 3, "is_live": false, "is_partial": false, "turn_ended": true},
+    "tools": [
+      {"tool_name": "read_file", "args": {"path": "Makefile"}, "result": {"content": "..."}},
+      {"tool_name": "execute", "args": {"command": "make lint"}, "result": {"output": "", "exit_code": 0}, "parsed_commands": [["make", "lint"]], "is_error": false},
+      {"tool_name": "execute", "args": {"command": "make build"}, "result": {"output": "", "exit_code": 0}, "parsed_commands": [["make", "build"]], "is_error": false}
+    ],
+    "expected": {"shape": "card", "header": "Completed 3 steps", "steps": null, "lines": [{"label": "Ran make build"}], "tally": "2 commands · 1 read"}
+  },
+  {
+    "id": "F09",
+    "block": {"step_count": 9, "is_live": false, "is_partial": true, "turn_ended": true, "started_at": "2026-12-18T09:00:00Z", "ended_at": "2026-12-18T09:04:10Z"},
+    "tools": [
+      {"tool_name": "read_file", "args": {"path": "a.go"}, "call_created_at": "2026-12-18T09:00:01Z", "result": {"content": "..."}, "result_created_at": "2026-12-18T09:00:01Z"},
+      {"tool_name": "read_file", "args": {"path": "b.go"}, "call_created_at": "2026-12-18T09:00:02Z", "result": {"content": "..."}, "result_created_at": "2026-12-18T09:00:02Z"},
+      {"tool_name": "read_file", "args": {"path": "c.go"}, "call_created_at": "2026-12-18T09:00:03Z", "result": {"content": "..."}, "result_created_at": "2026-12-18T09:00:03Z"},
+      {"tool_name": "read_file", "args": {"path": "d.go"}, "call_created_at": "2026-12-18T09:00:04Z", "result": {"content": "..."}, "result_created_at": "2026-12-18T09:00:04Z"},
+      {"tool_name": "edit_files", "args": {"files": [{"path": "a.go", "edits": [{"search": "a", "replace": "b"}]}]}, "call_created_at": "2026-12-18T09:00:10Z", "result": {"files": [{"path": "a.go", "diff": "--- a/x\n+++ b/x\n@@ -1,2 +1,4 @@\n ctx\n-old\n+new1\n+new2\n+new3\n"}]}, "result_created_at": "2026-12-18T09:00:10Z"},
+      {"tool_name": "edit_files", "args": {"files": [{"path": "b.go", "edits": [{"search": "a", "replace": "b"}]}]}, "call_created_at": "2026-12-18T09:00:20Z", "result": {"files": [{"path": "b.go", "diff": "--- a/x\n+++ b/x\n@@ -1,1 +1,3 @@\n ctx\n+new1\n+new2\n"}]}, "result_created_at": "2026-12-18T09:00:20Z"},
+      {"tool_name": "edit_files", "args": {"files": [{"path": "c.go", "edits": [{"search": "a", "replace": "b"}]}]}, "call_created_at": "2026-12-18T09:00:30Z", "result": {"files": [{"path": "c.go", "diff": "--- a/y\n+++ b/y\n@@ -1,2 +1,2 @@\n ctx\n-old\n+new\n"}]}, "result_created_at": "2026-12-18T09:00:30Z"}
+    ],
+    "expected": {"shape": "card", "header": "Worked for at least 4m 10s", "steps": "9 steps or more", "lines": [{"label": "Edited 3 files", "added": 6, "removed": 2}], "tally": "3 edits · 4 reads"}
+  },
+  {
+    "id": "F10",
+    "block": {"step_count": 4, "is_live": false, "is_partial": false, "turn_ended": true, "started_at": "2026-12-18T09:00:00Z", "ended_at": "2026-12-18T09:06:02Z"},
+    "tools": [
+      {"tool_name": "spawn_explore_agent", "args": {"title": "Find the lint config", "prompt": "..."}, "call_created_at": "2026-12-18T09:00:01Z", "result": {"chat_id": "c1", "status": "running"}, "result_created_at": "2026-12-18T09:00:02Z"},
+      {"tool_name": "spawn_explore_agent", "args": {"title": "Find the CI workflow", "prompt": "..."}, "call_created_at": "2026-12-18T09:00:01Z", "result": {"chat_id": "c2", "status": "running"}, "result_created_at": "2026-12-18T09:00:02Z"},
+      {"tool_name": "spawn_agent", "args": {"title": "Fix imports", "prompt": "..."}, "call_created_at": "2026-12-18T09:00:01Z", "result": {"chat_id": "c3", "status": "running"}, "result_created_at": "2026-12-18T09:00:02Z"},
+      {"tool_name": "list_agents", "args": {}, "call_created_at": "2026-12-18T09:00:03Z", "result": {"agents": [{"title": "Find the lint config", "type": "explore", "status": "running", "chat_id": "c1"}], "total": 3}, "result_created_at": "2026-12-18T09:00:03Z"},
+      {"tool_name": "wait_agent", "args": {"chat_id": "c1"}, "call_created_at": "2026-12-18T09:00:20Z", "result": {"chat_id": "c1", "title": "Explore agent", "status": "completed", "report": "..."}, "result_created_at": "2026-12-18T09:06:00Z"}
+    ],
+    "expected": {"shape": "card", "header": "Worked for 6m 02s", "steps": "4 steps", "lines": [{"label": "Spawned 3 agents"}, {"label": "Waited for Explore agent", "duration": "5m 40s"}], "tally": "3 agents · 2 other"}
+  },
+  {
+    "id": "F11",
+    "block": {"step_count": 2, "is_live": false, "is_partial": false, "turn_ended": true, "started_at": "2026-12-18T09:00:00Z", "ended_at": "2026-12-18T09:00:24Z"},
+    "tools": [
+      {"tool_name": "web_search", "args": {"query": "gofumpt extra rules"}, "call_created_at": "2026-12-18T09:00:01Z", "result": {}, "result_created_at": "2026-12-18T09:00:09Z", "provider_executed": true, "found_pages": 2},
+      {"tool_name": "web_search", "args": {"query": "gofumpt import grouping"}, "call_created_at": "2026-12-18T09:00:10Z", "result": {}, "result_created_at": "2026-12-18T09:00:22Z", "provider_executed": true, "found_pages": 4}
+    ],
+    "expected": {"shape": "card", "header": "Worked for 24s", "steps": "2 steps", "lines": [{"label": "Searched for gofumpt import grouping", "count": "6 pages"}], "tally": "2 searches"}
+  },
+  {
+    "id": "F12",
+    "block": {"step_count": 2, "is_live": false, "is_partial": false, "turn_ended": true, "started_at": "2026-12-18T09:00:00Z", "ended_at": "2026-12-18T09:00:09Z"},
+    "tools": [
+      {"tool_name": "github__get_me", "args": {}, "call_created_at": "2026-12-18T09:00:01Z", "result": {"login": "x"}, "result_created_at": "2026-12-18T09:00:02Z", "mcp_server_config_id": "m1"},
+      {"tool_name": "github__list_pull_requests", "args": {"model_intent": "looked up the open pull requests", "state": "open"}, "call_created_at": "2026-12-18T09:00:04Z", "result": {"content": "[]"}, "result_created_at": "2026-12-18T09:00:07Z", "mcp_server_config_id": "m1", "hook_rewritten": true}
+    ],
+    "expected": {"shape": "card", "header": "Worked for 9s", "steps": "2 steps", "lines": [{"label": "Looked up the open pull requests", "policy": true, "duration": "3s"}], "tally": "2 other"}
+  },
+  {
+    "id": "F13",
+    "block": {"step_count": 2, "is_live": false, "is_partial": false, "turn_ended": true, "started_at": "2026-12-18T09:00:00Z", "ended_at": "2026-12-18T09:00:40Z"},
+    "tools": [
+      {"tool_name": "read_file", "args": {"path": "a.go"}, "call_created_at": "2026-12-18T09:00:01Z", "result": {"content": "..."}, "result_created_at": "2026-12-18T09:00:01Z"},
+      {"tool_name": "execute", "args": {"command": "go test ./..."}, "call_created_at": "2026-12-18T09:00:05Z", "parsed_commands": [["go", "test", "./..."]]}
+    ],
+    "expected": {"shape": "card", "header": "Worked for 40s", "steps": "2 steps", "lines": [{"label": "Ran go test"}], "tally": "1 command · 1 read"}
+  },
+  {
+    "id": "F14",
+    "block": {"step_count": 1, "is_live": false, "is_partial": false, "turn_ended": true, "started_at": "2026-12-18T09:00:00Z", "ended_at": "2026-12-18T09:00:03Z"},
+    "tools": [
+      {"tool_name": "execute", "args": {"command": "pnpm dev"}, "call_created_at": "2026-12-18T09:00:01Z", "result": {"output": "", "exit_code": 0, "wall_duration_ms": 2000, "backgrounded": true, "background_process_id": "1a2b3c4d9e"}, "result_created_at": "2026-12-18T09:00:03Z", "parsed_commands": [["pnpm", "dev"]], "is_error": false}
+    ],
+    "expected": {"shape": "line", "lines": [{"label": "Started pnpm dev in the background"}]}
+  },
+  {
+    "id": "F15",
+    "block": {"step_count": 1, "is_live": false, "is_partial": false, "turn_ended": true, "started_at": "2026-12-18T09:00:00Z", "ended_at": "2026-12-18T09:00:04Z"},
+    "tools": [
+      {"tool_name": "write_file", "args": {"path": "docs/notes.md", "content": "line 0\nline 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\nline 11"}, "call_created_at": "2026-12-18T09:00:01Z", "result": {"ok": true}, "result_created_at": "2026-12-18T09:00:01Z"}
+    ],
+    "expected": {"shape": "line", "lines": [{"label": "Wrote notes.md", "added": 12}]}
+  },
+  {
+    "id": "F16",
+    "block": {"step_count": 3, "is_live": false, "is_partial": false, "turn_ended": true, "started_at": "2026-12-18T09:00:00Z", "ended_at": "2026-12-18T09:00:42Z"},
+    "tools": [
+      {"tool_name": "execute", "args": {"command": "git status"}, "call_created_at": "2026-12-18T09:00:01Z", "result": {"output": "", "exit_code": 0, "wall_duration_ms": 1000}, "result_created_at": "2026-12-18T09:00:02Z", "parsed_commands": [["git", "status"]], "is_error": false},
+      {"tool_name": "edit_files", "args": {"files": [{"path": "config.yaml", "edits": [{"search": "a", "replace": "b"}]}]}, "call_created_at": "2026-12-18T09:00:04Z", "result": {"error": "search text not found"}, "result_created_at": "2026-12-18T09:00:04Z", "is_error": true},
+      {"tool_name": "execute", "args": {"command": "make lint"}, "call_created_at": "2026-12-18T09:00:08Z", "result": {"output": "", "exit_code": 0, "wall_duration_ms": 31000}, "result_created_at": "2026-12-18T09:00:39Z", "parsed_commands": [["make", "lint"]], "is_error": false}
+    ],
+    "expected": {"shape": "card", "header": "Worked for 42s", "steps": "3 steps", "lines": [{"label": "Failed to edit config.yaml", "failed_icon": true}, {"label": "Ran make lint", "duration": "31s"}], "tally": "2 commands · 1 edit · 1 failed"}
+  },
+  {
+    "id": "F17",
+    "block": {"step_count": 2, "is_live": false, "is_partial": false, "turn_ended": true, "started_at": "2026-12-18T09:00:00Z", "ended_at": "2026-12-18T09:00:06Z"},
+    "tools": [
+      {"tool_name": "execute", "args": {"command": "   "}, "call_created_at": "2026-12-18T09:00:01Z", "result": {"output": "", "exit_code": 0}, "result_created_at": "2026-12-18T09:00:01Z"},
+      {"tool_name": "code_execution", "args": {}, "call_created_at": "2026-12-18T09:00:02Z", "result": {}, "result_created_at": "2026-12-18T09:00:03Z", "provider_executed": true},
+      {"tool_name": "read_file", "args": {"path": "a.go"}, "call_created_at": "2026-12-18T09:00:04Z", "result": {"content": "..."}, "result_created_at": "2026-12-18T09:00:04Z"}
+    ],
+    "expected": {"shape": "line", "lines": [{"label": "Read a.go"}]}
+  },
+  {
+    "id": "F18",
+    "block": {"step_count": 1, "is_live": false, "is_partial": false, "turn_ended": true, "started_at": "2026-12-18T09:00:00Z", "ended_at": "2026-12-18T09:00:10Z"},
+    "tools": [
+      {"tool_name": "execute", "args": "{\"command\": \"cargo build\"}", "call_created_at": "2026-12-18T09:00:01Z", "result": {"output": "", "exit_code": "2", "wall_duration_ms": "7000"}, "result_created_at": "2026-12-18T09:00:08Z", "parsed_commands": [["cargo", "build"]], "is_error": true}
+    ],
+    "expected": {"shape": "line", "lines": [{"label": "Failed to run cargo build", "exit_code": 2, "duration": "7s"}]}
+  },
+  {
+    "id": "F19",
+    "block": {"step_count": 1, "is_live": false, "is_partial": false, "turn_ended": true, "started_at": "2026-12-18T09:00:00Z", "ended_at": "2026-12-18T09:02:07Z"},
+    "tools": [
+      {"tool_name": "execute", "args": {"command": "make e2e"}, "call_created_at": "2026-12-18T09:00:01Z", "result": {"output": "", "exit_code": -1, "success": false, "error": "command timed out after 2m0s", "wall_duration_ms": 125000, "background_process_id": "7f3a9c21"}, "result_created_at": "2026-12-18T09:02:06Z", "parsed_commands": [["make", "e2e"]], "is_error": false}
+    ],
+    "expected": {"shape": "line", "lines": [{"label": "Ran make e2e", "failed_icon": true, "duration": "2m 05s"}]}
+  },
+  {
+    "id": "F20",
+    "block": {"step_count": 1, "is_live": false, "is_partial": false, "turn_ended": true, "started_at": "2026-12-18T09:00:00Z", "ended_at": "2026-12-18T09:00:43Z"},
+    "tools": [
+      {"tool_name": "ws__coder_workspace_execute", "args": {"command": "cd site && pnpm test -- --run", "workspace": "fork-maintainer"}, "call_created_at": "2026-12-18T09:00:01Z", "result": {"output": "", "exit_code": 0, "success": true, "wall_duration_ms": 41000}, "result_created_at": "2026-12-18T09:00:42Z", "mcp_server_config_id": "m1"}
+    ],
+    "expected": {"shape": "line", "lines": [{"label": "Ran cd site && pnpm test -- --run", "duration": "41s"}]}
+  }
+]

@@ -1,0 +1,242 @@
+package com.coder.agents.ui
+
+import android.content.ActivityNotFoundException
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import com.coder.agents.R
+import com.coder.agents.auth.HttpFailure
+import com.coder.agents.auth.SessionExpired
+import com.coder.agents.ui.theme.CoderTheme
+import com.coder.agents.workspaces.*
+import java.time.Instant
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import okhttp3.HttpUrl
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun WorkspaceScreen(
+    controller: WorkspaceController,
+    list: LazyListState,
+    host: String,
+    onExpired: () -> Unit,
+    onChat: (String) -> Unit,
+    openDashboard: (HttpUrl) -> Unit,
+    initialActions: String? = null,
+) {
+    val origin = LocalImageOrigin.current
+    val icons = remember(origin) { DeploymentIcons(origin) }
+    val feed = controller.feed
+    val page = feed.page
+    val query = controller.query
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val resources = LocalResources.current
+    val colors = CoderTheme.colors
+    val scope = rememberCoroutineScope()
+    val snackbar = remember { SnackbarHostState() }
+    var selected by rememberSaveable { mutableStateOf(initialActions) }
+    var detailId by rememberSaveable { mutableStateOf<String?>(null) }
+    var filtering by rememberSaveable { mutableStateOf(false) }
+    var now by remember { mutableStateOf(Instant.now()) }
+    fun apply(next: WorkspaceQuery) {
+        if (next != query) {
+            list.requestScrollToItem(0)
+            controller.apply(next)
+        }
+    }
+    LaunchedEffect(controller.search, query) {
+        if (controller.search != query.search) {
+            if (controller.search.isNotBlank()) delay(500)
+            apply(query.copy(search = controller.search))
+        }
+    }
+    LaunchedEffect(lifecycle, feed) {
+        try {
+            lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                launch {
+                    while (true) {
+                        now = Instant.now()
+                        delay(60_000)
+                    }
+                }
+                feed.run {
+                    val visible = list.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? String }
+                    detailId ?: selected ?: feed.page?.rows?.firstOrNull { it.build.active && it.id in visible }?.id ?: visible.firstOrNull()
+                }
+            }
+        } catch (_: SessionExpired) {
+            onExpired()
+        }
+    }
+    fun dashboard(row: Workspace?, version: String? = null) {
+        try {
+            openDashboard(controller.builds.requests.dashboard(row, version))
+        } catch (_: ActivityNotFoundException) {
+            scope.launch { snackbar.showSnackbar(resources.getString(R.string.browser_required)) }
+        } catch (_: IllegalArgumentException) {
+            scope.launch { snackbar.showSnackbar(resources.getString(R.string.chat_load_failed)) }
+        }
+    }
+    controller.failure?.let { failure ->
+        LaunchedEffect(failure) {
+            when (val error = failure.error) {
+                is SessionExpired -> onExpired()
+                is ParametersRequired -> dashboard(failure.row, error.version)
+                else -> snackbar.showSnackbar((error as? HttpFailure)?.apiMessage
+                    ?: resources.getString(R.string.ws_action_failed, failure.row.name))
+            }
+            controller.dismiss(failure)
+        }
+    }
+    val rows = remember(page, controller.filter) { page?.rows.orEmpty().filter(controller.filter::matches) }
+    val error = feed.failure
+    val filtered = query != WorkspaceQuery() || controller.filter != WorkspaceFilter.All
+    val detail = detailId?.let { id -> page?.rows?.firstOrNull { it.id == id } }
+    if (detailId != null && page != null && detail == null) LaunchedEffect(detailId) { detailId = null }
+    if (detail != null) {
+        Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+            WorkspaceActions(controller, detail, now, icons.image(detail.templateIcon), onExpired, onChat,
+                dashboard = { dashboard(detail) }, dismiss = { detailId = null }, asPage = true)
+            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+        }
+        return
+    }
+    val title = stringResource(R.string.ws_actions)
+    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets(top = 44.dp)))) {
+        SearchField(controller.search, { controller.search = it }, stringResource(R.string.ws_search),
+            Modifier.padding(horizontal = 16.dp).padding(top = 8.dp)) {
+            IconButton(onClick = { filtering = true }) {
+                Icon(painterResource(R.drawable.ic_filter), stringResource(R.string.ws_filter),
+                    tint = if (query.shared || query.outdated) colors.contentLink else colors.contentSecondary)
+            }
+        }
+        if (error != null) WorkspaceError(error, host, feed::refresh)
+        PullToRefreshBox(feed.refreshing, onRefresh = feed::pull, modifier = Modifier.fillMaxSize()) {
+            LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy((-1).dp)) {
+                item {
+                    ListHeading(stringResource(R.string.workspaces_title), query.value)
+                    WorkspaceChips(page, controller.filter) { controller.filter = it; list.requestScrollToItem(0) }
+                }
+                if (page == null && error == null) items(4) {
+                    Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth().height(64.dp)
+                        .background(colors.surfaceSecondary, RoundedCornerShape(8.dp)))
+                }
+                if (page != null && rows.isEmpty() && feed.nextOffset == null && error == null) item {
+                    Column(Modifier.fillParentMaxWidth().padding(vertical = 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        if (filtered) {
+                            Text(stringResource(R.string.new_chat_workspace_empty), style = CoderTheme.type.body)
+                            TextButton(onClick = {
+                                controller.search = ""
+                                controller.filter = WorkspaceFilter.All
+                                apply(WorkspaceQuery())
+                            }) { Text(stringResource(R.string.chat_clear)) }
+                        } else {
+                            Text(stringResource(R.string.ws_none), style = CoderTheme.type.body)
+                            OutlinedButton(onClick = { dashboard(null) }) { Text(stringResource(R.string.ws_dashboard)) }
+                        }
+                    }
+                }
+                itemsIndexed(rows, key = { _, row -> row.id }) { index, row ->
+                    val top = if (index == 0) 8.dp else 0.dp
+                    val bottom = if (index == rows.lastIndex) 8.dp else 0.dp
+                    val caption = when {
+                        row.dormant -> R.string.ws_dormant
+                        row.outdated -> R.string.ws_filter_outdated
+                        row.chatId != null -> R.string.ws_agent
+                        else -> null
+                    }
+                    val modifier = Modifier.padding(horizontal = 16.dp).alpha(if (error == null) 1f else 0.6f)
+                        .border(1.dp, colors.borderDefault, RoundedCornerShape(top, top, bottom, bottom))
+                        .background(if (selected == row.id) colors.surfaceSelected else colors.surfacePrimary)
+                        .combinedClickable(enabled = error == null, onClick = { detailId = row.id },
+                            onLongClick = { selected = row.id }, onLongClickLabel = title)
+                    val content = row.rowData(controller.userId, icons.image(row.templateIcon),
+                        caption?.let { stringResource(it) }, caption == R.string.ws_filter_outdated)
+                    LiveRow(content, modifier) { WorkspaceRow(it, now) }
+                }
+                if (feed.nextOffset != null && error == null && !feed.loading) item {
+                    LaunchedEffect(feed, feed.nextOffset) { feed.more() }
+                    Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { CoderSpinner() }
+                }
+            }
+            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+        }
+    }
+    controller.requestedLog?.let { row ->
+        BuildLog(controller.builds, row, now, onExpired) { controller.requestedLog = null }
+    }
+    if (filtering) WorkspaceFilters(query, ::apply) { filtering = false }
+    if (selected != null && page != null) {
+        val row = rows.firstOrNull { it.id == selected }
+        if (row == null || error != null) LaunchedEffect(selected) { selected = null }
+        else WorkspaceActions(controller, row, now, icons.image(row.templateIcon), onExpired, onChat,
+            dashboard = { dashboard(row) }, dismiss = { selected = null })
+    }
+}
+
+@Composable
+private fun WorkspaceChips(page: WorkspacePage?, selected: WorkspaceFilter, onSelect: (WorkspaceFilter) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp).horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        WorkspaceFilter.entries.forEach { filter ->
+            val name = stringResource(when (filter) {
+                WorkspaceFilter.All -> R.string.toolbar_filter_all
+                WorkspaceFilter.Running -> R.string.conversation_running
+                WorkspaceFilter.Stopped -> R.string.workspace_status_stopped
+                WorkspaceFilter.Failed -> R.string.workspace_status_failed
+            })
+            val count = page?.let(filter::count)
+            AgentChip(if (count == null) name else stringResource(R.string.ws_count, name, count),
+                selected == filter, onClick = { onSelect(filter) })
+        }
+    }
+}
+
+@Composable
+private fun WorkspaceFilters(query: WorkspaceQuery, apply: (WorkspaceQuery) -> Unit, dismiss: () -> Unit) {
+    val title = stringResource(R.string.ws_filter)
+    AgentSheet(onDismissRequest = dismiss, modifier = Modifier.semantics { paneTitle = title },
+        skipPartiallyExpanded = false) {
+        Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 24.dp)) {
+            Text(title, style = CoderTheme.type.heading)
+            FilterOption(stringResource(R.string.ws_filter_shared), query.shared) { apply(query.copy(shared = it)) }
+            FilterOption(stringResource(R.string.ws_filter_outdated), query.outdated) { apply(query.copy(outdated = it)) }
+        }
+    }
+}
+
+@Composable
+private fun FilterOption(name: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).toggleable(checked, role = Role.Checkbox, onValueChange = onChange),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text(name, Modifier.weight(1f), style = CoderTheme.type.listTitle)
+        Checkbox(checked, onCheckedChange = null)
+    }
+}

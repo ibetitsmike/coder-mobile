@@ -1,0 +1,25 @@
+{
+  "a3d1f8ca-04cb-562d-9f6b-3bc3702b6979": {
+    "ports": [
+      {
+        "process_name": "storefront-server",
+        "network": "tcp",
+        "port": 8080
+      },
+      {
+        "process_name": "metrics",
+        "network": "tcp",
+        "port": 9090
+      }
+    ]
+  },
+  "365ca14f-3a84-5e73-bd5d-58b6d8bee4fd": {
+    "ports": [
+      {
+        "process_name": "mobile-server",
+        "network": "tcp",
+        "port": 3000
+      }
+    ]
+  }
+}

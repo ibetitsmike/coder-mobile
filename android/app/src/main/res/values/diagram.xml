@@ -1,0 +1,7 @@
+<resources>
+    <string name="diagram_error">Could not render Mermaid diagram</string>
+    <string name="diagram_pending">Rendering diagram</string>
+    <string name="diagram_view">View diagram full size</string>
+    <string name="diagram_title">Diagram preview</string>
+    <string name="diagram_stopped">Rendering stopped.</string>
+</resources>

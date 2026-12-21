@@ -1,0 +1,13 @@
+{
+  "regions": [
+    {
+      "id": "5997e3c6-564a-5c9b-b1bd-243392791a88",
+      "name": "primary",
+      "display_name": "Primary",
+      "icon_url": "",
+      "healthy": true,
+      "path_app_url": "https://demo.coder.invalid",
+      "wildcard_hostname": ""
+    }
+  ]
+}

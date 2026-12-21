@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=474">
+<title>Duo closed: Chats</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../kit/colors_and_type.css">
+<link rel="stylesheet" href="../kit/ios.css">
+<style>html, body { margin: 0; background: #000; }</style>
+</head>
+<body>
+<div class="k-screen" style="width: 474px; height: 696px;">
+  <div class="k-safe duo"></div>
+  <div class="k-nav">
+    <div class="k-hstack" style="gap: 10px;">
+      <span class="k-avatar" style="width: 34px; height: 34px; font-size: 12px;">JL</span>
+      <h1 class="k-h2" style="font-size: 24px;">Agents</h1>
+    </div>
+    <div class="k-hstack" style="gap: 8px;">
+      <button class="k-iconbtn" aria-label="Search chats"><svg class="k-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.300-4.300"/></svg></button>
+      <button class="k-iconbtn" aria-label="Filter agents"><svg class="k-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M7 12h10M10 18h4"/></svg></button>
+    </div>
+  </div>
+
+  <div class="k-chips" style="margin-top: 4px;">
+    <button class="k-chip is-on">All</button>
+    <button class="k-chip">Unread<span class="k-unread"></span></button>
+    <button class="k-chip">Open PR</button>
+    <button class="k-chip">Working</button>
+  </div>
+
+  <div style="flex: none; display: flex; gap: 8px; padding: 12px 16px 0; overflow: hidden;">
+    <button class="k-pill"><span class="k-letter">P</span>Platform API<span class="k-t3">12</span></button>
+    <button class="k-pill"><span class="k-letter b">D</span>Dashboard<span class="k-t3">7</span></button>
+    <button class="k-pill"><span class="k-letter c">R</span>Reliability<span class="k-t3">4</span></button>
+    <button class="k-pill">All projects</button>
+  </div>
+
+  <div class="k-label" style="padding-top: 14px;">Pinned</div>
+  <div class="k-group">
+    <button class="k-row">
+      <span class="k-slot"><svg class="k-i k-t3" viewBox="0 0 24 24" role="img" aria-label="Idle"><path d="M20 6 9 17l-5-5"/></svg></span>
+      <span class="k-row-main"><span class="k-row-title k-clip">Migrate auth callbacks to OIDC</span><span class="k-row-sub k-clip">Asked: keep the legacy callback route?</span></span>
+      <span class="k-xs">2m</span><span class="k-unread" role="img" aria-label="Unread"></span>
+    </button>
+  </div>
+
+  <div class="k-label" style="padding-top: 14px;">Today</div>
+  <div class="k-group">
+    <button class="k-row">
+      <span class="k-slot"><span class="k-spin" role="img" aria-label="Working"></span></span>
+      <span class="k-row-main"><span class="k-row-title k-clip">Fix flaky provisioner test</span><span class="k-row-sub k-clip">Sonnet streaming…</span></span>
+      <span class="k-stat"><span class="a">+42</span> <span class="d">&minus;7</span></span><span class="k-xs" style="width: 28px; text-align: right;">now</span>
+    </button>
+    <button class="k-row">
+      <span class="k-slot"><svg class="k-i k-t3" viewBox="0 0 24 24" role="img" aria-label="Idle"><path d="M20 6 9 17l-5-5"/></svg></span>
+      <span class="k-row-main"><span class="k-row-title k-clip">Add workspace quota endpoint</span><span class="k-row-sub k-clip"><svg class="k-i k-ok" viewBox="0 0 24 24" role="img" aria-label="Pull request open" style="width: 13px; height: 13px; vertical-align: -2px; margin-right: 5px;"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7M6 9v12"/></svg>Opened PR #18402 with tests</span></span>
+      <span class="k-stat"><span class="a">+318</span> <span class="d">&minus;24</span></span><span class="k-xs" style="width: 28px; text-align: right;">1h</span>
+    </button>
+    <button class="k-row">
+      <span class="k-slot"><svg class="k-i k-t3" viewBox="0 0 24 24" role="img" aria-label="Idle"><path d="M20 6 9 17l-5-5"/></svg></span>
+      <span class="k-row-main"><span class="k-row-title k-clip">Bump Terraform provider to 2.4</span><span class="k-row-sub k-clip">Updated lockfiles and release notes</span></span>
+      <span class="k-stat"><span class="a">+12</span> <span class="d">&minus;12</span></span><span class="k-xs" style="width: 28px; text-align: right;">3h</span>
+    </button>
+    <button class="k-row">
+      <span class="k-slot"><svg class="k-i k-warn" viewBox="0 0 24 24" role="img" aria-label="Error"><path d="m21.700 18-8-14a2 2 0 0 0-3.400 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.700-3ZM12 9v4M12 17h.01"/></svg></span>
+      <span class="k-row-main"><span class="k-row-title k-clip">Investigate slow dashboard queries</span><span class="k-row-sub k-clip k-warn">Workspace startup failed</span></span>
+      <span class="k-xs" style="width: 28px; text-align: right;">5h</span>
+    </button>
+  </div>
+
+  <button class="k-fab k-glass" aria-label="New chat"><svg class="k-i lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
+  <nav class="k-tabbar k-glass has-action" aria-label="Sections">
+    <button class="k-tab is-on"><svg class="k-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Agents</button>
+    <button class="k-tab"><svg class="k-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>Workspaces</button>
+    <button class="k-tab"><svg class="k-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></svg>Settings</button>
+  </nav>
+</div>
+</body>
+</html>

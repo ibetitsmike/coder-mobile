@@ -1,0 +1,13 @@
+{
+  "external_url": "https://github.com/coder/coder/commit/c631d81a833c117df189bf258a7a96af822bbda1",
+  "version": "v2.39.4-devel+c631d81a83",
+  "dashboard_url": "http://127.0.0.1:3000",
+  "telemetry": true,
+  "oauth2_provider": true,
+  "workspace_proxy": false,
+  "agent_api_version": "1.0",
+  "provisioner_api_version": "1.20",
+  "upgrade_message": "[redacted 0 chars]",
+  "deployment_id": "100000cb-0000-4000-8000-000000000203",
+  "webpush_public_key": "[redacted 87 chars]"
+}

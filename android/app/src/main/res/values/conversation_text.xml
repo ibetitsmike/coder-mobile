@@ -1,0 +1,5 @@
+<resources>
+    <string name="thinking">Thinking</string>
+    <string name="thinking_about">Thinking about %1$s</string>
+    <string name="thinking_preview">Thinking: %1$s</string>
+</resources>

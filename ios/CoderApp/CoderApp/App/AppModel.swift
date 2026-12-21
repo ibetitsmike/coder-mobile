@@ -1,0 +1,694 @@
+import AgentsFeature
+import CoderAPI
+import CoderAuth
+import CoderDemo
+import CoderModels
+import CoderNotifications
+import DesignKit
+import ConversationFeature
+import Foundation
+import Observation
+import ProjectsFeature
+import OnboardingFeature
+import PanelFeature
+import PortsFeature
+import os
+import QueryCache
+import SettingsFeature
+import TerminalKit
+import UIKit
+import UsageKit
+import WorkspacesFeature
+
+/// A destination asked for from outside the app.
+enum ExternalRoute: Equatable {
+    case chat(id: String, voiceMode: Bool)
+    /// The new chat page; with `voiceMode` it dictates the prompt and opens
+    /// voice mode on the chat it creates.
+    case newChat(voiceMode: Bool)
+    /// A workspace from a build failure notification.
+    case workspace(id: String)
+    /// The Agents tab, from a notification without a link.
+    case agents
+    /// `coder-ios://agents?prompt=...` or `?debug_workspace_build=...`, the
+    /// web's `/agents` deep link. It names no deployment, so it opens on the
+    /// current one.
+    case newChatLink(NewChatLink)
+}
+
+/// One signed-in deployment and what the post-sign-in bootstrap learned
+/// (docs/03 section 5).
+@MainActor
+@Observable
+final class SignedInSession: Identifiable {
+    private(set) var account: SavedAccount
+    let client: APIClient
+    /// Set for the built-in demo, whose client reaches this in-process
+    /// deployment only. A demo session is never saved or restored, registers
+    /// for no push, posts no notification, and nothing outside the app's own
+    /// screens can act on it (`AppModel.accountSession`).
+    let demo: DemoServer?
+    /// `createChat` from the authcheck request; nil until it answers.
+    private(set) var canUseAgents: Bool?
+    /// The deployment's enabled experiments, fetched once per session as
+    /// the web's dashboard does; empty until they load.
+    private(set) var experiments: [Experiment] = []
+    /// True once the experiments request answered or failed.
+    private(set) var areExperimentsSettled = false
+    /// One cache per signed-in deployment, dropped with the session.
+    let cache = QueryCache()
+    /// The project summaries and pins, shared by every screen that shows them.
+    let pins: ProjectPins
+    let agentsList: AgentsListModel
+    let chatActions: ChatActionsModel
+    let chatStores = ChatStoreRegistry()
+    let attachments: AttachmentLoader
+    let workspacesService: WorkspacesService
+    let workspacesList: WorkspacesListModel
+    let workspaceActions: WorkspaceActionsModel
+    let workspaceBatch: WorkspaceBatchModel
+    let projectsService: ProjectsService
+    let projectsList: ProjectsListModel
+    let agentSettings: AgentSettingsModel
+    let agentPreferences: AgentPreferencesModel
+    let panelPreferences: PanelPreferences
+    let notificationID: String
+    let notifier: Notifier
+    let notificationSettings: NotificationSettingsModel
+    let inbox: InboxModel
+    /// Nil in the demo.
+    let push: PushRegistration?
+    let usageIndicator: UsageIndicatorModel
+    let icons: RemoteIconStore
+    /// The workspace proxy region the session's links and terminals use.
+    let proxies: WorkspaceProxyModel
+    /// Where the composers keep drafts and their last choices. The demo's
+    /// live in memory: the New chat draft has one key for every deployment,
+    /// so a demo that wrote it would change the draft of a real one.
+    let drafts: DraftStorage
+    @ObservationIgnored var inboxWatch: Task<Void, Never>?
+    /// Where Siri, a shortcut or a control asked to go; the shell follows
+    /// it and clears it.
+    var externalRoute: ExternalRoute?
+
+    nonisolated let id: DeploymentID
+
+    var isDemo: Bool { demo != nil }
+
+    /// An `open_preview` panel tab's preview, framed on the deployment's
+    /// origin with this account's web view storage.
+    func makePreview(_ target: AppPreviewTarget) -> AppPreviewModel {
+        AppPreviewModel(
+            target: target,
+            service: .live(client: client),
+            deploymentURL: client.baseURL,
+            dataStoreID: AppPreviewDataStore.identifier(deployment: account.deployment.rawValue, userID: account.userID),
+            keepsWebView: true
+        )
+    }
+
+    /// "Debug with Coder Agents" on a failed build.
+    var canDebugBuilds: Bool {
+        WorkspaceDetailModel.canDebugBuilds(experiments: experiments, canCreateChat: canUseAgents)
+    }
+
+    init(account: SavedAccount, client: APIClient, sequences: WorkspaceSequenceRegistry, demo: DemoServer? = nil, defaults: UserDefaults = .standard) {
+        self.account = account
+        id = account.deployment
+        self.client = client
+        self.demo = demo
+        drafts = demo == nil ? .userDefaults : .inMemory()
+        let fetcher = ImageFetcher.live(client: client)
+        icons = RemoteIconStore(deployment: client.baseURL) { url in
+            WebOrigin(url) == WebOrigin(fetcher.origin) ? try await fetcher.fetchSameOrigin(url) : try await fetcher.fetchExternal(url)
+        }
+        let scope = NotificationSettings.scope(deployment: account.deployment.rawValue, userID: account.userID)
+        let pins = ProjectPins(cache: cache, service: .live(client: client))
+        self.pins = pins
+        let agentsList = AgentsListModel(
+            cache: cache, service: .live(client: client), currentUserID: account.userID,
+            scopeStore: ProjectScopeStore(namespace: scope), pins: pins
+        )
+        self.agentsList = agentsList
+        notificationID = demo == nil ? NotificationSchedule(scope: scope, defaults: defaults).deliveryID() : UUID().uuidString
+        let notificationSettings = NotificationSettingsModel(
+            scope: scope, defaults: defaults,
+            // The demo never brings up the system's permission prompt.
+            requestAuthorization: { [isDemo = demo != nil] in
+                isDemo ? false : await LocalNotifications.shared.requestAuthorization()
+            },
+            onChange: { [notificationID] old, new in
+                guard let session = AppModel.shared.accountSession, session.notificationID == notificationID else { return }
+                session.notifier.settingsChanged(from: old, to: new)
+                session.syncInboxWatch()
+                session.push?.sync()
+                LocalNotifications.shared.scheduleRefresh()
+            },
+            onIntervalChange: { LocalNotifications.shared.scheduleRefresh() },
+            sendTestPush: { await AppModel.shared.accountSession?.sendTestPush() ?? .failed(detail: nil) }
+        )
+        self.notificationSettings = notificationSettings
+        inbox = InboxModel(service: .live(client: client))
+        let push = demo == nil ? Self.makePushRegistration(client: client, account: account, settings: notificationSettings) : nil
+        self.push = push
+        notifier = Self.makeNotifier(
+            notificationID: notificationID, defaults: defaults,
+            userID: account.userID, scope: scope, settings: notificationSettings, push: push, client: client, agentsList: agentsList
+        )
+        if demo == nil { agentsList.onWatchEvent = { [notifier] in notifier.receive($0) } }
+        projectsService = .live(client: client)
+        projectsList = ProjectsListModel(
+            cache: cache,
+            service: projectsService,
+            currentUserID: account.userID,
+            knownChats: { agentsList.chats ?? [] },
+            pins: pins
+        )
+        usageIndicator = UsageIndicatorModel(cache: cache, service: .live(client: client))
+        let settingsService = AgentSettingsService.live(client: client)
+        agentSettings = AgentSettingsModel(cache: cache, service: settingsService, deploymentURL: account.deployment.baseURL)
+        agentPreferences = AgentPreferencesModel(cache: cache, service: settingsService, userID: account.userID, isDemo: demo != nil)
+        let chatActions = ChatActionsModel(
+            cache: cache,
+            service: .live(client: client),
+            currentUserID: account.userID,
+            deploymentURL: account.deployment.baseURL,
+            pins: pins
+        )
+        panelPreferences = demo == nil ? .userDefaults.scoped(to: scope) : .userDefaults
+        chatActions.onArchived = { [panelPreferences] in
+            ChatPanelModel.clearPersistedState(for: $0, preferences: panelPreferences)
+        }
+        self.chatActions = chatActions
+        agentsList.markReadOnServer = { [weak chatActions] in chatActions?.markReadAfterVisit($0) }
+        workspacesService = .live(client: client)
+        let proxies = WorkspaceProxyModel(
+            service: WorkspaceProxyService(regions: workspacesService.regions, latency: .live()),
+            // The demo is one region, and a choice saved under its URL
+            // would outlive it.
+            store: demo == nil ? .userDefaults(deployment: account.deployment.rawValue) : .inMemory()
+        )
+        self.proxies = proxies
+        workspacesList = WorkspacesListModel(cache: cache, service: workspacesService, canUseAgents: false)
+        workspaceActions = WorkspaceActionsModel(
+            cache: cache,
+            service: workspacesService,
+            deploymentURL: account.deployment.baseURL,
+            isOwner: false,
+            currentUserID: account.userID,
+            registry: sequences,
+            backgroundTask: SignedInSession.beginBackgroundTask,
+            // The demo has no agent a terminal could reach.
+            terminalService: demo == nil
+                ? .live(client: client, proxyBase: { proxies.proxyBaseURL() }, onProxyFailure: { proxies.proxyHandshakeFailed() })
+                : nil,
+            proxies: proxies
+        )
+        attachments = .live(
+            client: client,
+            cache: .forAccount(deployment: account.deployment.rawValue, userID: account.userID)
+        )
+        workspaceBatch = WorkspaceBatchModel(
+            list: workspacesList, actions: workspaceActions, allowsDelete: demo == nil,
+            beginBackgroundTask: SignedInSession.beginBackgroundTask
+        )
+    }
+
+    /// The model of the New chat page.
+    func makeNewChat(project: ChatProject? = nil, debugBuildID: String? = nil, linkPrompt: String? = nil) -> NewChatModel {
+        NewChatModel(
+            service: .live(client: client),
+            cache: cache,
+            storage: drafts,
+            entryProject: project,
+            debugBuildID: debugBuildID,
+            linkPrompt: linkPrompt,
+            currentUserID: account.userID,
+            dictationEngine: Voice.dictationEngine
+        )
+    }
+
+    /// The current user and the Agents permission check.
+    func bootstrap(accounts: AccountDirectory) async {
+        async let user = try? client.send(API.getAuthenticatedUser())
+        async let permissions = try? client.send(API.checkAuthorization(.createChat))
+        async let experiments = try? client.send(API.getExperiments())
+        if let experiments = await experiments { self.experiments = experiments }
+        areExperimentsSettled = true
+        if let permissions = await permissions {
+            canUseAgents = permissions[AuthorizationRequest.createChatKey] ?? false
+            workspacesList.canUseAgents = canUseAgents ?? false
+        }
+        if let user = await user {
+            // `WorkspaceActions.tsx:69`: the site role "owner".
+            workspaceActions.isOwner = user.roles.contains { $0.name == "owner" }
+            account.username = user.username
+            account.name = user.name ?? ""
+            account.avatarURL = user.avatarURL.flatMap { URL(string: $0) }
+            // A sign-out or expiry during the bootstrap keeps its mark.
+            if !isDemo {
+                accounts.updateProfile(of: account.deployment, username: account.username, name: account.name, avatarURL: account.avatarURL)
+            }
+        }
+        workspaceActions.resumePendingSequences()
+    }
+
+    /// Asks for background time so a restart or update can send its start
+    /// step after the app leaves the foreground (docs/10 screen 21).
+    static func beginBackgroundTask(_ name: String) -> @MainActor () -> Void {
+        beginBackgroundTask(name) {}
+    }
+
+    /// The same, telling `onExpire` when the system takes the time back.
+    static func beginBackgroundTask(_ name: String, onExpire: @escaping @MainActor () -> Void) -> @MainActor () -> Void {
+        let task = BackgroundTask()
+        task.identifier = UIApplication.shared.beginBackgroundTask(withName: name) {
+            MainActor.assumeIsolated {
+                onExpire()
+                task.end()
+            }
+        }
+        return { task.end() }
+    }
+}
+
+/// One `beginBackgroundTask` grant, ended once by whichever comes first:
+/// the work finishing or the system's expiration handler.
+@MainActor
+private final class BackgroundTask {
+    var identifier = UIBackgroundTaskIdentifier.invalid
+
+    func end() {
+        guard identifier != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(identifier)
+        identifier = .invalid
+    }
+}
+
+/// The composition root's state: onboarding or a signed-in deployment, plus
+/// the sheets that sit above either.
+@MainActor
+@Observable
+final class AppModel {
+    enum Phase {
+        case launching
+        case onboarding(OnboardingFlowModel)
+        case signedIn(SignedInSession)
+    }
+
+    private(set) var phase: Phase = .launching {
+        didSet {
+            let old: SignedInSession? = if case .signedIn(let session) = oldValue { session } else { nil }
+            guard old !== currentSession else { return }
+            // The old deployment's watch stream must not outlive its session.
+            if let old {
+                old.agentsList.stop()
+                old.workspacesList.stop()
+                old.stopNotifications()
+                if let demo = old.demo {
+                    demo.shutdown()
+                    // However the demo is left: its exit, the account
+                    // switcher or a deployment added from inside it.
+                    purgeDemo(demo, account: old.account)
+                }
+                // Only the current account is registered for push, and the
+                // next one registers this device after the old one let go.
+                if let push = old.push { lastHandoff = Task { await push.unregister() } }
+            }
+            // Also from onboarding, which a sign-out or a switch whose DELETE
+            // is still on its way can lead to.
+            if let lastHandoff { currentSession?.push?.wait(for: lastHandoff) }
+        }
+    }
+    @ObservationIgnored private var lastHandoff: Task<Void, Never>?
+    /// One per deployment for the app's lifetime: a session built again for
+    /// the deployment sees the sequences the previous one still runs.
+    @ObservationIgnored private var workspaceSequences: [DeploymentID: WorkspaceSequenceRegistry] = [:]
+    /// Account changes wait for a sign-out to finish; taps meanwhile are
+    /// ignored.
+    private(set) var isSigningOut = false
+    /// "Add Deployment" from the switcher, shown as a sheet over the app.
+    var addingDeployment: OnboardingFlowModel?
+    /// Set when the refresh token was rejected (docs/03 section 2.7).
+    var expiredAccount: SavedAccount?
+    var revocationUnconfirmed = false
+    private(set) var removingAccounts: Set<DeploymentID> = []
+    @ObservationIgnored private var pendingNotification: (ExternalRoute, String)?
+    @ObservationIgnored private var tapTask: Task<Void, Never>?
+    /// The app lock covers the app at launch and after backgrounding.
+    var isLocked = false {
+        didSet {
+            if !isLocked, let (route, id) = pendingNotification {
+                pendingNotification = nil
+                openNotification(route, accountID: id)
+            }
+        }
+    }
+    private(set) var accounts: [SavedAccount] = []
+    var requireBiometry: Bool {
+        didSet { defaults.set(requireBiometry, forKey: Self.requireBiometryKey) }
+    }
+
+    let auth: AuthService
+    private let defaults: UserDefaults
+
+    /// The app's one model, which App Intents reach too: Siri can run one
+    /// before any window exists.
+    static let shared = AppModel(
+        auth: AuthService(store: KeychainSecureStore(), accounts: AccountDirectory()),
+        prefill: LaunchArguments.deploymentURL ?? ""
+    )
+    private static let requireBiometryKey = "coder.device.requireBiometry"
+    private static let log = Logger(subsystem: "com.coder.ios", category: "App")
+
+    init(auth: AuthService, defaults: UserDefaults = .standard, prefill: String = "") {
+        self.auth = auth
+        self.defaults = defaults
+        requireBiometry = defaults.bool(forKey: Self.requireBiometryKey)
+        showLaunchPhase(prefill: prefill)
+    }
+
+    /// The saved current account behind the lock, else onboarding.
+    private func showLaunchPhase(prefill: String) {
+        reloadAccounts()
+        if let current = auth.accounts.current, !current.signedOut, enter(current) {
+            isLocked = requireBiometry
+            return
+        }
+        phase = .onboarding(makeOnboarding(startAtURL: !accounts.isEmpty, prefill: prefill))
+    }
+
+    var currentSession: SignedInSession? {
+        if case .signedIn(let session) = phase { return session }
+        return nil
+    }
+
+    /// The signed-in deployment that notifications, intents and deep links
+    /// act on. The demo is not one: nothing outside its screens reaches it.
+    var accountSession: SignedInSession? {
+        currentSession.flatMap { $0.isDemo ? nil : $0 }
+    }
+
+    func notificationCredentials(_ account: SavedAccount) -> SessionCredentials? {
+        guard !removingAccounts.contains(account.deployment),
+              let saved = auth.accounts.account(for: account.deployment), !saved.signedOut, saved.userID == account.userID else { return nil }
+        return auth.restore(account.deployment, onExpired: expiryHandler(account.deployment))
+    }
+
+    @discardableResult
+    func openNotification(_ route: ExternalRoute, accountID: String) -> Task<Void, Never>? {
+        tapTask?.cancel()
+        guard !isSigningOut, currentSession?.isDemo != true else { return nil }
+        guard let account = auth.accounts.accounts.first(where: {
+            NotificationSchedule(scope: $0.notificationScope, defaults: defaults).identifier == accountID
+        }), let credentials = notificationCredentials(account) else { return nil }
+        if requireBiometry && currentSession == nil {
+            isLocked = true
+            guard enter(account) else { return nil }
+        }
+        if isLocked {
+            pendingNotification = (route, accountID)
+            return nil
+        }
+        let client = auth.apiClient(for: credentials)
+        let original = currentSession
+        tapTask = Task {
+            guard let user = try? await client.send(API.getAuthenticatedUser()), user.id == account.userID else { return }
+            switch route {
+            case .chat(let id, _):
+                guard let chat = try? await client.send(API.getChat(chatID: id)), chat.id == id, chat.ownerID == user.id else { return }
+            case .workspace(let id):
+                guard let workspace = try? await client.send(API.getWorkspace(workspaceID: id)), workspace.id == id else { return }
+            case .agents: break
+            default: return
+            }
+            guard !Task.isCancelled, !isSigningOut, !isLocked, currentSession === original,
+                  NotificationSchedule(scope: account.notificationScope, defaults: defaults).identifier == accountID,
+                  notificationCredentials(account) === credentials else { return }
+            if accountSession?.notificationID != accountID {
+                guard let saved = auth.accounts.account(for: account.deployment), enter(saved) else { return }
+            }
+            guard accountSession?.notificationID == accountID else { return }
+            open(route)
+        }
+        return tapTask
+    }
+
+    /// Takes the signed-in shell to a chat or the new chat page.
+    func open(_ route: ExternalRoute) {
+        accountSession?.externalRoute = route
+    }
+
+    /// A deep link from a notification or another app.
+    func open(_ url: URL) {
+        if let route = ExternalRoute(url: url) { open(route) }
+    }
+
+    // MARK: Demo
+
+    /// Opens the built-in demo: the app as it is, over a deployment that
+    /// lives in this process. Nothing is stored for it, so the next launch
+    /// is the one there would have been without it.
+    func enterDemo() {
+        guard !isSigningOut, currentSession?.isDemo != true, let deployment = DeploymentID(baseURL: DemoServer.baseURL) else { return }
+        let server: DemoServer
+        do {
+            server = try DemoServer()
+        } catch {
+            Self.log.error("The demo could not start: \(String(describing: error), privacy: .public)")
+            return
+        }
+        addingDeployment = nil
+        expiredAccount = nil
+        let account = SavedAccount(
+            deployment: deployment, userID: server.user.id, username: server.user.username, name: server.user.name ?? "",
+            avatarURL: nil, lastUsedAt: .now, signedOut: false
+        )
+        // A demo that ended with the app's process left without cleaning up.
+        purgeDemo(server, account: account)
+        enter(SignedInSession(
+            account: account, client: server.makeClient(), sequences: WorkspaceSequenceRegistry(store: .memory()), demo: server
+        ))
+    }
+
+    /// Leaves the demo for what a launch shows.
+    func exitDemo() {
+        guard currentSession?.isDemo == true else { return }
+        showLaunchPhase(prefill: "")
+    }
+
+    /// Removes what a demo session saved on the device: its attachment
+    /// cache and preview storage, and the preferences its screens keyed by the demo's host or by
+    /// one of its IDs (a chat's panel tab, a notification scope). Any demo
+    /// server names them, so this also clears what an earlier one left.
+    private func purgeDemo(_ server: DemoServer, account: SavedAccount) {
+        purgeAccountData(account)
+        // An empty marker would match every key.
+        let markers = server.identifiers.filter { !$0.isEmpty }
+        for key in UserDefaults.standard.dictionaryRepresentation().keys where markers.contains(where: key.contains) {
+            UserDefaults.standard.removeObject(forKey: key)
+        }
+    }
+
+    // MARK: Account actions
+
+    func select(_ account: SavedAccount) {
+        guard !isSigningOut else { return }
+        if account.signedOut || !enter(account) {
+            signInAgain(account)
+        }
+    }
+
+    func addDeployment() {
+        guard !isSigningOut else { return }
+        addingDeployment = makeOnboarding(startAtURL: true, prefill: "", onCancel: { [weak self] in
+            self?.addingDeployment = nil
+        })
+    }
+
+    /// Revokes the token, deletes it and returns to screen 02 (docs/10 screen 17).
+    func signOut() async {
+        guard let session = currentSession, !isSigningOut else { return }
+        // The demo has no token to revoke and no stored item to delete.
+        guard !session.isDemo else { return exitDemo() }
+        isSigningOut = true
+        removingAccounts.insert(session.account.deployment)
+        forgetNotifications(session.account)
+        defer {
+            isSigningOut = false
+            removingAccounts.remove(session.account.deployment)
+        }
+        // The device leaves the account while its token still works.
+        await session.push?.unregister()
+        let result = await auth.signOut(session.account.deployment)
+        if case .failure(let error) = result {
+            Self.log.error("Revocation not confirmed: \(String(describing: error), privacy: .public)")
+            revocationUnconfirmed = true
+        }
+        purgeAccountData(session.account)
+        reloadAccounts()
+        expiredAccount = nil
+        phase = .onboarding(makeOnboarding(startAtURL: true, prefill: ""))
+    }
+
+    /// Signs out of a saved deployment that is not current, then forgets it.
+    func remove(_ account: SavedAccount) async {
+        guard account.deployment != currentSession?.account.deployment, !isSigningOut else { return }
+        guard removingAccounts.insert(account.deployment).inserted else { return }
+        defer { removingAccounts.remove(account.deployment) }
+        forgetNotifications(account)
+        if !account.signedOut { await auth.signOut(account.deployment) }
+        purgeAccountData(account)
+        auth.accounts.remove(account.deployment)
+        reloadAccounts()
+    }
+
+    /// Back to the capability check for this deployment, which then offers
+    /// sign-in on screen 03.
+    func signInAgain(_ account: SavedAccount) {
+        guard !isSigningOut else { return }
+        expiredAccount = nil
+        let model = makeOnboarding(startAtURL: true, prefill: account.deployment.rawValue)
+        phase = .onboarding(model)
+        Task { await model.urlModel.submit() }
+    }
+
+    func switchDeployment() {
+        guard !isSigningOut else { return }
+        expiredAccount = nil
+        reloadAccounts()
+        phase = .onboarding(makeOnboarding(startAtURL: true, prefill: ""))
+    }
+
+    // MARK: Internals
+
+    /// Restores the stored session for `account`. False when none is stored.
+    @discardableResult
+    private func enter(_ account: SavedAccount) -> Bool {
+        guard !removingAccounts.contains(account.deployment),
+              let credentials = auth.restore(account.deployment, onExpired: expiryHandler(account.deployment)) else {
+            return false
+        }
+        var account = account
+        account.lastUsedAt = .now
+        auth.accounts.upsert(account)
+        auth.accounts.setCurrent(account.deployment)
+        enter(SignedInSession(
+            account: account, client: auth.apiClient(for: credentials),
+            sequences: workspaceSequences(for: account.deployment), defaults: defaults
+        ))
+        return true
+    }
+
+    private func workspaceSequences(for deployment: DeploymentID) -> WorkspaceSequenceRegistry {
+        if let registry = workspaceSequences[deployment] { return registry }
+        let registry = WorkspaceSequenceRegistry(store: .userDefaults("workspaces.pendingSequences.\(deployment.rawValue)"))
+        workspaceSequences[deployment] = registry
+        return registry
+    }
+
+    @ObservationIgnored private var needsBootstrap = false
+
+    private func enter(_ session: SignedInSession) {
+        reloadAccounts()
+        phase = .signedIn(session)
+        needsBootstrap = true
+        // A cold refresh must not bootstrap the visible account just to
+        // check a different server. Its shell resumes this on first display.
+        if UIApplication.shared.applicationState != .background || session.isDemo { bootstrapIfNeeded() }
+    }
+
+    func bootstrapIfNeeded() {
+        guard needsBootstrap, let session = currentSession else { return }
+        needsBootstrap = false
+        Task { [auth] in
+            await session.bootstrap(accounts: auth.accounts)
+            reloadAccounts()
+        }
+    }
+
+    private func makeOnboarding(
+        startAtURL: Bool,
+        prefill: String,
+        onCancel: (@MainActor () -> Void)? = nil
+    ) -> OnboardingFlowModel {
+        // Offered where Welcome shows: not in the Add Deployment sheet.
+        var tryDemo: (@MainActor () -> Void)?
+        if onCancel == nil { tryDemo = { [weak self] in self?.enterDemo() } }
+        return OnboardingFlowModel(
+            auth: auth,
+            startAtURL: startAtURL,
+            prefill: prefill,
+            onCancel: onCancel,
+            onTryDemo: tryDemo,
+            onForget: { [weak self] in self?.forgetNotifications($0) },
+            onSessionExpired: { [weak self] deployment in await self?.sessionExpired(deployment) },
+            onFinish: { [weak self] result, requireBiometry in
+                self?.finishOnboarding(result, requireBiometry: requireBiometry)
+            }
+        )
+    }
+
+    private func finishOnboarding(_ result: OnboardingResult, requireBiometry: Bool) {
+        addingDeployment = nil
+        self.requireBiometry = requireBiometry
+        enter(SignedInSession(
+            account: result.account, client: result.client,
+            sequences: workspaceSequences(for: result.account.deployment), defaults: defaults
+        ))
+    }
+
+    private func expiryHandler(_ deployment: DeploymentID) -> @Sendable () async -> Void {
+        { [weak self] in await self?.sessionExpired(deployment) }
+    }
+
+    private func forgetNotifications(_ account: SavedAccount) {
+        if accountSession?.account.notificationScope == account.notificationScope { accountSession?.stopNotifications() }
+        LocalNotifications.shared.remove(account, defaults: defaults)
+    }
+
+    private func sessionExpired(_ deployment: DeploymentID) {
+        if let account = auth.accounts.accounts.first(where: { $0.deployment == deployment }) {
+            forgetNotifications(account)
+            purgeAccountData(account)
+            // Its credentials are dead, so the DELETE waits for the user to
+            // sign in to it again.
+            LocalNotifications.shared.pushDevice.owe(PushDevice.Account(account))
+        }
+        auth.accounts.markSignedOut(deployment)
+        reloadAccounts()
+        guard currentSession?.account.deployment == deployment else { return }
+        expiredAccount = accounts.first { $0.deployment == deployment }
+    }
+
+    /// Reaches a signed-in account for a push DELETE it still owes, through
+    /// its live session when one exists. Without one, the stored access
+    /// token is used as is: a refresh here would rotate the pair under the
+    /// session restored from it next.
+    func pushClient(for account: PushDevice.Account) -> APIClient? {
+        if let session = currentSession, PushDevice.Account(session.account) == account { return session.client }
+        guard let saved = auth.accounts.accounts.first(where: { PushDevice.Account($0) == account }), !saved.signedOut else { return nil }
+        if let live = auth.sessions.session(for: saved.deployment) { return auth.apiClient(for: live) }
+        guard let tokens = try? auth.vault.tokens(for: saved.deployment) else { return nil }
+        return APIClient(baseURL: saved.deployment.baseURL, credentials: FixedAccessToken(token: tokens.accessToken))
+    }
+
+    /// Downloaded attachments never outlive the session.
+    private func purgeAccountData(_ account: SavedAccount) {
+        AttachmentCache.purge(deployment: account.deployment.rawValue, userID: account.userID)
+        AppPreviewDataStore.purge(deployment: account.deployment.rawValue, userID: account.userID)
+        ProxyChoiceStore.purge(deployment: account.deployment.rawValue)
+    }
+
+    private func reloadAccounts() {
+        accounts = auth.accounts.accounts
+    }
+}
+
+/// An access token used as is; a 401 ends the request.
+private struct FixedAccessToken: CredentialProvider {
+    let token: String
+
+    func accessToken() async throws -> String { token }
+    func refreshedToken(after failedToken: String) async throws -> String { throw APIError.unauthenticated }
+}

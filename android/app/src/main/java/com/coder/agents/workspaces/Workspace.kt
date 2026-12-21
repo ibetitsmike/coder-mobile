@@ -1,0 +1,109 @@
+package com.coder.agents.workspaces
+
+import com.coder.agents.conversation.nilUuid
+import com.coder.agents.conversation.validResourceId
+import java.time.Instant
+import java.time.format.DateTimeParseException
+import org.json.JSONException
+import org.json.JSONObject
+
+internal data class WorkspaceBuild(
+    val id: String,
+    val status: String,
+    val transition: String,
+    val version: String?,
+    val jobStatus: String?,
+    val error: String? = null,
+    val external: Boolean = false,
+    val initiator: String? = null,
+    val created: Instant? = null,
+    val logsOverflowed: Boolean = false,
+) {
+    val active get() = status.isActiveBuild()
+}
+
+internal fun String?.isActiveBuild() = when (this) {
+    "pending", "starting", "stopping", "deleting", "canceling" -> true
+    else -> false
+}
+
+internal data class Workspace(
+    val id: String,
+    val name: String,
+    val ownerId: String,
+    val ownerName: String,
+    val templateId: String,
+    val template: String,
+    val build: WorkspaceBuild,
+    val lastUsed: Instant? = null,
+    val outdated: Boolean = false,
+    val activeVersion: String? = null,
+    val requiresUpdate: Boolean = false,
+    val allowsCancel: Boolean = false,
+    val dormant: Boolean = false,
+    val deleting: Boolean = false,
+    val chatId: String? = null,
+    val templateIcon: String? = null,
+)
+
+internal data class WorkspacePage(val rows: List<Workspace>, val total: Int)
+
+internal fun decodeWorkspacePage(body: String): WorkspacePage {
+    val data = JSONObject(body)
+    val rows = data.getJSONArray("workspaces")
+    val total = data.getInt("count")
+    if (total < 0) throw JSONException("Invalid workspace count")
+    return WorkspacePage(List(rows.length()) { decodeWorkspace(rows.getJSONObject(it)) }, total)
+}
+
+internal fun decodeWorkspaceBuild(row: JSONObject, workspaceId: String): WorkspaceBuild {
+    if (row.id("workspace_id") != workspaceId) throw JSONException("Mismatched workspace build")
+    val job = row.optJSONObject("job")
+    return WorkspaceBuild(
+        id = row.id("id"),
+        status = row.string("status").orEmpty(),
+        transition = row.string("transition").orEmpty(),
+        version = row.string("template_version_id")?.takeIf(::validWorkspaceId),
+        jobStatus = job?.string("status"),
+        error = job?.string("error"),
+        external = row.optBoolean("has_external_agent"),
+        initiator = row.string("initiator_id"),
+        created = row.time("created_at"),
+        logsOverflowed = job?.opt("logs_overflowed") == true,
+    )
+}
+
+internal fun decodeWorkspace(row: JSONObject): Workspace {
+    val id = row.id("id")
+    val build = decodeWorkspaceBuild(row.getJSONObject("latest_build"), id)
+    val outdated = row.optBoolean("outdated")
+    return Workspace(
+        id = id,
+        name = row.getString("name"),
+        ownerId = row.id("owner_id"),
+        ownerName = row.getString("owner_name"),
+        templateId = row.id("template_id"),
+        template = row.string("template_display_name") ?: row.getString("template_name"),
+        templateIcon = row.string("template_icon"),
+        build = build,
+        lastUsed = row.time("last_used_at"),
+        outdated = outdated,
+        activeVersion = row.string("template_active_version_id")?.takeIf(::validWorkspaceId),
+        requiresUpdate = outdated && (row.optBoolean("template_require_active_version") || row.string("automatic_updates") == "always"),
+        allowsCancel = row.optBoolean("template_allow_user_cancel_workspace_jobs"),
+        dormant = !row.isNull("dormant_at"),
+        deleting = !row.isNull("deleting_at"),
+    )
+}
+
+private fun JSONObject.string(key: String) = (opt(key) as? String)?.takeIf { it.isNotBlank() }
+
+internal fun validWorkspaceId(value: String) = validResourceId(value) && value != nilUuid && ',' !in value
+
+private fun JSONObject.id(key: String) = string(key)?.takeIf(::validWorkspaceId) ?: throw JSONException("Invalid $key")
+
+private fun JSONObject.time(key: String): Instant? = try {
+    string(key)?.let(Instant::parse)
+} catch (_: DateTimeParseException) {
+    null
+}

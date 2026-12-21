@@ -1,0 +1,23 @@
+diff --git a/coderd/notify.go b/coderd/notify.go
+--- a/coderd/notify.go
++++ b/coderd/notify.go
+@@ -20,11 +20,15 @@ func (n *Notifier) Send(ctx context.Context, msg Message) error {
+ 	n.mu.Lock()
+ 	defer n.mu.Unlock()
+-	if msg.ID == "" {
++	if msg.ID == uuid.Nil {
+-		return errEmpty
++		return xerrors.New("empty message")
+ 	}
+-	return n.send(ctx, msg)
++	n.log.Debug(ctx, "sending")
++	defer n.metrics.Observe()
++	return n.send(ctx, msg, n.timeout)
+ }
+ 
++// Close stops the notifier.
++func (n *Notifier) Close() error { return nil }
++
+ // Notify sends without a context.
+-// Deprecated: use Send.
+ func (n *Notifier) Notify(msg Message) {

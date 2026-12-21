@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Deployment URL</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/coderbranddesignsystem_907b27/styles.css">
+<link rel="stylesheet" href="ds/coderbranddesignsystem_907b27/colors_and_type.css">
+<link rel="stylesheet" href="ds/coderbranddesignsystem_907b27/coder-system.css">
+<link rel="stylesheet" href="kit/ios.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="k-screen" style="width: 390px; height: 844px;">
+  <div class="k-safe"></div>
+  <div class="k-nav">
+    <a class="k-iconbtn" href="Main.dc.html" aria-label="Back"><svg class="k-i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a>
+    <span class="k-mono">STEP 1 OF 3</span>
+    <span style="width: 44px;"></span>
+  </div>
+
+  <div style="padding: 24px 24px 0; display: flex; flex-direction: column; gap: 10px;">
+    <h1 class="k-display" style="font-size: 32px;">Where Is Your Deployment?</h1>
+    <p class="k-body">Enter the address you use to open Coder in a browser.</p>
+  </div>
+
+  <div style="padding: 28px 24px 0; display: flex; flex-direction: column; gap: 8px;">
+    <label for="url" class="k-sm" style="font-weight: 500; color: #fff;">Deployment URL</label>
+    <div class="k-field is-focus">
+      <svg class="k-i k-t3" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></svg>
+      <span class="k-t3" style="font-family: var(--k-code); font-size: 15px;">https://</span>
+      <input id="url" type="url" inputmode="url" autocomplete="url" value="coder.example.com" style="margin-left: -8px;">
+      <button class="k-iconbtn bare" aria-label="Scan a QR code from the dashboard" style="margin-right: -10px;"><svg class="k-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3M21 14v.01M14 21h.01M21 21v-4h-1"/></svg></button>
+    </div>
+    <p class="k-xs">Works with any Coder deployment your phone can reach, including ones behind a VPN.</p>
+  </div>
+
+  <div class="k-label" style="padding-left: 24px;">Recent</div>
+  <div class="k-group" style="margin: 0 24px;">
+    <button class="k-row">
+      <span class="k-tile"><svg class="k-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></span>
+      <span class="k-row-main">
+        <span class="k-row-title" style="font-family: var(--k-code); font-size: 15px;">coder.example.com</span>
+        <span class="k-row-sub">Signed out 3 days ago</span>
+      </span>
+      <svg class="k-i sm k-t3" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+    </button>
+    <button class="k-row">
+      <span class="k-tile"><svg class="k-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></span>
+      <span class="k-row-main">
+        <span class="k-row-title" style="font-family: var(--k-code); font-size: 15px;">staging.coder.example.com</span>
+        <span class="k-row-sub">Last used in October</span>
+      </span>
+      <svg class="k-i sm k-t3" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+    </button>
+  </div>
+
+  <div class="k-fill"></div>
+
+  <div style="padding: 0 24px 44px; display: flex; flex-direction: column; gap: 10px;">
+    <a class="k-btn" href="Onboarding-Found.dc.html">Continue</a>
+    <a class="k-btn sec" href="Onboarding-Error.dc.html" style="border-color: transparent !important; color: var(--k-t2) !important; font-weight: 500;">Where do I find this?</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

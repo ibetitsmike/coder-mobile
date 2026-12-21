@@ -1,0 +1,16 @@
+require "json"
+
+module Coder
+  class Client
+    attr_reader :url
+
+    def initialize(url:, token: nil)
+      @url = url
+      @token = token || ENV.fetch("CODER_TOKEN", "")
+    end
+
+    def chats(limit = 25)
+      JSON.parse(get("/api/experimental/chats?limit=#{limit}")).map { |c| c[:title] }
+    end
+  end
+end

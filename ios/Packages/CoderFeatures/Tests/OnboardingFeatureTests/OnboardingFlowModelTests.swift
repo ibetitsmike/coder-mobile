@@ -1,0 +1,217 @@
+import CoderAPI
+import CoderAuth
+import CoderModels
+import CoderNotifications
+import CoderTestSupport
+import Foundation
+import OnboardingFeature
+import Testing
+
+@MainActor
+@Suite("Onboarding flow (docs/10 screens 02 to 06)")
+struct OnboardingFlowModelTests {
+    @MainActor private final class FinishBox {
+        var notifications: NotificationSettings?
+        var biometry: Bool?
+        var username: String?
+    }
+
+    private final class TokenRequestBox: @unchecked Sendable {
+        var grantType: String?
+        var code: String?
+    }
+
+    private struct Flow {
+        var model: OnboardingFlowModel
+        var accounts: AccountDirectory
+        var finish: FinishBox
+    }
+
+    private func makeFlow(server: StubTransport) -> Flow {
+        let finish = FinishBox()
+        let defaults = UserDefaults(suiteName: "test-\(UUID())")!
+        let accounts = AccountDirectory(defaults: UserDefaults(suiteName: "test-\(UUID())")!)
+        let auth = AuthService(store: InMemorySecureStore(), accounts: accounts, transport: server)
+        let model = OnboardingFlowModel(
+            auth: auth,
+            startAtURL: true,
+            onSessionExpired: { _ in },
+            defaults: defaults
+        ) { result, biometry in
+            let scope = NotificationSettings.scope(deployment: result.account.deployment.rawValue, userID: result.account.userID)
+            finish.notifications = NotificationSettings.load(from: defaults, scope: scope)
+            finish.biometry = biometry
+            finish.username = result.account.username
+        }
+        return Flow(model: model, accounts: accounts, finish: finish)
+    }
+
+    /// The routes of a reachable Coder deployment with OAuth2 on.
+    private func scriptHappyDeployment(_ server: StubTransport) throws {
+        server.on("GET", "/api/v2/buildinfo", status: 200, try Fixture.data("buildinfo"))
+        server.on("GET", "/.well-known/oauth-authorization-server", status: 200, try Fixture.data("well-known-oauth-authorization-server"))
+        server.on("POST", "/oauth2/register", status: 201, try Fixture.data("oauth2-register"))
+    }
+
+    /// The routes the sign-in itself needs: the code exchange and the user.
+    private func scriptTokenAndUser(_ server: StubTransport) -> TokenRequestBox {
+        let box = TokenRequestBox()
+        server.on("POST", "/oauth2/tokens") { request in
+            let fields = request.formFields
+            box.grantType = fields["grant_type"]
+            box.code = fields["code"]
+            return (200, Data(tokenJSON(access: "coder_access", refresh: "coder_refresh").utf8))
+        }
+        server.on("GET", "/api/v2/users/me", status: 200, try! Fixture.data("users-me"))
+        return box
+    }
+
+    private func runCheck(_ model: OnboardingFlowModel) async {
+        model.urlModel.input = "http://127.0.0.1:3000"
+        await model.urlModel.submit()
+    }
+
+    /// A presenter that accepts the consent page and answers with a code.
+    private func signInThroughBrowser(_ model: OnboardingFlowModel) async {
+        await model.signIn(present: { url, _ in
+            let state = Self.state(of: url) ?? ""
+            return URL(string: "coder-ios://oauth2/callback?code=abc&state=\(state)")!
+        })
+    }
+
+    private static func state(of url: URL) -> String? {
+        URLComponents(url: url, resolvingAgainstBaseURL: false)?
+            .queryItems?
+            .first { $0.name == "state" }?
+            .value
+    }
+
+    @Test func aSuccessfulCheckShowsTheDeploymentWithPassedRows() async throws {
+        let server = StubTransport()
+        try scriptHappyDeployment(server)
+        let flow = makeFlow(server: server)
+
+        await runCheck(flow.model)
+
+        #expect(flow.model.path.last == .found)
+        #expect(flow.model.report?.canSignIn == true)
+        #expect(flow.model.urlModel.phase == .editing)
+        let reachable = try #require(flow.model.report?.rows.first { $0.kind == .reachable })
+        #expect(reachable.state == .passed)
+        #expect(reachable.detail?.hasSuffix(" ms") == true)
+    }
+
+    @Test func aMetadata404ReportsOAuthDisabledWithDiagnostics() async throws {
+        let server = StubTransport()
+        try scriptHappyDeployment(server)
+        server.on("GET", "/.well-known/oauth-authorization-server", status: 404, json: #"{"message":"Route not found."}"#)
+        let flow = makeFlow(server: server)
+
+        await runCheck(flow.model)
+
+        guard case .failed(let report) = flow.model.urlModel.phase else {
+            Issue.record("expected a failed phase, got \(String(describing: flow.model.urlModel.phase))")
+            return
+        }
+        #expect(report.failure == .oauthDisabled(host: "127.0.0.1:3000"))
+        #expect(report.lastRequest.contains("/.well-known/oauth-authorization-server"))
+        #expect(report.diagnostics.contains("Deployment: http://127.0.0.1:3000"))
+        // 02 is the root when the flow starts at the URL screen.
+        #expect(flow.model.path.isEmpty)
+    }
+
+    @Test func anUnreachableDeploymentReportsNetworkFailure() async throws {
+        let flow = makeFlow(server: StubTransport())
+
+        await runCheck(flow.model)
+
+        guard case .failed(let report) = flow.model.urlModel.phase else {
+            Issue.record("expected a failed phase, got \(String(describing: flow.model.urlModel.phase))")
+            return
+        }
+        guard case .network = report.failure else {
+            Issue.record("expected .network, got \(report.failure)")
+            return
+        }
+    }
+
+    @Test func signInExchangesTheCodeLoadsTheUserAndRecordsTheAccount() async throws {
+        let server = StubTransport()
+        try scriptHappyDeployment(server)
+        let tokenRequest = scriptTokenAndUser(server)
+        let flow = makeFlow(server: server)
+
+        await runCheck(flow.model)
+        await signInThroughBrowser(flow.model)
+
+        #expect(tokenRequest.grantType == "authorization_code")
+        #expect(tokenRequest.code == "abc")
+        #expect(flow.model.path.last == .ready)
+        #expect(flow.model.identity?.username == "jordan")
+        #expect(flow.model.isSigningIn == false)
+        let current = try #require(flow.accounts.current)
+        #expect(current.deployment == localDeployment)
+        #expect(current.signedOut == false)
+    }
+
+    @Test func cancellingTheBrowserKeepsTheUserOnTheFoundScreen() async throws {
+        let server = StubTransport()
+        try scriptHappyDeployment(server)
+        let flow = makeFlow(server: server)
+        await runCheck(flow.model)
+
+        await flow.model.signIn(present: { _, _ in throw AuthFailure.cancelled })
+
+        #expect(flow.model.signInError == nil)
+        #expect(flow.model.path.last == .found)
+        #expect(flow.model.isSigningIn == false)
+    }
+
+    @Test func anAccessDeniedCallbackShowsAnInlineError() async throws {
+        let server = StubTransport()
+        try scriptHappyDeployment(server)
+        let flow = makeFlow(server: server)
+        await runCheck(flow.model)
+
+        await flow.model.signIn(present: { url, _ in
+            let state = Self.state(of: url) ?? ""
+            return URL(string: "coder-ios://oauth2/callback?error=access_denied&state=\(state)")!
+        })
+
+        #expect(flow.model.signInError != nil)
+        #expect(flow.model.path.last == .found)
+    }
+
+    @Test func continueEntersWithTheSavedNotificationAndBiometryChoices() async throws {
+        let server = StubTransport()
+        try scriptHappyDeployment(server)
+        _ = scriptTokenAndUser(server)
+        let flow = makeFlow(server: server)
+        await runCheck(flow.model)
+        await signInThroughBrowser(flow.model)
+
+        flow.model.requireBiometry = true
+        #expect(flow.model.notifications == NotificationSettings(questions: true, finishedTurns: true))
+        flow.model.notifications.buildFailures = true
+        flow.model.finish()
+
+        #expect(flow.finish.biometry == true)
+        #expect(flow.finish.username == "jordan")
+        #expect(flow.finish.notifications == NotificationSettings(questions: true, finishedTurns: true, buildFailures: true))
+    }
+
+    @Test func notNowEntersWithEverythingOff() async throws {
+        let server = StubTransport()
+        try scriptHappyDeployment(server)
+        _ = scriptTokenAndUser(server)
+        let flow = makeFlow(server: server)
+        await runCheck(flow.model)
+        await signInThroughBrowser(flow.model)
+
+        flow.model.requireBiometry = true
+        flow.model.finishWithDefaults()
+
+        #expect(flow.finish.biometry == false)
+        #expect(flow.finish.notifications == NotificationSettings())
+    }
+}

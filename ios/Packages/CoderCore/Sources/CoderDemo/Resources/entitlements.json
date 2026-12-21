@@ -1,0 +1,118 @@
+{
+  "features": {
+    "access_control": {
+      "entitlement": "entitled",
+      "enabled": true
+    },
+    "advanced_template_scheduling": {
+      "entitlement": "entitled",
+      "enabled": true
+    },
+    "agent_runtime_hours": {
+      "entitlement": "entitled",
+      "enabled": true
+    },
+    "ai_governance_user_limit": {
+      "entitlement": "entitled",
+      "enabled": true
+    },
+    "aibridge": {
+      "entitlement": "entitled",
+      "enabled": true
+    },
+    "appearance": {
+      "entitlement": "entitled",
+      "enabled": true
+    },
+    "audit_log": {
+      "entitlement": "entitled",
+      "enabled": true
+    },
+    "boundary": {
+      "entitlement": "entitled",
+      "enabled": true
+    },
+    "browser_only": {
+      "entitlement": "entitled",
+      "enabled": true
+    },
+    "connection_log": {
+      "entitlement": "entitled",
+      "enabled": true
+    },
+    "control_shared_ports": {
+      "entitlement": "entitled",
+      "enabled": true
+    },
+    "custom_roles": {
+      "entitlement": "entitled",
+      "enabled": true
+    },
+    "external_provisioner_daemons": {
+      "entitlement": "entitled",
+      "enabled": true
+    },
+    "external_token_encryption": {
+      "entitlement": "entitled",
+      "enabled": true
+    },
+    "high_availability": {
+      "entitlement": "entitled",
+      "enabled": true
+    },
+    "managed_agent_limit": {
+      "entitlement": "entitled",
+      "enabled": true
+    },
+    "multiple_external_auth": {
+      "entitlement": "entitled",
+      "enabled": true
+    },
+    "multiple_organizations": {
+      "entitlement": "entitled",
+      "enabled": true
+    },
+    "scim": {
+      "entitlement": "entitled",
+      "enabled": true
+    },
+    "service_accounts": {
+      "entitlement": "entitled",
+      "enabled": true
+    },
+    "template_rbac": {
+      "entitlement": "entitled",
+      "enabled": true
+    },
+    "user_limit": {
+      "entitlement": "entitled",
+      "enabled": true
+    },
+    "user_role_management": {
+      "entitlement": "entitled",
+      "enabled": true
+    },
+    "workspace_batch_actions": {
+      "entitlement": "entitled",
+      "enabled": true
+    },
+    "workspace_external_agent": {
+      "entitlement": "entitled",
+      "enabled": true
+    },
+    "workspace_prebuilds": {
+      "entitlement": "entitled",
+      "enabled": true
+    },
+    "workspace_proxy": {
+      "entitlement": "entitled",
+      "enabled": true
+    }
+  },
+  "warnings": [],
+  "errors": [],
+  "has_license": true,
+  "trial": false,
+  "require_telemetry": false,
+  "refreshed_at": "2026-01-01T11:30:00.000000Z"
+}

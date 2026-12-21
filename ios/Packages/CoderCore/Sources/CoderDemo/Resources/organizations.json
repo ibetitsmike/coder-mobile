@@ -1,0 +1,16 @@
+[
+  {
+    "id": "49e04d68-4a28-51fd-a09d-3f2bee09c587",
+    "name": "demo",
+    "display_name": "Demo",
+    "icon": "",
+    "description": "The organization of the built-in demo.",
+    "created_at": "2025-09-03T12:00:00.000000Z",
+    "updated_at": "2025-09-03T12:00:00.000000Z",
+    "is_default": true,
+    "default_org_member_roles": [
+      "organization-workspace-access",
+      "agents-access"
+    ]
+  }
+]

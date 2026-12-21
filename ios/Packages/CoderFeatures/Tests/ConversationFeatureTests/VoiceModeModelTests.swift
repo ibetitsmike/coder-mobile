@@ -1,0 +1,198 @@
+import CoderModels
+import CoderVoice
+import Foundation
+import Testing
+@testable import ConversationFeature
+
+@MainActor
+final class RecordingSpeech: SpeechOutput {
+    var spoken: [[String]] = []
+
+    func speak(_ utterances: [String]) async { spoken.append(utterances) }
+    func stop() {}
+}
+
+/// A synthesizer stuck on a device that never plays.
+@MainActor
+final class StuckSpeech: SpeechOutput {
+    var stops = 0
+    private var pending: CheckedContinuation<Void, Never>?
+
+    func speak(_ utterances: [String]) async {
+        await withCheckedContinuation { pending = $0 }
+    }
+
+    func stop() {
+        stops += 1
+        pending?.resume()
+        pending = nil
+    }
+}
+
+@MainActor
+final class RecordingAudio {
+    var events: [String] = []
+
+    var audio: VoiceModeAudio {
+        VoiceModeAudio(begin: { self.events.append($0 ? "begin" : "begin without mic") }, end: { self.events.append("end") }, earcon: { self.events.append("earcon") })
+    }
+}
+
+@MainActor
+@Suite struct VoiceModeModelTests {
+    func voiceMode(_ fixture: ComposerFixture, hears script: String, speech: RecordingSpeech, audio: RecordingAudio) -> VoiceModeModel {
+        VoiceModeModel(
+            composer: fixture.composer,
+            conversation: fixture.conversation,
+            engine: ScriptedDictationEngine(scripts: PromptQueue([script]), wordInterval: .milliseconds(1)),
+            speech: speech,
+            settings: VoiceSettings(sendAfterPause: .oneSecond),
+            context: ToolPresentationContext(),
+            audio: audio.audio
+        )
+    }
+
+    @Test func whatIsSaidIsSentAfterThePauseWithTheComposersRequest() async throws {
+        let fixture = try ComposerFixture()
+        try await fixture.start()
+        defer { fixture.stop() }
+        let speech = RecordingSpeech(), audio = RecordingAudio()
+        let model = voiceMode(fixture, hears: "Run the tests again", speech: speech, audio: audio)
+        let run = Task { await model.run() }
+        try await fixture.until { model.machine.transcript == "Run the tests again" }
+        #expect(fixture.server.calls.isEmpty)
+        for _ in 0..<300 where fixture.server.calls.isEmpty {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(fixture.server.calls == [.send(textBody("Run the tests again"))])
+        run.cancel()
+        try await fixture.until { audio.events.last == "end" }
+        #expect(audio.events == ["begin without mic", "end"])
+    }
+
+    @Test func theAnswerIsReadWhenTheTurnEnds() async throws {
+        let fixture = try ComposerFixture(chat: ["status": "running"])
+        try await fixture.start()
+        defer { fixture.stop() }
+        let speech = RecordingSpeech(), audio = RecordingAudio()
+        let model = voiceMode(fixture, hears: "", speech: speech, audio: audio)
+        #expect(model.machine.isAgentBusy)
+        let run = Task { await model.run() }
+        defer { run.cancel() }
+        fixture.conversation.store?.batch { $0.applyServerChatStatus(.waiting) }
+        for _ in 0..<300 where speech.spoken.isEmpty {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        let reading = voiceTurnReading(fixture.conversation.transcript?.parsedMessages ?? [], context: ToolPresentationContext())
+        #expect(!reading.utterances.isEmpty)
+        #expect(speech.spoken == [reading.utterances])
+        #expect(!audio.events.contains("earcon"))
+    }
+
+    @Test func aToolStartingMidTurnIsSpokenAsAStep() async throws {
+        let fixture = try ComposerFixture(chat: ["status": "running"])
+        try await fixture.start()
+        defer { fixture.stop() }
+        let speech = RecordingSpeech(), audio = RecordingAudio()
+        let model = VoiceModeModel(
+            composer: fixture.composer,
+            conversation: fixture.conversation,
+            engine: ScriptedDictationEngine(scripts: PromptQueue([""]), wordInterval: .milliseconds(1)),
+            speech: speech,
+            settings: VoiceSettings(sendAfterPause: .oneSecond, speaksSteps: true),
+            context: ToolPresentationContext(),
+            audio: audio.audio
+        )
+        let run = Task { await model.run() }
+        defer { run.cancel() }
+        try await fixture.until { !audio.events.isEmpty }
+        let part = try WireJSON.decoder.decode(ChatMessagePart.self, from: Data(
+            #"{"type":"tool-call","tool_call_id":"t","tool_name":"execute","args":{"command":"go test ./..."}}"#.utf8
+        ))
+        fixture.conversation.store?.batch { $0.applyMessageParts([part]) }
+        try await fixture.until { !speech.spoken.isEmpty }
+        #expect(speech.spoken == [["Running go test"]])
+    }
+
+    @Test func speechThatNeverFinishesGivesWayToListening() async throws {
+        let fixture = try ComposerFixture(chat: ["status": "running"])
+        try await fixture.start()
+        defer { fixture.stop() }
+        let speech = StuckSpeech()
+        let model = VoiceModeModel(
+            composer: fixture.composer,
+            conversation: fixture.conversation,
+            engine: ScriptedDictationEngine(scripts: PromptQueue([""]), wordInterval: .milliseconds(1)),
+            speech: speech,
+            settings: VoiceSettings(sendAfterPause: .oneSecond),
+            context: ToolPresentationContext(),
+            audio: RecordingAudio().audio,
+            speechAllowance: { _ in .milliseconds(50) }
+        )
+        let run = Task { await model.run() }
+        defer { run.cancel() }
+        fixture.conversation.store?.batch { $0.applyServerChatStatus(.waiting) }
+        try await fixture.until { model.machine.phase == .speaking }
+        try await fixture.until { model.machine.phase == .listening }
+        #expect(speech.stops >= 1)
+        #expect(model.caption == nil)
+    }
+
+    /// The view restarts `run` when the layout changes mid-answer.
+    @Test func endingWhileSpeakingListensOnTheNextRun() async throws {
+        let fixture = try ComposerFixture(chat: ["status": "running"])
+        try await fixture.start()
+        defer { fixture.stop() }
+        let speech = StuckSpeech(), audio = RecordingAudio()
+        let model = VoiceModeModel(
+            composer: fixture.composer,
+            conversation: fixture.conversation,
+            engine: ScriptedDictationEngine(scripts: PromptQueue([""]), wordInterval: .milliseconds(1)),
+            speech: speech,
+            settings: VoiceSettings(sendAfterPause: .oneSecond),
+            context: ToolPresentationContext(),
+            audio: audio.audio,
+            speechAllowance: { _ in .seconds(3600) }
+        )
+        let first = Task { await model.run() }
+        fixture.conversation.store?.batch { $0.applyServerChatStatus(.waiting) }
+        try await fixture.until { model.machine.phase == .speaking }
+        first.cancel()
+        try await fixture.until { audio.events.last == "end" }
+        #expect(model.machine.phase == .listening)
+        #expect(model.caption == nil)
+    }
+
+    /// A layout change runs two views at once for a moment, and either
+    /// may leave first.
+    @Test(arguments: [true, false])
+    func oneOfTwoRunsEndingLeavesTheOtherAlone(olderLeavesFirst: Bool) async throws {
+        let fixture = try ComposerFixture(chat: ["status": "running"])
+        try await fixture.start()
+        defer { fixture.stop() }
+        let speech = StuckSpeech(), audio = RecordingAudio()
+        let model = VoiceModeModel(
+            composer: fixture.composer,
+            conversation: fixture.conversation,
+            engine: ScriptedDictationEngine(scripts: PromptQueue(["", ""]), wordInterval: .milliseconds(1)),
+            speech: speech,
+            settings: VoiceSettings(sendAfterPause: .oneSecond),
+            context: ToolPresentationContext(),
+            audio: audio.audio,
+            speechAllowance: { _ in .seconds(3600) }
+        )
+        let older = Task { await model.run() }
+        fixture.conversation.store?.batch { $0.applyServerChatStatus(.waiting) }
+        try await fixture.until { model.machine.phase == .speaking }
+        let newer = Task { await model.run() }
+        try await fixture.until { audio.events.count == 2 }
+        let (first, second) = olderLeavesFirst ? (older, newer) : (newer, older)
+        first.cancel()
+        await first.value
+        #expect(model.machine.phase == .speaking)
+        #expect(model.caption != nil)
+        #expect(!audio.events.contains("end"))
+        second.cancel()
+        try await fixture.until { audio.events.last == "end" }
+    }
+}

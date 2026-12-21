@@ -1,0 +1,941 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "connect.advice.address.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the same host you open in a browser, without a path."
+          }
+        }
+      }
+    },
+    "connect.advice.address.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the address"
+          }
+        }
+      }
+    },
+    "connect.advice.admin.general": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The deployment's OAuth2 provider must be enabled for this app to sign in."
+          }
+        }
+      }
+    },
+    "connect.advice.admin.oauth": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The deployment's OAuth2 provider must be enabled for this app to sign in. The setting is CODER_OAUTH2_PROVIDER_ENABLE."
+          }
+        }
+      }
+    },
+    "connect.advice.admin.registration": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The deployment must allow dynamic client registration so this app can register itself. An owner can turn it on with coder oauth2-provider dcr enable."
+          }
+        }
+      }
+    },
+    "connect.advice.admin.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ask your administrator"
+          }
+        }
+      }
+    },
+    "connect.advice.admin.upgrade": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The deployment must be upgraded before this app can sign in."
+          }
+        }
+      }
+    },
+    "connect.advice.vpn.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Most deployments are only reachable from a private network."
+          }
+        }
+      }
+    },
+    "connect.advice.vpn.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect to your VPN"
+          }
+        }
+      }
+    },
+    "connect.copied": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copied"
+          }
+        }
+      }
+    },
+    "connect.copy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy"
+          }
+        }
+      }
+    },
+    "connect.error.network": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can't reach %@. %@"
+          }
+        }
+      }
+    },
+    "connect.error.not_coder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ does not look like a Coder deployment."
+          }
+        }
+      }
+    },
+    "connect.error.oauth_disabled": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ does not have OAuth2 sign-in enabled."
+          }
+        }
+      }
+    },
+    "connect.error.rate_limited": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is limiting sign-in requests from this device. Wait a minute, then try again."
+          }
+        }
+      }
+    },
+    "connect.error.registration_disabled": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ does not allow apps to register themselves."
+          }
+        }
+      }
+    },
+    "connect.error.unexpected": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ answered in a way this app did not expect: %@"
+          }
+        }
+      }
+    },
+    "connect.error.version": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ runs Coder %@. This app needs %@ or later."
+          }
+        }
+      }
+    },
+    "connect.try_again": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try Again"
+          }
+        }
+      }
+    },
+    "connect.what_to_check": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What to check"
+          }
+        }
+      }
+    },
+    "found.body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check that this is the deployment you expect before you sign in."
+          }
+        }
+      }
+    },
+    "found.change_deployment": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change Deployment"
+          }
+        }
+      }
+    },
+    "found.explanation": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You sign in on your deployment's own page, in a secure browser sheet. This app never sees your password. It receives a token that you can revoke at any time."
+          }
+        }
+      }
+    },
+    "found.meta": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CODER %@"
+          }
+        }
+      }
+    },
+    "found.meta.tls": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CODER %@ · TLS VERIFIED"
+          }
+        }
+      }
+    },
+    "found.row.oauth": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OAuth2 sign-in is enabled"
+          }
+        }
+      }
+    },
+    "found.row.reachable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deployment is reachable"
+          }
+        }
+      }
+    },
+    "found.row.reachable.rtt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld ms"
+          }
+        }
+      }
+    },
+    "found.row.reachable.tls": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · TLS verified"
+          }
+        }
+      }
+    },
+    "found.row.version": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Version supports this app"
+          }
+        }
+      }
+    },
+    "found.sign_in": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign In With Coder"
+          }
+        }
+      }
+    },
+    "found.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deployment Found"
+          }
+        }
+      }
+    },
+    "found.use_different": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use a Different Deployment"
+          }
+        }
+      }
+    },
+    "onboarding.step": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "STEP %lld OF %lld"
+          }
+        }
+      }
+    },
+    "ready.connected": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connected"
+          }
+        }
+      }
+    },
+    "ready.continue": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue"
+          }
+        }
+      }
+    },
+    "ready.keychain": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your token stays in the Keychain either way"
+          }
+        }
+      }
+    },
+    "ready.not_now": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not Now"
+          }
+        }
+      }
+    },
+    "ready.notifications.body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agents keep working after you put the phone down. Choose what is worth an interruption."
+          }
+        }
+      }
+    },
+    "ready.notifications.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Know When an Agent Needs You"
+          }
+        }
+      }
+    },
+    "ready.notify.build_failures": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A workspace build fails"
+          }
+        }
+      }
+    },
+    "ready.notify.build_failures.caption": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Or an agent hits an error"
+          }
+        }
+      }
+    },
+    "ready.notify.delivery": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coder checks while it is open and from time to time in the background, so a notification can come late."
+          }
+        }
+      }
+    },
+    "ready.notify.finished": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An agent finishes a turn"
+          }
+        }
+      }
+    },
+    "ready.notify.questions": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An agent asks a question"
+          }
+        }
+      }
+    },
+    "ready.notify.questions.caption": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questions and plans waiting on you"
+          }
+        }
+      }
+    },
+    "ready.notify_me_when": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NOTIFY ME WHEN"
+          }
+        }
+      }
+    },
+    "ready.require_biometry": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Require %@ to open"
+          }
+        }
+      }
+    },
+    "ready.security": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SECURITY"
+          }
+        }
+      }
+    },
+    "ready.signed_in_as": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signed in as %@"
+          }
+        }
+      }
+    },
+    "signin.error.code_rejected": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The deployment did not accept the sign-in code. Try again."
+          }
+        }
+      }
+    },
+    "signin.error.denied": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign-in was cancelled on the deployment."
+          }
+        }
+      }
+    },
+    "signin.error.invalid_callback": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The deployment returned to the app without a sign-in code. Try again."
+          }
+        }
+      }
+    },
+    "signin.error.server": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ refused sign-in: %@"
+          }
+        }
+      }
+    },
+    "signin.error.storage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The token could not be saved in the Keychain. Try again."
+          }
+        }
+      }
+    },
+    "url.body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter the address you use to open Coder in a browser."
+          }
+        }
+      }
+    },
+    "url.continue": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue"
+          }
+        }
+      }
+    },
+    "url.field.label": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deployment URL"
+          }
+        }
+      }
+    },
+    "url.field.placeholder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "coder.example.com"
+          }
+        }
+      }
+    },
+    "url.help": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Where do I find this?"
+          }
+        }
+      }
+    },
+    "url.help.admin": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If you do not use Coder in a browser yet, ask your administrator for your deployment's address."
+          }
+        }
+      }
+    },
+    "url.help.browser": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the address you see in the browser when you use Coder, for example coder.example.com."
+          }
+        }
+      }
+    },
+    "url.help.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Done"
+          }
+        }
+      }
+    },
+    "url.help.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Where Do I Find This?"
+          }
+        }
+      }
+    },
+    "url.helper": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Works with any Coder deployment your phone can reach, including ones behind a VPN."
+          }
+        }
+      }
+    },
+    "url.insecure": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This connection is not encrypted. Use http only on a network you trust."
+          }
+        }
+      }
+    },
+    "url.invalid": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a host name, for example coder.example.com."
+          }
+        }
+      }
+    },
+    "url.recent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recent"
+          }
+        }
+      }
+    },
+    "url.recent.last_used": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last used %@"
+          }
+        }
+      }
+    },
+    "url.recent.remove": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove"
+          }
+        }
+      }
+    },
+    "url.recent.signed_out": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signed out %@"
+          }
+        }
+      }
+    },
+    "url.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Where Is Your Deployment?"
+          }
+        }
+      }
+    },
+    "welcome.badge": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AGENTS FOR iOS"
+          }
+        }
+      }
+    },
+    "welcome.body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect to your Coder deployment to direct agents, review their changes, and manage workspaces from your phone."
+          }
+        }
+      }
+    },
+    "welcome.connect": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect to a Deployment"
+          }
+        }
+      }
+    },
+    "welcome.footnote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This app is a client. Your code, agents, and credentials stay on your deployment."
+          }
+        }
+      }
+    },
+    "welcome.headline": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your Agents, Wherever You Are"
+          }
+        }
+      }
+    },
+    "welcome.sample.1.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fix flaky provisioner test"
+          }
+        }
+      }
+    },
+    "welcome.sample.2.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Investigate slow dashboard queries"
+          }
+        }
+      }
+    },
+    "welcome.sample.3.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add workspace quota endpoint"
+          }
+        }
+      }
+    },
+    "welcome.sample.summary": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Example chats: one working, one with an error, one with a pull request open."
+          }
+        }
+      }
+    },
+    "welcome.split.body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Direct agents, review their changes, and manage workspaces. Unfolded, you get the chat and its panel side by side."
+          }
+        }
+      }
+    },
+    "welcome.split.body.ipad": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Direct agents, review their changes, and manage workspaces. On a larger screen, you get the chat and its panel side by side."
+          }
+        }
+      }
+    },
+    "welcome.try_demo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try the Demo"
+          }
+        }
+      }
+    },
+    "welcome.what_is_coder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What Is Coder?"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

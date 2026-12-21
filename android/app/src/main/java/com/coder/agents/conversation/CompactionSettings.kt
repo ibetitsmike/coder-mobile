@@ -1,0 +1,44 @@
+package com.coder.agents.conversation
+
+import com.coder.agents.auth.Session
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import okhttp3.HttpUrl
+import okhttp3.Request
+import org.json.JSONObject
+
+internal fun parseThreshold(draft: String): Int? = draft.trim().takeIf { text -> text.all { it in '0'..'9' } }
+    ?.toIntOrNull()?.takeIf { it in 0..100 }
+
+internal fun HttpUrl.changeThreshold(model: String, percent: Int?): Request {
+    require(validResourceId(model))
+    val request = Request.Builder().url(compactionThresholds.newBuilder().addPathSegment(model).build())
+    if (percent == null) return request.delete().build()
+    require(percent in 0..100)
+    return request.put(JSONObject().put("threshold_percent", percent).jsonBody()).build()
+}
+
+internal data class CompactionGroup(val catalog: ModelCatalog, val settings: ContextSettings) {
+    fun effective(model: ChatModel, percent: Int?): Compaction? {
+        val override = catalog.model(settings.overrideModel)?.takeIf { it.providerId in catalog.availableProviderIds }
+        val preview = settings.copy(overrideModel = override?.id,
+            personal = if (percent == null) emptyMap() else mapOf(model.id to percent.toDouble()))
+        return preview.resolve(catalog, model.id, model.contextLimit)
+    }
+}
+
+internal suspend fun Session.compactionGroups(): Map<Organization, CompactionGroup?> = coroutineScope {
+    val origin = account.origin
+    val thresholds = async { JSONObject(get(origin.compactionThresholds)) }
+    val organizations = decodeOrganizations(get(NewChatRequests(origin).organizations))
+    organizations.sortedByDescending { it.default }.map { org -> async {
+        val overrides = async { optionalRequest { JSONObject(get(origin.contextOverrides(org.id))) } }
+        // Settings lists every enabled model, even those awaiting a personal provider key.
+        val catalog = optionalRequest {
+            val all = ModelCatalog.decode(get(origin.models(org.id)), org.id, includeUnavailable = true)
+            all.copy(options = all.options.filter { validResourceId(it.id) })
+        }
+        org to catalog?.let { CompactionGroup(it, ContextSettings.decode(thresholds.await(), overrides.await())) }
+    } }.awaitAll().toMap().filterValues { it == null || it.catalog.options.isNotEmpty() }
+}

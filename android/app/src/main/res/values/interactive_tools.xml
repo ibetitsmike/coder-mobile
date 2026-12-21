@@ -1,0 +1,28 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="question_number">Question %1$d</string>
+    <string name="question_progress">Question %1$d of %2$d</string>
+    <string name="question_missing">No question provided.</string>
+    <string name="question_asking">Asking: %1$s</string>
+    <string name="question_option">Option %1$d</string>
+    <string name="question_description">No description provided.</string>
+    <string name="question_other">Other</string>
+    <string name="question_other_description">Share a different answer.</string>
+    <string name="question_other_label">Other response for %1$s</string>
+    <string name="question_other_hint">Describe another answer</string>
+    <string name="question_other_answer">Other: %1$s</string>
+    <string name="question_next">Next</string>
+    <string name="question_submit">Submit</string>
+    <string name="question_submitting" tools:ignore="TypographyEllipsis">Submitting...</string>
+    <string name="question_submit_failed">Failed to submit your answer.</string>
+    <string name="question_failed">Failed to ask questions</string>
+    <string name="question_empty">No questions available.</string>
+    <string name="plan_copy">Copy plan</string>
+    <string name="plan_implement">Implement</string>
+    <string name="plan_implement_label">Implement plan</string>
+    <string name="plan_implementing" tools:ignore="TypographyEllipsis">Implementing...</string>
+    <string name="plan_prompt" translatable="false">Implement the plan.</string>
+    <string name="plan_failed">Failed to propose plan</string>
+    <string name="plan_loading">Loading plan…</string>
+    <string name="plan_load_failed">Failed to load plan</string>
+    <string name="plan_empty">No plan content.</string>
+</resources>

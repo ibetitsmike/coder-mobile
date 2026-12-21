@@ -1,0 +1,5 @@
+{
+  "hostname_prefix": "coder.",
+  "hostname_suffix": "coder",
+  "ssh_config_options": {}
+}

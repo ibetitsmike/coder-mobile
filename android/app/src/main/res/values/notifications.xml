@@ -1,0 +1,22 @@
+<resources>
+    <string name="notify_title">Stay in the Loop</string>
+    <string name="notify_body">Choose what reaches you. Each kind is its own channel in Android\'s notification settings.</string>
+    <string name="notify_group">Notify me when</string>
+    <string name="notify_needs_you">An agent needs you</string>
+    <string name="notify_needs_you_sub">Questions and approvals. Reply from the notification.</string>
+    <string name="notify_failures">Something fails</string>
+    <string name="notify_failures_sub">Chat errors and workspace builds.</string>
+    <string name="notify_working">An agent is working</string>
+    <string name="notify_working_sub">Live progress on the lock screen.</string>
+    <string name="notify_finishes">An agent finishes</string>
+    <string name="notify_finishes_sub">Each completed turn.</string>
+    <string name="lock_group">Security</string>
+    <string name="lock_title">Lock with fingerprint or face</string>
+    <string name="lock_sub">Asks each time you open the app.</string>
+    <string name="allow_notifications">Allow Notifications</string>
+    <string name="not_now">Not Now</string>
+    <string name="notify_open">Open</string>
+    <string name="notify_reply">Reply to agent</string>
+    <string name="notify_failed_fallback">Hit an error</string>
+    <string name="notify_finished_fallback">Finished latest turn</string>
+</resources>

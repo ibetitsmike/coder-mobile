@@ -1,0 +1,14 @@
+[
+  {
+    "id": "6f5e85db-2957-5712-8a96-0aed4aff2008",
+    "name": "release-notes",
+    "description": "Draft release notes from the pull requests merged since the last tag.",
+    "enabled": true,
+    "display_name": "",
+    "action": false,
+    "model_invocable": true,
+    "created_at": "2025-12-07T12:00:00.000000Z",
+    "updated_at": "2025-12-07T12:00:00.000000Z",
+    "content": "---\nname: release-notes\ndescription: Draft release notes from the pull requests merged since the last tag.\n---\n\nList the merges since the last tag, group them into New and Fixed for readers, and write the draft to `docs/releases/`.\n"
+  }
+]

@@ -1,0 +1,10 @@
+diff --git a/docs/notes.md b/docs/notes.md
+--- a/docs/notes.md
++++ b/docs/notes.md
+@@ -1,4 +1,4 @@
+ # Notes
+-The quick brown fox jumps over the lazy dog while the cat watches from the window and the bird sings a long song about the morning light.
++The quick red fox leaps over the lazy dog while the cat watches from the door and the bird sings a short song about the evening light.
+-	tab	separated	values
++	tab	separated	columns
+ end

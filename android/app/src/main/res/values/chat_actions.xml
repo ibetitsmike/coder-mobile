@@ -1,0 +1,37 @@
+<resources>
+    <string name="action_sheet_title">Chat actions</string>
+    <string name="action_pin">Pin</string>
+    <string name="action_unpin">Unpin</string>
+    <string name="action_mark_read">Mark as read</string>
+    <string name="action_mark_unread">Mark as unread</string>
+    <string name="action_rename">Rename</string>
+    <string name="action_move">Move to project</string>
+    <string name="action_view_pull_request">View pull request</string>
+    <string name="action_copy_id">Copy ID</string>
+    <string name="action_copy_branch">Copy branch</string>
+    <string name="action_archive">Archive</string>
+    <string name="action_unarchive">Unarchive agent</string>
+    <string name="action_more">More actions</string>
+    <string name="action_active">Interrupt or wait for the agent to finish first.</string>
+    <string name="action_paused">Finish editing the queued message first.</string>
+    <string name="action_remove_project">Remove from project</string>
+    <string name="action_no_projects">No projects</string>
+    <string name="action_projects_failed">Failed to load projects.</string>
+    <string name="action_loading_projects">Loading projects…</string>
+    <string name="action_pin_failed">Failed to pin agent.</string>
+    <string name="action_unpin_failed">Failed to unpin agent.</string>
+    <string name="action_read_failed">Failed to mark agent as read.</string>
+    <string name="action_unread_failed">Failed to mark agent as unread.</string>
+    <string name="action_move_failed">Failed to move chat.</string>
+    <string name="action_archive_failed">Failed to archive agent.</string>
+    <string name="action_unarchive_failed">Failed to unarchive agent.</string>
+    <string name="action_copy_failed">Failed to copy text to clipboard</string>
+    <string name="action_id_copied">Chat ID copied to clipboard.</string>
+    <string name="action_branch_copied">Branch name copied to clipboard.</string>
+    <string name="action_pull_number">#%1$s</string>
+    <string name="action_pull_request">Pull request</string>
+    <plurals name="action_prs">
+        <item quantity="one">%1$d PR</item>
+        <item quantity="other">%1$d PRs</item>
+    </plurals>
+</resources>

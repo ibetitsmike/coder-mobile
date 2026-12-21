@@ -1,0 +1,16 @@
+terraform {
+  required_providers {
+    coder = { source = "coder/coder", version = ">= 2.0" }
+  }
+}
+
+variable "cpu" {
+  type    = number
+  default = 4
+}
+
+resource "docker_container" "workspace" {
+  count = data.coder_workspace.me.start_count
+  name  = "coder-${lower(data.coder_workspace.me.name)}"
+  env   = ["CODER_AGENT_TOKEN=${coder_agent.main.token}"]
+}

@@ -1,0 +1,7 @@
+<resources>
+    <string name="projects_title">Projects</string>
+    <plurals name="projects_count">
+        <item quantity="one">%1$d chat</item>
+        <item quantity="other">%1$d chats</item>
+    </plurals>
+</resources>

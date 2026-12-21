@@ -1,0 +1,18 @@
+{
+  "58214e84-4735-5358-88ef-730918b8fb6a": [
+    {
+      "repo_root": "/home/coder/storefront-api",
+      "branch": "checkout-rate-limit",
+      "remote_origin": "https://demo.coder.invalid/demo/storefront-api.git",
+      "unified_diff": "diff --git a/internal/checkout/handler.go b/internal/checkout/handler.go\n--- a/internal/checkout/handler.go\n+++ b/internal/checkout/handler.go\n@@ -12,7 +12,7 @@\n \tcustomer := auth.CustomerFrom(r.Context())\n \tdecision, err := h.limiter.Allow(r.Context(), \"checkout:\"+customer.ID)\n \tif err != nil {\n-\t\th.log.Warn(\"checkout limiter unavailable, allowing request\", \"error\", err)\n+\t\th.log.Warn(\"checkout limiter unavailable, letting the order through\", \"error\", err)\n \t} else if !decision.Allowed {\n \t\tw.Header().Set(\"Retry-After\", strconv.Itoa(decision.RetryAfterSeconds))\n \t\twriteError(w, errTooManyRequests)\ndiff --git a/internal/checkout/handler_test.go b/internal/checkout/handler_test.go\n--- a/internal/checkout/handler_test.go\n+++ b/internal/checkout/handler_test.go\n@@ -35,3 +35,12 @@\n \t\tt.Fatalf(\"status = %d, want 201\", res.Code)\n \t}\n }\n+\n+func TestCreateSetsNoRetryAfterWhenAllowed(t *testing.T) {\n+\th := newTestHandler(t, allowAll{})\n+\tres := httptest.NewRecorder()\n+\th.Create(res, newCheckoutRequest(t))\n+\tif got := res.Header().Get(\"Retry-After\"); got != \"\" {\n+\t\tt.Fatalf(\"Retry-After = %q, want none\", got)\n+\t}\n+}\n"
+    }
+  ],
+  "4f89f265-2e86-505d-a454-44435e04df07": [
+    {
+      "repo_root": "/home/coder/mobile-app",
+      "branch": "main",
+      "remote_origin": "https://demo.coder.invalid/demo/mobile-app.git",
+      "unified_diff": ""
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+diff --git a/t.go b/t.go
+--- a/t.go
++++ b/t.go
+@@ -1,6 +1,7 @@
+ func f() {
+-	x := 1
++	x := 2
+ 	y := x
+ 	z := y
+-	return z
++	log(z)
++	return z + 1
+ }
+@@ -20,3 +21,3 @@ func g() {
+ 	a()
+-	b()
++	c()
+ }

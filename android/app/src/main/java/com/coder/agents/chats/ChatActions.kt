@@ -1,0 +1,117 @@
+package com.coder.agents.chats
+
+import com.coder.agents.conversation.ConversationRequests
+import com.coder.agents.conversation.archive
+import com.coder.agents.conversation.isActiveTurn
+import com.coder.agents.conversation.jsonBody
+import com.coder.agents.conversation.nilUuid
+import com.coder.agents.conversation.validResourceId
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONObject
+
+internal enum class ChatAction {
+    Pin, Unpin, MarkRead, MarkUnread, Rename, Move, ShowSubagents, HideSubagents,
+    ViewPullRequest, CopyId, CopyBranch, Archive, Unarchive
+}
+
+internal enum class FamilyBlock { Active, Paused }
+
+internal val ChatSummary.block: FamilyBlock? get() = when {
+    status.isActiveTurn() || children.any { it.status.isActiveTurn() } -> FamilyBlock.Active
+    status == "paused" || children.any { it.status == "paused" } -> FamilyBlock.Paused
+    else -> null
+}
+
+internal fun ChatSummary.canActAsOwner(userId: String) =
+    userId.isNotBlank() && ownerId == userId && validResourceId(id)
+
+internal fun ChatSummary.actions(
+    userId: String,
+    current: Boolean,
+    subagentsExpanded: Boolean? = null,
+    listRow: Boolean = true,
+): List<ChatAction> = buildList {
+    val owned = canActAsOwner(userId)
+    val root = parentId == null
+    if (owned) {
+        if (!archived && root) add(if ((pinOrder ?: 0) > 0) ChatAction.Unpin else ChatAction.Pin)
+        if (listRow && !current) add(if (unread) ChatAction.MarkRead else ChatAction.MarkUnread)
+        if (!archived) {
+            add(ChatAction.Rename)
+            if (root) add(ChatAction.Move)
+        }
+    }
+    if (listRow && root && children.isNotEmpty() && subagentsExpanded != null) {
+        add(if (subagentsExpanded) ChatAction.HideSubagents else ChatAction.ShowSubagents)
+    }
+    if (listRow && diffs.any { it.pullRequest != null }) add(ChatAction.ViewPullRequest)
+    add(ChatAction.CopyId)
+    if (headBranch != null) add(ChatAction.CopyBranch)
+    if (owned && root) add(if (archived) ChatAction.Unarchive else ChatAction.Archive)
+}
+
+internal fun ChatSummary.enabled(action: ChatAction) = when (action) {
+    ChatAction.Archive -> block == null
+    ChatAction.Move -> block != FamilyBlock.Active
+    else -> true
+}
+
+internal fun ChatSummary.projectChoices(projects: List<ChatProject>) = projects.filter {
+    !organizationId.isNullOrBlank() && it.organization == organizationId && validResourceId(it.id) && it.id != nilUuid
+}
+
+internal fun String.webLink(): HttpUrl? = toHttpUrlOrNull()?.takeIf { it.username.isEmpty() && it.password.isEmpty() }
+
+internal val ChatDiff.pullRequest: HttpUrl? get() {
+    if (state.isEmpty()) return null
+    return url?.webLink()
+}
+
+private val repoRoutes = setOf("tree", "blob", "compare", "commit", "commits", "branches", "releases", "tags", "wiki")
+
+internal val ChatDiff.pullNumber: String? get() {
+    if (number != null) return number.toString()
+    val segments = pullRequest?.encodedPathSegments?.filter(String::isNotEmpty) ?: return null
+    for ((index, segment) in segments.withIndex()) {
+        if (segment in repoRoutes) return null
+        if (segment == "pull" && index >= 2) {
+            val next = segments.getOrNull(index + 1) ?: return null
+            if (next.all { it in '0'..'9' }) return next
+        }
+    }
+    return null
+}
+
+internal const val maxChatTitle = 200
+
+internal sealed interface ChatEdit {
+    data class Pin(val pinned: Boolean) : ChatEdit
+    data class Read(val read: Boolean) : ChatEdit
+    data class Move(val projectId: String?) : ChatEdit
+    data class Rename(val title: String) : ChatEdit
+    data class Archive(val archived: Boolean) : ChatEdit
+}
+
+internal fun ConversationRequests.change(edit: ChatEdit): Request {
+    val field = when (edit) {
+        is ChatEdit.Pin -> JSONObject().put("pin_order", if (edit.pinned) 1 else 0)
+        is ChatEdit.Read -> JSONObject().put("read", edit.read)
+        is ChatEdit.Move -> {
+            require(edit.projectId == null || validResourceId(edit.projectId) && edit.projectId != nilUuid)
+            JSONObject().put("project_id", edit.projectId ?: nilUuid)
+        }
+        is ChatEdit.Rename -> {
+            val title = edit.title.trim()
+            require(title.isNotEmpty() && title.codePointCount(0, title.length) <= maxChatTitle)
+            JSONObject().put("title", title)
+        }
+        is ChatEdit.Archive -> return archive(edit.archived)
+    }
+    return Request.Builder().url(chat).patch(field.jsonBody()).build()
+}
+
+internal fun ConversationRequests.proposeTitle(): Request = Request.Builder()
+    .url(chat.newBuilder().addPathSegments("title/propose").build()).post(ByteArray(0).toRequestBody()).build()

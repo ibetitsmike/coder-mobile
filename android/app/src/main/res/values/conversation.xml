@@ -1,0 +1,62 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="conversation_needs_you">Agent needs you</string>
+    <string name="conversation_finished">Agent finished</string>
+    <string name="conversation_workspace">%1$s · %2$s</string>
+    <string name="conversation_missing">Chat not found</string>
+    <string name="conversation_failed">Failed to load chat</string>
+    <string name="conversation_error">The chat could not be loaded.</string>
+    <string name="conversation_retry">Try again</string>
+    <string name="conversation_empty">Start a conversation with your agent.</string>
+    <string name="conversation_older">Loading earlier messages</string>
+    <string name="conversation_retry_older">Retry loading earlier messages</string>
+    <string name="conversation_edit">Edit message</string>
+    <string name="conversation_copy">Copy message</string>
+    <string name="conversation_end">Scroll to bottom</string>
+    <string name="conversation_malformed">Failed to parse a chat stream update. Reconnecting.</string>
+    <string name="conversation_disconnected">Chat stream disconnected. Reconnecting…</string>
+    <string name="conversation_processing_failed">Chat processing failed.</string>
+    <string name="conversation_retry_in">Retrying in %1$ds</string>
+    <string name="conversation_attempt">Attempt %1$d</string>
+    <string name="conversation_retrying">Retrying request shortly.</string>
+    <string name="conversation_interrupting">Interrupting</string>
+    <string name="conversation_running">Running</string>
+    <string name="tool_policy">Modified by policy</string>
+    <string name="tool_input_heading">Input</string>
+    <string name="tool_output_heading">Output</string>
+    <string name="tool_asked">Asked: %1$s</string>
+    <string name="tool_asking" tools:ignore="TypographyEllipsis">Asking for clarification...</string>
+    <string name="tool_proposing">Proposing %1$s…</string>
+    <string name="tool_proposed">Proposed %1$s</string>
+    <string name="tool_process_output">Process output</string>
+    <string name="tool_process_list">Listing processes</string>
+    <string name="tool_attachment">Attached %1$s</string>
+    <string name="tool_reading">Reading %1$s…</string>
+    <string name="tool_read">Read %1$s</string>
+    <string name="tool_reading_files" tools:ignore="PluralsCandidate">Reading %1$d files…</string>
+    <string name="tool_read_files" tools:ignore="PluralsCandidate">Read %1$d files</string>
+    <string name="tool_file_diff">Diff of %1$s</string>
+    <string name="tool_read_contents">Contents of %1$s</string>
+    <string name="tool_read_failed">Failed to read file</string>
+    <string name="tool_sending_signal">Sending signal…</string>
+    <string name="tool_killing">Killing process…</string>
+    <string name="tool_terminating">Terminating process…</string>
+    <string name="tool_killed">Killed process %1$s</string>
+    <string name="tool_terminated">Terminated process %1$s</string>
+    <string name="tool_kill_failed">Failed to kill process %1$s</string>
+    <string name="tool_terminate_failed">Failed to terminate process %1$s</string>
+    <string name="tool_signal_failed">Failed to signal process %1$s</string>
+    <string name="steps_completed">Completed</string>
+    <string name="steps_completed_count">Completed %1$s</string>
+    <string name="steps_working">Working for %1$s</string>
+    <string name="steps_working_partial">Working for at least %1$s</string>
+    <string name="steps_worked">Worked for %1$s</string>
+    <string name="steps_worked_partial">Worked for at least %1$s</string>
+    <plurals name="steps_count">
+        <item quantity="one">%1$d step</item>
+        <item quantity="other">%1$d steps</item>
+    </plurals>
+    <plurals name="steps_count_partial">
+        <item quantity="one">%1$d step or more</item>
+        <item quantity="other">%1$d steps or more</item>
+    </plurals>
+</resources>

@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=390">
+<title>Filter</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../kit/colors_and_type.css">
+<link rel="stylesheet" href="../kit/ios.css">
+<style>html, body { margin: 0; background: #000; }</style>
+</head>
+<body>
+<div class="k-screen" style="width: 390px; height: 844px;">
+  <div class="k-safe"></div>
+  <div class="k-nav"></div>
+  <h1 class="k-title">Workspaces</h1>
+  <a class="k-scrim" href="Workspaces-List.html" aria-label="Close filter"></a>
+
+  <div class="k-sheet" style="top: 60px;">
+    <div class="k-grab"></div>
+    <div class="k-nav" style="height: 56px;">
+      <button class="k-textbtn">Reset</button>
+      <span class="k-nav-title">Filter</span>
+      <a class="k-btn sm" href="Workspaces-List.html" style="min-height: 36px; padding: 0 14px !important;">Done</a>
+    </div>
+
+    <div class="k-label" style="padding-top: 8px;">Owner</div>
+    <div class="k-seg" role="radiogroup" aria-label="Owner" style="margin: 0 16px;">
+      <button role="radio" aria-checked="true" class="is-on">Me</button>
+      <button role="radio" aria-checked="false">Everyone</button>
+    </div>
+    <div class="k-group" style="margin-top: 10px;">
+      <div class="k-row" style="min-height: 50px;">
+        <span class="k-row-main"><span class="k-row-title">Include shared workspaces</span></span>
+        <button class="k-toggle" role="switch" aria-checked="false" aria-label="Include shared workspaces"></button>
+      </div>
+    </div>
+
+    <div class="k-label">Status</div>
+    <div class="k-group">
+      <button class="k-row" role="checkbox" aria-checked="true" style="min-height: 46px;"><span class="k-dot run"></span><span class="k-row-main"><span class="k-row-title">Running</span></span><span class="k-radio is-on"></span></button>
+      <button class="k-row" role="checkbox" aria-checked="true" style="min-height: 46px;"><span class="k-dot info"></span><span class="k-row-main"><span class="k-row-title">Starting</span></span><span class="k-radio is-on"></span></button>
+      <button class="k-row" role="checkbox" aria-checked="false" style="min-height: 46px;"><span class="k-dot off"></span><span class="k-row-main"><span class="k-row-title">Stopped</span></span><span class="k-radio"></span></button>
+      <button class="k-row" role="checkbox" aria-checked="false" style="min-height: 46px;"><span class="k-dot err"></span><span class="k-row-main"><span class="k-row-title">Failed</span></span><span class="k-radio"></span></button>
+    </div>
+
+    <div class="k-label">More</div>
+    <div class="k-group">
+      <button class="k-row" style="min-height: 46px;"><span class="k-row-main"><span class="k-row-title">Template</span></span><span class="k-row-val">Any<svg class="k-i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 15 5 5 5-5M7 9l5-5 5 5"/></svg></span></button>
+      <button class="k-row" style="min-height: 46px;"><span class="k-row-main"><span class="k-row-title">Organization</span></span><span class="k-row-val">Example Corp<svg class="k-i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 15 5 5 5-5M7 9l5-5 5 5"/></svg></span></button>
+      <div class="k-row" style="min-height: 46px;"><span class="k-row-main"><span class="k-row-title">Outdated only</span></span><button class="k-toggle" role="switch" aria-checked="false" aria-label="Outdated only"></button></div>
+      <div class="k-row" style="min-height: 46px;"><span class="k-row-main"><span class="k-row-title">Dormant only</span></span><button class="k-toggle" role="switch" aria-checked="false" aria-label="Dormant only"></button></div>
+    </div>
+
+    <div class="k-fill"></div>
+    <div style="flex: none; padding: 10px 16px 30px; display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--k-line);">
+      <p class="k-mono k-clip" style="text-align: center;">owner:me status:running status:starting</p>
+      <a class="k-btn" href="Workspaces-List.html">Show 3 Workspaces</a>
+    </div>
+  </div>
+</div>
+</body>
+</html>

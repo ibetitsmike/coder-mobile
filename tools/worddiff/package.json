@@ -1,0 +1,19 @@
+{
+  "name": "coder-ios-worddiff",
+  "private": true,
+  "type": "module",
+  "description": "Writes DiffKit's word emphasis goldens and extension table from the versions the pinned web uses (site/pnpm-lock.yaml).",
+  "dependencies": {
+    "@pierre/diffs": "1.5.1",
+    "diff": "9.0.0"
+  },
+  "overrides": {
+    "@pierre/theme": "2.0.0",
+    "@pierre/theming": "1.0.1",
+    "@shikijs/themes": "4.4.3",
+    "@shikijs/transformers": "4.4.3",
+    "hast-util-to-html": "9.0.5",
+    "lru_map": "0.4.1",
+    "shiki": "4.4.3"
+  }
+}

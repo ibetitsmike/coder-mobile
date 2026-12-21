@@ -1,0 +1,20 @@
+from dataclasses import dataclass
+import asyncio
+
+@dataclass(frozen=True)
+class Job:
+    name: str
+    retries: int = 3
+
+async def run(job: Job) -> bool:
+    """Run a job, retrying on failure."""
+    for attempt in range(job.retries):
+        try:
+            await asyncio.sleep(0.1 * attempt)
+            return True
+        except (TimeoutError, OSError) as err:
+            print(f"{job.name}: attempt {attempt} failed: {err!r}")
+    return False
+
+if __name__ == "__main__":
+    print(asyncio.run(run(Job("build"))), [x ** 2 for x in range(4)], {"a": None})

@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Chats</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/coderbranddesignsystem_907b27/styles.css">
+<link rel="stylesheet" href="ds/coderbranddesignsystem_907b27/colors_and_type.css">
+<link rel="stylesheet" href="ds/coderbranddesignsystem_907b27/coder-system.css">
+<link rel="stylesheet" href="kit/ios.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="k-screen" style="width: 390px; height: 844px;">
+  <div class="k-safe"></div>
+  <div class="k-nav">
+    <a class="k-pill" href="Agents-Settings.dc.html" aria-label="Account and deployment" style="padding: 0 12px 0 4px !important;"><span class="k-avatar" style="width: 34px; height: 34px; font-size: 12px;">JL</span><span class="k-mono">coder.example.com</span></a>
+    <div class="k-hstack" style="gap: 8px;">
+      <button class="k-iconbtn" aria-label="Search chats"><svg class="k-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></button>
+      <button class="k-iconbtn" aria-label="Filter agents"><svg class="k-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M7 12h10M10 18h4"/></svg></button>
+    </div>
+  </div>
+  <h1 class="k-title">Agents</h1>
+
+  <div class="k-chips" style="padding-top: 0;">
+    <button class="k-chip is-on">All</button>
+    <button class="k-chip">Unread<span class="k-unread"></span></button>
+    <button class="k-chip">Open PR</button>
+    <button class="k-chip">Working</button>
+  </div>
+
+  <div class="k-label" style="padding-top: 16px;">Pinned</div>
+  <div class="k-group">
+    <a class="k-row" href="Agents-NeedsInput.dc.html">
+      <span class="k-slot"><svg class="k-i k-t3" viewBox="0 0 24 24" role="img" aria-label="Idle"><path d="M20 6 9 17l-5-5"/></svg></span>
+      <span class="k-row-main"><span class="k-row-title k-clip">Migrate auth callbacks to OIDC</span><span class="k-row-sub k-clip">Asked: keep the legacy callback route?</span></span>
+      <span class="k-end"><span class="k-xs">2m</span><span class="k-unread" role="img" aria-label="Unread"></span></span>
+    </a>
+  </div>
+
+  <div class="k-label" style="display: flex; justify-content: space-between; align-items: center; padding-top: 14px; padding-bottom: 4px;">
+    <span>Projects</span>
+    <a href="Agents-Projects.dc.html" class="k-textbtn" style="font-family: var(--k-ui); text-transform: none; letter-spacing: 0; font-size: 14px;">See all</a>
+  </div>
+  <div style="flex: none; display: flex; gap: 8px; padding: 0 16px; overflow: hidden;">
+    <a class="k-pill" href="Agents-Project.dc.html"><span class="k-letter">P</span>Platform API<span class="k-t3">12</span></a>
+    <a class="k-pill" href="Agents-Project.dc.html"><span class="k-letter b">D</span>Dashboard<span class="k-t3">7</span></a>
+    <a class="k-pill" href="Agents-Project.dc.html"><span class="k-letter c">R</span>Reliability<span class="k-t3">4</span></a>
+  </div>
+
+  <div class="k-label" style="padding-top: 16px;">Today</div>
+  <div class="k-group">
+    <a class="k-row" href="Agents-Conversation.dc.html">
+      <span class="k-slot"><span class="k-spin" role="img" aria-label="Working"></span></span>
+      <span class="k-row-main"><span class="k-row-title k-clip">Fix flaky provisioner test</span><span class="k-row-sub k-clip">Sonnet streaming…</span></span>
+      <span class="k-end"><span class="k-xs">now</span><span class="k-stat"><span class="a">+42</span> <span class="d">&minus;7</span></span></span>
+    </a>
+    <a class="k-row" href="Agents-Conversation.dc.html">
+      <span class="k-slot"><svg class="k-i k-t3" viewBox="0 0 24 24" role="img" aria-label="Idle"><path d="M20 6 9 17l-5-5"/></svg></span>
+      <span class="k-row-main"><span class="k-row-title k-clip">Add workspace quota endpoint</span><span class="k-row-sub k-clip"><svg class="k-i k-ok" viewBox="0 0 24 24" role="img" aria-label="Pull request open" style="width: 13px; height: 13px; vertical-align: -2px; margin-right: 5px;"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7M6 9v12"/></svg>Opened PR #18402 with tests</span></span>
+      <span class="k-end"><span class="k-xs">1h</span><span class="k-stat"><span class="a">+318</span> <span class="d">&minus;24</span></span></span>
+    </a>
+    <a class="k-row" href="Agents-Conversation.dc.html">
+      <span class="k-slot"><svg class="k-i k-t3" viewBox="0 0 24 24" role="img" aria-label="Idle"><path d="M20 6 9 17l-5-5"/></svg></span>
+      <span class="k-row-main"><span class="k-row-title k-clip">Bump Terraform provider to 2.4</span><span class="k-row-sub k-clip">Updated lockfiles and release notes</span></span>
+      <span class="k-end"><span class="k-xs">3h</span><span class="k-stat"><span class="a">+12</span> <span class="d">&minus;12</span></span></span>
+    </a>
+    <a class="k-row" href="Agents-Conversation.dc.html">
+      <span class="k-slot"><svg class="k-i k-warn" viewBox="0 0 24 24" role="img" aria-label="Error"><path d="m21.7 18-8-14a2 2 0 0 0-3.4 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3ZM12 9v4M12 17h.01"/></svg></span>
+      <span class="k-row-main"><span class="k-row-title k-clip">Investigate slow dashboard queries</span><span class="k-row-sub k-clip k-warn">Workspace startup failed</span></span>
+      <span class="k-end"><span class="k-xs">5h</span></span>
+    </a>
+    <a class="k-row" href="Agents-Conversation.dc.html">
+      <span class="k-slot"><svg class="k-i k-t3" viewBox="0 0 24 24" role="img" aria-label="Paused"><path d="M9 5v14M15 5v14"/></svg></span>
+      <span class="k-row-main"><span class="k-row-title k-clip">Draft release notes for 2.35</span><span class="k-row-sub k-clip">Paused</span></span>
+      <span class="k-end"><span class="k-xs">6h</span></span>
+    </a>
+  </div>
+
+  <a class="k-fab k-glass" href="Agents-NewChat.dc.html" aria-label="New chat"><svg class="k-i lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></a>
+  <nav class="k-tabbar k-glass has-action" aria-label="Sections">
+    <a class="k-tab is-on" href="Agents-Chats.dc.html"><svg class="k-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Agents</a>
+    <a class="k-tab" href="Workspaces-List.dc.html"><svg class="k-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>Workspaces</a>
+    <a class="k-tab" href="Agents-Settings.dc.html"><svg class="k-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></svg>Settings</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

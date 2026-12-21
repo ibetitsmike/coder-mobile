@@ -1,0 +1,32 @@
+{
+  "application_name": "[redacted 0 chars]",
+  "logo_url": "[redacted 0 chars]",
+  "docs_url": "[redacted 31 chars]",
+  "service_banner": {
+    "enabled": false
+  },
+  "announcement_banners": [],
+  "support_links": [
+    {
+      "name": "Documentation",
+      "target": "[redacted 31 chars]",
+      "icon": "docs"
+    },
+    {
+      "name": "Report a bug",
+      "target": "[redacted 184 chars]",
+      "icon": "bug"
+    },
+    {
+      "name": "Join the Coder Discord",
+      "target": "[redacted 24 chars]",
+      "icon": "chat"
+    },
+    {
+      "name": "Star the Repo",
+      "target": "[redacted 30 chars]",
+      "icon": "star"
+    }
+  ],
+  "codernauts_enabled": true
+}

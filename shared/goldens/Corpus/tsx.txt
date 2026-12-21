@@ -1,0 +1,9 @@
+export const Badge: FC<{ count: number }> = ({ count }) => {
+	const [open, setOpen] = useState(false);
+	return (
+		<button type="button" className="rounded-md px-2" onClick={() => setOpen(!open)}>
+			{count > 99 ? "99+" : count}
+			{open && <span aria-hidden>open</span>}
+		</button>
+	);
+};

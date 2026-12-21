@@ -1,0 +1,106 @@
+import CoderModels
+import SwiftUI
+
+extension View {
+    /// Glass behind a top-bar control the system toolbar does not draw, at
+    /// the system's height (`CoderMetrics.topBarControl`). The control keeps
+    /// its size: `RegularBarLayout` shrinks only the query beside it.
+    public func topBarGlass<S: Shape>(in shape: S) -> some View {
+        fixedSize()
+            .frame(minWidth: CoderMetrics.topBarControl, minHeight: CoderMetrics.topBarControl)
+            .contentShape([.interaction, .hoverEffect], shape)
+            .glassEffect(.regular.interactive(), in: shape)
+    }
+}
+
+/// Who is signed in and how to open the account and deployment switcher.
+/// The shell sets it once; every tab root's account button reads it.
+public struct AccountButtonContext {
+    public let name: String
+    public let host: String
+    public let open: @MainActor () -> Void
+
+    public init(name: String, host: String, open: @escaping @MainActor () -> Void) {
+        self.name = name
+        self.host = host
+        self.open = open
+    }
+}
+
+extension EnvironmentValues {
+    @Entry public var accountButton: AccountButtonContext?
+}
+
+/// The account button on every tab root: the avatar, the account's badge
+/// ("Demo") and, where the bar has room and there is no badge, the
+/// deployment's host. It opens the shell's account switcher. Draws nothing
+/// outside a shell.
+public struct AccountButton: View {
+    public enum Detail: Sendable {
+        /// The avatar alone, where the bar row is shared with the status bar.
+        case avatar
+        case badge
+        /// The badge, or the host when there is no badge.
+        case host
+    }
+
+    let detail: Detail
+    /// Draws its own glass, for a bar the system does not draw.
+    let drawsGlass: Bool
+    @Environment(\.accountButton) private var context
+    @Environment(\.accountBadge) private var badge
+
+    public init(detail: Detail = .badge, drawsGlass: Bool = false) {
+        self.detail = detail
+        self.drawsGlass = drawsGlass
+    }
+
+    public var body: some View {
+        if let context {
+#if DEBUG
+            let _ = StreamPerfSpans.count("body.AccountButton")
+#endif
+            Button(action: context.open) {
+                HStack(spacing: CoderMetrics.space8) {
+                    AvatarView(name: context.name, size: CoderMetrics.topBarAvatar)
+                    if detail != .avatar { AccountBadge() }
+                    if detail == .host, badge == nil {
+                        Text(verbatim: context.host)
+                            .coderTextStyle(.code, size: 14)
+                            .foregroundStyle(CoderColor.contentSecondary)
+                            .lineLimit(1)
+                    }
+                }
+                .padding(.leading, drawsGlass ? CoderMetrics.topBarInset : 0)
+                .padding(.trailing, hasText ? CoderMetrics.space12 : (drawsGlass ? CoderMetrics.topBarInset : 0))
+                .modifier(Glass(isOn: drawsGlass))
+            }
+            .buttonStyle(.plain)
+            // A button reports its minimum width as its glass's, so without
+            // this a crowded bar drew the avatar over the sidebar toggle.
+            .fixedSize()
+            .accessibilityLabel(DK.string("account.button"))
+            // The label replaces the button's content, badge included.
+            .accessibilityValue(Text(verbatim: badge ?? ""))
+            .accessibilityShowsLargeContentViewer {
+                Label(DK.string("account.button"), systemImage: "person.crop.circle")
+            }
+        }
+    }
+
+    private var hasText: Bool {
+        switch detail {
+        case .avatar: false
+        case .badge: badge != nil
+        case .host: true
+        }
+    }
+
+    private struct Glass: ViewModifier {
+        let isOn: Bool
+
+        func body(content: Content) -> some View {
+            if isOn { content.topBarGlass(in: Capsule()) } else { content }
+        }
+    }
+}

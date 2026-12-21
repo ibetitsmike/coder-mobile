@@ -1,0 +1,39 @@
+<resources>
+    <string name="pinned_files">Context files</string>
+    <string name="pinned_skills">Skills</string>
+    <string name="pinned_mcp">MCP servers</string>
+    <string name="pinned_acp">ACP</string>
+    <plurals name="pinned_file_count">
+        <item quantity="one">%1$d file</item>
+        <item quantity="other">%1$d files</item>
+    </plurals>
+    <plurals name="pinned_available">
+        <item quantity="one">%1$d available</item>
+        <item quantity="other">%1$d available</item>
+    </plurals>
+    <string name="pinned_issue_title">Issues</string>
+    <string name="pinned_file_issue">%1$s (file: %2$s)</string>
+    <string name="pinned_skill_issue">%1$s (skill: %2$s)</string>
+    <string name="pinned_harness_issue">%1$s (ACP harness: %2$s)</string>
+    <string name="pinned_config_issue">%1$s (MCP config: %2$s)</string>
+    <plurals name="pinned_connected">
+        <item quantity="one">%1$d of %2$d connected</item>
+        <item quantity="other">%1$d of %2$d connected</item>
+    </plurals>
+    <plurals name="pinned_servers_down">
+        <item quantity="one">%1$d server not running:</item>
+        <item quantity="other">%1$d servers not running:</item>
+    </plurals>
+    <string name="pinned_manage_servers">Manage servers</string>
+    <string name="pinned_issues">Some context resources failed to load.</string>
+    <string name="pinned_changed">Context changed</string>
+    <string name="pinned_changed_detail">The workspace context changed since this chat was pinned.</string>
+    <string name="pinned_error">Context error</string>
+    <string name="pinned_refresh">Refresh context</string>
+    <string name="pinned_success">Context refreshed.</string>
+    <string name="pinned_failed">Failed to refresh context.</string>
+    <string name="pinned_at">Compacts at %1$s%%</string>
+    <string name="pinned_at_override">Compacts at %1$s%% (organization override)</string>
+    <string name="pinned_at_missing">Compacts at %1$s%% (organization override not loaded)</string>
+    <string name="pinned_off_missing">Compaction off (organization override not loaded)</string>
+</resources>

@@ -1,0 +1,736 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		C0DE00000000000000000101 /* DesignKit in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE00000000000000000201 /* DesignKit */; };
+		C0DE00000000000000000102 /* CoderModels in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE00000000000000000202 /* CoderModels */; };
+		C0DE00000000000000000103 /* CoderAPI in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE00000000000000000203 /* CoderAPI */; };
+		C0DE00000000000000000104 /* CoderAuth in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE00000000000000000204 /* CoderAuth */; };
+		C0DE00000000000000000105 /* OnboardingFeature in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE00000000000000000205 /* OnboardingFeature */; };
+		C0DE00000000000000000106 /* SettingsFeature in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE00000000000000000206 /* SettingsFeature */; };
+		C0DE00000000000000000107 /* AgentsFeature in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE00000000000000000207 /* AgentsFeature */; };
+		C0DE00000000000000000108 /* QueryCache in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE00000000000000000208 /* QueryCache */; };
+		C0DE00000000000000000109 /* CoderRealtime in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE00000000000000000209 /* CoderRealtime */; };
+		C0DE00000000000000000110 /* ConversationFeature in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE00000000000000000210 /* ConversationFeature */; };
+		C0DE00000000000000000111 /* PanelFeature in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE00000000000000000211 /* PanelFeature */; };
+		C0DE00000000000000000114 /* TerminalKit in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE00000000000000000214 /* TerminalKit */; };
+		C0DE00000000000000000112 /* WorkspacesFeature in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE00000000000000000212 /* WorkspacesFeature */; };
+		C0DE00000000000000000113 /* ProjectsFeature in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE00000000000000000213 /* ProjectsFeature */; };
+		C0DE00000000000000000115 /* CoderVoice in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE00000000000000000215 /* CoderVoice */; };
+		C0DE00000000000000000117 /* CoderNotifications in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE00000000000000000217 /* CoderNotifications */; };
+		C0DE00000000000000000118 /* CoderDemo in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE00000000000000000218 /* CoderDemo */; };
+		C0DE00000000000000000120 /* PortsFeature in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE00000000000000000220 /* PortsFeature */; };
+		C0DE00000000000000000119 /* UsageKit in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE00000000000000000219 /* UsageKit */; };
+		C0DE00000000000000000116 /* CoderControls.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = C0DE00000000000000000003 /* CoderControls.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		C0DE00000000000000000080 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = C0DE00000000000000000050 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = C0DE00000000000000000041;
+			remoteInfo = CoderControls;
+		};
+		C0DE00000000000000000082 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = C0DE00000000000000000050 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = C0DE00000000000000000040;
+			remoteInfo = CoderApp;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		C0DE00000000000000000023 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				C0DE00000000000000000116 /* CoderControls.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		C0DE00000000000000000001 /* CoderApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = CoderApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		C0DE00000000000000000002 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		C0DE00000000000000000003 /* CoderControls.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = CoderControls.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		C0DE00000000000000000004 /* CoderControls-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "CoderControls-Info.plist"; sourceTree = "<group>"; };
+		C0DE00000000000000000005 /* CoderAppTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = CoderAppTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		C0DE00000000000000000010 /* CoderApp */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = CoderApp;
+			sourceTree = "<group>";
+		};
+		C0DE00000000000000000011 /* CoderControls */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = CoderControls;
+			sourceTree = "<group>";
+		};
+		C0DE00000000000000000012 /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		C0DE00000000000000000013 /* CoderAppTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = CoderAppTests;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		C0DE00000000000000000020 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C0DE00000000000000000101 /* DesignKit in Frameworks */,
+				C0DE00000000000000000102 /* CoderModels in Frameworks */,
+				C0DE00000000000000000103 /* CoderAPI in Frameworks */,
+				C0DE00000000000000000104 /* CoderAuth in Frameworks */,
+				C0DE00000000000000000105 /* OnboardingFeature in Frameworks */,
+				C0DE00000000000000000106 /* SettingsFeature in Frameworks */,
+				C0DE00000000000000000107 /* AgentsFeature in Frameworks */,
+				C0DE00000000000000000108 /* QueryCache in Frameworks */,
+				C0DE00000000000000000109 /* CoderRealtime in Frameworks */,
+				C0DE00000000000000000110 /* ConversationFeature in Frameworks */,
+				C0DE00000000000000000111 /* PanelFeature in Frameworks */,
+				C0DE00000000000000000114 /* TerminalKit in Frameworks */,
+				C0DE00000000000000000112 /* WorkspacesFeature in Frameworks */,
+				C0DE00000000000000000113 /* ProjectsFeature in Frameworks */,
+				C0DE00000000000000000115 /* CoderVoice in Frameworks */,
+				C0DE00000000000000000117 /* CoderNotifications in Frameworks */,
+				C0DE00000000000000000118 /* CoderDemo in Frameworks */,
+				C0DE00000000000000000120 /* PortsFeature in Frameworks */,
+				C0DE00000000000000000119 /* UsageKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C0DE00000000000000000025 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C0DE00000000000000000028 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		C0DE00000000000000000030 = {
+			isa = PBXGroup;
+			children = (
+				C0DE00000000000000000010 /* CoderApp */,
+				C0DE00000000000000000011 /* CoderControls */,
+				C0DE00000000000000000012 /* Shared */,
+				C0DE00000000000000000013 /* CoderAppTests */,
+				C0DE00000000000000000002 /* Info.plist */,
+				C0DE00000000000000000004 /* CoderControls-Info.plist */,
+				C0DE00000000000000000031 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		C0DE00000000000000000031 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				C0DE00000000000000000001 /* CoderApp.app */,
+				C0DE00000000000000000003 /* CoderControls.appex */,
+				C0DE00000000000000000005 /* CoderAppTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		C0DE00000000000000000040 /* CoderApp */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C0DE00000000000000000060 /* Build configuration list for PBXNativeTarget "CoderApp" */;
+			buildPhases = (
+				C0DE00000000000000000021 /* Sources */,
+				C0DE00000000000000000020 /* Frameworks */,
+				C0DE00000000000000000022 /* Resources */,
+				C0DE00000000000000000023 /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				C0DE00000000000000000081 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				C0DE00000000000000000010 /* CoderApp */,
+				C0DE00000000000000000012 /* Shared */,
+			);
+			name = CoderApp;
+			packageProductDependencies = (
+				C0DE00000000000000000201 /* DesignKit */,
+				C0DE00000000000000000202 /* CoderModels */,
+				C0DE00000000000000000203 /* CoderAPI */,
+				C0DE00000000000000000204 /* CoderAuth */,
+				C0DE00000000000000000205 /* OnboardingFeature */,
+				C0DE00000000000000000206 /* SettingsFeature */,
+				C0DE00000000000000000207 /* AgentsFeature */,
+				C0DE00000000000000000208 /* QueryCache */,
+				C0DE00000000000000000209 /* CoderRealtime */,
+				C0DE00000000000000000210 /* ConversationFeature */,
+				C0DE00000000000000000211 /* PanelFeature */,
+				C0DE00000000000000000214 /* TerminalKit */,
+				C0DE00000000000000000212 /* WorkspacesFeature */,
+				C0DE00000000000000000213 /* ProjectsFeature */,
+				C0DE00000000000000000215 /* CoderVoice */,
+				C0DE00000000000000000217 /* CoderNotifications */,
+				C0DE00000000000000000218 /* CoderDemo */,
+				C0DE00000000000000000220 /* PortsFeature */,
+				C0DE00000000000000000219 /* UsageKit */,
+			);
+			productName = CoderApp;
+			productReference = C0DE00000000000000000001 /* CoderApp.app */;
+			productType = "com.apple.product-type.application";
+		};
+		C0DE00000000000000000041 /* CoderControls */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C0DE00000000000000000063 /* Build configuration list for PBXNativeTarget "CoderControls" */;
+			buildPhases = (
+				C0DE00000000000000000024 /* Sources */,
+				C0DE00000000000000000025 /* Frameworks */,
+				C0DE00000000000000000026 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				C0DE00000000000000000011 /* CoderControls */,
+				C0DE00000000000000000012 /* Shared */,
+			);
+			name = CoderControls;
+			productName = CoderControls;
+			productReference = C0DE00000000000000000003 /* CoderControls.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		C0DE00000000000000000042 /* CoderAppTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C0DE00000000000000000066 /* Build configuration list for PBXNativeTarget "CoderAppTests" */;
+			buildPhases = (
+				C0DE00000000000000000027 /* Sources */,
+				C0DE00000000000000000028 /* Frameworks */,
+				C0DE00000000000000000029 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				C0DE00000000000000000083 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				C0DE00000000000000000013 /* CoderAppTests */,
+			);
+			name = CoderAppTests;
+			productName = CoderAppTests;
+			productReference = C0DE00000000000000000005 /* CoderAppTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		C0DE00000000000000000050 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2720;
+				LastUpgradeCheck = 2720;
+				TargetAttributes = {
+					C0DE00000000000000000040 = {
+						CreatedOnToolsVersion = 27.2;
+					};
+					C0DE00000000000000000041 = {
+						CreatedOnToolsVersion = 27.2;
+					};
+					C0DE00000000000000000042 = {
+						CreatedOnToolsVersion = 27.2;
+						TestTargetID = C0DE00000000000000000040;
+					};
+				};
+			};
+			buildConfigurationList = C0DE00000000000000000070 /* Build configuration list for PBXProject "CoderApp" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = C0DE00000000000000000030;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				C0DE00000000000000000301 /* XCLocalSwiftPackageReference "../Packages/CoderCore" */,
+				C0DE00000000000000000302 /* XCLocalSwiftPackageReference "../Packages/CoderUI" */,
+				C0DE00000000000000000303 /* XCLocalSwiftPackageReference "../Packages/CoderFeatures" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = C0DE00000000000000000031 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				C0DE00000000000000000040 /* CoderApp */,
+				C0DE00000000000000000041 /* CoderControls */,
+				C0DE00000000000000000042 /* CoderAppTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		C0DE00000000000000000022 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C0DE00000000000000000026 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C0DE00000000000000000029 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		C0DE00000000000000000021 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C0DE00000000000000000024 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C0DE00000000000000000027 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		C0DE00000000000000000081 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = C0DE00000000000000000041 /* CoderControls */;
+			targetProxy = C0DE00000000000000000080 /* PBXContainerItemProxy */;
+		};
+		C0DE00000000000000000083 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = C0DE00000000000000000040 /* CoderApp */;
+			targetProxy = C0DE00000000000000000082 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		C0DE00000000000000000071 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+				SWIFT_STRICT_CONCURRENCY = complete;
+			};
+			name = Debug;
+		};
+		C0DE00000000000000000072 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_VERSION = 6.0;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		C0DE00000000000000000061 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = CoderApp.entitlements;
+				"CODE_SIGN_IDENTITY[sdk=iphonesimulator*]" = "-";
+				CODE_SIGN_STYLE = Manual;
+				CODE_SIGNING_ALLOWED = NO;
+				"CODE_SIGNING_ALLOWED[sdk=iphonesimulator*]" = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Coder;
+				INFOPLIST_KEY_NSCameraUsageDescription = "Coder attaches the photos you take to your message.";
+				INFOPLIST_KEY_NSFaceIDUsageDescription = "Coder uses Face ID to lock the app.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Coder turns your speech into text on this device. Audio is not sent anywhere.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Coder turns your speech into text on this device. Audio is not sent anywhere.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UIUserInterfaceStyle = Dark;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.coder.ios;
+				PRODUCT_MODULE_NAME = CoderApp;
+				PRODUCT_NAME = Coder;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		C0DE00000000000000000062 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = CoderApp.entitlements;
+				"CODE_SIGN_IDENTITY[sdk=iphonesimulator*]" = "-";
+				CODE_SIGN_STYLE = Manual;
+				CODE_SIGNING_ALLOWED = NO;
+				"CODE_SIGNING_ALLOWED[sdk=iphonesimulator*]" = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Coder;
+				INFOPLIST_KEY_NSCameraUsageDescription = "Coder attaches the photos you take to your message.";
+				INFOPLIST_KEY_NSFaceIDUsageDescription = "Coder uses Face ID to lock the app.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Coder turns your speech into text on this device. Audio is not sent anywhere.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Coder turns your speech into text on this device. Audio is not sent anywhere.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UIUserInterfaceStyle = Dark;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.coder.ios;
+				PRODUCT_MODULE_NAME = CoderApp;
+				PRODUCT_NAME = Coder;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		C0DE00000000000000000064 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				"CODE_SIGN_IDENTITY[sdk=iphonesimulator*]" = "-";
+				CODE_SIGN_STYLE = Manual;
+				CODE_SIGNING_ALLOWED = NO;
+				"CODE_SIGNING_ALLOWED[sdk=iphonesimulator*]" = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "CoderControls-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Coder;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.coder.ios.controls;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "CODER_WIDGET $(inherited)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		C0DE00000000000000000065 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				"CODE_SIGN_IDENTITY[sdk=iphonesimulator*]" = "-";
+				CODE_SIGN_STYLE = Manual;
+				CODE_SIGNING_ALLOWED = NO;
+				"CODE_SIGNING_ALLOWED[sdk=iphonesimulator*]" = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "CoderControls-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Coder;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.coder.ios.controls;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "CODER_WIDGET $(inherited)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		C0DE00000000000000000067 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				"CODE_SIGN_IDENTITY[sdk=iphonesimulator*]" = "-";
+				CODE_SIGN_STYLE = Manual;
+				CODE_SIGNING_ALLOWED = NO;
+				"CODE_SIGNING_ALLOWED[sdk=iphonesimulator*]" = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.coder.ios.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Coder.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Coder";
+			};
+			name = Debug;
+		};
+		C0DE00000000000000000068 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				"CODE_SIGN_IDENTITY[sdk=iphonesimulator*]" = "-";
+				CODE_SIGN_STYLE = Manual;
+				CODE_SIGNING_ALLOWED = NO;
+				"CODE_SIGNING_ALLOWED[sdk=iphonesimulator*]" = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.coder.ios.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Coder.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Coder";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		C0DE00000000000000000060 /* Build configuration list for PBXNativeTarget "CoderApp" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C0DE00000000000000000061 /* Debug */,
+				C0DE00000000000000000062 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		C0DE00000000000000000070 /* Build configuration list for PBXProject "CoderApp" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C0DE00000000000000000071 /* Debug */,
+				C0DE00000000000000000072 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		C0DE00000000000000000063 /* Build configuration list for PBXNativeTarget "CoderControls" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C0DE00000000000000000064 /* Debug */,
+				C0DE00000000000000000065 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		C0DE00000000000000000066 /* Build configuration list for PBXNativeTarget "CoderAppTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C0DE00000000000000000067 /* Debug */,
+				C0DE00000000000000000068 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		C0DE00000000000000000301 /* XCLocalSwiftPackageReference "../Packages/CoderCore" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../Packages/CoderCore;
+		};
+		C0DE00000000000000000302 /* XCLocalSwiftPackageReference "../Packages/CoderUI" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../Packages/CoderUI;
+		};
+		C0DE00000000000000000303 /* XCLocalSwiftPackageReference "../Packages/CoderFeatures" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../Packages/CoderFeatures;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		C0DE00000000000000000201 /* DesignKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C0DE00000000000000000302 /* XCLocalSwiftPackageReference "../Packages/CoderUI" */;
+			productName = DesignKit;
+		};
+		C0DE00000000000000000202 /* CoderModels */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C0DE00000000000000000301 /* XCLocalSwiftPackageReference "../Packages/CoderCore" */;
+			productName = CoderModels;
+		};
+		C0DE00000000000000000203 /* CoderAPI */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C0DE00000000000000000301 /* XCLocalSwiftPackageReference "../Packages/CoderCore" */;
+			productName = CoderAPI;
+		};
+		C0DE00000000000000000204 /* CoderAuth */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C0DE00000000000000000301 /* XCLocalSwiftPackageReference "../Packages/CoderCore" */;
+			productName = CoderAuth;
+		};
+		C0DE00000000000000000205 /* OnboardingFeature */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C0DE00000000000000000303 /* XCLocalSwiftPackageReference "../Packages/CoderFeatures" */;
+			productName = OnboardingFeature;
+		};
+		C0DE00000000000000000206 /* SettingsFeature */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C0DE00000000000000000303 /* XCLocalSwiftPackageReference "../Packages/CoderFeatures" */;
+			productName = SettingsFeature;
+		};
+		C0DE00000000000000000207 /* AgentsFeature */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C0DE00000000000000000303 /* XCLocalSwiftPackageReference "../Packages/CoderFeatures" */;
+			productName = AgentsFeature;
+		};
+		C0DE00000000000000000208 /* QueryCache */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C0DE00000000000000000301 /* XCLocalSwiftPackageReference "../Packages/CoderCore" */;
+			productName = QueryCache;
+		};
+		C0DE00000000000000000209 /* CoderRealtime */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C0DE00000000000000000301 /* XCLocalSwiftPackageReference "../Packages/CoderCore" */;
+			productName = CoderRealtime;
+		};
+		C0DE00000000000000000210 /* ConversationFeature */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C0DE00000000000000000303 /* XCLocalSwiftPackageReference "../Packages/CoderFeatures" */;
+			productName = ConversationFeature;
+		};
+		C0DE00000000000000000211 /* PanelFeature */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C0DE00000000000000000303 /* XCLocalSwiftPackageReference "../Packages/CoderFeatures" */;
+			productName = PanelFeature;
+		};
+		C0DE00000000000000000212 /* WorkspacesFeature */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C0DE00000000000000000303 /* XCLocalSwiftPackageReference "../Packages/CoderFeatures" */;
+			productName = WorkspacesFeature;
+		};
+		C0DE00000000000000000213 /* ProjectsFeature */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C0DE00000000000000000303 /* XCLocalSwiftPackageReference "../Packages/CoderFeatures" */;
+			productName = ProjectsFeature;
+		};
+		C0DE00000000000000000220 /* PortsFeature */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C0DE00000000000000000303 /* XCLocalSwiftPackageReference "../Packages/CoderFeatures" */;
+			productName = PortsFeature;
+		};
+		C0DE00000000000000000215 /* CoderVoice */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C0DE00000000000000000301 /* XCLocalSwiftPackageReference "../Packages/CoderCore" */;
+			productName = CoderVoice;
+		};
+		C0DE00000000000000000217 /* CoderNotifications */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C0DE00000000000000000301 /* XCLocalSwiftPackageReference "../Packages/CoderCore" */;
+			productName = CoderNotifications;
+		};
+		C0DE00000000000000000214 /* TerminalKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C0DE00000000000000000302 /* XCLocalSwiftPackageReference "../Packages/CoderUI" */;
+			productName = TerminalKit;
+		};
+		C0DE00000000000000000219 /* UsageKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C0DE00000000000000000302 /* XCLocalSwiftPackageReference "../Packages/CoderUI" */;
+			productName = UsageKit;
+		};
+		C0DE00000000000000000218 /* CoderDemo */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C0DE00000000000000000301 /* XCLocalSwiftPackageReference "../Packages/CoderCore" */;
+			productName = CoderDemo;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = C0DE00000000000000000050 /* Project object */;
+}

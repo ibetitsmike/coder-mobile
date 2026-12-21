@@ -1,0 +1,13 @@
+{
+  "866d1d14-3758-55d9-a655-71edda26d9d1": {
+    "project_id": "866d1d14-3758-55d9-a655-71edda26d9d1",
+    "instructions": "Run `go test ./...` before opening a pull request.\nMoney is integer cents, never a float.\n",
+    "updated_by": {
+      "id": "9d2e2e42-7cb1-57e5-90c6-d2a98de60c49",
+      "username": "demo",
+      "name": "Demo User",
+      "avatar_url": ""
+    },
+    "updated_at": "2025-12-20T12:00:00.000000Z"
+  }
+}

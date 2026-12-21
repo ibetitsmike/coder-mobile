@@ -1,0 +1,49 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="composer_prompt" tools:ignore="TypographyEllipsis">Type a message...</string>
+    <string name="composer_label">Chat message</string>
+    <string name="composer_send">Send</string>
+    <string name="composer_during">Send during turn</string>
+    <string name="composer_after">Send after turn</string>
+    <string name="composer_stop">Stop</string>
+    <string name="composer_interrupting">Interrupting. Waiting for the agent to stop.</string>
+    <string name="composer_archived">This agent has been archived and is read-only.</string>
+    <string name="composer_readonly">This chat is owned by %1$s. It is read-only.</string>
+    <string name="composer_other">another user</string>
+    <string name="composer_error">An unexpected error occurred.</string>
+    <string name="composer_model_loading" tools:ignore="TypographyEllipsis">Loading models...</string>
+    <string name="composer_model_missing">The model used by this chat is not available. A usable model is selected for new messages.</string>
+    <string name="composer_model_missing_key">The model used by this chat is not available. Add your API key in provider settings to enable models.</string>
+    <string name="composer_model_disabled">The model used by this chat is not available. Generation is disabled because no usable model is available.</string>
+    <string name="composer_model_key">No usable chat model is available. Add your API key in provider settings to enable models.</string>
+    <string name="composer_model_none">No usable chat model is currently available. Generation is disabled.</string>
+    <string name="composer_more">More options</string>
+    <string name="composer_plan">Plan first</string>
+    <string name="composer_planning">Planning</string>
+    <string name="composer_disable_plan">Plan mode on, tap to turn off</string>
+    <string name="composer_plan_failed">Failed to update plan mode.</string>
+    <string name="composer_save">Save edit</string>
+    <string name="composer_editing">Editing a queued message. It is not sent until you save or cancel.</string>
+    <string name="composer_editing_history">Editing will delete all subsequent messages and restart the conversation here.</string>
+    <string name="composer_cancel">Cancel editing</string>
+    <string name="composer_cancel_paused">Cancel edit and send unchanged</string>
+    <string name="composer_queue_retry">Retry queue permissions</string>
+    <string name="composer_queue_gone">Queued message was already sent or removed.</string>
+    <string name="composer_queue_delete_failed">Failed to delete the queued message.</string>
+    <string name="composer_queue_edit_failed">Failed to start editing the queued message.</string>
+    <string name="composer_queue_cancel_failed">Failed to cancel the edit.</string>
+    <string name="composer_queue_save_failed">Failed to save the queued message.</string>
+    <string name="composer_mcp_on">%1$d on</string>
+    <string name="composer_workspace">Workspace</string>
+    <string name="composer_none">None</string>
+    <string name="composer_sending">Sending</string>
+    <string name="voice_listening">Listening</string>
+    <plurals name="composer_invisible">
+        <item quantity="one">This message contains %1$d invisible Unicode character that could hide content. Review carefully before sending.</item>
+        <item quantity="other">This message contains %1$d invisible Unicode characters that could hide content. Review carefully before sending.</item>
+    </plurals>
+    <string name="voice_input">Voice input</string>
+    <string name="voice_accept">Accept voice input</string>
+    <string name="voice_cancel">Cancel voice input</string>
+    <string name="voice_denied">Mic access denied</string>
+    <string name="voice_failed">Voice input failed</string>
+</resources>

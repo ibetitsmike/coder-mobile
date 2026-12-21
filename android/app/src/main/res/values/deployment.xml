@@ -1,0 +1,20 @@
+<resources>
+    <string name="back">Back</string>
+    <string name="deployment_title">Connect to Your Deployment</string>
+    <string name="deployment_body">Enter the address you use to open Coder in a browser.</string>
+    <string name="deployment_url">Deployment URL</string>
+    <string name="deployment_url_hint">https:// is added for you.</string>
+    <string name="deployment_found">Deployment found</string>
+    <string name="deployment_provider">Signs in with your identity provider</string>
+    <string name="deployment_pkce">OAuth 2.1 with PKCE. No client secret is stored.</string>
+    <string name="browser_note">Sign-in opens in a Custom Tab over this screen, so your saved passwords and passkeys work. The app never sees your password.</string>
+    <string name="continue_in_browser">Continue in Browser</string>
+    <string name="invalid_address">Check the address</string>
+    <string name="unreachable">Can\'t reach %1$s</string>
+    <string name="not_coder">%1$s does not look like a Coder deployment.</string>
+    <string name="unsupported">%1$s runs Coder %2$s. This app needs v2.40.0 or later.</string>
+    <string name="provider_disabled">%1$s does not have OAuth2 sign-in enabled.</string>
+    <string name="registration_disabled">%1$s does not allow apps to register themselves.</string>
+    <string name="rate_limited">%1$s is limiting sign-in requests from this device. Wait a minute, then try again.</string>
+    <string name="try_again">Try Again</string>
+</resources>

@@ -1,0 +1,50 @@
+package com.coder.agents.ui
+
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import com.coder.agents.ui.theme.CoderDarkPalette
+import com.coder.agents.ui.theme.CoderTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+
+@Composable
+internal fun CodeViewport(
+    source: AnnotatedString,
+    modifier: Modifier,
+    language: String? = null,
+    path: String? = null,
+    incomplete: Boolean = false,
+) {
+    val colors = CoderTheme.colors
+    val dark = colors == CoderDarkPalette
+    val engine = LocalMarkdownEngine.current
+    val styled = key(source, language, path, dark, engine, incomplete) {
+        val content by produceState(source) {
+            if (engine == null || language == "text" || language == "mermaid") return@produceState
+            // Keep the new code visible immediately, but wait for a pause before highlighting an open fence.
+            if (incomplete) delay(150)
+            val tokens = engine.tokens(source.text, language, dark, path) ?: return@produceState
+            value = withContext(Dispatchers.Default) { shikiTokens(source.text, tokens, colors) } ?: source
+        }
+        content
+    }
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Box(modifier.heightIn(max = 256.dp).verticalScroll(rememberScrollState())
+            .horizontalScroll(rememberScrollState()).padding(12.dp)) {
+            Text(styled, style = if (path == null) CoderTheme.type.code else CoderTheme.type.diff,
+                color = colors.contentPrimary, softWrap = false)
+        }
+    }
+}

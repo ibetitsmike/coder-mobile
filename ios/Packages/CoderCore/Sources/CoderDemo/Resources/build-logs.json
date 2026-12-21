@@ -1,0 +1,2210 @@
+{
+  "d1a2d375-e813-56a3-be8a-e13594041f24": [
+    {
+      "id": 20000,
+      "created_at": "2026-01-01T10:00:00.000000Z",
+      "log_source": "provisioner_daemon",
+      "log_level": "info",
+      "stage": "Setting up",
+      "output": ""
+    },
+    {
+      "id": 20001,
+      "created_at": "2026-01-01T10:00:01.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Setting up",
+      "output": "Acquiring terraform"
+    },
+    {
+      "id": 20002,
+      "created_at": "2026-01-01T10:00:02.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Setting up",
+      "output": "Terraform ready"
+    },
+    {
+      "id": 20003,
+      "created_at": "2026-01-01T10:00:03.000000Z",
+      "log_source": "provisioner_daemon",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": ""
+    },
+    {
+      "id": 20004,
+      "created_at": "2026-01-01T10:00:04.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": "Plan: 2 to add, 0 to change, 0 to destroy."
+    },
+    {
+      "id": 20005,
+      "created_at": "2026-01-01T10:00:05.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": "docker_volume.home_volume: Plan to create"
+    },
+    {
+      "id": 20006,
+      "created_at": "2026-01-01T10:00:06.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": "docker_container.workspace: Plan to create"
+    },
+    {
+      "id": 20007,
+      "created_at": "2026-01-01T10:00:07.000000Z",
+      "log_source": "provisioner_daemon",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": ""
+    },
+    {
+      "id": 20008,
+      "created_at": "2026-01-01T10:00:08.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": "docker_volume.home_volume: Creating..."
+    },
+    {
+      "id": 20009,
+      "created_at": "2026-01-01T10:00:09.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": "docker_volume.home_volume: Creation complete after 0s [id=demo-volume]"
+    },
+    {
+      "id": 20010,
+      "created_at": "2026-01-01T10:00:10.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": "docker_container.workspace: Creating..."
+    },
+    {
+      "id": 20011,
+      "created_at": "2026-01-01T10:00:11.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": "docker_container.workspace: Provisioning with 'docker'..."
+    },
+    {
+      "id": 20012,
+      "created_at": "2026-01-01T10:00:12.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": "docker_container.workspace: Creation complete after 1s [id=demo-container]"
+    },
+    {
+      "id": 20013,
+      "created_at": "2026-01-01T10:00:13.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": "Apply complete! Resources: 2 added, 0 changed, 0 destroyed."
+    }
+  ],
+  "36547d5c-be99-5099-b2e2-a9fd9e18278a": [
+    {
+      "id": 20014,
+      "created_at": "2025-12-17T11:00:00.000000Z",
+      "log_source": "provisioner_daemon",
+      "log_level": "info",
+      "stage": "Setting up",
+      "output": ""
+    },
+    {
+      "id": 20015,
+      "created_at": "2025-12-17T11:00:01.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Setting up",
+      "output": "Acquiring terraform"
+    },
+    {
+      "id": 20016,
+      "created_at": "2025-12-17T11:00:02.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Setting up",
+      "output": "Terraform ready"
+    },
+    {
+      "id": 20017,
+      "created_at": "2025-12-17T11:00:03.000000Z",
+      "log_source": "provisioner_daemon",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": ""
+    },
+    {
+      "id": 20018,
+      "created_at": "2025-12-17T11:00:04.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": "Plan: 0 to add, 0 to change, 2 to destroy."
+    },
+    {
+      "id": 20019,
+      "created_at": "2025-12-17T11:00:05.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": "docker_container.workspace: Plan to destroy"
+    },
+    {
+      "id": 20020,
+      "created_at": "2025-12-17T11:00:06.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": "docker_volume.home_volume: Plan to destroy"
+    },
+    {
+      "id": 20021,
+      "created_at": "2025-12-17T11:00:07.000000Z",
+      "log_source": "provisioner_daemon",
+      "log_level": "info",
+      "stage": "Stopping workspace",
+      "output": ""
+    },
+    {
+      "id": 20022,
+      "created_at": "2025-12-17T11:00:08.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Stopping workspace",
+      "output": "docker_container.workspace: Destroying... [id=demo-container]"
+    },
+    {
+      "id": 20023,
+      "created_at": "2025-12-17T11:00:09.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Stopping workspace",
+      "output": "docker_container.workspace: Destruction complete after 0s"
+    },
+    {
+      "id": 20024,
+      "created_at": "2025-12-17T11:00:10.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Stopping workspace",
+      "output": "docker_volume.home_volume: Destroying... [id=demo-volume]"
+    },
+    {
+      "id": 20025,
+      "created_at": "2025-12-17T11:00:11.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Stopping workspace",
+      "output": "docker_volume.home_volume: Destruction complete after 0s"
+    },
+    {
+      "id": 20026,
+      "created_at": "2025-12-17T11:00:12.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Stopping workspace",
+      "output": "Apply complete! Resources: 0 added, 0 changed, 2 destroyed."
+    }
+  ],
+  "ee46762b-9b6c-5f90-8ae6-75712c3829e9": [
+    {
+      "id": 20027,
+      "created_at": "2025-12-14T11:00:00.000000Z",
+      "log_source": "provisioner_daemon",
+      "log_level": "info",
+      "stage": "Setting up",
+      "output": ""
+    },
+    {
+      "id": 20028,
+      "created_at": "2025-12-14T11:00:01.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Setting up",
+      "output": "Acquiring terraform"
+    },
+    {
+      "id": 20029,
+      "created_at": "2025-12-14T11:00:02.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Setting up",
+      "output": "Terraform ready"
+    },
+    {
+      "id": 20030,
+      "created_at": "2025-12-14T11:00:03.000000Z",
+      "log_source": "provisioner_daemon",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": ""
+    },
+    {
+      "id": 20031,
+      "created_at": "2025-12-14T11:00:04.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": "Plan: 2 to add, 0 to change, 0 to destroy."
+    },
+    {
+      "id": 20032,
+      "created_at": "2025-12-14T11:00:05.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": "docker_volume.home_volume: Plan to create"
+    },
+    {
+      "id": 20033,
+      "created_at": "2025-12-14T11:00:06.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": "docker_container.workspace: Plan to create"
+    },
+    {
+      "id": 20034,
+      "created_at": "2025-12-14T11:00:07.000000Z",
+      "log_source": "provisioner_daemon",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": ""
+    },
+    {
+      "id": 20035,
+      "created_at": "2025-12-14T11:00:08.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": "docker_volume.home_volume: Creating..."
+    },
+    {
+      "id": 20036,
+      "created_at": "2025-12-14T11:00:09.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": "docker_volume.home_volume: Creation complete after 0s [id=demo-volume]"
+    },
+    {
+      "id": 20037,
+      "created_at": "2025-12-14T11:00:10.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": "docker_container.workspace: Creating..."
+    },
+    {
+      "id": 20038,
+      "created_at": "2025-12-14T11:00:11.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": "docker_container.workspace: Provisioning with 'docker'..."
+    },
+    {
+      "id": 20039,
+      "created_at": "2025-12-14T11:00:12.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": "docker_container.workspace: Creation complete after 1s [id=demo-container]"
+    },
+    {
+      "id": 20040,
+      "created_at": "2025-12-14T11:00:13.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": "Apply complete! Resources: 2 added, 0 changed, 0 destroyed."
+    }
+  ],
+  "54a871cd-c697-5397-83a0-85b1501f45c2": [
+    {
+      "id": 20041,
+      "created_at": "2025-12-11T11:00:00.000000Z",
+      "log_source": "provisioner_daemon",
+      "log_level": "info",
+      "stage": "Setting up",
+      "output": ""
+    },
+    {
+      "id": 20042,
+      "created_at": "2025-12-11T11:00:01.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Setting up",
+      "output": "Acquiring terraform"
+    },
+    {
+      "id": 20043,
+      "created_at": "2025-12-11T11:00:02.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Setting up",
+      "output": "Terraform ready"
+    },
+    {
+      "id": 20044,
+      "created_at": "2025-12-11T11:00:03.000000Z",
+      "log_source": "provisioner_daemon",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": ""
+    },
+    {
+      "id": 20045,
+      "created_at": "2025-12-11T11:00:04.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": "Plan: 0 to add, 0 to change, 2 to destroy."
+    },
+    {
+      "id": 20046,
+      "created_at": "2025-12-11T11:00:05.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": "docker_container.workspace: Plan to destroy"
+    },
+    {
+      "id": 20047,
+      "created_at": "2025-12-11T11:00:06.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": "docker_volume.home_volume: Plan to destroy"
+    },
+    {
+      "id": 20048,
+      "created_at": "2025-12-11T11:00:07.000000Z",
+      "log_source": "provisioner_daemon",
+      "log_level": "info",
+      "stage": "Stopping workspace",
+      "output": ""
+    },
+    {
+      "id": 20049,
+      "created_at": "2025-12-11T11:00:08.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Stopping workspace",
+      "output": "docker_container.workspace: Destroying... [id=demo-container]"
+    },
+    {
+      "id": 20050,
+      "created_at": "2025-12-11T11:00:09.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Stopping workspace",
+      "output": "docker_container.workspace: Destruction complete after 0s"
+    },
+    {
+      "id": 20051,
+      "created_at": "2025-12-11T11:00:10.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Stopping workspace",
+      "output": "docker_volume.home_volume: Destroying... [id=demo-volume]"
+    },
+    {
+      "id": 20052,
+      "created_at": "2025-12-11T11:00:11.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Stopping workspace",
+      "output": "docker_volume.home_volume: Destruction complete after 0s"
+    },
+    {
+      "id": 20053,
+      "created_at": "2025-12-11T11:00:12.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Stopping workspace",
+      "output": "Apply complete! Resources: 0 added, 0 changed, 2 destroyed."
+    }
+  ],
+  "55040b4a-0dcf-5c56-9708-3fb16a61f913": [
+    {
+      "id": 20054,
+      "created_at": "2026-01-01T09:00:00.000000Z",
+      "log_source": "provisioner_daemon",
+      "log_level": "info",
+      "stage": "Setting up",
+      "output": ""
+    },
+    {
+      "id": 20055,
+      "created_at": "2026-01-01T09:00:01.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Setting up",
+      "output": "Acquiring terraform"
+    },
+    {
+      "id": 20056,
+      "created_at": "2026-01-01T09:00:02.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Setting up",
+      "output": "Terraform ready"
+    },
+    {
+      "id": 20057,
+      "created_at": "2026-01-01T09:00:03.000000Z",
+      "log_source": "provisioner_daemon",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": ""
+    },
+    {
+      "id": 20058,
+      "created_at": "2026-01-01T09:00:04.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": "Plan: 2 to add, 0 to change, 0 to destroy."
+    },
+    {
+      "id": 20059,
+      "created_at": "2026-01-01T09:00:05.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": "docker_volume.home_volume: Plan to create"
+    },
+    {
+      "id": 20060,
+      "created_at": "2026-01-01T09:00:06.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": "docker_container.workspace: Plan to create"
+    },
+    {
+      "id": 20061,
+      "created_at": "2026-01-01T09:00:07.000000Z",
+      "log_source": "provisioner_daemon",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": ""
+    },
+    {
+      "id": 20062,
+      "created_at": "2026-01-01T09:00:08.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": "docker_volume.home_volume: Creating..."
+    },
+    {
+      "id": 20063,
+      "created_at": "2026-01-01T09:00:09.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": "docker_volume.home_volume: Creation complete after 0s [id=demo-volume]"
+    },
+    {
+      "id": 20064,
+      "created_at": "2026-01-01T09:00:10.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": "docker_container.workspace: Creating..."
+    },
+    {
+      "id": 20065,
+      "created_at": "2026-01-01T09:00:11.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": "docker_container.workspace: Provisioning with 'docker'..."
+    },
+    {
+      "id": 20066,
+      "created_at": "2026-01-01T09:00:12.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": "docker_container.workspace: Creation complete after 1s [id=demo-container]"
+    },
+    {
+      "id": 20067,
+      "created_at": "2026-01-01T09:00:13.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": "Apply complete! Resources: 2 added, 0 changed, 0 destroyed."
+    }
+  ],
+  "23434cc7-8b41-56dc-af72-c6fe56e3b299": [
+    {
+      "id": 20068,
+      "created_at": "2025-12-29T11:00:00.000000Z",
+      "log_source": "provisioner_daemon",
+      "log_level": "info",
+      "stage": "Setting up",
+      "output": ""
+    },
+    {
+      "id": 20069,
+      "created_at": "2025-12-29T11:00:01.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Setting up",
+      "output": "Acquiring terraform"
+    },
+    {
+      "id": 20070,
+      "created_at": "2025-12-29T11:00:02.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Setting up",
+      "output": "Terraform ready"
+    },
+    {
+      "id": 20071,
+      "created_at": "2025-12-29T11:00:03.000000Z",
+      "log_source": "provisioner_daemon",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": ""
+    },
+    {
+      "id": 20072,
+      "created_at": "2025-12-29T11:00:04.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": "Plan: 0 to add, 0 to change, 2 to destroy."
+    },
+    {
+      "id": 20073,
+      "created_at": "2025-12-29T11:00:05.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": "docker_container.workspace: Plan to destroy"
+    },
+    {
+      "id": 20074,
+      "created_at": "2025-12-29T11:00:06.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": "docker_volume.home_volume: Plan to destroy"
+    },
+    {
+      "id": 20075,
+      "created_at": "2025-12-29T11:00:07.000000Z",
+      "log_source": "provisioner_daemon",
+      "log_level": "info",
+      "stage": "Stopping workspace",
+      "output": ""
+    },
+    {
+      "id": 20076,
+      "created_at": "2025-12-29T11:00:08.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Stopping workspace",
+      "output": "docker_container.workspace: Destroying... [id=demo-container]"
+    },
+    {
+      "id": 20077,
+      "created_at": "2025-12-29T11:00:09.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Stopping workspace",
+      "output": "docker_container.workspace: Destruction complete after 0s"
+    },
+    {
+      "id": 20078,
+      "created_at": "2025-12-29T11:00:10.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Stopping workspace",
+      "output": "docker_volume.home_volume: Destroying... [id=demo-volume]"
+    },
+    {
+      "id": 20079,
+      "created_at": "2025-12-29T11:00:11.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Stopping workspace",
+      "output": "docker_volume.home_volume: Destruction complete after 0s"
+    },
+    {
+      "id": 20080,
+      "created_at": "2025-12-29T11:00:12.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Stopping workspace",
+      "output": "Apply complete! Resources: 0 added, 0 changed, 2 destroyed."
+    }
+  ],
+  "1d030446-d48d-5a55-ae5a-b060e432aac1": [
+    {
+      "id": 20081,
+      "created_at": "2025-12-26T11:00:00.000000Z",
+      "log_source": "provisioner_daemon",
+      "log_level": "info",
+      "stage": "Setting up",
+      "output": ""
+    },
+    {
+      "id": 20082,
+      "created_at": "2025-12-26T11:00:01.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Setting up",
+      "output": "Acquiring terraform"
+    },
+    {
+      "id": 20083,
+      "created_at": "2025-12-26T11:00:02.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Setting up",
+      "output": "Terraform ready"
+    },
+    {
+      "id": 20084,
+      "created_at": "2025-12-26T11:00:03.000000Z",
+      "log_source": "provisioner_daemon",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": ""
+    },
+    {
+      "id": 20085,
+      "created_at": "2025-12-26T11:00:04.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": "Plan: 2 to add, 0 to change, 0 to destroy."
+    },
+    {
+      "id": 20086,
+      "created_at": "2025-12-26T11:00:05.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": "docker_volume.home_volume: Plan to create"
+    },
+    {
+      "id": 20087,
+      "created_at": "2025-12-26T11:00:06.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": "docker_container.workspace: Plan to create"
+    },
+    {
+      "id": 20088,
+      "created_at": "2025-12-26T11:00:07.000000Z",
+      "log_source": "provisioner_daemon",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": ""
+    },
+    {
+      "id": 20089,
+      "created_at": "2025-12-26T11:00:08.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": "docker_volume.home_volume: Creating..."
+    },
+    {
+      "id": 20090,
+      "created_at": "2025-12-26T11:00:09.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": "docker_volume.home_volume: Creation complete after 0s [id=demo-volume]"
+    },
+    {
+      "id": 20091,
+      "created_at": "2025-12-26T11:00:10.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": "docker_container.workspace: Creating..."
+    },
+    {
+      "id": 20092,
+      "created_at": "2025-12-26T11:00:11.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": "docker_container.workspace: Provisioning with 'docker'..."
+    },
+    {
+      "id": 20093,
+      "created_at": "2025-12-26T11:00:12.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": "docker_container.workspace: Creation complete after 1s [id=demo-container]"
+    },
+    {
+      "id": 20094,
+      "created_at": "2025-12-26T11:00:13.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": "Apply complete! Resources: 2 added, 0 changed, 0 destroyed."
+    }
+  ],
+  "d75fe775-20a0-5c0c-8969-d1cbb4f0511b": [
+    {
+      "id": 20095,
+      "created_at": "2025-12-23T11:00:00.000000Z",
+      "log_source": "provisioner_daemon",
+      "log_level": "info",
+      "stage": "Setting up",
+      "output": ""
+    },
+    {
+      "id": 20096,
+      "created_at": "2025-12-23T11:00:01.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Setting up",
+      "output": "Acquiring terraform"
+    },
+    {
+      "id": 20097,
+      "created_at": "2025-12-23T11:00:02.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Setting up",
+      "output": "Terraform ready"
+    },
+    {
+      "id": 20098,
+      "created_at": "2025-12-23T11:00:03.000000Z",
+      "log_source": "provisioner_daemon",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": ""
+    },
+    {
+      "id": 20099,
+      "created_at": "2025-12-23T11:00:04.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": "Plan: 0 to add, 0 to change, 2 to destroy."
+    },
+    {
+      "id": 20100,
+      "created_at": "2025-12-23T11:00:05.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": "docker_container.workspace: Plan to destroy"
+    },
+    {
+      "id": 20101,
+      "created_at": "2025-12-23T11:00:06.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": "docker_volume.home_volume: Plan to destroy"
+    },
+    {
+      "id": 20102,
+      "created_at": "2025-12-23T11:00:07.000000Z",
+      "log_source": "provisioner_daemon",
+      "log_level": "info",
+      "stage": "Stopping workspace",
+      "output": ""
+    },
+    {
+      "id": 20103,
+      "created_at": "2025-12-23T11:00:08.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Stopping workspace",
+      "output": "docker_container.workspace: Destroying... [id=demo-container]"
+    },
+    {
+      "id": 20104,
+      "created_at": "2025-12-23T11:00:09.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Stopping workspace",
+      "output": "docker_container.workspace: Destruction complete after 0s"
+    },
+    {
+      "id": 20105,
+      "created_at": "2025-12-23T11:00:10.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Stopping workspace",
+      "output": "docker_volume.home_volume: Destroying... [id=demo-volume]"
+    },
+    {
+      "id": 20106,
+      "created_at": "2025-12-23T11:00:11.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Stopping workspace",
+      "output": "docker_volume.home_volume: Destruction complete after 0s"
+    },
+    {
+      "id": 20107,
+      "created_at": "2025-12-23T11:00:12.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Stopping workspace",
+      "output": "Apply complete! Resources: 0 added, 0 changed, 2 destroyed."
+    }
+  ],
+  "68c62373-b51b-5055-8e6d-10c60d763b07": [
+    {
+      "id": 20108,
+      "created_at": "2025-12-31T08:00:00.000000Z",
+      "log_source": "provisioner_daemon",
+      "log_level": "info",
+      "stage": "Setting up",
+      "output": ""
+    },
+    {
+      "id": 20109,
+      "created_at": "2025-12-31T08:00:01.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Setting up",
+      "output": "Acquiring terraform"
+    },
+    {
+      "id": 20110,
+      "created_at": "2025-12-31T08:00:02.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Setting up",
+      "output": "Terraform ready"
+    },
+    {
+      "id": 20111,
+      "created_at": "2025-12-31T08:00:03.000000Z",
+      "log_source": "provisioner_daemon",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": ""
+    },
+    {
+      "id": 20112,
+      "created_at": "2025-12-31T08:00:04.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": "Plan: 0 to add, 0 to change, 2 to destroy."
+    },
+    {
+      "id": 20113,
+      "created_at": "2025-12-31T08:00:05.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": "docker_container.workspace: Plan to destroy"
+    },
+    {
+      "id": 20114,
+      "created_at": "2025-12-31T08:00:06.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": "docker_volume.home_volume: Plan to destroy"
+    },
+    {
+      "id": 20115,
+      "created_at": "2025-12-31T08:00:07.000000Z",
+      "log_source": "provisioner_daemon",
+      "log_level": "info",
+      "stage": "Stopping workspace",
+      "output": ""
+    },
+    {
+      "id": 20116,
+      "created_at": "2025-12-31T08:00:08.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Stopping workspace",
+      "output": "docker_container.workspace: Destroying... [id=demo-container]"
+    },
+    {
+      "id": 20117,
+      "created_at": "2025-12-31T08:00:09.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Stopping workspace",
+      "output": "docker_container.workspace: Destruction complete after 0s"
+    },
+    {
+      "id": 20118,
+      "created_at": "2025-12-31T08:00:10.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Stopping workspace",
+      "output": "docker_volume.home_volume: Destroying... [id=demo-volume]"
+    },
+    {
+      "id": 20119,
+      "created_at": "2025-12-31T08:00:11.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Stopping workspace",
+      "output": "docker_volume.home_volume: Destruction complete after 0s"
+    },
+    {
+      "id": 20120,
+      "created_at": "2025-12-31T08:00:12.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Stopping workspace",
+      "output": "Apply complete! Resources: 0 added, 0 changed, 2 destroyed."
+    }
+  ],
+  "d78a2b4a-930d-562f-b8f9-e44d6756e83d": [
+    {
+      "id": 20121,
+      "created_at": "2025-11-28T11:00:00.000000Z",
+      "log_source": "provisioner_daemon",
+      "log_level": "info",
+      "stage": "Setting up",
+      "output": ""
+    },
+    {
+      "id": 20122,
+      "created_at": "2025-11-28T11:00:01.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Setting up",
+      "output": "Acquiring terraform"
+    },
+    {
+      "id": 20123,
+      "created_at": "2025-11-28T11:00:02.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Setting up",
+      "output": "Terraform ready"
+    },
+    {
+      "id": 20124,
+      "created_at": "2025-11-28T11:00:03.000000Z",
+      "log_source": "provisioner_daemon",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": ""
+    },
+    {
+      "id": 20125,
+      "created_at": "2025-11-28T11:00:04.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": "Plan: 2 to add, 0 to change, 0 to destroy."
+    },
+    {
+      "id": 20126,
+      "created_at": "2025-11-28T11:00:05.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": "docker_volume.home_volume: Plan to create"
+    },
+    {
+      "id": 20127,
+      "created_at": "2025-11-28T11:00:06.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": "docker_container.workspace: Plan to create"
+    },
+    {
+      "id": 20128,
+      "created_at": "2025-11-28T11:00:07.000000Z",
+      "log_source": "provisioner_daemon",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": ""
+    },
+    {
+      "id": 20129,
+      "created_at": "2025-11-28T11:00:08.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": "docker_volume.home_volume: Creating..."
+    },
+    {
+      "id": 20130,
+      "created_at": "2025-11-28T11:00:09.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": "docker_volume.home_volume: Creation complete after 0s [id=demo-volume]"
+    },
+    {
+      "id": 20131,
+      "created_at": "2025-11-28T11:00:10.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": "docker_container.workspace: Creating..."
+    },
+    {
+      "id": 20132,
+      "created_at": "2025-11-28T11:00:11.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": "docker_container.workspace: Provisioning with 'docker'..."
+    },
+    {
+      "id": 20133,
+      "created_at": "2025-11-28T11:00:12.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": "docker_container.workspace: Creation complete after 1s [id=demo-container]"
+    },
+    {
+      "id": 20134,
+      "created_at": "2025-11-28T11:00:13.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": "Apply complete! Resources: 2 added, 0 changed, 0 destroyed."
+    }
+  ],
+  "06139817-86ac-5e15-9dfd-2bbb4277a333": [
+    {
+      "id": 20135,
+      "created_at": "2025-11-25T11:00:00.000000Z",
+      "log_source": "provisioner_daemon",
+      "log_level": "info",
+      "stage": "Setting up",
+      "output": ""
+    },
+    {
+      "id": 20136,
+      "created_at": "2025-11-25T11:00:01.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Setting up",
+      "output": "Acquiring terraform"
+    },
+    {
+      "id": 20137,
+      "created_at": "2025-11-25T11:00:02.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Setting up",
+      "output": "Terraform ready"
+    },
+    {
+      "id": 20138,
+      "created_at": "2025-11-25T11:00:03.000000Z",
+      "log_source": "provisioner_daemon",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": ""
+    },
+    {
+      "id": 20139,
+      "created_at": "2025-11-25T11:00:04.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": "Plan: 0 to add, 0 to change, 2 to destroy."
+    },
+    {
+      "id": 20140,
+      "created_at": "2025-11-25T11:00:05.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": "docker_container.workspace: Plan to destroy"
+    },
+    {
+      "id": 20141,
+      "created_at": "2025-11-25T11:00:06.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": "docker_volume.home_volume: Plan to destroy"
+    },
+    {
+      "id": 20142,
+      "created_at": "2025-11-25T11:00:07.000000Z",
+      "log_source": "provisioner_daemon",
+      "log_level": "info",
+      "stage": "Stopping workspace",
+      "output": ""
+    },
+    {
+      "id": 20143,
+      "created_at": "2025-11-25T11:00:08.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Stopping workspace",
+      "output": "docker_container.workspace: Destroying... [id=demo-container]"
+    },
+    {
+      "id": 20144,
+      "created_at": "2025-11-25T11:00:09.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Stopping workspace",
+      "output": "docker_container.workspace: Destruction complete after 0s"
+    },
+    {
+      "id": 20145,
+      "created_at": "2025-11-25T11:00:10.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Stopping workspace",
+      "output": "docker_volume.home_volume: Destroying... [id=demo-volume]"
+    },
+    {
+      "id": 20146,
+      "created_at": "2025-11-25T11:00:11.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Stopping workspace",
+      "output": "docker_volume.home_volume: Destruction complete after 0s"
+    },
+    {
+      "id": 20147,
+      "created_at": "2025-11-25T11:00:12.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Stopping workspace",
+      "output": "Apply complete! Resources: 0 added, 0 changed, 2 destroyed."
+    }
+  ],
+  "405ff065-53e4-54b8-90f5-69874ae45d39": [
+    {
+      "id": 20148,
+      "created_at": "2025-11-22T11:00:00.000000Z",
+      "log_source": "provisioner_daemon",
+      "log_level": "info",
+      "stage": "Setting up",
+      "output": ""
+    },
+    {
+      "id": 20149,
+      "created_at": "2025-11-22T11:00:01.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Setting up",
+      "output": "Acquiring terraform"
+    },
+    {
+      "id": 20150,
+      "created_at": "2025-11-22T11:00:02.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Setting up",
+      "output": "Terraform ready"
+    },
+    {
+      "id": 20151,
+      "created_at": "2025-11-22T11:00:03.000000Z",
+      "log_source": "provisioner_daemon",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": ""
+    },
+    {
+      "id": 20152,
+      "created_at": "2025-11-22T11:00:04.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": "Plan: 2 to add, 0 to change, 0 to destroy."
+    },
+    {
+      "id": 20153,
+      "created_at": "2025-11-22T11:00:05.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": "docker_volume.home_volume: Plan to create"
+    },
+    {
+      "id": 20154,
+      "created_at": "2025-11-22T11:00:06.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": "docker_container.workspace: Plan to create"
+    },
+    {
+      "id": 20155,
+      "created_at": "2025-11-22T11:00:07.000000Z",
+      "log_source": "provisioner_daemon",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": ""
+    },
+    {
+      "id": 20156,
+      "created_at": "2025-11-22T11:00:08.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": "docker_volume.home_volume: Creating..."
+    },
+    {
+      "id": 20157,
+      "created_at": "2025-11-22T11:00:09.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": "docker_volume.home_volume: Creation complete after 0s [id=demo-volume]"
+    },
+    {
+      "id": 20158,
+      "created_at": "2025-11-22T11:00:10.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": "docker_container.workspace: Creating..."
+    },
+    {
+      "id": 20159,
+      "created_at": "2025-11-22T11:00:11.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": "docker_container.workspace: Provisioning with 'docker'..."
+    },
+    {
+      "id": 20160,
+      "created_at": "2025-11-22T11:00:12.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": "docker_container.workspace: Creation complete after 1s [id=demo-container]"
+    },
+    {
+      "id": 20161,
+      "created_at": "2025-11-22T11:00:13.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": "Apply complete! Resources: 2 added, 0 changed, 0 destroyed."
+    }
+  ],
+  "2ac00df2-ae39-56b0-b5c5-53bded292fa6": [
+    {
+      "id": 20108,
+      "created_at": "2025-12-31T08:00:00.000000Z",
+      "log_source": "provisioner_daemon",
+      "log_level": "info",
+      "stage": "Setting up",
+      "output": ""
+    },
+    {
+      "id": 20109,
+      "created_at": "2025-12-31T08:00:01.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Setting up",
+      "output": "Acquiring terraform"
+    },
+    {
+      "id": 20110,
+      "created_at": "2025-12-31T08:00:02.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Setting up",
+      "output": "Terraform ready"
+    },
+    {
+      "id": 20111,
+      "created_at": "2025-12-31T08:00:03.000000Z",
+      "log_source": "provisioner_daemon",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": ""
+    },
+    {
+      "id": 20112,
+      "created_at": "2025-12-31T08:00:04.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": "Plan: 0 to add, 0 to change, 2 to destroy."
+    },
+    {
+      "id": 20113,
+      "created_at": "2025-12-31T08:00:05.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": "docker_container.workspace: Plan to destroy"
+    },
+    {
+      "id": 20114,
+      "created_at": "2025-12-31T08:00:06.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": "docker_volume.home_volume: Plan to destroy"
+    },
+    {
+      "id": 20115,
+      "created_at": "2025-12-31T08:00:07.000000Z",
+      "log_source": "provisioner_daemon",
+      "log_level": "info",
+      "stage": "Stopping workspace",
+      "output": ""
+    },
+    {
+      "id": 20116,
+      "created_at": "2025-12-31T08:00:08.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Stopping workspace",
+      "output": "docker_container.workspace: Destroying... [id=demo-container]"
+    },
+    {
+      "id": 20117,
+      "created_at": "2025-12-31T08:00:09.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Stopping workspace",
+      "output": "docker_container.workspace: Destruction complete after 0s"
+    },
+    {
+      "id": 20118,
+      "created_at": "2025-12-31T08:00:10.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Stopping workspace",
+      "output": "docker_volume.home_volume: Destroying... [id=demo-volume]"
+    },
+    {
+      "id": 20119,
+      "created_at": "2025-12-31T08:00:11.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Stopping workspace",
+      "output": "docker_volume.home_volume: Destruction complete after 0s"
+    },
+    {
+      "id": 20120,
+      "created_at": "2025-12-31T08:00:12.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Stopping workspace",
+      "output": "Apply complete! Resources: 0 added, 0 changed, 2 destroyed."
+    }
+  ],
+  "ac349124-2f05-5e42-8dce-917b6c1c2642": [
+    {
+      "id": 20121,
+      "created_at": "2025-11-28T11:00:00.000000Z",
+      "log_source": "provisioner_daemon",
+      "log_level": "info",
+      "stage": "Setting up",
+      "output": ""
+    },
+    {
+      "id": 20122,
+      "created_at": "2025-11-28T11:00:01.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Setting up",
+      "output": "Acquiring terraform"
+    },
+    {
+      "id": 20123,
+      "created_at": "2025-11-28T11:00:02.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Setting up",
+      "output": "Terraform ready"
+    },
+    {
+      "id": 20124,
+      "created_at": "2025-11-28T11:00:03.000000Z",
+      "log_source": "provisioner_daemon",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": ""
+    },
+    {
+      "id": 20125,
+      "created_at": "2025-11-28T11:00:04.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": "Plan: 2 to add, 0 to change, 0 to destroy."
+    },
+    {
+      "id": 20126,
+      "created_at": "2025-11-28T11:00:05.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": "docker_volume.home_volume: Plan to create"
+    },
+    {
+      "id": 20127,
+      "created_at": "2025-11-28T11:00:06.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": "docker_container.workspace: Plan to create"
+    },
+    {
+      "id": 20128,
+      "created_at": "2025-11-28T11:00:07.000000Z",
+      "log_source": "provisioner_daemon",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": ""
+    },
+    {
+      "id": 20129,
+      "created_at": "2025-11-28T11:00:08.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": "docker_volume.home_volume: Creating..."
+    },
+    {
+      "id": 20130,
+      "created_at": "2025-11-28T11:00:09.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": "docker_volume.home_volume: Creation complete after 0s [id=demo-volume]"
+    },
+    {
+      "id": 20131,
+      "created_at": "2025-11-28T11:00:10.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": "docker_container.workspace: Creating..."
+    },
+    {
+      "id": 20132,
+      "created_at": "2025-11-28T11:00:11.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": "docker_container.workspace: Provisioning with 'docker'..."
+    },
+    {
+      "id": 20133,
+      "created_at": "2025-11-28T11:00:12.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": "docker_container.workspace: Creation complete after 1s [id=demo-container]"
+    },
+    {
+      "id": 20134,
+      "created_at": "2025-11-28T11:00:13.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": "Apply complete! Resources: 2 added, 0 changed, 0 destroyed."
+    }
+  ],
+  "18253038-39f1-5a74-91f0-c228c2dbd465": [
+    {
+      "id": 20135,
+      "created_at": "2025-11-25T11:00:00.000000Z",
+      "log_source": "provisioner_daemon",
+      "log_level": "info",
+      "stage": "Setting up",
+      "output": ""
+    },
+    {
+      "id": 20136,
+      "created_at": "2025-11-25T11:00:01.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Setting up",
+      "output": "Acquiring terraform"
+    },
+    {
+      "id": 20137,
+      "created_at": "2025-11-25T11:00:02.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Setting up",
+      "output": "Terraform ready"
+    },
+    {
+      "id": 20138,
+      "created_at": "2025-11-25T11:00:03.000000Z",
+      "log_source": "provisioner_daemon",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": ""
+    },
+    {
+      "id": 20139,
+      "created_at": "2025-11-25T11:00:04.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": "Plan: 0 to add, 0 to change, 2 to destroy."
+    },
+    {
+      "id": 20140,
+      "created_at": "2025-11-25T11:00:05.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": "docker_container.workspace: Plan to destroy"
+    },
+    {
+      "id": 20141,
+      "created_at": "2025-11-25T11:00:06.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": "docker_volume.home_volume: Plan to destroy"
+    },
+    {
+      "id": 20142,
+      "created_at": "2025-11-25T11:00:07.000000Z",
+      "log_source": "provisioner_daemon",
+      "log_level": "info",
+      "stage": "Stopping workspace",
+      "output": ""
+    },
+    {
+      "id": 20143,
+      "created_at": "2025-11-25T11:00:08.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Stopping workspace",
+      "output": "docker_container.workspace: Destroying... [id=demo-container]"
+    },
+    {
+      "id": 20144,
+      "created_at": "2025-11-25T11:00:09.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Stopping workspace",
+      "output": "docker_container.workspace: Destruction complete after 0s"
+    },
+    {
+      "id": 20145,
+      "created_at": "2025-11-25T11:00:10.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Stopping workspace",
+      "output": "docker_volume.home_volume: Destroying... [id=demo-volume]"
+    },
+    {
+      "id": 20146,
+      "created_at": "2025-11-25T11:00:11.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Stopping workspace",
+      "output": "docker_volume.home_volume: Destruction complete after 0s"
+    },
+    {
+      "id": 20147,
+      "created_at": "2025-11-25T11:00:12.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Stopping workspace",
+      "output": "Apply complete! Resources: 0 added, 0 changed, 2 destroyed."
+    }
+  ],
+  "c7417823-3c29-56ed-b09c-82053c5a25bb": [
+    {
+      "id": 20148,
+      "created_at": "2025-11-22T11:00:00.000000Z",
+      "log_source": "provisioner_daemon",
+      "log_level": "info",
+      "stage": "Setting up",
+      "output": ""
+    },
+    {
+      "id": 20149,
+      "created_at": "2025-11-22T11:00:01.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Setting up",
+      "output": "Acquiring terraform"
+    },
+    {
+      "id": 20150,
+      "created_at": "2025-11-22T11:00:02.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Setting up",
+      "output": "Terraform ready"
+    },
+    {
+      "id": 20151,
+      "created_at": "2025-11-22T11:00:03.000000Z",
+      "log_source": "provisioner_daemon",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": ""
+    },
+    {
+      "id": 20152,
+      "created_at": "2025-11-22T11:00:04.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": "Plan: 2 to add, 0 to change, 0 to destroy."
+    },
+    {
+      "id": 20153,
+      "created_at": "2025-11-22T11:00:05.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": "docker_volume.home_volume: Plan to create"
+    },
+    {
+      "id": 20154,
+      "created_at": "2025-11-22T11:00:06.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": "docker_container.workspace: Plan to create"
+    },
+    {
+      "id": 20155,
+      "created_at": "2025-11-22T11:00:07.000000Z",
+      "log_source": "provisioner_daemon",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": ""
+    },
+    {
+      "id": 20156,
+      "created_at": "2025-11-22T11:00:08.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": "docker_volume.home_volume: Creating..."
+    },
+    {
+      "id": 20157,
+      "created_at": "2025-11-22T11:00:09.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": "docker_volume.home_volume: Creation complete after 0s [id=demo-volume]"
+    },
+    {
+      "id": 20158,
+      "created_at": "2025-11-22T11:00:10.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": "docker_container.workspace: Creating..."
+    },
+    {
+      "id": 20159,
+      "created_at": "2025-11-22T11:00:11.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": "docker_container.workspace: Provisioning with 'docker'..."
+    },
+    {
+      "id": 20160,
+      "created_at": "2025-11-22T11:00:12.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": "docker_container.workspace: Creation complete after 1s [id=demo-container]"
+    },
+    {
+      "id": 20161,
+      "created_at": "2025-11-22T11:00:13.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": "Apply complete! Resources: 2 added, 0 changed, 0 destroyed."
+    }
+  ],
+  "03fa4edb-195e-531b-b79c-cb147e3fdaa8": [
+    {
+      "id": 20121,
+      "created_at": "2025-11-28T11:00:00.000000Z",
+      "log_source": "provisioner_daemon",
+      "log_level": "info",
+      "stage": "Setting up",
+      "output": ""
+    },
+    {
+      "id": 20122,
+      "created_at": "2025-11-28T11:00:01.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Setting up",
+      "output": "Acquiring terraform"
+    },
+    {
+      "id": 20123,
+      "created_at": "2025-11-28T11:00:02.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Setting up",
+      "output": "Terraform ready"
+    },
+    {
+      "id": 20124,
+      "created_at": "2025-11-28T11:00:03.000000Z",
+      "log_source": "provisioner_daemon",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": ""
+    },
+    {
+      "id": 20125,
+      "created_at": "2025-11-28T11:00:04.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": "Plan: 2 to add, 0 to change, 0 to destroy."
+    },
+    {
+      "id": 20126,
+      "created_at": "2025-11-28T11:00:05.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": "docker_volume.home_volume: Plan to create"
+    },
+    {
+      "id": 20127,
+      "created_at": "2025-11-28T11:00:06.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": "docker_container.workspace: Plan to create"
+    },
+    {
+      "id": 20128,
+      "created_at": "2025-11-28T11:00:07.000000Z",
+      "log_source": "provisioner_daemon",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": ""
+    },
+    {
+      "id": 20129,
+      "created_at": "2025-11-28T11:00:08.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": "docker_volume.home_volume: Creating..."
+    },
+    {
+      "id": 20130,
+      "created_at": "2025-11-28T11:00:09.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": "docker_volume.home_volume: Creation complete after 0s [id=demo-volume]"
+    },
+    {
+      "id": 20131,
+      "created_at": "2025-11-28T11:00:10.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": "docker_container.workspace: Creating..."
+    },
+    {
+      "id": 20132,
+      "created_at": "2025-11-28T11:00:11.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": "docker_container.workspace: Provisioning with 'docker'..."
+    },
+    {
+      "id": 20133,
+      "created_at": "2025-11-28T11:00:12.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": "docker_container.workspace: Creation complete after 1s [id=demo-container]"
+    },
+    {
+      "id": 20134,
+      "created_at": "2025-11-28T11:00:13.000000Z",
+      "log_source": "provisioner",
+      "log_level": "error",
+      "stage": "Starting workspace",
+      "output": "Error: exit status 1: the container \"data-pipeline\" exited before the agent connected"
+    }
+  ],
+  "59177bab-839b-5ee5-977d-283f92bbb8f5": [
+    {
+      "id": 20121,
+      "created_at": "2025-11-28T11:00:00.000000Z",
+      "log_source": "provisioner_daemon",
+      "log_level": "info",
+      "stage": "Setting up",
+      "output": ""
+    },
+    {
+      "id": 20122,
+      "created_at": "2025-11-28T11:00:01.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Setting up",
+      "output": "Acquiring terraform"
+    },
+    {
+      "id": 20123,
+      "created_at": "2025-11-28T11:00:02.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Setting up",
+      "output": "Terraform ready"
+    },
+    {
+      "id": 20124,
+      "created_at": "2025-11-28T11:00:03.000000Z",
+      "log_source": "provisioner_daemon",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": ""
+    },
+    {
+      "id": 20125,
+      "created_at": "2025-11-28T11:00:04.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": "Plan: 2 to add, 0 to change, 0 to destroy."
+    },
+    {
+      "id": 20126,
+      "created_at": "2025-11-28T11:00:05.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": "docker_volume.home_volume: Plan to create"
+    },
+    {
+      "id": 20127,
+      "created_at": "2025-11-28T11:00:06.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": "docker_container.workspace: Plan to create"
+    },
+    {
+      "id": 20128,
+      "created_at": "2025-11-28T11:00:07.000000Z",
+      "log_source": "provisioner_daemon",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": ""
+    },
+    {
+      "id": 20129,
+      "created_at": "2025-11-28T11:00:08.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": "docker_volume.home_volume: Creating..."
+    },
+    {
+      "id": 20130,
+      "created_at": "2025-11-28T11:00:09.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": "docker_volume.home_volume: Creation complete after 0s [id=demo-volume]"
+    },
+    {
+      "id": 20131,
+      "created_at": "2025-11-28T11:00:10.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": "docker_container.workspace: Creating..."
+    },
+    {
+      "id": 20132,
+      "created_at": "2025-11-28T11:00:11.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": "docker_container.workspace: Provisioning with 'docker'..."
+    },
+    {
+      "id": 20133,
+      "created_at": "2025-11-28T11:00:12.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": "docker_container.workspace: Creation complete after 1s [id=demo-container]"
+    },
+    {
+      "id": 20134,
+      "created_at": "2025-11-28T11:00:13.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": "Apply complete! Resources: 2 added, 0 changed, 0 destroyed."
+    }
+  ],
+  "5f410189-ea8d-50ed-9c5f-c23bc25d67a9": [
+    {
+      "id": 20135,
+      "created_at": "2025-11-25T11:00:00.000000Z",
+      "log_source": "provisioner_daemon",
+      "log_level": "info",
+      "stage": "Setting up",
+      "output": ""
+    },
+    {
+      "id": 20136,
+      "created_at": "2025-11-25T11:00:01.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Setting up",
+      "output": "Acquiring terraform"
+    },
+    {
+      "id": 20137,
+      "created_at": "2025-11-25T11:00:02.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Setting up",
+      "output": "Terraform ready"
+    },
+    {
+      "id": 20138,
+      "created_at": "2025-11-25T11:00:03.000000Z",
+      "log_source": "provisioner_daemon",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": ""
+    },
+    {
+      "id": 20139,
+      "created_at": "2025-11-25T11:00:04.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": "Plan: 0 to add, 0 to change, 2 to destroy."
+    },
+    {
+      "id": 20140,
+      "created_at": "2025-11-25T11:00:05.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": "docker_container.workspace: Plan to destroy"
+    },
+    {
+      "id": 20141,
+      "created_at": "2025-11-25T11:00:06.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": "docker_volume.home_volume: Plan to destroy"
+    },
+    {
+      "id": 20142,
+      "created_at": "2025-11-25T11:00:07.000000Z",
+      "log_source": "provisioner_daemon",
+      "log_level": "info",
+      "stage": "Stopping workspace",
+      "output": ""
+    },
+    {
+      "id": 20143,
+      "created_at": "2025-11-25T11:00:08.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Stopping workspace",
+      "output": "docker_container.workspace: Destroying... [id=demo-container]"
+    },
+    {
+      "id": 20144,
+      "created_at": "2025-11-25T11:00:09.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Stopping workspace",
+      "output": "docker_container.workspace: Destruction complete after 0s"
+    },
+    {
+      "id": 20145,
+      "created_at": "2025-11-25T11:00:10.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Stopping workspace",
+      "output": "docker_volume.home_volume: Destroying... [id=demo-volume]"
+    },
+    {
+      "id": 20146,
+      "created_at": "2025-11-25T11:00:11.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Stopping workspace",
+      "output": "docker_volume.home_volume: Destruction complete after 0s"
+    },
+    {
+      "id": 20147,
+      "created_at": "2025-11-25T11:00:12.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Stopping workspace",
+      "output": "Apply complete! Resources: 0 added, 0 changed, 2 destroyed."
+    }
+  ],
+  "3a6742d4-f4a6-53b9-9955-8c45fc751879": [
+    {
+      "id": 20148,
+      "created_at": "2025-11-22T11:00:00.000000Z",
+      "log_source": "provisioner_daemon",
+      "log_level": "info",
+      "stage": "Setting up",
+      "output": ""
+    },
+    {
+      "id": 20149,
+      "created_at": "2025-11-22T11:00:01.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Setting up",
+      "output": "Acquiring terraform"
+    },
+    {
+      "id": 20150,
+      "created_at": "2025-11-22T11:00:02.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Setting up",
+      "output": "Terraform ready"
+    },
+    {
+      "id": 20151,
+      "created_at": "2025-11-22T11:00:03.000000Z",
+      "log_source": "provisioner_daemon",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": ""
+    },
+    {
+      "id": 20152,
+      "created_at": "2025-11-22T11:00:04.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": "Plan: 2 to add, 0 to change, 0 to destroy."
+    },
+    {
+      "id": 20153,
+      "created_at": "2025-11-22T11:00:05.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": "docker_volume.home_volume: Plan to create"
+    },
+    {
+      "id": 20154,
+      "created_at": "2025-11-22T11:00:06.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Planning Infrastructure",
+      "output": "docker_container.workspace: Plan to create"
+    },
+    {
+      "id": 20155,
+      "created_at": "2025-11-22T11:00:07.000000Z",
+      "log_source": "provisioner_daemon",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": ""
+    },
+    {
+      "id": 20156,
+      "created_at": "2025-11-22T11:00:08.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": "docker_volume.home_volume: Creating..."
+    },
+    {
+      "id": 20157,
+      "created_at": "2025-11-22T11:00:09.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": "docker_volume.home_volume: Creation complete after 0s [id=demo-volume]"
+    },
+    {
+      "id": 20158,
+      "created_at": "2025-11-22T11:00:10.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": "docker_container.workspace: Creating..."
+    },
+    {
+      "id": 20159,
+      "created_at": "2025-11-22T11:00:11.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": "docker_container.workspace: Provisioning with 'docker'..."
+    },
+    {
+      "id": 20160,
+      "created_at": "2025-11-22T11:00:12.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": "docker_container.workspace: Creation complete after 1s [id=demo-container]"
+    },
+    {
+      "id": 20161,
+      "created_at": "2025-11-22T11:00:13.000000Z",
+      "log_source": "provisioner",
+      "log_level": "info",
+      "stage": "Starting workspace",
+      "output": "Apply complete! Resources: 2 added, 0 changed, 0 destroyed."
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+<resources>
+    <string name="inbox_title">Inbox</string>
+    <string name="inbox_unread">Notifications, %1$s unread</string>
+    <string name="inbox_mark_all">Mark all as read</string>
+    <string name="inbox_settings">Notification settings</string>
+    <string name="inbox_empty">No notifications</string>
+    <string name="inbox_more">Load more</string>
+    <string name="inbox_error">Error loading notifications</string>
+    <string name="inbox_watch_error">Unable to retrieve latest inbox notifications.</string>
+    <string name="inbox_more_error">Error loading more notifications.</string>
+    <string name="inbox_mark_error">Error on marking notification as read.</string>
+    <string name="inbox_all_error">Error on marking all notifications as read.</string>
+</resources>

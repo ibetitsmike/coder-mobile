@@ -1,0 +1,51 @@
+import Foundation
+import CoderModels
+
+// Right panel endpoints: git watch, diff contents, chat cost and app
+// previews. Builders mirror `API` in `site/src/api/api.ts` and keep their
+// parameter order.
+
+extension API {
+    /// `getChatDiffContents` (`api.ts:3641-3654`), `GET /api/v2/chats/{chatID}/diff`.
+    ///
+    /// With a `ref` the web passes both parameters unconditionally, even when
+    /// empty (`api.ts:3646-3649`), so `SearchParams` cannot be used here
+    /// because it drops empty values.
+    public static func getChatDiffContents(chatID: String, ref: DiffStatusRef?) -> APIRequest<ChatDiffContents> {
+        var query: [URLQueryItem] = []
+        if let ref {
+            query = [
+                URLQueryItem(name: "origin", value: ref.remoteOrigin),
+                URLQueryItem(name: "branch", value: ref.gitBranch),
+            ]
+        }
+        return APIRequest(method: .get, path: "/api/v2/chats/\(chatID)/diff", query: query)
+    }
+
+    /// `getChatCost` (`api.ts:3468-3477`), `GET /api/v2/chats/{chatID}/cost`.
+    public static func getChatCost(chatID: String) -> APIRequest<ChatCost> {
+        APIRequest(method: .get, path: "/api/v2/chats/\(chatID)/cost")
+    }
+
+    /// `watchChatGit` (`api.ts:100-102`), `GET /api/v2/chats/{chatID}/stream/git`.
+    /// No query parameters: the token goes in a header, as for `watchChats`.
+    public static func watchChatGit(chatID: String) -> APIRequest<EmptyResponse> {
+        APIRequest(method: .get, path: "/api/v2/chats/\(chatID)/stream/git", decoding: .empty)
+    }
+
+    /// `getPreviewAddress`, `POST /api/experimental/workspaces/{workspaceID}/app-previews/address`:
+    /// where a preview loads, without signing in. It mints no key.
+    public static func getPreviewAddress(
+        workspaceID: String, request: AppPreviewSignInRequest
+    ) -> APIRequest<AppPreviewSignInResponse> {
+        APIRequest.json(.post, "/api/experimental/workspaces/\(workspaceID)/app-previews/address", body: request)
+    }
+
+    /// `signInToPreview`, `POST /api/experimental/workspaces/{workspaceID}/app-previews/sign-in`:
+    /// a preview URL carrying a short-lived sign-in token for its host.
+    public static func signInToPreview(
+        workspaceID: String, request: AppPreviewSignInRequest
+    ) -> APIRequest<AppPreviewSignInResponse> {
+        APIRequest.json(.post, "/api/experimental/workspaces/\(workspaceID)/app-previews/sign-in", body: request)
+    }
+}

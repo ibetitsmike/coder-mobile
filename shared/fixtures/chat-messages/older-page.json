@@ -1,0 +1,3185 @@
+{
+  "status": 200,
+  "body": {
+    "messages": [
+      {
+        "id": 655327,
+        "chat_id": "1000004b-0000-4000-8000-000000000075",
+        "model_config_id": "100000aa-0000-4000-8000-000000000170",
+        "created_at": "2026-02-01T04:29:00.000269Z",
+        "role": "tool",
+        "content": [
+          {
+            "type": "tool-result",
+            "text": "",
+            "tool_call_id": "call_sample_046",
+            "tool_name": "execute",
+            "mcp_server_config_id": null,
+            "result": {
+              "output": "[redacted 33 chars]",
+              "success": true,
+              "exit_code": 0,
+              "wall_duration_ms": 13
+            },
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T04:28:00.000268Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          }
+        ]
+      },
+      {
+        "id": 655326,
+        "chat_id": "1000004b-0000-4000-8000-000000000075",
+        "model_config_id": "100000aa-0000-4000-8000-000000000170",
+        "created_at": "2026-02-01T04:27:00.000267Z",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "reasoning",
+            "text": "[redacted 1 chars]",
+            "mcp_server_config_id": null,
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T04:24:00.000264Z",
+            "completed_at": "2026-02-01T04:25:00.000265Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          },
+          {
+            "type": "tool-call",
+            "text": "",
+            "tool_call_id": "call_sample_046",
+            "tool_name": "execute",
+            "mcp_server_config_id": null,
+            "args": {
+              "command": "[redacted 95 chars]"
+            },
+            "parsed_commands": [
+              [
+                "[redacted]",
+                "[redacted 32 chars]"
+              ],
+              [
+                "[redacted]",
+                "[redacted 32 chars]"
+              ],
+              [
+                "[redacted]"
+              ]
+            ],
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T04:26:00.000266Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          }
+        ],
+        "usage": {
+          "input_tokens": 129,
+          "output_tokens": 43,
+          "total_tokens": 58269,
+          "reasoning_tokens": 1,
+          "cache_read_tokens": 58097,
+          "context_limit": 262144
+        }
+      },
+      {
+        "id": 655324,
+        "chat_id": "1000004b-0000-4000-8000-000000000075",
+        "model_config_id": "100000aa-0000-4000-8000-000000000170",
+        "created_at": "2026-02-01T04:23:00.000263Z",
+        "role": "tool",
+        "content": [
+          {
+            "type": "tool-result",
+            "text": "",
+            "tool_call_id": "call_sample_036",
+            "tool_name": "execute",
+            "mcp_server_config_id": null,
+            "result": {
+              "output": "[redacted 11 chars]",
+              "success": true,
+              "exit_code": 0,
+              "wall_duration_ms": 11
+            },
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T04:22:00.000262Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          }
+        ]
+      },
+      {
+        "id": 655323,
+        "chat_id": "1000004b-0000-4000-8000-000000000075",
+        "model_config_id": "100000aa-0000-4000-8000-000000000170",
+        "created_at": "2026-02-01T04:21:00.000261Z",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "reasoning",
+            "text": "[redacted 1 chars]",
+            "mcp_server_config_id": null,
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T04:18:00.000258Z",
+            "completed_at": "2026-02-01T04:19:00.000259Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          },
+          {
+            "type": "tool-call",
+            "text": "",
+            "tool_call_id": "call_sample_036",
+            "tool_name": "execute",
+            "mcp_server_config_id": null,
+            "args": {
+              "command": "[redacted 190 chars]",
+              "timeout": "[redacted 4 chars]"
+            },
+            "parsed_commands": [
+              [
+                "[redacted]",
+                "[redacted 1 chars]"
+              ],
+              [
+                "[redacted]",
+                "[redacted 9 chars]"
+              ],
+              [
+                "[redacted]"
+              ],
+              [
+                "[redacted]"
+              ],
+              [
+                "[redacted 1 chars]",
+                "[redacted 1 chars]"
+              ],
+              [
+                "[redacted]"
+              ],
+              [
+                "[redacted]",
+                "[redacted 2 chars]"
+              ]
+            ],
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T04:20:00.000260Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          }
+        ],
+        "usage": {
+          "input_tokens": 144,
+          "output_tokens": 90,
+          "total_tokens": 58189,
+          "reasoning_tokens": 1,
+          "cache_read_tokens": 57955,
+          "context_limit": 262144
+        }
+      },
+      {
+        "id": 655321,
+        "chat_id": "1000004b-0000-4000-8000-000000000075",
+        "model_config_id": "100000aa-0000-4000-8000-000000000170",
+        "created_at": "2026-02-01T04:17:00.000257Z",
+        "role": "tool",
+        "content": [
+          {
+            "type": "tool-result",
+            "text": "",
+            "tool_call_id": "call_sample_002",
+            "tool_name": "execute",
+            "mcp_server_config_id": null,
+            "result": {
+              "success": true,
+              "exit_code": 0,
+              "backgrounded": true,
+              "background_process_id": "1000003b-0000-4000-8000-000000000059"
+            },
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T04:16:00.000256Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          }
+        ]
+      },
+      {
+        "id": 655320,
+        "chat_id": "1000004b-0000-4000-8000-000000000075",
+        "model_config_id": "100000aa-0000-4000-8000-000000000170",
+        "created_at": "2026-02-01T04:15:00.000255Z",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "reasoning",
+            "text": "[redacted 1 chars]",
+            "mcp_server_config_id": null,
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T04:12:00.000252Z",
+            "completed_at": "2026-02-01T04:13:00.000253Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          },
+          {
+            "type": "tool-call",
+            "text": "",
+            "tool_call_id": "call_sample_002",
+            "tool_name": "execute",
+            "mcp_server_config_id": null,
+            "args": {
+              "command": "[redacted 171 chars]",
+              "run_in_background": true
+            },
+            "parsed_commands": [
+              [
+                "[redacted]",
+                "[redacted 5 chars]"
+              ],
+              [
+                "[redacted]",
+                "[redacted]"
+              ],
+              [
+                "[redacted]",
+                "[redacted]"
+              ]
+            ],
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T04:14:00.000254Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          }
+        ],
+        "usage": {
+          "input_tokens": 527,
+          "output_tokens": 82,
+          "total_tokens": 58039,
+          "reasoning_tokens": 1,
+          "cache_read_tokens": 57430,
+          "context_limit": 262144
+        }
+      },
+      {
+        "id": 655318,
+        "chat_id": "1000004b-0000-4000-8000-000000000075",
+        "model_config_id": "100000aa-0000-4000-8000-000000000170",
+        "created_at": "2026-02-01T04:11:00.000251Z",
+        "role": "tool",
+        "content": [
+          {
+            "type": "tool-result",
+            "text": "",
+            "tool_call_id": "call_sample_019",
+            "tool_name": "execute",
+            "mcp_server_config_id": null,
+            "result": {
+              "output": "[redacted 32 chars]",
+              "success": true,
+              "exit_code": 0,
+              "wall_duration_ms": 15
+            },
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T04:10:00.000250Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          }
+        ]
+      },
+      {
+        "id": 655317,
+        "chat_id": "1000004b-0000-4000-8000-000000000075",
+        "model_config_id": "100000aa-0000-4000-8000-000000000170",
+        "created_at": "2026-02-01T04:09:00.000249Z",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "reasoning",
+            "text": "[redacted 1 chars]",
+            "mcp_server_config_id": null,
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T04:06:00.000246Z",
+            "completed_at": "2026-02-01T04:07:00.000247Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          },
+          {
+            "type": "tool-call",
+            "text": "",
+            "tool_call_id": "call_sample_019",
+            "tool_name": "execute",
+            "mcp_server_config_id": null,
+            "args": {
+              "command": "[redacted 1897 chars]"
+            },
+            "parsed_commands": [
+              [
+                "[redacted]",
+                "[redacted 33 chars]"
+              ],
+              [
+                "[redacted]"
+              ],
+              [
+                "[redacted]",
+                "[redacted 5 chars]"
+              ]
+            ],
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T04:08:00.000248Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          }
+        ],
+        "usage": {
+          "input_tokens": 88,
+          "output_tokens": 484,
+          "total_tokens": 57916,
+          "reasoning_tokens": 1,
+          "cache_read_tokens": 57344,
+          "context_limit": 262144
+        }
+      },
+      {
+        "id": 655315,
+        "chat_id": "1000004b-0000-4000-8000-000000000075",
+        "model_config_id": "100000aa-0000-4000-8000-000000000170",
+        "created_at": "2026-02-01T04:05:00.000245Z",
+        "role": "tool",
+        "content": [
+          {
+            "type": "tool-result",
+            "text": "",
+            "tool_call_id": "call_sample_035",
+            "tool_name": "execute",
+            "mcp_server_config_id": null,
+            "result": {
+              "output": "[redacted 143 chars]",
+              "success": true,
+              "exit_code": 0,
+              "wall_duration_ms": 8
+            },
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T04:04:00.000244Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          }
+        ]
+      },
+      {
+        "id": 655314,
+        "chat_id": "1000004b-0000-4000-8000-000000000075",
+        "model_config_id": "100000aa-0000-4000-8000-000000000170",
+        "created_at": "2026-02-01T04:03:00.000243Z",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "reasoning",
+            "text": "[redacted 1 chars]",
+            "mcp_server_config_id": null,
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T04:00:00.000240Z",
+            "completed_at": "2026-02-01T04:01:00.000241Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          },
+          {
+            "type": "tool-call",
+            "text": "",
+            "tool_call_id": "call_sample_035",
+            "tool_name": "execute",
+            "mcp_server_config_id": null,
+            "args": {
+              "command": "[redacted 95 chars]"
+            },
+            "parsed_commands": [
+              [
+                "[redacted]",
+                "[redacted 5 chars]"
+              ],
+              [
+                "[redacted]"
+              ],
+              [
+                "[redacted]",
+                "[redacted 5 chars]"
+              ]
+            ],
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T04:02:00.000242Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          }
+        ],
+        "usage": {
+          "input_tokens": 316,
+          "output_tokens": 49,
+          "total_tokens": 57364,
+          "reasoning_tokens": 1,
+          "cache_read_tokens": 56999,
+          "context_limit": 262144
+        }
+      },
+      {
+        "id": 655312,
+        "chat_id": "1000004b-0000-4000-8000-000000000075",
+        "model_config_id": "100000aa-0000-4000-8000-000000000170",
+        "created_at": "2026-02-01T03:59:00.000239Z",
+        "role": "tool",
+        "content": [
+          {
+            "type": "tool-result",
+            "text": "",
+            "tool_call_id": "call_sample_038",
+            "tool_name": "execute",
+            "mcp_server_config_id": null,
+            "result": {
+              "output": "[redacted 974 chars]",
+              "success": true,
+              "exit_code": 0,
+              "wall_duration_ms": 9
+            },
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T03:58:00.000238Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          }
+        ]
+      },
+      {
+        "id": 655311,
+        "chat_id": "1000004b-0000-4000-8000-000000000075",
+        "model_config_id": "100000aa-0000-4000-8000-000000000170",
+        "created_at": "2026-02-01T03:57:00.000237Z",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "reasoning",
+            "text": "[redacted 1 chars]",
+            "mcp_server_config_id": null,
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T03:54:00.000234Z",
+            "completed_at": "2026-02-01T03:55:00.000235Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          },
+          {
+            "type": "tool-call",
+            "text": "",
+            "tool_call_id": "call_sample_038",
+            "tool_name": "execute",
+            "mcp_server_config_id": null,
+            "args": {
+              "command": "[redacted 96 chars]"
+            },
+            "parsed_commands": [
+              [
+                "[redacted]",
+                "[redacted 5 chars]"
+              ],
+              [
+                "[redacted]"
+              ]
+            ],
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T03:56:00.000236Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          }
+        ],
+        "usage": {
+          "input_tokens": 159,
+          "output_tokens": 34,
+          "total_tokens": 57035,
+          "reasoning_tokens": 1,
+          "cache_read_tokens": 56842,
+          "context_limit": 262144
+        }
+      },
+      {
+        "id": 655309,
+        "chat_id": "1000004b-0000-4000-8000-000000000075",
+        "model_config_id": "100000aa-0000-4000-8000-000000000170",
+        "created_at": "2026-02-01T03:53:00.000233Z",
+        "role": "tool",
+        "content": [
+          {
+            "type": "tool-result",
+            "text": "",
+            "tool_call_id": "call_sample_028",
+            "tool_name": "execute",
+            "mcp_server_config_id": null,
+            "result": {
+              "output": "[redacted 225 chars]",
+              "success": true,
+              "exit_code": 0,
+              "wall_duration_ms": 36
+            },
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T03:52:00.000232Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          }
+        ]
+      },
+      {
+        "id": 655308,
+        "chat_id": "1000004b-0000-4000-8000-000000000075",
+        "model_config_id": "100000aa-0000-4000-8000-000000000170",
+        "created_at": "2026-02-01T03:51:00.000231Z",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "reasoning",
+            "text": "[redacted 1 chars]",
+            "mcp_server_config_id": null,
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T03:48:00.000228Z",
+            "completed_at": "2026-02-01T03:49:00.000229Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          },
+          {
+            "type": "tool-call",
+            "text": "",
+            "tool_call_id": "call_sample_028",
+            "tool_name": "execute",
+            "mcp_server_config_id": null,
+            "args": {
+              "command": "[redacted 108 chars]"
+            },
+            "parsed_commands": [
+              [
+                "[redacted]",
+                "[redacted 5 chars]"
+              ],
+              [
+                "[redacted]",
+                "[redacted 5 chars]"
+              ],
+              [
+                "[redacted]"
+              ],
+              [
+                "[redacted]",
+                "[redacted 5 chars]"
+              ]
+            ],
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T03:50:00.000230Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          }
+        ],
+        "usage": {
+          "input_tokens": 120,
+          "output_tokens": 46,
+          "total_tokens": 56890,
+          "reasoning_tokens": 1,
+          "cache_read_tokens": 56724,
+          "context_limit": 262144
+        }
+      },
+      {
+        "id": 655306,
+        "chat_id": "1000004b-0000-4000-8000-000000000075",
+        "model_config_id": "100000aa-0000-4000-8000-000000000170",
+        "created_at": "2026-02-01T03:47:00.000227Z",
+        "role": "tool",
+        "content": [
+          {
+            "type": "tool-result",
+            "text": "",
+            "tool_call_id": "call_sample_027",
+            "tool_name": "execute",
+            "mcp_server_config_id": null,
+            "result": {
+              "output": "[redacted 15 chars]",
+              "success": true,
+              "exit_code": 0,
+              "wall_duration_ms": 526
+            },
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T03:46:00.000226Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          }
+        ]
+      },
+      {
+        "id": 655305,
+        "chat_id": "1000004b-0000-4000-8000-000000000075",
+        "model_config_id": "100000aa-0000-4000-8000-000000000170",
+        "created_at": "2026-02-01T03:45:00.000225Z",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "reasoning",
+            "text": "[redacted 1 chars]",
+            "mcp_server_config_id": null,
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T03:42:00.000222Z",
+            "completed_at": "2026-02-01T03:43:00.000223Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          },
+          {
+            "type": "tool-call",
+            "text": "",
+            "tool_call_id": "call_sample_027",
+            "tool_name": "execute",
+            "mcp_server_config_id": null,
+            "args": {
+              "command": "[redacted 198 chars]",
+              "timeout": "[redacted 4 chars]"
+            },
+            "parsed_commands": [
+              [
+                "[redacted]",
+                "[redacted 5 chars]"
+              ],
+              [
+                "[redacted]",
+                "[redacted]"
+              ],
+              [
+                "[redacted]",
+                "[redacted]"
+              ],
+              [
+                "[redacted]",
+                "[redacted 14 chars]"
+              ]
+            ],
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T03:44:00.000224Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          }
+        ],
+        "usage": {
+          "input_tokens": 334,
+          "output_tokens": 81,
+          "total_tokens": 56807,
+          "reasoning_tokens": 1,
+          "cache_read_tokens": 56392,
+          "context_limit": 262144
+        }
+      },
+      {
+        "id": 655303,
+        "chat_id": "1000004b-0000-4000-8000-000000000075",
+        "model_config_id": "100000aa-0000-4000-8000-000000000170",
+        "created_at": "2026-02-01T03:41:00.000221Z",
+        "role": "tool",
+        "content": [
+          {
+            "type": "tool-result",
+            "text": "",
+            "tool_call_id": "call_sample_024",
+            "tool_name": "execute",
+            "mcp_server_config_id": null,
+            "result": {
+              "output": "[redacted 340 chars]",
+              "success": true,
+              "exit_code": 0,
+              "wall_duration_ms": 5216
+            },
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T03:40:00.000220Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          }
+        ]
+      },
+      {
+        "id": 655302,
+        "chat_id": "1000004b-0000-4000-8000-000000000075",
+        "model_config_id": "100000aa-0000-4000-8000-000000000170",
+        "created_at": "2026-02-01T03:39:00.000219Z",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "reasoning",
+            "text": "[redacted 1 chars]",
+            "mcp_server_config_id": null,
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T03:36:00.000216Z",
+            "completed_at": "2026-02-01T03:37:00.000217Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          },
+          {
+            "type": "text",
+            "text": "[redacted 141 chars]",
+            "mcp_server_config_id": null,
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          },
+          {
+            "type": "tool-call",
+            "text": "",
+            "tool_call_id": "call_sample_024",
+            "tool_name": "execute",
+            "mcp_server_config_id": null,
+            "args": {
+              "command": "[redacted 297 chars]",
+              "timeout": "[redacted 4 chars]"
+            },
+            "parsed_commands": [
+              [
+                "[redacted]",
+                "[redacted 9 chars]"
+              ],
+              [
+                "[redacted]"
+              ],
+              [
+                "[redacted]",
+                "[redacted 5 chars]"
+              ],
+              [
+                "[redacted]",
+                "[redacted]"
+              ],
+              [
+                "[redacted]",
+                "[redacted]"
+              ],
+              [
+                "[redacted]",
+                "[redacted]"
+              ]
+            ],
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T03:38:00.000218Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          }
+        ],
+        "usage": {
+          "input_tokens": 69,
+          "output_tokens": 178,
+          "total_tokens": 56572,
+          "reasoning_tokens": 1,
+          "cache_read_tokens": 56325,
+          "context_limit": 262144
+        }
+      },
+      {
+        "id": 655300,
+        "chat_id": "1000004b-0000-4000-8000-000000000075",
+        "model_config_id": "100000aa-0000-4000-8000-000000000170",
+        "created_at": "2026-02-01T03:35:00.000215Z",
+        "role": "tool",
+        "content": [
+          {
+            "type": "tool-result",
+            "text": "",
+            "tool_call_id": "call_sample_045",
+            "tool_name": "execute",
+            "mcp_server_config_id": null,
+            "result": {
+              "output": "[redacted 44 chars]",
+              "success": true,
+              "exit_code": 0,
+              "wall_duration_ms": 5
+            },
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T03:34:00.000214Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          }
+        ]
+      },
+      {
+        "id": 655299,
+        "chat_id": "1000004b-0000-4000-8000-000000000075",
+        "model_config_id": "100000aa-0000-4000-8000-000000000170",
+        "created_at": "2026-02-01T03:33:00.000213Z",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "reasoning",
+            "text": "[redacted 1 chars]",
+            "mcp_server_config_id": null,
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T03:30:00.000210Z",
+            "completed_at": "2026-02-01T03:31:00.000211Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          },
+          {
+            "type": "tool-call",
+            "text": "",
+            "tool_call_id": "call_sample_045",
+            "tool_name": "execute",
+            "mcp_server_config_id": null,
+            "args": {
+              "command": "[redacted 31 chars]"
+            },
+            "parsed_commands": [
+              [
+                "[redacted]",
+                "[redacted]"
+              ],
+              [
+                "[redacted]"
+              ]
+            ],
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T03:32:00.000212Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          }
+        ],
+        "usage": {
+          "input_tokens": 271,
+          "output_tokens": 20,
+          "total_tokens": 56347,
+          "reasoning_tokens": 1,
+          "cache_read_tokens": 56056,
+          "context_limit": 262144
+        }
+      },
+      {
+        "id": 655297,
+        "chat_id": "1000004b-0000-4000-8000-000000000075",
+        "model_config_id": "100000aa-0000-4000-8000-000000000170",
+        "created_at": "2026-02-01T03:29:00.000209Z",
+        "role": "tool",
+        "content": [
+          {
+            "type": "tool-result",
+            "text": "",
+            "tool_call_id": "call_sample_004",
+            "tool_name": "execute",
+            "mcp_server_config_id": null,
+            "result": {
+              "output": "[redacted 152 chars]",
+              "success": true,
+              "exit_code": 0,
+              "wall_duration_ms": 19
+            },
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T03:28:00.000208Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          }
+        ]
+      },
+      {
+        "id": 655296,
+        "chat_id": "1000004b-0000-4000-8000-000000000075",
+        "model_config_id": "100000aa-0000-4000-8000-000000000170",
+        "created_at": "2026-02-01T03:29:00.000209Z",
+        "role": "tool",
+        "content": [
+          {
+            "type": "tool-result",
+            "text": "",
+            "tool_call_id": "call_sample_012",
+            "tool_name": "write_file",
+            "mcp_server_config_id": null,
+            "result": {
+              "ok": true
+            },
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T03:27:00.000207Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          }
+        ]
+      },
+      {
+        "id": 655295,
+        "chat_id": "1000004b-0000-4000-8000-000000000075",
+        "model_config_id": "100000aa-0000-4000-8000-000000000170",
+        "created_at": "2026-02-01T03:26:00.000206Z",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "reasoning",
+            "text": "[redacted 192 chars]",
+            "mcp_server_config_id": null,
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T03:22:00.000202Z",
+            "completed_at": "2026-02-01T03:23:00.000203Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          },
+          {
+            "type": "text",
+            "text": "[redacted 116 chars]",
+            "mcp_server_config_id": null,
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          },
+          {
+            "type": "tool-call",
+            "text": "",
+            "tool_call_id": "call_sample_012",
+            "tool_name": "write_file",
+            "mcp_server_config_id": null,
+            "args": {
+              "path": "[redacted 19 chars]",
+              "content": "[redacted 296 chars]"
+            },
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T03:24:00.000204Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          },
+          {
+            "type": "tool-call",
+            "text": "",
+            "tool_call_id": "call_sample_004",
+            "tool_name": "execute",
+            "mcp_server_config_id": null,
+            "args": {
+              "command": "[redacted 130 chars]"
+            },
+            "parsed_commands": [
+              [
+                "[redacted]",
+                "[redacted 9 chars]"
+              ],
+              [
+                "[redacted]",
+                "[redacted]"
+              ],
+              [
+                "[redacted]",
+                "[redacted 17 chars]"
+              ],
+              [
+                "[redacted]",
+                "[redacted 17 chars]"
+              ],
+              [
+                "[redacted]",
+                "[redacted 5 chars]"
+              ]
+            ],
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T03:25:00.000205Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          }
+        ],
+        "usage": {
+          "input_tokens": 10189,
+          "output_tokens": 239,
+          "total_tokens": 56297,
+          "reasoning_tokens": 54,
+          "cache_read_tokens": 45869,
+          "context_limit": 262144
+        }
+      },
+      {
+        "id": 655294,
+        "chat_id": "1000004b-0000-4000-8000-000000000075",
+        "created_by": "10000023-0000-4000-8000-000000000035",
+        "model_config_id": "100000aa-0000-4000-8000-000000000170",
+        "created_at": "2026-02-01T03:21:00.000201Z",
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "[redacted 30178 chars]",
+            "mcp_server_config_id": null,
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          }
+        ]
+      },
+      {
+        "id": 655293,
+        "chat_id": "1000004b-0000-4000-8000-000000000075",
+        "model_config_id": "100000aa-0000-4000-8000-000000000170",
+        "created_at": "2026-02-01T03:20:00.000200Z",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "reasoning",
+            "text": "[redacted 218 chars]",
+            "mcp_server_config_id": null,
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T03:18:00.000198Z",
+            "completed_at": "2026-02-01T03:19:00.000199Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          },
+          {
+            "type": "text",
+            "text": "[redacted 7547 chars]",
+            "mcp_server_config_id": null,
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          }
+        ],
+        "usage": {
+          "input_tokens": 509,
+          "output_tokens": 1863,
+          "total_tokens": 47734,
+          "reasoning_tokens": 53,
+          "cache_read_tokens": 45362,
+          "context_limit": 262144
+        }
+      },
+      {
+        "id": 655292,
+        "chat_id": "1000004b-0000-4000-8000-000000000075",
+        "model_config_id": "100000aa-0000-4000-8000-000000000170",
+        "created_at": "2026-02-01T03:17:00.000197Z",
+        "role": "tool",
+        "content": [
+          {
+            "type": "tool-result",
+            "text": "",
+            "tool_call_id": "call_sample_022",
+            "tool_name": "todo_write",
+            "mcp_server_config_id": null,
+            "result": {
+              "todos": [
+                {
+                  "id": "item-10",
+                  "status": "done",
+                  "content": "[redacted 37 chars]"
+                },
+                {
+                  "id": "item-11",
+                  "status": "done",
+                  "content": "[redacted 51 chars]"
+                },
+                {
+                  "id": "item-12",
+                  "status": "done",
+                  "content": "[redacted 26 chars]"
+                },
+                {
+                  "id": "item-13",
+                  "status": "done",
+                  "content": "[redacted 37 chars]"
+                },
+                {
+                  "id": "item-14",
+                  "status": "done",
+                  "content": "[redacted 46 chars]"
+                },
+                {
+                  "id": "item-15",
+                  "status": "done",
+                  "content": "[redacted 35 chars]"
+                },
+                {
+                  "id": "item-16",
+                  "status": "done",
+                  "content": "[redacted 37 chars]"
+                },
+                {
+                  "id": "item-17",
+                  "status": "done",
+                  "content": "[redacted 34 chars]"
+                },
+                {
+                  "id": "item-18",
+                  "status": "done",
+                  "content": "[redacted 30 chars]"
+                }
+              ],
+              "version": 4
+            },
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T03:16:00.000196Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          }
+        ]
+      },
+      {
+        "id": 655291,
+        "chat_id": "1000004b-0000-4000-8000-000000000075",
+        "model_config_id": "100000aa-0000-4000-8000-000000000170",
+        "created_at": "2026-02-01T03:15:00.000195Z",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "reasoning",
+            "text": "[redacted 1 chars]",
+            "mcp_server_config_id": null,
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T03:12:00.000192Z",
+            "completed_at": "2026-02-01T03:13:00.000193Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          },
+          {
+            "type": "tool-call",
+            "text": "",
+            "tool_call_id": "call_sample_022",
+            "tool_name": "todo_write",
+            "mcp_server_config_id": null,
+            "args": {
+              "todos": [
+                {
+                  "id": "item-10",
+                  "status": "done",
+                  "content": "[redacted 37 chars]"
+                },
+                {
+                  "id": "item-11",
+                  "status": "done",
+                  "content": "[redacted 51 chars]"
+                },
+                {
+                  "id": "item-12",
+                  "status": "done",
+                  "content": "[redacted 26 chars]"
+                },
+                {
+                  "id": "item-13",
+                  "status": "done",
+                  "content": "[redacted 37 chars]"
+                },
+                {
+                  "id": "item-14",
+                  "status": "done",
+                  "content": "[redacted 46 chars]"
+                },
+                {
+                  "id": "item-15",
+                  "status": "done",
+                  "content": "[redacted 35 chars]"
+                },
+                {
+                  "id": "item-16",
+                  "status": "done",
+                  "content": "[redacted 37 chars]"
+                },
+                {
+                  "id": "item-17",
+                  "status": "done",
+                  "content": "[redacted 34 chars]"
+                },
+                {
+                  "id": "item-18",
+                  "status": "done",
+                  "content": "[redacted 30 chars]"
+                }
+              ]
+            },
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T03:14:00.000194Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          }
+        ],
+        "usage": {
+          "input_tokens": 133,
+          "output_tokens": 252,
+          "total_tokens": 45616,
+          "reasoning_tokens": 1,
+          "cache_read_tokens": 45231,
+          "context_limit": 262144
+        }
+      },
+      {
+        "id": 655289,
+        "chat_id": "1000004b-0000-4000-8000-000000000075",
+        "model_config_id": "100000aa-0000-4000-8000-000000000170",
+        "created_at": "2026-02-01T03:11:00.000191Z",
+        "role": "tool",
+        "content": [
+          {
+            "type": "tool-result",
+            "text": "",
+            "tool_call_id": "call_sample_006",
+            "tool_name": "execute",
+            "mcp_server_config_id": null,
+            "result": {
+              "output": "[redacted 40 chars]",
+              "success": true,
+              "exit_code": 0,
+              "wall_duration_ms": 39
+            },
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T03:10:00.000190Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          }
+        ]
+      },
+      {
+        "id": 655288,
+        "chat_id": "1000004b-0000-4000-8000-000000000075",
+        "model_config_id": "100000aa-0000-4000-8000-000000000170",
+        "created_at": "2026-02-01T03:09:00.000189Z",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "reasoning",
+            "text": "[redacted 1 chars]",
+            "mcp_server_config_id": null,
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T03:06:00.000186Z",
+            "completed_at": "2026-02-01T03:07:00.000187Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          },
+          {
+            "type": "tool-call",
+            "text": "",
+            "tool_call_id": "call_sample_006",
+            "tool_name": "execute",
+            "mcp_server_config_id": null,
+            "args": {
+              "command": "[redacted 218 chars]"
+            },
+            "parsed_commands": [
+              [
+                "[redacted]",
+                "[redacted]"
+              ],
+              [
+                "[redacted]",
+                "[redacted]"
+              ],
+              [
+                "[redacted]",
+                "[redacted]"
+              ],
+              [
+                "[redacted]"
+              ],
+              [
+                "[redacted]"
+              ],
+              [
+                "[redacted]",
+                "[redacted 9 chars]"
+              ],
+              [
+                "[redacted]",
+                "[redacted 12 chars]"
+              ],
+              [
+                "[redacted]"
+              ],
+              [
+                "[redacted]",
+                "[redacted 5 chars]"
+              ],
+              [
+                "[redacted]"
+              ]
+            ],
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T03:08:00.000188Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          }
+        ],
+        "usage": {
+          "input_tokens": 81,
+          "output_tokens": 86,
+          "total_tokens": 45319,
+          "reasoning_tokens": 1,
+          "cache_read_tokens": 45152,
+          "context_limit": 262144
+        }
+      },
+      {
+        "id": 655286,
+        "chat_id": "1000004b-0000-4000-8000-000000000075",
+        "model_config_id": "100000aa-0000-4000-8000-000000000170",
+        "created_at": "2026-02-01T03:05:00.000185Z",
+        "role": "tool",
+        "content": [
+          {
+            "type": "tool-result",
+            "text": "",
+            "tool_call_id": "call_sample_003",
+            "tool_name": "execute",
+            "mcp_server_config_id": null,
+            "result": {
+              "success": false,
+              "exit_code": -1,
+              "wall_duration_ms": 3
+            },
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T03:04:00.000184Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          }
+        ]
+      },
+      {
+        "id": 655285,
+        "chat_id": "1000004b-0000-4000-8000-000000000075",
+        "model_config_id": "100000aa-0000-4000-8000-000000000170",
+        "created_at": "2026-02-01T03:03:00.000183Z",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "reasoning",
+            "text": "[redacted 1 chars]",
+            "mcp_server_config_id": null,
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T03:00:00.000180Z",
+            "completed_at": "2026-02-01T03:01:00.000181Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          },
+          {
+            "type": "tool-call",
+            "text": "",
+            "tool_call_id": "call_sample_003",
+            "tool_name": "execute",
+            "mcp_server_config_id": null,
+            "args": {
+              "command": "[redacted 142 chars]"
+            },
+            "parsed_commands": [
+              [
+                "[redacted]",
+                "[redacted 15 chars]"
+              ],
+              [
+                "[redacted]",
+                "[redacted 1 chars]"
+              ],
+              [
+                "[redacted]",
+                "[redacted]"
+              ],
+              [
+                "[redacted]",
+                "[redacted 17 chars]"
+              ],
+              [
+                "[redacted]",
+                "[redacted 5 chars]"
+              ],
+              [
+                "[redacted]"
+              ]
+            ],
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T03:02:00.000182Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          }
+        ],
+        "usage": {
+          "input_tokens": 98,
+          "output_tokens": 54,
+          "total_tokens": 45208,
+          "reasoning_tokens": 1,
+          "cache_read_tokens": 45056,
+          "context_limit": 262144
+        }
+      },
+      {
+        "id": 655283,
+        "chat_id": "1000004b-0000-4000-8000-000000000075",
+        "model_config_id": "100000aa-0000-4000-8000-000000000170",
+        "created_at": "2026-02-01T02:59:00.000179Z",
+        "role": "tool",
+        "content": [
+          {
+            "type": "tool-result",
+            "text": "",
+            "tool_call_id": "call_sample_016",
+            "tool_name": "execute",
+            "mcp_server_config_id": null,
+            "result": {
+              "output": "[redacted 43 chars]",
+              "success": true,
+              "exit_code": 0,
+              "wall_duration_ms": 24
+            },
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T02:58:00.000178Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          }
+        ]
+      },
+      {
+        "id": 655282,
+        "chat_id": "1000004b-0000-4000-8000-000000000075",
+        "model_config_id": "100000aa-0000-4000-8000-000000000170",
+        "created_at": "2026-02-01T02:57:00.000177Z",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "reasoning",
+            "text": "[redacted 1 chars]",
+            "mcp_server_config_id": null,
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T02:54:00.000174Z",
+            "completed_at": "2026-02-01T02:55:00.000175Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          },
+          {
+            "type": "tool-call",
+            "text": "",
+            "tool_call_id": "call_sample_016",
+            "tool_name": "execute",
+            "mcp_server_config_id": null,
+            "args": {
+              "command": "[redacted 195 chars]"
+            },
+            "parsed_commands": [
+              [
+                "[redacted]",
+                "[redacted 33 chars]"
+              ],
+              [
+                "[redacted]",
+                "[redacted 5 chars]"
+              ],
+              [
+                "[redacted]"
+              ],
+              [
+                "[redacted]",
+                "[redacted]"
+              ],
+              [
+                "[redacted]",
+                "[redacted 23 chars]"
+              ],
+              [
+                "[redacted]",
+                "[redacted 17 chars]"
+              ]
+            ],
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T02:56:00.000176Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          }
+        ],
+        "usage": {
+          "input_tokens": 119,
+          "output_tokens": 68,
+          "total_tokens": 45113,
+          "reasoning_tokens": 1,
+          "cache_read_tokens": 44926,
+          "context_limit": 262144
+        }
+      },
+      {
+        "id": 655280,
+        "chat_id": "1000004b-0000-4000-8000-000000000075",
+        "model_config_id": "100000aa-0000-4000-8000-000000000170",
+        "created_at": "2026-02-01T02:53:00.000173Z",
+        "role": "tool",
+        "content": [
+          {
+            "type": "tool-result",
+            "text": "",
+            "tool_call_id": "call_sample_005",
+            "tool_name": "execute",
+            "mcp_server_config_id": null,
+            "result": {
+              "success": false,
+              "exit_code": -1,
+              "wall_duration_ms": 15
+            },
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T02:52:00.000172Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          }
+        ]
+      },
+      {
+        "id": 655279,
+        "chat_id": "1000004b-0000-4000-8000-000000000075",
+        "model_config_id": "100000aa-0000-4000-8000-000000000170",
+        "created_at": "2026-02-01T02:51:00.000171Z",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "reasoning",
+            "text": "[redacted 1 chars]",
+            "mcp_server_config_id": null,
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T02:48:00.000168Z",
+            "completed_at": "2026-02-01T02:49:00.000169Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          },
+          {
+            "type": "text",
+            "text": "[redacted 68 chars]",
+            "mcp_server_config_id": null,
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          },
+          {
+            "type": "tool-call",
+            "text": "",
+            "tool_call_id": "call_sample_005",
+            "tool_name": "execute",
+            "mcp_server_config_id": null,
+            "args": {
+              "command": "[redacted 202 chars]"
+            },
+            "parsed_commands": [
+              [
+                "[redacted]",
+                "[redacted 21 chars]"
+              ],
+              [
+                "[redacted]",
+                "[redacted 1 chars]"
+              ],
+              [
+                "[redacted]",
+                "[redacted 33 chars]"
+              ],
+              [
+                "[redacted]",
+                "[redacted 5 chars]"
+              ],
+              [
+                "[redacted]"
+              ],
+              [
+                "[redacted]",
+                "[redacted 21 chars]"
+              ],
+              [
+                "[redacted]",
+                "[redacted 17 chars]"
+              ]
+            ],
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T02:50:00.000170Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          }
+        ],
+        "usage": {
+          "input_tokens": 95,
+          "output_tokens": 92,
+          "total_tokens": 45020,
+          "reasoning_tokens": 1,
+          "cache_read_tokens": 44833,
+          "context_limit": 262144
+        }
+      },
+      {
+        "id": 655277,
+        "chat_id": "1000004b-0000-4000-8000-000000000075",
+        "model_config_id": "100000aa-0000-4000-8000-000000000170",
+        "created_at": "2026-02-01T02:47:00.000167Z",
+        "role": "tool",
+        "content": [
+          {
+            "type": "tool-result",
+            "text": "",
+            "tool_call_id": "call_sample_044",
+            "tool_name": "attach_file",
+            "mcp_server_config_id": null,
+            "result": {
+              "ok": true,
+              "name": "sample-19",
+              "path": "[redacted 21 chars]",
+              "size": 6003,
+              "file_id": "10000018-0000-4000-8000-000000000024",
+              "media_type": "[redacted 10 chars]"
+            },
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T02:46:00.000166Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          }
+        ]
+      },
+      {
+        "id": 655276,
+        "chat_id": "1000004b-0000-4000-8000-000000000075",
+        "model_config_id": "100000aa-0000-4000-8000-000000000170",
+        "created_at": "2026-02-01T02:47:00.000167Z",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "file",
+            "text": "",
+            "mcp_server_config_id": null,
+            "url": "",
+            "media_type": "[redacted 10 chars]",
+            "name": "sample-19",
+            "file_id": "10000018-0000-4000-8000-000000000024",
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          }
+        ]
+      },
+      {
+        "id": 655275,
+        "chat_id": "1000004b-0000-4000-8000-000000000075",
+        "model_config_id": "100000aa-0000-4000-8000-000000000170",
+        "created_at": "2026-02-01T02:45:00.000165Z",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "reasoning",
+            "text": "[redacted 1 chars]",
+            "mcp_server_config_id": null,
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T02:42:00.000162Z",
+            "completed_at": "2026-02-01T02:43:00.000163Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          },
+          {
+            "type": "tool-call",
+            "text": "",
+            "tool_call_id": "call_sample_044",
+            "tool_name": "attach_file",
+            "mcp_server_config_id": null,
+            "args": {
+              "path": "[redacted 21 chars]"
+            },
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T02:44:00.000164Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          }
+        ],
+        "usage": {
+          "input_tokens": 431,
+          "output_tokens": 16,
+          "total_tokens": 44851,
+          "reasoning_tokens": 1,
+          "cache_read_tokens": 44404,
+          "context_limit": 262144
+        }
+      },
+      {
+        "id": 655273,
+        "chat_id": "1000004b-0000-4000-8000-000000000075",
+        "model_config_id": "100000aa-0000-4000-8000-000000000170",
+        "created_at": "2026-02-01T02:41:00.000161Z",
+        "role": "tool",
+        "content": [
+          {
+            "type": "tool-result",
+            "text": "",
+            "tool_call_id": "call_sample_021",
+            "tool_name": "attach_file",
+            "mcp_server_config_id": null,
+            "result": {
+              "ok": true,
+              "name": "sample-20",
+              "path": "[redacted 44 chars]",
+              "size": 122387,
+              "file_id": "100000b8-0000-4000-8000-000000000184",
+              "media_type": "[redacted 9 chars]"
+            },
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T02:37:00.000157Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          }
+        ]
+      },
+      {
+        "id": 655272,
+        "chat_id": "1000004b-0000-4000-8000-000000000075",
+        "model_config_id": "100000aa-0000-4000-8000-000000000170",
+        "created_at": "2026-02-01T02:41:00.000161Z",
+        "role": "tool",
+        "content": [
+          {
+            "type": "tool-result",
+            "text": "",
+            "tool_call_id": "call_sample_043",
+            "tool_name": "attach_file",
+            "mcp_server_config_id": null,
+            "result": {
+              "ok": true,
+              "name": "sample-21",
+              "path": "[redacted 41 chars]",
+              "size": 65252,
+              "file_id": "100000b0-0000-4000-8000-000000000176",
+              "media_type": "[redacted 9 chars]"
+            },
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T02:39:00.000159Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          }
+        ]
+      },
+      {
+        "id": 655271,
+        "chat_id": "1000004b-0000-4000-8000-000000000075",
+        "model_config_id": "100000aa-0000-4000-8000-000000000170",
+        "created_at": "2026-02-01T02:41:00.000161Z",
+        "role": "tool",
+        "content": [
+          {
+            "type": "tool-result",
+            "text": "",
+            "tool_call_id": "call_sample_034",
+            "tool_name": "attach_file",
+            "mcp_server_config_id": null,
+            "result": {
+              "ok": true,
+              "name": "sample-22",
+              "path": "[redacted 40 chars]",
+              "size": 138215,
+              "file_id": "100000c4-0000-4000-8000-000000000196",
+              "media_type": "[redacted 9 chars]"
+            },
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T02:40:00.000160Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          }
+        ]
+      },
+      {
+        "id": 655270,
+        "chat_id": "1000004b-0000-4000-8000-000000000075",
+        "model_config_id": "100000aa-0000-4000-8000-000000000170",
+        "created_at": "2026-02-01T02:41:00.000161Z",
+        "role": "tool",
+        "content": [
+          {
+            "type": "tool-result",
+            "text": "",
+            "tool_call_id": "call_sample_048",
+            "tool_name": "attach_file",
+            "mcp_server_config_id": null,
+            "result": {
+              "ok": true,
+              "name": "sample-23",
+              "path": "[redacted 43 chars]",
+              "size": 117602,
+              "file_id": "1000001a-0000-4000-8000-000000000026",
+              "media_type": "[redacted 9 chars]"
+            },
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T02:38:00.000158Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          }
+        ]
+      },
+      {
+        "id": 655269,
+        "chat_id": "1000004b-0000-4000-8000-000000000075",
+        "model_config_id": "100000aa-0000-4000-8000-000000000170",
+        "created_at": "2026-02-01T02:41:00.000161Z",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "file",
+            "text": "",
+            "mcp_server_config_id": null,
+            "url": "",
+            "media_type": "[redacted 9 chars]",
+            "name": "sample-23",
+            "file_id": "1000001a-0000-4000-8000-000000000026",
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          },
+          {
+            "type": "file",
+            "text": "",
+            "mcp_server_config_id": null,
+            "url": "",
+            "media_type": "[redacted 9 chars]",
+            "name": "sample-22",
+            "file_id": "100000c4-0000-4000-8000-000000000196",
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          },
+          {
+            "type": "file",
+            "text": "",
+            "mcp_server_config_id": null,
+            "url": "",
+            "media_type": "[redacted 9 chars]",
+            "name": "sample-21",
+            "file_id": "100000b0-0000-4000-8000-000000000176",
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          },
+          {
+            "type": "file",
+            "text": "",
+            "mcp_server_config_id": null,
+            "url": "",
+            "media_type": "[redacted 9 chars]",
+            "name": "sample-20",
+            "file_id": "100000b8-0000-4000-8000-000000000184",
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          }
+        ]
+      },
+      {
+        "id": 655268,
+        "chat_id": "1000004b-0000-4000-8000-000000000075",
+        "model_config_id": "100000aa-0000-4000-8000-000000000170",
+        "created_at": "2026-02-01T02:36:00.000156Z",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "reasoning",
+            "text": "[redacted 1 chars]",
+            "mcp_server_config_id": null,
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T02:30:00.000150Z",
+            "completed_at": "2026-02-01T02:31:00.000151Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          },
+          {
+            "type": "tool-call",
+            "text": "",
+            "tool_call_id": "call_sample_048",
+            "tool_name": "attach_file",
+            "mcp_server_config_id": null,
+            "args": {
+              "path": "[redacted 43 chars]"
+            },
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T02:32:00.000152Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          },
+          {
+            "type": "tool-call",
+            "text": "",
+            "tool_call_id": "call_sample_034",
+            "tool_name": "attach_file",
+            "mcp_server_config_id": null,
+            "args": {
+              "path": "[redacted 40 chars]"
+            },
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T02:33:00.000153Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          },
+          {
+            "type": "tool-call",
+            "text": "",
+            "tool_call_id": "call_sample_043",
+            "tool_name": "attach_file",
+            "mcp_server_config_id": null,
+            "args": {
+              "path": "[redacted 41 chars]"
+            },
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T02:34:00.000154Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          },
+          {
+            "type": "tool-call",
+            "text": "",
+            "tool_call_id": "call_sample_021",
+            "tool_name": "attach_file",
+            "mcp_server_config_id": null,
+            "args": {
+              "path": "[redacted 44 chars]"
+            },
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T02:35:00.000155Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          }
+        ],
+        "usage": {
+          "input_tokens": 417,
+          "output_tokens": 89,
+          "total_tokens": 44495,
+          "reasoning_tokens": 1,
+          "cache_read_tokens": 43989,
+          "context_limit": 262144
+        }
+      },
+      {
+        "id": 655266,
+        "chat_id": "1000004b-0000-4000-8000-000000000075",
+        "model_config_id": "100000aa-0000-4000-8000-000000000170",
+        "created_at": "2026-02-01T02:29:00.000149Z",
+        "role": "tool",
+        "content": [
+          {
+            "type": "tool-result",
+            "text": "",
+            "tool_call_id": "call_sample_051",
+            "tool_name": "attach_file",
+            "mcp_server_config_id": null,
+            "result": {
+              "ok": true,
+              "name": "sample-24",
+              "path": "[redacted 37 chars]",
+              "size": 118810,
+              "file_id": "1000003e-0000-4000-8000-000000000062",
+              "media_type": "[redacted 9 chars]"
+            },
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T02:26:00.000146Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          }
+        ]
+      },
+      {
+        "id": 655265,
+        "chat_id": "1000004b-0000-4000-8000-000000000075",
+        "model_config_id": "100000aa-0000-4000-8000-000000000170",
+        "created_at": "2026-02-01T02:29:00.000149Z",
+        "role": "tool",
+        "content": [
+          {
+            "type": "tool-result",
+            "text": "",
+            "tool_call_id": "call_sample_008",
+            "tool_name": "attach_file",
+            "mcp_server_config_id": null,
+            "result": {
+              "ok": true,
+              "name": "sample-25",
+              "path": "[redacted 43 chars]",
+              "size": 131870,
+              "file_id": "10000013-0000-4000-8000-000000000019",
+              "media_type": "[redacted 9 chars]"
+            },
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T02:27:00.000147Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          }
+        ]
+      },
+      {
+        "id": 655264,
+        "chat_id": "1000004b-0000-4000-8000-000000000075",
+        "model_config_id": "100000aa-0000-4000-8000-000000000170",
+        "created_at": "2026-02-01T02:29:00.000149Z",
+        "role": "tool",
+        "content": [
+          {
+            "type": "tool-result",
+            "text": "",
+            "tool_call_id": "call_sample_023",
+            "tool_name": "attach_file",
+            "mcp_server_config_id": null,
+            "result": {
+              "ok": true,
+              "name": "sample-26",
+              "path": "[redacted 47 chars]",
+              "size": 86120,
+              "file_id": "1000001b-0000-4000-8000-000000000027",
+              "media_type": "[redacted 9 chars]"
+            },
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T02:25:00.000145Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          }
+        ]
+      },
+      {
+        "id": 655263,
+        "chat_id": "1000004b-0000-4000-8000-000000000075",
+        "model_config_id": "100000aa-0000-4000-8000-000000000170",
+        "created_at": "2026-02-01T02:29:00.000149Z",
+        "role": "tool",
+        "content": [
+          {
+            "type": "tool-result",
+            "text": "",
+            "tool_call_id": "call_sample_041",
+            "tool_name": "attach_file",
+            "mcp_server_config_id": null,
+            "result": {
+              "ok": true,
+              "name": "sample-27",
+              "path": "[redacted 37 chars]",
+              "size": 92554,
+              "file_id": "10000077-0000-4000-8000-000000000119",
+              "media_type": "[redacted 9 chars]"
+            },
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T02:28:00.000148Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          }
+        ]
+      },
+      {
+        "id": 655262,
+        "chat_id": "1000004b-0000-4000-8000-000000000075",
+        "model_config_id": "100000aa-0000-4000-8000-000000000170",
+        "created_at": "2026-02-01T02:29:00.000149Z",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "file",
+            "text": "",
+            "mcp_server_config_id": null,
+            "url": "",
+            "media_type": "[redacted 9 chars]",
+            "name": "sample-27",
+            "file_id": "10000077-0000-4000-8000-000000000119",
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          },
+          {
+            "type": "file",
+            "text": "",
+            "mcp_server_config_id": null,
+            "url": "",
+            "media_type": "[redacted 9 chars]",
+            "name": "sample-26",
+            "file_id": "1000001b-0000-4000-8000-000000000027",
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          },
+          {
+            "type": "file",
+            "text": "",
+            "mcp_server_config_id": null,
+            "url": "",
+            "media_type": "[redacted 9 chars]",
+            "name": "sample-25",
+            "file_id": "10000013-0000-4000-8000-000000000019",
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          },
+          {
+            "type": "file",
+            "text": "",
+            "mcp_server_config_id": null,
+            "url": "",
+            "media_type": "[redacted 9 chars]",
+            "name": "sample-24",
+            "file_id": "1000003e-0000-4000-8000-000000000062",
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          }
+        ]
+      },
+      {
+        "id": 655261,
+        "chat_id": "1000004b-0000-4000-8000-000000000075",
+        "model_config_id": "100000aa-0000-4000-8000-000000000170",
+        "created_at": "2026-02-01T02:24:00.000144Z",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "reasoning",
+            "text": "[redacted 1 chars]",
+            "mcp_server_config_id": null,
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T02:18:00.000138Z",
+            "completed_at": "2026-02-01T02:19:00.000139Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          },
+          {
+            "type": "tool-call",
+            "text": "",
+            "tool_call_id": "call_sample_041",
+            "tool_name": "attach_file",
+            "mcp_server_config_id": null,
+            "args": {
+              "path": "[redacted 37 chars]"
+            },
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T02:20:00.000140Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          },
+          {
+            "type": "tool-call",
+            "text": "",
+            "tool_call_id": "call_sample_023",
+            "tool_name": "attach_file",
+            "mcp_server_config_id": null,
+            "args": {
+              "path": "[redacted 47 chars]"
+            },
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T02:21:00.000141Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          },
+          {
+            "type": "tool-call",
+            "text": "",
+            "tool_call_id": "call_sample_008",
+            "tool_name": "attach_file",
+            "mcp_server_config_id": null,
+            "args": {
+              "path": "[redacted 43 chars]"
+            },
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T02:22:00.000142Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          },
+          {
+            "type": "tool-call",
+            "text": "",
+            "tool_call_id": "call_sample_051",
+            "tool_name": "attach_file",
+            "mcp_server_config_id": null,
+            "args": {
+              "path": "[redacted 37 chars]"
+            },
+            "url": "",
+            "media_type": "",
+            "file_id": null,
+            "file_name": "",
+            "start_line": 0,
+            "end_line": 0,
+            "content": "",
+            "created_at": "2026-02-01T02:23:00.000143Z",
+            "context_file_path": "",
+            "context_file_agent_id": null,
+            "skill_name": "",
+            "skill_source": "",
+            "workspace_file_path": "",
+            "workspace_file_name": "",
+            "workspace_file_size": 0,
+            "workspace_file_workspace_id": "00000000-0000-0000-0000-000000000000"
+          }
+        ],
+        "usage": {
+          "input_tokens": 426,
+          "output_tokens": 81,
+          "total_tokens": 44072,
+          "reasoning_tokens": 1,
+          "cache_read_tokens": 43565,
+          "context_limit": 262144
+        }
+      }
+    ],
+    "queued_messages": [],
+    "has_more": true,
+    "turn_start_id": 655134
+  }
+}

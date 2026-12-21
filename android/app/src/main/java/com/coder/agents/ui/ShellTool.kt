@@ -1,0 +1,109 @@
+package com.coder.agents.ui
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import com.coder.agents.R
+import com.coder.agents.conversation.DisplayPreferences
+import com.coder.agents.conversation.MessageBlock
+import com.coder.agents.conversation.ShellCommand
+import com.coder.agents.conversation.receiptDuration
+import com.coder.agents.ui.theme.CoderTheme
+
+@Composable
+internal fun ShellTool(tool: MessageBlock.Tool, shell: ShellCommand, raw: String?, running: Boolean,
+    failed: Boolean, mode: String) {
+    val recessed = LocalInsideReceipt.current
+    val poll = tool.name == "process_output"
+    if (!poll && shell.command.isBlank()) return
+    val output = raw ?: shell.output
+    val hasDetails = output.isNotBlank() || shell.error.isNotEmpty()
+    val colors = CoderTheme.colors
+    val start = if (running && !poll && !shell.backgrounded) {
+        tool.startedAt?.toEpochMilli() ?: if (recessed) null else rememberSaveable { System.currentTimeMillis() }
+    } else null
+    if (!poll && running && !hasDetails && !shell.backgrounded) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            CoderSpinner()
+            Text(stringResource(R.string.conversation_running), style = CoderTheme.type.bodySmall, color = colors.contentSecondary)
+            Text(shell.command, Modifier.weight(1f), style = CoderTheme.type.code, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (start != null) CommandElapsed(start)
+            CopyButton(shell.command, stringResource(R.string.tool_copy_command))
+        }
+        return
+    }
+    val checking = running || shell.processRunning
+    val label = shellLabel(tool, shell, running && (recessed || poll), !running && failed)
+    val signal = shell.signal?.takeUnless { checking }
+    val preview = hasDetails || !poll && (running || shell.backgrounded || signal != null)
+    val auto = mode == DisplayPreferences.Auto
+    val body: (@Composable () -> Unit)? = if (poll && !hasDetails) null else {
+        {
+            if (start != null) CommandElapsed(start, Modifier.padding(start = 12.dp, top = 8.dp))
+            ToolDetail(buildAnnotatedString {
+                withStyle(SpanStyle(color = colors.contentPrimary)) { append(shell.command) }
+                if (output.isNotEmpty()) {
+                    if (length > 0) append('\n')
+                    withStyle(SpanStyle(color = if (failed) colors.contentDestructive else colors.contentSecondary)) { append(output) }
+                }
+                if (shell.error.isNotEmpty()) {
+                    if (length > 0) append('\n')
+                    withStyle(SpanStyle(color = colors.contentDestructive)) { append(shell.error) }
+                }
+            })
+        }
+    }
+    key(mode, auto && preview) {
+        val exit = if (recessed) shell.exitCode?.takeIf { signal == null && it > 0 } else shell.exitCode
+        ToolCard(label, null, running, failed || recessed && signal == null && shell.error.isNotBlank(), exitCode = exit,
+            initiallyExpanded = mode == DisplayPreferences.Expanded || auto && preview,
+            leadingIcon = {
+                val description = when (signal) {
+                    "kill" -> stringResource(R.string.tool_signal_killed)
+                    "terminate" -> stringResource(R.string.tool_signal_terminated)
+                    else -> null
+                }
+                Icon(painterResource(if (signal == null) R.drawable.ic_tool_terminal else R.drawable.ic_signal),
+                    description, Modifier.size(16.dp), tint = colors.contentSecondary)
+            },
+            secondaryLabel = if (recessed) receiptDuration(shell.durationMs?.toLong())
+                else shell.duration.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.tool_command_duration, it) },
+            actions = {
+                if (!poll) CopyButton(shell.command, stringResource(R.string.tool_copy_command))
+                else if (output.isNotBlank()) CopyButton(output, stringResource(R.string.tool_copy_output))
+            }, content = body)
+    }
+}
+
+@Composable
+internal fun shellLabel(tool: MessageBlock.Tool, shell: ShellCommand, running: Boolean, failed: Boolean): String {
+    val poll = tool.name == "process_output"
+    val checking = running || shell.processRunning
+    return when {
+        poll && shell.command.isEmpty() -> stringResource(R.string.tool_process_output)
+        poll -> stringResource(when {
+            checking -> R.string.tool_process_checking
+            shell.exitCode != null && shell.exitCode != 0 -> R.string.tool_process_failed
+            else -> R.string.tool_process_checked
+        }, shell.command)
+        else -> stringResource(when {
+            running -> R.string.receipt_running
+            failed -> R.string.tool_command_failed
+            shell.backgrounded -> R.string.tool_command_background
+            else -> R.string.tool_command_ran
+        }, tool.commandSummary.ifEmpty { shell.command })
+    }
+}

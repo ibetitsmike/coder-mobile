@@ -1,0 +1,8 @@
+diff --git a/p.go b/p.go
+--- a/p.go
++++ b/p.go
+@@ -1,4 +1,2 @@
+ package p
+-// Deprecated: old.
+-func Old() {}
+ 

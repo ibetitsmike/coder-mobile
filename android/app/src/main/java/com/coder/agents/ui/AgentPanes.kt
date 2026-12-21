@@ -1,0 +1,94 @@
+package com.coder.agents.ui
+
+import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.window.layout.FoldingFeature
+import androidx.window.layout.WindowInfoTracker
+import com.coder.agents.ui.theme.CoderTheme
+
+@Composable
+private fun separatingFold(): FoldingFeature? {
+    val activity = LocalActivity.current ?: return null
+    val info by remember(activity) {
+        WindowInfoTracker.getOrCreate(activity).windowLayoutInfo(activity)
+    }.collectAsState(null)
+    return info?.displayFeatures?.filterIsInstance<FoldingFeature>()?.firstOrNull { it.isSeparating }
+}
+
+@Composable
+private fun FoldingFeature.relativeTo(offset: Offset, width: Dp): PaneHinge {
+    val rect = bounds
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    return with(LocalDensity.current) {
+        if (orientation == FoldingFeature.Orientation.HORIZONTAL) {
+            PaneHinge((rect.top - offset.y).toDp(), (rect.bottom - offset.y).toDp(), true)
+        } else {
+            val left = (rect.left - offset.x).toDp()
+            val right = (rect.right - offset.x).toDp()
+            if (rtl) PaneHinge(width - right, width - left, false) else PaneHinge(left, right, false)
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun AgentPanes(
+    width: Dp,
+    selected: Boolean,
+    list: @Composable (Boolean) -> Unit,
+    chat: @Composable (Boolean) -> Unit,
+    panel: (@Composable (Boolean) -> Unit)? = null,
+) {
+    val rail = width >= railThreshold
+    val fold = if (rail) separatingFold() else null
+    var position by remember { mutableStateOf(Offset.Zero) }
+    val track = if (fold == null) Modifier else Modifier.onGloballyPositioned { position = it.positionInWindow() }
+    BoxWithConstraints(Modifier.fillMaxSize().then(track)) {
+        val hinge = fold?.relativeTo(position, maxWidth)
+        val open = panel != null
+        var chatFocused by remember { mutableStateOf(false) }
+        val keyboard = WindowInsets.isImeVisible && chatFocused
+        val split = paneSplit(width, maxWidth, maxHeight, open, keyboard, hinge)
+        val shape = RoundedCornerShape(8.dp)
+        val colors = CoderTheme.colors
+        val pane = if (!rail) Modifier else Modifier.clip(shape).background(colors.surfacePrimary)
+            .border(1.dp, colors.borderDefault, shape).padding(1.dp)
+        fun side(first: Boolean): Modifier {
+            val size = when {
+                split == null -> Modifier.fillMaxSize()
+                split.stacked && first -> Modifier.fillMaxWidth().height(split.first)
+                split.stacked -> Modifier.fillMaxSize().padding(top = split.first + split.gap)
+                first -> Modifier.fillMaxHeight().width(split.first)
+                else -> Modifier.fillMaxSize().padding(start = split.first + split.gap)
+            }
+            return size.then(pane)
+        }
+        if (!selected || split != null && !open) Box(side(true)) { list(rail) }
+        if (selected || split != null) {
+            Box(side(open).onFocusChanged { chatFocused = it.hasFocus }.focusGroup()) { chat(split != null) }
+        }
+        if (panel != null) {
+            val state = rememberSaveableStateHolder()
+            if (!(rail && split == null && keyboard)) state.SaveableStateProvider("git") {
+                Box(if (split != null) side(false) else Modifier) { panel(split != null) }
+            }
+        }
+    }
+}

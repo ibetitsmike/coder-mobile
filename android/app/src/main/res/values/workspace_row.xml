@@ -1,0 +1,11 @@
+<resources>
+    <string name="workspace_status_starting">Starting</string>
+    <string name="workspace_status_stopping">Stopping</string>
+    <string name="workspace_status_stopped">Stopped</string>
+    <string name="workspace_status_failed">Failed</string>
+    <string name="workspace_status_pending">Pending</string>
+    <string name="workspace_status_canceling">Canceling</string>
+    <string name="workspace_status_canceled">Canceled</string>
+    <string name="workspace_status_deleting">Deleting</string>
+    <string name="workspace_status_deleted">Deleted</string>
+</resources>

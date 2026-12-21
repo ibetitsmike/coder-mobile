@@ -1,0 +1,36 @@
+package com.coder.agents.chats
+
+import androidx.compose.runtime.mutableStateMapOf
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+internal class ChatWrite(val edit: ChatEdit) {
+    val result = CompletableDeferred<Exception?>()
+}
+
+internal class ChatWrites(private val send: suspend (String, ChatEdit) -> Unit) {
+    private val inFlight = mutableStateMapOf<String, ChatWrite>()
+    val pending: Map<String, ChatWrite> get() = inFlight
+
+    fun submit(scope: CoroutineScope, id: String, edit: ChatEdit) {
+        if (id in inFlight) return
+        val write = ChatWrite(edit)
+        inFlight[id] = write
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            withContext(NonCancellable) {
+                try {
+                    send(id, edit)
+                    write.result.complete(null)
+                } catch (e: Exception) {
+                    write.result.complete(e)
+                }
+            }
+        }
+    }
+
+    fun consume(id: String, write: ChatWrite) = inFlight.remove(id, write)
+}

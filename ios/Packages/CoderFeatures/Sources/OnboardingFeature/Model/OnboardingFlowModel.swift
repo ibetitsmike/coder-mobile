@@ -1,0 +1,271 @@
+import CoderAPI
+import CoderAuth
+import CoderModels
+import CoderNotifications
+import Foundation
+import Observation
+
+/// A completed sign-in: the stored account, its session and the user.
+public struct OnboardingResult: Sendable {
+    public var account: SavedAccount
+    public var session: SessionCredentials
+    public var client: APIClient
+    public var user: User
+
+    public init(account: SavedAccount, session: SessionCredentials, client: APIClient, user: User) {
+        self.account = account
+        self.session = session
+        self.client = client
+        self.user = user
+    }
+}
+
+/// Screens 01 to 06 (docs/10): capability check, browser sign-in, the
+/// current user request, and the device opt-ins.
+@MainActor
+@Observable
+public final class OnboardingFlowModel {
+    public enum Route: Hashable, Sendable {
+        case deploymentURL
+        case found
+        case ready
+    }
+
+    public var path: [Route]
+    public let urlModel: DeploymentURLModel
+    public private(set) var report: DeploymentCheckReport?
+    public private(set) var isSigningIn = false
+    /// Shown inline on screen 03 after a failed sign-in.
+    public private(set) var signInError: String?
+    public private(set) var result: OnboardingResult?
+    public var requireBiometry = false
+    /// Screen 06's "Notify me when" toggles for the account just signed in.
+    /// An account that never chose starts with the design's two on; "Not
+    /// Now" turns everything off.
+    public var notifications: NotificationSettings
+    /// The stack's root is 02 instead of Welcome.
+    public let startsAtURL: Bool
+    /// Set when the flow runs in a sheet (Add Deployment): 02 shows Cancel.
+    public let onCancel: (@MainActor () -> Void)?
+    /// Opens the built-in demo from Welcome. Nil offers none.
+    public let onTryDemo: (@MainActor () -> Void)?
+
+    private var capabilities: DeploymentCapabilities?
+    private let auth: AuthService
+    private let onForget: @MainActor (SavedAccount) -> Void
+    private let onSessionExpired: @Sendable (DeploymentID) async -> Void
+    private let onFinish: @MainActor (OnboardingResult, _ requireBiometry: Bool) -> Void
+    private let defaults: UserDefaults
+
+    /// `startAtURL` makes 02 the root, for adding a deployment or signing in
+    /// again, so Welcome is not reachable.
+    public init(
+        auth: AuthService,
+        startAtURL: Bool,
+        prefill: String = "",
+        onCancel: (@MainActor () -> Void)? = nil,
+        onTryDemo: (@MainActor () -> Void)? = nil,
+        onForget: @escaping @MainActor (SavedAccount) -> Void = { _ in },
+        onSessionExpired: @escaping @Sendable (DeploymentID) async -> Void,
+        defaults: UserDefaults = .standard,
+        onFinish: @escaping @MainActor (OnboardingResult, _ requireBiometry: Bool) -> Void
+    ) {
+        self.auth = auth
+        self.defaults = defaults
+        notifications = NotificationSettings()
+        self.onForget = onForget
+        self.onSessionExpired = onSessionExpired
+        self.onFinish = onFinish
+        startsAtURL = startAtURL
+        self.onCancel = onCancel
+        self.onTryDemo = onTryDemo
+        path = []
+        let owner = WeakOwner()
+        urlModel = DeploymentURLModel(
+            input: DeploymentAddress(prefill)?.fieldText ?? prefill,
+            recents: Self.recents(auth.accounts),
+            check: { address in await owner.model?.check(address) },
+            removeRecent: { recent in owner.model?.removeRecent(recent) }
+        )
+        owner.model = self
+    }
+
+    public var identity: SignedInIdentity? {
+        guard let result else { return nil }
+        return SignedInIdentity(
+            name: result.account.name,
+            username: result.account.username,
+            avatarURL: result.account.avatarURL,
+            host: DeploymentAddress(result.account.deployment.rawValue)?.displayHost ?? result.account.deployment.rawValue
+        )
+    }
+
+    public func showDeploymentURL() {
+        path = urlPath
+    }
+
+    private var urlPath: [Route] { startsAtURL ? [] : [.deploymentURL] }
+
+    /// "Use a Different Deployment": back to 02.
+    public func useDifferentDeployment() {
+        signInError = nil
+        path = urlPath
+    }
+
+    /// Opens the authentication sheet, exchanges the code, then loads the
+    /// user (docs/03 sections 2.3 to 2.6 and 5).
+    public func signIn(present: @escaping WebAuthenticationPresenter) async {
+        guard let capabilities, let report, !isSigningIn else { return }
+        let host = report.address.displayHost
+        isSigningIn = true
+        signInError = nil
+        defer { isSigningIn = false }
+
+        let session: SessionCredentials
+        do {
+            session = try await auth.signIn(capabilities, present: present, onExpired: { [onSessionExpired] in
+                await onSessionExpired(capabilities.deployment)
+            })
+        } catch {
+            signInError = SignInFailureMessage.message(for: error, host: host)
+            return
+        }
+
+        // New credentials must never be used with the previous user's preferences.
+        let previous = auth.accounts.account(for: capabilities.deployment)
+        if previous != nil { auth.accounts.markSignedOut(capabilities.deployment) }
+        let client = auth.apiClient(for: session)
+        let user: User
+        do {
+            user = try await client.send(API.getAuthenticatedUser())
+        } catch {
+            signInError = Self.message(for: error, host: host)
+            return
+        }
+
+        let account = SavedAccount(
+            deployment: capabilities.deployment,
+            userID: user.id,
+            username: user.username,
+            name: user.name ?? "",
+            avatarURL: user.avatarURL.flatMap { URL(string: $0) },
+            lastUsedAt: .now,
+            signedOut: false
+        )
+        if let previous, previous.userID != account.userID { onForget(previous) }
+        auth.accounts.upsert(account)
+        auth.accounts.setCurrent(account.deployment)
+        result = OnboardingResult(account: account, session: session, client: client, user: user)
+        notifications = NotificationSettings.load(from: defaults, scope: Self.notificationScope(account))
+        if !notifications.notifiesAboutAnything {
+            notifications.questions = true
+            notifications.finishedTurns = true
+        }
+        path.append(.ready)
+    }
+
+    /// The signed-in session reads these choices at startup and requests
+    /// notification permission without blocking entry to the app.
+    public func finish() {
+        guard let result else { return }
+        notifications.save(to: defaults, scope: Self.notificationScope(result.account))
+        onFinish(result, requireBiometry)
+    }
+
+    private static func notificationScope(_ account: SavedAccount) -> String {
+        NotificationSettings.scope(deployment: account.deployment.rawValue, userID: account.userID)
+    }
+
+    /// "Not Now": enters the app with everything off.
+    public func finishWithDefaults() {
+        guard let result else { return }
+        let scope = Self.notificationScope(result.account)
+        var off = NotificationSettings.load(from: defaults, scope: scope)
+        off.questions = false
+        off.finishedTurns = false
+        off.buildFailures = false
+        off.save(to: defaults, scope: scope)
+        onFinish(result, false)
+    }
+
+    func check(_ address: DeploymentAddress) async -> ConnectFailureReport? {
+        let probe = auth.makeProbe()
+        do {
+            let capabilities = try await probe.run(baseURL: address.baseURL)
+            self.capabilities = capabilities
+            report = DeploymentCheckReport(capabilities, address: address)
+            signInError = nil
+            if path.last != .found { path.append(.found) }
+            return nil
+        } catch {
+            return Self.report(error, address: address, lastRequest: probe.lastRequest)
+        }
+    }
+
+    func removeRecent(_ recent: RecentDeployment) {
+        guard let deployment = DeploymentID(baseURL: recent.address.baseURL) else { return }
+        if let account = auth.accounts.account(for: deployment) { onForget(account) }
+        auth.accounts.remove(deployment)
+    }
+
+    static func recents(_ accounts: AccountDirectory) -> [RecentDeployment] {
+        accounts.accounts.compactMap { account in
+            DeploymentAddress(account.deployment.rawValue).map {
+                RecentDeployment(address: $0, lastUsedAt: account.lastUsedAt, signedOut: account.signedOut)
+            }
+        }
+    }
+
+    /// The screen 04 state with the diagnostics block from docs/02,
+    /// Observability.
+    static func report(_ failure: AuthFailure, address: DeploymentAddress, lastRequest: AuthRequestRecord?) -> ConnectFailureReport {
+        var serverVersion = "unknown"
+        if case .versionUnsupported(let version, _) = failure { serverVersion = version }
+        let lines = [
+            "Deployment: \(address.baseURL.absoluteString)",
+            "App: \(APIClient.defaultUserAgent)",
+            "Server: \(serverVersion)",
+            "Last request: \(lastRequest.map { "\($0.method) \($0.path)" } ?? "none")",
+            "Result: \(lastRequest.map { [$0.status.map(String.init), $0.detail].compactMap { $0 }.joined(separator: " ") } ?? "none")",
+            "Error: \(String(describing: failure))",
+        ]
+        return ConnectFailureReport(
+            failure: ConnectFailure(failure, host: address.displayHost),
+            lastRequest: lastRequest?.summary ?? "",
+            diagnostics: lines.joined(separator: "\n")
+        )
+    }
+
+    static func message(for error: APIError, host: String) -> String {
+        switch error {
+        case .transport(_, let description):
+            ConnectFailure.network(host: host, reason: description).message
+        case .http(let status, let response, _):
+            ConnectFailure.unexpected(host: host, detail: response?.message ?? "HTTP \(status)").message
+        case .decoding(let description):
+            ConnectFailure.unexpected(host: host, detail: description).message
+        case .unauthenticated:
+            ConnectFailure.unexpected(host: host, detail: "HTTP 401").message
+        }
+    }
+}
+
+/// Lets the URL model's closures reach the flow model without a retain cycle.
+@MainActor
+private final class WeakOwner {
+    weak var model: OnboardingFlowModel?
+}
+
+extension OnboardingFlowModel.Route {
+    /// The stack path on the split layout, where 02 is the root: the model's
+    /// 02 entry is dropped.
+    static func brandedPath(_ path: [Self], startsAtURL: Bool) -> [Self] {
+        startsAtURL ? path : Array(path.drop(while: { $0 == .deploymentURL }))
+    }
+
+    /// The model path for a split layout stack path, so folding the device
+    /// keeps Back to 02 on the compact stack.
+    static func modelPath(branded path: [Self], startsAtURL: Bool) -> [Self] {
+        startsAtURL ? path : [.deploymentURL] + path
+    }
+}

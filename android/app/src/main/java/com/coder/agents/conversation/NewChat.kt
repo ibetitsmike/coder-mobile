@@ -1,0 +1,296 @@
+package com.coder.agents.conversation
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.coder.agents.auth.HttpFailure
+import com.coder.agents.auth.Session
+import com.coder.agents.auth.SessionExpired
+import com.coder.agents.chats.ChatProject
+import java.io.IOException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONException
+import org.json.JSONObject
+
+internal data class NewChatOptions(
+    val organization: String,
+    val catalog: ModelCatalog,
+    val personal: ModelOverride,
+    val mcp: McpServers,
+)
+
+internal data class NewChatState(
+    val organizations: List<Organization> = emptyList(),
+    val organization: String? = null,
+    val workspaces: List<ChatWorkspace> = emptyList(),
+    val workspace: String? = null,
+    val project: String? = null,
+    val options: NewChatOptions? = null,
+    val setup: ModelSetup? = null,
+    val skills: Skills? = null,
+    val draft: ComposerDraft = ComposerDraft(),
+    val pickedMcp: List<String>? = null,
+    val planning: Boolean = false,
+    val modifierEnter: Boolean = true,
+    val loading: Boolean = true,
+    val denied: Boolean = false,
+    val submitting: Boolean = false,
+    val created: String? = null,
+    val failed: Boolean = false,
+    val error: String? = null,
+) {
+    val mcpIds get() = pickedMcp ?: options?.mcp?.defaults.orEmpty()
+    val skillScope get() = organization?.let { SkillScope(it, project) }
+    val model get() = options?.catalog?.selected(draft.model, options.personal.model)
+    val effort get() = model?.let { selected ->
+        selected.effort(draft.effort?.takeIf { it in selected.efforts }
+            ?: options?.personal?.takeIf { it.model == selected.id }?.effort)
+    }
+    val canDraft get() = !denied && !loading && !submitting && created == null &&
+        organization != null && options?.organization == organization
+    val enabled get() = canDraft && model != null
+    val connectedWorkspace get() = availableWorkspaces.find { it.id == workspace && it.connected }?.id
+    val canSend get() = enabled && draft.sendable && (connectedWorkspace != null || draft.files.none { it.deferred && it.workspace })
+    val availableWorkspaces get() = workspaces.filter { it.organization == organization }
+    fun projects(all: List<ChatProject>) = all.filter { it.organization == organization }
+}
+
+internal class NewChat(
+    private val session: Session,
+    private val preference: (String) -> String?,
+    private val skillDirectory: SkillDirectory = SkillDirectory(session),
+    private val save: (String, String?) -> Unit,
+) {
+    private val origin = session.account.origin
+    val mcpConnections = origin.mcpConnections
+    val apiKeys = origin.apiKeys
+    private val requests = NewChatRequests(origin)
+    var state by mutableStateOf(NewChatState())
+        private set
+
+    private suspend fun organizations(): List<Organization> = coroutineScope {
+        val permission = async { JSONObject(session.request(requests.permissions())).getBoolean("createChat") }
+        val entitlements = async {
+            try {
+                multipleOrganizations(session.get(requests.entitlements))
+            } catch (e: HttpFailure) {
+                if (e.status != 404) throw e
+                false
+            }
+        }
+        val orgs = decodeOrganizations(session.get(requests.organizations))
+        if (!permission.await()) return@coroutineScope emptyList()
+        if (orgs.size <= 1 && !entitlements.await()) return@coroutineScope orgs
+        val allowed = JSONObject(session.request(requests.permissions(orgs)))
+        orgs.filter { allowed.optBoolean(it.id) }
+    }
+
+    private suspend fun options(org: String): NewChatOptions = coroutineScope {
+        val models = async { ModelCatalog.decode(session.get(origin.models(org)), org) }
+        val personal = async { rootOverride(session.get(requests.overrides(org))) }
+        val mcp = McpServers.decode(session.get(origin.mcpServers(org)), preference(mcpKey(org)))
+        NewChatOptions(org, models.await(), personal.await(), mcp)
+    }
+
+    suspend fun load() {
+        if (state.submitting || state.created != null) return
+        state = state.copy(loading = true, setup = null, failed = false, denied = false, error = null)
+        try {
+            val loaded = withContext(Dispatchers.Default) {
+                val workspaces = async { decodeWorkspaces(session.get(requests.workspaces)) }
+                val shortcut = async {
+                    JSONObject(session.get(origin.userPreferences)).modifierEnter
+                }
+                val orgs = organizations()
+                val selected = state.organization ?: preference("agents.selected-organization-id")
+                val org = orgs.find { it.id == selected } ?: orgs.find { it.default } ?: orgs.firstOrNull()
+                val options = org?.let { options(it.id) }
+                val available = workspaces.await()
+                val workspace = (state.workspace ?: preference("agents.selected-workspace-id"))?.takeIf { id ->
+                    available.any { it.id == id && it.organization == org?.id }
+                }
+                state.copy(organizations = orgs, organization = org?.id, denied = org == null, workspaces = available,
+                    workspace = workspace, options = options, modifierEnter = shortcut.await(), loading = false)
+            }
+            val selected = loaded.model?.id
+            val stored = selected?.let { preference("agents.reasoning-effort.$it") }
+            val draft = if (loaded.organization == state.organization) loaded.draft else ComposerDraft(
+                text = loaded.draft.text, files = loaded.draft.files.filter { it.staged })
+            state = loaded.copy(draft = draft.copy(effort = draft.effort ?: stored),
+                pickedMcp = loaded.pickedMcp.takeIf { loaded.organization == state.organization })
+        } catch (e: SessionExpired) {
+            throw e
+        } catch (e: IOException) {
+            loadFailed(e)
+        } catch (e: JSONException) {
+            loadFailed(e)
+        }
+    }
+
+    suspend fun loadSetup() {
+        val options = state.options ?: return
+        val slug = state.organizations.first { it.id == options.organization }.slug
+        val setup = withContext(Dispatchers.Default) { session.modelSetup(options.catalog, options.organization, slug) }
+        if (state.options === options) state = state.copy(setup = setup)
+    }
+
+    private fun loadFailed(error: Exception) {
+        state = state.copy(loading = false, failed = true, options = null, error = (error as? HttpFailure)?.apiMessage)
+    }
+
+    suspend fun reloadSkills(refreshProject: Boolean) {
+        val scope = state.skillScope ?: return
+        val skills = skillDirectory.load(scope, refreshProject)
+        if (state.skillScope == scope) state = state.copy(skills = skills)
+    }
+
+    fun chooseOrganization(id: String) {
+        if (state.submitting || state.organization == id || state.organizations.none { it.id == id }) return
+        save("agents.selected-organization-id", id)
+        save("agents.selected-workspace-id", null)
+        state = state.copy(organization = id, workspace = null, project = null, options = null, setup = null, skills = null, pickedMcp = null,
+            draft = state.draft.dropSkills(setOf(SkillSource.Project, SkillSource.Organization, SkillSource.Workspace))
+                .copy(files = state.draft.files.filter { it.staged }, model = null, effort = null), loading = true)
+    }
+
+    fun toggleMcp(id: String) {
+        if (!state.enabled) return
+        val options = state.options ?: return
+        val ids = options.mcp.toggle(id, state.mcpIds) ?: return
+        state = state.copy(pickedMcp = ids)
+        save(mcpKey(options.organization), JSONArray(ids).toString())
+    }
+
+    fun chooseWorkspace(id: String?) {
+        if (!state.canDraft || (id != null && state.availableWorkspaces.none { it.id == id })) return
+        save("agents.selected-workspace-id", id)
+        val changed = state.copy(workspace = id)
+        state = if (changed.connectedWorkspace != null) changed else changed.copy(draft = changed.draft.copy(
+            files = changed.draft.files.filterNot { it.workspace }))
+    }
+
+    fun chooseProject(id: String?) {
+        if (state.enabled && state.project != id) {
+            state = state.copy(project = id, skills = null, draft = state.draft.dropSkills(setOf(SkillSource.Project)))
+        }
+    }
+    fun plan() { if (state.enabled) state = state.copy(planning = !state.planning) }
+    fun edit(change: (ComposerDraft) -> ComposerDraft) {
+        if (state.canDraft) state = state.copy(draft = change(state.draft))
+    }
+
+    fun share(text: String, images: List<DraftFile>) {
+        if (state.submitting) return
+        if (state.created != null) clear()
+        val draft = state.draft
+        val prompt = when {
+            text.isBlank() -> draft.text
+            draft.text.isEmpty() -> text
+            else -> draft.text + "\n" + text
+        }
+        val next = draft.copy(text = prompt, files = draft.files + images)
+        state = if (state.enabled) state.copy(draft = next, failed = false, error = null) else state.copy(draft = next)
+    }
+
+    suspend fun upload(file: DraftFile) {
+        if (!state.canDraft) return
+        val org = state.organization ?: return
+        val provider = state.model?.providerType
+        val workspace = state.connectedWorkspace.takeIf { state.enabled }
+        val result = session.upload(file, org, provider, workspace, null) { next -> edit { it.replace(file, next) } }
+        edit { it.replace(file, result) }
+    }
+
+    fun chooseModel(id: String) {
+        if (!state.enabled || state.options?.catalog?.model(id) == null) return
+        state = state.copy(draft = state.draft.copy(model = id, effort = preference("agents.reasoning-effort.$id")))
+    }
+
+    fun chooseEffort(effort: String) {
+        val model = state.model ?: return
+        if (!state.enabled || effort !in model.efforts) return
+        save("agents.reasoning-effort.${model.id}", effort)
+        state = state.copy(draft = state.draft.copy(effort = effort))
+    }
+
+    suspend fun submit(projects: List<ChatProject>) {
+        val current = state
+        if (!current.canSend) return
+        val options = current.options ?: return
+        val project = current.project?.takeIf { id -> current.projects(projects).any { it.id == id } }
+        val draft = if (project == null) current.draft.dropSkills(setOf(SkillSource.Project)) else current.draft
+        if (!draft.sendable) {
+            state = current.copy(draft = draft, project = project)
+            return
+        }
+        val model = current.model ?: return
+        val deferred = draft.files.filter { it.deferred && it.workspace }
+        state = current.copy(submitting = true, failed = false, error = null)
+        withContext(NonCancellable) {
+            try {
+                for (file in draft.files.filter { it.staged }) {
+                    val result = session.upload(file.copy(deferred = false), options.organization, model.providerType, null, null)
+                    state = state.copy(draft = state.draft.replace(file, result))
+                    if (result.issue != null) {
+                        state = state.copy(submitting = false)
+                        return@withContext
+                    }
+                }
+                val input = TurnInput(draft.text, model.id, current.effort, state.draft.uploaded, draft.skills)
+                val request = requests.create(options.organization, input, current.mcpIds, current.workspace, project, current.planning,
+                    deferred = deferred.isNotEmpty())
+                val created = JSONObject(session.request(request)).getString("id")
+                if (!validResourceId(created)) throw IOException()
+                if (deferred.isNotEmpty()) sendDeferred(created, deferred, input, current.mcpIds)
+                state = NewChatState(created = created, loading = false)
+            } catch (e: SessionExpired) {
+                throw e
+            } catch (e: IOException) {
+                state = state.copy(submitting = false, failed = true, error = (e as? HttpFailure)?.apiMessage)
+            } catch (_: JSONException) {
+                state = state.copy(submitting = false, failed = true)
+            }
+        }
+    }
+
+    private suspend fun sendDeferred(id: String, files: List<DraftFile>, input: TurnInput, mcpIds: List<String>) {
+        val chat = ConversationRequests(origin, id)
+        var sending = false
+        try {
+            val uploads = files.map { file ->
+                val info = requireNotNull(file.info)
+                val upload = chat.uploadWorkspace(info.name, info.media, requireNotNull(file.source)::open)
+                val response = session.request(upload)
+                try {
+                    UploadedFile.decode(response, requireNotNull(state.workspace))
+                } catch (error: JSONException) {
+                    throw IOException(error)
+                }
+            }
+            sending = true
+            session.request(requests.firstMessage(chat.chat, input.copy(files = input.files + uploads), mcpIds, state.planning))
+        } catch (e: SessionExpired) {
+            throw e
+        } catch (failure: IOException) {
+            try {
+                session.request(chat.archive(true))
+            } catch (e: SessionExpired) {
+                throw e
+            } catch (error: IOException) {
+                if (sending && error is HttpFailure && error.status == 409) return
+            }
+            throw failure
+        }
+    }
+
+    fun clear() {
+        if (state.submitting) return
+        val draft = state.draft.interruptedUploads().dropSkills(setOf(SkillSource.Project))
+        state = NewChatState(draft = draft, organization = state.organization)
+    }
+}

@@ -1,0 +1,13 @@
+diff --git a/server/handler.go b/server/handler.go
+--- a/server/handler.go
++++ b/server/handler.go
+@@ -10,7 +10,7 @@ func main() {
+ package server
+ 
+-func handle(w http.ResponseWriter, r *http.Request) {
+-	name := r.URL.Query().Get("name")
++func handleRequest(w http.ResponseWriter, r *http.Request) {
++	name := r.URL.Query().Get("user")
+ 	fmt.Fprintf(w, "hello %s", name)
+ }
+ 

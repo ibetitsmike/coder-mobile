@@ -1,0 +1,203 @@
+{
+  "f485c87c-6b73-58d6-b1cb-faaf58e2861a": [
+    {
+      "id": "f8cf7935-8126-5f32-a077-b99be8b527ec",
+      "parent_id": null,
+      "created_at": "2025-12-31T08:00:00.000000Z",
+      "updated_at": "2025-12-31T10:00:00.000000Z",
+      "first_connected_at": "2025-12-31T08:00:00.000000Z",
+      "last_connected_at": "2025-12-31T10:00:00.000000Z",
+      "disconnected_at": null,
+      "started_at": "2025-12-31T08:00:00.000000Z",
+      "ready_at": "2025-12-31T08:00:00.000000Z",
+      "status": "connected",
+      "lifecycle_state": "ready",
+      "name": "main",
+      "resource_id": "61233bae-9b88-5e80-85a7-9c234160daf7",
+      "architecture": "arm64",
+      "environment_variables": {},
+      "operating_system": "linux",
+      "logs_length": 511,
+      "logs_overflowed": false,
+      "version": "v2.39.0",
+      "api_version": "1.0",
+      "apps": [],
+      "latency": {
+        "Demo Relay": {
+          "preferred": true,
+          "latency_ms": 12.5
+        }
+      },
+      "connection_timeout_seconds": 120,
+      "troubleshooting_url": "https://demo.coder.invalid/troubleshooting",
+      "subsystems": [],
+      "health": {
+        "healthy": true
+      },
+      "display_apps": [
+        "port_forwarding_helper"
+      ],
+      "log_sources": [
+        {
+          "workspace_agent_id": "f8cf7935-8126-5f32-a077-b99be8b527ec",
+          "id": "f99d2a4c-c9c0-56a6-849f-d1ae74c4ecb7",
+          "created_at": "2025-12-31T08:00:00.000000Z",
+          "display_name": "Startup Script",
+          "icon": "/emojis/25b6-fe0f.png"
+        }
+      ],
+      "scripts": [
+        {
+          "id": "1fb8feae-c669-56a7-be47-322e904126ac",
+          "log_source_id": "f99d2a4c-c9c0-56a6-849f-d1ae74c4ecb7",
+          "log_path": "coder-startup-script.log",
+          "script": "#!/bin/sh\nset -e\ngit -C \"$HOME/docs-site\" pull --ff-only\n",
+          "cron": "",
+          "run_on_start": true,
+          "run_on_stop": false,
+          "start_blocks_login": false,
+          "timeout": 0,
+          "display_name": "Startup Script",
+          "resource_address": "",
+          "exit_code": 0,
+          "status": "ok"
+        }
+      ],
+      "startup_script_behavior": "non-blocking"
+    }
+  ],
+  "9c6301e3-0ecc-5361-8188-5716d754c76b": [
+    {
+      "id": "08dd37be-13fb-5059-b003-84ecb07f2c33",
+      "parent_id": null,
+      "created_at": "2025-12-31T08:00:00.000000Z",
+      "updated_at": "2025-12-31T10:00:00.000000Z",
+      "first_connected_at": "2025-12-31T08:00:00.000000Z",
+      "last_connected_at": "2025-12-31T10:00:00.000000Z",
+      "disconnected_at": null,
+      "started_at": "2025-12-31T08:00:00.000000Z",
+      "ready_at": "2025-12-31T08:00:00.000000Z",
+      "status": "connected",
+      "lifecycle_state": "ready",
+      "name": "main",
+      "resource_id": "dd0ca24a-86d7-556f-bd0b-31750482928f",
+      "architecture": "arm64",
+      "environment_variables": {},
+      "operating_system": "linux",
+      "logs_length": 511,
+      "logs_overflowed": false,
+      "version": "v2.39.0",
+      "api_version": "1.0",
+      "apps": [],
+      "latency": {
+        "Demo Relay": {
+          "preferred": true,
+          "latency_ms": 12.5
+        }
+      },
+      "connection_timeout_seconds": 120,
+      "troubleshooting_url": "https://demo.coder.invalid/troubleshooting",
+      "subsystems": [],
+      "health": {
+        "healthy": true
+      },
+      "display_apps": [
+        "port_forwarding_helper"
+      ],
+      "log_sources": [
+        {
+          "workspace_agent_id": "08dd37be-13fb-5059-b003-84ecb07f2c33",
+          "id": "535e591c-5177-5dd0-b40f-7b3191637f13",
+          "created_at": "2025-12-31T08:00:00.000000Z",
+          "display_name": "Startup Script",
+          "icon": "/emojis/25b6-fe0f.png"
+        }
+      ],
+      "scripts": [
+        {
+          "id": "76a953bc-6980-5c5c-8d09-dadc8fc985d6",
+          "log_source_id": "535e591c-5177-5dd0-b40f-7b3191637f13",
+          "log_path": "coder-startup-script.log",
+          "script": "#!/bin/sh\nset -e\ngit -C \"$HOME/billing-worker\" pull --ff-only\n",
+          "cron": "",
+          "run_on_start": true,
+          "run_on_stop": false,
+          "start_blocks_login": false,
+          "timeout": 0,
+          "display_name": "Startup Script",
+          "resource_address": "",
+          "exit_code": 0,
+          "status": "ok"
+        }
+      ],
+      "startup_script_behavior": "non-blocking"
+    }
+  ],
+  "dd88b24a-97e0-5091-bd9b-374dc4ad2741": [
+    {
+      "id": "24530bf5-fb9f-50d0-8983-92ca9f456205",
+      "parent_id": null,
+      "created_at": "2025-12-31T08:00:00.000000Z",
+      "updated_at": "2025-12-31T10:00:00.000000Z",
+      "first_connected_at": "2025-12-31T08:00:00.000000Z",
+      "last_connected_at": "2025-12-31T10:00:00.000000Z",
+      "disconnected_at": null,
+      "started_at": "2025-12-31T08:00:00.000000Z",
+      "ready_at": "2025-12-31T08:00:00.000000Z",
+      "status": "connected",
+      "lifecycle_state": "ready",
+      "name": "main",
+      "resource_id": "27a33faa-a494-54a7-a16f-a657431d0efc",
+      "architecture": "arm64",
+      "environment_variables": {},
+      "operating_system": "linux",
+      "logs_length": 511,
+      "logs_overflowed": false,
+      "version": "v2.39.0",
+      "api_version": "1.0",
+      "apps": [],
+      "latency": {
+        "Demo Relay": {
+          "preferred": true,
+          "latency_ms": 12.5
+        }
+      },
+      "connection_timeout_seconds": 120,
+      "troubleshooting_url": "https://demo.coder.invalid/troubleshooting",
+      "subsystems": [],
+      "health": {
+        "healthy": true
+      },
+      "display_apps": [
+        "port_forwarding_helper"
+      ],
+      "log_sources": [
+        {
+          "workspace_agent_id": "24530bf5-fb9f-50d0-8983-92ca9f456205",
+          "id": "b2c3b88b-d726-5499-b411-40cab2ca96b1",
+          "created_at": "2025-12-31T08:00:00.000000Z",
+          "display_name": "Startup Script",
+          "icon": "/emojis/25b6-fe0f.png"
+        }
+      ],
+      "scripts": [
+        {
+          "id": "96e7737a-e328-53ce-9f3d-312dc2460ed7",
+          "log_source_id": "b2c3b88b-d726-5499-b411-40cab2ca96b1",
+          "log_path": "coder-startup-script.log",
+          "script": "#!/bin/sh\nset -e\ngit -C \"$HOME/data-pipeline\" pull --ff-only\n",
+          "cron": "",
+          "run_on_start": true,
+          "run_on_stop": false,
+          "start_blocks_login": false,
+          "timeout": 0,
+          "display_name": "Startup Script",
+          "resource_address": "",
+          "exit_code": 0,
+          "status": "ok"
+        }
+      ],
+      "startup_script_behavior": "non-blocking"
+    }
+  ]
+}

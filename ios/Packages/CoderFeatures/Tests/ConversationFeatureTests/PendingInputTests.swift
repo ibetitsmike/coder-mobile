@@ -1,0 +1,120 @@
+import CoderModels
+import Foundation
+import Testing
+@testable import ConversationFeature
+
+private func messages(_ rows: [String]) throws -> [ChatMessage] {
+    try WireJSON.decoder.decode([ChatMessage].self, from: Data(("[" + rows.joined(separator: ",") + "]").utf8))
+}
+
+private func message(_ id: Int, _ role: String, _ parts: String...) -> String {
+    #"{"id":\#(id),"chat_id":"c","created_at":"2026-11-20T10:00:0\#(id)Z","role":"\#(role)","content":[\#(parts.joined(separator: ","))]}"#
+}
+
+private func text(_ value: String) -> String { #"{"type":"text","text":"\#(value)"}"# }
+
+private func call(_ id: String, _ name: String, _ args: String = "{}") -> String {
+    #"{"type":"tool-call","tool_call_id":"\#(id)","tool_name":"\#(name)","args":\#(args)}"#
+}
+
+private func result(_ id: String, _ name: String, _ value: String = "{}", error: Bool = false) -> String {
+    #"{"type":"tool-result","tool_call_id":"\#(id)","tool_name":"\#(name)","result":\#(value),"is_error":\#(error)}"#
+}
+
+private let question = #"{"questions":[{"header":"Store","question":"Which database?","options":[{"label":"Postgres","description":""}]}]}"#
+
+@Suite struct PendingInputTests {
+    @Test func anUnansweredQuestionAtTheEndOfTheTurnWaitsOnTheUser() throws {
+        let rows = try messages([
+            message(1, "user", text("Add storage")),
+            message(2, "assistant", text("One thing first."), call("q", "ask_user_question", question)),
+            message(3, "tool", result("q", "ask_user_question")),
+        ])
+        #expect(pendingInput(rows) == .question("Which database?"))
+    }
+
+    @Test func aQuestionWithoutAResultStillWaits() throws {
+        let rows = try messages([
+            message(1, "user", text("Ask me")),
+            message(2, "assistant", call("q", "ask_user_question", question)),
+        ])
+        #expect(pendingInput(rows) == .question("Which database?"))
+    }
+
+    @Test func anAnsweredQuestionDoesNot() throws {
+        let rows = try messages([
+            message(1, "user", text("Add storage")),
+            message(2, "assistant", call("q", "ask_user_question", question)),
+            message(3, "tool", result("q", "ask_user_question")),
+            message(4, "user", text("Postgres")),
+            message(5, "assistant", text("Done.")),
+        ])
+        #expect(pendingInput(rows) == nil)
+    }
+
+    @Test func aProposedPlanWaitsOnTheUser() throws {
+        let rows = try messages([
+            message(1, "user", text("Plan it")),
+            message(2, "assistant", call("p", "propose_plan", #"{"path":"PLAN.md"}"#)),
+            message(3, "tool", result("p", "propose_plan", ##"{"content":"# Plan"}"##)),
+        ])
+        #expect(pendingInput(rows) == .plan)
+    }
+
+    @Test func aFailedToolAndAPlainAnswerDoNot() throws {
+        let failed = try messages([
+            message(1, "user", text("Plan it")),
+            message(2, "assistant", call("p", "propose_plan")),
+            message(3, "tool", result("p", "propose_plan", #""no plan""#, error: true)),
+        ])
+        let plain = try messages([message(1, "user", text("Hi")), message(2, "assistant", text("Hello."))])
+        #expect(pendingInput(failed) == nil)
+        #expect(pendingInput(plain) == nil)
+    }
+
+    @Test func pinnedQuestionFollowsTheLatestUnansweredToolAcrossStreamingAndReplies() throws {
+        var state = ChatStoreState()
+        state.applyServerChatStatus(.running)
+        func pinned() -> QuestionForm? {
+            let transcript = ConversationTranscript(state: state, view: state.view, chat: nil, cachedErrorReason: nil, collapsesSteps: true)
+            guard case .question(let form) = transcript.pendingQuestion?.interaction else { return nil }
+            return form
+        }
+        state.upsertDurableMessages(try messages([message(1, "assistant", call("first", "ask_user_question", question))]))
+        #expect(pinned() == nil)
+        state.upsertDurableMessages(try messages([
+            message(2, "tool", result("first", "ask_user_question")),
+            message(3, "assistant", call("other", "execute")),
+        ]))
+        state.applyMessageParts([.text(ChatTextPart(text: "Continuing"))])
+        #expect(pinned()?.toolID == "first")
+        #expect(pinned()?.isLatest == true)
+        state.upsertDurableMessages(try messages([
+            message(4, "assistant", call("second", "ask_user_question")),
+            message(5, "tool", result("second", "ask_user_question", question)),
+        ]))
+        state.applyServerChatStatus(.waiting)
+        #expect(pinned()?.toolID == "second")
+        #expect(pinned()?.questions.first?.question == "Which database?")
+        state.upsertDurableMessages(try messages([message(6, "user", text("Postgres"))]))
+        #expect(pinned() == nil)
+        state.upsertDurableMessages(try messages([
+            message(7, "assistant", call("failed", "ask_user_question", question)),
+            message(8, "tool", result("failed", "ask_user_question", error: true)),
+        ]))
+        #expect(pinned() == nil)
+    }
+
+    @Test func fetchesTheNewestPageWithoutTheStream() async throws {
+        let newestFirst = try messages([
+            message(3, "tool", result("q", "ask_user_question")),
+            message(2, "assistant", call("q", "ask_user_question", question)),
+            message(1, "user", text("Add storage")),
+        ])
+        let pending = try await fetchPendingInput { beforeID, afterID, limit in
+            #expect(beforeID == nil && afterID == nil && limit == 50)
+            return ChatMessagesResponse(messages: newestFirst, queuedMessages: [], hasMore: false)
+        }
+        #expect(pending == .question("Which database?"))
+    }
+}

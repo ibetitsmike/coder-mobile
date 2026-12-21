@@ -1,0 +1,55 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="recording_thumbnail">Recording thumbnail</string>
+    <string name="recording_thumbnail_failed">Thumbnail unavailable</string>
+    <string name="recording_expired">Recording expired</string>
+    <string name="recording_unavailable">Recording unavailable</string>
+    <string name="recording_view">View recording</string>
+    <string name="recording_playback">Recording playback</string>
+    <string name="attach_photos">Photos</string>
+    <string name="attach_camera">Camera</string>
+    <string name="attach_file">Attach file</string>
+    <string name="attach_view_text">View text attachment</string>
+    <string name="attach_download">Download file</string>
+    <string name="attach_download_failed">Couldn\'t download %1$s</string>
+    <string name="attach_count">Attachments (%1$d)</string>
+    <string name="attach_image">Attached image</string>
+    <string name="attach_text">Pasted text</string>
+    <string name="attach_other">Attached file</string>
+    <string name="attach_expired_image">Image expired</string>
+    <string name="attach_expiration_reason">Attaching a file beyond a chat\'s attachment limit permanently deletes the chat\'s earliest-uploaded attachments. When conversation retention is on, attachments that no chat references are deleted after the retention period.</string>
+    <string name="attach_expired">Attachment expired</string>
+    <string name="attach_image_failed">Image failed to load</string>
+    <string name="attach_load_failed">Attachment failed to load</string>
+    <string name="attach_view">View %1$s</string>
+    <string name="attach_remove">Remove %1$s</string>
+    <string name="attach_inline">Paste inline</string>
+    <string name="attach_pending">Wait for the current message to finish sending, then add the file again.</string>
+    <string name="attach_failed">Upload failed</string>
+    <string name="attach_failed_read">Failed to read file content.</string>
+    <string name="attach_error">Upload error</string>
+    <string name="attach_no_workspace">This file type is uploaded into the chat\'s workspace. Attach a running workspace to the chat, then try again.</string>
+    <string name="attach_select_workspace">This file type is uploaded into the chat\'s workspace. Select a running workspace, then try again.</string>
+    <string name="attach_large">File too large (%1$.1f MiB). Maximum is 10 MiB.</string>
+    <string name="attach_budget">Image too large for %1$s (%2$.1f MiB). Inline images must be under %3$.1f MiB on this provider.</string>
+    <string name="attach_default_provider">this provider</string>
+    <string name="attach_provider_openai">OpenAI</string>
+    <string name="attach_provider_anthropic">Anthropic</string>
+    <string name="attach_provider_azure">Azure OpenAI</string>
+    <string name="attach_provider_bedrock">AWS Bedrock</string>
+    <string name="attach_provider_google">Google</string>
+    <string name="attach_provider_compatible">OpenAI-compatible</string>
+    <string name="attach_provider_openrouter">OpenRouter</string>
+    <string name="attach_provider_vercel">Vercel AI Gateway</string>
+    <string name="attach_deferred" tools:ignore="TypographyEllipsis">Waiting to upload...</string>
+    <string name="attach_workspace_progress" tools:ignore="TypographyEllipsis">Uploading to workspace...</string>
+    <string name="attach_workspace_ready">In workspace</string>
+    <string name="attach_workspace_remove">Removes the reference. Uploaded bytes stay in the workspace.</string>
+    <plurals name="attach_skipped">
+        <item quantity="one">%1$d attachment could not be sent (upload failed)</item>
+        <item quantity="other">%1$d attachments could not be sent (upload failed)</item>
+    </plurals>
+    <plurals name="attach_workspace_skipped">
+        <item quantity="one">%1$d workspace file could not be sent (upload failed)</item>
+        <item quantity="other">%1$d workspace files could not be sent (upload failed)</item>
+    </plurals>
+</resources>

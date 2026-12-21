@@ -1,0 +1,27 @@
+// Signing for App Store Connect archives, passed by tools/device/testflight.sh
+// with `xcodebuild -xcconfig`. Automatic signing with the App Store Connect
+// API key creates the App IDs, profiles and distribution certificate.
+// testflight.sh passes DEVELOPMENT_TEAM on the command line.
+
+CODE_SIGNING_ALLOWED = YES
+CODE_SIGN_STYLE = Automatic
+CODE_SIGN_IDENTITY = Apple Development
+
+// TestFlight builds run without remote push until the App ID has the Push
+// Notifications capability, so the app is signed without aps-environment.
+// Settings here reach the Swift package targets too, so the app's is picked
+// by target name.
+CODER_ENTITLEMENTS_CoderApp = $(SRCROOT)/../tools/device/NoPush.entitlements
+CODE_SIGN_ENTITLEMENTS = $(CODER_ENTITLEMENTS_$(TARGET_NAME))
+
+// The bundle id comes from the CODER_BUNDLE_ID environment variable, default
+// com.coder.agents, and the extension follows the app as <id>.controls. A value
+// set here would win over the environment and the command line. Development
+// builds keep com.coder.ios, so they install beside the TestFlight app.
+CODER_APP_ID = $(CODER_BUNDLE_ID:default=com.coder.agents)
+CODER_BUNDLE_ID_CoderApp = $(CODER_APP_ID)
+CODER_BUNDLE_ID_CoderControls = $(CODER_APP_ID).controls
+PRODUCT_BUNDLE_IDENTIFIER = $(CODER_BUNDLE_ID_$(TARGET_NAME):default=$(inherited))
+
+// The Home Screen name of TestFlight builds.
+INFOPLIST_KEY_CFBundleDisplayName = Coder.com

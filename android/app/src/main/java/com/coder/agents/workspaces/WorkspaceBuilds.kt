@@ -1,0 +1,182 @@
+package com.coder.agents.workspaces
+
+import com.coder.agents.auth.HttpFailure
+import com.coder.agents.conversation.optionalRequest
+import com.coder.agents.conversation.partTime
+import java.io.IOException
+import java.time.Instant
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import okhttp3.HttpUrl
+import okhttp3.Request
+import org.json.JSONArray
+import org.json.JSONException
+import org.json.JSONObject
+
+internal class ParametersRequired(val version: String) : IOException()
+
+internal data class BuildLogLine(
+    val id: Long,
+    val stage: String,
+    val level: String,
+    val output: String,
+    val created: Instant? = null,
+)
+
+internal fun JSONObject.logId() = (get("id") as? Number)?.toString()?.toLongOrNull()?.takeIf { it > 0 }
+    ?: throw JSONException("Invalid log id")
+
+internal fun JSONObject.buildLogLine(id: Long = logId()) =
+    BuildLogLine(id, optString("stage"), optString("log_level"), getString("output"), partTime("created_at"))
+
+internal data class HistoricalBuild(
+    val build: WorkspaceBuild,
+    val initiatorName: String?,
+    val reason: String?,
+    val url: HttpUrl,
+)
+
+internal class WorkspaceBuilds(origin: HttpUrl, private val send: suspend (Request) -> String) {
+    val requests = BuildRequests(origin)
+
+    private suspend fun get(url: HttpUrl) = send(Request.Builder().url(url).build())
+
+    suspend fun logs(id: String, after: Long = 0): List<BuildLogLine> = withContext(Dispatchers.Default) {
+        val logs = JSONArray(get(requests.logs(id, after)))
+        buildList {
+            for (index in 0 until logs.length()) {
+                val line = logs.getJSONObject(index)
+                val logId = line.logId()
+                if (logId <= after || logId == lastOrNull()?.id) continue
+                if (isNotEmpty() && logId < last().id) throw JSONException("Unordered build logs")
+                add(line.buildLogLine(logId))
+            }
+        }
+    }
+
+    suspend fun logs(build: WorkspaceBuild, after: Long = 0): List<BuildLogLine> = logs(build.id, after)
+
+    suspend fun buildById(id: String): WorkspaceBuild = withContext(Dispatchers.Default) {
+        val row = JSONObject(get(requests.buildById(id)))
+        if ((row.opt("id") as? String) != id) throw JSONException("Mismatched workspace build id")
+        decodeWorkspaceBuild(row, row.getString("workspace_id"))
+    }
+
+    suspend fun history(workspaceId: String, offset: Int): List<HistoricalBuild> = withContext(Dispatchers.Default) {
+        val rows = JSONArray(get(requests.history(workspaceId, offset)))
+        List(rows.length()) { index ->
+            val row = rows.getJSONObject(index)
+            val number = (row.opt("build_number") as? Number)?.toString()?.toLongOrNull()
+                ?: throw JSONException("Invalid build number")
+            HistoricalBuild(
+                build = decodeWorkspaceBuild(row, workspaceId),
+                initiatorName = row.opt("initiator_name") as? String,
+                reason = row.opt("reason") as? String,
+                url = requests.buildPage(row.opt("workspace_owner_name") as? String ?: "",
+                    row.opt("workspace_name") as? String ?: "", number),
+            )
+        }
+    }
+
+    suspend fun access(row: Workspace): WorkspaceAccess {
+        val data = JSONObject(send(requests.access(row)))
+        val update = data.optBoolean("update")
+        val owner = update && row.build.jobStatus == "running" && !row.allowsCancel && siteOwner()
+        return WorkspaceAccess(data.optBoolean("start"), data.optBoolean("stop"), update, owner)
+    }
+
+    private suspend fun siteOwner(): Boolean {
+        val roles = JSONObject(get(requests.me)).getJSONArray("roles")
+        return (0 until roles.length()).any { index ->
+            val role = roles.getJSONObject(index)
+            role.optString("name") == "owner" && role.optString("organization_id").isEmpty()
+        }
+    }
+
+    suspend fun releaseNotes(row: Workspace): String {
+        val id = requireNotNull(row.activeVersion)
+        val version = JSONObject(get(requests.version(id)))
+        check(version.getString("id") == id && version.getString("template_id") == row.templateId)
+        return version.optString("message")
+    }
+
+    private suspend fun current(row: Workspace): Workspace = withContext(Dispatchers.Default) {
+        val fresh = decodeWorkspace(JSONObject(get(requests.workspace(row))))
+        check(fresh.id == row.id && fresh.ownerId == row.ownerId && fresh.name == row.name && fresh.templateId == row.templateId)
+        fresh
+    }
+
+    private suspend fun ephemeral(row: Workspace, version: String): Boolean {
+        val data = optionalRequest { JSONObject(send(requests.evaluate(row, version))) } ?: return false
+        val parameters = data.optJSONArray("parameters") ?: return false
+        return (0 until parameters.length()).any { parameters.optJSONObject(it)?.optBoolean("ephemeral") == true }
+    }
+
+    suspend fun run(row: Workspace, action: WorkspaceAction, refresh: () -> Unit) {
+        val fresh = current(row)
+        check(fresh.build == row.build && action in fresh.actions(access(fresh)))
+        if (action == WorkspaceAction.Activate) {
+            send(requests.activate(fresh))
+            return
+        }
+        if (action == WorkspaceAction.Cancel) {
+            send(requests.cancel(fresh.build))
+            return
+        }
+        if (action == WorkspaceAction.Stop || (action == WorkspaceAction.Retry && row.build.transition == "stop")) {
+            send(requests.stop(fresh))
+            return
+        }
+        val update = action == WorkspaceAction.Update
+        val version = if (update) {
+            val template = JSONObject(get(requests.template(fresh)))
+            check(template.getString("id") == fresh.templateId)
+            template.getString("active_version_id").also { check(it == row.activeVersion && it == fresh.activeVersion) }
+        } else requireNotNull(fresh.build.version)
+        if (ephemeral(fresh, version)) throw ParametersRequired(version)
+        if (action == WorkspaceAction.Restart || action == WorkspaceAction.Retry || fresh.build.status == "running") {
+            val stop = send(requests.stop(fresh))
+            refresh()
+            val stopped = awaitBuild(fresh, stop, "stop")
+            if (stopped == null) {
+                if (action == WorkspaceAction.Restart) return
+                throw IOException()
+            }
+            check(stopped.build.status == "stopped" && !stopped.build.external && !stopped.dormant && !stopped.deleting)
+            check(if (update) stopped.activeVersion == version else !stopped.requiresUpdate && stopped.build.version == version)
+        }
+        val start = try {
+            send(requests.start(fresh, version, update))
+        } catch (e: HttpFailure) {
+            if (e.status == 400 && e.validations > 0) throw ParametersRequired(version)
+            throw e
+        }
+        if (action == WorkspaceAction.Restart) {
+            refresh()
+            val started = awaitBuild(fresh, start, "start") ?: return
+            check(started.build.status == "running" && started.build.version == version)
+        }
+    }
+
+    private suspend fun awaitBuild(row: Workspace, response: String, transition: String): Workspace? {
+        val build = JSONObject(response)
+        check(build.getString("workspace_id") == row.id && build.getString("transition") == transition)
+        val id = build.getString("id")
+        val result = withTimeoutOrNull(300_000L) {
+            var latest: Workspace
+            while (true) {
+                latest = current(row)
+                check(latest.build.id == id && latest.build.transition == transition)
+                when (latest.build.jobStatus) {
+                    "succeeded", "canceled", "canceling" -> break
+                    "pending", "running" -> delay(1_000L)
+                    else -> throw IOException()
+                }
+            }
+            latest
+        } ?: throw IOException()
+        return result.takeIf { it.build.jobStatus == "succeeded" }
+    }
+}

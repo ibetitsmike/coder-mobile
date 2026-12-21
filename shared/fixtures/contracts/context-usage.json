@@ -1,0 +1,44 @@
+[
+  {
+    "name": "count cache tokens but not reasoning twice",
+    "messages": [
+      {"id": 1, "chat_id": "c", "created_at": "2026-01-01T00:00:00Z", "role": "assistant",
+       "usage": {"input_tokens": 300, "output_tokens": 20, "reasoning_tokens": 15, "cache_read_tokens": 20, "cache_creation_tokens": 40, "context_limit": 1000}},
+      {"id": 2, "chat_id": "c", "created_at": "2026-01-01T00:00:01Z", "role": "user"}
+    ],
+    "activeLimit": 800,
+    "expected": {"used": 380, "limit": 1000, "estimated": false}
+  },
+  {
+    "name": "summary uses the active model limit",
+    "messages": [
+      {"id": 1, "chat_id": "c", "created_at": "2026-01-01T00:00:00Z", "role": "tool",
+       "content": [{"type": "tool-result", "tool_call_id": "a", "tool_name": "chat_summarized", "result": {"estimated_context_tokens": 120, "context_limit_tokens": 800}}]}
+    ],
+    "activeLimit": 1000,
+    "expected": {"used": 120, "limit": 1000, "estimated": true}
+  },
+  {
+    "name": "cleared context hides previous usage",
+    "messages": [
+      {"id": 1, "chat_id": "c", "created_at": "2026-01-01T00:00:00Z", "role": "assistant", "usage": {"input_tokens": 500, "context_limit": 1000}},
+      {"id": 2, "chat_id": "c", "created_at": "2026-01-01T00:00:01Z", "role": "tool",
+       "content": [{"type": "tool-result", "tool_call_id": "b", "tool_name": "chat_cleared", "result": {}}]}
+    ],
+    "expected": {"used": null, "limit": null, "estimated": false}
+  },
+  {
+    "name": "zero usage is known even without a limit",
+    "messages": [
+      {"id": 1, "chat_id": "c", "created_at": "2026-01-01T00:00:00Z", "role": "assistant", "usage": {"input_tokens": 0}}
+    ],
+    "expected": {"used": 0, "limit": null, "estimated": false}
+  },
+  {
+    "name": "usage above the limit is not clamped",
+    "messages": [
+      {"id": 1, "chat_id": "c", "created_at": "2026-01-01T00:00:00Z", "role": "assistant", "usage": {"input_tokens": 1050, "context_limit": 1000}}
+    ],
+    "expected": {"used": 1050, "limit": 1000, "estimated": false}
+  }
+]

@@ -1,0 +1,17 @@
+diff --git a/app/config.ts b/app/config.ts
+--- a/app/config.ts
++++ b/app/config.ts
+@@ -1,5 +1,5 @@
+ export const config = {
+-  retries: 3,
++  retries: 5,
+-  timeout: 1000,
++  timeout: 2000,
+   verbose: false,
+ }
+@@ -20,3 +20,4 @@ export function load() {
+   const raw = read()
+-  return parse(raw)
++  const parsed = parse(raw)
++  return validate(parsed)
+ }

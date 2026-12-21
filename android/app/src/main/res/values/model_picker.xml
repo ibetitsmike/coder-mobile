@@ -1,0 +1,10 @@
+<resources>
+    <string name="picker_title">Choose a model</string>
+    <string name="picker_search">Search models</string>
+    <string name="picker_empty">No models found.</string>
+    <string name="picker_note">Models come from your deployment. Admins choose which appear here.</string>
+    <string name="picker_effort">Effort</string>
+    <string name="picker_model_trigger">Model: %1$s</string>
+    <string name="picker_effort_trigger">Model: %1$s, effort %2$s</string>
+    <string name="picker_done">Done</string>
+</resources>

@@ -1,0 +1,8 @@
+<resources>
+    <string name="markdown_image_load">Load</string>
+    <string name="markdown_image_load_from">Load external image from %1$s</string>
+    <string name="markdown_image_external_from">external image from %1$s</string>
+    <string name="markdown_image_external_alt">%1$s: external image from %2$s</string>
+    <string name="markdown_image_blocked">Blocked image</string>
+    <string name="markdown_image_blocked_alt">Blocked image: %1$s</string>
+</resources>

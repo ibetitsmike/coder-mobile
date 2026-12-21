@@ -1,0 +1,11 @@
+data class Chat(val id: String, val title: String?)
+
+suspend fun load(api: Api): List<Chat> = coroutineScope {
+    val chats = async { api.chats() }
+    chats.await().filter { it.title != null }.sortedBy { it.title }
+}
+
+fun main() {
+    val n = 3
+    println("chats: ${'$'}n")
+}

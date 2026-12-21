@@ -1,0 +1,22 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="skills_add">Add skill</string>
+    <string name="skills_create">Create skill</string>
+    <string name="skills_save">Save skill</string>
+    <string name="skills_export">Export all</string>
+    <string name="skills_download">Download</string>
+    <string name="skills_delete">Delete skill</string>
+    <string name="skills_confirm_delete">Delete %1$s? Agents will no longer be able to use this skill. This action cannot be undone.</string>
+    <string name="skills_none">No personal skills yet</string>
+    <string name="skills_max">You have reached the limit of 100 personal skills. Delete a skill before creating another one.</string>
+    <string name="skills_file">SKILL.md</string>
+    <string name="skills_hint" tools:ignore="TypographyEllipsis">---\nname: my-skill\ndescription: ...\n---\n\nBody...</string>
+    <string name="skills_size">Skill content must be 64 KiB or smaller.</string>
+    <string name="skills_enable">Enable %1$s</string>
+    <string name="skills_use">Use %1$s in my chats</string>
+    <string name="skills_use_all">Use organization skills in my chats</string>
+    <string name="skills_readonly">Read-only organization skill. Ask an organization admin to change it.</string>
+    <string name="settings_no_memberships">You are not a member of any organization</string>
+    <string name="skills_import">Import from SKILL.md</string>
+    <string name="skills_file_empty">File is empty</string>
+    <string name="skills_file_error">Could not read file</string>
+</resources>

@@ -1,0 +1,24 @@
+import { useQuery } from "react-query";
+import type { Chat } from "#/api/typesGenerated";
+
+export interface Props {
+	readonly chatId: string;
+	onOpen?: (chat: Chat) => void;
+}
+
+const STALE_MS = 30_000;
+
+export function useChat({ chatId }: Props) {
+	return useQuery<Chat, Error>({
+		queryKey: ["chats", chatId],
+		queryFn: async () => {
+			const res = await fetch(`/api/experimental/chats/${chatId}`);
+			if (!res.ok) throw new Error(`status ${res.status}`);
+			return (await res.json()) as Chat;
+		},
+		staleTime: STALE_MS,
+	});
+}
+
+enum Mode { Plan = "plan", Ask = "ask" }
+type Pair<T> = [T, T] | null;

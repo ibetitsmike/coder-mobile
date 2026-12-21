@@ -1,0 +1,641 @@
+package com.coder.agents.conversation
+
+import com.coder.agents.auth.Account
+import com.coder.agents.auth.OAuth
+import com.coder.agents.auth.Session
+import com.coder.agents.auth.Tokens
+import com.coder.agents.chats.ChatSummary
+import com.coder.agents.chats.ChatWatch
+import com.coder.agents.chats.DiffRef
+import com.coder.agents.chats.decodeWatch
+import java.io.IOException
+import java.time.Instant
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import okio.ByteString
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ConversationFeedTest {
+    private val origin = "https://coder.example.com/".toHttpUrl()
+    private val chat = """{"id":"c","title":"Chat","status":"waiting","workspace_id":"work"}"""
+    private val newest = """{"messages":[{"id":30,"role":"user"}],"snapshot_version":4,"has_more":true}"""
+    private val workspaces = Channel<Socket>(Channel.UNLIMITED)
+    private val opened = Channel<Socket>(Channel.UNLIMITED)
+
+    private class Socket(private val request: Request, val listener: WebSocketListener) : WebSocket {
+        val cancelled = CompletableDeferred<Unit>()
+        override fun request() = request
+        override fun cancel() { cancelled.complete(Unit) }
+        override fun queueSize() = 0L
+        val sent = mutableListOf<String>()
+        override fun send(text: String) = sent.add(text)
+        override fun send(bytes: ByteString) = error("read only")
+        override fun close(code: Int, reason: String?) = true
+    }
+
+    private fun feed(
+        record: String = chat,
+        loadRecord: () -> Pair<Int, String> = { 200 to record },
+        write: (Request) -> Pair<Int, String> = { 405 to "" },
+        mcp: () -> Pair<Int, String> = { 200 to "[]" },
+        noModels: Boolean = false,
+        prompts: () -> Pair<Int, String> = { 404 to "" },
+        history: (HttpUrl) -> Pair<Int, String>,
+    ): ConversationFeed {
+        val oauth = OAuth(OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            val (code, value) = if (request.url.encodedPath == "/api/v2/authcheck") 200 to """{"editDeploymentConfig":false}"""
+            else if (request.method != "GET") write(request) else when (request.url.encodedPath) {
+                "/api/v2/users/me/preferences" -> 200 to """{"thinking_display_mode":"always_expanded","agent_chat_send_shortcut":"modifier_enter"}"""
+                "/api/v2/workspaces/work" -> 200 to """{"id":"work","name":"example"}"""
+                "/api/v2/chats/c" -> loadRecord()
+                "/api/v2/chats/c/prompts" -> prompts()
+                "/api/v2/chats/config/user-compaction-thresholds" -> 200 to """{"thresholds":[{"model_config_id":"m","threshold_percent":75}]}"""
+                "/api/v2/organizations/o/chats/model-overrides" -> 503 to ""
+                "/api/v2/organizations/o/chats/models" -> if (noModels) 200 to """{"models":[],"providers":[]}""" else 200 to
+                    """{"providers":[{"id":"p","type":"demo","available":true}],
+                    "models":[{"id":"m","ai_provider_id":"p","model":"demo","enabled":true,"organization_id":"o"}]}"""
+                "/api/v2/organizations/o/mcp-servers" -> mcp()
+                else -> history(request.url)
+            }
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(code)
+                .message("").body(value.toResponseBody()).build()
+        }.build())
+        val account = Account(origin, "client", origin, origin, "user", "tester", Tokens("auth", "refresh"))
+        return ConversationFeed(Session(account, oauth) {}, "c", object : WebSocket.Factory {
+            override fun newWebSocket(request: Request, listener: WebSocketListener): WebSocket {
+                val socket = Socket(request, listener)
+                listener.onOpen(socket, Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(101).message("").build())
+                if (request.url.encodedPath == "/api/v2/workspaces/work/watch-ws") workspaces.trySend(socket)
+                else opened.trySend(socket)
+                return socket
+            }
+        })
+    }
+
+    @Test fun `a live create refreshes the chat build binding without waiting for status to change`() = runBlocking {
+        withTimeout(6000) {
+            val reads = AtomicInteger()
+            val feed = feed(loadRecord = {
+                val build = if (reads.incrementAndGet() == 1) "old" else "new"
+                200 to """{"id":"c","title":"Chat","status":"waiting","workspace_id":"work","build_id":"$build"}"""
+            }) { 200 to newest }
+            val job = launch { feed.run() }
+            val socket = opened.receive()
+            assertEquals("old", feed.view.value.record?.buildId)
+            socket.listener.onMessage(socket, """[{"type":"message_part","message_part":{"part":{
+                "type":"tool-result","tool_call_id":"t","tool_name":"create_workspace","result":{"build_id":"new"}}}}]""")
+            feed.view.first { it.record?.buildId == "new" }
+            assertEquals(2, reads.get())
+            assertFalse(socket.cancelled.isCompleted)
+            job.cancelAndJoin()
+        }
+    }
+
+    @Test fun `workspace events repair an obsolete agent without replacing the chat stream or accepting another workspace`() = runBlocking {
+        withTimeout(6000) {
+            val reads = AtomicInteger()
+            val feed = feed(loadRecord = {
+                val agent = if (reads.incrementAndGet() == 1) "stale" else "new"
+                200 to """{"id":"c","title":"Chat","status":"waiting","workspace_id":"work","agent_id":"$agent"}"""
+            }) { 200 to newest }
+            val job = launch { feed.run() }
+            val chatSocket = opened.receive()
+            val socket = workspaces.receive()
+            feed.view.first { it.workspaceName == "example" }
+            fun event(id: String, status: String) = socket.listener.onMessage(socket, """{"type":"data","data":{
+                "id":"$id","name":"$status","latest_build":{"id":"build","status":"running","resources":[
+                {"agents":[{"id":"new","status":"$status"},{"id":"other","status":"connected"}]}]}}}""")
+            socket.listener.onMessage(socket, "{")
+            event("elsewhere", "wrong")
+            event("work", "disconnected")
+            val repaired = feed.view.first { it.record?.agent == "new" }
+            assertEquals("disconnected", repaired.workspaceName)
+            assertFalse(repaired.workspaceConnected)
+            event("work", "connected")
+            feed.view.first { it.workspaceConnected }
+            assertEquals(2, reads.get())
+            assertFalse(chatSocket.cancelled.isCompleted)
+            job.cancelAndJoin()
+            socket.cancelled.await()
+            chatSocket.cancelled.await()
+        }
+    }
+
+    @Test fun `refresh context handles refusal and applies only the new snapshot without replacing the draft or title`() = runBlocking {
+        val attempts = AtomicInteger()
+        val record = """{"id":"c","title":"Chat","status":"waiting","owner_id":"user","organization_id":"o","context":{"dirty":true}}"""
+        val feed = feed(record, write = { request ->
+            if (request.method != "PUT" || request.url.encodedPath != "/api/v2/chats/c/context") 400 to ""
+            else if (attempts.incrementAndGet() == 1) 503 to ""
+            else 200 to """{"id":"c","title":"Older","context":{"dirty":false}}"""
+        }) { 200 to newest }
+        withTimeout(5000) {
+            val job = launch { feed.run() }
+            opened.receive()
+            val loaded = feed.view.first { it.editable && it.contextSettings != null }
+            assertEquals(Compaction(75.0, unavailable = true), loaded.contextSettings!!.resolve(loaded.composer.catalog!!, "m", 1000))
+            feed.edit { it.copy(text = "pending") }
+            feed.refreshContext()
+            val failed = feed.view.first { it.contextRefresh == ContextRefresh.Failed }
+            assertTrue(failed.record!!.context!!.dirty)
+            feed.contextNotified()
+            feed.refreshContext()
+            val refreshed = feed.view.first { it.contextRefresh == ContextRefresh.Done }
+            assertFalse(refreshed.record!!.context!!.dirty)
+            assertEquals("Chat", refreshed.record.title)
+            assertEquals("pending", refreshed.composer.draft.text)
+            feed.refreshContext()
+            assertEquals(ContextRefresh.Done, feed.view.value.contextRefresh)
+            assertEquals(2, attempts.get())
+            job.cancelAndJoin()
+        }
+    }
+
+    @Test fun `without a model an owner can draft and upload a chat file but not send`() = runBlocking {
+        val record = """{"id":"c","title":"Chat","status":"waiting","owner_id":"user","organization_id":"o"}"""
+        val uploads = AtomicInteger()
+        val feed = feed(record, noModels = true, write = { request ->
+            if (request.method == "POST" && request.url.encodedPath == "/api/v2/chats/files" &&
+                request.url.queryParameter("organization") == "o") {
+                uploads.incrementAndGet()
+                201 to """{"id":"attachment"}"""
+            } else 405 to ""
+        }) { 200 to newest }
+        withTimeout(6000) {
+            val job = launch { feed.run() }
+            opened.receive()
+            feed.view.first { it.composer.catalog != null && it.composer.connected }
+            val file = DraftFile(TestFile("text/plain"))
+            feed.edit { it.copy(text = "Keep", files = listOf(file)) }
+            assertEquals("Keep", feed.view.value.composer.draft.text)
+            feed.upload(file)
+            val view = feed.view.value
+            assertEquals(1, uploads.get())
+            assertEquals(UploadedFile.Chat("attachment"), view.composer.draft.files.single().result)
+            assertNull(view.sendAction())
+            job.cancelAndJoin()
+        }
+    }
+
+    @Test fun `navigation closes the socket but preserves a late failed send and further typing`() = runBlocking {
+        val release = CountDownLatch(1)
+        val started = CompletableDeferred<Request>()
+        val attempts = AtomicInteger()
+        val record = """{"id":"c","title":"Chat","status":"waiting","owner_id":"user","organization_id":"o"}"""
+        val feed = feed(record, write = { request ->
+            attempts.incrementAndGet()
+            started.complete(request)
+            release.await(5, TimeUnit.SECONDS)
+            403 to """{"message":"Denied"}"""
+        }) { 200 to newest }
+        withTimeout(6000) {
+            val job = launch { feed.run() }
+            val socket = opened.receive()
+            feed.view.first { it.editable && it.composer.connected }
+            feed.edit { it.copy(text = "first") }
+            feed.submit(Submission.Send)
+            assertEquals("/api/v2/chats/c/messages", started.await().url.encodedPath)
+            feed.edit { it.copy(text = "second") }
+            feed.submit(Submission.Send)
+            assertEquals(1, attempts.get())
+            assertTrue(feed.view.value.history!!.shownMessages.last().id.isPendingId())
+            job.cancel()
+            socket.cancelled.await()
+            release.countDown()
+            job.join()
+            val next = launch { feed.run() }
+            val restored = feed.view.first { it.editable }
+            assertEquals("first\n\nsecond", restored.composer.draft.text)
+            assertEquals("Denied", restored.composer.error?.message)
+            assertEquals(30L, restored.history!!.shownMessages.single().id)
+            assertEquals(1, attempts.get())
+            next.cancelAndJoin()
+        }
+    }
+
+    @Test fun `archive and newer titles patch the open chat and stale record refresh cannot undo them`() = runBlocking {
+        val count = AtomicInteger()
+        val begun = CompletableDeferred<Unit>()
+        val completed = CompletableDeferred<Unit>()
+        val release = CountDownLatch(1)
+        val feed = feed(loadRecord = {
+            when (count.incrementAndGet()) {
+                2 -> {
+                    begun.complete(Unit)
+                    release.await(3, TimeUnit.SECONDS)
+                }
+                3 -> completed.complete(Unit)
+            }
+            if (count.get() == 3) 503 to "" else 200 to chat
+        }) { 200 to newest }
+        fun event(kind: String, title: String, time: Long): ChatWatch {
+            val summary = ChatSummary("c", title, "waiting", Instant.EPOCH, titleUpdatedAt = Instant.ofEpochSecond(time))
+            return ChatWatch(kind, summary, null, null, null)
+        }
+        withTimeout(5000) {
+            val job = launch { feed.run() }
+            opened.receive()
+            feed.refresh()
+            begun.await()
+            feed.update(event("title_change", "New", 9))
+            feed.update(event("title_change", "Old", 3))
+            feed.update(event("deleted", "Older", 2))
+            assertTrue(feed.view.value.record!!.archived)
+            assertEquals("New", feed.view.value.record!!.title)
+            release.countDown()
+            feed.refresh()
+            completed.await()
+            assertTrue(feed.view.value.record!!.archived)
+            feed.update(event("created", "Older", 2))
+            assertFalse(feed.view.value.record!!.archived)
+            assertEquals("New", feed.view.value.record!!.title)
+            assertEquals(3, count.get())
+            job.cancelAndJoin()
+        }
+    }
+
+    @Test fun `initial record 404 is missing and never starts either stream`() = runBlocking {
+        val feed = feed(loadRecord = { 404 to "" }) { 200 to newest }
+        withTimeout(3000) { feed.run() }
+        assertEquals(LoadFailure.Missing, feed.view.value.failure)
+        assertTrue(opened.tryReceive().isFailure)
+        assertTrue(workspaces.tryReceive().isFailure)
+    }
+
+    @Test fun `active disconnect and malformed frames show distinct notices until reopening`() = runBlocking {
+        val feed = feed { 200 to newest }
+        withTimeout(7000) {
+            val job = launch { feed.run() }
+            val first = opened.receive()
+            first.listener.onMessage(first, """[{"type":"status","status":{"status":"running"},"snapshot_version":9}]""")
+            feed.view.first { it.active }
+            first.listener.onFailure(first, IOException(), null)
+            feed.view.first { it.notice == StreamNotice.Reconnecting && !it.composer.connected }
+            val second = opened.receive()
+            feed.view.first { it.notice == null && it.composer.connected }
+            second.listener.onMessage(second, "{")
+            feed.view.first { it.notice == StreamNotice.Malformed && !it.composer.connected }
+            val third = opened.receive()
+            assertEquals("snapshot_version=9", third.request().url.query)
+            feed.view.first { it.notice == null && it.composer.connected }
+            third.listener.onMessage(third, """[{"type":"error","error":{"message":"failed"}}]""")
+            feed.view.first { it.status == "error" }
+            third.listener.onFailure(third, IOException(), null)
+            assertNull(feed.view.first { !it.composer.connected }.notice)
+            job.cancelAndJoin()
+        }
+    }
+
+    @Test fun `a reset without a queue update closes the history editor and restores the previous draft`() = runBlocking {
+        val record = """{"id":"c","title":"Chat","status":"waiting","owner_id":"user","organization_id":"o"}"""
+        val feed = feed(record) { 200 to """{"messages":[{"id":30,"role":"user",
+            "content":[{"type":"text","text":"Original"}]}],"snapshot_version":4}""" }
+        withTimeout(5000) {
+            val job = launch { feed.run() }
+            val socket = opened.receive()
+            feed.view.first { it.editable && it.composer.connected }
+            feed.edit { it.copy(text = "Unsent") }
+            feed.editHistory(30)
+            assertEquals(30L, feed.view.value.composer.editing?.historyId)
+            assertEquals("Original", feed.view.value.composer.draft.text)
+            socket.listener.onMessage(socket, """[{"type":"history_reset","snapshot_version":5,"history_reset":{"from_message_id":30}}]""")
+            val reset = feed.view.first { it.history?.resetVersion == 5L }
+            assertNull(reset.composer.editing)
+            assertEquals("Unsent", reset.composer.draft.text)
+            job.cancelAndJoin()
+        }
+    }
+
+    @Test fun `history reset discards an old paging failure rather than offering a stale retry`() = runBlocking {
+        val started = CompletableDeferred<Unit>()
+        val release = CountDownLatch(1)
+        val feed = feed { url ->
+            if (url.queryParameter("before_id") == null) 200 to newest else {
+                started.complete(Unit)
+                check(release.await(4, TimeUnit.SECONDS))
+                503 to ""
+            }
+        }
+        withTimeout(6000) {
+            val job = launch { feed.run() }
+            val socket = opened.receive()
+            feed.older()
+            started.await()
+            socket.listener.onMessage(socket, """[{"type":"history_reset","snapshot_version":7,"history_reset":{"from_message_id":31}}]""")
+            feed.view.first { it.paging == Paging.Loading && it.history?.resetVersion == 7L }
+            release.countDown()
+            val reset = feed.view.first { it.paging != Paging.Loading }
+            assertEquals(Paging.Ready, reset.paging)
+            val history = reset.history!!
+            assertEquals(listOf(30L), history.messages.map { it.id })
+            assertTrue(history.hasMore)
+            job.cancelAndJoin()
+        }
+    }
+
+    @Test fun `record 404 on refresh clears history and closes the stream unlike an archive notification`() = runBlocking {
+        val count = AtomicInteger()
+        val feed = feed(loadRecord = { if (count.incrementAndGet() == 1) 200 to chat else 404 to "" }) { 200 to newest }
+        withTimeout(5000) {
+            val job = launch { feed.run() }
+            val socket = opened.receive()
+            feed.refresh()
+            job.join()
+            socket.cancelled.await()
+            assertEquals(LoadFailure.Missing, feed.view.value.failure)
+            assertNull(feed.view.value.history)
+        }
+    }
+
+    @Test fun `never open without a usable snapshot`() = runBlocking {
+        for (value in listOf("bad", """{"messages":[]}""", """{"messages":[],"snapshot_version":0}""")) {
+            val feed = feed { 200 to value }
+            withTimeout(3000) { feed.run() }
+            assertEquals(LoadFailure.Failed, feed.view.value.failure)
+            assertTrue(opened.tryReceive().isFailure)
+        }
+    }
+
+    @Test fun `retry earlier pages without losing live changes then close and resume without refetching`() = runBlocking {
+        withTimeout(6000) {
+            val loads = AtomicInteger()
+            val earlier = AtomicInteger()
+            val feed = feed { url ->
+                when (url.query) {
+                    "limit=50" -> { loads.incrementAndGet(); 200 to newest }
+                    "before_id=30&limit=50" -> if (earlier.incrementAndGet() == 1) 503 to "" else
+                        200 to """{"messages":[{"id":10,"role":"user"}],"has_more":false}"""
+                    else -> 400 to ""
+                }
+            }
+            val job = launch { feed.run() }
+            val first = opened.receive()
+            assertEquals("snapshot_version=4", first.request().url.query)
+            val preferences = feed.view.first { it.workspaceName == "example" }.preferences
+            assertEquals("always_expanded", preferences.thinking)
+            assertTrue(preferences.modifierEnter)
+            feed.older()
+            feed.view.first { it.paging == Paging.Failed }
+            first.listener.onMessage(first, """[{"type":"message","snapshot_version":9,"message":{"id":31,"role":"assistant"}}]""")
+            feed.older()
+            val loaded = feed.view.first { it.history?.messages?.size == 3 }
+            assertEquals(listOf(10L, 30L, 31L), loaded.history!!.messages.map { it.id })
+            job.cancelAndJoin()
+            first.cancelled.await()
+            assertNull(feed.view.value.history)
+            val next = launch { feed.run() }
+            val second = opened.receive()
+            assertEquals("snapshot_version=9", second.request().url.query)
+            assertEquals(1, loads.get())
+            assertEquals(2, earlier.get())
+            next.cancelAndJoin()
+        }
+    }
+
+    @Test fun `Git refresh targets only the active socket and a new binding forgets previous local files`() = runBlocking {
+        val git = feed { 200 to newest }.git
+        withTimeout(4000) {
+            assertFalse(git.refresh())
+            val job = launch { git.watch("one") }
+            val first = opened.receive()
+            git.working.first { it.connected }
+            assertEquals("/api/v2/chats/c/stream/git", first.request().url.encodedPath)
+            assertEquals("Bearer auth", first.request().header("Authorization"))
+            assertTrue(git.refresh())
+            assertEquals(listOf("""{"type":"refresh"}"""), first.sent)
+            first.listener.onMessage(first, """{"type":"changes","repositories":[{"repo_root":"/project","unified_diff":"data"}]}""")
+            assertEquals("data", git.working.first { it.received }.repositories.getValue("/project").diff)
+            job.cancelAndJoin()
+            first.cancelled.await()
+            assertFalse(git.refresh())
+            assertTrue(git.working.value.repositories.isEmpty())
+            val other = launch { git.watch("two") }
+            val second = opened.receive()
+            git.working.first { it.connected }
+            second.listener.onMessage(second, """{"type":"changes","repositories":[{"repo_root":"/project"}]}""")
+            assertTrue(git.working.first { it.received }.repositories.isEmpty())
+            other.cancelAndJoin()
+        }
+    }
+
+    @Test fun `the remote diff belongs to the open chat and may legitimately be empty`() = runBlocking {
+        val git = feed { url ->
+            val id = if (url.queryParameter("branch") == "other") "b" else "c"
+            200 to """{"chat_id":"$id"}"""
+        }.git
+        assertEquals("", git.remote(DiffRef("", "")))
+        val failure = runCatching { git.remote(DiffRef("", "other")) }.exceptionOrNull()
+        assertTrue(failure is IOException)
+    }
+
+    @Test fun `Git events update the current ref without refetching the chat or replacing its workspace`() = runBlocking {
+        val count = AtomicInteger()
+        val record = """{"id":"c","title":"Chat","status":"waiting","updated_at":"2026-01-01T00:00:00Z",
+            "diff_status":{"git_branch":"dev","head_branch":"dev","remote_origin":"upstream","commits":2}}"""
+        val feed = feed(loadRecord = { count.incrementAndGet(); 200 to record }) { 200 to newest }
+        withTimeout(3000) {
+            val job = launch { feed.run() }
+            opened.receive()
+            val event = decodeWatch("""{"kind":"diff_status_change","chat":$record,"changed_diff_status":{"status":{
+                "git_branch":"dev","remote_origin":"upstream","commits":3,"changed_files":7,"pull_request_draft":true,
+                "base_branch":"main","head_branch":"patch"}}}""")!!
+            feed.update(event)
+            val summary = feed.view.value.actionSummary(null)!!
+            assertEquals("patch", summary.headBranch)
+            assertEquals(3, summary.primary?.commits)
+            assertTrue(summary.diffs.single().draft)
+            assertEquals("main", summary.primary?.baseBranch)
+            assertEquals(7, summary.primary?.files)
+            assertEquals(1, count.get())
+            job.cancelAndJoin()
+        }
+    }
+
+    @Test fun `MCP load failure is visible and retry restores defaults without erasing the last good selection`() = runBlocking {
+        val count = AtomicInteger()
+        val record = """{"id":"c","title":"Chat","status":"waiting","owner_id":"user","organization_id":"o"}"""
+        val feed = feed(record, mcp = {
+            if (count.incrementAndGet() == 2) 200 to """[{"id":"a","enabled":true,"availability":"default_on"}]"""
+            else 503 to ""
+        }) { 200 to newest }
+        withTimeout(4000) {
+            val job = launch { feed.run() }
+            assertFalse(feed.view.first { it.composer.mcpFailed }.composer.catalogFailed)
+            feed.reloadCatalog()
+            val loaded = feed.view.first { it.mcpIds == listOf("a") }
+            assertFalse(loaded.composer.mcpFailed)
+            feed.reloadCatalog()
+            assertEquals(listOf("a"), feed.view.first { it.composer.mcpFailed }.mcpIds)
+            job.cancelAndJoin()
+        }
+    }
+
+    @Test fun `prompt history reloads after new user messages and resets but not replies or fresh visits`() = runBlocking {
+        val calls = AtomicInteger()
+        val record = """{"id":"c","title":"Chat","status":"waiting","owner_id":"user","organization_id":"o"}"""
+        val feed = feed(record, prompts = {
+            val n = calls.incrementAndGet()
+            200 to """{"prompts":[{"id":$n,"text":"Prompt $n"}]}"""
+        }) { 200 to newest }
+        withTimeout(6000) {
+            val first = launch { feed.run() }
+            val socket = opened.receive()
+            feed.view.first { it.prompts == listOf("Prompt 1") }
+            val update = """[{"type":"message","message":{"id":31,"role":"user"}}]"""
+            socket.listener.onMessage(socket, update)
+            feed.view.first { it.prompts == listOf("Prompt 2") }
+            socket.listener.onMessage(socket, update)
+            socket.listener.onMessage(socket, """[{"type":"message","message":{"id":32,"role":"assistant"}}]""")
+            feed.view.first { it.history?.messages?.lastOrNull()?.id == 32L }
+            first.cancelAndJoin()
+            val again = launch { feed.run() }
+            val reopened = opened.receive()
+            feed.view.first { it.prompts.isNotEmpty() }
+            assertEquals(2, calls.get())
+            reopened.listener.onMessage(reopened, """[{"type":"history_reset","snapshot_version":10,"history_reset":{"from_message_id":31}}]""")
+            val reset = feed.view.first { it.prompts == listOf("Prompt 3") }
+            assertEquals(listOf(30L), reset.history!!.messages.map { it.id })
+            again.cancelAndJoin()
+        }
+    }
+
+    @Test fun `a failed spawn model read clears its marker so a later card can re-request it`() = runBlocking {
+        val record = """{"id":"c","title":"Chat","status":"waiting","owner_id":"user","organization_id":"o"}"""
+        val key = "o" to "m"
+        val release = CountDownLatch(1)
+        val attempts = AtomicInteger()
+        val started = CompletableDeferred<Unit>()
+        val feed = feed(record) { url ->
+            if (url.encodedPath == "/api/v2/organizations/o/chats/models/m") {
+                if (attempts.incrementAndGet() == 1) {
+                    started.complete(Unit)
+                    check(release.await(4, TimeUnit.SECONDS))
+                    503 to ""
+                } else 200 to """{"id":"m","display_name":"Demo"}"""
+            } else 200 to newest
+        }
+        withTimeout(6000) {
+            val job = launch { feed.run() }
+            val socket = opened.receive()
+            feed.loadSpawnModel("o", "m")
+            started.await()
+            feed.loadSpawnModel("o", "m")
+            release.countDown()
+            feed.view.first { key !in it.spawnModels }
+            feed.loadSpawnModel("o", "m")
+            feed.view.first { it.spawnModels[key]?.label == "Demo" }
+            feed.loadSpawnModel("o", "m")
+            assertEquals("Demo", feed.view.value.spawnModels[key]?.label)
+            assertEquals(2, attempts.get())
+            assertFalse(socket.cancelled.isCompleted)
+            job.cancelAndJoin()
+        }
+    }
+
+    @Test fun `prompt lookup failure leaves the editor and stream usable and retries on a user event`() = runBlocking {
+        val record = """{"id":"c","title":"Chat","status":"waiting","owner_id":"user","organization_id":"o"}"""
+        val refused = CompletableDeferred<Unit>()
+        val feed = feed(record, prompts = {
+            if (refused.complete(Unit)) 503 to "" else 200 to """{"prompts":[{"text":"Back"}]}"""
+        }) { 200 to newest }
+        withTimeout(6000) {
+            val job = launch { feed.run() }
+            val socket = opened.receive()
+            refused.await()
+            feed.view.first { it.editable && it.composer.connected }
+            feed.edit { it.copy(text = "Kept") }
+            socket.listener.onMessage(socket, """[{"type":"message","message":{"id":31,"role":"user"}}]""")
+            val updated = feed.view.first { it.prompts == listOf("Back") }
+            assertEquals("Kept", updated.composer.draft.text)
+            assertNull(updated.failure)
+            job.cancelAndJoin()
+        }
+    }
+
+    private fun childRecord(parent: String) =
+        """{"id":"c","title":"Child","status":"waiting","parent_chat_id":"$parent","updated_at":"2026-01-02T03:04:05Z"}"""
+
+    @Test fun `parent title loads from one metadata get without a second socket and follows workspace changes`() = runBlocking {
+        val parentGets = AtomicInteger()
+        val feed = feed(childRecord("p")) { url ->
+            if (url == origin.resolve("/api/v2/chats/p")) {
+                parentGets.incrementAndGet()
+                200 to """{"id":"p","title":"Parent","status":"waiting","updated_at":"2026-01-02T02:04:05Z"}"""
+            } else 200 to newest
+        }
+        withTimeout(6000) {
+            val job = launch { feed.run() }
+            val socket = opened.receive()
+            feed.view.first { it.parentTitle == "Parent" }
+            assertEquals(1, parentGets.get())
+            assertNull(opened.tryReceive().getOrNull())
+            assertFalse(socket.cancelled.isCompleted)
+            val view = feed.view.value
+            val record = view.record!!
+            val summary = record.summary!!
+            assertEquals("p", summary.parentId)
+            assertEquals("Parent", view.withWorkspace(record.copy(workspaceId = "elsewhere"), null).parentTitle)
+            assertNull(view.withWorkspace(record.copy(summary = summary.copy(parentId = "q")), null).parentTitle)
+            assertNull(view.withWorkspace(record.copy(summary = summary.copy(parentId = null)), null).parentTitle)
+            job.cancelAndJoin()
+        }
+    }
+
+    @Test fun `a refreshed parent id clears the stale title and replaces it only after the new parent get`() = runBlocking {
+        val count = AtomicInteger()
+        val requested = CompletableDeferred<HttpUrl>()
+        val release = CountDownLatch(1)
+        val feed = feed(loadRecord = {
+            200 to childRecord(if (count.incrementAndGet() == 1) "p" else "q")
+        }) { url ->
+            when (url.encodedPath) {
+                "/api/v2/chats/p" -> 200 to """{"id":"p","title":"Parent","status":"waiting","updated_at":"2026-01-02T02:04:05Z"}"""
+                "/api/v2/chats/q" -> {
+                    requested.complete(url)
+                    check(release.await(4, TimeUnit.SECONDS))
+                    200 to """{"id":"q","title":"Other","status":"waiting","updated_at":"2026-01-02T02:04:05Z"}"""
+                }
+                else -> 200 to newest
+            }
+        }
+        withTimeout(6000) {
+            val job = launch { feed.run() }
+            val socket = opened.receive()
+            feed.view.first { it.parentTitle == "Parent" }
+            try {
+                feed.refresh()
+                assertEquals(origin.resolve("/api/v2/chats/q"), requested.await())
+                assertEquals("q", feed.view.value.record?.summary?.parentId)
+                assertNull(feed.view.value.parentTitle)
+            } finally {
+                release.countDown()
+            }
+            feed.view.first { it.parentTitle == "Other" }
+            assertNull(opened.tryReceive().getOrNull())
+            assertFalse(socket.cancelled.isCompleted)
+            job.cancelAndJoin()
+        }
+    }
+}

@@ -1,0 +1,82 @@
+package com.coder.agents.workspaces
+
+import com.coder.agents.auth.HttpFailure
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Test
+
+class WorkspaceControllerTest {
+    private val origin = "https://coder.example.com".toHttpUrl()
+    private val workspace = """{"id":"w","name":"dev","owner_id":"u","owner_name":"user","template_id":"t",
+        "template_name":"Linux","latest_build":{"id":"b","transition":"start","status":"running","workspace_id":"w"}}"""
+    private val row = decodeWorkspace(JSONObject(workspace))
+
+    @Test fun `duplicate actions coalesce and late failures refresh the current query`() = runBlocking {
+        val block = CompletableDeferred<Unit>()
+        var writes = 0
+        val builds = WorkspaceBuilds(origin) { request ->
+            when (request.url.encodedPath) {
+                "/api/v2/workspaces/w" -> workspace
+                "/api/v2/authcheck" -> """{"stop":true}"""
+                else -> {
+                    writes++
+                    block.await()
+                    throw HttpFailure(403, "Denied")
+                }
+            }
+        }
+        val queries = mutableListOf<WorkspaceQuery>()
+        val controller = WorkspaceController("u", builds, this) { query ->
+            WorkspaceFeed {
+                queries.add(query)
+                WorkspacePage(listOf(row), 1)
+            }
+        }
+        val request = requireNotNull(controller.submit(row, WorkspaceAction.Stop))
+        assertNull(controller.submit(row, WorkspaceAction.Stop))
+        assertTrue(controller.busy(row.id))
+        assertFalse(controller.busy(row.id, WorkspaceAction.Cancel))
+        val query = WorkspaceQuery("linux")
+        controller.apply(query)
+        val feed = controller.feed
+        controller.apply(query)
+        assertSame(feed, controller.feed)
+        val list = launch { feed.run() }
+        yield()
+        block.complete(Unit)
+        request.join()
+        yield()
+        assertEquals(1, writes)
+        assertFalse(controller.busy(row.id))
+        assertEquals(listOf(query, query), queries)
+        val problem = controller.failure!!
+        assertEquals(403, (problem.error as HttpFailure).status)
+        controller.dismiss(problem)
+        assertNull(controller.failure)
+        list.cancelAndJoin()
+    }
+
+    @Test fun `cancelling the controller cancels in-flight preflight before any write`() = runBlocking {
+        val waiting = CompletableDeferred<Unit>()
+        var calls = 0
+        val builds = WorkspaceBuilds(origin) {
+            calls++
+            waiting.complete(Unit)
+            kotlinx.coroutines.awaitCancellation()
+        }
+        val controller = WorkspaceController("u", builds, this) { WorkspaceFeed { error("not visible") } }
+        val request = requireNotNull(controller.submit(row, WorkspaceAction.Stop))
+        waiting.await()
+        controller.cancel()
+        request.join()
+        assertEquals(1, calls)
+        assertNull(controller.failure)
+        assertFalse(controller.busy(row.id))
+    }
+}

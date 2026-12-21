@@ -1,0 +1,15 @@
+<resources>
+    <string name="threshold_help">Control when conversation context is automatically summarized for each model. Setting 100% turns off that model\'s own compaction threshold. An organization override may still compact chats with that model.</string>
+    <string name="threshold_empty">No enabled chat models</string>
+    <string name="threshold_model">Model</string>
+    <string name="threshold_title">Threshold</string>
+    <string name="threshold_default">Default</string>
+    <string name="threshold_effective">Effective</string>
+    <string name="threshold_off">Off</string>
+    <string name="threshold_reset">Reset to default (%1$d%%)</string>
+    <string name="threshold_invalid">Enter a whole number between 0 and 100.</string>
+    <string name="threshold_disabled">Setting 100% turns off this model\'s own compaction threshold. An organization override may still compact chats with this model.</string>
+    <string name="threshold_reset_failed">Failed to reset compaction threshold.</string>
+    <string name="threshold_save_failed">Failed to save compaction threshold.</string>
+    <string name="threshold_override_failed">Failed to load organization compaction settings.</string>
+</resources>

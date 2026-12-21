@@ -1,0 +1,22 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="command_checking">Checking whether %1$s is available. Try again in a moment.</string>
+    <string name="command_compact_failed">Failed to compact chat.</string>
+    <string name="command_clear_failed">Failed to clear chat.</string>
+    <string name="command_compact">Summarize the conversation so far to free up context window space</string>
+    <string name="command_clear">Clear the conversation context; the next message starts fresh</string>
+    <string name="skills_commands">Commands</string>
+    <string name="skills_personal">Personal skills</string>
+    <string name="skills_org">Organization skills</string>
+    <string name="skills_project">Project skills</string>
+    <string name="skills_workspace">Workspace skills</string>
+    <string name="skills_empty">No skills match that query.</string>
+    <string name="skills_limit">A message can include up to 8 skills.</string>
+    <string name="skills_loading" tools:ignore="TypographyEllipsis">Loading personal skills...</string>
+    <string name="skills_workspace_loading" tools:ignore="TypographyEllipsis">Loading workspace skills...</string>
+    <string name="skills_personal_error">Could not load personal skills. Close and type / again to retry.</string>
+    <string name="skills_org_error">Could not load organization skills. Close and type / again to retry.</string>
+    <string name="skills_project_error">Could not load project skills. Close and type / again to retry.</string>
+    <string name="project_actions">Project actions</string>
+    <string name="project_actions_more">More</string>
+    <string name="project_actions_more_label">More project actions</string>
+</resources>

@@ -1,0 +1,440 @@
+package com.coder.agents.ui
+
+import android.widget.Toast
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.retain.retain
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import com.coder.agents.R
+import com.coder.agents.auth.SessionExpired
+import com.coder.agents.conversation.*
+import com.coder.agents.git.GitPanel
+import com.coder.agents.ui.theme.CoderTheme
+import java.time.Duration
+import java.time.Instant
+import java.time.format.DateTimeParseException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+internal val LocalOpenChat = compositionLocalOf<((String) -> Unit)?> { null }
+
+@Composable
+internal fun ConversationRoute(feed: ConversationFeed, onExpired: () -> Unit, onBack: () -> Unit, actions: ChatActionState,
+    width: Dp, list: @Composable (Boolean) -> Unit, unread: Int, onChat: (String) -> Unit) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    var retry by remember { mutableIntStateOf(0) }
+    LaunchedEffect(feed, lifecycle, retry) {
+        try {
+            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { feed.run() }
+        } catch (_: SessionExpired) {
+            onExpired()
+        }
+    }
+    val view by feed.view.collectAsState()
+    val pick = rememberFilePicker(view.canAttach, view.composer.draft.files,
+        feed::edit, feed::upload, onExpired)
+    var focusAfterGit by remember { mutableStateOf(false) }
+    val panel = feed.git.panel.collectAsState().value
+    val chat = view.record?.summary
+    val focus = LocalFocusManager.current
+    val panelContent = if (panel == null || chat == null) null else {
+        gitPanelContent(feed, view, chat, panel, onExpired) { focusAfterGit = true }
+    }
+    fun togglePanel() {
+        focus.clearFocus()
+        feed.git.panel.update { if (it == null) GitPanel() else null }
+    }
+    val fade = remember { Animatable(if (width >= railThreshold) 0f else 1f) }
+    LaunchedEffect(feed) { fade.animateTo(1f, tween(150)) }
+    val linked = view.record?.linkedFiles
+    val evicted = remember(view.history?.messages, linked) {
+        if (linked.isNullOrEmpty()) emptySet() else evictedChatFiles(view.history?.messages.orEmpty().flatMap { it.fileIds }, linked)
+    }
+    // A stream restart temporarily removes the transcript, even when the same chat stays open.
+    val questionDraft = retain(feed) { mutableStateOf<QuestionDraft?>(null) }
+    val imageConsent = retain(feed) { mutableStateSetOf<MarkdownImageConsent>() }
+    ChatAttachments(feed, evicted, onExpired) {
+        AgentPanes(width, true, list, chat = { split ->
+            CompositionLocalProvider(LocalOpenChat provides onChat, LocalQuestionDraft provides questionDraft,
+                LocalImageConsent provides imageConsent) {
+                Box(Modifier.graphicsLayer { alpha = fade.value }) {
+                    ConversationScreen(view, onBack.takeUnless { split }, onRetry = { retry++ }, onOlder = feed::older, feed = feed,
+                        onPanel = if (chat == null) null else ::togglePanel, panelOpen = panelContent != null, unread = unread,
+                        onActions = if (chat != null && feed.id !in actions.pending) ({ actions.show(feed.id) }) else null) {
+                        ComposerBar(view, feed, pick, if (focusAfterGit) ({ focusAfterGit = false }) else null)
+                    }
+                }
+            }
+        }, panel = panelContent)
+    }
+}
+
+@Composable
+private fun statusAnnouncement(chatId: String?, status: String): String? {
+    var previous by remember(chatId) { mutableStateOf<String?>(null) }
+    val finished = remember(chatId, status) { previous == "running" && (status == "waiting" || status == "paused") }
+    SideEffect { previous = status }
+    return when {
+        status == "requires_action" -> stringResource(R.string.conversation_needs_you)
+        finished -> stringResource(R.string.conversation_finished)
+        else -> null
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun ConversationScreen(view: ConversationView, onBack: (() -> Unit)?, onRetry: () -> Unit, onOlder: () -> Unit,
+    onPanel: (() -> Unit)? = null, panelOpen: Boolean = false, unread: Int = 0,
+    feed: ConversationFeed? = null, onActions: (() -> Unit)? = null, composer: @Composable () -> Unit) {
+    val colors = CoderTheme.colors
+    val type = CoderTheme.type
+    // Keep composition in reading order. LazyColumn clamps the initial index to the last item.
+    val thread = rememberLazyListState(initialFirstVisibleItemIndex = Int.MAX_VALUE)
+    val threadState = rememberSaveableStateHolder()
+    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets(top = 44.dp)))) {
+        TopAppBar(
+            windowInsets = WindowInsets(0),
+            navigationIcon = {
+                if (panelOpen && onPanel != null && onBack == null) IconButton(onClick = onPanel) {
+                    BadgedBox(badge = {
+                        if (unread > 0) {
+                            val label = pluralStringResource(R.plurals.chat_unread_count, unread, unread)
+                            Badge(Modifier.clearAndSetSemantics { contentDescription = label },
+                                containerColor = colors.surfaceInvert, contentColor = colors.contentInvert) {
+                                Text(unread.toString())
+                            }
+                        }
+                    }) { Icon(painterResource(R.drawable.ic_chat_list), stringResource(R.string.git_show_list)) }
+                } else if (onBack != null) IconButton(onClick = onBack) {
+                    Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back))
+                }
+            },
+            actions = {
+                if (onPanel != null) IconToggleButton(checked = panelOpen, onCheckedChange = { onPanel() },
+                    colors = IconButtonDefaults.iconToggleButtonColors(checkedContainerColor = colors.surfaceSelected,
+                        checkedContentColor = colors.contentPrimary)) {
+                    Icon(painterResource(R.drawable.ic_git_panel), stringResource(if (panelOpen) R.string.git_close else R.string.git_open))
+                }
+                if (onActions != null) IconButton(onClick = onActions) {
+                    Icon(painterResource(R.drawable.ic_more), stringResource(R.string.action_more))
+                }
+            },
+            title = {
+                Column {
+                    val open = LocalOpenChat.current
+                    val parent = view.record?.summary?.parentId
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (open != null && parent != null && view.parentTitle != null) {
+                            TextButton(onClick = { open(parent) }, modifier = Modifier.fillMaxWidth(0.4f),
+                                contentPadding = PaddingValues(0.dp)) {
+                                Text(view.parentTitle, Modifier.weight(1f, fill = false), style = type.listSupporting,
+                                    color = colors.contentSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Icon(painterResource(R.drawable.ic_conversation_chevron), null, Modifier.size(16.dp),
+                                    tint = colors.contentSecondary)
+                            }
+                        }
+                        Text(view.record?.title.orEmpty(), style = type.barTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    view.status?.let { status ->
+                        val label = chatStatus(status) ?: status
+                        val subtitle = view.workspaceName?.let { stringResource(R.string.conversation_workspace, label, it) } ?: label
+                        val announcement = statusAnnouncement(feed?.id, status)
+                        Text(subtitle, Modifier.semantics {
+                            liveRegion = LiveRegionMode.Polite
+                            if (announcement != null) stateDescription = announcement
+                        },
+                            style = type.listSupporting, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            color = when (status) {
+                                "running" -> colors.contentSuccess
+                                "error" -> colors.contentDestructive
+                                else -> colors.contentSecondary
+                            })
+                    }
+                }
+            },
+        )
+        Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+            when {
+                view.failure == LoadFailure.Missing -> Text(stringResource(R.string.conversation_missing), style = type.body)
+                view.failure == LoadFailure.Failed -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(stringResource(R.string.conversation_failed), style = type.heading)
+                    Text(stringResource(R.string.conversation_error), style = type.body)
+                    TextButton(onClick = onRetry) { Text(stringResource(R.string.conversation_retry)) }
+                }
+                view.history == null -> CoderSpinner()
+                else -> threadState.SaveableStateProvider("thread") {
+                    ConversationThread(view, view.history, onOlder, feed, thread)
+                }
+            }
+        }
+        composer()
+    }
+}
+
+private data class ThreadAnchor(val key: Any, val offset: Int)
+
+@Composable
+private fun BoxScope.ConversationThread(view: ConversationView, history: ConversationState, onOlder: () -> Unit, feed: ConversationFeed?, list: LazyListState) {
+    val live = if (view.status == "error") MessageContent() else history.shownLive
+    val receipts = remember(history.resetVersion) { ReceiptCache() }
+    var expandedWork by rememberSaveable(history.resetVersion) { mutableStateOf(emptyMap<String, Boolean>()) }
+    var keptWork by rememberSaveable(history.resetVersion) { mutableStateOf(emptyList<String>()) }
+    val newest = history.messages.lastOrNull()?.id
+    val missingPrompt = rememberSaveable(newest) {
+        history.hasMore && history.messages.none { it.role == "user" }
+    }
+    val hasLive = live.blocks.isNotEmpty()
+    val compacting = live.blocks.any { it is MessageBlock.Tool && it.name == "chat_summarized" }
+    val callout = history.retry != null || view.notice != null
+    val transcript = remember(history.messages, history.pending, history.hasMore, view.status, hasLive, compacting, callout, keptWork) {
+        Transcript(history.shownMessages, view.status, compacting = compacting, hasMore = history.hasMore,
+            hasLive = hasLive, callout = callout, kept = keptWork.toSet(), streamAfter = newest.takeIf { missingPrompt })
+    }
+    val tools = remember(transcript, live.results) { transcript.tools(live.results) }
+    val rows = remember(transcript, live, view.preferences.collapseSteps) {
+        transcript.rows(live, view.preferences.collapseSteps, tools)
+    }
+    val working = rows.any { it.working }
+    val scope = rememberCoroutineScope()
+    var follow by rememberSaveable { mutableStateOf(true) }
+    var lastScroll by rememberSaveable { mutableIntStateOf(0) }
+    var anchor by remember(history.resetVersion) { mutableStateOf<ThreadAnchor?>(null) }
+    fun earlier() {
+        // A prepend can grow the first read group upward. Pin a later visible row instead.
+        anchor = if (list.canScrollForward) {
+            list.layoutInfo.visibleItemsInfo.lastOrNull { it.contentType == TranscriptRow::class }
+                ?.let { ThreadAnchor(it.key, it.offset) }
+        } else null
+        onOlder()
+    }
+    LaunchedEffect(list, history.resetVersion) {
+        snapshotFlow { list.isScrollInProgress to list.layoutInfo }.collect { (scrolling, layout) ->
+            if (layout.totalItemsCount == 0) return@collect
+            if (scrolling) anchor = null
+            if (scrolling || !list.canScrollForward) follow = !list.canScrollForward
+            else if (follow) list.requestScrollToItem(layout.totalItemsCount - 1)
+        }
+    }
+    LaunchedEffect(view.composer.scroll) {
+        if (view.composer.scroll > lastScroll) {
+            follow = true
+            list.requestScrollToItem(Int.MAX_VALUE)
+        }
+        lastScroll = view.composer.scroll
+    }
+    val start = history.messages.firstOrNull()?.id
+    LaunchedEffect(start, history.resetVersion, view.paging, history.hasMore) {
+        if (view.paging != Paging.Ready) return@LaunchedEffect
+        anchor?.let { (key, offset) ->
+            val index = rows.indexOfFirst { it.key == key }
+            if (index >= 0 && !follow) list.scrollToItem(index, -offset)
+            anchor = null
+        }
+        if (history.hasMore && start != null) {
+            withFrameNanos { }
+            snapshotFlow { list.canScrollBackward }.collect { canScroll -> if (!canScroll) earlier() }
+        }
+    }
+    val colors = CoderTheme.colors
+    val type = CoderTheme.type
+    val notice = when {
+        view.notice == StreamNotice.Malformed -> stringResource(R.string.conversation_malformed)
+        view.notice == StreamNotice.Reconnecting -> stringResource(R.string.conversation_disconnected)
+        view.status == "error" -> history.error?.message ?: view.record?.error ?: stringResource(R.string.conversation_processing_failed)
+        history.retry != null -> history.retry.error.ifBlank { stringResource(R.string.conversation_retrying) }
+        view.status == "interrupting" -> stringResource(R.string.conversation_interrupting)
+        view.status == "running" && !working && live.blocks.isEmpty() && !transcript.hasPending(live) -> stringResource(R.string.thinking)
+        else -> null
+    }
+    if (rows.isEmpty() && notice == null && view.paging == Paging.Ready) {
+        Text(stringResource(R.string.conversation_empty), Modifier.padding(16.dp), color = colors.contentSecondary, style = type.prose)
+        return
+    }
+    val editingId = view.composer.editing?.historyId
+    val editingIndex = remember(rows, editingId) {
+        if (editingId == null) -1 else rows.indexOfFirst { it.editableId == editingId }
+    }
+    LazyColumn(Modifier.fillMaxSize(), state = list,
+        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.Top),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp)) {
+        if (view.paging != Paging.Ready) item(key = "older") {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                if (view.paging == Paging.Failed) TextButton(onClick = ::earlier) {
+                    Text(stringResource(R.string.conversation_retry_older))
+                } else Text(stringResource(R.string.conversation_older), style = type.bodySmall, color = colors.contentSecondary)
+            }
+        }
+        itemsIndexed(rows, key = { _, row -> row.key }, contentType = { _, _ -> TranscriptRow::class }) { index, row ->
+            val dimmed = editingIndex >= 0 && index > editingIndex
+            val modifier = if (dimmed) Modifier.graphicsLayer { alpha = 0.4f }
+                .focusProperties { canFocus = false }.clearAndSetSemantics {} else Modifier
+            Box(modifier) {
+                val expanded = row.expansionKeys.asReversed().firstNotNullOfOrNull { expandedWork[it] } == true
+                fun keep() {
+                    if (row.key !in keptWork) keptWork = keptWork + row.key
+                }
+                ConversationRow(row, view, transcript, tools, feed, receipts, expanded, ::keep) {
+                    if (!expanded) follow = false
+                    keep()
+                    expandedWork = expandedWork + row.expansionKeys.associateWith { !expanded }
+                }
+                if (dimmed) Box(Modifier.matchParentSize().pointerInput(Unit) { detectTapGestures {} })
+            }
+        }
+        if (notice != null) item(key = "notice") {
+            Column {
+                Text(notice, style = type.bodySmall, color = if (view.status == "error" || view.notice == StreamNotice.Malformed)
+                    colors.contentDestructive else colors.contentSecondary)
+                if (history.retry != null && view.notice == null && view.status != "error") RetryInfo(history.retry)
+            }
+        }
+        // A tall last message needs a separate end target. A zero-height target can drop out
+        // of the visible items on remeasure and keep triggering another scroll.
+        item(key = "end") { Spacer(Modifier.height(1.dp)) }
+    }
+    // Growing text can overflow for one layout pass before the follow scroll lands.
+    if (!follow && list.canScrollForward) {
+        FilledIconButton(onClick = { scope.launch {
+            list.animateScrollToItem(list.layoutInfo.totalItemsCount - 1)
+            follow = true
+            list.requestScrollToItem(Int.MAX_VALUE)
+        } },
+            modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp).size(48.dp)) {
+            Icon(painterResource(R.drawable.ic_up), stringResource(R.string.conversation_end), Modifier.graphicsLayer { rotationZ = 180f })
+        }
+    }
+}
+
+internal data class RetryTick(val seconds: Long, val delayMillis: Long)
+
+internal fun retryTick(now: Instant, deadline: Instant): RetryTick? {
+    val left = Duration.between(now, deadline)
+    if (left.isNegative || left.isZero) return null
+    return if (left.nano == 0) RetryTick(left.seconds, 1_000L)
+    else RetryTick(left.seconds + 1, (left.nano + 999_999L) / 1_000_000L)
+}
+
+@Composable
+private fun RetryInfo(retry: TurnRetry) {
+    val seconds by produceState(0L, retry.retryingAt) {
+        value = 0L
+        val deadline = try {
+            Instant.parse(retry.retryingAt?.trim() ?: return@produceState)
+        } catch (_: DateTimeParseException) {
+            return@produceState
+        }
+        while (true) {
+            val tick = retryTick(Instant.now(), deadline) ?: break
+            value = tick.seconds
+            delay(tick.delayMillis)
+        }
+        value = 0L
+    }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        if (seconds > 0) Text(stringResource(R.string.conversation_retry_in, seconds), style = CoderTheme.type.caption)
+        Text(stringResource(R.string.conversation_attempt, retry.attempt), style = CoderTheme.type.caption)
+    }
+}
+
+@Composable
+private fun ConversationRow(row: TranscriptRow, view: ConversationView, transcript: Transcript, tools: Transcript.Tools,
+    feed: ConversationFeed?, receipts: ReceiptCache, expanded: Boolean, keep: () -> Unit, toggle: () -> Unit) {
+    val colors = CoderTheme.colors
+    val style = if (row.role == "system") Modifier.border(1.dp, colors.borderDefault, RoundedCornerShape(8.dp)).padding(12.dp)
+        else Modifier
+    Column(Modifier.fillMaxWidth().then(style), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        val content: @Composable () -> Unit = {
+            val groups = remember(row.blocks) { row.blocks.groupedReads() }
+            groups.forEachIndexed { index, group ->
+                when (val block = group.last()) {
+                    MessageBlock.Citations -> Unit
+                    is MessageBlock.Text -> CompositionLocalProvider(LocalPortForwardHost provides view.portForwardHost,
+                        LocalTranscriptMessage provides row.messageId) {
+                        val streaming = block.live && view.notice == null && view.history?.retry == null && view.status != "interrupting"
+                        when {
+                            row.role == "user" -> UserBubble(block.value, row.editableId != null && row.editableId == view.composer.editing?.historyId)
+                            block.reasoning -> key(index) {
+                                ThinkingBlock(block.value, view.preferences.thinking, streaming = streaming && row.endsLive && index == groups.lastIndex)
+                            }
+                            else -> key(index) { MessageMarkdown(block.value, streaming = streaming) }
+                        }
+                    }
+                    is MessageBlock.Reference -> if (block.attachment == null) {
+                        Text(block.label, style = CoderTheme.type.code, color = colors.contentSecondary)
+                    } else if (row.role != "user") ChatFileCard(block.attachment)
+                    is MessageBlock.Tool -> key(block.id) {
+                        val calls = remember(group) { group.filterIsInstance<MessageBlock.Tool>() }
+                        ConversationTools(calls, transcript, tools, view, feed)
+                    }
+                }
+            }
+        }
+        if (row.steps) {
+            ReceiptCard(row, receipts.summary(row, transcript, tools), transcript, tools, view.history?.shownLive ?: MessageContent(),
+                expanded, toggle, Modifier.onFocusChanged { if (it.hasFocus) keep() }, content)
+        } else content()
+        if (row.role == "user") UserAttachments(row.blocks)
+        val editId = row.editableId?.takeIf { feed != null && view.historyDraft(it) != null }
+        if (row.copyText != null || row.pills != null || editId != null) {
+            FlowRow(Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp, if (row.role == "user") Alignment.End else Alignment.Start)) {
+                if (editId != null && feed != null) IconButton(onClick = { feed.editHistory(editId) }) {
+                    Icon(painterResource(R.drawable.ic_queue_edit), stringResource(R.string.conversation_edit),
+                        Modifier.size(20.dp), tint = colors.contentSecondary)
+                }
+                row.copyText?.let { CopyButton(it, stringResource(R.string.conversation_copy)) }
+                if (row.attachments.isNotEmpty()) TurnAttachments(row.attachments)
+                if (row.sources.isNotEmpty()) Sources(row.sources)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun CopyButton(text: String, label: String) {
+    val context = LocalContext.current
+    IconButton(onClick = {
+        try {
+            context.copySensitive(label, text)
+        } catch (_: RuntimeException) {
+            Toast.makeText(context, R.string.action_copy_failed, Toast.LENGTH_SHORT).show()
+        }
+    }) {
+        Icon(painterResource(R.drawable.ic_copy_message), label, Modifier.size(20.dp), tint = CoderTheme.colors.contentSecondary)
+    }
+}

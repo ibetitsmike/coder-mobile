@@ -1,0 +1,16 @@
+<resources>
+    <string name="wordmark">Coder</string>
+    <string name="agents_android">Agents for Android</string>
+    <string name="welcome_title">Your Agents, Wherever You Are</string>
+    <string name="welcome_body">Connect to your Coder deployment to direct agents, review their changes, and manage workspaces from your phone.</string>
+    <string name="sample_provisioner">Fix flaky provisioner test</string>
+    <string name="sample_dashboard">Investigate slow dashboard queries</string>
+    <string name="sample_quota">Add workspace quota endpoint</string>
+    <string name="sample_time">2m</string>
+    <string name="working">Working</string>
+    <string name="error">Error</string>
+    <string name="pull_request_open">Pull request open</string>
+    <string name="client_note">This app is a client. Your code, agents, and credentials stay on your deployment.</string>
+    <string name="connect">Connect to a Deployment</string>
+    <string name="what_is_coder">What Is Coder?</string>
+</resources>

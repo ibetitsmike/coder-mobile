@@ -1,0 +1,146 @@
+package com.coder.agents.alerts
+
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.app.RemoteInput
+import com.coder.agents.AlertRoute
+import com.coder.agents.MainActivity
+import com.coder.agents.R
+import com.coder.agents.ui.NotificationKind
+import com.coder.agents.workspaces.Workspace
+import java.util.UUID
+
+internal sealed class Alert {
+    abstract val id: String
+    abstract val key: String
+    open val tag get() = key
+    abstract val kind: NotificationKind
+    abstract val title: String
+    abstract val body: String?
+}
+
+internal data class ChatAlert(
+    val turn: Turn,
+    val question: PendingQuestion? = null,
+    val error: Int? = null,
+    val step: String? = null,
+    override val key: String = UUID.randomUUID().toString(),
+    override val tag: String = key,
+) : Alert() {
+    override val id = turn.id
+    override val title = turn.title
+    override val body = question?.questions?.first()?.question ?: step ?: turn.body
+    override val kind = if (question != null) NotificationKind.NeedsYou else requireNotNull(turn.kind)
+
+    fun refreshed(next: Turn): ChatAlert = if (kind == NotificationKind.Working && next.updated != turn.updated) {
+        copy(turn = next, key = UUID.randomUUID().toString(), error = null)
+    } else copy(turn = next)
+}
+
+internal class BuildAlert(val row: Workspace, val retry: Boolean) : Alert() {
+    override val id = row.alertId
+    override val title = row.name
+    override val key = UUID.randomUUID().toString()
+    override val kind = NotificationKind.Failures
+    override val body = row.build.error?.trim()?.ifEmpty { null }
+}
+
+internal class AlertNotifications(private val context: Context, private val host: String) {
+    private val manager = context.getSystemService(NotificationManager::class.java)
+    private val group = UUID.randomUUID().toString()
+    private var grouped = false
+
+    fun allowed(kind: NotificationKind): Boolean = manager.areNotificationsEnabled() &&
+        (manager.getNotificationChannel(kind.key)?.importance ?: 0) > NotificationManager.IMPORTANCE_NONE
+
+    fun clear() = manager.cancelAll()
+    fun cancel(alert: Alert, replying: Boolean) {
+        if (replying && allowed(alert.kind)) {
+            manager.notify(alert.tag, 1, builder(alert).setContentTitle(context.getString(R.string.app_name))
+                .setSilent(true).setTimeoutAfter(1_000).build())
+        } else manager.cancel(alert.tag, 1)
+    }
+
+    private fun broadcast(key: String, action: String, mutable: Boolean = false): PendingIntent {
+        val intent = Intent(context, AlertReceiver::class.java).setAction("$key:$action")
+        return PendingIntent.getBroadcast(context, 0, intent,
+            if (mutable) PendingIntent.FLAG_MUTABLE else PendingIntent.FLAG_IMMUTABLE)
+    }
+
+    private fun builder(alert: Alert) = NotificationCompat.Builder(context, alert.kind.key)
+        .setSmallIcon(R.drawable.ic_notification)
+        .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+        .setOnlyAlertOnce(true)
+        .setAllowSystemGeneratedContextualActions(false)
+        .setGroup(group.takeIf { grouped })
+        .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
+
+    fun update(alerts: Collection<Alert>, locked: Boolean, changed: Alert? = null) {
+        val wasGrouped = grouped
+        grouped = alerts.size > 1
+        if (grouped != wasGrouped) {
+            alerts.forEach { post(it, locked) }
+            if (!grouped) manager.cancel(2)
+        } else if (changed != null) post(changed, locked)
+        if (!grouped) return
+        val open = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        val summary = builder(alerts.first()).setGroupSummary(true).setNumber(alerts.size)
+            .setContentTitle(context.getString(R.string.app_name)).setContentIntent(open)
+        if (!locked) summary.setContentText(host)
+        manager.notify(2, summary.build())
+    }
+
+    private fun post(alert: Alert, locked: Boolean) {
+        val intent = Intent(context, MainActivity::class.java).setAction(AlertRoute.prefix + alert.key)
+        val open = PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE)
+        val notification = builder(alert).setContentIntent(open).setDeleteIntent(broadcast(alert.key, "dismiss"))
+        if (locked) {
+            notification.setVisibility(NotificationCompat.VISIBILITY_SECRET)
+                .setContentTitle(context.getString(R.string.app_name)).setContentText(context.getString(alert.kind.title))
+        } else {
+            val text = (alert as? ChatAlert)?.error?.let(context::getString) ?: alert.body
+                ?: context.getString(when (alert.kind) {
+                    NotificationKind.NeedsYou -> R.string.chat_row_requires_action
+                    NotificationKind.Working -> if (alert is ChatAlert && alert.turn.status == "interrupting") R.string.composer_interrupting else R.string.working
+                    NotificationKind.Failures -> R.string.notify_failed_fallback
+                    NotificationKind.Finishes -> R.string.notify_finished_fallback
+                })
+            notification.setContentTitle(alert.title.ifBlank { context.getString(R.string.app_name) }).setSubText(host)
+                .setContentText(text).setStyle(NotificationCompat.BigTextStyle().bigText(text))
+        }
+        if (alert is BuildAlert) {
+            if (!locked && alert.retry) notification.addAction(action(alert, "retry", context.getString(R.string.chat_retry)).build())
+            notification.addAction(0, context.getString(R.string.ws_build_log), open)
+        } else if (alert is ChatAlert && alert.kind == NotificationKind.Working) {
+            notification.setOngoing(true).setCategory(NotificationCompat.CATEGORY_PROGRESS)
+            if (Build.VERSION.SDK_INT >= 36) {
+                notification.setRequestPromotedOngoing(true)
+                    .setStyle(NotificationCompat.ProgressStyle().setProgressIndeterminate(true))
+            } else notification.setProgress(0, 0, true)
+            if (!locked && alert.turn.status == "running") {
+                notification.addAction(action(alert, "stop", context.getString(R.string.composer_stop)).build())
+            }
+            notification.addAction(0, context.getString(R.string.notify_open), open)
+        } else if (!locked && alert is ChatAlert && alert.question?.questions?.size == 1) {
+            val choices = alert.question.choices
+            if (choices.size <= 2) choices.forEachIndexed { index, label ->
+                notification.addAction(action(alert, index.toString(), label).build())
+            }
+            val label = context.getString(R.string.notify_reply)
+            notification.addAction(action(alert, "reply", label)
+                .addRemoteInput(RemoteInput.Builder("reply").setLabel(label).apply {
+                    if (choices.size > 2) setChoices(choices.toTypedArray())
+                }.build())
+                .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_REPLY).build())
+        }
+        manager.notify(alert.tag, 1, notification.build())
+    }
+
+    private fun action(alert: Alert, name: String, label: String) =
+        NotificationCompat.Action.Builder(0, label, broadcast(alert.key, name, mutable = name == "reply"))
+            .setAuthenticationRequired(true).setAllowGeneratedReplies(false).setShowsUserInterface(false)
+}

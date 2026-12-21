@@ -1,0 +1,16 @@
+[
+  {
+    "provider": {
+      "id": "78339770-90c6-58a2-b446-89d338182bd7",
+      "type": "openai-compat",
+      "name": "demo",
+      "display_name": "Demo models",
+      "icon": "",
+      "enabled": true,
+      "deleted": false
+    },
+    "has_user_api_key": false,
+    "has_provider_api_key": true,
+    "byok_enabled": false
+  }
+]

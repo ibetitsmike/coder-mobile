@@ -1,0 +1,250 @@
+{
+  "d1a2d375-e813-56a3-be8a-e13594041f24": {
+    "provisioner_timings": [
+      {
+        "job_id": "24446d00-003b-5750-bdc3-4bb48b26bc4d",
+        "started_at": "2026-01-01T10:00:00.000000Z",
+        "ended_at": "2026-01-01T10:00:01.000000Z",
+        "stage": "init",
+        "source": "docker",
+        "action": "init",
+        "resource": ""
+      },
+      {
+        "job_id": "24446d00-003b-5750-bdc3-4bb48b26bc4d",
+        "started_at": "2026-01-01T10:00:01.000000Z",
+        "ended_at": "2026-01-01T10:00:02.000000Z",
+        "stage": "plan",
+        "source": "docker",
+        "action": "plan",
+        "resource": ""
+      },
+      {
+        "job_id": "24446d00-003b-5750-bdc3-4bb48b26bc4d",
+        "started_at": "2026-01-01T10:00:02.000000Z",
+        "ended_at": "2026-01-01T10:00:04.000000Z",
+        "stage": "apply",
+        "source": "docker",
+        "action": "create",
+        "resource": "docker_volume.home_volume"
+      },
+      {
+        "job_id": "24446d00-003b-5750-bdc3-4bb48b26bc4d",
+        "started_at": "2026-01-01T10:00:03.000000Z",
+        "ended_at": "2026-01-01T10:00:04.000000Z",
+        "stage": "apply",
+        "source": "docker",
+        "action": "create",
+        "resource": "docker_container.workspace"
+      }
+    ],
+    "agent_script_timings": [
+      {
+        "started_at": "2026-01-01T10:00:04.000000Z",
+        "ended_at": "2026-01-01T10:00:06.000000Z",
+        "exit_code": 0,
+        "stage": "start",
+        "status": "ok",
+        "display_name": "Startup Script",
+        "workspace_agent_id": "a3d1f8ca-04cb-562d-9f6b-3bc3702b6979",
+        "workspace_agent_name": "main"
+      }
+    ],
+    "agent_connection_timings": [
+      {
+        "started_at": "2026-01-01T10:00:06.000000Z",
+        "ended_at": "2026-01-01T10:00:07.000000Z",
+        "stage": "connect",
+        "workspace_agent_id": "a3d1f8ca-04cb-562d-9f6b-3bc3702b6979",
+        "workspace_agent_name": "main"
+      }
+    ]
+  },
+  "55040b4a-0dcf-5c56-9708-3fb16a61f913": {
+    "provisioner_timings": [
+      {
+        "job_id": "e3357e0a-d30b-5b14-a707-1b856254af35",
+        "started_at": "2026-01-01T09:00:00.000000Z",
+        "ended_at": "2026-01-01T09:00:01.000000Z",
+        "stage": "init",
+        "source": "docker",
+        "action": "init",
+        "resource": ""
+      },
+      {
+        "job_id": "e3357e0a-d30b-5b14-a707-1b856254af35",
+        "started_at": "2026-01-01T09:00:01.000000Z",
+        "ended_at": "2026-01-01T09:00:02.000000Z",
+        "stage": "plan",
+        "source": "docker",
+        "action": "plan",
+        "resource": ""
+      },
+      {
+        "job_id": "e3357e0a-d30b-5b14-a707-1b856254af35",
+        "started_at": "2026-01-01T09:00:02.000000Z",
+        "ended_at": "2026-01-01T09:00:04.000000Z",
+        "stage": "apply",
+        "source": "docker",
+        "action": "create",
+        "resource": "docker_volume.home_volume"
+      },
+      {
+        "job_id": "e3357e0a-d30b-5b14-a707-1b856254af35",
+        "started_at": "2026-01-01T09:00:03.000000Z",
+        "ended_at": "2026-01-01T09:00:04.000000Z",
+        "stage": "apply",
+        "source": "docker",
+        "action": "create",
+        "resource": "docker_container.workspace"
+      }
+    ],
+    "agent_script_timings": [
+      {
+        "started_at": "2026-01-01T09:00:04.000000Z",
+        "ended_at": "2026-01-01T09:00:06.000000Z",
+        "exit_code": 0,
+        "stage": "start",
+        "status": "ok",
+        "display_name": "Startup Script",
+        "workspace_agent_id": "365ca14f-3a84-5e73-bd5d-58b6d8bee4fd",
+        "workspace_agent_name": "main"
+      }
+    ],
+    "agent_connection_timings": [
+      {
+        "started_at": "2026-01-01T09:00:06.000000Z",
+        "ended_at": "2026-01-01T09:00:07.000000Z",
+        "stage": "connect",
+        "workspace_agent_id": "365ca14f-3a84-5e73-bd5d-58b6d8bee4fd",
+        "workspace_agent_name": "main"
+      }
+    ]
+  },
+  "68c62373-b51b-5055-8e6d-10c60d763b07": {
+    "provisioner_timings": [
+      {
+        "job_id": "75fffca5-2bc4-5ff4-8b96-d65f773586ed",
+        "started_at": "2025-12-31T08:00:00.000000Z",
+        "ended_at": "2025-12-31T08:00:01.000000Z",
+        "stage": "init",
+        "source": "docker",
+        "action": "init",
+        "resource": ""
+      },
+      {
+        "job_id": "75fffca5-2bc4-5ff4-8b96-d65f773586ed",
+        "started_at": "2025-12-31T08:00:01.000000Z",
+        "ended_at": "2025-12-31T08:00:02.000000Z",
+        "stage": "plan",
+        "source": "docker",
+        "action": "plan",
+        "resource": ""
+      },
+      {
+        "job_id": "75fffca5-2bc4-5ff4-8b96-d65f773586ed",
+        "started_at": "2025-12-31T08:00:02.000000Z",
+        "ended_at": "2025-12-31T08:00:04.000000Z",
+        "stage": "apply",
+        "source": "docker",
+        "action": "create",
+        "resource": "docker_volume.home_volume"
+      },
+      {
+        "job_id": "75fffca5-2bc4-5ff4-8b96-d65f773586ed",
+        "started_at": "2025-12-31T08:00:03.000000Z",
+        "ended_at": "2025-12-31T08:00:04.000000Z",
+        "stage": "apply",
+        "source": "docker",
+        "action": "create",
+        "resource": "docker_container.workspace"
+      }
+    ],
+    "agent_script_timings": [],
+    "agent_connection_timings": []
+  },
+  "2ac00df2-ae39-56b0-b5c5-53bded292fa6": {
+    "provisioner_timings": [
+      {
+        "job_id": "c39d8002-61e8-50a9-8ed3-c17e7266c0c9",
+        "started_at": "2025-12-31T08:00:00.000000Z",
+        "ended_at": "2025-12-31T08:00:01.000000Z",
+        "stage": "init",
+        "source": "docker",
+        "action": "init",
+        "resource": ""
+      },
+      {
+        "job_id": "c39d8002-61e8-50a9-8ed3-c17e7266c0c9",
+        "started_at": "2025-12-31T08:00:01.000000Z",
+        "ended_at": "2025-12-31T08:00:02.000000Z",
+        "stage": "plan",
+        "source": "docker",
+        "action": "plan",
+        "resource": ""
+      },
+      {
+        "job_id": "c39d8002-61e8-50a9-8ed3-c17e7266c0c9",
+        "started_at": "2025-12-31T08:00:02.000000Z",
+        "ended_at": "2025-12-31T08:00:04.000000Z",
+        "stage": "apply",
+        "source": "docker",
+        "action": "create",
+        "resource": "docker_volume.home_volume"
+      },
+      {
+        "job_id": "c39d8002-61e8-50a9-8ed3-c17e7266c0c9",
+        "started_at": "2025-12-31T08:00:03.000000Z",
+        "ended_at": "2025-12-31T08:00:04.000000Z",
+        "stage": "apply",
+        "source": "docker",
+        "action": "create",
+        "resource": "docker_container.workspace"
+      }
+    ],
+    "agent_script_timings": [],
+    "agent_connection_timings": []
+  },
+  "03fa4edb-195e-531b-b79c-cb147e3fdaa8": {
+    "provisioner_timings": [
+      {
+        "job_id": "50e08053-38ad-56d2-ae1c-3d78eeb1ed39",
+        "started_at": "2025-12-31T08:00:00.000000Z",
+        "ended_at": "2025-12-31T08:00:01.000000Z",
+        "stage": "init",
+        "source": "docker",
+        "action": "init",
+        "resource": ""
+      },
+      {
+        "job_id": "50e08053-38ad-56d2-ae1c-3d78eeb1ed39",
+        "started_at": "2025-12-31T08:00:01.000000Z",
+        "ended_at": "2025-12-31T08:00:02.000000Z",
+        "stage": "plan",
+        "source": "docker",
+        "action": "plan",
+        "resource": ""
+      },
+      {
+        "job_id": "50e08053-38ad-56d2-ae1c-3d78eeb1ed39",
+        "started_at": "2025-12-31T08:00:02.000000Z",
+        "ended_at": "2025-12-31T08:00:04.000000Z",
+        "stage": "apply",
+        "source": "docker",
+        "action": "create",
+        "resource": "docker_volume.home_volume"
+      },
+      {
+        "job_id": "50e08053-38ad-56d2-ae1c-3d78eeb1ed39",
+        "started_at": "2025-12-31T08:00:03.000000Z",
+        "ended_at": "2025-12-31T08:00:04.000000Z",
+        "stage": "apply",
+        "source": "docker",
+        "action": "create",
+        "resource": "docker_container.workspace"
+      }
+    ],
+    "agent_script_timings": [],
+    "agent_connection_timings": []
+  }
+}

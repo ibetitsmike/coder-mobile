@@ -1,0 +1,187 @@
+package com.coder.agents.ui
+
+import android.app.KeyguardManager
+import android.app.NotificationManager
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.provider.Settings
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.core.content.edit
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.coder.agents.R
+import com.coder.agents.auth.Appearance
+import com.coder.agents.auth.SignedIn
+import com.coder.agents.ui.theme.CoderTheme
+import okhttp3.HttpUrl
+
+private enum class SettingsRoute { General, Skills, Compaction, Mcp, Notifications }
+
+@Composable
+internal fun SettingsScreen(account: SignedIn, scroll: ScrollState, onExpired: () -> Unit,
+    onSwitch: () -> Unit, onSignOut: () -> Unit) {
+    var route by rememberSaveable { mutableStateOf<SettingsRoute?>(null) }
+    route?.let { page ->
+        val back = { route = null }
+        BackHandler(onBack = back)
+        when (page) {
+            SettingsRoute.General -> PersonalSettings(account.session, onExpired, back)
+            SettingsRoute.Skills -> SkillSettings(account, onExpired, back)
+            SettingsRoute.Compaction -> CompactionSettings(account.session, onExpired, back)
+            SettingsRoute.Mcp -> SettingsPage(R.string.settings_mcp, back) {
+                SettingsOrganizations(account.session, onExpired) { organizations ->
+                    if (organizations.isEmpty()) Text(stringResource(R.string.settings_no_memberships))
+                    else OrganizationChoice(organizations) { org -> McpSettings(account.session, org, onExpired) }
+                }
+            }
+            SettingsRoute.Notifications -> NotificationSettings(account, back)
+        }
+        return
+    }
+    var confirm by remember(account) { mutableStateOf(false) }
+    if (confirm) AlertDialog(
+        onDismissRequest = { confirm = false },
+        title = { Text(stringResource(R.string.settings_confirm_sign_out, account.session.account.host)) },
+        confirmButton = { TextButton(onClick = { confirm = false; onSignOut() }) { Text(stringResource(R.string.sign_out)) } },
+        dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(android.R.string.cancel)) } },
+    )
+    val context = LocalContext.current
+    var secure by remember { mutableStateOf(false) }
+    LifecycleResumeEffect(Unit) {
+        secure = context.getSystemService(KeyguardManager::class.java).isDeviceSecure
+        onPauseOrDispose { }
+    }
+    val type = CoderTheme.type
+    val colors = CoderTheme.colors
+    val origin = account.session.account.origin
+    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets(top = 44.dp)))
+        .verticalScroll(scroll).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(stringResource(R.string.settings_title), Modifier.semantics { heading() }, style = type.title)
+        SettingsGroup {
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                AccountButton(account.session.account.host, account.session.account.username.take(2).uppercase(), onAccount = onSwitch)
+                Column(Modifier.weight(1f).padding(start = 8.dp)) {
+                    Text(account.session.account.username, style = type.barTitle)
+                    Text(account.session.account.host, style = type.mono, color = colors.contentSecondary,
+                        maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
+                }
+            }
+            SettingsLink(R.string.switch_deployment, onClick = onSwitch)
+        }
+        Text(stringResource(R.string.settings_agents), Modifier.semantics { heading() }, style = type.label, color = colors.contentSecondary)
+        SettingsGroup {
+            SettingsLink(R.string.personal_settings_title) { route = SettingsRoute.General }
+            SettingsLink(R.string.settings_compaction) { route = SettingsRoute.Compaction }
+            SettingsLink(R.string.pinned_skills) { route = SettingsRoute.Skills }
+            SettingsLink(R.string.settings_mcp) { route = SettingsRoute.Mcp }
+        }
+        Text(stringResource(R.string.settings_user), Modifier.semantics { heading() }, style = type.label, color = colors.contentSecondary)
+        SettingsGroup {
+            DashboardLink(R.string.settings_profile, origin.resolve("/settings/account")!!)
+            DashboardLink(R.string.lock_group, origin.resolve("/settings/security")!!)
+            SettingsLink(R.string.settings_notifications) { route = SettingsRoute.Notifications }
+        }
+        Text(stringResource(R.string.lock_group), style = type.label, color = colors.contentSecondary)
+        SwitchGroup(listOf(SwitchRowSpec(R.string.lock_title, R.string.lock_sub,
+            secure && account.lockEnabled, secure, account::lock)))
+        ChoiceField(stringResource(R.string.settings_theme), Appearance.entries, account.appearance, text = { option ->
+            stringResource(when (option) {
+                Appearance.System -> R.string.settings_system
+                Appearance.Light -> R.string.settings_light
+                Appearance.Dark -> R.string.settings_dark
+            })
+        }, onSelect = account::choose)
+        SettingsLink(R.string.sign_out, destructive = true) { confirm = true }
+    }
+}
+
+@Composable
+private fun SettingsGroup(content: @Composable ColumnScope.() -> Unit) {
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = CoderTheme.colors.surfaceSecondary) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), content = content)
+    }
+}
+
+@Composable
+private fun NotificationSettings(account: SignedIn, onBack: () -> Unit) {
+    val prefs = account.prefs
+    val context = LocalContext.current
+    val manager = context.getSystemService(NotificationManager::class.java)
+    var revision by remember { mutableIntStateOf(0) }
+    LifecycleResumeEffect(Unit) {
+        revision++
+        onPauseOrDispose { }
+    }
+    val enabled = remember(revision) { manager.areNotificationsEnabled() }
+    val blocked = remember(revision) {
+        NotificationKind.entries.filter { manager.getNotificationChannel(it.key)?.importance == NotificationManager.IMPORTANCE_NONE }
+    }
+    fun set(key: String, value: Boolean) {
+        prefs.edit { putBoolean(key, value) }
+        revision++
+    }
+    fun systemSettings(channel: String?) {
+        val intent = Intent(if (channel == null) Settings.ACTION_APP_NOTIFICATION_SETTINGS else Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+        if (channel != null) intent.putExtra(Settings.EXTRA_CHANNEL_ID, channel)
+        try {
+            context.startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+            context.startActivity(Intent(Settings.ACTION_SETTINGS))
+        }
+    }
+    SettingsPage(R.string.settings_notifications, onBack) {
+        Text(stringResource(R.string.notify_group), style = CoderTheme.type.label, color = CoderTheme.colors.contentSecondary)
+        SwitchGroup(NotificationKind.entries.map { kind ->
+            val allowed = enabled && kind !in blocked
+            val checked = allowed && prefs.getBoolean(kind.key, kind.enabled(NotificationChoices()))
+            SwitchRowSpec(kind.title, kind.subtitle, checked, true) {
+                if (allowed) set(kind.key, it) else systemSettings(kind.key.takeIf { enabled })
+            }
+        })
+        if (!enabled) TextButton(onClick = { systemSettings(null) }) { Text(stringResource(R.string.allow_notifications)) }
+        DashboardLink(R.string.inbox_settings, account.session.account.origin.resolve("/settings/notifications")!!)
+    }
+}
+
+@Composable
+private fun DashboardLink(label: Int, url: HttpUrl) {
+    val context = LocalContext.current
+    SettingsLink(label, external = true) { context.openWebLink(url) }
+}
+
+@Composable
+private fun SettingsLink(label: Int, external: Boolean = false, destructive: Boolean = false, onClick: () -> Unit) {
+    val colors = CoderTheme.colors
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onClick)
+        .padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(label), Modifier.weight(1f), style = CoderTheme.type.listTitle,
+            color = if (destructive) colors.contentDestructive else colors.contentPrimary)
+        if (!destructive) Icon(
+            painterResource(if (external) R.drawable.ic_external else R.drawable.ic_conversation_chevron),
+            if (external) stringResource(R.string.ws_open_dashboard) else null,
+            Modifier.size(18.dp), tint = colors.contentSecondary,
+        )
+    }
+}

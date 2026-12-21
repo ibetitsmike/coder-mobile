@@ -1,0 +1,15 @@
+# Cargo manifest
+[package]
+name = "tool"
+version = "0.3.1"
+edition = "2021"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+tokio = "1.40"
+
+[[bin]]
+name = "tool"
+path = "src/main.rs"
+enabled = true
+date = 2026-11-21T09:41:00Z

@@ -1,0 +1,351 @@
+# Coder Agents for Android
+
+This is the native Kotlin and Jetpack Compose client. It runs on Android 13
+(API 33) or later. It builds independently of the iOS app.
+
+Enter the deployment’s canonical host or
+paste an HTTPS dashboard URL. After a short pause the app checks the origin's
+build information and OAuth metadata. It does not follow redirects or send
+the pasted path, query, or fragment. The app uses the same version policy as
+iOS: Coder v2.40.0 or newer, or a development build. The OAuth provider and
+dynamic client registration must be enabled.
+
+Select **Continue in Browser** to register a public client and sign in
+through the system browser with PKCE. OAuth requests stay on the HTTPS
+origin you entered. If a proxy or tunnel exposes a deployment that advertises
+its issuer and all OAuth endpoints on one loopback origin, Android uses their
+paths on the entered origin instead. It rejects mixed origins. Android
+Keystore protects the key used to encrypt registrations and saved sessions.
+
+Tap the avatar in the chat list or **Settings > Switch deployment** to see
+saved deployments. Choose **Add Deployment** to connect to another one, or
+use the pencil to start with a saved address. Changing the origin requires
+its own sign-in and keeps the old deployment. One account per HTTPS origin
+can be saved. Only the selected deployment is active. Switching closes its
+chats and discards drafts without signing you out. Signing out
+revokes only the selected account. Use **Switch deployment** on Welcome to
+return to another saved account.
+
+After sign-in, choose notification categories and an optional app lock.
+Android handles authentication on return to the app. **Settings > Notifications**
+controls device alerts and links to the deployment's notification settings.
+In **Settings**, change the app lock, theme or active account, or sign out.
+Blocked notification categories open Android settings. The app posts alerts for
+changes it observes while connected in the foreground. It does not use a
+push relay or keep a connection open in the background.
+
+Tap the bell in the chat list to see the deployment's **Inbox**. The badge
+counts unread notifications, not unread chats. Mark individual notifications
+or all of them as read, open actions in a browser, or load older notifications.
+The inbox receives live updates while the app is open.
+
+Open **Settings > General** to edit personal instructions, choose how to
+show thinking, shell output and diffs, collapse assistant steps, or change
+the hardware keyboard shortcut. These preferences sync with the deployment.
+Tap the information icons for details about each display option.
+
+With **Collapse assistant steps** on, tap a work summary to see the steps
+and their output. A single tool gets one line. Longer runs highlight up to
+two items, such as an edit or a failed command. The header counts model
+steps, while the totals count tool calls. A step can run several commands.
+Retried failures still count in the total. Canceled commands do not.
+
+In **Settings > Skills**, tap a personal skill to edit its `SKILL.md` or
+choose **Add skill** to paste or import a file. Use the switches to control
+which skills are available to agents. Organization skills are read-only;
+your organization can allow you to turn them off for your own chats. The
+row menu downloads one skill. **Export all** saves a ZIP for the section.
+
+In **Settings > Compaction**, tap the model to open the same searchable
+list as in chat. Search by provider or model name and select a result to
+return to its threshold. Enter a whole percentage from 0 to 100.
+**Effective** reflects the organization override when it
+applies. Setting 100 disables the model's own trigger, not the organization's.
+Use **Reset to default** to remove a saved threshold.
+
+Use **Settings > MCP connections** to see the servers your organization
+provides. **Connect** opens the provider sign-in in a browser tab. Return to
+the app to check the status. **Disconnect** removes your credentials for
+that server from Coder after confirmation.
+
+Settings rows with an external arrow open the dashboard in a browser tab.
+
+Tap a notification to open its chat. Android 16 can promote an ongoing turn
+to a Live Update. On earlier versions, look for progress in the notification
+shade. When a provider labels live commentary in the open conversation,
+the notification shows that step instead of generic progress. You can stop
+a running turn or answer a single agent question with a choice or a text
+reply. These actions require the same signed-in session and
+a fresh check of the turn. With app lock enabled, notifications hide chat
+details and require opening the app to act.
+
+In Agents, use the search and filter icons at the top of the list.
+Tap **All chats** to choose a project. Tap its name and choose
+**All chats** to clear the project without clearing your filter. Scroll to
+load older pages, expand subagents and pull to refresh. The foreground
+watch updates rows and reloads the pages you viewed after a reconnect. Project
+counts appear once the unfiltered list has loaded completely. Search uses the
+deployment's search endpoint and shows up to 50 matches, including chats
+outside the current page. Search is not limited to active chats you created.
+
+Long press a chat for its actions. On a parent row, choose **Show subagents**
+or **Hide subagents** without leaving the conversation. Opening an agent
+from a tool card expands its parent in the list.
+
+Owners can pin, rename, move to a project, mark read or unread, or archive
+when the chat and its subagents permit it.
+Search can find archived chats to unarchive. To request a suggested title,
+choose **Rename**, then **Generate**. Nothing changes until you tap **Save**.
+Copy the chat ID or branch and open linked pull requests from the same sheet.
+Use **More actions** in an open conversation to manage it without leaving.
+
+Tap a chat or subagent to read the conversation. Opening a conversation
+marks it read on the deployment. Scroll up to load earlier messages, expand
+reasoning or tool output, and use the down arrow to return to the latest
+message. The conversation follows new replies until you scroll up. Sending a
+message returns you to the latest turn. The stream closes when you leave the
+chat. On reconnect, it resumes from the last applied snapshot. The chats on
+Welcome are examples.
+
+Use **Copy message** to copy the original Markdown without reasoning or
+citation labels. Messages with attached files have no **Copy message**
+button. **Copy code** copies just one block, without the Markdown fences
+or trailing whitespace. Task checkboxes are read-only.
+
+Live replies and reasoning appear gradually between network updates. With
+animations disabled or touch exploration enabled, the app shows each update
+as it arrives. The finished message always appears in full.
+
+While a response streams, the app uses the same remend version as the
+web client to display unfinished Markdown. A partial link label is not
+clickable. This only affects the preview, not saved messages or copying.
+If the isolated JavaScript service is unavailable or the response exceeds
+16,384 UTF-16 units, the preview uses the normal Markdown parser alone.
+
+Code blocks and expanded **Read** tools support two-axis scrolling and
+local syntax highlighting. Source is passed as data to the bundled Shiki
+highlighter in Android's isolated JavaScript service. The app does not
+execute your code or send it to a highlighting service. If the runtime or
+grammar is unavailable, or a block exceeds the highlighting budget, you
+can still read and copy the plain text.
+
+A `mermaid` code fence becomes a diagram once the fence closes or the
+message is stored. Tap a diagram for a larger view. An offscreen Android
+WebView renders it locally with network access disabled. Diagram links
+are not interactive. Image nodes are rejected. If a chart cannot render,
+exceeds 50,000 UTF-16 units or takes over ten seconds, the source remains
+available to read and copy. Up to four diagrams per Markdown block receive
+previews; additional diagrams stay as code.
+
+Markdown images on other HTTPS origins wait for you to tap **Load**.
+Loading an external image reveals your IP address to that host. The app
+does not send your session credentials or follow redirects for Markdown
+images. File attachments use the signed-in deployment instead.
+
+Expand a web search to see its queries and found pages. **Sources** on a
+completed answer lists its citations separately. Web links, including bare
+HTTP, HTTPS and `www.` addresses in prose, open in the browser. Email
+addresses and URLs with credentials stay plain text.
+When the chat is bound to a known workspace agent and the deployment's
+primary region provides a wildcard host, local HTTP and HTTPS links in
+chat messages use the workspace's forwarded port. This includes links to
+`localhost`, `127.0.0.1` and `0.0.0.0`. Image consent applies to the
+forwarded destination. The app does not import a browser's proxy choice.
+Other URL schemes stay readable as text. The app does not fetch third-party
+icons for links in your conversations.
+
+Expand a workspace creation, start or stop in a conversation to inspect its
+build log. Creation and start can also show the bound agent's startup log.
+Scroll back inside a log to pause following new lines, then scroll to the
+bottom to resume. **View workspace** on a creation result opens the dashboard.
+
+At 600 dp and wider, navigation moves to a rail. Select a chat to read
+it next to the list. **Open panel** replaces the list with Git, not the
+conversation. Use **Show chat list** or **Close panel** to switch back.
+The panes split at a separating fold when there is room. In medium windows
+the keyboard temporarily hides the other pane if less than 360 dp would
+remain for the conversation.
+
+Use **Open panel** in a chat to inspect tracked branches, pull requests and
+working changes from a connected workspace. Tap a file to read its diff or
+open it directly from a file edit card. In your own chat, tap a source line
+or hold and drag across lines to comment. **Add to chat** puts the selection
+and note in your draft. **Commit** adds a request for the agent to commit and
+push. Neither action sends a message. Review the draft before tapping Send.
+
+In a chat you own, type a message and tap Send. The software keyboard’s Return
+key adds a line. While the agent works, tap Send to steer the current turn or
+hold it to choose **Send after turn**. With no draft, tap Stop to interrupt.
+With a draft, use **Stop** in the chat’s top menu. The message stays visible
+but locked while sending. A failed send restores it for editing and retry.
+Archived and shared read-only chats do not offer sending.
+
+The plus menu holds attachments, **Plan first**, workspace and MCP controls.
+Tap **Planning** in the toolbar to turn plan mode off.
+In existing chats the app saves draft text, skill and comment references,
+and completed upload references in encrypted local storage outside backups.
+These drafts survive a process restart. The app does not save local file
+bytes or unfinished uploads. Switching deployments or signing out discards
+the drafts. During a message edit the saved draft is the one from before
+the edit.
+
+With a hardware keyboard, Tab moves through the conversation in reading order
+and Shift+Tab goes back. When skill suggestions are open, Tab accepts the
+highlighted suggestion. Shift+Enter starts a new line. Enter sends unless
+you require Ctrl/Cmd+Enter in your deployment preferences. While an agent is
+working, use Ctrl/Cmd+Enter to queue a message, or Alt+Enter if you require
+the modifier to send. In an empty composer, press Up to recall the most
+recent prompt in this chat. Up moves to older prompts and Down moves to
+newer ones. Down past the newest prompt or Escape restores your draft.
+Typing ends the cycle. Outside the cycle, Escape closes suggestions,
+cancels an edit or stops a running turn.
+
+Queued turns appear above the editor. Edit text, skills and attached file
+references, or cancel to return to your draft. With permission, use
+**Send now** to steer with an after-turn message, or remove it from the queue.
+
+Open **+ > Attach file** to choose a file, **Photos** or **Camera**
+when a camera app is available. You can also paste a file or drop it on
+the composer. Pasting 10 or more lines or at least 1,000 characters creates a
+text attachment. To insert the text instead, open it and choose **Paste
+inline**, or use Ctrl+Shift+V or Cmd+Shift+V on a hardware keyboard.
+
+Chat attachments upload as soon as you select them. Other file types, such
+as ZIP archives, require a running workspace. In an existing chat they
+upload to that workspace immediately. In a new chat the upload waits until
+creation. Removing a reference does not delete a file from the workspace.
+
+Choose **+ > Workspace** to bind a workspace from the same organization.
+Select it again to detach. A draft's uploaded workspace files are available
+only while that workspace is attached.
+
+Choose **MCP servers** to turn connected servers on or off. Locked servers
+are required by your organization. Tap a disconnected server to sign in or
+**Manage** to open your deployment’s connection settings. The browser may
+require a separate sign-in.
+
+Where Android offers on-device speech recognition, the empty, idle editor
+shows **Voice input** instead of Send. Grant microphone access to dictate,
+then accept the transcript or cancel to discard it. Accepting does not
+send anything.
+
+Tap the context meter on the right of the composer, next to the action
+button, to inspect token usage and pinned workspace resources.
+Expand a group to see which files, skills or servers are available and
+which failed to load. In your own chat, **Manage servers** opens your
+deployment in the browser if a pinned MCP server is not running.
+
+Type `/` to find available skills. If multiple sources share a skill name,
+choose the qualified entry, such as `/project/review`. In an existing chat,
+`/compact` and `/clear` act on conversation context when sent alone and
+when no enabled skill has the same name.
+
+If your project offers actions, tap one in the plus menu to insert a skill
+at the cursor or replace selected text. Long press an action to check its
+command and description. **More** lists actions beyond the first three.
+Choosing an action edits the draft without sending it.
+
+Use **New chat** to start a conversation. If your deployment offers multiple
+permitted organizations, choose one before selecting a project. Use the plus
+menu to attach a workspace. Switching organizations clears both selections.
+The first message uses the deployment's available models and your personal
+root override when applicable. Tap the model name to choose another model.
+The model list stays open so you can adjust **Effort** at the bottom when
+supported. Tap the checkmark to close it. The toolbar shows the effort
+beside the model name. Long names are shortened to leave room for actions.
+You can answer questions in the conversation,
+provide your own answer or review a proposed plan before tapping Implement.
+
+## Home screen and sharing
+
+Long press the launcher icon for **New chat** or **Workspaces**. When a
+chat needs a response, **Needs you** shows the count and opens the first
+matching conversation. Add the **Agents** widget for up to three of your
+active chats, with requests for action first, followed by working and
+failed chats. Tap a row to open it, or **New Chat** to start a draft.
+
+The widget follows the system theme and shows the deployment host, chat
+titles and statuses on your home screen. Enabling app lock or signing out
+hides these details and removes **Needs you**. Watch updates refresh the
+widget while the app is open. Android controls background refresh timing.
+If a session needs refreshing, open the app. The app does not save a copy
+of the chat list to disk.
+
+Choose **Coder Agents** in the Android Sharesheet to add text, a link or
+images to the new-chat draft. Text appends on a new line. Shared images
+stay in memory, up to 10 MiB total, until you remove them, send the chat,
+sign out or lose the app process. Check the organization and the draft
+before tapping **Send**. Sharing alone never uploads an image or sends a
+message.
+
+## Workspaces
+
+**Workspaces** starts with `owner:me`. Use **Filter** to include shared or
+outdated workspaces, search across the deployment, or narrow the list with
+a status chip. Status counts appear once all pages have loaded. Pull down to
+refresh, or tap the selected tab to scroll back to the top.
+
+Tap a workspace to open its detail page. Active builds stream their output
+on this page. Use **History** for past builds, or long press a list row for
+quick actions. Available operations depend on your permissions, the template
+and the current build. For a dormant workspace, use **Activate** first.
+Activation alone does not start a build. Restart waits for
+the stop to succeed before starting. Keep the app running until the new build
+starts. Parameter changes, settings and deletion stay in the dashboard.
+
+If a workspace you own fails while the workspace list is updating, its
+failure notification opens that build's log. **Retry** appears when permitted
+and checks the build and permissions again before changing the workspace.
+The app does not retry failed chat messages automatically.
+
+## Build and run
+
+From this directory, use JDK 21 and an Android SDK with Platform 36, Build
+Tools 36.0.0, and Platform Tools. Set `ANDROID_HOME` to the SDK directory,
+or open `android/` in Android Studio. The Gradle wrapper downloads Gradle.
+
+```sh
+./gradlew :app:assembleDebug :app:assembleRelease :app:test :app:lint
+./gradlew :app:installDebug
+adb shell am start -n com.coder.agents/.MainActivity
+```
+
+Unit tests use the repository's `shared/fixtures/` directory. They do not contact
+a deployment. The release APK is unsigned.
+
+## Compare the designs
+
+Only the debug build includes the offline design activity. Use a 412 by
+915 dp emulator at 320 dpi for compact screens and an 880 by 780 dp window
+for the last two examples. Switch the system theme to compare both versions
+of the handoff. The second example uses the design's sample host
+and version, not the result of a live compatibility check.
+
+```sh
+adb shell cmd uimode night yes
+adb shell am start -S -n com.coder.agents/.DesignActivity --es CoderScreen 01-welcome
+adb shell am start -S -n com.coder.agents/.DesignActivity --es CoderScreen 02-deployment-url
+adb shell am start -S -n com.coder.agents/.DesignActivity --es CoderScreen 03-notifications-and-lock
+adb shell am start -S -n com.coder.agents/.DesignActivity --es CoderScreen 04-chats
+adb shell am start -S -n com.coder.agents/.DesignActivity --es CoderScreen 05-chat-actions
+adb shell am start -S -n com.coder.agents/.DesignActivity --es CoderScreen 06-conversation
+adb shell am start -S -n com.coder.agents/.DesignActivity --es CoderScreen 07-panel-git
+adb shell am start -S -n com.coder.agents/.DesignActivity --es CoderScreen 08-composer-model-picker
+adb shell am start -S -n com.coder.agents/.DesignActivity --es CoderScreen 09-workspaces
+adb shell am start -S -n com.coder.agents/.DesignActivity --es CoderScreen 10-workspace-actions
+adb shell am start -S -n com.coder.agents/.DesignActivity --es CoderScreen 13-expanded-chats
+adb shell am start -S -n com.coder.agents/.DesignActivity --es CoderScreen 14-expanded-panel
+adb shell cmd uimode night no
+```
+
+Geist, Geist Mono, the Lucide icon paths and autolink-java ship with their
+respective licenses in `app/src/main/assets/licenses/`.
+
+Gradle packages Shiki and Mermaid directly from `shared/rendering/assets/`. No Swift or Node build is required.
+The Mermaid and DOMPurify notices ship in `mermaid/NOTICE`.
+Shiki and grammar notices ship in `shiki/NOTICE`, including the Apache 2.0
+license for the generated `@pierre/diffs` file type table. The bundled
+remend script and notice ship in `app/src/main/assets/remend/`. To verify the
+assets with Node installed, run `tools/shiki/build.sh --check`,
+`tools/mermaid/build.sh --check` and `tools/worddiff/goldens.sh --check`
+from the repository root.

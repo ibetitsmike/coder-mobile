@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=390">
+<title>Notifications and lock</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../kit/colors_and_type.css">
+<link rel="stylesheet" href="../kit/ios.css">
+<style>html, body { margin: 0; background: #000; }</style>
+</head>
+<body>
+<div class="k-screen" style="width: 390px; height: 844px;">
+  <div class="k-safe"></div>
+  <div class="k-nav">
+    <span style="width: 44px;"></span>
+    <span class="k-mono">STEP 3 OF 3</span>
+    <span style="width: 44px;"></span>
+  </div>
+
+  <div style="padding: 16px 24px 0; display: flex; align-items: center; gap: 12px;">
+    <span class="k-avatar" style="width: 44px; height: 44px; font-size: 15px;">JL</span>
+    <div class="k-col" style="gap: 2px;">
+      <span class="k-row-title">Signed in as Jordan Lee</span>
+      <span class="k-mono">jordan · coder.example.com</span>
+    </div>
+    <span class="k-fill"></span>
+    <svg class="k-i lg k-ok" viewBox="0 0 24 24" role="img" aria-label="Connected"><path d="M20 6 9 17l-5-5"/></svg>
+  </div>
+
+  <div style="padding: 28px 24px 0; display: flex; flex-direction: column; gap: 10px;">
+    <h1 class="k-display" style="font-size: 32px;">Know When an Agent Needs You</h1>
+    <p class="k-body">Agents keep working after you put the phone down. Choose what is worth an interruption.</p>
+  </div>
+
+  <div class="k-label" style="padding-left: 24px;">Notify me when</div>
+  <div class="k-group" style="margin: 0 24px;">
+    <div class="k-row">
+      <span class="k-dot wait" style="margin: 0 6px;"></span>
+      <div class="k-row-main"><span class="k-row-title">An agent asks a question</span><span class="k-row-sub">Questions and plans waiting on you</span></div>
+      <button class="k-toggle is-on" role="switch" aria-checked="true" aria-label="Notify when an agent asks a question"></button>
+    </div>
+    <div class="k-row">
+      <svg class="k-i k-t2" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+      <div class="k-row-main"><span class="k-row-title">An agent finishes a turn</span><span class="k-row-sub">Includes pull requests it opens</span></div>
+      <button class="k-toggle is-on" role="switch" aria-checked="true" aria-label="Notify when an agent finishes a turn"></button>
+    </div>
+    <div class="k-row">
+      <svg class="k-i k-warn" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.7 18-8-14a2 2 0 0 0-3.4 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3ZM12 9v4M12 17h.01"/></svg>
+      <div class="k-row-main"><span class="k-row-title">A workspace build fails</span><span class="k-row-sub">Or an agent hits an error</span></div>
+      <button class="k-toggle" role="switch" aria-checked="false" aria-label="Notify when a workspace build fails"></button>
+    </div>
+  </div>
+
+  <div class="k-label" style="padding-left: 24px;">Security</div>
+  <div class="k-group" style="margin: 0 24px;">
+    <div class="k-row">
+      <svg class="k-i k-t2" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M9 9v2M15 9v2M12 9v4h-1M9 16a4 4 0 0 0 6 0"/></svg>
+      <div class="k-row-main"><span class="k-row-title">Require Face ID to open</span><span class="k-row-sub">Your token stays in the Keychain either way</span></div>
+      <button class="k-toggle is-on" role="switch" aria-checked="true" aria-label="Require Face ID to open"></button>
+    </div>
+  </div>
+
+  <div class="k-fill"></div>
+
+  <div style="padding: 0 24px 44px; display: flex; flex-direction: column; gap: 10px;">
+    <a class="k-btn" href="Agents-Chats.html">Continue</a>
+    <a class="k-btn sec" href="Agents-Chats.html" style="border-color: transparent !important; color: var(--k-t2) !important; font-weight: 500;">Not Now</a>
+  </div>
+</div>
+</body>
+</html>

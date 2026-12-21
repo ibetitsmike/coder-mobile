@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="agent_setup_unavailable">AI models aren\'t available yet. Your admin is still getting things set up.</string>
+    <string name="agent_setup_single">%1$s is configured but</string>
+    <string name="agent_setup_multiple">%1$s are configured but</string>
+    <string name="agent_setup_pair">%1$s and %2$s</string>
+    <string name="agent_setup_list">%1$s, and %2$s</string>
+    <string name="agent_setup_link_docs">not supported by Coder Agents</string>
+    <string name="agent_setup_unsupported_admin">Add a supported</string>
+    <string name="agent_setup_unsupported_tail">to chat with Coder Agents.</string>
+    <string name="agent_setup_unsupported_member">. Ask your admin to add a supported provider.</string>
+    <string name="agent_setup_provider_prefix">To chat with Coder Agents, set up a</string>
+    <string name="agent_setup_then_model">then add a</string>
+    <string name="agent_setup_link_provider">provider</string>
+    <string name="agent_setup_link_model">model</string>
+    <string name="agent_setup_keys_prefix">Configure your API keys in</string>
+    <string name="agent_setup_keys_link">settings</string>
+    <string name="agent_setup_keys_tail">to enable models.</string>
+    <string name="agent_setup_keys">Configure API keys</string>
+    <string name="agent_setup_no_available">No models available</string>
+    <string name="agent_setup_no_configured">No models configured</string>
+</resources>

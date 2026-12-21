@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=390">
+<title>Sign in and authorize</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../kit/colors_and_type.css">
+<link rel="stylesheet" href="../kit/ios.css">
+<style>html, body { margin: 0; background: #000; }</style>
+</head>
+<body>
+<div class="k-screen" style="width: 390px; height: 844px;">
+  <div class="k-safe"></div>
+  <div style="padding: 76px 24px 0; opacity: 0.5;">
+    <h1 class="k-display" style="font-size: 32px;">Deployment Found</h1>
+  </div>
+  <div class="k-scrim"></div>
+
+  <div class="k-sheet" style="top: 62px; background: #0f1112;">
+    <div style="flex: none; height: 56px; padding: 0 8px 0 16px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--k-line); background: var(--k-solid);">
+      <a class="k-textbtn" href="Onboarding-Found.html" style="color: var(--k-blue-t) !important;">Cancel</a>
+      <div style="flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0;">
+        <svg class="k-i sm k-t3" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        <span class="k-sm k-t1 k-clip" style="font-weight: 500;">coder.example.com</span>
+      </div>
+      <button class="k-iconbtn bare" aria-label="Reload"><svg class="k-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></svg></button>
+    </div>
+
+    <div style="flex: 1; padding: 36px 24px 0; display: flex; flex-direction: column; gap: 20px;">
+      <img src="../assets/logos/Logo-white.svg" alt="Coder" style="height: 18px; width: auto; align-self: flex-start;">
+      <div style="display: flex; flex-direction: column; gap: 10px;">
+        <h2 class="k-h2" style="font-size: 26px;">Authorize Coder for iOS</h2>
+        <p class="k-body">Allow Coder for iOS to access your <strong style="color: #fff; font-weight: 600;">jordan</strong> account with these permissions?</p>
+      </div>
+
+      <div class="k-group" style="margin: 0; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px;">
+        <span class="k-codeline">chat:read</span>
+        <span class="k-codeline">chat:create</span>
+        <span class="k-codeline">chat:update</span>
+        <span class="k-codeline">workspace:read</span>
+        <span class="k-codeline">workspace:start</span>
+        <span class="k-codeline">workspace:stop</span>
+        <span class="k-codeline">user:read_personal</span>
+      </div>
+      <p class="k-xs">These are technical permission names. Grant them only to an application you trust.</p>
+
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <span class="k-avatar" style="width: 28px; height: 28px; font-size: 11px;">JL</span>
+        <span class="k-sm">Signed in as jordan@example.com</span>
+      </div>
+    </div>
+
+    <div style="flex: none; padding: 16px 24px 44px; display: flex; gap: 10px;">
+      <a class="k-btn sec" href="Onboarding-Found.html" style="flex: 1;">Cancel</a>
+      <a class="k-btn" href="Onboarding-Ready.html" style="flex: 1;">Allow</a>
+    </div>
+  </div>
+</div>
+</body>
+</html>

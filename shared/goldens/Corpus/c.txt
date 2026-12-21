@@ -1,0 +1,19 @@
+#include <stdio.h>
+#include <stdlib.h>
+
+#define MAX(a, b) ((a) > (b) ? (a) : (b))
+
+typedef struct { int x, y; } point_t;
+
+static int sum(const int *values, size_t n) {
+    int total = 0;
+    for (size_t i = 0; i < n; i++) total += values[i];
+    return total;
+}
+
+int main(void) {
+    int v[] = {1, 2, 3};
+    point_t p = {.x = 1, .y = 2};
+    printf("%d %d\n", sum(v, 3), MAX(p.x, p.y));
+    return EXIT_SUCCESS;
+}

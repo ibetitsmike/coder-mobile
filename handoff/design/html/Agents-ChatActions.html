@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=390">
+<title>Chat actions</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../kit/colors_and_type.css">
+<link rel="stylesheet" href="../kit/ios.css">
+<style>html, body { margin: 0; background: #000; }</style>
+</head>
+<body>
+<div class="k-screen" style="width: 390px; height: 844px;">
+  <div class="k-safe"></div>
+  <div class="k-nav"></div>
+  <h1 class="k-title">Agents</h1>
+  <div class="k-label">Today</div>
+  <div class="k-group">
+    <div class="k-row"><span class="k-slot"><span class="k-spin"></span></span><span class="k-row-main"><span class="k-row-title k-clip">Fix flaky provisioner test</span><span class="k-row-sub">Sonnet streaming…</span></span></div>
+    <div class="k-row" style="visibility: hidden;"><span class="k-row-main"><span class="k-row-title">Add workspace quota endpoint</span><span class="k-row-sub">Row lifted</span></span></div>
+    <div class="k-row"><span class="k-slot"><svg class="k-i k-t3" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="k-row-main"><span class="k-row-title k-clip">Bump Terraform provider to 2.4</span><span class="k-row-sub">Updated lockfiles and release notes</span></span></div>
+  </div>
+  <div class="k-scrim" style="backdrop-filter: blur(6px);"></div>
+
+  <div class="k-group" style="position: absolute; z-index: 10; left: 16px; right: 16px; top: 176px; margin: 0; background: #1d1f21; box-shadow: 0 16px 48px rgba(0, 0, 0, 0.5);">
+    <div class="k-row" style="min-height: 64px;">
+      <span class="k-slot"><svg class="k-i k-t3" viewBox="0 0 24 24" role="img" aria-label="Idle"><path d="M20 6 9 17l-5-5"/></svg></span>
+      <span class="k-row-main"><span class="k-row-title k-clip">Add workspace quota endpoint</span><span class="k-row-sub k-clip"><svg class="k-i k-ok" viewBox="0 0 24 24" role="img" aria-label="Pull request open" style="width: 13px; height: 13px; vertical-align: -2px; margin-right: 5px;"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7M6 9v12"/></svg>Opened PR #18402 with tests</span></span>
+      <span class="k-end"><span class="k-xs">1h</span><span class="k-stat"><span class="a">+318</span> <span class="d">&minus;24</span></span></span>
+    </div>
+  </div>
+
+  <div class="k-menu" role="menu" aria-label="Agent actions" style="left: 16px; top: 252px; width: 296px;">
+    <button class="k-menu-item" role="menuitem">Mark as unread<svg class="k-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/></svg></button>
+    <button class="k-menu-item" role="menuitem">Pin agent<svg class="k-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17v5M9 3h6l-1 6 4 4v2H6v-2l4-4-1-6z"/></svg></button>
+    <button class="k-menu-item" role="menuitem">Rename chat<svg class="k-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
+    <button class="k-menu-item" role="menuitem">Move to project<svg class="k-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9L9.6 3.9A2 2 0 0 0 7.900 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg></button>
+    <button class="k-menu-item" role="menuitem">Share chat<svg class="k-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v13M8 7l4-4 4 4M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button>
+    <div class="k-menu-sep"></div>
+    <button class="k-menu-item" role="menuitem">PR #18402<svg class="k-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg></button>
+    <button class="k-menu-item" role="menuitem">Copy branch<svg class="k-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v12"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg></button>
+    <div class="k-menu-sep"></div>
+    <button class="k-menu-item" role="menuitem">Archive agent<svg class="k-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/></svg></button>
+    <button class="k-menu-item danger" role="menuitem">Archive &amp; delete workspace<svg class="k-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
+  </div>
+
+  <div style="position: absolute; z-index: 10; left: 16px; right: 16px; bottom: 40px; display: flex; flex-direction: column; gap: 10px;">
+    <p class="k-mono" style="text-transform: uppercase; letter-spacing: 0.05em;">Also on swipe</p>
+    <div style="display: flex; border-radius: 10px; overflow: hidden; border: 1px solid var(--k-line); background: #1d1f21;">
+      <div class="k-row" style="flex: 1; min-width: 0;"><span class="k-row-main"><span class="k-row-title k-clip">Bump Terraform provider to 2.4</span><span class="k-row-sub k-clip">Updated lockfiles and release notes</span></span></div>
+      <button style="width: 72px; background: var(--k-s2); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px;"><svg class="k-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17v5M9 3h6l-1 6 4 4v2H6v-2l4-4-1-6z"/></svg>Pin</button>
+      <button style="width: 72px; background: var(--k-accent); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px;"><svg class="k-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/></svg>Archive</button>
+    </div>
+  </div>
+</div>
+</body>
+</html>

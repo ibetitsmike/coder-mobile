@@ -1,0 +1,38 @@
+{
+  "c27b3f26-8151-5236-863e-3db86343f3d1": {
+    "chat_id": "c27b3f26-8151-5236-863e-3db86343f3d1",
+    "total_cost_micros": 2316400,
+    "request_count": 14,
+    "unpriced_request_count": 0
+  },
+  "73f98b45-d6ad-5d07-96d9-89ad69a8031b": {
+    "chat_id": "73f98b45-d6ad-5d07-96d9-89ad69a8031b",
+    "total_cost_micros": 742900,
+    "request_count": 6,
+    "unpriced_request_count": 0
+  },
+  "e91faeb7-8bc0-5e31-9a62-8e3b2db9f13f": {
+    "chat_id": "e91faeb7-8bc0-5e31-9a62-8e3b2db9f13f",
+    "total_cost_micros": 388100,
+    "request_count": 3,
+    "unpriced_request_count": 0
+  },
+  "2fe69949-0f35-5c65-8ad0-c5bb2b2c1772": {
+    "chat_id": "2fe69949-0f35-5c65-8ad0-c5bb2b2c1772",
+    "total_cost_micros": 96300,
+    "request_count": 1,
+    "unpriced_request_count": 0
+  },
+  "63ac7357-c372-539c-bf82-a5cceccd8488": {
+    "chat_id": "63ac7357-c372-539c-bf82-a5cceccd8488",
+    "total_cost_micros": 254700,
+    "request_count": 3,
+    "unpriced_request_count": 0
+  },
+  "3065dcac-e866-5873-882d-8d2f71d476f0": {
+    "chat_id": "3065dcac-e866-5873-882d-8d2f71d476f0",
+    "total_cost_micros": 61200,
+    "request_count": 1,
+    "unpriced_request_count": 0
+  }
+}

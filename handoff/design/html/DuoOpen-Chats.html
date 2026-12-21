@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=904">
+<title>Duo opened: Chats and conversation</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../kit/colors_and_type.css">
+<link rel="stylesheet" href="../kit/ios.css">
+<style>html, body { margin: 0; background: #000; }</style>
+</head>
+<body>
+<div class="k-screen" style="width: 904px; height: 640px;">
+  <div class="k-topbar" style="margin-top: 10px;">
+    <div class="k-hstack" style="gap: 8px; width: 160px;">
+      <button class="k-iconbtn" aria-label="Hide chat list"><svg class="k-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg></button>
+      <span class="k-avatar" style="width: 34px; height: 34px; font-size: 12px;">JL</span>
+    </div>
+    <nav class="k-tabbar k-glass" aria-label="Sections">
+      <button class="k-tab is-on"><svg class="k-i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Agents</button>
+      <button class="k-tab"><svg class="k-i sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>Workspaces</button>
+      <button class="k-tab"><svg class="k-i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></svg>Settings</button>
+    </nav>
+    <div class="k-hstack" style="gap: 8px; width: 160px; justify-content: flex-end;">
+      <button class="k-iconbtn" aria-label="Search chats"><svg class="k-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.300-4.300"/></svg></button>
+      <button class="k-iconbtn" aria-label="New chat"><svg class="k-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
+    </div>
+  </div>
+
+  <div class="k-fill" style="display: flex; border-top: 1px solid var(--k-line);">
+    <div class="k-pane" style="width: 340px; flex: none;">
+      <div class="k-chips" style="margin: 12px 12px 0;">
+        <button class="k-chip is-on">All</button>
+        <button class="k-chip">Unread</button>
+        <button class="k-chip">Open PR</button>
+        <button class="k-chip">Working</button>
+      </div>
+      <div class="k-label" style="padding: 14px 16px 6px;">Pinned</div>
+      <div class="k-group" style="margin: 0 12px;">
+        <button class="k-row">
+          <span class="k-slot"><svg class="k-i k-t3" viewBox="0 0 24 24" role="img" aria-label="Idle"><path d="M20 6 9 17l-5-5"/></svg></span>
+          <span class="k-row-main"><span class="k-row-title k-clip" style="font-size: 15px;">Migrate auth callbacks to OIDC</span><span class="k-row-sub k-clip">Asked: keep the legacy callback route?</span></span>
+          <span class="k-unread" role="img" aria-label="Unread"></span>
+        </button>
+      </div>
+      <div class="k-label" style="padding: 14px 16px 6px;">Today</div>
+      <div class="k-group" style="margin: 0 12px;">
+        <button class="k-row" aria-current="true" style="background: rgba(151, 71, 255, 0.2) !important;">
+          <span class="k-slot"><span class="k-spin" role="img" aria-label="Working"></span></span>
+          <span class="k-row-main"><span class="k-row-title k-clip" style="font-size: 15px;">Fix flaky provisioner test</span><span class="k-row-sub k-clip">Sonnet streaming…</span></span>
+          <span class="k-stat"><span class="a">+42</span> <span class="d">&minus;7</span></span>
+        </button>
+        <button class="k-row">
+          <span class="k-slot"><svg class="k-i k-t3" viewBox="0 0 24 24" role="img" aria-label="Idle"><path d="M20 6 9 17l-5-5"/></svg></span>
+          <span class="k-row-main"><span class="k-row-title k-clip" style="font-size: 15px;">Add workspace quota endpoint</span><span class="k-row-sub k-clip"><svg class="k-i k-ok" viewBox="0 0 24 24" role="img" aria-label="Pull request open" style="width: 13px; height: 13px; vertical-align: -2px; margin-right: 5px;"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7M6 9v12"/></svg>Opened PR #18402 with tests</span></span>
+          <span class="k-xs">1h</span>
+        </button>
+        <button class="k-row">
+          <span class="k-slot"><svg class="k-i k-t3" viewBox="0 0 24 24" role="img" aria-label="Idle"><path d="M20 6 9 17l-5-5"/></svg></span>
+          <span class="k-row-main"><span class="k-row-title k-clip" style="font-size: 15px;">Bump Terraform provider to 2.4</span><span class="k-row-sub k-clip">Updated lockfiles and release notes</span></span>
+          <span class="k-xs">3h</span>
+        </button>
+        <button class="k-row">
+          <span class="k-slot"><svg class="k-i k-warn" viewBox="0 0 24 24" role="img" aria-label="Error"><path d="m21.700 18-8-14a2 2 0 0 0-3.400 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.700-3ZM12 9v4M12 17h.01"/></svg></span>
+          <span class="k-row-main"><span class="k-row-title k-clip" style="font-size: 15px;">Investigate slow dashboard queries</span><span class="k-row-sub k-clip k-warn">Workspace startup failed</span></span>
+          <span class="k-xs">5h</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="k-pane k-fill">
+      <div class="k-nav" style="padding: 0 12px 0 20px; height: 56px;">
+        <div class="k-col k-fill" style="gap: 1px;">
+          <span class="k-clip" style="font-weight: 600;">Fix flaky provisioner test</span>
+          <span class="k-nav-sub k-ok">WORKING · coder-dev-jordan · fix/provisioner-heartbeat-race</span>
+        </div>
+        <button class="k-iconbtn" aria-label="Share chat"><svg class="k-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v13M8 7l4-4 4 4M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button>
+        <button class="k-iconbtn" aria-label="Open panel"><svg class="k-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M15 3v18"/></svg></button>
+      </div>
+      <div class="k-thread" style="gap: 12px; padding: 4px 24px;">
+        <div class="k-bubble">TestProvisionerJob_Timeout fails about 1 in 20 runs on CI. Find the race and fix it.</div>
+        <p class="k-say">The test asserts on job status before the heartbeat goroutine has flushed. Reproducing it first.</p>
+        <div class="k-tool">
+          <button class="k-tool-head">
+            <svg class="k-i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 17 6-6-6-6M12 19h8"/></svg>
+            <code class="k-clip" style="flex: 1;">go test ./provisionerd -run Timeout -count=50</code>
+            <span class="k-badge err">exit 1</span>
+          </button>
+          <div class="k-tool-body">--- FAIL: TestProvisionerJob_Timeout (0.31s)
+    runner_test.go:412: want "failed", got "running"</div>
+        </div>
+        <div class="k-tool">
+          <button class="k-tool-head">
+            <svg class="k-i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+            <code class="k-clip" style="flex: 1;">provisionerd/runner.go</code>
+            <span class="k-stat"><span class="a">+18</span> <span class="d">&minus;5</span></span>
+            <svg class="k-i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+          </button>
+        </div>
+        <div class="k-hstack k-sm" style="gap: 10px;"><span class="k-spin"></span>Running <code class="k-codeline">go test -count=200</code></div>
+      </div>
+      <div class="k-composer duo" style="flex-direction: row; align-items: center; padding: 8px;">
+        <button class="k-iconbtn" aria-label="More options"><svg class="k-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></button>
+        <label for="msg" style="position: absolute; left: -9999px;">Message</label>
+        <input id="msg" type="text" placeholder="Type a message..." style="flex: 1; min-width: 0; height: 44px; background: none; border: 0; outline: 0; color: #fff; font-family: var(--k-ui); font-size: 16px;">
+        <button class="k-pill">Sonnet 5.5</button>
+        <span class="k-mono" role="img" aria-label="Context usage 38 percent">CTX 38%</span>
+        <button class="k-send" aria-label="Stop"><svg class="k-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.500" fill="currentColor"/></svg></button>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

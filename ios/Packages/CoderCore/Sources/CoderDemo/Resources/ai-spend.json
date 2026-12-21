@@ -1,0 +1,11 @@
+{
+  "user_id": "9d2e2e42-7cb1-57e5-90c6-d2a98de60c49",
+  "effective_group_id": null,
+  "effective_budget": {
+    "spend_limit_micros": 50000000,
+    "limit_source": "group"
+  },
+  "period_start": "2025-12-20T12:00:00.000000Z",
+  "period_end": "2026-01-19T12:00:00.000000Z",
+  "current_spend_micros": 18420000
+}

@@ -1,0 +1,31 @@
+{
+  "enabled": true,
+  "root": {
+    "context": "root",
+    "mode": "chat_default",
+    "model_config_id": "",
+    "is_set": false
+  },
+  "general": {
+    "context": "general",
+    "mode": "deployment_default",
+    "model_config_id": "",
+    "is_set": false
+  },
+  "explore": {
+    "context": "explore",
+    "mode": "deployment_default",
+    "model_config_id": "",
+    "is_set": false
+  },
+  "deployment_defaults": {
+    "general": {
+      "context": "general",
+      "model_config_id": ""
+    },
+    "explore": {
+      "context": "explore",
+      "model_config_id": ""
+    }
+  }
+}

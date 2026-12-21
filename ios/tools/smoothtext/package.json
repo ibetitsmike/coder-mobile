@@ -1,0 +1,9 @@
+{
+  "name": "coder-ios-smoothtext",
+  "private": true,
+  "type": "module",
+  "description": "Writes ConversationFeature's smooth streaming goldens from the pinned web SmoothText.ts.",
+  "engines": {
+    "node": ">=24"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "kind": "summary_change",
+  "chat": {
+    "id": "1000009d-0000-4000-8000-000000000157",
+    "organization_id": "10000035-0000-4000-8000-000000000053",
+    "owner_id": "10000023-0000-4000-8000-000000000035",
+    "owner_username": "jordan",
+    "owner_name": "[redacted 12 chars]",
+    "root_chat_id": "1000009d-0000-4000-8000-000000000157",
+    "last_model_config_id": "100000aa-0000-4000-8000-000000000170",
+    "title": "[redacted 52 chars]",
+    "title_source": "fallback",
+    "title_updated_at": "2026-02-01T19:54:00.001194Z",
+    "status": "waiting",
+    "last_turn_summary": "[redacted 15 chars]",
+    "summary": null,
+    "created_at": "2026-02-01T19:54:00.001194Z",
+    "updated_at": "2026-02-01T19:55:00.001195Z",
+    "archived": false,
+    "shared": false,
+    "pin_order": 0,
+    "mcp_server_ids": [],
+    "labels": {},
+    "has_unread": false,
+    "client_type": "ui",
+    "children": []
+  }
+}

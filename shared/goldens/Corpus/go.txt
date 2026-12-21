@@ -1,0 +1,28 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+)
+
+// Server answers health checks.
+type Server struct {
+	addr string
+	mux  *http.ServeMux
+}
+
+func (s *Server) Run(ctx context.Context) error {
+	s.mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		_, _ = fmt.Fprintf(w, "ok %d\n", 200)
+	})
+	errc := make(chan error, 1)
+	go func() { errc <- http.ListenAndServe(s.addr, s.mux) }()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case err := <-errc:
+		return fmt.Errorf("serve: %w", err)
+	}
+}

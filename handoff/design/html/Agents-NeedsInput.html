@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=390">
+<title>Agent asks a question</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../kit/colors_and_type.css">
+<link rel="stylesheet" href="../kit/ios.css">
+<style>html, body { margin: 0; background: #000; }</style>
+</head>
+<body>
+<div class="k-screen" style="width: 390px; height: 844px;">
+  <div class="k-safe"></div>
+  <div class="k-nav" style="padding: 0 12px;">
+    <a class="k-iconbtn" href="Agents-Chats.html" aria-label="Back to chats"><svg class="k-i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a>
+    <div class="k-nav-title k-col" style="align-items: center; gap: 1px;">
+      <span class="k-clip" style="max-width: 100%;">Migrate auth callbacks to OIDC</span>
+      <span class="k-nav-sub">IDLE · auth-migration</span>
+    </div>
+    <a class="k-iconbtn" href="Agents-PanelGit.html" aria-label="Open panel"><svg class="k-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M15 3v18"/></svg></a>
+    <button class="k-iconbtn" aria-label="Open agent actions"><svg class="k-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></button>
+  </div>
+
+  <div class="k-thread">
+    <div class="k-tool">
+      <button class="k-tool-head">
+        <svg class="k-i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6"/></svg>
+        <code class="k-clip" style="flex: 1;">PLAN.md</code>
+        <span class="k-badge run">Implemented</span>
+        <svg class="k-i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+      </button>
+    </div>
+    <button class="k-hstack k-xs" style="gap: 6px; min-height: 28px; align-self: flex-start;"><svg class="k-i sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>14 steps · 6 files changed</button>
+    <p class="k-say">The new OIDC handler is in place and the tests pass. One decision is yours before I open the pull request.</p>
+
+    <div class="k-tool" style="border-color: rgba(188, 124, 255, 0.55); background: rgba(188, 124, 255, 0.08);">
+      <div style="padding: 14px 14px 4px; display: flex; flex-direction: column; gap: 6px;">
+        <span class="k-mono k-acc" style="text-transform: uppercase; letter-spacing: 0.05em;">Question</span>
+        <p class="k-row-title" id="q1">Asking: Keep the legacy callback route?</p>
+        <p class="k-xs">Two external integrations still call <code class="k-codeline" style="font-size: 12px;">/api/v2/users/oauth2/callback</code>.</p>
+      </div>
+      <div role="radiogroup" aria-labelledby="q1">
+        <button class="k-row" role="radio" aria-checked="true" style="padding: 10px 14px !important;">
+          <span class="k-radio is-on"></span>
+          <span class="k-row-main"><span class="k-row-title" style="font-size: 15px;">Keep it and redirect</span><span class="k-row-sub">Old route forwards to the new handler</span></span>
+        </button>
+        <button class="k-row" role="radio" aria-checked="false" style="padding: 10px 14px !important;">
+          <span class="k-radio"></span>
+          <span class="k-row-main"><span class="k-row-title" style="font-size: 15px;">Remove it in this pull request</span><span class="k-row-sub">Breaks both integrations until they update</span></span>
+        </button>
+        <button class="k-row" role="radio" aria-checked="false" style="padding: 10px 14px !important;">
+          <span class="k-radio"></span>
+          <span class="k-row-main"><span class="k-row-title" style="font-size: 15px;">Other</span><span class="k-row-sub">Share a different answer.</span></span>
+        </button>
+      </div>
+      <div style="padding: 12px 14px 14px; border-top: 1px solid var(--k-line);">
+        <a class="k-btn acc" href="Agents-Conversation.html">Submit</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="k-composer">
+    <label for="msg" style="position: absolute; left: -9999px;">Message</label>
+    <input id="msg" type="text" placeholder="Type a message..." style="width: 100%; height: 28px; background: none; border: 0; outline: 0; color: #fff; font-family: var(--k-ui); font-size: 16px;">
+    <div class="k-hstack" style="gap: 8px;">
+      <button class="k-iconbtn" aria-label="More options" style="margin-left: -6px;"><svg class="k-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></button>
+      <button class="k-pill">Sonnet 5.5</button>
+      <span class="k-fill"></span>
+      <span class="k-mono" role="img" aria-label="Context usage 61 percent">CTX 61%</span>
+      <button class="k-send" aria-label="Send" style="opacity: 0.4;"><svg class="k-i" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 7-7 7 7M12 19V5"/></svg></button>
+    </div>
+  </div>
+</div>
+</body>
+</html>

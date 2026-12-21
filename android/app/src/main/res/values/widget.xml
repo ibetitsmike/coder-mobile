@@ -1,0 +1,8 @@
+<resources>
+    <string name="widget_empty">No agents need you</string>
+    <string name="widget_create">New Chat</string>
+    <string name="widget_updated">Updated %1$d min ago</string>
+    <string name="widget_elapsed">%1$d min</string>
+    <string name="widget_needs_you">Needs you</string>
+    <string name="shortcut_needs_you">Needs you %1$d</string>
+</resources>

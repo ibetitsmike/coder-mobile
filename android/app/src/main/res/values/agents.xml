@@ -1,0 +1,18 @@
+<resources>
+    <string name="chat_load_failed">Something went wrong.</string>
+    <string name="chat_retry">Retry</string>
+    <string name="chat_no_matches">No chats match</string>
+    <string name="chat_clear">Clear filters</string>
+    <string name="chat_none">No chats yet</string>
+    <string name="chat_pinned">Pinned</string>
+    <string name="chat_today">Today</string>
+    <string name="chat_yesterday">Yesterday</string>
+    <string name="chat_week">Past 7 days</string>
+    <string name="chat_older">Older</string>
+    <string name="chat_now">now</string>
+    <string name="chat_minutes">%1$dm</string>
+    <string name="chat_hours">%1$dh</string>
+    <string name="chat_days">%1$dd</string>
+    <string name="chat_hide_subagents">Hide subagents</string>
+    <string name="chat_show_subagents">Show subagents (%1$d)</string>
+</resources>

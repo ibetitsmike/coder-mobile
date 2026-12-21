@@ -1,0 +1,10 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="toolbar_search">Search agents</string>
+    <string name="toolbar_title">Agents</string>
+    <string name="toolbar_account">Account and deployment: %1$s</string>
+    <string name="toolbar_all_chats">All chats</string>
+    <string name="toolbar_all_projects" tools:ignore="PluralsCandidate">All %1$d projects</string>
+    <string name="toolbar_scope_hint">Switch project</string>
+    <string name="toolbar_filter_all">All</string>
+    <string name="toolbar_filter_open_pr">Open PR</string>
+</resources>

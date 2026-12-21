@@ -1,0 +1,221 @@
+package com.coder.agents.alerts
+
+import com.coder.agents.chats.ChatSummary
+import com.coder.agents.conversation.ChatRecord
+import com.coder.agents.conversation.ConversationState
+import com.coder.agents.conversation.ConversationView
+import com.coder.agents.conversation.TurnInput
+import com.coder.agents.ui.NotificationKind
+import java.time.Instant
+import kotlinx.coroutines.runBlocking
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okio.Buffer
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class TurnAlertsTest {
+    private val alerts = TurnAlerts("me")
+    private val origin = "https://coder.example.com".toHttpUrl()
+    private val working = ChatSummary("chat", "Build", "running", Instant.EPOCH, ownerId = "me", lastTurn = "Old result")
+    private val waiting = working.copy(status = "waiting", updatedAt = Instant.ofEpochSecond(1))
+    private val error = waiting.copy(status = "error", error = "  Broken  ")
+    private val raw = JSONObject("""{"id":"chat","owner_id":"me","title":"Build","status":"waiting",
+        "updated_at":"1970-01-01T00:00:01Z","last_model_config_id":"model","last_reasoning_effort":"high",
+        "mcp_server_ids":["server"]}""")
+    private val page = JSONObject("""{"messages":[
+        {"id":2,"role":"tool","content":[{"type":"tool-result","tool_call_id":"q","result":{}}]},
+        {"id":1,"role":"assistant","content":[{"type":"tool-call","tool_name":"ask_user_question","tool_call_id":"q",
+        "args":{"questions":[{"question":"Proceed?","options":[{"label":"Yes"},{"label":"No"},{"label":"Other"}]}]}}]}]}
+    """)
+
+    @Test fun `seed does not announce old failures or idle chats and filters non-owned rows`() {
+        for (chat in listOf(working.copy(ownerId = "other"), working.copy(parentId = "parent"), working.copy(archived = true),
+            working.copy(id = "../chat"))) assertNull(alerts.update(chat))
+        assertNull(alerts.update(error)?.kind)
+        assertNull(alerts.update(waiting)?.kind)
+        assertNull(alerts.update(working))
+        assertEquals(NotificationKind.Failures, alerts.update(error, "status_change")?.kind)
+        assertNull(alerts.update(error, "status_change"))
+    }
+
+    @Test fun `only an actual running turn can finish and the old label is never its result`() {
+        assertEquals(NotificationKind.Working, alerts.update(working)?.kind)
+        assertNull(alerts.update(working, "status_change"))
+        val finished = alerts.update(waiting, "status_change")!!
+        assertEquals(NotificationKind.Finishes, finished.kind)
+        assertNull(finished.body)
+        assertEquals("Done", alerts.update(waiting.copy(lastTurn = "Done"), "summary_change")?.body)
+        assertEquals("Broken", alerts.update(error, "status_change")?.body)
+        assertNull(alerts.update(working, "status_change"))
+        assertNull(alerts.update(error, "deleted")!!.kind)
+        assertNull(alerts.update(error, "title_change"))
+    }
+
+    @Test fun `older events keep the stored turn until a stale deletion retires it`() {
+        val turn = alerts.update(working)!!
+        assertEquals("Renamed", alerts.update(working.copy(title = "Renamed"), "title_change")?.title)
+        val older = working.copy(updatedAt = Instant.EPOCH.minusSeconds(1), status = "waiting", lastTurn = "Stale")
+        for (event in listOf(null, "status_change", "summary_change", "title_change")) assertNull(alerts.update(older, event))
+        assertEquals(turn.copy(title = "Renamed"), alerts["chat"])
+        assertEquals(turn.copy(title = "Renamed", kind = null), alerts.update(older, "deleted"))
+        assertNull(alerts["chat"])
+    }
+
+    @Test fun `interrupting stops completion alerts and pending dynamic tools only signal needs you`() {
+        alerts.update(working)
+        assertEquals(NotificationKind.Working, alerts.update(working.copy(status = "interrupting"))?.kind)
+        assertNull(alerts.update(waiting)!!.kind)
+        val pending = waiting.copy(status = "requires_action")
+        assertEquals(NotificationKind.NeedsYou, alerts.update(pending, "action_required")?.kind)
+        assertNull(alerts.update(pending, "status_change"))
+        assertNull(alerts.update(pending.copy(archived = true))!!.kind)
+    }
+
+    @Test fun `a new requires_action status alerts without a payload and duplicate events do not`() {
+        alerts.update(waiting)
+        val pending = waiting.copy(status = "requires_action")
+        assertEquals(NotificationKind.NeedsYou, alerts.update(pending, "status_change")?.kind)
+        assertNull(alerts.update(pending, "status_change"))
+        assertNull(alerts.update(pending, "action_required"))
+    }
+
+    @Test fun `refreshing a working chat keeps its notification and live step but retires stale actions`() {
+        val original = ChatAlert(alerts.update(working)!!, step = "Reviewing files")
+        val renamed = original.refreshed(alerts.update(working.copy(title = "Review"), "title_change")!!)
+        assertEquals(original.key, renamed.key)
+        assertEquals("Review", renamed.title)
+
+        val newer = working.copy(title = "Review", updatedAt = Instant.ofEpochSecond(2))
+        val refreshed = renamed.refreshed(alerts.update(newer)!!)
+        assertEquals(original.tag, refreshed.tag)
+        assertNotEquals(original.key, refreshed.key)
+        assertEquals(original.body, refreshed.body)
+        assertEquals(newer.updatedAt, refreshed.turn.updated)
+        assertNull(alerts.update(newer, "status_change"))
+    }
+
+    private val record = ChatRecord("Chat", "running", false, null, null, owned = true)
+
+    private fun step(
+        type: String = "text",
+        commentary: Boolean = true,
+        row: ChatRecord = record,
+        text: String = " Checking branches \nMore details",
+    ): String? {
+        val frame = """[{"type":"message_part","message_part":{"part":{"type":"$type","narration":$commentary,
+            "text":${JSONObject.quote(text)}}}}]"""
+        return ConversationView(ConversationState.seed("chat", page).frame(frame), row).workingStep()
+    }
+
+    @Test fun `editing a prompt suppresses the superseded working step until rollback`() {
+        val frame = """[{"type":"message_part","message_part":{"part":{"type":"text","narration":true,"text":"Checking"}}}]"""
+        val state = ConversationState.seed("chat", JSONObject("""{"messages":[{"id":5,"role":"user"}]}""")).frame(frame)
+        val pending = state.pending.edit(5, TurnInput("Replacement"))
+        assertEquals("Checking", ConversationView(state, record).workingStep())
+        assertNull(ConversationView(state.copy(pending = pending), record).workingStep())
+        val restored = state.copy(pending = pending.failed(state.pending.nextId))
+        assertEquals("Checking", ConversationView(restored, record).workingStep())
+    }
+
+    @Test fun `working step uses provider narration but not reasoning or answer text`() {
+        assertEquals("Checking branches", step())
+        assertNull(step(commentary = false))
+        assertNull(step(type = "reasoning"))
+        assertNull(step(row = record.copy(owned = false)))
+        assertNull(step(row = record.copy(archived = true)))
+        assertNull(step(row = record.copy(status = "waiting")))
+    }
+
+    @Test fun `working step trims the narration line before capping at 160 characters`() {
+        val line = "a".repeat(159)
+        assertEquals(line, step(text = " $line "))
+        assertEquals("${line}b", step(text = " ${line}b"))
+        assertEquals("${line}b", step(text = " ${line}bc"))
+    }
+
+    @Test fun `failed incomplete and already answered questions have no quick actions`() {
+        fun question() = ConversationState.seed("chat", page).question()
+        assertEquals(listOf("Yes", "No"), question()?.choices)
+        val messages = page.getJSONArray("messages")
+        val result = messages.getJSONObject(0).getJSONArray("content").getJSONObject(0)
+        result.put("is_error", true)
+        assertNull(question())
+        result.put("is_error", false)
+        messages.put(JSONObject("""{"id":3,"role":"user","content":[{"type":"text","text":"Yes"}]}"""))
+        assertNull(question())
+        messages.remove(2)
+        messages.remove(0)
+        assertNull(question())
+    }
+
+    private fun resultPage(questions: String) = JSONObject("""{"messages":[
+        {"id":2,"role":"tool","content":[{"type":"tool-result","tool_call_id":"q","result":{"questions":[$questions]}}]},
+        {"id":1,"role":"assistant","content":[{"type":"tool-call","tool_name":"ask_user_question","tool_call_id":"q","args":{}}]}]}
+    """)
+
+    @Test fun `even an exact match cannot submit a partial answer to multiple questions`() = runBlocking {
+        val multi = resultPage("""
+            {"question":"Proceed?","options":[{"label":"Yes"},{"label":"No"}]},
+            {"question":"Which branch?","options":[{"label":"Main"}]}
+        """)
+        val question = ConversationState.seed("chat", multi).question()!!
+        assertEquals(listOf("Proceed?", "Which branch?"), question.questions.map { it.question })
+        assertTrue(question.choices.isEmpty())
+        alerts.update(working)
+        val turn = alerts.update(waiting)!!
+        assertEquals(NotificationKind.Finishes, turn.kind)
+        assertNull(turn.request(TurnAction.Answer(question, "Yes"), "me", origin) {
+            if (it.encodedPath.endsWith("messages")) multi.toString() else raw.toString()
+        })
+    }
+
+    @Test fun `notification choices keep offered order and drop duplicates blanks and other`() {
+        val options = resultPage("""{"question":"Proceed?","options":[
+            {"label":"Yes"},{"label":"No"},{"label":"Branch"},{"label":"Yes"},{"label":"Other"},{"label":"  "}]}
+        """)
+        assertEquals(listOf("Yes", "No", "Branch"), ConversationState.seed("chat", options).question()?.choices)
+    }
+
+    @Test fun `stop only interrupts the exact current owned running turn`() = runBlocking {
+        val turn = alerts.update(working)!!
+        suspend fun stop() = turn.request(TurnAction.Stop, "me", origin) { raw.toString() }
+        assertNull(stop())
+        raw.put("status", "running")
+        assertNull(stop())
+        raw.put("updated_at", Instant.EPOCH.toString())
+        assertEquals("/api/v2/chats/chat/interrupt", stop()?.url?.encodedPath)
+        for ((key, value) in listOf("id" to "another", "archived" to true, "owner_id" to "other", "parent_chat_id" to "p")) {
+            val before = raw.opt(key)
+            raw.put(key, value)
+            assertNull(stop())
+            raw.put(key, before)
+        }
+    }
+
+    @Test fun `answer checks the entire question and sends ordinary text with current settings`() = runBlocking {
+        alerts.update(working)
+        val turn = alerts.update(waiting)!!
+        val question = ConversationState.seed("chat", page).question()!!
+        suspend fun send(text: String, current: PendingQuestion = question) = turn.request(TurnAction.Answer(current, text), "me", origin) {
+            if (it.encodedPath.endsWith("messages")) page.toString() else raw.toString()
+        }
+        assertNull(send("  "))
+        assertNull(send("Yes", question.copy(id = "another")))
+        assertNull(send("Yes", question.copy(questions = question.questions + question.questions)))
+        assertNull(send("Yes", question.copy(questions = listOf(question.questions.single().copy(options = emptyList())))))
+        for (answer in listOf("Yes", "Use a different branch")) {
+            val request = send(answer)!!
+            assertEquals("/api/v2/chats/chat/messages", request.url.encodedPath)
+            val body = JSONObject(Buffer().also { request.body!!.writeTo(it) }.readUtf8())
+            assertEquals(answer, body.getJSONArray("content").getJSONObject(0).getString("text"))
+            assertEquals("model", body.getString("model_config_id"))
+            assertEquals("high", body.getString("reasoning_effort"))
+            assertEquals("server", body.getJSONArray("mcp_server_ids").getString(0))
+            assertTrue(!body.has("busy_behavior"))
+        }
+    }
+}

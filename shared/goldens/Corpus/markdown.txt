@@ -1,0 +1,16 @@
+# Release notes
+
+Some **bold**, _italic_ and `code` text with a [link](https://coder.com).
+
+- [x] Done
+- [ ] Todo
+
+> A quote
+
+```go
+fmt.Println("nested")
+```
+
+| a | b |
+|---|---|
+| 1 | 2 |

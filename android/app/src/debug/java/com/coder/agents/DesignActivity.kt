@@ -1,0 +1,312 @@
+package com.coder.agents
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.retain.retain
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.coder.agents.auth.Discovery
+import com.coder.agents.auth.Endpoints
+import com.coder.agents.chats.ChatAction
+import com.coder.agents.chats.actions
+import com.coder.agents.chats.ChatWrites
+import com.coder.agents.chats.ChatDiff
+import com.coder.agents.chats.ChatPage
+import com.coder.agents.chats.ChatProject
+import com.coder.agents.chats.ChatQuery
+import com.coder.agents.chats.ChatSource
+import com.coder.agents.chats.ChatWatch
+import com.coder.agents.chats.matches
+import com.coder.agents.chats.ChatSummary
+import com.coder.agents.chats.DiffRef
+import com.coder.agents.conversation.*
+import com.coder.agents.git.*
+import com.coder.agents.ui.AccountButton
+import com.coder.agents.ui.ChatActions
+import com.coder.agents.ui.RenameChatDialog
+import com.coder.agents.ui.RenameDraft
+import com.coder.agents.ui.chatStatus
+import com.coder.agents.ui.copyChatValue
+import com.coder.agents.ui.GitPanelView
+import com.coder.agents.ui.AgentPanes
+import com.coder.agents.ui.AgentsScreen
+import com.coder.agents.ui.ConversationScreen
+import com.coder.agents.ui.ChatSelection
+import com.coder.agents.ui.DeploymentScreen
+import com.coder.agents.ui.HomeSection
+import com.coder.agents.ui.NotificationChoices
+import com.coder.agents.ui.NotificationsScreen
+import com.coder.agents.ui.WelcomeScreen
+import com.coder.agents.ui.WorkspaceScreen
+import com.coder.agents.ui.theme.CoderTheme
+import com.coder.agents.workspaces.Workspace
+import com.coder.agents.workspaces.WorkspaceBuild
+import com.coder.agents.workspaces.WorkspaceBuilds
+import com.coder.agents.workspaces.WorkspaceController
+import com.coder.agents.workspaces.WorkspaceFeed
+import com.coder.agents.workspaces.WorkspacePage
+import java.time.Instant
+import kotlinx.coroutines.CoroutineScope
+import okhttp3.HttpUrl.Companion.toHttpUrl
+
+class DesignActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            var screen by retain { mutableStateOf(intent.getStringExtra("CoderScreen")) }
+            var choices by remember { mutableStateOf(NotificationChoices(lock = true)) }
+            val composer = retain(screen == "08-composer-model-picker", screen == "06-conversation" || screen == "07-panel-git") {
+                SampleComposer(screen)
+            }
+            CoderTheme {
+                Surface {
+                    when (screen) {
+                        "02-deployment-url" -> DeploymentScreen(
+                            onBack = ::finish,
+                            initialAddress = "coder.example.com",
+                            check = {
+                                val url = "https://coder.example.com/".toHttpUrl()
+                                Discovery.Found(it, "v2.35", Endpoints(url, url, url, url, url))
+                            },
+                            onContinue = { screen = "03-notifications-and-lock" },
+                        )
+                        "03-notifications-and-lock" -> NotificationsScreen(
+                            choices, canLock = true, onChange = { choices = it }, onBack = ::finish,
+                            onAllow = { screen = "04-chats" }, onSkip = { screen = "04-chats" },
+                        )
+                        "04-chats", "05-chat-actions", "09-workspaces", "10-workspace-actions",
+                        "13-expanded-chats", "14-expanded-panel" -> {
+                            val panel = screen == "14-expanded-panel"
+                            val expanded = screen == "13-expanded-chats" || panel
+                            val selection = remember {
+                                ChatSelection().apply {
+                                    if (expanded) chatId = "2"
+                                    if (screen == "09-workspaces" || screen == "10-workspace-actions") section = HomeSection.Workspaces
+                                }
+                            }
+                            val scope = rememberCoroutineScope()
+                            val workspaces = remember { sampleWorkspaces(scope) }
+                            val chat: (String) -> Unit = { screen = "06-conversation" }
+                            val host = "coder.example.com"
+                            AgentsScreen(host, SampleSource, selection,
+                                account = { AccountButton(host, "JL", onAccount = ::finish) },
+                                onExpired = ::finish, onChat = chat, onCreate = { screen = "08-composer-model-picker" },
+                                initialActions = "3".takeIf { screen == "05-chat-actions" },
+                                detail = if (!expanded) null else { width, list ->
+                                    AgentPanes(width, true, list, chat = { split ->
+                                        val back = { screen = "04-chats" }
+                                        SampleThread(composer, back.takeUnless { split }, panel) {
+                                            screen = if (panel) "13-expanded-chats" else "14-expanded-panel"
+                                        }
+                                    }, panel = if (!panel) null else { pane ->
+                                        SampleGit(composer, pane, expanded = true) { screen = "13-expanded-chats" }
+                                    })
+                                },
+                                workspaces = { list ->
+                                    WorkspaceScreen(workspaces, list, host, ::finish, chat, openDashboard = { finish() },
+                                        initialActions = "quota-api".takeIf { screen == "10-workspace-actions" })
+                                },
+                                settings = {
+                                    NotificationsScreen(choices, canLock = true, onChange = { choices = it },
+                                        onBack = { selection.section = HomeSection.Agents },
+                                        onAllow = { selection.section = HomeSection.Agents }, onSkip = ::finish)
+                                })
+                        }
+                        "06-conversation", "07-panel-git" -> {
+                            SampleThread(composer, { screen = "04-chats" }) { screen = "07-panel-git" }
+                            if (screen == "07-panel-git") SampleGit(composer) { screen = "06-conversation" }
+                        }
+                        "08-composer-model-picker" -> composer.NewChat { screen = "04-chats" }
+                        else -> WelcomeScreen(onConnect = { screen = "02-deployment-url" }, onDocs = ::finish)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private object SampleSource : ChatSource {
+    override val userId = "sample"
+    override val writes = ChatWrites { _, _ -> }
+    override suspend fun propose(id: String) = "Add workspace quota endpoint"
+    override suspend fun workspaceName(chat: ChatSummary) = if (chat.id == "3") "quota-api" else null
+
+    override suspend fun projects() = listOf(
+        ChatProject("p", "Platform API", "org"), ChatProject("d", "Dashboard", "org"), ChatProject("r", "Reliability", "org"),
+    )
+
+    override suspend fun page(query: ChatQuery, offset: Int): ChatPage {
+        val rows = sampleChats().filter { query.matches(it) && it.title.contains(query.search.trim(), ignoreCase = true) }
+        return ChatPage(rows, rows.size)
+    }
+
+    override suspend fun watch(onOpen: () -> Unit, onUpdate: (ChatWatch) -> Unit) = Unit
+}
+
+private fun sampleChats(): List<ChatSummary> {
+    val now = Instant.now()
+    return listOf(
+        ChatSummary("1", "Migrate auth callbacks to OIDC", "requires_action", now.minusSeconds(120),
+            unread = true, pinOrder = 1, projectId = "p", lastTurn = "Asked: keep the legacy callback route?"),
+        ChatSummary("2", "Fix flaky provisioner test", "running", now,
+            projectId = "r", lastTurn = "Sonnet streaming…", diffs = listOf(ChatDiff(DiffRef("", ""), "draft", "https://example.com/org/api/pull/5", 42, 7))),
+        ChatSummary("3", "Add workspace quota endpoint", "waiting", now.minusSeconds(3600),
+            projectId = "p", workspaceId = "workspace", lastTurn = "Opened PR #18402 with tests", diffs = listOf(ChatDiff(DiffRef("", ""), "open", "https://example.com/org/api/pull/18402", 318, 24))),
+        ChatSummary("4", "Investigate slow dashboard queries", "error", now.minusSeconds(18000),
+            projectId = "d", lastTurn = "Workspace startup failed"),
+        ChatSummary("5", "Draft release notes for 2.35", "paused", now.minusSeconds(21600)),
+    ).map { it.copy(ownerId = "sample", organizationId = "org") }
+}
+
+@Composable
+private fun SampleThread(composer: SampleComposer, back: (() -> Unit)?, panel: Boolean = false, toggle: () -> Unit) {
+    val context = LocalContext.current
+    val view = remember(panel) { sampleConversation(panel) }
+    var row by retain { mutableStateOf(sampleChats().first { it.id == "2" }) }
+    var menu by remember { mutableStateOf(false) }
+    var rename by remember { mutableStateOf(false) }
+    val current = view.copy(record = view.record?.copy(title = row.title))
+    ConversationScreen(current, onBack = back, onRetry = {}, onOlder = {}, onPanel = toggle,
+        panelOpen = panel, onActions = if (panel) null else ({ menu = true })) {
+        composer.Controls(current)
+    }
+    if (menu) {
+        val project = "Reliability"
+        val subtitle = listOfNotNull(chatStatus(row.status), view.workspaceName, project).joinToString(" · ")
+        ChatActions(row, subtitle, project, null, row.actions(SampleSource.userId, current = true, listRow = false), onAction = { action ->
+            menu = false
+            when (action) {
+                ChatAction.Pin -> row = row.copy(pinOrder = 1)
+                ChatAction.Unpin -> row = row.copy(pinOrder = null)
+                ChatAction.Rename -> rename = true
+                ChatAction.CopyId -> context.copyChatValue(row, action)
+                else -> Unit
+            }
+        }, onDismiss = { menu = false })
+    }
+    if (rename) RenameChatDialog(row.title, saving = false, draft = remember(row.id) { RenameDraft(row.id) },
+        onSave = { row = row.copy(title = it); rename = false }, onPropose = { SampleSource.propose(row.id) },
+        onExpired = {}, onDismiss = { rename = false })
+}
+
+private fun sampleConversation(panel: Boolean = false): ConversationView {
+    val prompt = MessageBlock.Text("TestProvisionerJob_Timeout fails about 1 in 20 runs on CI. Find the race and fix it.", false, false)
+    val diff = buildString {
+        repeat(18) { appendLine("+ tick()") }
+        repeat(5) { appendLine("- sleep()") }
+    }
+    val changes = org.json.JSONObject().put("files", org.json.JSONArray().put(
+        org.json.JSONObject().put("path", "provisionerd/runner.go").put("diff", diff)))
+    val answer = MessageContent(listOf(
+        MessageBlock.Text("The test asserts on job status before the heartbeat goroutine has flushed.", true, false),
+        MessageBlock.Text("The test asserts on job status before the heartbeat goroutine has flushed. Reproducing it first.", false, false),
+        MessageBlock.Tool("test", "execute", Payload("""{"command":"go test ./provisionerd -run Timeout -count=50"}""", false), false),
+        MessageBlock.Tool("edit", "edit_files", Payload("""{"files":[{"path":"provisionerd/runner.go"}]}""", false), false),
+        MessageBlock.Text("Replaced the sleep with a trap on the heartbeat ticker, so the test waits for the flush. Running it 200 times now.", false, false),
+    ), mapOf(
+        "test" to ToolResult(Payload("""{"output":"--- FAIL: TestProvisionerJob_Timeout (0.31s)\n    runner_test.go:412: want \"failed\", got \"running\"","exit_code":1}""", false), true, false, ""),
+        "edit" to ToolResult(Payload(changes.toString(), false), false, false, ""),
+    ))
+    val live = MessageContent(listOf(MessageBlock.Tool("again", "execute", Payload("""{"command":"go test -count=200"}""", false), false, live = true)))
+    val response = ChatMessage(2, "assistant", if (panel) answer.copy(blocks = answer.blocks.takeLast(2)) else answer,
+        usage = TokenUsage(38_000, 100_000))
+    val messages = if (panel) listOf(response) else listOf(ChatMessage(1, "user", MessageContent(listOf(prompt))), response)
+    return ConversationView(
+        history = ConversationState("2", messages, emptyList(), false, 1, live = live),
+        record = ChatRecord("Fix flaky provisioner test", "running", false, "work", null, owned = true),
+        workspace = BoundWorkspace("coder-dev-demo"), preferences = DisplayPreferences(shell = "auto", diff = "always_collapsed"),
+    )
+}
+
+@Composable
+private fun SampleGit(composer: SampleComposer, pane: Boolean = false, expanded: Boolean = false, dismiss: () -> Unit) {
+    val repo = remember {
+        val diff = buildString {
+            fun file(name: String, plus: Int, minus: Int) {
+                appendLine("--- a/provisionerd/$name")
+                appendLine("+++ b/provisionerd/$name")
+                appendLine("@@ -212,$minus +212,$plus @@")
+                repeat(minus) { appendLine("-    sleep()") }
+                repeat(plus) { appendLine("+    tick()") }
+            }
+            if (expanded) appendLine("""
+                --- a/provisionerd/runner.go
+                +++ b/provisionerd/runner.go
+                @@ -212,9 +212,11 @@ func (r *Runner) heartbeat
+                 ticker := r.clock.NewTicker(
+                -    time.Second)
+                +    r.updateInterval, "heartbeat")
+                 defer ticker.Stop()
+                -time.Sleep(50 * time.Millisecond)
+                +${SampleComposer.line}
+                +r.flushed = make(chan struct{})
+                +defer close(r.flushed)
+                 for {
+                     select {
+                     case <-ctx.Done():
+                         return
+                -    case <-ticker.C:
+                +    case now := <-ticker.C:
+            """.trimIndent()) else file("runner.go", 18, 5)
+            file("runner_test.go", 24, 2)
+        }
+        LocalRepository("/coder", "fix/provisioner-heartbeat-race", "https://example.com/coder/coder.git", diff)
+    }
+    val views = remember {
+        val origin = requireNotNull(repo.origin)
+        val branch = ChatDiff(DiffRef(origin, "main"), "", null, 42, 7, files = 5)
+        val pr = ChatDiff(DiffRef(origin, repo.branch), "open", "https://example.com/coder/coder/pull/18411", 42, 7,
+            number = 18411, baseBranch = "main", commits = 3, draft = true)
+        GitViews(sampleChats()[1].copy(diffs = listOf(branch, pr), primary = pr), WorkingTree(mapOf(repo.root to repo)))
+    }
+    val working = GitView.Working(repo.root)
+    val prompt = stringResource(R.string.git_prompt)
+    var panel by retain { mutableStateOf(GitPanel(working, repo.files.first().path.takeIf { expanded })) }
+    GitPanelView(views, panel.selected, panel, Result.success(repo.files), waiting = false, editable = true,
+        pane = pane, pending = composer.draft.comments, onNavigate = { if (it == null) dismiss() else panel = it },
+        onRefresh = {}, onCommit = { composer.commit(prompt); dismiss() }, onAdd = {
+            composer.add(it)
+            if (pane) panel = panel.copy(comment = null) else dismiss()
+        }, onViewPr = {})
+}
+
+private fun sampleWorkspaces(scope: CoroutineScope): WorkspaceController {
+    val now = Instant.now()
+    fun row(name: String, template: String, status: String, seconds: Long, chat: String? = null): Workspace {
+        val build = WorkspaceBuild(name, status, if (status == "stopped") "stop" else "start", "version",
+            if (status == "starting") "running" else "succeeded", initiator = "sample", created = now.minusSeconds(seconds),
+            error = "Build failed 5h ago".takeIf { status == "failed" })
+        return Workspace(name, name, "sample", "demo", "template", template, build, lastUsed = now.minusSeconds(seconds),
+            outdated = name == "gpu-sandbox", activeVersion = "next", allowsCancel = true, chatId = chat)
+    }
+    val rows = listOf(
+        row("coder-dev-demo", "Coder dev", "running", 0, "2"),
+        row("quota-api", "Coder dev", "running", 3_600, "3"),
+        row("docs-preview", "Docs", "starting", 40),
+        row("gpu-sandbox", "ML GPU", "stopped", 259_200),
+        row("legacy-auth", "Coder dev", "failed", 18_000),
+        row("scratch", "Ubuntu", "stopped", 604_800),
+    )
+    val builds = WorkspaceBuilds("https://coder.example.com".toHttpUrl()) { request ->
+        when (request.url.pathSegments.last()) {
+            "authcheck" -> """{"start":true,"stop":true,"update":true}"""
+            "logs" -> "[]"
+            "next" -> """{"id":"next","template_id":"template","message":""}"""
+            else -> throw java.io.IOException()
+        }
+    }
+    return WorkspaceController("sample", builds, scope) { query ->
+        val matches = rows.filter { (!query.outdated || it.outdated) && it.name.contains(query.search.trim(), ignoreCase = true) }
+        WorkspaceFeed { WorkspacePage(matches, matches.size) }
+    }
+}

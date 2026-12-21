@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">Coder Agents</string>
+    <string name="sign_in_again">Sign in again to continue</string>
+    <string name="sign_in_failed">The deployment did not accept the sign-in code. Try again.</string>
+    <string name="sign_in_cancelled">Sign-in was cancelled on the deployment.</string>
+    <string name="revoke_failed">The deployment did not confirm that the token was revoked. It stops working when it expires.</string>
+    <string name="sign_out">Sign out and revoke token</string>
+    <string name="unlock">Unlock</string>
+    <string name="browser_required">Open in browser</string>
+</resources>

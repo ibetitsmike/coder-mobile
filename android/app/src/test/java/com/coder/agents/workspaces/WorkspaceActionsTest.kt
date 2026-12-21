@@ -1,0 +1,114 @@
+package com.coder.agents.workspaces
+
+import com.coder.agents.conversation.assertBody
+import com.coder.agents.workspaces.WorkspaceAction.*
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import org.junit.Assert.*
+import org.junit.Test
+
+class WorkspaceActionsTest {
+    private val requests = BuildRequests("https://coder.example.com:9443/".toHttpUrl())
+    private val full = WorkspaceAccess(start = true, stop = true, update = true, siteOwner = false)
+    private val build = WorkspaceBuild("build", "running", "start", "version", "succeeded")
+    private val row = Workspace("w", "dev", "u", "tester", "t", "Linux", build)
+
+    @Test fun `required updates replace regular starts but never remove permission to stop`() {
+        val outdated = row.copy(outdated = true)
+        val required = outdated.copy(requiresUpdate = true)
+        assertEquals(listOf(Stop, Restart), row.actions(full))
+        assertEquals(listOf(Stop, Restart, Update), outdated.actions(full))
+        assertEquals(listOf(Stop, Update), required.actions(full))
+        assertEquals(listOf(Stop), outdated.actions(full.copy(start = false)))
+        assertTrue(outdated.actions(full.copy(stop = false)).isEmpty())
+        val stopped = build.copy(status = "stopped", transition = "stop")
+        assertEquals(listOf(Start, Update), outdated.copy(build = stopped).actions(full.copy(stop = false)))
+        assertEquals(listOf(Update), required.copy(build = stopped).actions(full))
+        assertEquals(listOf(Start, Stop), row.copy(build = stopped.copy(status = "canceled")).actions(full))
+        assertTrue(row.copy(build = stopped.copy(version = null)).actions(full).isEmpty())
+    }
+
+    @Test fun `failed starts require cleanup permission and a failed delete never offers retry`() {
+        val failed = build.copy(status = "failed", jobStatus = "failed")
+        assertEquals(listOf(Retry), row.copy(build = failed).actions(full))
+        assertTrue(row.copy(build = failed).actions(full.copy(stop = false)).isEmpty())
+        val stop = row.copy(build = failed.copy(transition = "stop"))
+        assertEquals(listOf(Retry), stop.actions(full.copy(start = false)))
+        for (transition in listOf("delete", "unknown")) {
+            assertTrue(row.copy(build = failed.copy(transition = transition), outdated = true).actions(full).isEmpty())
+        }
+    }
+
+    @Test fun `no build controls for read only external or unknown states`() {
+        assertTrue(row.actions(WorkspaceAccess(false, false, false, true)).isEmpty())
+        for (state in listOf("deleted", "canceling", "unknown")) {
+            assertTrue(row.copy(build = build.copy(status = state), outdated = true).actions(full).isEmpty())
+        }
+        assertTrue(row.copy(build = build.copy(external = true)).actions(full).isEmpty())
+        assertTrue(row.copy(deleting = true).actions(full).isEmpty())
+    }
+
+    @Test fun `dormant workspaces offer activation alone and require update permission`() {
+        val dormant = row.copy(build = build.copy(status = "stopped"), dormant = true, outdated = true)
+        assertTrue(dormant.actions(full.copy(update = false)).isEmpty())
+        assertEquals(listOf(Activate), dormant.actions(full.copy(start = false, stop = false)))
+        assertEquals(listOf(Activate), dormant.copy(deleting = true).actions(full))
+        assertEquals(listOf(Start, Update), dormant.copy(dormant = false).actions(full))
+    }
+
+    @Test fun `cancel depends on update permission and either pending job or template or site owner`() {
+        val active = row.copy(build = build.copy(status = "starting", jobStatus = "running"))
+        val pending = row.copy(build = build.copy(status = "pending", jobStatus = "pending"))
+        assertEquals(listOf(Cancel), pending.actions(full))
+        assertTrue(pending.actions(full.copy(update = false)).isEmpty())
+        assertTrue(active.actions(full).isEmpty())
+        assertEquals(listOf(Cancel), active.copy(allowsCancel = true).actions(full))
+        assertEquals(listOf(Cancel), active.actions(full.copy(siteOwner = true)))
+        assertTrue(active.copy(build = active.build.copy(jobStatus = null), allowsCancel = true).actions(full).isEmpty())
+        for (candidate in listOf(active, pending)) {
+            val cancel = requests.cancel(candidate.build)
+            assertEquals("PATCH", cancel.method)
+            assertEquals("/api/v2/workspacebuilds/build/cancel", cancel.url.encodedPath)
+            assertEquals("expect_status=${candidate.build.jobStatus}", cancel.url.query)
+            cancel.assertBody("")
+        }
+        assertThrows(IllegalArgumentException::class.java) { requests.cancel(build) }
+    }
+
+    @Test fun `mutations match the dashboard stop start and version change bodies`() {
+        val start = requests.start(row, "version", false)
+        assertEquals("POST", start.method)
+        assertEquals("/api/v2/workspaces/w/builds", start.url.encodedPath)
+        start.assertBody("""{"transition":"start","template_version_id":"version","reason":"dashboard"}""")
+        requests.stop(row).assertBody("""{"transition":"stop"}""")
+        requests.start(row, "new", true).assertBody("""{"transition":"start","template_version_id":"new","rich_parameter_values":[]}""")
+        val evaluate = requests.evaluate(row, "v")
+        assertEquals("/api/v2/templateversions/v/dynamic-parameters/evaluate", evaluate.url.encodedPath)
+        evaluate.assertBody("""{"owner_id":"u","id":1,"inputs":{}}""")
+        val permission = requests.access(row)
+        assertEquals("/api/v2/authcheck", permission.url.encodedPath)
+        val target = """{"resource_type":"workspace","resource_id":"w","owner_id":"u"}"""
+        permission.assertBody("""{"checks":{"start":{"object":$target,"action":"start"},
+            "stop":{"object":$target,"action":"stop"},"update":{"object":$target,"action":"update"}}}""")
+    }
+
+    @Test fun `build log requests omit the cursor for a snapshot and append the int64 cursor after`() {
+        assertEquals("https://coder.example.com:9443/api/v2/workspacebuilds/build/logs", requests.logs(build.id).toString())
+        assertNull(requests.logs(build.id).query)
+        assertEquals("after=9007199254740993", requests.logs(build.id, 9007199254740993L).query)
+        assertThrows(IllegalArgumentException::class.java) { requests.logs(build.id, -1) }
+    }
+
+    @Test fun `all links stay on the active deployment and cannot change the resource path`() {
+        assertEquals("/workspaces", requests.dashboard().encodedPath)
+        assertEquals("https://coder.example.com:9443/@tester/dev", requests.dashboard(row).toString())
+        val parameters = requests.dashboard(row.copy(name = "dev box"), "new")
+        assertEquals("/@tester/dev%20box/settings/parameters", parameters.encodedPath)
+        assertEquals("templateVersionId=new", parameters.query)
+        for (value in listOf(".", "..", "other/chat", "x?query", "x#fragment", "")) {
+            assertThrows(IllegalArgumentException::class.java) { requests.dashboard(row.copy(name = value)) }
+            assertThrows(IllegalArgumentException::class.java) { requests.stop(row.copy(id = value)) }
+            assertThrows(IllegalArgumentException::class.java) { requests.start(row, value, false) }
+            assertThrows(IllegalArgumentException::class.java) { requests.logs(value) }
+        }
+    }
+}

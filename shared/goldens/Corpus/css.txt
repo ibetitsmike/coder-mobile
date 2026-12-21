@@ -1,0 +1,9 @@
+@media (prefers-color-scheme: dark) {
+  :root { --surface: #09090b; }
+}
+.code-block > pre:not(.plain)::before {
+  content: "\201C";
+  padding-inline: 12px 40px;
+  font: 12px/20px "Geist Mono", monospace !important;
+  transition: opacity 150ms ease-in-out;
+}

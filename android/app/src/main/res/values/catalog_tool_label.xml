@@ -1,0 +1,55 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="catalog_workspace">workspace</string>
+    <string name="catalog_creating_workspace">Creating workspace…</string>
+    <string name="catalog_created_workspace">Created workspace</string>
+    <string name="catalog_created_workspace_named">Created %1$s</string>
+    <string name="catalog_workspace_already_exists">Workspace %1$s already exists</string>
+    <string name="catalog_failed_create_workspace">Failed to create %1$s</string>
+    <string name="catalog_workspace_quota_reached">Workspace quota reached</string>
+    <string name="catalog_starting_workspace">Starting workspace…</string>
+    <string name="catalog_started_workspace">Started %1$s</string>
+    <string name="catalog_failed_start_workspace">Failed to start %1$s</string>
+    <string name="catalog_stopping_workspace">Stopping workspace…</string>
+    <string name="catalog_stopped_workspace">Stopped %1$s</string>
+    <string name="catalog_failed_stop_workspace">Failed to stop %1$s</string>
+    <string name="catalog_listing_templates">Listing templates…</string>
+    <plurals name="catalog_listed_templates">
+        <item quantity="one">Listed %1$d template</item>
+        <item quantity="other">Listed %1$d templates</item>
+    </plurals>
+    <string name="catalog_listing_agents">Listing agents</string>
+    <string name="catalog_listed_shown_of_total_agents" tools:ignore="PluralsCandidate">Listed %1$d of %2$d agents</string>
+    <string name="catalog_listed_zero_agents">Listed 0 agents</string>
+    <string name="catalog_listing_subagent_models">Listing subagent models…</string>
+    <plurals name="catalog_listed_subagent_models">
+        <item quantity="one">Listed %1$d subagent model</item>
+        <item quantity="other">Listed %1$d subagent models</item>
+    </plurals>
+    <string name="catalog_reading_template">Reading template…</string>
+    <string name="catalog_read_template">Read template</string>
+    <string name="catalog_read_template_named">Read template %1$s</string>
+    <string name="catalog_read">Read %1$s</string>
+    <string name="catalog_reading">Reading %1$s…</string>
+    <string name="catalog_skill">skill</string>
+    <string name="catalog_skill_named">skill %1$s</string>
+    <string name="catalog_skill_file">skill file</string>
+    <string name="catalog_searching_tools">Searching tools%1$s</string>
+    <plurals name="catalog_matched_tools">
+        <item quantity="one">Matched %1$d tool: %2$s</item>
+        <item quantity="other">Matched %1$d tools: %2$s</item>
+    </plurals>
+    <string name="catalog_no_tools_matched">No tools matched%1$s</string>
+    <string name="catalog_failed_search_tools">Failed to search tools%1$s</string>
+    <string name="catalog_summarizing">Summarizing…</string>
+    <string name="catalog_summarized">Summarized</string>
+    <string name="catalog_summarized_manual">Summarized (manual)</string>
+    <string name="catalog_context_cleared">Context cleared</string>
+    <string name="catalog_consulting_advisor">Consulting the advisor</string>
+    <string name="catalog_consulted_advisor">Consulted the advisor</string>
+    <string name="catalog_failed_consult_advisor">Failed to consult the advisor</string>
+    <string name="catalog_advisor_limit_reached">Advisor limit reached</string>
+    <string name="catalog_taking_screenshot">Taking screenshot…</string>
+    <string name="catalog_screenshot">Screenshot</string>
+    <string name="catalog_press_key">Press key</string>
+    <string name="catalog_using_computer">Using the computer…</string>
+</resources>

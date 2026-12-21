@@ -1,0 +1,471 @@
+package com.coder.agents.ui
+
+import androidx.browser.customtabs.CustomTabsIntent
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.*
+import androidx.compose.runtime.retain.retain
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import com.coder.agents.R
+import com.coder.agents.auth.SignedIn
+import com.coder.agents.auth.SessionExpired
+import com.coder.agents.auth.deploymentUnreachable
+import com.coder.agents.chats.*
+import com.coder.agents.conversation.ConversationFeed
+import com.coder.agents.conversation.NewChat
+import com.coder.agents.conversation.validResourceId
+import com.coder.agents.ui.theme.CoderTheme
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+@Composable
+internal fun AgentsHome(signedIn: SignedIn, selection: ChatSelection, avatarApproved: Boolean, onExpired: () -> Unit,
+    onSwitch: () -> Unit, onSignOut: () -> Unit) {
+    val context = LocalContext.current
+    val session = signedIn.session
+    val account = session.account
+    val avatar = account.avatar
+    val picture by key(account) {
+        produceState<ImageBitmap?>(null, avatarApproved) {
+            value = loadThumbnail(avatar?.request(avatarApproved))
+        }
+    }
+    val conversation = selection.chatId?.let(signedIn::conversation)
+    val visible = selection.visible(conversation)
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(visible, lifecycle) {
+        if (visible != null) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { signedIn.alerts.follow(visible) }
+    }
+    fun open(id: String) {
+        if (!validResourceId(id)) return
+        if (id != selection.chatId) conversation?.endVisit()
+        selection.open(id)
+    }
+    CompositionLocalProvider(
+        LocalWorkspaceLogs provides signedIn.workspaceLogs,
+        LocalImageOrigin provides account.origin,
+        LocalProjectIcons provides remember(account) { DeploymentIcons(account.origin) },
+        LocalMarkdownEngine provides rememberMarkdownEngine(),
+    ) {
+        AgentsScreen(account.host, signedIn.chats, selection,
+            account = { AccountButton(account.host, account.username.take(2).uppercase(), picture, onSwitch) },
+            inbox = rememberInboxButton(session, onExpired),
+            onExpired = onExpired, conversation = conversation, newChat = signedIn.newChat,
+            onChat = ::open, onCreate = { selection.section = HomeSection.Agents; selection.creating = true },
+            workspaces = { list ->
+                WorkspaceScreen(signedIn.workspaces, list, account.host, onExpired, onChat = ::open, openDashboard = {
+                    CustomTabsIntent.Builder().build().launchUrl(context, it.toString().toUri())
+                })
+            },
+            settings = { SettingsScreen(signedIn, it, onExpired, onSwitch, onSignOut) })
+    }
+}
+
+internal class ChatSelection {
+    var section by mutableStateOf(HomeSection.Agents)
+    var creating by mutableStateOf(false)
+    var chatId by mutableStateOf<String?>(null)
+    private var fromWorkspace = false
+    var filter by mutableStateOf(ChatFilter.All)
+    var projectId by mutableStateOf<String?>(null)
+
+    val backToChats: Boolean
+        get() = when {
+            section != HomeSection.Agents -> chatId == null && !creating
+            creating -> chatId == null
+            else -> chatId != null && !fromWorkspace
+        }
+
+    fun visible(feed: ConversationFeed?) = feed?.takeIf { section == HomeSection.Agents && !creating }
+
+    fun open(id: String) {
+        fromWorkspace = section == HomeSection.Workspaces
+        section = HomeSection.Agents
+        creating = false
+        chatId = id
+    }
+
+    fun close() {
+        chatId = null
+        if (fromWorkspace) section = HomeSection.Workspaces
+        fromWorkspace = false
+    }
+
+    companion object {
+        val saver = listSaver<ChatSelection, String>(
+            save = { listOf(it.filter.name, it.projectId.orEmpty(), it.chatId.orEmpty(), it.creating.toString(), it.section.name, it.fromWorkspace.toString()) },
+            restore = { saved -> ChatSelection().apply {
+                filter = ChatFilter.entries.firstOrNull { it.name == saved[0] } ?: ChatFilter.All
+                projectId = saved[1].ifEmpty { null }
+                chatId = saved.getOrNull(2)?.takeIf(::validResourceId)
+                creating = saved.getOrNull(3).toBoolean()
+                fromWorkspace = saved.getOrNull(5).toBoolean()
+                section = HomeSection.entries.firstOrNull { it.name == saved.getOrNull(4) } ?: HomeSection.Agents
+            } },
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun AgentsScreen(
+    host: String,
+    source: ChatSource,
+    selection: ChatSelection,
+    account: @Composable () -> Unit,
+    onExpired: () -> Unit,
+    onChat: (String) -> Unit,
+    onCreate: () -> Unit,
+    conversation: ConversationFeed? = null,
+    newChat: NewChat? = null,
+    inbox: @Composable () -> Unit = {},
+    initialActions: String? = null,
+    workspaces: (@Composable (LazyListState) -> Unit)? = null,
+    settings: (@Composable (ScrollState) -> Unit)? = null,
+    detail: (@Composable (Dp, @Composable (Boolean) -> Unit) -> Unit)? = null,
+) {
+    var input by retain(source) { mutableStateOf("") }
+    var search by retain(source) { mutableStateOf(input) }
+    LaunchedEffect(input) {
+        if (input.isNotBlank()) delay(500)
+        search = input
+    }
+    val query = ChatQuery(selection.filter, search, selection.projectId)
+    val feed = retain(query, source) { ChatFeed(query) { offset -> source.page(query, offset) } }
+    val expansion = retain(source) { SubagentExpansion() }
+    val tree = feed.rows.takeIf { query.search.isBlank() }
+    LaunchedEffect(expansion, selection.chatId, tree) { expansion.select(selection.chatId, tree) }
+    val currentFeed by rememberUpdatedState(feed)
+    val visible = selection.visible(conversation)
+    val active by rememberUpdatedState(visible)
+    LaunchedEffect(feed, visible?.id) { feed.viewing(visible?.id) }
+    val rename = retain(source) { mutableStateOf<RenameDraft?>(null) }
+    val actions = remember(source) { ChatActionState(source, rename) }
+    var loadedProjects by retain(source) { mutableStateOf<List<ChatProject>?>(null) }
+    val projects = loadedProjects.orEmpty()
+    var projectError by remember { mutableStateOf(false) }
+    var revision by remember { mutableIntStateOf(0) }
+    var now by remember { mutableStateOf(Instant.now()) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle, source) {
+        try {
+            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch {
+                    while (true) {
+                        now = Instant.now()
+                        delay(60_000)
+                    }
+                }
+                source.watch(onOpen = {
+                    currentFeed.refresh()
+                    active?.refresh()
+                }, onUpdate = { event ->
+                    currentFeed.update(event)
+                    active?.update(event)
+                })
+            }
+        } catch (_: SessionExpired) {
+            onExpired()
+        }
+    }
+    LaunchedEffect(lifecycle, feed) {
+        try {
+            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { feed.run() }
+        } catch (_: SessionExpired) {
+            onExpired()
+        }
+    }
+    LaunchedEffect(lifecycle, source, revision) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            try {
+                val loaded = source.projects()
+                loadedProjects = loaded
+                projectError = false
+                if (loaded.none { it.id == selection.projectId }) selection.projectId = null
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: SessionExpired) {
+                onExpired()
+            } catch (_: Exception) {
+                projectError = true
+            }
+        }
+    }
+    if (initialActions != null && feed.rows != null) LaunchedEffect(initialActions) { actions.show(initialActions, fromList = true) }
+    ChatActionHost(actions, feed, expansion, conversation, loadedProjects, projectError, { revision++ }, onExpired)
+    val listState = key(query) { rememberLazyListState() }
+    val workspaceList = rememberLazyListState()
+    val settingsScroll = rememberScrollState()
+    val form = newChat?.takeIf { selection.creating }
+    fun back() {
+        if (form != null) {
+            if (form.state.submitting) return
+            form.clear()
+            selection.creating = false
+        } else if (conversation != null) {
+            conversation.endVisit()
+            selection.close()
+            feed.refresh()
+        }
+    }
+    @Composable
+    fun chats(pane: Boolean, preview: Boolean) {
+        ChatList(host, selection, input, { input = it }, account, inbox, onChat, query, feed, expansion, actions,
+            projects, projectError, now, listState, pane, onCreate, preview, refreshProjects = { revision++ })
+    }
+    @Composable
+    fun emptySelection(width: Dp, preview: Boolean) {
+        AgentPanes(width, false, list = { chats(it, preview) }, chat = {
+            Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
+                Text(stringResource(R.string.conversation_empty), color = CoderTheme.colors.contentSecondary,
+                    style = CoderTheme.type.body)
+            }
+        })
+    }
+    HomeSections(selection, listState, workspaceList, settingsScroll, workspaces, settings,
+        onCreate = onCreate,
+        onDetailBack = if (form != null || conversation != null) ::back else null,
+        previewChats = { emptySelection(it, preview = true) },
+        account = account) { width ->
+        val list: @Composable (Boolean) -> Unit = { pane -> chats(pane, preview = false) }
+        Box(Modifier.fillMaxSize()) {
+            when {
+                form != null -> NewChatScreen(form, projects, onCreated = {
+                    feed.refresh()
+                    onChat(it)
+                }, onExpired = onExpired, onBack = ::back)
+                conversation != null -> {
+                    val unread = remember(feed.rows) { feed.rows.orEmpty().count { it.unread } }
+                    key(conversation.id) { ConversationRoute(conversation, onExpired, ::back, actions, width, list, unread, onChat) }
+                }
+                detail != null -> detail(width, list)
+                else -> emptySelection(width, preview = false)
+            }
+            SnackbarHost(actions.snackbar, Modifier.align(Alignment.BottomCenter).safeDrawingPadding())
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ChatList(
+    host: String,
+    selection: ChatSelection,
+    input: String,
+    onInput: (String) -> Unit,
+    account: @Composable () -> Unit,
+    inbox: @Composable () -> Unit,
+    onChat: (String) -> Unit,
+    query: ChatQuery,
+    feed: ChatFeed,
+    expansion: SubagentExpansion,
+    actions: ChatActionState,
+    projects: List<ChatProject>,
+    projectError: Boolean,
+    now: Instant,
+    listState: LazyListState,
+    pane: Boolean,
+    onCreate: () -> Unit,
+    preview: Boolean,
+    refreshProjects: () -> Unit,
+) {
+    val scroll = if (preview) listState.previewCopy() else listState
+    val pending = actions.pending.toMap()
+    val chats = remember(feed.rows, pending) {
+        feed.rows?.let { rows -> pending.entries.fold(rows) { data, (id, change) -> query.preview(data, id, change.edit) } }
+    }
+    val groups = remember(chats, now) { grouped(chats.orEmpty(), now.atZone(ZoneId.systemDefault()).toLocalDate()) }
+    val counts = remember(chats, query, feed.nextOffset) {
+        if (feed.nextOffset == null && query == ChatQuery()) chats?.groupingBy { it.projectId }?.eachCount() else null
+    }
+    val colors = CoderTheme.colors
+    val type = CoderTheme.type
+    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets(top = 44.dp)))) {
+        AgentToolbar(account, inbox, input, onInput, selection.filter, { selection.filter = it },
+            projects, counts, selection.projectId, { selection.projectId = it }, preview, pane)
+        val unreachable = feed.failure?.deploymentUnreachable == true
+        if (feed.failed || projectError) {
+            Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                val message = when {
+                    unreachable -> stringResource(R.string.unreachable, host)
+                    feed.failed -> stringResource(R.string.chat_load_failed)
+                    else -> stringResource(R.string.action_projects_failed)
+                }
+                Text(message, Modifier.weight(1f), style = type.bodySmall)
+                TextButton(onClick = {
+                    if (feed.failed) feed.refresh()
+                    if (projectError) refreshProjects()
+                }) { Text(stringResource(R.string.chat_retry)) }
+            }
+        }
+        PullToRefreshBox(isRefreshing = feed.refreshing, onRefresh = {
+            feed.refresh()
+            refreshProjects()
+        }, modifier = Modifier.fillMaxSize()) {
+            val margin = if (pane) 8.dp else 16.dp
+            LazyColumn(Modifier.fillMaxSize(), state = scroll,
+                contentPadding = PaddingValues(start = margin, end = margin, bottom = if (pane) 12.dp else 84.dp)) {
+                if (chats == null && !feed.failed) {
+                    items(6) {
+                        Box(Modifier.padding(vertical = 4.dp).fillMaxWidth().height(56.dp)
+                            .background(colors.surfaceSecondary, RoundedCornerShape(8.dp)))
+                    }
+                }
+                fun section(heading: Int, rows: List<ChatSummary>) {
+                    item(key = heading) {
+                        Text(stringResource(heading).uppercase(), style = type.mono, color = colors.contentSecondary,
+                            modifier = Modifier.padding(start = 12.dp, top = 18.dp, bottom = 8.dp).semantics { heading() })
+                    }
+                    itemsIndexed(rows, key = { _, row -> row.id }) { index, row ->
+                        val radius = if (pane) 14.dp else 22.dp
+                        val top = if (index == 0) radius else 0.dp
+                        val bottom = if (index == rows.lastIndex) radius else 0.dp
+                        Column(Modifier.alpha(if (unreachable) 0.6f else 1f)
+                            .clip(RoundedCornerShape(top, top, bottom, bottom)).background(colors.surfaceSecondary)) {
+                            if (index > 0) HorizontalDivider(
+                                Modifier.padding(start = if (pane) 48.dp else 54.dp, end = 16.dp),
+                                thickness = Dp.Hairline, color = colors.borderDefault,
+                            )
+                            ChatItem(row, now, onChat, actions, expansion.takeIf { query.search.isBlank() },
+                                pane, selection.chatId.takeUnless { preview })
+                        }
+                    }
+                }
+                groups[R.string.chat_pinned]?.let { section(R.string.chat_pinned, it) }
+                if (chats != null && groups.isEmpty() && !feed.failed) {
+                    item {
+                        Column(Modifier.fillParentMaxWidth().padding(vertical = 48.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally) {
+                            val filtered = query != ChatQuery()
+                            Text(stringResource(if (filtered) R.string.chat_no_matches else R.string.chat_none), style = type.body)
+                            if (filtered) TextButton(onClick = {
+                                selection.filter = ChatFilter.All
+                                onInput("")
+                                selection.projectId = null
+                            }) { Text(stringResource(R.string.chat_clear)) }
+                        }
+                    }
+                }
+                for ((heading, rows) in groups) if (heading != R.string.chat_pinned) section(heading, rows)
+                if (!preview && feed.nextOffset != null && !feed.failed && !feed.refreshing) {
+                    item(key = "more") {
+                        LaunchedEffect(feed, feed.nextOffset) { feed.more() }
+                        Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { CoderSpinner() }
+                    }
+                }
+            }
+            if (!pane) ExtendedFloatingActionButton(
+                onClick = onCreate,
+                modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+                containerColor = colors.surfaceInvert, contentColor = colors.contentInvert,
+                shape = RoundedCornerShape(12.dp),
+                icon = { Icon(painterResource(R.drawable.ic_plus), stringResource(R.string.new_chat)) },
+                text = { Text(stringResource(R.string.new_chat), style = type.button) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun ChatItem(row: ChatSummary, now: Instant, onChat: (String) -> Unit, actions: ChatActionState,
+    expansion: SubagentExpansion?, pane: Boolean, selectedId: String?) {
+    val current = row.id == selectedId
+    val available = row.id !in actions.pending
+    val expanded = if (row.children.isEmpty()) null else expansion?.isExpanded(row.id)
+    val shortcuts = if (!available) emptyList() else row.actions(actions.source.userId, current, expanded)
+        .filter { row.enabled(it) }.map { action ->
+            CustomAccessibilityAction(action.label(row.children.size)) { actions.show(row.id, action, fromList = true); true }
+        }
+    val background = if (current) Modifier.background(CoderTheme.colors.surfaceSelected) else Modifier
+    val content = ChatRowData(row.title, row.status, chatStatus(row.status) ?: row.status,
+        row.summary?.takeIf { it.isNotBlank() }, relativeTime(row.updatedAt, now), row.unread,
+        if (!row.unread && (row.additions > 0 || row.deletions > 0)) lineCountsText(row.additions, row.deletions) else null,
+        row.openPr)
+    val description = content.description()
+    val modifier = Modifier.combinedClickable(
+        onClick = { onChat(row.id) },
+        onLongClickLabel = stringResource(R.string.action_sheet_title),
+        onLongClick = if (available) ({ actions.show(row.id, fromList = true) }) else null,
+    ).clearAndSetSemantics {
+        contentDescription = description
+        customActions = shortcuts
+        if (pane) selected = current
+    }
+    Row(background, verticalAlignment = Alignment.CenterVertically) {
+        LiveRow(content, Modifier.weight(1f).then(modifier)) { ChatRow(it, pane, hasDisclosure = expanded != null) }
+        if (expansion != null && expanded != null) {
+            val action = if (expanded) ChatAction.HideSubagents else ChatAction.ShowSubagents
+            IconButton(onClick = { expansion.toggle(row.id) }) {
+                Icon(painterResource(R.drawable.ic_conversation_chevron), action.label(row.children.size),
+                    Modifier.size(20.dp).disclosure(expanded), tint = CoderTheme.colors.contentSecondary)
+            }
+        }
+    }
+    if (expanded == true) Column(Modifier.padding(start = 26.dp)) {
+        row.children.forEach { child -> key(child.id) { ChatItem(child, now, onChat, actions, null, pane, selectedId) } }
+    }
+}
+
+internal fun grouped(chats: List<ChatSummary>, today: LocalDate): Map<Int, List<ChatSummary>> {
+    val zone = ZoneId.systemDefault()
+    return chats.sortedBy { it.pinOrder?.takeIf { n -> n > 0 } ?: Int.MAX_VALUE }.groupBy { row ->
+        val date = row.updatedAt.atZone(zone).toLocalDate()
+        when {
+            (row.pinOrder ?: 0) > 0 -> R.string.chat_pinned
+            date >= today -> R.string.chat_today
+            date == today.minusDays(1) -> R.string.chat_yesterday
+            date >= today.minusDays(7) -> R.string.chat_week
+            else -> R.string.chat_older
+        }
+    }
+}
+
+@Composable
+internal fun relativeTime(date: Instant, now: Instant): String {
+    val minutes = Duration.between(date, now).toMinutes()
+    return when {
+        minutes < 1 -> stringResource(R.string.chat_now)
+        minutes < 60 -> stringResource(R.string.chat_minutes, minutes)
+        minutes < 1440 -> stringResource(R.string.chat_hours, minutes / 60)
+        minutes < 10080 -> stringResource(R.string.chat_days, minutes / 1440)
+        else -> date.atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT))
+    }
+}

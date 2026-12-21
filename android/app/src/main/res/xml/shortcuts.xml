@@ -1,0 +1,20 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="new_chat"
+        android:icon="@drawable/shortcut_new_chat"
+        android:shortcutShortLabel="@string/new_chat">
+        <intent
+            android:action="com.coder.agents.NEW_CHAT"
+            android:targetPackage="com.coder.agents"
+            android:targetClass="com.coder.agents.ShortcutActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="workspaces"
+        android:icon="@drawable/shortcut_workspaces"
+        android:shortcutShortLabel="@string/workspaces_title">
+        <intent
+            android:action="com.coder.agents.WORKSPACES"
+            android:targetPackage="com.coder.agents"
+            android:targetClass="com.coder.agents.ShortcutActivity" />
+    </shortcut>
+</shortcuts>

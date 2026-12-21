@@ -1,0 +1,35 @@
+{
+  "id": "100000b7-0000-4000-8000-000000000183",
+  "organization_id": "10000035-0000-4000-8000-000000000053",
+  "owner_id": "10000023-0000-4000-8000-000000000035",
+  "owner_username": "jordan",
+  "owner_name": "[redacted 12 chars]",
+  "workspace_id": "10000086-0000-4000-8000-000000000134",
+  "project_id": "10000029-0000-4000-8000-000000000041",
+  "build_id": "100000e2-0000-4000-8000-000000000226",
+  "agent_id": "10000059-0000-4000-8000-000000000089",
+  "root_chat_id": "100000b7-0000-4000-8000-000000000183",
+  "last_model_config_id": "10000058-0000-4000-8000-000000000088",
+  "last_reasoning_effort": "high",
+  "title": "[redacted 52 chars]",
+  "title_source": "generated",
+  "title_updated_at": "2026-02-01T16:45:00.001005Z",
+  "status": "waiting",
+  "last_turn_summary": "[redacted 33 chars]",
+  "summary": "[redacted 671 chars]",
+  "created_at": "2026-02-01T16:44:00.001004Z",
+  "updated_at": "2026-02-01T19:21:00.001161Z",
+  "archived": false,
+  "shared": false,
+  "pin_order": 0,
+  "mcp_server_ids": [
+    "10000063-0000-4000-8000-000000000099"
+  ],
+  "labels": {},
+  "has_unread": false,
+  "context": {
+    "dirty": false
+  },
+  "client_type": "ui",
+  "children": []
+}

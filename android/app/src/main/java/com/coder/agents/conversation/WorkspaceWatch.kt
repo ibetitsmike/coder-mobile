@@ -1,0 +1,103 @@
+package com.coder.agents.conversation
+
+import com.coder.agents.auth.Session
+import com.coder.agents.auth.watch
+import com.coder.agents.chats.optional
+import com.coder.agents.workspaces.validWorkspaceId
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import okhttp3.WebSocket
+import org.json.JSONException
+import org.json.JSONObject
+
+internal data class BoundAgent(val id: String, val name: String, val connected: Boolean, val logsOverflowed: Boolean)
+
+internal data class BoundWorkspace(
+    val name: String,
+    val build: String? = null,
+    val status: String? = null,
+    val agents: Map<String, BoundAgent> = emptyMap(),
+    val connectedRoot: Boolean = false,
+    val logsOverflowed: Boolean = false,
+    val owner: String = "",
+) {
+    fun uploads(agent: String?) = agents[agent]?.connected ?: connectedRoot
+    fun unresolved(agent: String?) = status == "running" && agents.isNotEmpty() && agent !in agents
+
+    companion object {
+        fun decode(workspace: JSONObject): BoundWorkspace {
+            val build = workspace.optJSONObject("latest_build")
+            val agents = build.objects("resources").flatMap { it.objects("agents") }
+            return BoundWorkspace(
+                name = workspace.string("name"),
+                owner = workspace.string("owner_name"),
+                build = build.string("id").takeIf(::validWorkspaceId),
+                status = build?.optional("status"),
+                agents = agents.associate { row ->
+                    val id = row.getString("id")
+                    id to BoundAgent(id, row.string("name"), row.optional("status") == "connected", row.opt("logs_overflowed") == true)
+                },
+                connectedRoot = agents.any { it.optional("parent_id").isNullOrEmpty() && it.optional("status") == "connected" },
+                logsOverflowed = build?.optJSONObject("job")?.opt("logs_overflowed") == true,
+            )
+        }
+    }
+}
+
+private val ConversationView.watchedWorkspace get() = record?.workspaceId.takeUnless { composer.pending is WorkspaceChange }
+
+internal suspend fun MutableStateFlow<ConversationView>.watchWorkspace(
+    session: Session,
+    requests: ConversationRequests,
+    sockets: WebSocket.Factory,
+    refresh: () -> Unit,
+) = coroutineScope {
+    launch {
+        map { view ->
+            val id = view.watchedWorkspace
+            val agent = view.record?.agent
+            if (id != null && view.workspace?.unresolved(agent) == true) Triple(id, view.workspace.build, agent) else null
+        }.distinctUntilChanged().collectLatest { binding ->
+            if (binding == null) return@collectLatest
+            refresh()
+            while (true) {
+                delay(30_000)
+                val record = value.record
+                if (record?.status != "running" || record.archived) refresh()
+            }
+        }
+    }
+    map { it.watchedWorkspace }.distinctUntilChanged().collectLatest { id ->
+        if (id == null) return@collectLatest
+        val url = requests.workspace(id)
+        val watch = url.newBuilder().addPathSegment("watch-ws").build()
+        fun apply(row: JSONObject) {
+            if (row.optional("id") != id) throw JSONException("Mismatched workspace")
+            val workspace = BoundWorkspace.decode(row)
+            update { if (it.watchedWorkspace != id) it else it.copy(workspace = workspace, workspaceFailed = false) }
+        }
+        suspend fun fetch() = optionalRequest { apply(JSONObject(session.get(url))) }.also { result ->
+            if (result == null) update { if (it.watchedWorkspace == id) it.copy(workspaceFailed = true) else it }
+        }
+        coroutineScope {
+            val initial = async { fetch() }
+            session.watch({ watch }, sockets, onOpen = {
+                if (initial.isCompleted || initial.await() == null) fetch()
+            }) { frame ->
+                try {
+                    val event = JSONObject(frame)
+                    if (event.optional("type") == "data") apply(event.getJSONObject("data"))
+                } catch (_: JSONException) {
+                    return@watch
+                }
+            }
+        }
+    }
+}

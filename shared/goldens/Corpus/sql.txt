@@ -1,0 +1,10 @@
+-- Unread chats per owner
+SELECT c.owner_id, COUNT(*) AS unread
+FROM chats c
+JOIN chat_messages m ON m.chat_id = c.id
+WHERE m.created_at > NOW() - INTERVAL '7 days'
+  AND c.archived = FALSE
+GROUP BY c.owner_id
+HAVING COUNT(*) > 3
+ORDER BY unread DESC
+LIMIT 10;

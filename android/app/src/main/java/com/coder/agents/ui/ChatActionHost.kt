@@ -1,0 +1,253 @@
+package com.coder.agents.ui
+
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.widget.Toast
+import androidx.browser.customtabs.CustomTabsIntent
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
+import com.coder.agents.R
+import com.coder.agents.auth.HttpFailure
+import com.coder.agents.auth.SessionExpired
+import com.coder.agents.chats.*
+import com.coder.agents.git.repoLabel
+import com.coder.agents.conversation.ConversationFeed
+import com.coder.agents.conversation.Submission
+import com.coder.agents.conversation.canInterrupt
+import com.coder.agents.conversation.working
+import com.coder.agents.ui.theme.CoderTheme
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import okhttp3.HttpUrl
+
+internal fun Context.openWebLink(url: HttpUrl?, onFailure: () -> Unit = {
+    Toast.makeText(this, R.string.browser_required, Toast.LENGTH_SHORT).show()
+}) {
+    if (url == null) return
+    try {
+        CustomTabsIntent.Builder().build().launchUrl(this, url.toString().toUri())
+    } catch (_: ActivityNotFoundException) {
+        onFailure()
+    }
+}
+
+internal data class ActionTarget(
+    val id: String,
+    val action: ChatAction? = null,
+    val fromList: Boolean = false,
+)
+
+internal class ChatActionState(val source: ChatSource, retainedRename: MutableState<RenameDraft?>) {
+    var rename by retainedRename
+        private set
+    private var transient by mutableStateOf<ActionTarget?>(null)
+    val target get() = rename?.let { ActionTarget(it.id, ChatAction.Rename) } ?: transient
+    val pending get() = source.writes.pending
+    val snackbar = SnackbarHostState()
+
+    fun show(id: String, action: ChatAction? = null, fromList: Boolean = false) {
+        if (id in pending) return
+        dismiss()
+        if (action == ChatAction.Rename) rename = RenameDraft(id)
+        else transient = ActionTarget(id, action, fromList)
+    }
+
+    fun dismiss() {
+        rename = null
+        transient = null
+    }
+}
+
+@Composable
+internal fun ChatActionHost(
+    state: ChatActionState,
+    feed: ChatFeed,
+    expansion: SubagentExpansion,
+    conversation: ConversationFeed?,
+    projects: List<ChatProject>?,
+    projectError: Boolean,
+    onRetry: () -> Unit,
+    onExpired: () -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val resources = LocalResources.current
+    val currentFeed by rememberUpdatedState(feed)
+    val active by rememberUpdatedState(conversation)
+    val source = state.source
+    for ((id, write) in state.pending) key(write) {
+        LaunchedEffect(write) {
+            val failure = write.result.await()
+            if (!source.writes.consume(id, write)) return@LaunchedEffect
+            val rename = state.rename?.takeIf { it.id == id }
+            when (failure) {
+                null -> {
+                    currentFeed.committed(id, write.edit)
+                    active?.takeIf { it.id == id }?.refresh()
+                    if (rename != null) state.dismiss()
+                }
+                is SessionExpired -> onExpired()
+                else -> {
+                    currentFeed.refresh()
+                    val message = (failure as? HttpFailure)?.apiMessage ?: resources.getString(write.edit.failure())
+                    if (rename != null) rename.error = message
+                    else scope.launch { state.snackbar.showSnackbar(message) }
+                }
+            }
+        }
+    }
+    val target = state.target ?: return
+    val id = target.id
+    val row = feed.rows?.chat(id)
+    val current = conversation?.takeIf { it.id == id }
+    val view = current?.view?.collectAsState()?.value
+    val action = target.action
+    // The active record is temporarily absent while its stream restarts after a resize.
+    if (action == ChatAction.Rename && current != null && view?.record == null && view?.failure == null) return
+    val chat = if (current == null) row else view?.actionSummary(row)?.takeIf { it.id == id }
+    val expanded = if (target.fromList && feed.query.search.isBlank() && row != null) expansion.isExpanded(id) else null
+    val options = chat?.actions(source.userId, current != null, expanded, target.fromList).orEmpty()
+    if (chat == null || action != null && (action !in options || !chat.enabled(action))) {
+        LaunchedEffect(target) { state.dismiss() }
+        return
+    }
+    fun write(edit: ChatEdit) {
+        if (edit !is ChatEdit.Rename) state.dismiss()
+        state.rename?.error = null
+        source.writes.submit(scope, id, edit)
+    }
+    val links = chat.diffs.filter { it.pullRequest != null }
+    fun open(link: ChatDiff) {
+        state.dismiss()
+        context.openWebLink(link.pullRequest) {
+            scope.launch { state.snackbar.showSnackbar(resources.getString(R.string.browser_required)) }
+        }
+    }
+    when (action) {
+        null -> {
+            val project = projects?.find { it.id == chat.projectId }?.name
+            var workspace by remember(chat.workspaceId) { mutableStateOf(view?.workspaceName) }
+            LaunchedEffect(chat.workspaceId) {
+                if (workspace != null || chat.workspaceId == null) return@LaunchedEffect
+                try {
+                    workspace = source.workspaceName(chat)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: SessionExpired) {
+                    onExpired()
+                } catch (_: Exception) {
+                    workspace = null
+                }
+            }
+            val subtitle = listOfNotNull(chatStatus(chat.status) ?: chat.status, workspace, project).joinToString(" · ")
+            val pr = if (links.size > 1) pluralStringResource(R.plurals.action_prs, links.size, links.size)
+                else links.singleOrNull()?.pullNumber?.let { stringResource(R.string.action_pull_number, it) }
+            val stop = if (!target.fromList && view?.working == true && view.canInterrupt) ({
+                state.dismiss()
+                current.submit(Submission.Interrupt)
+            }) else null
+            ChatActions(chat, subtitle, project, pr, options, { state.show(id, it, target.fromList) }, state::dismiss, stop)
+        }
+        ChatAction.ShowSubagents, ChatAction.HideSubagents -> LaunchedEffect(target) {
+            state.dismiss()
+            expansion.toggle(id)
+        }
+        ChatAction.Rename -> key(id) {
+            RenameChatDialog(chat.title, id in state.pending, requireNotNull(state.rename), { write(ChatEdit.Rename(it)) },
+                { source.propose(id) }, onExpired, state::dismiss)
+        }
+        ChatAction.Move -> MoveChatSheet(chat, projects, projectError, onRetry, state::dismiss) { project ->
+            if (chat.projectId != project) write(ChatEdit.Move(project))
+        }
+        ChatAction.ViewPullRequest -> if (links.size == 1) {
+            LaunchedEffect(target) { open(links.single()) }
+        } else PullRequestSheet(links, state::dismiss, ::open)
+        ChatAction.CopyBranch, ChatAction.CopyId -> LaunchedEffect(target) {
+            state.dismiss()
+            val message = context.copyChatValue(chat, action)
+            scope.launch { state.snackbar.showSnackbar(resources.getString(message)) }
+        }
+        ChatAction.Pin, ChatAction.Unpin -> LaunchedEffect(target) { write(ChatEdit.Pin(action == ChatAction.Pin)) }
+        ChatAction.MarkRead, ChatAction.MarkUnread -> LaunchedEffect(target) { write(ChatEdit.Read(action == ChatAction.MarkRead)) }
+        ChatAction.Archive, ChatAction.Unarchive -> LaunchedEffect(target) { write(ChatEdit.Archive(action == ChatAction.Archive)) }
+    }
+}
+
+internal fun Context.copyChatValue(chat: ChatSummary, action: ChatAction): Int = try {
+    if (action == ChatAction.CopyId) {
+        copySensitive(getString(R.string.action_copy_id), chat.id)
+        R.string.action_id_copied
+    } else {
+        copySensitive(getString(R.string.action_copy_branch), requireNotNull(chat.headBranch))
+        R.string.action_branch_copied
+    }
+} catch (_: SecurityException) {
+    R.string.action_copy_failed
+}
+
+private fun ChatEdit.failure() = when (this) {
+    is ChatEdit.Pin -> if (pinned) R.string.action_pin_failed else R.string.action_unpin_failed
+    is ChatEdit.Read -> if (read) R.string.action_read_failed else R.string.action_unread_failed
+    is ChatEdit.Move -> R.string.action_move_failed
+    is ChatEdit.Archive -> if (archived) R.string.action_archive_failed else R.string.action_unarchive_failed
+    is ChatEdit.Rename -> R.string.rename_chat_failed
+}
+
+@Composable
+private fun MoveChatSheet(chat: ChatSummary, projects: List<ChatProject>?, failed: Boolean, retry: () -> Unit,
+    dismiss: () -> Unit, choose: (String?) -> Unit) {
+    val title = stringResource(R.string.action_move)
+    AgentSheet(onDismissRequest = dismiss, skipPartiallyExpanded = false,
+        modifier = Modifier.semantics { paneTitle = title }) {
+        val choices = chat.projectChoices(projects.orEmpty())
+        Text(title, Modifier.padding(horizontal = 24.dp).semantics { heading() }, style = CoderTheme.type.heading)
+        LazyColumn(Modifier.fillMaxWidth().selectableGroup().padding(vertical = 8.dp)) {
+            when {
+                failed -> item {
+                    Text(stringResource(R.string.action_projects_failed), Modifier.padding(horizontal = 24.dp))
+                    TextButton(onClick = retry, Modifier.padding(horizontal = 16.dp)) { Text(stringResource(R.string.chat_retry)) }
+                }
+                projects == null -> item { Text(stringResource(R.string.action_loading_projects), Modifier.padding(horizontal = 24.dp)) }
+                choices.isEmpty() -> item { Text(stringResource(R.string.action_no_projects), Modifier.padding(horizontal = 24.dp)) }
+                else -> items(choices, key = { it.id }) { project ->
+                    ProjectSheetRow(project, null, project.id == chat.projectId) { choose(project.id) }
+                }
+            }
+            if (chat.projectId != null) item {
+                TextButton(onClick = { choose(null) }, Modifier.padding(horizontal = 16.dp)) { Text(stringResource(R.string.action_remove_project)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PullRequestSheet(links: List<ChatDiff>, dismiss: () -> Unit, open: (ChatDiff) -> Unit) {
+    val title = stringResource(R.string.action_view_pull_request)
+    AgentSheet(onDismissRequest = dismiss, skipPartiallyExpanded = false,
+        modifier = Modifier.semantics { paneTitle = title }) {
+        val multiple = links.map { it.ref.origin }.distinct().size > 1
+        LazyColumn {
+            items(links) { link ->
+                val repo = if (multiple) repoLabel(link.ref.origin)?.substringAfterLast('/') else null
+                val label = link.pullNumber?.let { stringResource(R.string.action_pull_number, it) } ?: stringResource(R.string.action_pull_request)
+                TextButton(onClick = { open(link) }, Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                    Text(listOfNotNull(repo, label, link.title).joinToString(" · "))
+                }
+            }
+        }
+    }
+}

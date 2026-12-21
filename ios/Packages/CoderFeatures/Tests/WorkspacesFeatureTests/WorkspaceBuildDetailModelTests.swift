@@ -1,0 +1,152 @@
+import CoderModels
+import CoderRealtime
+import CoderTestSupport
+import Foundation
+import QueryCache
+import Testing
+@testable import WorkspacesFeature
+
+@MainActor
+@Suite("Build #N (WorkspaceBuildPageView.tsx)")
+struct WorkspaceBuildDetailModelTests {
+    struct Harness {
+        let model: WorkspaceBuildDetailModel
+        let cache: QueryCache
+        let key: QueryKey
+        let log: CallLog
+    }
+
+    func harness(_ build: WorkspaceBuild, latest workspace: Workspace? = nil) throws -> Harness {
+        let log = CallLog()
+        var service = WorkspacesService(
+            workspaces: { _, _, _ in WorkspacesResponse(workspaces: [], count: 0) },
+            workspace: { _, _ in throw URLError(.timedOut) }
+        )
+        service.buildLogs = { id in
+            log.append("logs \(id)")
+            return [try BuildLogModelTests.decoded(1)]
+        }
+        service.watchBuildLogs = { id, _ in
+            log.append("watch \(id)")
+            return AsyncStream { _ in }
+        }
+        service.timings = { id in
+            log.append("timings \(id)")
+            return WorkspaceBuildTimings()
+        }
+        let cache = QueryCache()
+        let key = QueryKey.workspaceByOwnerAndName(owner: build.workspaceOwnerName, name: build.workspaceName)
+        if let workspace { cache.setData(key, as: Workspace.self) { _ in workspace } }
+        let model = WorkspaceBuildDetailModel(build: build, workspaceKey: key, cache: cache, service: service, sleep: { _ in })
+        return Harness(model: model, cache: cache, key: key, log: log)
+    }
+
+    func finished(_ transition: WorkspaceTransition = .start, job: ProvisionerJobStatus = .succeeded, seconds: TimeInterval = 42) throws -> WorkspaceBuild {
+        var build = build(from: try Fixture.workspace(), number: 7, transition: transition, job: job)
+        build.createdAt = Timestamp(date: referenceNow)
+        build.job.startedAt = Timestamp(date: referenceNow)
+        build.job.completedAt = Timestamp(date: referenceNow.addingTimeInterval(seconds))
+        return build
+    }
+
+    @Test("Stats read the workspace, version, duration, start and action")
+    func statsFromBuild() throws {
+        let build = try finished()
+        let h = try harness(build)
+        #expect(h.model.title == "Build #7")
+        let stats = h.model.stats(locale: Locale(identifier: "en_US"), timeZone: TimeZone(identifier: "UTC")!)
+        #expect(stats.map(\.label) == ["Workspace", "Template version", "Duration", "Started at", "Action"])
+        #expect(stats.map(\.value) == [build.workspaceName, build.templateVersionName, "42 seconds", "Nov 18, 2026 at 11:06\u{202F}AM", "Start"])
+
+        #expect(WorkspaceBuildDetailModel.duration(try finished(seconds: 1.4)) == "1 second")
+        var running = build
+        running.job.completedAt = nil
+        #expect(WorkspaceBuildDetailModel.duration(running) == "In progress")
+    }
+
+    @Test("A finished build reads its log once and its timings")
+    func finishedBuildReadsLogOnce() async throws {
+        let build = try finished()
+        let h = try harness(build)
+        h.model.start()
+        await until { !h.model.log.logs.isEmpty && h.model.timings.timeline != nil }
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(h.log.calls.filter { $0.hasPrefix("logs") || $0.hasPrefix("watch") } == ["logs \(build.id)"])
+        #expect(h.log.calls.contains("timings \(build.id)"))
+        h.model.stop()
+    }
+
+    @Test("A build whose reads settle with no stages to draw hides its timeline")
+    func emptyTimingsHideTimeline() async throws {
+        let h = try harness(try finished(.stop))
+        #expect(!h.model.timings.hasNoTimeline)
+        h.model.start()
+        await until { h.model.timings.hasNoTimeline }
+        #expect(h.model.timings.timeline?.isLoading == true)
+        h.model.stop()
+    }
+
+    @Test("Timings left mid-poll read again when the screen returns, keeping the timeline")
+    func pollingResumesAfterReappear() async throws {
+        let build = try finished()
+        let startupScripts = build.resources.flatMap { $0.agents ?? [] }.flatMap(\.scripts).filter(\.runOnStart)
+        #expect(!startupScripts.isEmpty)
+        let log = CallLog()
+        var service = WorkspacesService(
+            workspaces: { _, _, _ in WorkspacesResponse(workspaces: [], count: 0) },
+            workspace: { _, _ in throw URLError(.timedOut) }
+        )
+        service.timings = { id in
+            log.append("timings \(id)")
+            return WorkspaceBuildTimings()
+        }
+        let model = BuildTimingsModel(service: service, sleep: { _ in try await Task.sleep(for: .seconds(3600)) })
+        model.follow(build)
+        await until { model.timeline != nil }
+        model.stop()
+        #expect(!model.settled)
+
+        model.follow(build)
+        await until { log.calls.count == 2 }
+        #expect(log.calls == ["timings \(build.id)", "timings \(build.id)"])
+        #expect(model.timeline != nil)
+        model.stop()
+    }
+
+    @Test("The running latest build streams, then reads its log once it finished")
+    func runningBuildStreams() async throws {
+        var workspace = try Fixture.workspace()
+        var build = try finished()
+        build.job.status = .running
+        build.job.completedAt = nil
+        workspace.latestBuild = build
+        let h = try harness(build, latest: workspace)
+        h.model.start()
+        await until { h.log.calls.contains("watch \(build.id)") }
+        #expect(h.model.stats().first { $0.label == "Duration" }?.value == "In progress")
+        #expect(!h.log.calls.contains("timings \(build.id)"))
+
+        workspace.latestBuild.job.status = .succeeded
+        workspace.latestBuild.job.completedAt = Timestamp(date: referenceNow.addingTimeInterval(5))
+        h.cache.setData(h.key, as: Workspace.self) { _ in workspace }
+        await until { h.log.calls.contains("logs \(build.id)") && h.log.calls.contains("timings \(build.id)") }
+        #expect(h.model.stats().first { $0.label == "Duration" }?.value == "5 seconds")
+        h.model.stop()
+    }
+
+    @Test("A failed delete suggests deleting without destroying resources")
+    func failedDeleteShowsOrphanHint() throws {
+        let failed = try finished(.delete, job: .failed)
+        #expect(try harness(failed).model.orphanCommand == "coder rm \(failed.workspaceOwnerName)/\(failed.workspaceName) --orphan")
+        #expect(try harness(try finished(.delete)).model.orphanCommand == nil)
+        #expect(try harness(try finished(.start, job: .failed)).model.orphanCommand == nil)
+    }
+
+    @Test("A build whose logs overflowed warns")
+    func overflowedLogsWarn() throws {
+        var build = try finished()
+        #expect(try harness(build).model.logsOverflowed == false)
+        build.job.logsOverflowed = true
+        #expect(try harness(build).model.logsOverflowed)
+    }
+}

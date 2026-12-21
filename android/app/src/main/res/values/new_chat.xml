@@ -1,0 +1,19 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="new_chat">New chat</string>
+    <string name="new_chat_workspace">Attach workspace</string>
+    <string name="new_chat_workspace_search" tools:ignore="TypographyEllipsis">Search workspaces...</string>
+    <string name="new_chat_workspace_empty">No workspaces found</string>
+    <string name="new_chat_workspace_hint">Describe the task. The agent starts in the workspace above.</string>
+    <string name="new_chat_org">Organization: %1$s</string>
+    <string name="new_chat_org_search">Find organization…</string>
+    <string name="new_chat_org_empty">No organizations found</string>
+    <string name="new_chat_project">Project: %1$s</string>
+    <string name="new_chat_project_search">Search…</string>
+    <string name="new_chat_project_empty">No projects found</string>
+    <string name="new_chat_no_project">No project</string>
+    <string name="new_chat_permission">Permission required</string>
+    <string name="new_chat_denied">You don\'t have permission to use Coder Agents. Your existing chats are kept and reappear when your access is restored. Contact your Coder administrator, then refresh this page.</string>
+    <string name="new_chat_refresh">Refresh</string>
+    <string name="workspace_binding_failed">Failed to update workspace.</string>
+    <string name="workspace_other_org">Chat and workspace must be in the same organization</string>
+</resources>

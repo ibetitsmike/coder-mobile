@@ -1,0 +1,75 @@
+package com.coder.agents.chats
+
+import com.coder.agents.auth.Session
+import com.coder.agents.auth.coderHttp
+import com.coder.agents.auth.watch
+import com.coder.agents.conversation.ConversationRequests
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.withContext
+import okhttp3.WebSocket
+import org.json.JSONObject
+
+internal interface ChatSource {
+    val userId: String
+    val writes: ChatWrites
+    suspend fun propose(id: String): String
+    suspend fun workspaceName(chat: ChatSummary): String?
+    suspend fun page(query: ChatQuery, offset: Int): ChatPage
+    suspend fun projects(): List<ChatProject>
+    suspend fun watch(onOpen: () -> Unit, onUpdate: (ChatWatch) -> Unit)
+}
+
+internal class DeploymentChats(
+    private val session: Session,
+    private val observe: (ChatSummary, String?) -> Unit,
+    private val sockets: WebSocket.Factory = coderHttp,
+) : ChatSource {
+    private val origin = session.account.origin
+
+    override val userId = session.account.id
+    val attentionChanges = Channel<Unit>(Channel.CONFLATED)
+
+    override val writes = ChatWrites { id, change ->
+        session.request(ConversationRequests(origin, id).change(change))
+    }
+
+    override suspend fun propose(id: String): String {
+        val body = session.request(ConversationRequests(origin, id).proposeTitle())
+        return JSONObject(body).getString("title").also {
+            require(it.isNotBlank() && it.codePointCount(0, it.length) <= maxChatTitle)
+        }
+    }
+
+    override suspend fun workspaceName(chat: ChatSummary): String? {
+        val workspace = chat.workspaceId ?: return null
+        val url = ConversationRequests(origin, chat.id).workspace(workspace)
+        return JSONObject(session.get(url)).optional("name")?.ifBlank { null }
+    }
+
+    override suspend fun page(query: ChatQuery, offset: Int): ChatPage {
+        val body = session.get(query.url(origin, offset))
+        val page = withContext(Dispatchers.Default) { decodeChatPage(body, search = query.search.isNotBlank()) }
+        if (query.search.isBlank()) page.rows.forEach { observe(it, null) }
+        return page
+    }
+
+    override suspend fun projects(): List<ChatProject> {
+        val body = session.get(projectsUrl(origin))
+        return withContext(Dispatchers.Default) { decodeProjects(body) }
+    }
+
+    override suspend fun watch(onOpen: () -> Unit, onUpdate: (ChatWatch) -> Unit) {
+        session.watch({ origin.resolve("/api/v2/chats/watch")!! }, sockets, onOpen = {
+            attentionChanges.trySend(Unit)
+            onOpen()
+        }) { text ->
+            val event = withContext(Dispatchers.Default) { decodeWatch(text) } ?: return@watch
+            if (event.parentId == null) when (event.kind) {
+                "created", "deleted", "status_change", "title_change", "action_required" -> attentionChanges.trySend(Unit)
+            }
+            observe(event.chat, event.kind)
+            onUpdate(event)
+        }
+    }
+}

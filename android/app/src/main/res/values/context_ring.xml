@@ -1,0 +1,14 @@
+<resources>
+    <string name="ring_title">Context</string>
+    <string name="ring_description">Context usage %1$s. %2$s of %3$s tokens used.</string>
+    <string name="ring_description_estimated">Estimated context usage %1$s. %2$s of %3$s tokens used.</string>
+    <string name="ring_unknown_percent">--</string>
+    <string name="ring_unknown_description">Context usage</string>
+    <string name="ring_status_error">Context error.</string>
+    <string name="ring_status_changed">Context changed.</string>
+    <string name="ring_unavailable">Context usage unavailable.</string>
+    <string name="ring_not_reported_title">Usage not available yet</string>
+    <string name="ring_not_reported_body">Context usage will appear after sending a message.</string>
+    <string name="ring_estimate_title">Estimated usage</string>
+    <string name="ring_estimate_body">Based on the compacted summary only, excluding other prompt content and tools. Replaced by measured usage after the next response.</string>
+</resources>

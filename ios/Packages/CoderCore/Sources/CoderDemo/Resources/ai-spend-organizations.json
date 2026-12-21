@@ -1,0 +1,21 @@
+{
+  "period_start": "2025-12-20T12:00:00.000000Z",
+  "period_end": "2026-01-19T12:00:00.000000Z",
+  "organization_id": "49e04d68-4a28-51fd-a09d-3f2bee09c587",
+  "organizations": [
+    {
+      "organization": {
+        "id": "49e04d68-4a28-51fd-a09d-3f2bee09c587",
+        "name": "demo",
+        "display_name": "Demo",
+        "icon": ""
+      },
+      "effective_group_id": "49e04d68-4a28-51fd-a09d-3f2bee09c587",
+      "effective_budget": {
+        "spend_limit_micros": 50000000,
+        "limit_source": "group"
+      },
+      "current_spend_micros": 18420000
+    }
+  ]
+}

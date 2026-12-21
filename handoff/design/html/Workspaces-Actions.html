@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=390">
+<title>Workspace actions</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../kit/colors_and_type.css">
+<link rel="stylesheet" href="../kit/ios.css">
+<style>html, body { margin: 0; background: #000; }</style>
+</head>
+<body>
+<div class="k-screen" style="width: 390px; height: 844px;">
+  <div class="k-safe"></div>
+  <div class="k-nav"></div>
+  <h1 class="k-title">Workspaces</h1>
+  <div class="k-group" style="margin-top: 62px;">
+    <div class="k-row" style="min-height: 68px;"><span class="k-letter lg">C</span><span class="k-row-main"><span class="k-row-title">coder-dev-jordan</span><span class="k-row-sub">Coder dev · used just now</span></span></div>
+    <div class="k-row" style="min-height: 68px;"><span class="k-letter lg">C</span><span class="k-row-main"><span class="k-row-title">quota-api</span><span class="k-row-sub">Coder dev · used 1h ago</span></span></div>
+  </div>
+  <div class="k-scrim" style="backdrop-filter: blur(6px);"></div>
+
+  <div class="k-group" style="position: absolute; z-index: 10; left: 16px; right: 16px; top: 150px; margin: 0; background: #1d1f21; box-shadow: 0 16px 48px rgba(0, 0, 0, 0.5);">
+    <div class="k-row" style="min-height: 72px;">
+      <span class="k-letter lg b">M</span>
+      <span class="k-row-main"><span class="k-row-title k-clip">gpu-sandbox</span><span class="k-row-sub k-clip">ML GPU · used 3 days ago</span></span>
+      <span class="k-end"><span class="k-badge">Stopped</span><span class="k-xs k-info">Outdated</span></span>
+    </div>
+  </div>
+
+  <div class="k-menu" role="menu" aria-label="Workspace actions" style="left: 16px; top: 234px; width: 286px;">
+    <button class="k-menu-item" role="menuitem">Start workspace<svg class="k-i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 3 14 9-14 9V3z"/></svg></button>
+    <button class="k-menu-item" role="menuitem">Update and start workspace<svg class="k-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7M5 21h14"/></svg></button>
+    <div class="k-menu-sep"></div>
+    <button class="k-menu-item" role="menuitem">Attach to a new chat<svg class="k-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></button>
+    <button class="k-menu-item" role="menuitem" aria-disabled="true" style="color: var(--k-t3);">Open terminal<svg class="k-i" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 17 6-6-6-6M12 19h8"/></svg></button>
+    <button class="k-menu-item" role="menuitem">Download logs<svg class="k-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v13M8 12l4 4 4-4M5 21h14"/></svg></button>
+    <div class="k-menu-sep"></div>
+    <button class="k-menu-item" role="menuitem"><span class="k-col" style="gap: 1px;"><span>Open in dashboard</span><span class="k-mono">Settings, change version, duplicate, delete</span></span><svg class="k-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg></button>
+  </div>
+
+  <div style="position: absolute; z-index: 10; left: 16px; right: 16px; bottom: 40px; display: flex; flex-direction: column; gap: 10px;">
+    <p class="k-mono" style="text-transform: uppercase; letter-spacing: 0.05em;">Menu follows the status</p>
+    <div class="k-group" style="margin: 0; background: #1d1f21;">
+      <div class="k-row" style="min-height: 44px;"><span class="k-badge run">Running</span><span class="k-sm" style="flex: 1;">Stop · Restart · Update and restart</span></div>
+      <div class="k-row" style="min-height: 44px;"><span class="k-badge info">Starting</span><span class="k-sm" style="flex: 1;">Cancel build</span></div>
+      <div class="k-row" style="min-height: 44px;"><span class="k-badge err">Failed</span><span class="k-sm" style="flex: 1;">Retry build · Download logs</span></div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

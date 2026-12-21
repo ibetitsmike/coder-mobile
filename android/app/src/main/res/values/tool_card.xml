@@ -1,0 +1,16 @@
+<resources>
+    <string name="tool_call_running">Tool call running</string>
+    <string name="tool_call_failed">Tool call failed</string>
+    <string name="tool_exit_code">exit %1$d</string>
+    <string name="tool_command_ran">Ran %1$s</string>
+    <string name="tool_command_failed">Failed to run %1$s</string>
+    <string name="tool_command_background">Started %1$s in the background</string>
+    <string name="tool_command_duration">for %1$s</string>
+    <string name="tool_process_checking">Checking %1$s</string>
+    <string name="tool_process_checked">Checked %1$s</string>
+    <string name="tool_process_failed">Failed %1$s</string>
+    <string name="tool_copy_command">Copy command</string>
+    <string name="tool_copy_output">Copy output</string>
+    <string name="tool_signal_killed">Killed (SIGKILL)</string>
+    <string name="tool_signal_terminated">Terminated (SIGTERM)</string>
+</resources>

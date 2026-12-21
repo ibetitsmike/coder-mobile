@@ -1,0 +1,19 @@
+<resources>
+    <string name="web_search_the_web">the web</string>
+    <string name="web_search_for_queries">for %1$s</string>
+    <string name="web_search_url_for_pattern">%1$s for %2$s</string>
+    <string name="web_search_search_running">Searching %1$s</string>
+    <string name="web_search_search_done">Searched %1$s</string>
+    <string name="web_search_search_failed">Failed to search %1$s</string>
+    <string name="web_search_search_unfinished">Did not finish searching %1$s</string>
+    <string name="web_search_open_running">Opening %1$s</string>
+    <string name="web_search_open_done">Opened %1$s</string>
+    <string name="web_search_open_failed">Failed to open %1$s</string>
+    <string name="web_search_open_unfinished">Did not finish opening %1$s</string>
+    <string name="web_search_failed">Web search failed</string>
+    <string name="web_sources">Sources (%1$d)</string>
+    <plurals name="web_search_pages">
+        <item quantity="one">%1$d page</item>
+        <item quantity="other">%1$d pages</item>
+    </plurals>
+</resources>

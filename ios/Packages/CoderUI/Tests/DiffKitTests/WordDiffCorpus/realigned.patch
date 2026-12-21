@@ -1,0 +1,12 @@
+diff --git a/lib/util.py b/lib/util.py
+--- a/lib/util.py
++++ b/lib/util.py
+@@ -1,5 +1,7 @@
+ import os
+-def join_paths(base, name):
++import sys
++
++def join_paths(base, name, sep="/"):
+     return os.path.join(base, name)
+ 
+ 

@@ -1,0 +1,100 @@
+package com.coder.agents.auth
+
+import java.io.IOException
+import java.io.InterruptedIOException
+import java.io.OutputStream
+import java.net.SocketException
+import java.net.UnknownHostException
+import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.suspendCancellableCoroutine
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.ResponseBody
+import org.json.JSONException
+import org.json.JSONObject
+
+internal val coderHttp = OkHttpClient.Builder()
+    .followRedirects(false)
+    .retryOnConnectionFailure(false)
+    .callTimeout(15, TimeUnit.SECONDS)
+    .build()
+
+internal class HttpFailure(
+    val status: Int,
+    val apiMessage: String? = null,
+    val detail: String? = null,
+    val validations: Int = 0,
+) : IOException()
+
+// SocketTimeoutException and OkHttp's call timeout extend InterruptedIOException;
+// ConnectException and NoRouteToHostException extend SocketException.
+internal val Exception.deploymentUnreachable: Boolean
+    get() = this is UnknownHostException || this is SocketException || this is InterruptedIOException
+
+private fun Response.failure(): HttpFailure {
+    if (code == 401 || request.header("Authorization") == null || !request.url.encodedPath.startsWith("/api/v2/")) {
+        return HttpFailure(code)
+    }
+    val data = try {
+        JSONObject(peekBody(16 * 1024).string())
+    } catch (_: JSONException) {
+        return HttpFailure(code)
+    } catch (_: IOException) {
+        return HttpFailure(code)
+    }
+    fun field(name: String) = (data.opt(name) as? String)?.trim()?.takeIf { it.isNotEmpty() }
+    return HttpFailure(code, field("message"), field("detail"), data.optJSONArray("validations")?.length() ?: 0)
+}
+
+internal class ResponseTooLarge : IOException()
+
+internal suspend fun OkHttpClient.send(request: Request, maxBytes: Long = 1024L * 1024): String =
+    receive(request.newBuilder().header("Accept", "application/json").build(), maxBytes) { it?.string().orEmpty() }
+
+internal suspend fun OkHttpClient.download(request: Request, maxBytes: Int): ByteArray =
+    receive(request, maxBytes.toLong()) { it?.bytes() ?: ByteArray(0) }
+
+internal suspend fun OkHttpClient.downloadTo(request: Request, maxBytes: Long, target: OutputStream) =
+    receive(request) { body ->
+        if (body == null) throw IOException()
+        if (body.contentLength() > maxBytes) throw ResponseTooLarge()
+        val input = body.byteStream()
+        val buffer = ByteArray(32 * 1024)
+        var total = 0L
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            total += count
+            if (total > maxBytes) throw ResponseTooLarge()
+            target.write(buffer, 0, count)
+        }
+        if (total == 0L || body.contentLength() >= 0 && total != body.contentLength()) throw IOException()
+    }
+
+private suspend fun <T> OkHttpClient.receive(request: Request, maxBytes: Long, read: (ResponseBody?) -> T): T =
+    receive(request) { body ->
+        if (body?.source()?.request(maxBytes + 1) == true) throw ResponseTooLarge()
+        read(body)
+    }
+
+private suspend fun <T> OkHttpClient.receive(request: Request, read: (ResponseBody?) -> T): T =
+    suspendCancellableCoroutine { continuation ->
+        val call = newCall(request)
+        continuation.invokeOnCancellation { call.cancel() }
+        call.enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) = continuation.resumeWithException(e)
+
+            override fun onResponse(call: Call, response: Response) {
+                continuation.resumeWith(runCatching {
+                    response.use {
+                        if (!it.isSuccessful) throw it.failure()
+                        read(it.body)
+                    }
+                })
+            }
+        })
+    }

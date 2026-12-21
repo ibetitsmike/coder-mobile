@@ -1,0 +1,331 @@
+/*
+ * Coder Design System — Colors & Typography
+ * ==========================================
+ * Source: Brand assets.fig (Figma), coder.com/brand
+ *
+ * FONT NOTES:
+ *   - "Lay Grotesk" is a licensed font. Google Fonts substitute: Geist
+ *   - "FT System Mono" is a licensed font. Google Fonts substitute: Geist Mono
+ *   - "Geist" / "Geist Mono" are available on Google Fonts
+ *   - The brand font files are not distributed with the public source. When
+ *     fonts/ has none, the font stacks below fall through to Geist and
+ *     Geist Mono.
+ *
+ * To use Google Fonts substitutes, add to your <head>:
+ *   <link rel="preconnect" href="https://fonts.googleapis.com">
+ *   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+ */
+
+/* ─── Brand Fonts ────────────────────────────────────────────────── */
+
+/* Lay Grotesk Regular */
+@font-face {
+  font-family: "Lay Grotesk";
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  src: url("fonts/LayGrotesk-Regular.woff2") format("woff2"),
+       url("fonts/LayGrotesk-Regular.woff")  format("woff"),
+       url("fonts/LayGrotesk-Regular.ttf")   format("truetype"),
+       url("fonts/LayGrotesk-Regular.otf")   format("opentype");
+}
+
+/* Lay Grotesk Medium */
+@font-face {
+  font-family: "Lay Grotesk";
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+  src: url("fonts/LayGrotesk-Medium.woff2") format("woff2"),
+       url("fonts/LayGrotesk-Medium.woff")  format("woff"),
+       url("fonts/LayGrotesk-Medium.ttf")   format("truetype"),
+       url("fonts/LayGrotesk-Medium.otf")   format("opentype");
+}
+
+/* Lay Grotesk Semibold */
+@font-face {
+  font-family: "Lay Grotesk";
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+  src: url("fonts/LayGrotesk-Semibold.woff2") format("woff2"),
+       url("fonts/LayGrotesk-Semibold.woff")  format("woff"),
+       url("fonts/LayGrotesk-Semibold.ttf")   format("truetype"),
+       url("fonts/LayGrotesk-Semibold.otf")   format("opentype");
+}
+
+/* FT System Mono Regular */
+@font-face {
+  font-family: "FT System Mono";
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  src: url("fonts/FTSystemMono-Regular.woff2") format("woff2"),
+       url("fonts/FTSystemMono-Regular.woff")  format("woff"),
+       url("fonts/FTSystemMono-Regular.ttf")   format("truetype"),
+       url("fonts/FTSystemMono-Regular.otf")   format("opentype");
+}
+
+/* FT System Mono Medium */
+@font-face {
+  font-family: "FT System Mono";
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+  src: url("fonts/FTSystemMono-Medium.woff2") format("woff2"),
+       url("fonts/FTSystemMono-Medium.woff")  format("woff"),
+       url("fonts/FTSystemMono-Medium.ttf")   format("truetype"),
+       url("fonts/FTSystemMono-Medium.otf")   format("opentype");
+}
+
+/* ─── Google Fonts (Geist for product UI only) */
+@import url('https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;700&display=swap');
+
+/* ─── Base Colors ────────────────────────────────────────────────── */
+:root {
+  /* Core darks */
+  --coder-ink:        rgb(9, 11, 11);       /* Near-black. Primary text + dark bg */
+  --coder-ink-soft:   rgb(47, 45, 51);      /* Dark purple-gray. Secondary text */
+  --coder-ink-deep:   rgb(41, 36, 68);      /* Deep indigo. Tertiary dark */
+
+  /* Whites & lights */
+  --coder-white:      rgb(255, 255, 255);
+  --coder-gray-100:   rgb(237, 237, 237);   /* Light background */
+  --coder-gray-50:    rgb(248, 242, 241);   /* Warm near-white */
+  --coder-warm-bg:    rgb(255, 228, 228);   /* Warm pink background */
+
+  /* Purple family — primary brand accent */
+  --coder-purple-900: rgb(41, 36, 68);      /* Deep/darkest purple */
+  --coder-purple-700: rgb(74, 64, 143);     /* Mid dark purple */
+  --coder-purple-600: rgb(117, 17, 226);    /* Primary electric purple */
+  --coder-purple-500: rgb(151, 71, 255);    /* Secondary purple */
+  --coder-purple-400: rgb(188, 124, 255);   /* Tertiary / icon purple */
+  --coder-purple-300: rgb(161, 156, 200);   /* Muted lavender */
+
+  /* Accent palette */
+  --coder-magenta:    rgb(240, 141, 255);   /* Pink-magenta highlight */
+  --coder-cyan:       rgb(1, 242, 255);     /* Electric cyan */
+  --coder-coral:      rgb(255, 128, 103);   /* Warm coral */
+  --coder-green:      rgb(102, 255, 171);   /* Success / highlight green */
+  --coder-blue:       rgb(72, 147, 252);    /* Blue accent */
+  --coder-blue-light: rgb(184, 215, 245);   /* Soft blue */
+  --coder-rust:       rgb(161, 48, 0);      /* Rust / terracotta */
+
+  /* Semantic aliases */
+  --color-bg:           var(--coder-ink);
+  --color-bg-secondary: var(--coder-ink-soft);
+  --color-bg-light:     var(--coder-white);
+  --color-bg-subtle:    var(--coder-gray-100);
+  --color-text-primary: var(--coder-white);
+  --color-text-dark:    var(--coder-ink);
+  --color-text-muted:   rgba(255, 255, 255, 0.7);
+  --color-accent:       var(--coder-purple-600);
+  --color-accent-soft:  var(--coder-purple-400);
+  --color-border:       rgba(255, 255, 255, 0.15);
+  --color-border-dark:  var(--coder-ink-soft);
+  --color-success:      var(--coder-green);
+  --color-warning:      var(--coder-coral);
+  --color-info:         var(--coder-blue);
+}
+
+/* ─── Font Families ──────────────────────────────────────────────── */
+:root {
+  /* Display / headings — Lay Grotesk (brand font, Medium uploaded) */
+  --font-display: "Lay Grotesk", "Lay Grotesk - Trial", "Geist", sans-serif;
+
+  /* Monospace labels / code — FT System Mono (Medium uploaded) */
+  --font-mono: "FT System Mono", "FT System Mono Trial", "Geist Mono", monospace;
+
+  /* Product UI — Geist (available on Google Fonts) */
+  --font-ui: "Geist", system-ui, -apple-system, sans-serif;
+  --font-ui-mono: "Geist Mono", monospace;
+}
+
+/* ─── Type Scale — Display ───────────────────────────────────────── */
+:root {
+  /* Hero — 240px / Lay Grotesk Regular */
+  --type-hero-size:    240px;
+  --type-hero-lh:      1.0;
+  --type-hero-ls:      -0.02em;
+  --type-hero-weight:  400;
+
+  /* Display XL — 72px / Lay Grotesk Medium */
+  --type-display-xl-size:    72px;
+  --type-display-xl-lh:      1.05;
+  --type-display-xl-ls:      -0.010em;
+  --type-display-xl-weight:  500;
+
+  /* Display L — 52–62px / Lay Grotesk Medium */
+  --type-display-l-size:     56px;
+  --type-display-l-lh:       1.05;
+  --type-display-l-ls:       -0.010em;
+  --type-display-l-weight:   500;
+
+  /* Display M — 40px / Lay Grotesk Medium */
+  --type-display-m-size:     40px;
+  --type-display-m-lh:       1.1;
+  --type-display-m-ls:       -0.005em;
+  --type-display-m-weight:   500;
+
+  /* Heading — 32px / Lay Grotesk Medium */
+  --type-heading-size:     32px;
+  --type-heading-lh:       1.15;
+  --type-heading-ls:       0.020em;
+  --type-heading-weight:   500;
+
+  /* Subheading — 22–24px / Lay Grotesk Medium */
+  --type-subheading-size:   22px;
+  --type-subheading-lh:     1.15;
+  --type-subheading-ls:     0.020em;
+  --type-subheading-weight: 500;
+
+  /* Body — 18–20px / Lay Grotesk Regular */
+  --type-body-size:     18px;
+  --type-body-lh:       1.4;
+  --type-body-ls:       0.020em;
+  --type-body-weight:   400;
+
+  /* Body Small — 14–16px / Lay Grotesk Regular */
+  --type-body-sm-size:   14px;
+  --type-body-sm-lh:     1.45;
+  --type-body-sm-ls:     0.020em;
+  --type-body-sm-weight: 400;
+}
+
+/* ─── Type Scale — Mono / Labels ─────────────────────────────────── */
+:root {
+  /* Mono Large — 32px */
+  --type-mono-l-size:    32px;
+  --type-mono-l-lh:      1.0;
+  --type-mono-l-ls:      -0.020em;
+  --type-mono-l-weight:  400;
+
+  /* Mono Medium — 18–22px */
+  --type-mono-m-size:    18px;
+  --type-mono-m-lh:      1.4;
+  --type-mono-m-ls:      -0.020em;
+  --type-mono-m-weight:  500;
+
+  /* Mono Small — 12–16px */
+  --type-mono-sm-size:   14px;
+  --type-mono-sm-lh:     1.4;
+  --type-mono-sm-ls:     -0.020em;
+  --type-mono-sm-weight: 400;
+
+  /* Mono Micro — 10px */
+  --type-mono-xs-size:   10px;
+  --type-mono-xs-lh:     1.6;
+  --type-mono-xs-ls:     0.020em;
+  --type-mono-xs-weight: 500;
+}
+
+/* ─── Spacing Scale ──────────────────────────────────────────────── */
+:root {
+  --space-1:   4px;
+  --space-2:   8px;
+  --space-3:   12px;
+  --space-4:   16px;
+  --space-5:   20px;
+  --space-6:   24px;
+  --space-8:   32px;
+  --space-10:  40px;
+  --space-12:  48px;
+  --space-16:  64px;
+  --space-20:  80px;
+}
+
+/* ─── Border Radius ──────────────────────────────────────────────── */
+:root {
+  --radius-none:  0px;      /* Marketing / print — sharp corners */
+  --radius-sm:    4px;      /* Subtle rounding */
+  --radius-md:    8px;      /* Product UI cards */
+  --radius-lg:    10px;     /* Product UI panels */
+  --radius-full:  9999px;   /* Pills / badges */
+}
+
+/* ─── Shadows ────────────────────────────────────────────────────── */
+:root {
+  --shadow-none:  none;
+  --shadow-sm:    0 1px 3px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.24);
+  --shadow-md:    0 3px 6px rgba(0, 0, 0, 0.16), 0 3px 6px rgba(0, 0, 0, 0.23);
+  --shadow-glass: 0 4px 30px rgba(0, 0, 0, 0.1);
+}
+
+/* ─── Semantic Element Styles ────────────────────────────────────── */
+.coder-h1 {
+  font-family: var(--font-display);
+  font-size: var(--type-display-xl-size);
+  font-weight: var(--type-display-xl-weight);
+  line-height: var(--type-display-xl-lh);
+  letter-spacing: var(--type-display-xl-ls);
+  color: var(--coder-ink);
+}
+
+.coder-h2 {
+  font-family: var(--font-display);
+  font-size: var(--type-display-l-size);
+  font-weight: var(--type-display-l-weight);
+  line-height: var(--type-display-l-lh);
+  letter-spacing: var(--type-display-l-ls);
+  color: var(--coder-ink);
+}
+
+.coder-h3 {
+  font-family: var(--font-display);
+  font-size: var(--type-heading-size);
+  font-weight: var(--type-heading-weight);
+  line-height: var(--type-heading-lh);
+  letter-spacing: var(--type-heading-ls);
+  color: var(--coder-ink);
+}
+
+.coder-h4 {
+  font-family: var(--font-display);
+  font-size: var(--type-subheading-size);
+  font-weight: var(--type-subheading-weight);
+  line-height: var(--type-subheading-lh);
+  letter-spacing: var(--type-subheading-ls);
+  color: var(--coder-ink);
+}
+
+.coder-body {
+  font-family: var(--font-display);
+  font-size: var(--type-body-size);
+  font-weight: var(--type-body-weight);
+  line-height: var(--type-body-lh);
+  letter-spacing: var(--type-body-ls);
+  color: var(--coder-ink);
+}
+
+.coder-body-sm {
+  font-family: var(--font-display);
+  font-size: var(--type-body-sm-size);
+  font-weight: var(--type-body-sm-weight);
+  line-height: var(--type-body-sm-lh);
+  letter-spacing: var(--type-body-sm-ls);
+  color: var(--coder-ink-soft);
+}
+
+.coder-label {
+  font-family: var(--font-mono);
+  font-size: var(--type-mono-m-size);
+  font-weight: var(--type-mono-m-weight);
+  line-height: var(--type-mono-m-lh);
+  letter-spacing: var(--type-mono-m-ls);
+}
+
+.coder-label-sm {
+  font-family: var(--font-mono);
+  font-size: var(--type-mono-sm-size);
+  font-weight: var(--type-mono-sm-weight);
+  line-height: var(--type-mono-sm-lh);
+  letter-spacing: var(--type-mono-sm-ls);
+}
+
+.coder-code {
+  font-family: var(--font-ui-mono);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.6;
+}
+

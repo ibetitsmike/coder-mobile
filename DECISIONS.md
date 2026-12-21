@@ -1,0 +1,1127 @@
+# Decisions
+
+Answers to `handoff/docs/12-gaps-and-open-questions.md` section 5. "Assumed"
+means the documented default was taken because nobody has answered yet; the
+product owner can overturn it.
+
+| # | Decision | Status |
+|---|---|---|
+| Q1 | The native clients share this repository. `ios/` and `android/` build independently with resources from `shared/`. | Decided |
+| Q2 | Bundle identifier `com.coder.ios`, redirect URI `coder-ios://oauth2/callback`. No signing team: simulator builds only. | Assumed |
+| Q3 | Minimum iOS 26. Built with Xcode 27.2 against the iOS 27.2 SDK. | Assumed |
+| Q4 | Request `coder:all`. | Assumed |
+| Q5 | Authorization session shares the system browser cookies (not ephemeral). | Assumed |
+| Q6 | Minimum server version: the first release containing the pinned commit. | Assumed |
+| Q7 | Require the OAuth2 provider and dynamic client registration; onboarding names both settings in the "Ask your administrator" path. Rechecked 2026-12-10: both are still off by default upstream, and the app adds no other sign-in path (P28). | Decided |
+| Q8 | Lay Grotesk and FT System Mono are commercial fonts and are not redistributed: the public source has no copy. A build that has them embeds them; otherwise each face falls back to Geist (display) or Geist Mono (labels), resolved per face at launch from what the DesignKit bundle contains. | Decided |
+| Q9 | Project icons draw the project's `icon` as the web does: a path such as `/emojis/1f916.png` resolves against the deployment and a full http or https URL is used as it is. The letter tile from the design is the fallback for an empty icon, one that fails to load, and SVG icons, which the app does not draw yet. | Decided |
+
+## Overrides of the handoff
+
+Product owner calls that replace parts of the handoff docs. They win over
+`handoff/docs` and `handoff/design` wherever the two disagree.
+
+### O1 Colors follow coder/coder `/agents`, not the handoff palette (2026-11-20)
+
+Drop every purple from `handoff/docs/09-design-system.md` and the design
+screens (`accent`, `accentBright`, `accentText`, `avatar`,
+`selectedRowBackground`, the purple question card outline, the purple filled
+"Submit" button, purple links, tab tint and checkmarks). The app uses the dark
+theme tokens of the Coder web app as the `/agents` pages use them. Source:
+`site/src/index.css` (`.dark`) and `site/src/pages/AgentsPage` in coder/coder
+`main`; re-check them when the web app changes. The screens keep their layout;
+only the color changes.
+
+| Web token (dark) | Hex | Use in the app |
+|---|---|---|
+| `surface-primary` | `#09090B` | Screen background |
+| `surface-secondary` | `#18181B` | Cards, composer, sheets, user bubble |
+| `surface-tertiary` | `#27272A` | Raised controls, chips, pressed rows |
+| `surface-quaternary` | `#3F3F46` | Selected row (web uses it at 50% for the current chat) |
+| `border` (`border-default`) | `#27272A` | Card and row borders, separators |
+| `border-secondary` | `#3F3F46` | Stronger borders |
+| `border-control` | `#71717A` | Radio, checkbox and field outlines |
+| `content-primary` | `#FFFFFF` | Primary text, selected radio dot, checkmarks |
+| `content-secondary` | `#A1A1AA` | Secondary text, labels such as "QUESTION" |
+| `content-disabled` | `#3F3F46` | Disabled text |
+| `content-link` | `#61A6FA` | Links and focus rings; the only accent hue for chrome |
+| `content-success` | `#21C45D` | Success, open pull requests |
+| `content-warning` | `#FDBA72` | Warnings |
+| `content-destructive` | `#F87272` | Errors, destructive actions |
+| `surface-invert-primary` | `#E4E4E7` | Primary filled button (with `content-invert` `#09090B` text), switch on-state |
+
+Rules taken from the web components:
+
+- Buttons inside cards (question, plan, approvals) are the web `outline`
+  variant: transparent fill, `border` outline, `content-primary` text. The
+  one primary action on a screen may use the filled `surface-invert-primary`
+  button. No colored filled buttons.
+- Question options are radio rows: `border-control` ring, a
+  `surface-invert-primary` dot when selected. No colored checkmarks or card
+  outlines.
+- Switches, segmented controls and the tab bar tint are neutral
+  (`surface-invert-primary` or `content-primary`), not a hue.
+- Chat status follows the web sidebar (`ChatsSidebar/tree/statusConfig.ts`):
+  working `content-link`, idle `content-secondary`, requires action,
+  interrupting and paused `content-warning`, error `content-destructive`.
+  Pull requests: open `git-added-bright` `#21C45D`, closed
+  `git-deleted-bright` `#F87272`, draft `content-secondary`, merged
+  `git-merged-bright` `#BF83FC`. That merged state is the only purple left,
+  because `/agents` uses it too.
+
+### O2 Voice is in scope (2026-11-20)
+
+Voice input is no longer deferred. This replaces docs/01 "Voice input",
+docs/10 screen 09 "Hide the button in version 1" and docs/12 D14. The plan was
+on-device dictation that matches the web
+(docs/07 section 3.10), then a hands-free voice mode, then Siri and
+Shortcuts. It is scheduled after M10 (version 1 complete). Audio never leaves the
+device.
+
+### O4 Settings root rows show trailing values (2026-11-20)
+
+The Settings root follows the design (screen 15) where the web shows no
+values: each row that has a value in the design shows it trailing, for
+example the default model, the skill count and the MCP sign-ins (connected
+out of total). Values come from data the settings screens already load. A
+row shows no value, and no placeholder, while its value is loading or after
+it failed.
+
+### O5 Duo opened: the status bar is inline at the top, like Safari (2026-11-20)
+
+Do not give the status bar its own trailing column, which is the system
+default (Apple's Settings app does it). As Safari does on the opened Duo, the
+regular layout's top bar (screen 29: sidebar toggle, avatar, centered Agents,
+Workspaces and Settings, search and compose) spans the full window width, the
+status bar sits at the trailing end of that row, and the trailing buttons
+stop short of it. The panes below use the full width. Lay this out from the
+reported safe area and size class, never from the device model.
+
+### O6 iPad is in scope; Mac Catalyst is not (2026-11-20)
+
+This replaces docs/01 "iPad and Mac Catalyst" for iPad and docs/12 L4. The
+app target is universal (iPhone and iPad) with all four iPad orientations.
+iPad follows docs/11 by size class and width: the regular layout at full
+screen and in wide windows, compact in Slide Over and narrow Split View or
+Stage Manager windows. Resizing between the two keeps the selection, the
+open chat and the draft.
+
+### O7 The Agents list leads with chats; projects sit in the filter control (2026-12-01)
+
+Superseded by O8: the project choice moved from the filter sheet to the
+title. The chat tags below still hold.
+
+This replaces docs/12 D7 (the row of project chips) and the chip row on
+screen 07 and its compact, Duo and regular variants. The `Agents-Chats`,
+`DuoClosed-Chats` and `DuoOpen-Chats` screens knowingly differ from their
+design PNGs there.
+
+- Web: the sidebar files a user's unpinned chats into collapsible project
+  folders above the Chats sections, and the filters apply inside the folders
+  (`ChatsPanel.tsx:413-447`). The project page lists its chats with no
+  filters or grouping (`ProjectChatsList.tsx:23`).
+- iOS: the list never files chats away. A chat in a project stays in its
+  date or status section, under All and under every filter, and its row
+  carries a project tag (a folder icon and the project name) once the
+  project list has loaded. At accessibility text sizes the tag takes its own
+  line. There is no project row in the list.
+- The filter sheet starts with a Project section: "All chats", the projects
+  in server order, and "See all projects", which opens the Projects list.
+  Picking a project scopes the list to it. The scoped list is the same
+  list with the same quick filters, filter sheet and group-by. It requests
+  the web's project chats query (`GET /api/v2/chats` with `project_id`) with
+  the filter `q`, under the project list cache key. Its Source filter
+  defaults to both sources, because the web's project query sends no source
+  term. Its rows carry no tag.
+- While a project is picked, a chip under the quick filters shows it.
+  Tapping its name opens the project page, and its x shows every chat again.
+  The filter button's badge counts the project as one more filter. Reset
+  filters keeps the project.
+- The project page is unchanged and keeps the web's unfiltered chat list.
+  A project's chats get filters and group-by in the scoped Agents list,
+  which the page does not link to yet.
+- New strings: "Project", "All chats", "See all projects", "Show all chats"
+  (the chip's x for VoiceOver), "Opens the project." (the chip name's
+  VoiceOver hint) and "Project: %@" (the tag for VoiceOver).
+
+### O8 The list's title picks the project scope (2026-12-01)
+
+This replaces O7's Project section in the filter sheet, its project chip
+under the quick filters and its badge count. It still replaces docs/12 D7
+(the row of project chips), and chats in a project keep their project tag in
+the unscoped list as O7 describes.
+
+- Web: the sidebar files chats into project folders in server order
+  (`ProjectFolders.tsx:157`), labelled "{name} ({organization})" when another
+  organization uses the name, with the organization's display name or name
+  (`ProjectFolders.tsx:211-213`, `projectGrouping.ts:118-149`). It loads
+  projects only when the user has an organization (`ChatsSidebar.tsx:108-121`).
+  An open folder runs the sidebar's own chat query with `project_id`
+  (`ProjectFolderChats.tsx:31-44`, `chats.ts:1376-1397`) and merges it with
+  the chats already loaded, newest `updated_at` first, then by id
+  (`projectGrouping.ts:55-86`). A new chat in a project locks the form to the
+  project's organization (`AgentCreateForm.tsx:300-310`, `340`).
+- iOS: the list's title is the scope, "All chats" or the project's label,
+  with a chevron that opens the system menu: "All chats", the projects, "All
+  {n} projects" when they do not all fit, then "New project" and "Manage
+  projects". "All {n} projects" opens a searchable sheet grouped by
+  organization (a popover on regular width). The title row scrolls with the
+  list; when it scrolls away, and on screens that start inline (docs/11), the
+  same menu is the inline title in the bar, and there it also carries
+  "Project settings". A scoped large title instead ends with a gear that opens
+  the project's settings, and the project's description, when it has one, is
+  the line under it. The header names no organization; the menu's "{name}
+  ({organization})" labels and the sheet's groups do. Where the deployment has
+  no organization or no projects route, the title is a plain "Agents".
+- The scoped list is O7's scoped list with the web folder's query: the same
+  `q` as the unscoped list, so its Source filter defaults to "Created by me"
+  again (B3 had used both sources, from the project page query). It shows the
+  project's chats already loaded unscoped at once, then merges the scoped
+  pages as the web does. Quick filters, the filter sheet and group-by keep
+  their state across scope changes.
+- Search within a scope sends `project_id` with the search `q`, which the
+  server applies together (`coderd/exp_chats.go:529-536`,
+  `coderd/database/queries/chats.sql:657`). The web's
+  search has no project scope. The system search scopes are the project's
+  label (the default) and "All chats".
+- New chat while scoped preselects the project and locks the organization.
+  "New project" opens the existing form and scopes the list to the new
+  project.
+- Project rows carry one activity mark from the loaded chats only: working
+  (a running chat) wins over unread. The title shows a dot when an unread
+  chat is outside the scope. The menu's "All chats" and "All {n} projects"
+  rows show a dot for unread chats they cover. There are no counts: the API
+  has none.
+- Menu capacity is measured, not tabled. In the iOS 26 simulator the menu's
+  rows are 42 pt, its two dividers and padding 56 pt, and it is at most 518
+  pt tall and ends at least 65 pt above the window's bottom edge (measured on
+  iPhone 17e portrait and landscape, iPhone SE landscape and the iPhone Duo
+  closed and opened). The project section gets the rows left after "All
+  chats", "New project", "Manage projects" and, when shown, "Project
+  settings", with "All {n} projects" taking its last row when the projects do
+  not all fit. That gives 8 rows on the iPhone and on the Duo closed portrait
+  and opened (518 pt fits all three), 4 or 5 on the Duo closed landscape and
+  2 or 3 on a 390 pt iPhone landscape. Accessibility sizes take two rows off
+  and may scroll. Never fewer than two rows. The Duo closed landscape figure
+  is computed, not measured: the simulator does not rotate the Duo's closed
+  display.
+- The menu keeps the current project, then recently chosen ones, then server
+  order, and shows the chosen set in server order. The scope and up to 8
+  recent project IDs are stored on the device per deployment and user. A
+  project that disappears returns the list to "All chats" with "{label} is no
+  longer available."
+- Known differences from the design: the system menu opens over the title,
+  so the chevron has no open state (SwiftUI reports no menu close, and the
+  content's disappear event does not fire). A menu row takes one image, so
+  the project tile is drawn as an image with its mark as a badge.
+
+Confirmed by the product owner on 2026-12-01:
+
+1. The scope is restored on relaunch.
+2. A capped menu favours recently chosen projects.
+3. Project rows show the device-derived activity marks.
+4. The unscoped title reads "All chats".
+
+Amended for project summaries and pins (2026-12-09):
+
+- Web: `GET /api/experimental/chats/projects/summaries` gives each project
+  the user's pin (`pinned`, `pin_order`, lowest first) and counts of the
+  user's own chats (`own_unread_count`, `own_running`, `own_needs_attention`
+  for requires action, failed or paused). Pins are per user: `PUT` and
+  `DELETE .../organizations/{org}/chats/projects/{id}/pin`, and `PUT
+  .../chats/projects/pins/order` (`api.ts:3413-3445`). The summaries refetch
+  on window focus, on chat open and read, on watch reconnect and, at most
+  once a second, on watch events that change a project's counts
+  (`AgentsPageLayout.tsx:131-210`). Pin waits for the server; unpin and
+  reorder update at once and roll back on failure (`chatProjects.ts:39-239`).
+  A chat moved into an unpinned project offers "Pin project" in a toast
+  (`MoveToProjectMenuItems.tsx:44-104`).
+- iOS: one `ProjectPins` per account session serves the title menu, the
+  "All projects" sheet, the move toast, Manage projects and the project
+  page. The menu shows pinned projects first in pin order, then the server
+  order; a capped menu keeps the pinned ones first, then the current
+  project, then recent ones. The sheet and Manage projects lead with a
+  "Pinned" section in pin order across organizations, and those projects
+  leave their other sections. iOS also pins at once, last in the order, as
+  the server places it.
+- Marks come from the summaries when the server has them: needs attention
+  (an amber "!"), then working, then unread. They cover chats no page has
+  loaded. Without the summaries route (404) the marks are the loaded chats'
+  as above, with no error. The title dot and "All chats" also count loaded
+  chats in no project, which the summaries leave out.
+- Pin and Unpin are in the project page's actions (the ellipsis on compact,
+  a long press on Edit project on regular), in Manage projects (context
+  menu and leading swipe) and in the "All projects" sheet's context menu.
+  Move up and Move down, on pinned rows in Manage projects only, reorder.
+  The move toast reads "Chat moved to {project}." with "Pinned projects
+  come first in the project menu." in place of the web's sidebar wording.
+  A 404 from a pin route rolls back, shows no toast and hides the pin
+  controls for the session.
+
+Amended for the Projects list tabs and activity (2026-12-09):
+
+- Web: the Projects page (`ProjectsPage.tsx`, `ProjectsPageView.tsx`,
+  `ProjectCard.tsx`) has the tabs "Your projects" and "Shared with you",
+  split by `owner_id`, and no organization grouping. Pinned projects come
+  first by `pin_order`, then the rest by `last_activity_at`, newest first,
+  then by name (`compareSummaries`). A card shows one activity part ("Needs
+  attention", "Thinking", "{n} unread", "{n} read" or "No chats"), the
+  members ("Only you" for an owner without other members or groups, else
+  `formatProjectMembers`: "Everyone", the members with the owner, then the
+  other groups) and the short time of the last activity. A summaries or
+  projects error with nothing to show is an error with Retry. Pin, Edit and
+  Delete are in the card's menu; Move up and Move down, and drag, are only
+  in the sidebar.
+- iOS: Manage projects follows the page: a segmented control for the two
+  tabs, kept for the session, a "Pinned" section and then a section without
+  a header, per tab. The organization sections are gone. Each row has the
+  web card's activity, members and time, and the card's VoiceOver
+  description. The context menu has Pin or Unpin, Move up and Move down on
+  pinned rows, Edit and Delete; the leading swipe pins and the trailing swipe
+  offers Delete and Edit. Delete uses the project page's confirmation and
+  invalidations. Move up and Move down swap with the neighbour within the
+  tab. The project page's members heading uses the same members text.
+- Differences from the web: no drag to reorder, because `onMove` competes
+  with the long press that opens the context menu; Move up and Move down
+  stay (product owner, 2026-12-09). A project the summaries leave out still
+  shows, as "No chats", where the web drops it. Without the summaries route
+  (404) the activity comes from the loaded chats with the same precedence,
+  the rows sort by name and show no time.
+
+### O9 The account button is on every tab root; one top-bar control size (2026-12-10)
+
+The handoff puts the avatar on the Agents screens only (screens 15 and 29).
+The account and deployment switcher is now on the root of every tab,
+Agents, Workspaces and Settings, on every layout, and opens the shell's one
+switcher sheet. It is one DesignKit view, `AccountButton`, which reads who
+is signed in and how to open the sheet from the environment the shell sets.
+It shows the avatar, the account's badge ("Demo") and, where the bar has
+room and there is no badge, the deployment's host. Pushed screens keep their
+back buttons.
+
+- Compact (iPhone, Duo closed, narrow iPad windows): the leading toolbar
+  item, in the system's glass. Agents shows the host while the list's title
+  row is in view, Workspaces shows the avatar and badge before the query,
+  Settings shows the host. Where the status bar shares the bar row (Duo
+  closed) the avatar shows alone, so Search and Filter stay out of the
+  overflow menu; the badge is still read by VoiceOver.
+- Regular (Duo opened, iPad): the top bar's leading corner on every tab,
+  with the list shown or hidden. With the Agents list hidden the unread
+  count sits beside it. The usage rings stay as P1 has them: regular only,
+  beside the account button while the Agents list shows.
+
+Every control in a top bar is `CoderMetrics.topBarControl` (44 pt) tall, and
+44 pt across when round: the sidebar toggle, the account button, each usage
+ring (its progress on the circle's edge), the unread count, the tab capsule
+and its menu, search, compose and filter. That is the iOS 26 toolbar's own
+glass button. Where the system draws the toolbar the app uses its glass and
+puts a 36 pt avatar (`topBarAvatar`, 4 pt in) inside it. On the closed Duo
+the system's buttons are about 48 pt, and the avatar sits in the same
+system glass. The regular bar draws the same glass itself (`topBarGlass`).
+The size does not grow with Dynamic Type, as the system bar's does not; the
+controls show the large content viewer instead, and a crowded regular bar
+drops the tab titles before any control shrinks.
+
+## Parity choices
+
+Calls made to match the web where the product owner may want something
+else. They stand until the product owner changes them.
+
+### P1 The usage ring shows on the regular layout only; Settings has Usage everywhere (2026-11-21, built 2026-12-09)
+
+The web shows the usage ring (`UsageIndicator.tsx`: AI spend and workspace
+quota) only in the sidebar footer, which is hidden below the `sm`
+breakpoint (`UserSidebarFooter.tsx` `hidden sm:block`), so the app shows it
+beside the account button in the regular top bar and hides it on iPhone and
+in compact iPad windows. So iPhone users still see these figures, Settings >
+Account has a read-only Usage row on every layout. It shows only while there
+is AI spend or a workspace quota to show, with the AI amount ("$12 / $50"),
+"Limit exceeded", or without an AI limit the quota as its trailing value
+(O4). It opens Usage: the AI spend as the web user menu shows it
+(`UserDropdownAISpend.tsx`, with its organization picker as a select) and the
+workspace quota as the ring's menu shows it.
+
+### P2 The model pill stops growing at 220 pt (2026-11-21)
+
+The web lets the model selector grow to its full label (`max-w-max`,
+`AgentChatInput.tsx:1343`) because its text area sits above the toolbar.
+The app's one-row composer (docs/11) puts the text field on the same row, so
+the pill stops at 220 pt and a long model name truncates there to leave the
+field its room. Its floor follows the web: 8ch of the pill font plus its
+padding, scaled with Dynamic Type.
+
+### P3 A Markdown image's Load lasts for the conversation visit (2026-11-21)
+
+The web keeps the reader's consent to load an external Markdown image in
+the image's component state (`MarkdownImage.tsx:15`), so it lasts until the
+row unmounts. The app's transcript recycles rows as they scroll, which
+would ask again almost every time, so the conversation's model keeps the
+consent per message and source until the conversation closes. Nothing is
+stored across visits, and no external image loads before the reader taps
+Load, so the web's privacy goal (Cure53 CDM-02-006) still holds.
+
+### P4 Code highlighting ships 232 of shiki's 242 grammars (2026-11-21)
+
+Markdown code blocks are highlighted by the web's own highlighter, shiki
+4.4.3 with its JavaScript regex engine, so the app ships shiki's
+grammars. Ten of them stay out, and their blocks render as plain text:
+
+- GPL licensed: `ada`, `ahk2`, `gnuplot`, `nginx`, `org`, `racket`.
+  `ahk2` would also fail in the JavaScript engine.
+- No license found at the upstream source and commit that tm-grammars 1.32.3
+  names (no LICENSE file, no license in the README or package.json, no
+  header in the grammar): `dax`, `dream-maker`, `glsl`, `tcl`.
+
+The product owner decided both (2026-11-21). The 29 grammars that tm-grammars lists
+without a license or as NOASSERTION were checked the same way, found
+permissive at their source, and ship. Each shipped grammar's license text is
+in `HighlightKit/Resources/shiki/NOTICE`, next to the bundle's packages.
+`tools/shiki/build.mjs` holds the excluded list (`EXCLUDED`), fails when a
+shipped grammar has no license text or is GPL, and `tools/shiki/licenses/`
+holds the texts tm-grammars does not carry. Changing the set is one edit to
+`EXCLUDED`, then a run of `tools/shiki/build.sh`.
+
+### P5 A Mermaid render that never finishes says "Rendering stopped." (2026-11-21)
+
+The web renders Mermaid diagrams in the page and has no timeout state
+(`MermaidDiagram.tsx`). The app renders them in an offscreen web view, which
+can hang or lose its web content process, so a render that takes more than
+10 seconds, or loses its process twice, shows the error box with
+"Rendering stopped." over the source. This is app-only copy. Every
+other Mermaid string is the web's.
+
+### P6 Debug, Desktop and Browser panels stay deferred for v1 (2026-11-22)
+
+The web's right panel can show three singleton tabs, "Debug", "Browser" and
+"Desktop" (docs/07, `AgentChatPageView.tsx:804-887`). Version 1 of the app
+shows none of them as panel tabs. The "Add panel" menu has no "Desktop" or
+"Debug" item, and its "Browser" item opens the agent's `agent-browser` app in
+the system browser, as docs/01 and docs/02 already plan for Browser and
+Desktop. Debug is added to that list (2026-11-22). An embedded
+browser, a VNC client for Desktop, and the Debug panel are later items.
+
+### P7 ACP harness logos ship as the web's own icon files (2026-11-22)
+
+ACP tool cards show the client's logo, as the web does
+(`acpHarnessIcon.ts`, `ACPTool.tsx:107-111`). The app ships the same 20 files
+from `site/static/icon` at the pinned commit, for the same use: a 16 point
+header icon that names the agent. `ios/tools/acpicons/build.sh` copies them into
+`ConversationFeature/Resources/HarnessIcons.xcassets` and changes only the
+point size, the template flag on the six monochrome icons, and the swapped
+fills of Kilo Code, which together match the web's dark theme
+(`externalImages.ts`). `ios/tools/acpicons/NOTICE.md` records where each file
+came from. Per-vendor trademark review belongs to the App Store release
+checklist, not to v1 parity.
+
+### P8 Plain-text paste is Cmd+Option+Shift+V (2026-11-22)
+
+The web pastes text inline, never as a file, on Cmd or Ctrl+Shift+V
+(`ChatMessageInput.tsx:186-234`). On iOS a key command of the app's own for
+Cmd+Shift+V fires, but its clipboard read returns nothing, with no prompt.
+The system's Paste and Match Style, Cmd+Option+Shift+V and the edit menu
+item, reads the clipboard, so the composer gives it the web's plain-text
+meaning (2026-11-22).
+
+### P9 The model pill shows the reasoning effort (2026-11-23)
+
+The web's model trigger shows only the model name, and the effort lives in a
+slider inside the selector (`ModelSelector.tsx:311-395`). The app's menu
+cannot hold a slider and opens as a separate layer, so the current effort
+was invisible until the menu opened. The pill shows it after the name,
+"Sonnet 5.5 · High". The name truncates first, then gives way, so the effort
+stays readable. VoiceOver reads "Model Sonnet 5.5, effort High".
+
+### P10 A new chat shows its prompt while its messages load (2026-11-23)
+
+The web navigates to a created chat and shows only the loading skeleton
+until the chat and its messages arrive (`AgentCreatePage.tsx:401-404`,
+`AgentChatPage.tsx:804-834`). The app seeds the create response into the
+chat cache, so the top bar shows at once, and shows the prompt (text,
+chips, attachment previews) as the first row until the server's copy
+replaces it. If the page fails to load, the row goes and the web's load
+error shows.
+
+### P11 Selects open in a popover beside their trigger (2026-11-23)
+
+iOS 26 menus morph out of the control that opens them and cover it, so the
+current value disappears while the user picks. The web's selects are
+popovers below their trigger with the current option checked
+(`ModelSelector.tsx:156-320`). Settings selects (General, organization,
+model rows, workspace filter, project form and access, chat filter group,
+the Git panel's view menu) use `SelectPopover`: the trigger stays visible,
+the list scrolls to the checked option and opens toward the larger side of
+the screen. The popover draws an arrow to its trigger, which the web's does
+not; no public SwiftUI option hides it. In Settings > Agents the effort
+moves into the model popover as the web's slider and the row reads
+"Sonnet 5.5 · High" as the pill does (P9); the separate Effort row is gone,
+as on the web. Picking a model with efforts keeps the popover open, as the
+web does (`ModelSelector.tsx:296-303`).
+
+### P12 The composer and model picker follow the composer brief (2026-11-23)
+
+A design brief redesigns both composers and the model picker: one row of
+chips under the text, a model chip with an effort glyph, and a model picker
+sheet with a pinned Effort block. Where it leaves a choice open or differs
+from the web:
+
+- D89-1 The mic keeps its own slot before Send and Stop at all times.
+  Empty and idle shows the mic and a disabled Send, as the web does
+  (`AgentChatInput.tsx:952-967`); an empty Send still delivers the queue
+  head. The model name gets about 40 pt less on a phone.
+- D89-2 "Recent" in the picker lists the last three models this user sent a
+  message with on this device, newest first. It has no web
+  equivalent. It is stored per user ID only: model config IDs are UUIDs, so
+  another deployment's IDs match no option and drop out.
+- D89-3 The effort glyph is SF Symbols `cellularbars` filled to
+  (index + 1) / count of the value's place in the model's list, empty for
+  `none`.
+- D89-4 Replaced by P13: there is no effort chip.
+- D89-5 Model rows show the name only; search still matches the
+  web's search text, context limit included (`ModelSelector.tsx:89-98`).
+  The context ring keeps the web's three levels (secondary; warning from 90
+  percent of the compaction threshold; destructive from 95 percent,
+  `ContextUsageIndicator.tsx:122-136`),
+  and VoiceOver says "nearly full" only at the destructive level.
+- D89-6 Settings > Agents model rows use the same picker as the composer:
+  a sheet on compact width, a popover on regular width, the fixed default
+  rows first, no Recent, the effort block when the model has efforts. Other
+  Settings selects stay `SelectPopover` (P11).
+
+On iPad the editable composer uses a flat secondary surface, icon actions
+and the web's usage bar and percentage beside the microphone. The bar's
+marker shows the compaction threshold when available
+(`ContextUsageIndicator.tsx`, `triggerButton`). The compact layout keeps
+its ring. Both composers offer Attach files directly in the plus menu.
+
+Measured, not in the brief: the ring shows its percentage from 466 pt of
+composer width, because the Duo cover display measures 466 by 678 pt, not
+the 474 by 696 the handoff assumed (`docs/11`), and the brief shows the
+percentage there. At accessibility sizes round buttons, the ring and icon
+glyphs stop growing at 1.4 times their size so the chips keep room for
+text, and the model chip moves under the buttons when even its minimum
+does not fit. The product owner set D89-1, D89-2, D89-3, D89-5 and D89-6
+(2026-11-23).
+
+### P13 The model chip shows the effort; no effort chip (2026-11-23)
+
+The product owner found the separate effort picker did not work: the
+reasoning level belongs in the model chip, and the model picker sheet stays
+the place to change it. On the Duo cover with the keyboard up, the effort
+chip's popover had no room between the composer and the keyboard. This
+deviates from the brief's effort chip and its first of two places to change
+the effort:
+
+- Both composers have no effort chip. The model chip reads the name, the
+  bars glyph (D89-3) and the effort label, then the chevron: "Opus 5.5
+  [bars] Xhigh". The bars separate name and level, so there is no dot,
+  which leaves the name about two more characters. A model with no
+  efforts, or an effort not in its list, shows the name only.
+- Only the name truncates. The name keeps at least 60 pt (about five
+  characters) before the chip after it moves to its own row; the brief's
+  64 pt chip minimum left New chat at 390 pt with "Sonn..." beside the MCP
+  chip, so there the MCP chip now wraps under the row. On one row the name
+  takes at most 185 pt, the brief's 220 pt chip cap less the padding and
+  the chevron.
+- At accessibility sizes the effort goes under the name inside the chip
+  (two lines: the name, then the bars and the level), so neither is hidden.
+- Tapping the chip opens the model picker, whose pinned Effort block is
+  the one place to change the effort.
+- VoiceOver reads the chip as one element: label "Model", value the name,
+  then the effort ("Opus 5.5, Xhigh").
+
+### P14 An open chat shows the MCP chip where the row has room (2026-11-23)
+
+When the open chat's row has room, as on the Duo cover with "Opus 5.5
+[bars] Xhigh" and an empty stretch before the ring, it should show the MCP
+connectors (product owner, 2026-11-23). The web puts the same MCP badge after the model
+selector in the open chat (`AgentChatInput.tsx:1351-1366`, servers from
+`AgentChatPageView.tsx:752-754`), labeled "Add MCPs", "1 MCP" or "N MCPs"
+(`ChatToolBadges.tsx:230-235`) and shown once an enabled server exists
+(`AgentChatInput.tsx:1360-1362`).
+
+- The open chat composer shows New chat's MCP chip, with the same menu and
+  Manage sheet, after the model chip. The plus menu's MCP row stays.
+- What gives way when the row is short, first to last: the ring's
+  percentage (the ring stays; its VoiceOver label and popover still give
+  the number), then the MCP chip, then the model name, which truncates.
+  The percentage yields only to the MCP chip; without it the percentage
+  shows from 466 pt as before (P12). On the Duo cover this shows "2 MCPs"
+  without the percentage.
+- The MCP chip never shrinks and never wraps in the open chat; it leaves
+  the row instead. The standalone New chat sheet keeps its wrap rule (P13).
+  Inline New chat on iPad follows the open chat's drop rule. Both iPad
+  composers keep inactive MCPs in the plus menu only. The web instead
+  moves badges that do not fit into a "+N" popover
+  (`ChatToolBadges.tsx:109-197`); iOS has the plus menu's MCP row for
+  that.
+
+### P15 A text selection holds a following transcript (iOS only, 2026-11-23)
+
+The web has no selection rule: only a scroll gesture stops following
+(`site/src/vendor/message-scroller/components.tsx:213-282`,
+`use-message-scroller-controller.ts:763-784`). A DOM selection survives as
+the page scrolls, so Cmd+C still works. On iOS, SwiftUI's text selection
+takes the touch from the scroll view, so `isTracking` never stops following,
+and the edit menu closes as the view moves under it. In trials without the
+hold the menu stayed open at 5 s in 0 of 10 long presses; with it, 10 of 10.
+
+- A long press that begins while following holds the view where it is;
+  output keeps arriving below. While reading, a long press changes nothing.
+- If the press ends with a text selection, the hold lasts until Copy or any
+  pasteboard write, the next tap in the transcript, or the selection going
+  away (checked on layout passes while held). The view then scrolls to the
+  end, animated, and follows again. A press that ends without a selection
+  (a bubble's context menu) follows again at once.
+- A drag, the jump button, sending, or Show in Chat ends the hold through
+  their own scroll, with no jump back.
+- When the keyboard leaves as the selection takes first responder, the held
+  row stays where the new end leaves it instead of jumping back up.
+- When the turn ends under a selection, the persisted answer replaces the
+  streaming row that holds it. Removing that row made the collection view
+  resign the selection inside SwiftUI's update; the resign asked a
+  `_UIHostingView` whether it can become first responder, which updates the
+  same AttributeGraph again, and the app spun at 100 percent CPU
+  (`AG::Graph::print_cycle`). The transcript now resigns that responder
+  first, on the next main queue turn, then applies the newest content. Only
+  a responder inside a removed row is resigned; the composer keeps focus.
+
+### P16 The Duo closed lists show a large title (iOS only, 2026-11-23)
+
+docs/11:48 says the Agents and Workspaces lists start with the title
+collapsed. On the closed Duo the status bar shares the bar row, and an
+inline title overflows it even at 20 pt with no spacer, so the page lost
+its name. These two lists show a large title there instead. The other
+layouts keep the design's behavior.
+
+### P17 The chat list slides over a conversation laid out once (iOS only, 2026-11-25)
+
+Showing or hiding the chat list beside a long chat animated the
+conversation's width, which laid the whole transcript out on every frame
+and dropped about half the frames. The conversation now takes its new width
+in one layout pass and slides from where it was, and the list moves above
+it. With Reduce Motion the list fades and nothing slides. When the right
+panel opens or closes in the same change as the list, the width still
+animates, because the closing panel keeps its place while it slides out.
+The top bar's buttons that come and go with the list fade in place instead
+of morphing into their neighbour.
+
+### P18 A built-in demo, with device-only copy (iOS only, 2026-12-05)
+
+App Review cannot sign in to a deployment someone else hosts, so the app has
+a demo anyone can open from Welcome. It runs the app as it is against a
+deployment that lives in the app's process (`CoderDemo`): no account, no
+network, nothing saved. The web has no such mode, so its copy has no web
+source (handoff rule 2). All of it is device-only copy that follows the
+handoff's voice for device-only screens. Approved copy:
+
+| Where | Copy |
+|---|---|
+| Welcome, third action | "Try the Demo" |
+| The badge beside the account's avatar while the demo shows | "Demo" |
+| The Settings row that stands in for "Sign Out" | "Exit Demo" |
+| Where a deployment's host shows (the deployment pill, the Settings account row) | "Coder Demo" |
+| The demo account | "Demo User" (`demo`), organization "Demo" |
+| The demo's models | "Demo Fast", "Demo Deep", provider "Demo models" |
+
+The demo's content is fiction written for it: the chat titles, summaries and
+messages, the projects with their instructions, the personal skill, the
+workspaces with their build and agent logs, the templates and the pull
+requests in `ios/Packages/CoderCore/Sources/CoderDemo/Resources`, and the scripted replies in
+`replies.json`, which answer whatever the user sends. `ios/tools/demo/build_fixtures.py`
+holds the source text of all of it. The replies read as an agent's ordinary
+work on that fiction; the badge, not the reply, says it is a demo.
+
+The demo's deployment is `https://demo.coder.invalid`, a name that cannot
+resolve. The app never shows that host as a deployment: `DeploymentID.displayHost`
+gives "Coder Demo" for it.
+
+### P19 Check My Agents runs on a locked device with counts only (iOS only, 2026-12-08)
+
+The Check My Agents intent is read-only, so its authentication policy is
+`.alwaysAllowed`: a morning automation runs it while the phone is locked.
+While the device is locked (`isProtectedDataAvailable` false) it gives
+counts only, ending in "Unlock to see which.", and no chat title reaches
+the dialog, the Shortcut's result or the snippet. The app's Face ID lock
+does not change this. Other intents keep `.requiresAuthentication`.
+
+### P20 The usage ring's menu switches organizations (2026-12-09)
+
+The web picks the organization whose AI spend it shows in the navbar user
+menu (`UserDropdownOrgSelect.tsx`), not in the ring's menu. In the app the
+ring's menu is where AI spend shows, so for users in more than one
+organization it leads with the same picker, an inline list that keeps the
+menu open, and Settings > Usage has it as a select. One choice holds for
+the session and both places; a new account session starts from the web's
+default (the `organization_id` organization, else the first). While an
+organization is picked an unlimited spend keeps an empty, normal ring, so
+the picker stays reachable, and the menu reads "$3.00 used · Unlimited".
+The sections keep the agents page's copy and add the user menu's "AI
+requests are paused until" line. The organization rows show initials, not
+the organization icon. The code lives in `UsageKit` in CoderUI, not in a
+feature package, because AgentsFeature (the ring) and SettingsFeature
+(Usage) both use it and feature packages never depend on each other (as
+SkillsKit).
+
+### P21 Startup logs open as their own screen (2026-12-09)
+
+The web shows an agent's startup logs in a "Logs" panel inside the agent
+row, opened by default while the agent has trouble (`AgentRow.tsx:179-188`).
+The app gives every agent a "Startup logs" row in its section instead, which
+pushes a screen in the workspace's stack on a phone and opens a sheet on a
+wide screen, as the build log does. Nothing opens on its own: the row's
+badge shows the scripts still running while the agent starts and a warning
+when it failed or timed out starting or a script failed. The screen keeps
+the web's "All logs" and per-source tabs, their order and default tab, and
+marks each source's run in "All logs" with the web's colored dot, or a play
+glyph for "Startup Script"; it does not fetch source icons. It adds a search
+that filters the selected tab's lines. Copy and Share (in place of the web's
+per-source download) hand over the lines shown, as plain text without ANSI
+codes, in a `{agent}-{suffix}.txt` file named as the web's download. A
+stream that ends shows "Unable to watch …" inline with Retry, not a toast.
+
+### P22 A sub-agent's parent and pull requests in the chat header (iOS only, 2026-12-10)
+
+The web's chat top bar shows a sub-agent's title as "Parent › Child", with
+the parent as a link, and a pull request pill beside it
+(`ChatTopBar.tsx:126-131`). On a wide screen the app's header does the
+same, and the pill hides while the side panel is open, as the panel shows
+the pull requests. A phone's navigation bar has no room for two titles, so
+a compact sub-agent chat keeps its own title in the bar and shows a "Parent
+chat" strip under it that names the parent and opens it. The strip shows
+once the parent has loaded and not when the fetch fails, as the web hides
+the link. Opening the parent goes back when the parent chat is the screen
+under this one, so the stack does not grow on a round trip, and pushes the
+parent otherwise (from search, a link or the list).
+
+A phone shows no pull request pill. The bar was measured on an iPhone 17e
+with a capsule beside the title: the title kept 17 characters with one pull
+request at the default text size, 12 at the largest accessibility size, and
+10 with three pull requests ("N PRs") at that size, which is below the 12
+the title needs to stay readable. The pull requests stay in the chat's …
+menu there, each with its state glyph in color.
+
+### P23 Workspace sharing opens as a sheet with a read-only view (2026-12-10)
+
+The web's "Share" button opens a popover for a user who can share the
+workspace (`ShareButton.tsx`). The app opens "Workspace sharing" as a sheet
+from the workspace's … menu on a phone and from a share button in the header
+on a wide screen. The user-or-group search pushes a list inside the sheet
+that leaves out everyone already shared with, and each role menu shows the
+role's description under its name, which the web's select shows in its
+options. A change posts the web's success message to VoiceOver instead of a
+toast, and a failed change shows its error above the list.
+
+The web shows a read-only list to a user who can read the workspace but not
+share it, on its settings page. The app offers the same list as "View
+access" from the same entry, but only once the organization's sharing
+setting has loaded and allows sharing, so a deployment without the
+enterprise route, or with sharing off, shows no entry at all. The read-only
+list hides the empty state's "Add a member" hint. The restart warning
+after a removal clears on any later add, not only when the removed member
+is added back. The demo user cannot share and the demo answers that sharing
+is disabled, so the demo shows no entry.
+
+### P24 Ports open as a sheet from the workspace and the chat pill (2026-12-10)
+
+The web opens "Open ports" as a popover from the workspace's port forward
+button (`PortForwardButton.tsx`). The app opens the same lists as a "Ports"
+sheet from a Ports row in the workspace detail screen's Open section, and
+from "Manage sharing" in the chat's workspace pill, which on the web links
+to the workspace page. The "Share port" form pushes inside the sheet. Both
+entries read one shared ports cache key, so a change in the sheet shows in
+the pill. The detail screen keeps its inline port rows. The listening
+protocol is kept per workspace under the web's key and applies to the
+sheet, the inline rows and the pill.
+
+The web shows the port forward button only with a wildcard host and the
+agent's port forwarding app (`canShowPortForwarding`). The app gates the
+inline port rows and the Ports row the same way, so a deployment without a
+wildcard host, and the demo, show no port rows. The controls need the
+update permission on the workspace, which the server checks; without it
+the shared ports show read-only. A change runs one at a time and a failed
+change shows its error above the lists. A template that does not report
+its widest level shares as an unrestricted one, and the shared section
+waits for the template to load. Disabled levels stay listed in the level
+menu and a footnote under the shared ports explains why, since a menu item
+has no tooltip. The form starts at the level the web's quick share uses
+(Organization when the template's widest level is Organization, otherwise
+Authenticated), where the web's form always starts at Authenticated, so an
+organization-only template does not open the form on a disabled level. The
+form keeps its values when the change fails.
+
+`PortsFeature` is the one feature package that other feature packages
+depend on, because the workspace detail screen (WorkspacesFeature) and the
+chat pill (PanelFeature) both present the sheet.
+
+### P25 Build history and build timelines in the workspace detail (2026-12-10)
+
+The web shows a workspace's builds in a sidebar on the workspace page
+(`HistorySidebar.tsx`) and a build in its own page
+(`WorkspaceBuildPageView.tsx`). The app lists the builds in a "Build
+history" screen, opened from a row under the workspace detail's sections
+and from the detail's menu. It pushes on a phone and opens in a sheet on a
+wide screen, like the startup logs. A row opens "Build #N", which pushes
+inside the history. The history reads 25 builds at a time behind "Show
+more builds", like the web, and the detail refreshes it when the latest
+build changes. A failed later page keeps the loaded rows and shows a retry
+under them.
+
+"Build #N" shows the web page's stats, the failed delete and overflowed
+log notices and the build log, which reuses the detail's build log
+screen. The latest build follows the detail's live copy, so it streams
+while it runs. The web shows the build timeline only on the workspace
+page (`WorkspaceTimings.tsx`). The app shows it collapsed under the
+detail's agents for the latest build, and on every "Build #N". A stage with more than one resource or script opens its rows,
+pushed on a phone and in a sheet on a wide screen.
+
+The web reads the timings once the job completed and then every second
+until every startup script reported, without end. The app stops after a
+minute, and a screen left before the reads ended reads again when it
+returns. The web keeps a timeline with no provisioner or no agent
+connection timings in its loading state for good, which a stop or delete
+build always is. The app hides the timeline once the reads end with
+nothing to draw, so a stopped workspace does not show a spinner.
+
+### P26 Workspace notices and read-only parameters (2026-12-10)
+
+The web shows a workspace's notifications as pills in the page's top bar
+that open popovers (`WorkspaceNotifications.tsx:48-245`). A phone has no
+room for that bar, so the app shows each notification as a card at the
+top of the workspace detail: under the header and above the actions on a
+phone, under the pinned header on a wide screen. Cards show in build mode
+too. Warnings come first, then info, each group in the web's order.
+
+The notices and their web conditions:
+
+- An update is available: the workspace is outdated. The app reads the
+  template's active version only while the workspace is outdated
+  (`WorkspaceReadyPage.tsx:128-131`) and shows its message as Markdown,
+  clamped to about three lines with More and Less.
+- Autostart has been disabled: replaces the update notice when an update
+  is required (`require_active_version` or automatic updates `always`),
+  autostart is set and `resolve-autostart` reports a parameter mismatch.
+  The app reads `resolve-autostart` only in that case.
+- A startup script has failed, or the agents need attention: the
+  workspace runs and is unhealthy. The web's detail text points at the
+  agent rows' health tooltip, which a phone does not have, so the app
+  says "Open an agent's startup logs to view its health details." Restart
+  needs `updateWorkspace` and is not offered for a failed startup script.
+  Troubleshooting opens the first agent's troubleshooting URL.
+- Workspace is dormant: only with the `advanced_template_scheduling`
+  entitlement, with the unused time, the dormant day and the deletion
+  time when one is set. Activate runs the page's activate.
+- Workspace build is pending: the build is pending with a queue, shown
+  five seconds after the build was created. The web checks on a timer;
+  the app schedules one check for that moment and hides the notice at
+  once when the build leaves the queue.
+- The template is deprecated, with its Markdown message.
+
+The notice buttons run the detail's own update, restart and activate, so
+their confirmations and ephemeral parameter checks are the same as the
+action row's. "Build #N" shows no notices.
+
+"Parameters" opens from a row beside "Build history" and from the
+detail's menu, pushed on a phone and in a sheet on a wide screen. It is
+read-only: the latest build's values (`WorkspaceParametersPage.tsx:69-77`)
+are evaluated against its template version once, and each parameter shows
+its label, a red mark when required, the Immutable and Ephemeral badges,
+its description and its value. An option shows its name, a masked input
+shows dots and VoiceOver says the value is hidden. The badges' tooltip
+texts sit under the list, each after its badge's name and only for a
+badge some parameter carries. A failed read shows the server's message
+and detail, else "Couldn't load the parameters.", with Retry. Editing stays in the dashboard: "Edit in
+dashboard" opens `/@owner/workspace/settings/parameters`. Since B51 this read-only
+screen is what a user without `updateWorkspace` sees; anyone who may update the
+workspace gets the form of P33.
+
+### P27 The project icon picker (2026-12-10)
+
+The web's icon field opens an emoji and icon picker (`IconField/EmojiPicker.tsx`,
+frimousse with Emojibase data and Coder's built-in icons). The app's icon
+field keeps its text field, shows a 28 pt preview tile and an "Emoji" button
+that opens the picker: a popover beside the button on a wide screen, a sheet
+at medium and large heights on a phone. Picking fills the field and clears
+its error.
+
+- Data: `ios/tools/emoji/build_emoji_data.py` writes `EmojiPickerData.json` from
+  `emojibase-data@17.0.0` (checked by SHA-256) and the icon list from
+  coder/coder `5f61a045ab` (`theme/icons.json` minus
+  `theme/deprecatedIcons.ts`, 147 icons), as the web filters them: no
+  components group, emoji the Apple set ships, skin tones only when all five
+  ship. A rerun leaves the files unchanged.
+- Emoji draw from the system emoji font; icons load from the deployment's
+  `/icon/<file>`. A picked emoji is stored as the web stores it,
+  `/emojis/<code points>.png` without the presentation selector, skin tone
+  and ZWJ sequences kept, and a stored emoji path is drawn locally from that
+  value instead of fetched.
+- The skin-tone button cycles none, light to dark and back, and is kept
+  across launches, as frimousse keeps it. Search ranks label matches over
+  tag matches and groups results by category; a category tap clears the
+  search and moves to it.
+- The grid has the web's nine columns at the default text size and drops
+  columns at large Dynamic Type sizes.
+- SVG icons, and images with the web's dark-theme modes
+  (`theme/externalImages.ts`), are drawn by `SVGRasterizer`: one offscreen
+  web view, the icon as a data URL under a `default-src 'none'` policy and a
+  block-everything content rule list, so an SVG's scripts never run and its
+  links never load. Icons over 512 KB, or that take over 5 s, keep the
+  letter tile and are tried again after a minute. Requests for one icon
+  share one fetch and one render.
+- The demo serves the 147 built-in icons, and its Design system project has
+  an SVG icon.
+
+### P28 Sign-in keeps requiring the OAuth2 provider and client registration (2026-12-10)
+
+The app cannot sign in if either OAuth2 requirement is missing. At coder/coder `origin/main`
+`ec83899600b`:
+
+- The OAuth2 provider defaults to off: "OAuth2 Provider Enable",
+  `CODER_OAUTH2_PROVIDER_ENABLE`, default `"false"`
+  (`codersdk/deployment.go:2993`). While it is off, every `/oauth2` and
+  discovery route returns 404 (G1).
+- Dynamic client registration is a runtime setting stored in the database,
+  disabled until an owner turns it on (`coder oauth2-provider dcr enable`,
+  `cli/oauth2provider.go:38`; `GET /api/v2/oauth2-provider/settings`,
+  `coderd/oauth2.go:290-378`). A setting that was never configured counts as
+  disabled (`coderd/oauth2provider/registration_test.go:34-60`) (G2).
+
+So Q7 stands: onboarding detects both and names them in "Ask your
+administrator" (`connect.advice.admin.*`). The app adds no session-token
+paste or `/cli-auth` copy path, which would break rule 1 of
+`handoff/docs/01`: the app signs in only through the deployment's OAuth2
+server with the authorization code flow and PKCE.
+
+A server change could remove the registration requirement: a built-in public
+client for the app that exists whenever the provider is on.
+It would not remove the provider requirement.
+
+### P29 Preview tabs keep the account's preview storage (2026-12-10)
+
+Panel preview tabs (B46) keep B30's storage: one
+`WKWebsiteDataStore(forIdentifier:)` per deployment and user. This isolates previews from dashboard cookies:
+
+- No dashboard cookies are shared. The app signs in with OAuth2 bearer
+  tokens and has no dashboard session; the store only ever holds what
+  preview hosts set.
+- It is per user, so a preview session never passes to another account on
+  the device.
+- It is removed on sign out, account removal, session expiry and demo exit
+  (`AppPreviewDataStore.purge`).
+
+The preview sign-in itself is automatic (the preview host asks, the app
+signs in once per load), so a non-persistent store would cost a sign-in on
+every open and relaunch but protect nothing more. The store mainly keeps the
+previewed app's own state: its cookies, local storage and caches, as the
+browser keeps them for the web.
+
+### P30 Terminal alerts stack their action on a phone's narrow panel (2026-12-10)
+
+The web shows each terminal alert as one row: icon, text, action, Dismiss
+(`WorkspaceTerminalAlerts.tsx:183-225`). The app keeps that row where it
+fits, and on a narrow terminal keeps one alert block with the action under
+the text instead:
+
+- A message that fits on one line keeps the web's row at any width
+  ("Trying to connect..." and the exited alerts on the iPhone 17e).
+- A message that wraps keeps the row while its text gets at least 200 pt
+  beside the action (the iPad and open Duo panels). Below that, as in the
+  390 pt panel sheet, the icon, text and Dismiss stay on the first line and
+  the action goes under the text, aligned with it.
+- At accessibility sizes the icon goes above the text and the action under
+  it.
+- The alert takes at most 45% of the terminal screen; a longer message
+  scrolls inside the row, its bottom edge faded while more is below, keeping
+  the icon, the action and Dismiss on screen. Only the long messages at
+  accessibility sizes reach it: uncapped, the starting message took about
+  60% of the 17e sheet at AX5. A two-line message (exited at AX5, about
+  41%) never scrolls.
+
+In the 390 pt sheet the row would leave the text about 120 pt beside
+"Refresh session": the starting message wraps to 7 lines instead of 3, and
+the start error to 12 instead of 4, taking rows from the terminal above it
+(implementer scratch `b47/e-bothways.jpg`, default size, stacked then one
+row for each).
+
+
+### P31 Tool card headers show the web's label (2026-12-10)
+
+Tool card headers show the web's label (`ToolCall.Header`,
+`ExecuteTool.tsx:95-99`), for example "Ran go test for 2.4s". The command or
+path used to be the header, in monospace (docs/10 "monospaced primary
+input"). The full command and path stay in the expanded card: the terminal
+shows `$ command`, and file and diff bodies have a path header. The app
+keeps these differences from the web:
+
+- The execute and process output cards keep the `exit N` badge for a
+  non-zero exit code. The label says "Ran" or "Failed to run" but not the
+  code, and the web shows the code nowhere in the header.
+- A command killed by a signal keeps its "Killed (SIGKILL)" or "Terminated
+  (SIGTERM)" badge. The web shows an icon with that tooltip, and a phone has
+  no hover.
+- The write and edit cards keep their `+N −M` stat in the header. The web
+  shows it in the diff box only. On a phone the card is often collapsed.
+- `read_file` shows the full path above the file's content when expanded.
+  The web hides the file viewer's header (`ReadFileTool.tsx`,
+  `disableFileHeader`), so the path would show nowhere.
+- At accessibility sizes the label takes up to two lines, the execute
+  duration goes on the line under it, and the icon and the trailing items
+  center on the label's first line. Every other size keeps one line with
+  the duration after the label. In both layouts the label truncates and the
+  duration never does.
+
+### P32 Running labels shimmer, except under Reduce Motion (2026-12-10)
+
+A running tool's label and the live "Thinking" / "Interrupting" row shimmer
+as on the web (`ChatElements/Shimmer.tsx:18-60`, `tools/ToolCall.tsx:288-301`,
+`AssistantOutput.tsx:22-24`): a band of `surface-primary` sweeps left to
+right across the secondary text every 2 s. The app keeps these differences
+from the web:
+
+- Under Reduce Motion the label is plain secondary text, with no band. The
+  web keeps the sweep there: Motion's `reducedMotion="user"` turns off only
+  transform and layout animations, and the sweep moves the background. The
+  app's other motion (the skeleton pulse, `WorkingSpinner`) already stops
+  under Reduce Motion.
+- The band is a Core Animation move on the media clock (`ShimmerBandView`),
+  so every band on screen is in phase and the app does no work a frame. Its
+  width is 0.6 of the label's, the web's spread of 2 px a character on each
+  side at 13 px. Do not move it back to a SwiftUI `TimelineView`: one that
+  recolored each label every frame cost the app 18.0% of a core with eight
+  running cards (iPhone 17e simulator), against 0.1% for the Core Animation
+  band. The band adds 2.3 points to the render server for eight bands (9.0%
+  for the spinners alone, 11.3% with the sweep).
+- The thinking row used to pulse its opacity; it now shimmers as on the web.
+- The header icons, the row arrow and the thinking glyph grow with the text
+  up to 1.5x, not 2x: at 2x the wider icon column broke the AX5 killed badge
+  inside a word ("(SIGKILL" / ")"), and at 1.5x every header keeps its B48
+  lines.
+
+### P33 The parameters form, values kept in memory only (2026-12-10)
+
+"Parameters" is the web's parameters form (`WorkspaceParametersPage.tsx`,
+`WorkspaceParametersPageView.tsx`, `DynamicParameter.tsx`) for a user with
+`updateWorkspace`; anyone else keeps the read-only screen of P26. Fields:
+`input` (text, number, masked with a show button), `textarea`, `dropdown`,
+`radio`, `switch`, `checkbox` and `slider`; immutable and `styling.disabled`
+fields take no input and wrap their value. `multi-select` and `tag-select`
+stay read-only for now and keep "Edit in dashboard" under the form. On a
+wide screen the form opens as a page sheet, not B41's form sheet, so it
+shows most of a template's fields at once.
+
+- Evaluation is the POST `dynamic-parameters/evaluate` per change, not the
+  web's WebSocket: 500 ms after typing in `input` and `textarea`, at once for
+  the rest. The endpoint answers every request with id 0
+  (`coderd/parameters.go:125-139`), so each request keeps its own number and
+  an answer to an older request than the newest one sent is dropped; a newer
+  request also cancels the older one in flight. A name the user changed, or
+  that the latest build set, keeps its value whatever an answer says, as
+  `useSyncFormParameters` does.
+- Submit waits until every value has been evaluated, no diagnostic is an
+  error and the web's validations pass (number min and max, string regex).
+  Only mutable values are sent, with `reason: dashboard` and the template
+  version `resolveTemplateVersionId` picks: the active one for a user held to
+  it, else the latest build's.
+- Labels are the web's: "Update and start", "Update and restart", "Stopping
+  workspace", "Starting workspace", and "Restart your workspace?" before a
+  restart. The confirmation is an alert, the web's modal; a popover from the
+  button hyphenated the message at AX5.
+- A restart stops, waits for the stop, and gives up without a start if the
+  stop was canceled (`WorkspaceParametersPage.tsx:218-221`); then it starts
+  with the values. Either way the screen closes, as the web navigates back.
+  The workspace shows Restarting meanwhile, and the restart goes on if the
+  screen is closed; a failure then shows as the workspace's build error.
+- The values live in the form's model and the submit's task only. They are
+  never logged and never written to disk: the restart does not use the
+  persisted restart sequence (`PendingWorkspaceSequence`), because masked
+  values can be secrets. If the app is killed between the stop and the start,
+  the workspace stays stopped and the detail offers Start, as closing the
+  web's tab does. A masked field shows its value only while its button is on,
+  and hides it again when the app leaves the foreground, so the app
+  switcher's snapshot never holds it.
+
+### P34 The parameters form on another template version (2026-12-10)
+
+The dialogs that sent the user to the dashboard's parameters page now open
+the form of P33 in the app, on the version the web's link names
+(`settings/parameters?templateVersionId=`):
+
+- "Update workspace parameters", when an update's start is refused for
+  missing or invalid values (`WorkspaceUpdateDialogs.tsx:152-190`), opens it
+  on the version the update was going to; "Error building workspace" opens it
+  on the web's `parametersVersionId` (`WorkspaceReadyPage.tsx:98-102`): the
+  active version for a user held to it, else the latest build's. From the
+  list, the app shows the workspace's detail first and the form opens there,
+  so closing it lands on the detail as the web's back does.
+- `resolveTemplateVersionId` (`WorkspaceParametersPage.tsx:31-52`) still
+  decides: a user held to the active version edits it whatever was asked
+  for. The web's warning for a form on another version ("The template for
+  this workspace requires automatic updates", `WorkspaceParametersPageView.tsx:69-76`
+  and `:160-165`) needs such a user on a version other than the active one,
+  which that rule never gives, so the app leaves it out.
+- A form on a version other than the latest build's says so on top:
+  "Updating to template version v12." The name is one `templateVersion`
+  read; when it fails the line is left out. The web shows the raw "Version
+  ID" above every form instead (`WorkspaceParametersPageView.tsx:222-228`).
+- An immutable parameter with a diagnostic shows the web's "Workspace update
+  blocked" card in full (`WorkspaceParametersPageView.tsx:151-197`): the
+  user cannot fix it, and submit stays off.
+- The demo's docker-node v12 changes v11's parameters, so docs-site's update
+  needs new values and data-pipeline's is blocked; a demo start the version
+  rejects gets the server's 400 with its validations.
+
+### P35 "Go to workspace parameters" from the ephemeral sheet opens the form (2026-12-10)
+
+The ephemeral parameters sheet's "Go to workspace parameters"
+(`EphemeralParametersDialog.tsx:36-41`) opens the form of P33 in the app,
+on the latest build's version as the web's link names it
+(`WorkspaceReadyPage.tsx:405-438`); `resolveTemplateVersionId` still puts
+a user held to the active version on it (P34). A user without
+`updateWorkspace` lands on the read-only screen of P26, as the web sends
+everyone to the page.
+
+- The sheet hangs off the shell, and on a wide screen the form is a sheet
+  of the workspace's detail. So Go closes the sheet first and asks for the
+  form only once the sheet is gone (`onDismiss`), on every width; a sheet
+  closed any other way asks for nothing.
+- Go builds nothing: the form's own submit is the build, with the
+  ephemeral values the user set, and runs no ephemeral check, as on the web.
+- The form starts an ephemeral parameter from the evaluation's value of the
+  latest build's values, as the web's first message does
+  (`DynamicParameter.tsx:670-677`). The server never carries an ephemeral
+  value into the next build (`coderd/dynamicparameters/resolver.go:89-103`),
+  so the evaluation's value is the default unless the latest build was
+  started with another one.
+- The demo's docker-node v12 has an ephemeral "Clear build cache" switch, so
+  a v12 workspace's Start or Restart on its page asks first. storefront-api,
+  the workspace App Review sees first, does not.
+
+### P36 List parameters in the form: multi-select and tag-select (2026-12-10)
+
+The form edits `multi-select` and `tag-select` parameters, whose values are
+JSON string arrays (`DynamicParameter.tsx:347-416`), so P33's "Edit in
+dashboard" under the form is gone for every form type the web has.
+
+- multi-select is the web's `MultiSelectCombobox`: the chosen options as
+  chips in the input box, each with "Remove {name}", and the options in
+  DesignKit's select popover, now with a multiple selection that checks
+  every chosen row and stays open, with its search and "No results found".
+  A value that is no option keeps a chip with the value itself. The array
+  keeps the order the options were chosen in and is encoded as the web's
+  `JSON.stringify`, slashes unescaped.
+- tag-select is the web's `TagInput`: chips, then a field where "," adds
+  the typed tag, as do Return and leaving the field, with the web's hint.
+  The web's Backspace in the empty field, which takes the last tag back to
+  edit, works with a hardware keyboard only: SwiftUI hears no Delete key
+  from the software keyboard in an empty field.
+- Unlike the web, an empty or repeated tag is not added, so "," in an empty
+  field adds nothing and removing a chip removes that tag only; the web adds
+  `""` and duplicates and removes every copy (`TagInput.tsx`).
+- An immutable list field, or one during a submit, shows its chips without
+  remove buttons and no tag field, like every other field. The web's
+  `TagInput` takes no `disabled` prop, so there an immutable tag-select
+  stays editable until the server rejects the change.
+- A value that is no JSON array starts empty and the server's diagnostic
+  shows (`parseStringArrayValue`). Both types are evaluated at once, as
+  only typed fields wait 500 ms (`WorkspaceParametersPageView.tsx:78-100`).
+- The demo's docker-node v12 has an IDEs multi-select and a Labels
+  tag-select; storefront-api's form is unchanged.

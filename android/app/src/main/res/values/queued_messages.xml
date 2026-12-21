@@ -1,0 +1,23 @@
+<resources>
+    <string name="queue_lane_steer">Next step</string>
+    <string name="queue_lane_after_turn">After turn</string>
+    <string name="queue_empty">[Queued message]</string>
+    <string name="queue_editing">Editing</string>
+    <string name="queue_waiting">Waiting</string>
+    <string name="queue_editing_note">Not sent until you finish editing.</string>
+    <string name="queue_waiting_above">Waits for the edit above to finish.</string>
+    <string name="queue_waiting_below">Waits for the edit below to finish.</string>
+    <string name="queue_cancel_edit">Cancel edit</string>
+    <string name="queue_cancel_edit_paused">Cancel edit and send unchanged</string>
+    <string name="queue_edit">Edit</string>
+    <string name="queue_send_now">Send now</string>
+    <string name="queue_remove">Remove from queue</string>
+    <string name="queue_pending">Waiting for the server.</string>
+    <string name="queue_edit_blocked">Finish the current edit first.</string>
+    <string name="queue_hint">↵ to send</string>
+    <string name="queue_notice">Lifecycle hook notice: %1$s</string>
+    <plurals name="queue_files">
+        <item quantity="one">%1$d attachment</item>
+        <item quantity="other">%1$d attachments</item>
+    </plurals>
+</resources>

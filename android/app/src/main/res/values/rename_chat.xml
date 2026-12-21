@@ -1,0 +1,8 @@
+<resources>
+    <string name="rename_chat_title">Rename chat</string>
+    <string name="rename_chat_field">Chat title</string>
+    <string name="rename_chat_generate">Generate</string>
+    <string name="rename_chat_failed">Failed to rename chat.</string>
+    <string name="rename_chat_proposal_failed">Failed to generate a new title.</string>
+    <string name="rename_chat_save">Save</string>
+</resources>

@@ -1,0 +1,12 @@
+<resources>
+    <string name="mcp_none">No MCP servers in %1$s</string>
+    <string name="mcp_added">Added connectors</string>
+    <string name="mcp_available">Available connectors</string>
+    <string name="mcp_no_auth">No auth required</string>
+    <string name="mcp_connect">Connect</string>
+    <string name="mcp_disconnect">Disconnect</string>
+    <string name="mcp_confirm">Disconnect %1$s?</string>
+    <string name="mcp_confirm_body">This removes your credentials for this MCP server from Coder. You can authenticate again later.</string>
+    <string name="mcp_disconnect_error">Failed to disconnect %1$s.</string>
+    <string name="mcp_disconnected_name">Disconnected %1$s.</string>
+</resources>

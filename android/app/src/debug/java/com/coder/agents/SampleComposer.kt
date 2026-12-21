@@ -1,0 +1,111 @@
+package com.coder.agents
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.coder.agents.conversation.*
+import com.coder.agents.conversation.Composer
+import com.coder.agents.git.addComment
+import com.coder.agents.git.appendCommit
+import com.coder.agents.ui.*
+import com.coder.agents.ui.theme.CoderTheme
+
+internal class SampleComposer(screen: String?) {
+    companion object {
+        const val line = "deadline := time.Now().Add(r.timeout)"
+    }
+
+    private val picker = screen == "08-composer-model-picker"
+    private val models = listOf("Opus", "Sonnet", "Haiku").map {
+        ChatModel(it, "$it 5.5", "anthropic", "Anthropic", listOf("low", "medium", "high", "xhigh"), "high")
+    }
+
+    private var queue by mutableStateOf(if (screen == "06-conversation" || screen == "07-panel-git") {
+        val text = "Also add a changelog entry"
+        val row = QueuedMessage(1, "queue", MessageContent(listOf(MessageBlock.Text(text, false, false))), false,
+            draft = ComposerDraft(text))
+        ConversationState("2", emptyList(), listOf(row), false, 1)
+    } else null)
+    private var editor by mutableStateOf(Composer(
+        draft = ComposerDraft(
+            model = if (picker) "Opus" else "Sonnet",
+            effort = if (picker) "xhigh" else "high",
+            comments = if (screen == "14-expanded-panel") listOf(LineComment(
+                FileReference("provisionerd/runner.go", 215, 215, line), "Use the injected clock here, not time.Now()")) else emptyList(),
+        ),
+        catalog = ModelCatalog(models, "Sonnet", false), connected = true, permission = QueuePermission.Allowed,
+    ))
+    var draft: ComposerDraft
+        get() = editor.draft
+        private set(value) { editor = editor.copy(draft = value) }
+
+    fun add(note: LineComment) { draft = draft.addComment(note) }
+    fun commit(prompt: String) { draft = draft.appendCommit(prompt) }
+    private fun edit(change: (ComposerDraft) -> ComposerDraft) { draft = change(draft) }
+
+    @Composable
+    fun Controls(current: ConversationView? = null) {
+        val focus = remember { FocusRequester() }
+        var planning by remember { mutableStateOf(false) }
+        var running by remember { mutableStateOf(!picker) }
+        val view = if (queue == null) null else current?.copy(history = queue, composer = editor)
+        fun change(action: QueueChange) {
+            val next = view?.beginQueue(action) ?: return
+            queue = next.history
+            editor = next.composer
+        }
+        val editing = editor.editing != null
+        val action = view?.sendAction()
+        fun send() {
+            if (action is QueueChange) change(action)
+            else if (!editing && draft.sendable) {
+                draft = draft.copy(text = "", comments = emptyList())
+                running = true
+            }
+        }
+        val voice = rememberVoiceInput(draft, !running && !editing, ::edit)
+        val context = rememberComposerContext(current ?: ConversationView())
+        val toggle = { planning = !planning }
+        ComposerSurface(false, true, ::edit, content = {
+            if (view != null) EditAndQueue(view, { change(QueueChange.Edit(it.id, false)) }, ::change)
+            draft.comments.forEachIndexed { index, comment ->
+                PendingComment(comment, true) { draft = draft.copy(comments = draft.comments.filterIndexed { i, _ -> i != index }) }
+            }
+            SkillEditor(voice.preview ?: draft, null, false, voice.preview == null, focus, false, running, ::edit,
+                muted = voice.partial, reload = {}, onSend = { send() })
+        }) {
+            ComposerToolbar(draft, voice, context, planning, toggle, draft.sendable || action is QueueChange, sending = false,
+                onSend = { send() }, working = running, editing = editor.editing?.kind, onStop = { running = false },
+                menu = { ComposerMenu(true, null, null, null, null, planning, toggle) },
+                model = {
+                    ModelPicker(models, models.first { it.id == draft.model }, draft.effort, true,
+                        onModel = { draft = draft.copy(model = it) }, onEffort = { draft = draft.copy(effort = it) },
+                        initiallyOpen = picker)
+                })
+        }
+    }
+
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Composable
+    fun NewChat(back: () -> Unit) {
+        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets(top = 44.dp)))) {
+            TopAppBar(windowInsets = WindowInsets(0), navigationIcon = {
+                IconButton(onClick = back) { Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back)) }
+            }, title = {
+                Column {
+                    Text(stringResource(R.string.new_chat), style = CoderTheme.type.barTitle)
+                    Text("coder-dev-demo · Platform API", style = CoderTheme.type.listSupporting, color = CoderTheme.colors.contentSecondary)
+                }
+            })
+            Spacer(Modifier.weight(1f))
+            Text(stringResource(R.string.new_chat_workspace_hint), Modifier.padding(16.dp),
+                style = CoderTheme.type.bodySmall, color = CoderTheme.colors.contentSecondary)
+            Controls()
+        }
+    }
+}

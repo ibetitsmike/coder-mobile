@@ -1,0 +1,241 @@
+import CoderAPI
+import CoderAuth
+import CoderDemo
+import CoderModels
+import CoderNotifications
+import Foundation
+import Testing
+@testable import CoderApp
+
+private actor RefreshServer: HTTPTransport {
+    let user: User
+    var chat: Chat
+    var failures: [InboxNotification] = []
+    var requests: [URLRequest] = []
+    var offline: String?
+    var backoff = false
+    var paused = false
+    private var response: CheckedContinuation<Void, Never>?
+
+    init() async throws {
+        let demo = try DemoServer()
+        user = demo.user
+        var row = try await demo.makeClient().send(API.getChats(limit: 50, offset: 0))[0]
+        row.id = "same"
+        row.ownerID = user.id
+        row.parentChatID = nil
+        row.archived = false
+        row.status = .running
+        row.hasUnread = false
+        chat = row
+    }
+
+    func finish(at date: Date) {
+        chat.status = .waiting
+        chat.hasUnread = true
+        failures = [InboxNotification(
+            id: "failure", userID: user.id, templateID: "381df2a9-c0c0-4749-420f-80a9280c66f9", targets: ["workspace"],
+            title: "Build failed", content: "Failed", readAt: nil, createdAt: Timestamp(date: date)
+        )]
+    }
+
+    func disconnect(_ host: String) { offline = host }
+    func throttle() { backoff = true }
+    func hold() { paused = true }
+    var waiting: Bool { response != nil }
+    func resume() { response?.resume(); response = nil }
+
+    func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+        requests.append(request)
+        let url = request.url!
+        if url.host() == offline { throw URLError(.notConnectedToInternet) }
+        if paused {
+            paused = false
+            await withCheckedContinuation { response = $0 }
+        }
+        if backoff {
+            return (Data(), HTTPURLResponse(url: url, statusCode: 429, httpVersion: nil, headerFields: ["Retry-After": "7200"])!)
+        }
+        let data: Data
+        switch url.path() {
+        case "/api/v2/users/me": data = try WireJSON.encoder.encode(user)
+        case "/api/v2/chats/same": data = try WireJSON.encoder.encode(chat)
+        case "/api/v2/chats": data = try WireJSON.encoder.encode([chat])
+        case "/api/v2/notifications/inbox": data = try WireJSON.encoder.encode(ListInboxNotificationsResponse(notifications: failures))
+        case "/api/v2/chats/same/messages":
+            data = Data(#"""
+            {"messages":[{"id":9,"chat_id":"same","created_at":"2026-11-20T10:00:00Z","role":"assistant","content":[
+            {"type":"tool-call","tool_call_id":"q","tool_name":"ask_user_question","args":{"questions":[
+            {"header":"Store","question":"Which database?","options":[{"label":"Postgres","description":""}]}]}}
+            ]}],"queued_messages":[],"has_more":true,"turn_start_id":1}
+            """#.utf8)
+        default: throw URLError(.unsupportedURL)
+        }
+        return (data, HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+    }
+}
+
+@MainActor
+private final class RefreshHarness {
+    let defaults = UserDefaults(suiteName: UUID().uuidString)!
+    let server: RefreshServer
+    let app: AppModel
+    let start = Date()
+    var permitted = true
+    var alerts: [(LocalAlert, String)] = []
+    var push = false
+    lazy var worker = NotificationRefresh(
+        defaults: defaults, authorized: { [unowned self] in permitted },
+        post: { [unowned self] in alerts.append(($0, $1)) }, confirmedPush: { [unowned self] _ in push }
+    )
+
+    init() async throws {
+        server = try await RefreshServer()
+        let auth = AuthService(store: MemoryStore(), accounts: AccountDirectory(defaults: defaults), transport: server)
+        app = AppModel(auth: auth, defaults: defaults)
+    }
+
+    @discardableResult
+    func add(_ host: String, _ settings: NotificationSettings) throws -> SavedAccount {
+        let auth = app.auth
+        let deployment = DeploymentID(baseURL: URL(string: "https://\(host)")!)!
+        let endpoint = deployment.baseURL.appending(path: "oauth2")
+        try auth.vault.setRegistration(ClientRegistration(
+            clientID: "client", registrationAccessToken: "registration", registrationClientURI: endpoint, redirectURI: "coder-ios://oauth",
+            endpoints: OAuth2Endpoints(issuer: deployment.baseURL, authorization: endpoint, token: endpoint, revocation: nil, registration: nil)
+        ), for: deployment)
+        try auth.vault.setTokens(TokenSet(accessToken: host, refreshToken: nil, expiresAt: nil, scope: nil), for: deployment)
+        let account = SavedAccount(deployment: deployment, userID: server.user.id, username: "a", name: "A", avatarURL: nil, lastUsedAt: .now, signedOut: false)
+        auth.accounts.upsert(account)
+        settings.save(to: defaults, scope: account.notificationScope)
+        return account
+    }
+
+    func next() async -> Date? { await worker.next(in: app, now: start) }
+    func run(_ seconds: TimeInterval) async -> Bool { await worker.run(in: app, now: start.addingTimeInterval(seconds)) }
+}
+
+@MainActor
+@Suite(.serialized, .timeLimit(.minutes(1)))
+struct NotificationRefreshTests {
+    @Test func boundedReadsAndNoReplays() async throws {
+        let h = try await RefreshHarness()
+        try h.add("one.test", .init(questions: true, finishedTurns: true, buildFailures: true))
+        #expect(await h.next() == h.start.addingTimeInterval(900))
+        #expect(await h.run(900))
+        #expect(h.alerts.isEmpty)
+        await h.server.finish(at: h.start.addingTimeInterval(1000))
+        #expect(await h.run(1800))
+        #expect(await h.run(2700))
+        #expect(h.alerts.map { $0.0.kind } == [.question, .buildFailed])
+        #expect(h.alerts.first?.0.body == "Which database?")
+        let requests = await h.server.requests
+        #expect(requests.count == 7)
+        #expect(requests.allSatisfy { $0.httpMethod == "GET" })
+        let queries = requests.map { URLComponents(url: $0.url!, resolvingAgainstBaseURL: false)!.queryItems ?? [] }
+        #expect(requests[0].url?.query(percentEncoded: true) == "limit=50&offset=0&q=archived%3Afalse+source%3Acreated_by_me")
+        #expect(queries[1] == [URLQueryItem(name: "templates", value: Notifier.inboxTemplates.joined(separator: ",")), URLQueryItem(name: "read_status", value: "unread")])
+        #expect(queries[4] == [URLQueryItem(name: "limit", value: "50")])
+    }
+
+    @Test func eligibilityAndIndependentAccounts() async throws {
+        let h = try await RefreshHarness()
+        try h.add("off.test", .init(completionSound: true))
+        #expect(await h.next() == nil)
+        let a = try h.add("one.test", .init(finishedTurns: true))
+        let b = try h.add("two.test", .init(finishedTurns: true, interval: .thirtyMinutes))
+        h.push = true
+        #expect(await h.next() == nil)
+        h.push = false
+        h.permitted = false
+        #expect(await h.next() == nil)
+        h.permitted = true
+        #expect(await h.next() == h.start.addingTimeInterval(900))
+        #expect(await h.run(900))
+        #expect(await h.run(900))
+        #expect(await h.server.requests.count == 1)
+        #expect(await h.run(1800))
+        await h.server.finish(at: h.start.addingTimeInterval(2000))
+        #expect(await h.run(3600))
+        #expect(h.alerts.map { $0.0.identifier } == ["chat.same", "chat.same"])
+        #expect(Set(h.alerts.map { $0.1 }).count == 2)
+        #expect(h.app.accountSession == nil)
+        let id = try #require(NotificationSchedule(scope: a.notificationScope, defaults: h.defaults).identifier)
+        h.app.select(b)
+        await h.app.openNotification(.chat(id: "denied", voiceMode: false), accountID: id)?.value
+        #expect(h.app.accountSession?.account.deployment == b.deployment)
+        #expect(h.app.accountSession?.externalRoute == nil)
+        await h.app.openNotification(.chat(id: "same", voiceMode: false), accountID: id)?.value
+        #expect(h.app.accountSession?.account.deployment == a.deployment)
+        #expect(h.app.accountSession?.externalRoute == .chat(id: "same", voiceMode: false))
+        h.app.select(b)
+        await h.app.remove(a)
+        #expect(h.app.openNotification(.agents, accountID: id) == nil)
+        #expect(h.app.accountSession?.account.deployment == b.deployment)
+        #expect(h.app.accountSession?.externalRoute == nil)
+    }
+
+    @Test func aLockedTapWaitsForUnlock() async throws {
+        let h = try await RefreshHarness()
+        let account = try h.add("one.test", .init(finishedTurns: true))
+        let id = NotificationSchedule(scope: account.notificationScope, defaults: h.defaults).deliveryID()
+        h.app.isLocked = true
+        #expect(h.app.openNotification(.agents, accountID: id) == nil)
+        #expect(await h.server.requests.isEmpty)
+        h.app.isLocked = false
+        while h.app.accountSession?.externalRoute == nil { try Task.checkCancellation(); await Task.yield() }
+        #expect(h.app.accountSession?.externalRoute == .agents)
+    }
+
+    @Test func confirmedPushChecksOnlyTheOptedInInbox() async throws {
+        let h = try await RefreshHarness()
+        try h.add("one.test", .init(questions: true))
+        let signedOut = try h.add("two.test", .init(buildFailures: true))
+        h.app.auth.accounts.markSignedOut(signedOut.deployment)
+        h.push = true
+        _ = await h.next()
+        #expect(await h.run(900))
+        let requests = await h.server.requests
+        #expect(requests.map { $0.url?.absoluteString } == [
+            "https://one.test/api/v2/notifications/inbox?templates=\(Notifier.agentMessageTemplate)&read_status=unread"
+        ])
+    }
+
+    @Test func failedAccountDoesNotBlockOtherAccountsAndBackoffSurvivesEdits() async throws {
+        let h = try await RefreshHarness()
+        try h.add("vpn.test", .init(finishedTurns: true))
+        let b = try h.add("two.test", .init(finishedTurns: true))
+        _ = await h.next()
+        await h.server.disconnect("vpn.test")
+        #expect(await !h.run(900))
+        await h.server.finish(at: h.start.addingTimeInterval(1200))
+        #expect(await !h.run(1800))
+        #expect(h.alerts.map { $0.0.kind } == [.finishedTurn])
+        await h.server.throttle()
+        #expect(await !h.run(2700))
+        let schedule = NotificationSchedule(scope: b.notificationScope, defaults: h.defaults)
+        #expect(schedule.due(for: .fifteenMinutes, now: h.start) >= h.start.addingTimeInterval(7200))
+    }
+
+    @Test(arguments: ["logout", "cancel", "permission"])
+    func staleResponsesDoNotDeliver(reason: String) async throws {
+        let h = try await RefreshHarness()
+        let account = try h.add("one.test", .init(finishedTurns: true))
+        _ = await h.next()
+        #expect(await h.run(900))
+        await h.server.finish(at: h.start.addingTimeInterval(1200))
+        await h.server.hold()
+        let work = Task { await h.run(1800) }
+        while await !h.server.waiting { try Task.checkCancellation(); await Task.yield() }
+        #expect(await h.run(1800))
+        #expect(await h.server.requests.count == 2)
+        switch reason {
+        case "logout": await h.app.remove(account)
+        case "cancel": work.cancel()
+        default: h.permitted = false
+        }
+        await h.server.resume()
+        #expect(await !work.value)
+        #expect(h.alerts.isEmpty)
+    }
+}

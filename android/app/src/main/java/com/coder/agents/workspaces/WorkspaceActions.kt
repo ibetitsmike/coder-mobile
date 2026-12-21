@@ -1,0 +1,141 @@
+package com.coder.agents.workspaces
+
+import com.coder.agents.conversation.authCheck
+import com.coder.agents.conversation.jsonBody
+import com.coder.agents.conversation.validResourceId
+import okhttp3.HttpUrl
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
+import org.json.JSONObject
+
+internal const val buildPageSize = 25
+
+internal enum class WorkspaceAction { Activate, Start, Stop, Restart, Update, Retry, Cancel }
+
+internal data class WorkspaceAccess(val start: Boolean, val stop: Boolean, val update: Boolean, val siteOwner: Boolean)
+
+internal fun Workspace.actions(access: WorkspaceAccess): List<WorkspaceAction> = buildList {
+    if (dormant) {
+        if (access.update) add(WorkspaceAction.Activate)
+        return@buildList
+    }
+    if (deleting || build.external) return@buildList
+    val canStart = access.start && !requiresUpdate && build.version != null
+    when (build.status) {
+        "running" -> {
+            if (access.stop) {
+                add(WorkspaceAction.Stop)
+                if (canStart) add(WorkspaceAction.Restart)
+                if (outdated && access.start) add(WorkspaceAction.Update)
+            }
+        }
+        "stopped", "canceled" -> {
+            if (canStart) add(WorkspaceAction.Start)
+            if (build.status == "canceled" && access.stop) add(WorkspaceAction.Stop)
+            if (outdated && access.start) add(WorkspaceAction.Update)
+        }
+        "failed" -> {
+            if (build.transition !in setOf("start", "stop")) return@buildList
+            if (access.stop && (build.transition == "stop" || canStart)) add(WorkspaceAction.Retry)
+            if (outdated && access.start) add(WorkspaceAction.Update)
+        }
+        "pending", "starting", "stopping", "deleting" -> {
+            if (access.update && (build.jobStatus == "pending" ||
+                    (build.jobStatus == "running" && (allowsCancel || access.siteOwner)))) add(WorkspaceAction.Cancel)
+        }
+    }
+}
+
+internal class BuildRequests(private val origin: HttpUrl) {
+    private fun dashboardRoot() = origin.newBuilder().encodedPath("/").query(null).fragment(null)
+
+    private fun workspacePage(owner: String, name: String): HttpUrl.Builder {
+        require(validResourceId(owner) && validResourceId(name))
+        return dashboardRoot().addPathSegment("@$owner").addPathSegment(name)
+    }
+
+    fun dashboard(row: Workspace? = null, version: String? = null): HttpUrl {
+        if (row == null) return dashboardRoot().addPathSegment("workspaces").build()
+        val url = workspacePage(row.ownerName, row.name)
+        if (version != null) url.addPathSegments("settings/parameters").addQueryParameter("templateVersionId", version)
+        return url.build()
+    }
+
+    fun dashboard(owner: String, name: String): HttpUrl = workspacePage(owner, name).build()
+
+    fun buildPage(owner: String, name: String, number: Long): HttpUrl {
+        require(number > 0)
+        return workspacePage(owner, name).addPathSegment("builds").addPathSegment(number.toString()).build()
+    }
+
+    private fun api(resource: String, id: String): HttpUrl.Builder {
+        require(validWorkspaceId(id))
+        return origin.resolve("/api/v2/$resource")!!.newBuilder().addPathSegment(id)
+    }
+
+    fun workspace(row: Workspace) = api("workspaces", row.id).build()
+    fun template(row: Workspace) = api("templates", row.templateId).build()
+    fun version(id: String) = api("templateversions", id).build()
+    fun logs(id: String, after: Long = 0): HttpUrl {
+        require(after >= 0)
+        val url = api("workspacebuilds", id).addPathSegment("logs")
+        if (after > 0) url.addQueryParameter("after", after.toString())
+        return url.build()
+    }
+
+    fun buildById(id: String): HttpUrl = api("workspacebuilds", id).build()
+
+    fun followBuildLogs(id: String): HttpUrl = logs(id).newBuilder()
+        .addQueryParameter("follow", "true").addQueryParameter("after", "-1").build()
+
+    fun followAgentLogs(id: String): HttpUrl = api("workspaceagents", id).addPathSegment("logs")
+        .addQueryParameter("follow", "true").addQueryParameter("after", "0").build()
+
+    fun history(workspaceId: String, offset: Int): HttpUrl {
+        require(offset >= 0)
+        return api("workspaces", workspaceId).addPathSegment("builds")
+            .addQueryParameter("limit", buildPageSize.toString())
+            .addQueryParameter("offset", offset.toString()).build()
+    }
+
+    val me = origin.resolve("/api/v2/users/me")!!
+
+    fun access(row: Workspace): Request {
+        val resource = JSONObject().put("resource_type", "workspace").put("resource_id", row.id).put("owner_id", row.ownerId)
+        val checks = JSONObject()
+        for (verb in listOf("start", "stop", "update")) {
+            checks.put(verb, JSONObject().put("object", resource).put("action", verb))
+        }
+        return origin.authCheck(checks)
+    }
+
+    fun activate(row: Workspace): Request {
+        val url = api("workspaces", row.id).addPathSegment("dormant").build()
+        return Request.Builder().url(url).put(JSONObject().put("dormant", false).jsonBody()).build()
+    }
+
+    fun evaluate(row: Workspace, version: String): Request {
+        val url = api("templateversions", version).addPathSegments("dynamic-parameters/evaluate").build()
+        val data = JSONObject().put("id", 1).put("owner_id", row.ownerId).put("inputs", JSONObject())
+        return Request.Builder().url(url).post(data.jsonBody()).build()
+    }
+
+    private fun build(row: Workspace) = Request.Builder().url(api("workspaces", row.id).addPathSegment("builds").build())
+
+    fun stop(row: Workspace): Request = build(row).post(JSONObject().put("transition", "stop").jsonBody()).build()
+
+    fun start(row: Workspace, version: String, update: Boolean): Request {
+        require(validWorkspaceId(version))
+        val body = JSONObject().put("transition", "start").put("template_version_id", version)
+        if (update) body.put("rich_parameter_values", JSONArray()) else body.put("reason", "dashboard")
+        return build(row).post(body.jsonBody()).build()
+    }
+
+    fun cancel(build: WorkspaceBuild): Request {
+        require(build.jobStatus == "pending" || build.jobStatus == "running")
+        val url = api("workspacebuilds", build.id).addPathSegment("cancel")
+            .addQueryParameter("expect_status", build.jobStatus).build()
+        return Request.Builder().url(url).patch(ByteArray(0).toRequestBody()).build()
+    }
+}

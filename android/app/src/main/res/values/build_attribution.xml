@@ -1,0 +1,10 @@
+<resources>
+    <string name="ws_history_by">%1$s by %2$s</string>
+    <string name="ws_reason_api">API</string>
+    <string name="ws_reason_dashboard">Dashboard</string>
+    <string name="ws_reason_cli">CLI</string>
+    <string name="ws_reason_ssh_connection">SSH connection</string>
+    <string name="ws_reason_vscode_connection">VSCode connection</string>
+    <string name="ws_reason_jetbrains_connection">JetBrains connection</string>
+    <string name="ws_reason_task_resume">Task resume</string>
+</resources>

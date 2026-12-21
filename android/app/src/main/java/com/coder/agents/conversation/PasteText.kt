@@ -1,0 +1,20 @@
+package com.coder.agents.conversation
+
+import java.time.LocalDateTime
+
+internal fun pastedAttachment(text: String, now: LocalDateTime = LocalDateTime.now()): DraftFile? {
+    if (text.length < 1000 && text.count { it == '\n' } < 9) return null
+    val bytes = text.toByteArray(Charsets.UTF_8)
+    val info = FileInfo("pasted-text-${stamp(now)}.txt", "text/plain", bytes.size.toLong())
+    return DraftFile(PastedTextFile(info, bytes), info)
+}
+
+private class PastedTextFile(private val info: FileInfo, private val bytes: ByteArray) : LocalFile {
+    override fun describe() = info
+    override fun open() = bytes.inputStream()
+}
+
+private fun stamp(now: LocalDateTime): String {
+    fun pad(value: Int) = value.toString().padStart(2, '0')
+    return "${now.year}-${pad(now.monthValue)}-${pad(now.dayOfMonth)}-${pad(now.hour)}-${pad(now.minute)}-${pad(now.second)}"
+}

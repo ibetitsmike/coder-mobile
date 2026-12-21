@@ -1,0 +1,5 @@
+<resources>
+    <string name="git_line_number">Line %1$d</string>
+    <string name="git_remove_comment">Remove comment</string>
+    <string name="git_comment_note">Add a note, or send the comment as is</string>
+</resources>
