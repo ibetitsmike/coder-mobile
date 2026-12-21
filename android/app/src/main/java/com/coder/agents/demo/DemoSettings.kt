@@ -27,6 +27,7 @@ internal class DemoSettings(private val fixture: (String) -> String) {
             "/api/v2/users/me" -> fixture("user")
             "/api/v2/organizations" -> fixture("organizations")
             "/api/v2/regions" -> fixture("regions")
+            "/api/v2/deployment/ssh" -> fixture("deployment-ssh")
             "/api/v2/entitlements" -> fixture("entitlements")
             "/api/v2/experiments" -> fixture("experiments")
             "/api/v2/ai/providers" -> fixture("ai-providers")

@@ -70,7 +70,9 @@ internal class DemoWorkspaces(fixture: (String) -> String) {
         return when (url.pathSegments[2]) {
             "workspaces" -> listOf(JSONObject().put("type", "data").put("data", workspaces[id]).toString())
             "workspacebuilds" -> buildLogs.optJSONArray(id)?.rows()?.map { it.toString() }
-            "workspaceagents" -> agentLogs.optJSONArray(id)?.let { listOf(it.toString()) }
+            "workspaceagents" -> if (url.pathSegments.last() == "watch-metadata-ws") {
+                listOf(JSONObject().put("type", "data").put("data", JSONArray()).toString())
+            } else agentLogs.optJSONArray(id)?.let { listOf(it.toString()) }
             else -> null
         }
     }

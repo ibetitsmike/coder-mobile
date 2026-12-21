@@ -44,6 +44,7 @@ private val WorkspaceAction.label get() = when (this) {
 @Composable
 internal fun WorkspaceActions(
     controller: WorkspaceController,
+    detail: WorkspaceDetailFeed?,
     row: Workspace,
     now: Instant,
     icon: ImageBitmap?,
@@ -116,17 +117,22 @@ internal fun WorkspaceActions(
         }
     }
     val links: @Composable () -> Unit = {
-        row.chatId?.let { chat ->
-            ActionRow(R.drawable.ic_agents, R.string.ws_chats) { dismiss(); onChat(chat) }
-        }
-        HorizontalDivider(color = colors.borderDefault)
-        ActionRow(R.drawable.ic_external, R.string.ws_open_dashboard, R.string.ws_dashboard_detail) {
-            if (!asPage) dismiss()
-            dashboard()
+        if (asPage) SettingsGroup {
+            DetailLink(stringResource(R.string.ws_open_dashboard), dashboard, icon = { DetailIcon(R.drawable.ic_external) }) {}
+        } else {
+            row.chatId?.let { chat ->
+                ActionRow(R.drawable.ic_agents, R.string.ws_chats) { dismiss(); onChat(chat) }
+            }
+            HorizontalDivider(color = colors.borderDefault)
+            ActionRow(R.drawable.ic_external, R.string.ws_open_dashboard, R.string.ws_dashboard_detail) {
+                dismiss()
+                dashboard()
+            }
         }
     }
     if (asPage) {
-        WorkspaceDetail(controller, row, now, onExpired, dismiss, controls, links)
+        check(detail != null)
+        WorkspaceDetail(controller, detail, row, now, onExpired, dismiss, onChat, controls, links)
     } else if (log) {
         key(row.build.id) { BuildLog(builds, row, now, onExpired) { log = false } }
     } else {
@@ -146,7 +152,7 @@ internal fun WorkspaceActions(
 }
 
 @Composable
-private fun ActionRow(icon: Int, label: Int, detail: Int? = null, onClick: () -> Unit) {
+internal fun ActionRow(icon: Int, label: Int, detail: Int? = null, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = if (detail == null) 52.dp else 64.dp)
         .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 24.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {

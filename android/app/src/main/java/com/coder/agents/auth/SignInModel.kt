@@ -28,6 +28,7 @@ import com.coder.agents.demo.DemoServer
 import com.coder.agents.workspaces.WorkspaceBuilds
 import com.coder.agents.workspaces.WorkspaceController
 import com.coder.agents.workspaces.WorkspaceRequests
+import com.coder.agents.workspaces.WorkspaceDetailFeed
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -92,6 +93,7 @@ internal class SignedIn(
     val chats = DeploymentChats(session, { chat, kind -> alerts?.observe(chat, kind) })
     private val drafts = ConcurrentHashMap<String, Composer>()
     private val proxy = WorkspaceProxy(session)
+    val workspaceDetail = WorkspaceDetailFeed(session, workspaces.builds.requests, wildcard = proxy::wildcard)
     private val feeds = object : LruCache<String, ConversationFeed>(4) {
         override fun create(key: String) = ConversationFeed(session, key, drafts = drafts, preference = read,
             save = save, proxy = proxy, skillDirectory = skills, savedDrafts = savedDrafts)

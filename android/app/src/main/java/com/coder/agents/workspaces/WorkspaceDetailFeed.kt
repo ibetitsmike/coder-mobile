@@ -1,0 +1,136 @@
+package com.coder.agents.workspaces
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.coder.agents.auth.Session
+import com.coder.agents.auth.SessionExpired
+import com.coder.agents.auth.coderHttp
+import com.coder.agents.auth.watch
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
+import okhttp3.Request
+import okhttp3.WebSocket
+import org.json.JSONException
+import org.json.JSONObject
+
+// Keeps one workspace detail page live the web's way (docs/08 sections 4.2
+// and 4.6): a fresh workspace fetch, the workspace watch socket, and one
+// metadata socket per connected agent. Run it only while the page is in the
+// STARTED state; leaving that state cancels every socket.
+internal class WorkspaceDetailFeed(
+    private val session: Session,
+    private val requests: BuildRequests,
+    private val sockets: WebSocket.Factory = coderHttp,
+    private val wildcard: suspend () -> String? = { null },
+) {
+    val origin get() = session.account.origin
+    var workspace by mutableStateOf<Workspace?>(null)
+        private set
+    var loading by mutableStateOf(true)
+        private set
+    var failure by mutableStateOf<Exception?>(null)
+        private set
+    val metadata = mutableStateMapOf<String, List<AgentMetadata>>()
+    var ssh by mutableStateOf<SshConfig?>(null)
+        private set
+    private var watching by mutableStateOf(false)
+    var appHost by mutableStateOf<String?>(null)
+        private set
+
+    // The list keeps polling, so it wins while the watch is down and right
+    // after an action starts a build. Only the list knows the chat.
+    fun current(row: Workspace): Workspace {
+        val live = workspace?.takeIf { watching && it.id == row.id } ?: return row
+        val listed = row.build.created
+        if (listed != null && live.build.created?.isBefore(listed) == true) return row
+        return live.copy(chatId = row.chatId)
+    }
+
+    suspend fun run(id: String) = coroutineScope {
+        if (workspace?.id != id) {
+            workspace = null
+            failure = null
+            metadata.clear()
+        }
+        watching = false
+        val connectedAgents = MutableStateFlow<List<String>>(emptyList())
+        val url = requests.workspace(id)
+        fun apply(row: JSONObject) {
+            if (row.id("id") != id) throw JSONException("Mismatched workspace")
+            workspace = decodeWorkspace(row)
+            connectedAgents.value = workspace?.agents.orEmpty()
+                .filter { it.status == "connected" }.map { it.id }
+        }
+        suspend fun fetch() {
+            loading = true
+            try {
+                apply(JSONObject(session.get(url)))
+                failure = null
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: SessionExpired) {
+                throw e
+            } catch (e: Exception) {
+                failure = e
+            } finally {
+                loading = false
+            }
+        }
+        launch { ssh = fetchSsh() }
+        launch { appHost = wildcard() }
+        launch {
+            fetch()
+            session.watch({ requests.watch(id) }, sockets, onOpen = { fetch(); watching = failure == null },
+                onDisconnect = { watching = false }) { frame ->
+                try {
+                    val event = JSONObject(frame)
+                    if (event.optString("type") == "data") apply(event.getJSONObject("data"))
+                } catch (_: JSONException) {
+                    // Skip a frame the decoder cannot read.
+                }
+            }
+        }
+        launch {
+            connectedAgents.collectLatest { agents ->
+                coroutineScope {
+                    for (agentId in agents) launch { watchMetadata(agentId) }
+                }
+            }
+        }
+    }
+
+    private suspend fun watchMetadata(agentId: String) {
+        val url = requests.agentMetadata(agentId)
+        try {
+            session.watch({ url }, sockets, onOpen = {}, onDisconnect = { metadata.remove(agentId) }) { frame ->
+                try {
+                    val event = JSONObject(frame)
+                    if (event.optString("type") != "data") return@watch
+                    metadata[agentId] = decodeAgentMetadata(event.getJSONArray("data"))
+                } catch (_: JSONException) {
+                    // Skip a frame the decoder cannot read.
+                }
+            }
+        } finally {
+            metadata.remove(agentId)
+        }
+    }
+
+    // The SSH host suffix is auxiliary: a failed fetch keeps null and the page
+    // falls back to the plain coder ssh command, but an expired session still
+    // reaches the caller.
+    private suspend fun fetchSsh(): SshConfig? = try {
+        decodeSshConfig(JSONObject(session.get(requests.sshConfig)))
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: SessionExpired) {
+        throw e
+    } catch (_: Exception) {
+        null
+    }
+}

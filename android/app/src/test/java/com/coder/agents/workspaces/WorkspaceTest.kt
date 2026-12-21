@@ -83,6 +83,63 @@ class WorkspaceTest {
         assertNull(icon(7))
     }
 
+    @Test fun `agents health version name and deadline arrive with the workspace`() {
+        val body = requireNotNull(javaClass.getResourceAsStream("/workspace-detail/captured-local.json"))
+            .bufferedReader().use { it.readText() }
+        val workspace = decodeWorkspace(JSONObject(body))
+        assertTrue(workspace.health.healthy && workspace.health.failingAgents.isEmpty())
+        assertEquals(listOf("main"), workspace.agents.map { it.name })
+        assertEquals("version-28", workspace.build.versionName)
+        assertNull(workspace.build.deadline)
+        val agent = workspace.agents.single()
+        assertEquals("connected", agent.status)
+        assertEquals("ready", agent.lifecycle)
+        assertTrue(agent.health.healthy)
+        assertNull(agent.parentId)
+    }
+
+    @Test fun `a malformed agent is skipped without dropping the workspace`() {
+        val row = JSONObject(sample)
+        val latest = row.getJSONObject("latest_build")
+        latest.put("template_version_name", "v1").put(
+            "deadline", "2026-02-01T19:50:00.001190Z")
+        val resource = JSONObject().put("agents", org.json.JSONArray()
+            .put(JSONObject().put("id", "agent-one").put("name", "main")
+                .put("status", "connected").put("lifecycle_state", "ready")
+                .put("health", JSONObject().put("healthy", false).put("reason", "sleepy"))
+                .put("display_apps", org.json.JSONArray().put("vscode"))
+                .put("apps", org.json.JSONArray().put(JSONObject()
+                    .put("id", "app-one").put("slug", "code").put("health", "healthy"))))
+            .put("not even json"))
+        latest.put("resources", org.json.JSONArray().put(resource))
+        val workspace = decodeWorkspace(row)
+        assertEquals(1, workspace.agents.size)
+        val agent = workspace.agents.single()
+        assertEquals("main", agent.name)
+        assertFalse(agent.health.healthy)
+        assertEquals("sleepy", agent.health.reason)
+        assertEquals(listOf("vscode"), agent.displayApps)
+        assertEquals("code", agent.apps.single().slug)
+        assertEquals("v1", workspace.build.versionName)
+        assertEquals(Instant.parse("2026-02-01T19:50:00.001190Z"), workspace.build.deadline)
+    }
+
+    @Test fun `an unknown agent status or lifecycle stays raw and reads as disconnected`() {
+        val row = JSONObject(sample)
+        val latest = row.getJSONObject("latest_build")
+        val agent = JSONObject().put("id", "agent-one").put("name", "main")
+            .put("status", "hologram").put("lifecycle_state", "dreaming")
+        latest.put("resources", org.json.JSONArray().put(JSONObject().put("agents", org.json.JSONArray().put(agent))))
+        val decoded = decodeWorkspace(row).agents.single()
+        assertEquals("hologram", decoded.status)
+        assertEquals(AgentState.Disconnected, decoded.state())
+        val stale = decoded.copy(status = "connected", lifecycle = "starting")
+        assertEquals(AgentState.Starting, stale.state())
+        assertEquals(AgentState.Ready, stale.copy(lifecycle = "ready").state())
+        assertEquals(AgentState.Stopped, stale.copy(lifecycle = "off").state())
+        assertEquals(AgentState.Timeout, decoded.copy(status = "timeout").state())
+    }
+
     @Test fun `invalid identities or a build for another workspace cannot enter the action list`() {
         for (id in listOf("..", "one,two", "a/b", "", JSONObject.NULL, 123)) {
             assertThrows(JSONException::class.java) { decodeWorkspace(JSONObject(sample).put("owner_id", id)) }

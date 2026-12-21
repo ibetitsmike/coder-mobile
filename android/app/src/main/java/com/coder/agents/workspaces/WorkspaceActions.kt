@@ -76,6 +76,9 @@ internal class BuildRequests(private val origin: HttpUrl) {
 
     fun workspace(row: Workspace) = workspace(row.id)
     fun workspace(id: String) = api("workspaces", id).build()
+    fun watch(id: String) = api("workspaces", id).addPathSegment("watch-ws").build()
+    fun agentMetadata(id: String) = api("workspaceagents", id).addPathSegment("watch-metadata-ws").build()
+    val sshConfig = origin.resolve("/api/v2/deployment/ssh")!!
     fun template(row: Workspace) = api("templates", row.templateId).build()
     fun version(id: String) = api("templateversions", id).build()
     fun logs(id: String, after: Long = 0): HttpUrl {

@@ -312,9 +312,12 @@ outdated workspaces, search across the deployment, or narrow the list with
 a status chip. Status counts appear once all pages have loaded. Pull down to
 refresh, or tap the selected tab to scroll back to the top.
 
-Tap a workspace to open its detail page. Active builds stream their output
-on this page. Use **History** for past builds, or long press a list row for
-quick actions. Available operations depend on your permissions, the template
+Tap a workspace to open its detail page. It shows each agent's state and
+live metadata, the apps you can open in a browser, the linked chat, and
+details such as the template version and a copyable SSH command. The page
+updates while it is open. Desktop apps are listed but do not open on a phone.
+Active builds stream their output here. Use **History** for past builds, or
+long press a list row for quick actions. Available operations depend on your permissions, the template
 and the current build. For a dormant workspace, use **Activate** first.
 Activation alone does not start a build. Restart waits for
 the stop to succeed before starting. Keep the app running until the new build

@@ -125,7 +125,7 @@ internal fun SettingsScreen(account: SignedIn, scroll: ScrollState, onExpired: (
 }
 
 @Composable
-private fun SettingsGroup(content: @Composable ColumnScope.() -> Unit) {
+internal fun SettingsGroup(content: @Composable ColumnScope.() -> Unit) {
     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = CoderTheme.colors.surfaceSecondary) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), content = content)
     }

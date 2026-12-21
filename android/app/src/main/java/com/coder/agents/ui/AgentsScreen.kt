@@ -95,7 +95,7 @@ internal fun AgentsHome(signedIn: SignedIn, selection: ChatSelection, avatarAppr
             onExpired = onExpired, conversation = conversation, newChat = signedIn.newChat,
             onChat = ::open, onCreate = { selection.section = HomeSection.Agents; selection.creating = true },
             workspaces = { list ->
-                WorkspaceScreen(signedIn.workspaces, list, host, onExpired, onChat = ::open, openDashboard = {
+                WorkspaceScreen(signedIn.workspaces, signedIn.workspaceDetail, list, host, onExpired, onChat = ::open, openDashboard = {
                     context.openWebLink(it)
                 })
             },
