@@ -96,7 +96,7 @@ internal fun WorkspaceDetail(
                 }
                 val build = row.build
                 var retries by remember(build.id) { mutableIntStateOf(0) }
-                DetailSection(stringResource(R.string.ws_build_log), trailing = {
+                DetailSection(stringResource(R.string.ws_build_log), outlined = true, trailing = {
                     TextButton(onClick = { history = true }) { Text(stringResource(R.string.ws_history), style = type.button) }
                 }) {
                     if (logs != null) key(build.id, retries) {

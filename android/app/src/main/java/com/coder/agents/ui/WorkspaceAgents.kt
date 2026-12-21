@@ -1,11 +1,14 @@
 package com.coder.agents.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -26,7 +29,8 @@ import com.coder.agents.workspaces.*
 import java.time.Instant
 
 @Composable
-internal fun DetailSection(title: String, trailing: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+internal fun DetailSection(title: String, trailing: (@Composable () -> Unit)? = null, outlined: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().heightIn(min = 32.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -34,7 +38,10 @@ internal fun DetailSection(title: String, trailing: (@Composable () -> Unit)? = 
                 color = CoderTheme.colors.contentSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             trailing?.invoke()
         }
-        SettingsGroup(content)
+        if (outlined) Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = CoderTheme.colors.surfacePrimary,
+            border = BorderStroke(1.dp, CoderTheme.colors.borderDefault)) {
+            Column(Modifier.padding(12.dp), content = content)
+        } else SettingsGroup(content)
     }
 }
 
