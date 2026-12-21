@@ -122,7 +122,7 @@ internal fun WorkspaceScreen(
     if (detailId != null && page != null && row == null) LaunchedEffect(detailId) { detailId = null }
     if (row != null) {
         Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-            WorkspaceActions(controller, detail, row, now, icons.image(row.templateIcon), onExpired, onChat,
+            WorkspaceActions(controller, detail, detail.current(row), now, icons.image(row.templateIcon), onExpired, onChat,
                 dashboard = { dashboard(row) }, dismiss = { detailId = null }, asPage = true)
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
         }

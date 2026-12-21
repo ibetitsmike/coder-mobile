@@ -66,9 +66,11 @@ import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
+import okhttp3.Protocol
 import okhttp3.Request
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import okhttp3.WebSocket
-import okhttp3.WebSocketListener
 
 class DesignActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -128,7 +130,7 @@ class DesignActivity : ComponentActivity() {
                                     })
                                 },
                                 workspaces = { list ->
-                                    WorkspaceScreen(workspaces, remember { sampleDetailFeed() }, list, host, ::finish,
+                                    WorkspaceScreen(workspaces, remember { sampleDetailFeed(workspaces) }, list, host, ::finish,
                                         chat, openDashboard = { finish() },
                                         initialActions = "quota-api".takeIf { screen == "10-workspace-actions" })
                                 },
@@ -337,19 +339,53 @@ private fun SampleGit(composer: SampleComposer, pane: Boolean = false, expanded:
         }, onViewPr = {})
 }
 
-// A detail feed whose requests all fail: the harness detail page falls back
-// to the row it opened from, the same way a network error does.
-private fun sampleDetailFeed(): WorkspaceDetailFeed {
-    val origin = "https://coder.example.com".toHttpUrl()
-    val account = Account(origin, "client", origin.resolve("token")!!, origin.resolve("revoke")!!,
-        "sample", "demo", Tokens("first", "refresh"))
-    val session = Session(account, OAuth(OkHttpClient.Builder()
-        .addInterceptor { throw IOException() }.build())) {}
-    val sockets = object : WebSocket.Factory {
-        override fun newWebSocket(request: Request, listener: WebSocketListener): WebSocket =
-            throw IOException()
+private fun sampleDetailFeed(workspaces: WorkspaceController): WorkspaceDetailFeed {
+    val origin = "https://coder.example.com/".toHttpUrl()
+    fun response(request: Request, body: String) = Response.Builder().request(request).protocol(Protocol.HTTP_1_1)
+        .code(200).message("OK").body(body.toResponseBody()).build()
+    fun workspace(id: String): String {
+        val row = workspaces.feed.page?.rows.orEmpty().first { it.id == id }
+        val running = row.build.status == "running"
+        val agents = if (!running) "" else """{"id":"agent","name":"main","status":"connected","lifecycle_state":"ready",
+            "health":{"healthy":true},"apps":[
+            {"id":"code","slug":"code-server","display_name":"code-server","health":"healthy"},
+            {"id":"jupyter","slug":"jupyter","display_name":"Jupyter Notebook","health":"disabled"},
+            {"id":"ide","slug":"ide","display_name":"Desktop IDE","external":true,"url":"vscode://open","health":"disabled"}]}"""
+        return """{"id":"$id","name":"${row.name}","owner_id":"${row.ownerId}","owner_name":"${row.ownerName}",
+            "template_id":"${row.templateId}","template_name":"${row.template}","last_used_at":"${row.lastUsed ?: Instant.now()}",
+            "outdated":${row.outdated},"health":{"healthy":true},"latest_build":{"id":"${row.build.id}","workspace_id":"$id",
+            "status":"${row.build.status}","transition":"start","template_version_name":"brave_lamport4",
+            "job":{"status":"succeeded"},"resources":[{"agents":[$agents]}]}}"""
     }
-    return WorkspaceDetailFeed(session, BuildRequests(origin), sockets)
+    val client = OkHttpClient.Builder().addInterceptor { chain ->
+        val request = chain.request()
+        val path = request.url.pathSegments
+        when {
+            path.last() == "ssh" -> response(request, """{"hostname_suffix":"coder"}""")
+            path[path.lastIndex - 1] == "workspaces" -> response(request, workspace(path.last()))
+            else -> throw IOException()
+        }
+    }.build()
+    val account = Account(origin, "client", origin, origin, "sample", "demo", Tokens("sample", "sample"))
+    val sockets = WebSocket.Factory { request, listener ->
+        val socket = object : WebSocket {
+            override fun request() = request
+            override fun queueSize() = 0L
+            override fun send(text: String) = false
+            override fun send(bytes: okio.ByteString) = false
+            override fun close(code: Int, reason: String?) = true
+            override fun cancel() = Unit
+        }
+        listener.onOpen(socket, response(request, ""))
+        if (request.url.encodedPath.endsWith("watch-metadata-ws")) {
+            fun item(key: String, label: String, value: String) = """{"description":{"key":"$key","display_name":"$label","interval":10,
+                "timeout":1},"result":{"value":"$value","age":1,"error":"","collected_at":"${Instant.now()}"}}"""
+            listener.onMessage(socket, """{"type":"data","data":[${item("cpu", "CPU usage", "34%")},
+                ${item("ram", "Memory usage", "5.1 / 16 GB")},${item("disk", "Home disk", "61%")},${item("up", "Uptime", "3 days")}]}""")
+        }
+        socket
+    }
+    return WorkspaceDetailFeed(Session(account, OAuth(client)) {}, BuildRequests(origin), sockets)
 }
 
 private fun sampleWorkspaces(scope: CoroutineScope): WorkspaceController {

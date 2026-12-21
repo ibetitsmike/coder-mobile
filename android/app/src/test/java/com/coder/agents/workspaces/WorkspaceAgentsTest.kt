@@ -80,31 +80,51 @@ class WorkspaceAgentsTest {
         val agent = workspace().agents.first()
         val app = agent.apps.single().copy(subdomain = false, subdomainName = null)
         assertEquals("https://coder.example.com/@demo/dev.main/apps/code/",
-            agentAppUrl(app, workspace(), agent, origin).toString())
+            agentAppUrl(app, workspace(), agent, origin, null).toString())
         val spaced = app.copy(slug = "50 off")
         assertEquals("https://coder.example.com/@demo/dev.main/apps/50%20off/",
-            agentAppUrl(spaced, workspace(), agent, origin).toString())
+            agentAppUrl(spaced, workspace(), agent, origin, null).toString())
     }
 
     @Test fun `subdomain apps fall back to the path form without a region`() {
         val origin = "https://coder.example.com/".toHttpUrl()
         val agent = workspace().agents.first()
-        val url = agentAppUrl(agent.apps.single(), workspace(), agent, origin)
+        val url = agentAppUrl(agent.apps.single(), workspace(), agent, origin, null)
         assertEquals("https://coder.example.com/@demo/dev.main/apps/code/", url.toString())
     }
 
     @Test fun `command apps and unusable external urls have no link`() {
         val origin = "https://coder.example.com/".toHttpUrl()
         val agent = workspace().agents.first()
-        assertNull(agentAppUrl(AgentApp("a", "run", command = "top"), workspace(), agent, origin))
+        assertNull(agentAppUrl(AgentApp("a", "run", command = "top"), workspace(), agent, origin, null))
         assertNull(agentAppUrl(AgentApp("a", "ide", external = true, url = "vscode://coder.coder-remote/open"),
-            workspace(), agent, origin))
+            workspace(), agent, origin, null))
         assertNull(agentAppUrl(AgentApp("a", "ide", external = true,
             url = "vscode://coder.coder-remote/open?url=https://coder.example.com&token=\$SESSION_TOKEN"),
-            workspace(), agent, origin))
+            workspace(), agent, origin, null))
         assertEquals("https://status.example.com/",
             agentAppUrl(AgentApp("a", "status", external = true, url = "https://status.example.com/"),
-                workspace(), agent, origin).toString())
-        assertNull(agentAppUrl(AgentApp("a", "broken", external = true), workspace(), agent, origin))
+                workspace(), agent, origin, null).toString())
+        assertNull(agentAppUrl(AgentApp("a", "broken", external = true), workspace(), agent, origin, null))
+    }
+
+    @Test fun `subdomain apps use the region host on the deployment scheme`() {
+        val origin = "https://coder.example.com/".toHttpUrl()
+        val agent = workspace().agents.first()
+        val app = agent.apps.single().copy(subdomain = true, subdomainName = "code--main--dev--demo")
+        assertEquals("https://code--main--dev--demo.apps.example.com/",
+            agentAppUrl(app, workspace(), agent, origin, "*.apps.example.com").toString())
+        assertEquals("https://coder.example.com/@demo/dev.main/apps/code/",
+            agentAppUrl(app.copy(subdomainName = null), workspace(), agent, origin, "*.apps.example.com").toString())
+    }
+
+    @Test fun `only current percentages and ratios fill a meter`() {
+        fun meter(value: String, stale: Boolean = false) = AgentMetadata("k", "CPU", value, stale = stale).meter
+        assertEquals(0.345f, meter("34.5 %")!!, 0.001f)
+        assertEquals(0.25f, meter("4/16GiB")!!, 0.001f)
+        assertEquals(1f, meter("130%")!!, 0f)
+        assertNull(meter("4 / 0 GB"))
+        assertNull(meter("up 3 days"))
+        assertNull(meter("50%", stale = true))
     }
 }

@@ -26,7 +26,9 @@ internal class WorkspaceDetailFeed(
     private val session: Session,
     private val requests: BuildRequests,
     private val sockets: WebSocket.Factory = coderHttp,
+    private val wildcard: suspend () -> String? = { null },
 ) {
+    val origin get() = session.account.origin
     var workspace by mutableStateOf<Workspace?>(null)
         private set
     var loading by mutableStateOf(true)
@@ -36,11 +38,25 @@ internal class WorkspaceDetailFeed(
     val metadata = mutableStateMapOf<String, List<AgentMetadata>>()
     var ssh by mutableStateOf<SshConfig?>(null)
         private set
-    private val connectedAgents = MutableStateFlow<List<String>>(emptyList())
+    var appHost by mutableStateOf<String?>(null)
+        private set
+
+    // The list knows the chat, and is newer right after an action starts a build.
+    fun current(row: Workspace): Workspace {
+        val live = workspace?.takeIf { it.id == row.id } ?: return row
+        val listed = row.build.created
+        if (listed != null && live.build.created?.isBefore(listed) == true) return row
+        return live.copy(chatId = row.chatId)
+    }
 
     suspend fun run(id: String) = coroutineScope {
+        if (workspace?.id != id) {
+            workspace = null
+            failure = null
+            metadata.clear()
+        }
+        val connectedAgents = MutableStateFlow<List<String>>(emptyList())
         val url = requests.workspace(id)
-        val watch = url.newBuilder().addPathSegment("watch-ws").build()
         fun apply(row: JSONObject) {
             if (row.id("id") != id) throw JSONException("Mismatched workspace")
             workspace = decodeWorkspace(row)
@@ -62,12 +78,11 @@ internal class WorkspaceDetailFeed(
                 loading = false
             }
         }
-        launch {
-            ssh = fetchSsh()
-        }
+        launch { ssh = fetchSsh() }
+        launch { appHost = wildcard() }
         launch {
             fetch()
-            session.watch({ watch }, sockets, onOpen = { fetch() }) { frame ->
+            session.watch({ requests.watch(id) }, sockets, onOpen = { fetch() }) { frame ->
                 try {
                     val event = JSONObject(frame)
                     if (event.optString("type") == "data") apply(event.getJSONObject("data"))

@@ -117,14 +117,17 @@ internal fun WorkspaceActions(
         }
     }
     val links: @Composable () -> Unit = {
-        // The detail page shows the chat under the agent sections instead.
-        if (!asPage) row.chatId?.let { chat ->
-            ActionRow(R.drawable.ic_agents, R.string.ws_chats) { dismiss(); onChat(chat) }
-        }
-        HorizontalDivider(color = colors.borderDefault)
-        ActionRow(R.drawable.ic_external, R.string.ws_open_dashboard, R.string.ws_dashboard_detail) {
-            if (!asPage) dismiss()
-            dashboard()
+        if (asPage) SettingsGroup {
+            DetailLink(stringResource(R.string.ws_open_dashboard), dashboard, icon = { DetailIcon(R.drawable.ic_external) }) {}
+        } else {
+            row.chatId?.let { chat ->
+                ActionRow(R.drawable.ic_agents, R.string.ws_chats) { dismiss(); onChat(chat) }
+            }
+            HorizontalDivider(color = colors.borderDefault)
+            ActionRow(R.drawable.ic_external, R.string.ws_open_dashboard, R.string.ws_dashboard_detail) {
+                dismiss()
+                dashboard()
+            }
         }
     }
     if (asPage) {

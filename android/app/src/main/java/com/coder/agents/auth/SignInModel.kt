@@ -89,11 +89,11 @@ internal class SignedIn(
         pages.feed(query, session::request)
     }
     val workspaceLogs = WorkspaceToolLogs(session, workspaces.builds, expired)
-    val workspaceDetail = WorkspaceDetailFeed(session, workspaces.builds.requests)
     val alerts = if (session.demo == null) AgentAlerts(application, session, prefs, scope, workspaces, expired) else null
     val chats = DeploymentChats(session, { chat, kind -> alerts?.observe(chat, kind) })
     private val drafts = ConcurrentHashMap<String, Composer>()
     private val proxy = WorkspaceProxy(session)
+    val workspaceDetail = WorkspaceDetailFeed(session, workspaces.builds.requests, wildcard = proxy::wildcard)
     private val feeds = object : LruCache<String, ConversationFeed>(4) {
         override fun create(key: String) = ConversationFeed(session, key, drafts = drafts, preference = read,
             save = save, proxy = proxy, skillDirectory = skills, savedDrafts = savedDrafts)

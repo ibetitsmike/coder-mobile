@@ -62,8 +62,6 @@ internal fun WorkspaceDetail(
             }
         }
     }
-    // The watched workspace replaces the list row as soon as it arrives.
-    val live = detail.workspace ?: row
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
@@ -76,35 +74,39 @@ internal fun WorkspaceDetail(
         }
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 20.dp)) {
             Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(live.displayName(controller.userId), Modifier.semantics { heading() }, style = type.title)
-                Text(live.template, style = type.body, color = colors.contentSecondary)
+                Text(row.displayName(controller.userId), Modifier.semantics { heading() }, style = type.title)
+                Text(row.template, style = type.body, color = colors.contentSecondary)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    WorkspaceStatusBadge(live.build.status)
-                    if (!live.health.healthy) Text(stringResource(R.string.ws_unhealthy), style = type.label, color = colors.contentWarning)
-                    if (live.dormant) Text(stringResource(R.string.ws_dormant), style = type.label, color = colors.contentWarning)
-                    if (live.outdated) Text(stringResource(R.string.ws_filter_outdated), style = type.label, color = colors.contentLink)
+                    WorkspaceStatusBadge(row.build.status)
+                    if (!row.health.healthy) Text(stringResource(R.string.ws_unhealthy), style = type.label, color = colors.contentWarning)
+                    if (row.dormant) Text(stringResource(R.string.ws_dormant), style = type.label, color = colors.contentWarning)
+                    if (row.outdated) Text(stringResource(R.string.ws_filter_outdated), style = type.label, color = colors.contentLink)
                 }
-                live.build.error?.let { Text(it, style = type.bodySmall, color = colors.contentDestructive) }
+                row.build.error?.let { Text(it, style = type.bodySmall, color = colors.contentDestructive) }
                 detail.failure?.let { WorkspaceError(it, retry = { attempt++ }) }
                 controls()
             }
-            HorizontalDivider(color = colors.borderDefault)
-            WorkspaceDetailSections(detail, live, controller.userId, now, onChat)
-            HorizontalDivider(color = colors.borderDefault)
-            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.ws_build_log), Modifier.weight(1f).semantics { heading() }, style = type.heading)
-                    TextButton(onClick = { history = true }) { Text(stringResource(R.string.ws_history)) }
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                for (agent in row.agents) AgentSections(detail, row, agent)
+                row.chatId?.let { chat ->
+                    DetailSection(stringResource(R.string.ws_chats)) {
+                        DetailLink(stringResource(R.string.ws_open_chat), onClick = { onChat(chat) },
+                            icon = { DetailIcon(R.drawable.ic_agents) }) { Chevron(false) }
+                    }
                 }
-                val build = live.build
-                var attempt by remember(build.id) { mutableIntStateOf(0) }
-                if (logs != null) key(build.id, attempt) {
-                    BuildSection(logs, build.id, if (build.logsOverflowed) Overflow.Truncated else Overflow.None,
-                        build.active, viewportLines = 16, retry = { attempt++ })
+                val build = row.build
+                var retries by remember(build.id) { mutableIntStateOf(0) }
+                DetailSection(stringResource(R.string.ws_build_log), trailing = {
+                    TextButton(onClick = { history = true }) { Text(stringResource(R.string.ws_history), style = type.button) }
+                }) {
+                    if (logs != null) key(build.id, retries) {
+                        BuildSection(logs, build.id, if (build.logsOverflowed) Overflow.Truncated else Overflow.None,
+                            build.active, viewportLines = 16, retry = { retries++ })
+                    }
                 }
+                WorkspaceFacts(row, controller.userId, detail.ssh, now)
+                links()
             }
-            HorizontalDivider(color = colors.borderDefault)
-            links()
         }
     }
     if (history) BuildHistorySheet(controller.builds, row, now, onExpired) { history = false }

@@ -200,4 +200,46 @@ class WorkspaceDetailFeedTest {
             }
         }
     }
+
+    @Test fun `another workspace never sees the previous one`() = runBlocking {
+        val client = okhttp { request ->
+            when (request.url.encodedPath) {
+                "/api/v2/workspaces/w" -> body(200, workspaceJson().toString())
+                "/api/v2/deployment/ssh" -> body(200, "{}")
+                else -> throw IOException()
+            }
+        }
+        val metadata = JSONObject().put("type", "data").put("data", metadataJson()).toString()
+        val feed = WorkspaceDetailFeed(session(client), BuildRequests(origin), frames(mapOf(
+            "/api/v2/workspaces/w/watch-ws" to { listener -> open(listener) },
+            "/api/v2/workspaceagents/a1/watch-metadata-ws" to { listener -> open(listener, metadata) })))
+        val first = launch { feed.run("w") }
+        withTimeout(3000) { while (feed.metadata.isEmpty()) kotlinx.coroutines.delay(10) }
+        first.cancelAndJoin()
+        val other = decodeWorkspace(workspaceJson().put("id", "x").put("name", "other")
+            .apply { getJSONObject("latest_build").put("workspace_id", "x") })
+        assertEquals("other", feed.current(other).name)
+        val second = launch { feed.run("x") }
+        withTimeout(3000) { while (feed.failure == null) kotlinx.coroutines.delay(10) }
+        assertNull(feed.workspace)
+        assertTrue(feed.metadata.isEmpty())
+        second.cancelAndJoin()
+    }
+
+    @Test fun `the live row keeps the chat and yields to a newer listed build`() = runBlocking {
+        fun row(created: String) = workspaceJson().apply { getJSONObject("latest_build").put("created_at", created) }
+        val client = okhttp { request ->
+            if (request.url.encodedPath == "/api/v2/workspaces/w") body(200, row("2026-12-01T10:00:00Z").toString())
+            else body(404, "{}")
+        }
+        val feed = WorkspaceDetailFeed(session(client), BuildRequests(origin), frames(emptyMap()))
+        val job = launch { feed.run("w") }
+        withTimeout(3000) { while (feed.workspace == null) kotlinx.coroutines.delay(10) }
+        val listed = decodeWorkspace(row("2026-12-01T10:00:00Z")).copy(chatId = "chat", name = "listed")
+        assertEquals("dev", feed.current(listed).name)
+        assertEquals("chat", feed.current(listed).chatId)
+        val started = decodeWorkspace(row("2026-12-01T10:05:00Z")).copy(name = "listed")
+        assertEquals("listed", feed.current(started).name)
+        job.cancelAndJoin()
+    }
 }

@@ -222,38 +222,28 @@ internal fun sshCommand(
     }
 }
 
-// The characters encodeURIComponent leaves alone, for an app slug.
-private const val slugKeep = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.!~*'()"
-
-// getAppHref (site/src/modules/apps/apps.ts:131-168) reduced to the forms a
-// phone can open. Android never queries the regions API, so a subdomain app
-// falls back to the path form on the deployment origin. A command app opens
-// the web terminal and an external URL the browser cannot take (a custom
-// protocol, or a $SESSION_TOKEN placeholder that would need token minting)
-// has no link here.
-internal fun agentAppUrl(
-    app: AgentApp,
-    workspace: Workspace,
-    agent: WorkspaceAgent,
-    origin: HttpUrl,
-): HttpUrl? {
-    if (app.external) {
-        val url = app.url ?: return null
-        if (url.contains("\$SESSION_TOKEN")) return null
-        return url.toHttpUrlOrNull()
-    }
+// getAppHref (site/src/modules/apps/apps.ts:131-168). A command app opens the
+// web terminal and an app with a custom scheme needs a desktop IDE, so neither
+// has a link here.
+internal fun agentAppUrl(app: AgentApp, workspace: Workspace, agent: WorkspaceAgent, origin: HttpUrl, host: String?): HttpUrl? {
+    if (app.external) return app.url?.toHttpUrlOrNull()
     if (app.command != null) return null
-    val base = origin.toString().removeSuffix("/")
-    val slug = encodeSlug(app.slug)
-    return "$base/@${workspace.ownerName}/${workspace.name}.${agent.name}/apps/$slug/".toHttpUrlOrNull()
-}
-
-// Keep the trailing slash: the backend redirects a path app without it.
-private fun encodeSlug(value: String) = buildString {
-    for (byte in value.toByteArray(Charsets.UTF_8)) {
-        val char = byte.toInt().toChar()
-        if (char in slugKeep) append(char) else append('%').append(HEX[(byte.toInt() shr 4) and 0xF]).append(HEX[byte.toInt() and 0xF])
+    if (!host.isNullOrEmpty() && app.subdomain && app.subdomainName != null) {
+        return "${origin.scheme}://${host.replace("*", app.subdomainName)}/".toHttpUrlOrNull()
     }
+    // The backend redirects a path app without the trailing slash.
+    return origin.newBuilder().encodedPath("/").addPathSegment("@${workspace.ownerName}")
+        .addPathSegment("${workspace.name}.${agent.name}").addPathSegment("apps").addPathSegment(app.slug)
+        .addPathSegment("").build()
 }
 
-private const val HEX = "0123456789ABCDEF"
+private val percent = Regex("""(\d+(?:\.\d+)?)\s*%""")
+private val ratio = Regex("""(\d+(?:\.\d+)?)\s*/\s*(\d+(?:\.\d+)?)\s*[A-Za-z]*""")
+
+// A fill for values such as "34%" or "5.1 / 16 GB".
+internal val AgentMetadata.meter: Float? get() {
+    if (loading || stale || failed) return null
+    percent.matchEntire(value)?.let { return (it.groupValues[1].toFloat() / 100).coerceIn(0f, 1f) }
+    val (used, total) = ratio.matchEntire(value)?.destructured ?: return null
+    return if (total.toFloat() > 0) (used.toFloat() / total.toFloat()).coerceIn(0f, 1f) else null
+}
