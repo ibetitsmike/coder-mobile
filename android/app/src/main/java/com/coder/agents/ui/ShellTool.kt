@@ -34,7 +34,7 @@ internal fun ShellTool(tool: MessageBlock.Tool, shell: ShellCommand, raw: String
     val start = if (running && !poll && !shell.backgrounded) {
         tool.startedAt?.toEpochMilli() ?: if (recessed) null else rememberSaveable { System.currentTimeMillis() }
     } else null
-    if (!poll && running && !hasDetails && !shell.backgrounded) {
+    if (!recessed && !poll && running && !hasDetails && !shell.backgrounded) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             CoderSpinner()
@@ -48,11 +48,11 @@ internal fun ShellTool(tool: MessageBlock.Tool, shell: ShellCommand, raw: String
     val checking = running || shell.processRunning
     val label = shellLabel(tool, shell, running && (recessed || poll), !running && failed)
     val signal = shell.signal?.takeUnless { checking }
-    val preview = hasDetails || !poll && (running || shell.backgrounded || signal != null)
+    val preview = hasDetails || !recessed && !poll && (running || shell.backgrounded || signal != null)
     val auto = mode == DisplayPreferences.Auto
     val body: (@Composable () -> Unit)? = if (poll && !hasDetails) null else {
         {
-            if (start != null) CommandElapsed(start, Modifier.padding(start = 12.dp, top = 8.dp))
+            if (start != null && !recessed) CommandElapsed(start, Modifier.padding(start = 12.dp, top = 8.dp))
             ToolDetail(buildAnnotatedString {
                 withStyle(SpanStyle(color = colors.contentPrimary)) { append(shell.command) }
                 if (output.isNotEmpty()) {
@@ -76,14 +76,16 @@ internal fun ShellTool(tool: MessageBlock.Tool, shell: ShellCommand, raw: String
                     "terminate" -> stringResource(R.string.tool_signal_terminated)
                     else -> null
                 }
-                Icon(painterResource(if (signal == null) R.drawable.ic_tool_terminal else R.drawable.ic_signal),
-                    description, Modifier.size(16.dp), tint = colors.contentSecondary)
+                Icon(painterResource(if (signal == null) toolIcon(tool.name) else R.drawable.ic_signal),
+                    description, Modifier.size(16.dp), tint = if (recessed && checking) colors.contentLink else colors.contentSecondary)
             },
             secondaryLabel = if (recessed) receiptDuration(shell.durationMs?.toLong())
                 else shell.duration.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.tool_command_duration, it) },
-            actions = {
-                if (!poll) CopyButton(shell.command, stringResource(R.string.tool_copy_command))
-                else if (output.isNotBlank()) CopyButton(output, stringResource(R.string.tool_copy_output))
+            actions = if (recessed && start != null) ({ CommandElapsed(start) }) else null,
+            copy = when {
+                !poll -> shell.command to stringResource(R.string.tool_copy_command)
+                output.isNotBlank() -> output to stringResource(R.string.tool_copy_output)
+                else -> null
             }, content = body)
     }
 }

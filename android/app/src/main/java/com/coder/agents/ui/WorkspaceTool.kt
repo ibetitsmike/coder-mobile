@@ -41,7 +41,7 @@ internal fun WorkspaceTool(name: String, label: String, output: JSONObject?, run
             } else if (view.record?.workspaceId != null) LogNotice(R.string.ws_tool_loading)
         }
     })
-    ToolCard(label, null, running, failed, initiallyExpanded = running, proseHeader = true,
+    ToolCard(label, null, running, failed, initiallyExpanded = running, proseHeader = true, leadingIcon = { ToolIcon(name, running) },
         actions = if (link == null) null else ({
             IconButton(onClick = { context.openWebLink(link) }) {
                 Icon(painterResource(R.drawable.ic_external), stringResource(R.string.ws_tool_view),

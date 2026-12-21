@@ -52,23 +52,7 @@ internal fun receiptFileLabel(name: String, file: String, running: Boolean, fail
     return stringResource(verb, file)
 }
 
-internal fun ReceiptLine.icon(): Int {
-    val name = call?.tool?.name ?: return R.drawable.ic_receipt_lightbulb
-    return when (name) {
-        "execute", "process_list", "process_signal" -> R.drawable.ic_tool_terminal
-        "process_output" -> R.drawable.ic_receipt_activity
-        "edit_files", "write_file" -> R.drawable.ic_queue_edit
-        "read_file", "read_skill", "read_skill_file" -> R.drawable.ic_receipt_file_text
-        "web_search" -> R.drawable.ic_receipt_globe
-        "computer" -> R.drawable.ic_receipt_monitor
-        "attach_file" -> R.drawable.ic_receipt_paperclip
-        "advisor" -> R.drawable.ic_receipt_compass
-        "find_tools" -> R.drawable.ic_search
-        "read_template", "list_templates", "create_workspace", "start_workspace", "stop_workspace" -> R.drawable.ic_workspaces
-        "list_agents", "list_subagent_models" -> R.drawable.ic_bot
-        else -> if (childAction(name) != null || AcpAction.from(name) != null) R.drawable.ic_bot else R.drawable.ic_receipt_wrench
-    }
-}
+internal fun ReceiptLine.icon(): Int = call?.tool?.name?.let(::toolIcon) ?: R.drawable.ic_receipt_lightbulb
 
 @Composable
 internal fun Receipt.tallyLabels(): List<String> {

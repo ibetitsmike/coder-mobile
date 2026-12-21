@@ -130,6 +130,7 @@ class DesignActivity : ComponentActivity() {
                             SampleThread(composer, { screen = "04-chats" }) { screen = "07-panel-git" }
                             if (screen == "07-panel-git") SampleGit(composer) { screen = "06-conversation" }
                         }
+                        "work-summary" -> ConversationScreen(remember { sampleSteps() }, onBack = ::finish, onRetry = {}, onOlder = {}) {}
                         "08-composer-model-picker", "new-chat-organization" -> composer.NewChat { screen = "04-chats" }
                         else -> WelcomeScreen(onConnect = { screen = "02-deployment-url" }, onDocs = ::finish)
                     }
@@ -229,6 +230,46 @@ private fun sampleConversation(panel: Boolean = false): ConversationView {
         history = ConversationState("2", messages, emptyList(), false, 1, live = live),
         record = ChatRecord("Fix flaky provisioner test", "running", false, "work", null, owned = true),
         workspace = BoundWorkspace("coder-dev-demo"), preferences = DisplayPreferences(shell = "auto", diff = "always_collapsed"),
+    )
+}
+
+private fun sampleSteps(): ConversationView {
+    fun tool(id: String, name: String, args: String, live: Boolean = false) =
+        MessageBlock.Tool(id, name, Payload(args, false), false, live = live)
+    fun result(output: String, failed: Boolean = false) = ToolResult(Payload(output, false), failed, false, "")
+    val done = MessageContent(listOf(
+        MessageBlock.Text("**Checking the deployment**\n\nThe poll should finish before the merge hold lifts.", true, false),
+        tool("poll", "process_output", """{"process_id":"deploy-poll"}"""),
+        tool("git", "execute", """{"command":"cd coder && git fetch && git status && git rev-parse HEAD"}"""),
+        tool("agents", "list_agents", "{}"),
+        tool("read", "read_file", """{"path":"provisionerd/runner.go"}"""),
+        tool("edit", "edit_files", """{"files":[{"path":"provisionerd/runner.go"}]}"""),
+        tool("test", "execute", """{"command":"go test ./provisionerd"}"""),
+        tool("web", "web_search", "{}"),
+        tool("start", "start_workspace", "{}"),
+        tool("spawn", "spawn_agent", """{"title":"Review the fix","prompt":"Review the diff."}"""),
+        tool("memory", "memory__consolidate", """{"model_intent":"Consolidate memory"}"""),
+    ), mapOf(
+        "poll" to result("""{"output":"deployed","exit_code":0}"""),
+        "git" to result("""{"output":"On branch main","exit_code":0,"wall_duration_ms":4200}"""),
+        "agents" to result("""{"agents":[{}],"total":52}"""),
+        "read" to result("""{"content":"package provisionerd"}"""),
+        "edit" to result("""{"files":[{"path":"provisionerd/runner.go","diff":"--- a/runner.go\n+++ b/runner.go\n@@ -1,2 +1,3 @@\n-sleep()\n+tick()\n+flush()\n"}]}"""),
+        "test" to result("""{"output":"FAIL","exit_code":1,"wall_duration_ms":65000}""", failed = true),
+        "web" to result("""{"results":[]}"""),
+        "start" to result("""{"workspace_name":"dev"}"""),
+        "spawn" to result("""{"chat_id":"9","status":"completed"}"""),
+        "memory" to result("{}"),
+    ))
+    val live = MessageContent(listOf(tool("again", "execute", """{"command":"go test -count=200"}""", live = true)))
+    return ConversationView(
+        history = ConversationState("2", listOf(
+            ChatMessage(1, "user", MessageContent(listOf(MessageBlock.Text("Is it deployed?", false, false)))),
+            ChatMessage(2, "assistant", done),
+            ChatMessage(3, "assistant", MessageContent(listOf(MessageBlock.Text("**Deployed.** Production matches `main`.", false, false)))),
+        ), emptyList(), false, 1, live = live),
+        record = ChatRecord("Fork maintainer", "running", false, "work", null, owned = true),
+        workspace = BoundWorkspace("fork-maintainer"), preferences = DisplayPreferences(diff = "always_collapsed", collapseSteps = true),
     )
 }
 

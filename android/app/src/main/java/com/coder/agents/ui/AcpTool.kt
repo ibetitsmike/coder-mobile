@@ -44,7 +44,7 @@ internal fun AcpTool(action: AcpAction, session: AcpSession, args: JSONObject?, 
     val hasContent = wait || prompt.isNotEmpty() || error.isNotEmpty()
     val failed = result?.failed == true
     ToolCard(acpLabel(action, session, running), detail = null, running = running, failed = failed || error.isNotEmpty(),
-        initiallyExpanded = true, content = if (!hasContent) null else ({
+        initiallyExpanded = true, leadingIcon = { ToolIcon("spawn_agent", running) }, content = if (!hasContent) null else ({
             Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (wait) {
                     val stream = result?.acp

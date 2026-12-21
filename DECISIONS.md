@@ -349,6 +349,14 @@ can always see where a chat will run. The MCP pill shows even when no server
 is available and opens **Manage** from there. The plus menu keeps its MCP
 entry and no longer lists the project.
 
+### O12 Android tool rows follow the iOS work summary (2026-12-21)
+
+Inside an expanded work summary on Android every tool shows its icon. Icons,
+labels, times and chevrons line up, and thin rules separate the rows, as in
+the collapsed summary. **Copy** appears on a row once it is open, where the
+web shows it on hover. Commands use the boxed terminal icon that iOS uses.
+Rows are 44 dp tall and span the full width of the card.
+
 ## Parity choices
 
 Calls made to match the web where the product owner may want something

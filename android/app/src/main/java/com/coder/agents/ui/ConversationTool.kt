@@ -42,7 +42,7 @@ internal fun ConversationTools(tools: List<MessageBlock.Tool>, transcript: Trans
     val saved = rememberSaveableStateHolder()
     if (tools.any { it.rewritten }) Text(stringResource(R.string.tool_policy), style = CoderTheme.type.label)
     ToolCard(label, detail = null, running = reading, failed = tools.any { state.result(it)?.failed == true },
-        initiallyExpanded = false, leadingIcon = { ReadIcon() }) {
+        initiallyExpanded = false, leadingIcon = { ToolIcon("read_file", reading) }) {
         saved.SaveableStateProvider("files") {
             Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 tools.forEach { tool -> key(tool.id) { Render(tool) } }
@@ -96,7 +96,7 @@ private fun ConversationTool(tool: MessageBlock.Tool, result: ToolResult?, runni
         val failure = remember(result, output) { acpFailure(result, output) }
         if (failure != null) {
             ToolCard(toolLabel(tool, args, output, running, failed = true), failure.ifEmpty { null },
-                running = running, failed = true, initiallyExpanded = false)
+                running = running, failed = true, initiallyExpanded = false, leadingIcon = { ToolIcon(name) })
             return
         }
     }
@@ -166,13 +166,8 @@ private fun ConversationTool(tool: MessageBlock.Tool, result: ToolResult?, runni
         }
     }
     ToolCard(label, if (failed) error ?: shown else shown, running = running, failed = failed,
-        initiallyExpanded = name == "advisor" && running)
-}
-
-@Composable
-private fun ReadIcon() {
-    if (LocalInsideReceipt.current) Icon(painterResource(R.drawable.ic_receipt_file_text), null,
-        Modifier.size(16.dp), tint = CoderTheme.colors.contentSecondary)
+        initiallyExpanded = name == "advisor" && running, leadingIcon = { ToolIcon(name, running) },
+        proseHeader = name == "chat_summarized" || name == "chat_cleared")
 }
 
 @Composable
@@ -180,7 +175,7 @@ private fun ReadFileTool(path: String, content: String, running: Boolean, failur
     val name = path.substringAfterLast('/').ifEmpty { path }
     val label = receiptFileLabel("read_file", name, running, failure != null)
     val source = remember(content) { content.trim(Char::isJsWhitespace) }
-    ToolCard(label, null, running, failure != null, initiallyExpanded = false, proseHeader = true, leadingIcon = { ReadIcon() },
+    ToolCard(label, null, running, failure != null, initiallyExpanded = false, proseHeader = true, leadingIcon = { ToolIcon("read_file", running) },
         content = if (source.isEmpty() && failure == null) null else ({
             if (failure != null) Text(failure, Modifier.padding(12.dp), style = CoderTheme.type.bodySmall,
                 color = CoderTheme.colors.contentDestructive)
