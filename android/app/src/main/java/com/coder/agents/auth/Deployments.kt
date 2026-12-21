@@ -5,9 +5,10 @@ import org.json.JSONObject
 
 // The active selection and the rotated credentials share a single encrypted AtomicFile.
 internal class Deployments(val active: Account? = null, val others: List<Account> = emptyList()) {
+    val accounts get() = listOfNotNull(active) + others
+
     fun select(account: Account): Deployments {
-        val saved = listOfNotNull(active) + others
-        return Deployments(account, saved.filterNot { it.origin == account.origin })
+        return Deployments(account, accounts.filterNot { it.origin == account.origin })
     }
 
     fun withoutActive() = Deployments(null, others)

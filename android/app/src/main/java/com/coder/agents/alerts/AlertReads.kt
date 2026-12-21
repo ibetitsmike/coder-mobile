@@ -1,0 +1,28 @@
+package com.coder.agents.alerts
+
+import com.coder.agents.auth.Account
+import com.coder.agents.chats.ChatSummary
+import com.coder.agents.chats.decodeChatPage
+import com.coder.agents.chats.eligibleForAttention
+import com.coder.agents.chats.ownedChats
+import com.coder.agents.conversation.ConversationRequests
+import com.coder.agents.conversation.ConversationState
+import com.coder.agents.workspaces.Workspace
+import com.coder.agents.workspaces.WorkspaceQuery
+import com.coder.agents.workspaces.WorkspaceRequests
+import com.coder.agents.workspaces.decodeWorkspacePage
+import okhttp3.HttpUrl
+import org.json.JSONObject
+
+// Unlike the foreground feeds, a check never follows pagination or fills a partial turn.
+internal class AlertReads(private val account: Account, private val get: suspend (HttpUrl) -> String) {
+    suspend fun chats(): List<ChatSummary> =
+        decodeChatPage(get(account.origin.ownedChats(0, null).build())).rows.filter { it.eligibleForAttention(account.id) }
+
+    suspend fun builds(): List<Workspace> =
+        decodeWorkspacePage(get(WorkspaceRequests(account.origin).page(WorkspaceQuery().value, 0)))
+            .rows.filter { it.ownerId == account.id }
+
+    suspend fun question(id: String): PendingQuestion? =
+        ConversationState.seed(id, JSONObject(get(ConversationRequests(account.origin, id).messages(null, null, 50)))).question()
+}

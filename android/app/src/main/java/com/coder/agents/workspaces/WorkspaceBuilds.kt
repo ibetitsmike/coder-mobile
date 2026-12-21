@@ -64,6 +64,14 @@ internal class WorkspaceBuilds(origin: HttpUrl, private val send: suspend (Reque
         decodeWorkspaceBuild(row, row.getString("workspace_id"))
     }
 
+    suspend fun alertedBuild(id: String, buildId: String, owner: String): Workspace? = withContext(Dispatchers.Default) {
+        val row = decodeWorkspace(JSONObject(get(requests.workspace(id))))
+        if (row.id != id || row.ownerId != owner) return@withContext null
+        if (row.build.id == buildId) return@withContext row
+        val build = decodeWorkspaceBuild(JSONObject(get(requests.buildById(buildId))), id)
+        if (build.id == buildId) row.copy(build = build) else null
+    }
+
     suspend fun history(workspaceId: String, offset: Int): List<HistoricalBuild> = withContext(Dispatchers.Default) {
         val rows = JSONArray(get(requests.history(workspaceId, offset)))
         List(rows.length()) { index ->

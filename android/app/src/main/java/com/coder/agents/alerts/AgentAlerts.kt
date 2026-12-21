@@ -1,6 +1,5 @@
 package com.coder.agents.alerts
 
-import android.app.NotificationManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -11,12 +10,10 @@ import com.coder.agents.R
 import com.coder.agents.auth.Session
 import com.coder.agents.auth.SessionExpired
 import com.coder.agents.auth.appLockKey
-import com.coder.agents.auth.configuredKey
 import com.coder.agents.chats.ChatSummary
 import com.coder.agents.conversation.ConversationFeed
 import com.coder.agents.conversation.ConversationRequests
 import com.coder.agents.conversation.ConversationState
-import com.coder.agents.ui.NotificationChoices
 import com.coder.agents.ui.NotificationKind
 import com.coder.agents.workspaces.Workspace
 import com.coder.agents.workspaces.WorkspaceAction
@@ -32,10 +29,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.yield
 
 class AlertReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val alerts = active ?: return context.getSystemService(NotificationManager::class.java).cancelAll()
+        val alerts = active ?: return AlertNotifications(context, "").clear()
         val action = intent.action ?: return
         val reply = RemoteInput.getResultsFromIntent(intent)?.getCharSequence("reply")?.toString()
         val result = goAsync()
@@ -58,23 +56,39 @@ internal class AgentAlerts(
     private val scope = CoroutineScope(parent.coroutineContext + SupervisorJob(parent.coroutineContext[Job]))
     private val account = session.account
     private val notifications = AlertNotifications(context, account.host)
+    val background = BackgroundChecks(context, account)
+    private var saving: Job? = null
     private val turns = TurnAlerts(account.id)
     private val shown = linkedMapOf<String, Alert>()
     private val resolving = mutableMapOf<String, Job>()
     private val sending = mutableMapOf<String, String>()
     private val locked get() = prefs.getBoolean(appLockKey, false)
     private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (key == appLockKey || NotificationKind.entries.any { it.key == key }) reconcile(redraw = key == appLockKey)
+        if (key == backgroundMinutesKey) background.schedule()
+        if (key == appLockKey || NotificationKind.entries.any { it.key == key }) {
+            background.clear()
+            reconcile(redraw = key == appLockKey)
+        }
     }
 
     init {
         notifications.clear()
         AlertReceiver.active = this
         prefs.registerOnSharedPreferenceChangeListener(listener)
+        background.schedule()
         scope.launch {
             val builds = BuildAlerts(account.id)
             snapshotFlow { workspaces.feed.page }.collect { page ->
-                builds.changes(page?.rows.orEmpty()).forEach(::buildChanged)
+                val rows = page?.rows.orEmpty()
+                val changed = builds.changes(rows)
+                val duplicates = mutableSetOf<String>()
+                background.ledger?.let { ledger ->
+                    for (row in rows) {
+                        if (row.ownerId == account.id && !ledger.foreground(row)) duplicates.add(row.id)
+                    }
+                    background.save()
+                }
+                changed.forEach { buildChanged(it, announce = it.id !in duplicates) }
             }
         }
     }
@@ -82,14 +96,14 @@ internal class AgentAlerts(
     fun close() {
         prefs.unregisterOnSharedPreferenceChangeListener(listener)
         scope.cancel()
+        background.save()
         if (AlertReceiver.active === this) {
             AlertReceiver.active = null
             notifications.clear()
         }
     }
 
-    private fun enabled(kind: NotificationKind) = AlertReceiver.active === this && prefs.getBoolean(configuredKey, false) &&
-        prefs.getBoolean(kind.key, kind.enabled(NotificationChoices())) && notifications.allowed(kind)
+    private fun enabled(kind: NotificationKind) = AlertReceiver.active === this && prefs.alertEnabled(kind) && notifications.allowed(kind)
 
     fun reconcile(redraw: Boolean = false) {
         for (alert in shown.values.toList()) {
@@ -98,11 +112,11 @@ internal class AgentAlerts(
         }
     }
 
-    private fun buildChanged(row: Workspace) {
+    private fun buildChanged(row: Workspace, announce: Boolean) {
         val id = row.alertId
         resolving.remove(id)?.cancel()
         shown[id]?.let(::remove)
-        if (row.ownerId != account.id || row.build.status != "failed" || !enabled(NotificationKind.Failures)) return
+        if (!announce || row.ownerId != account.id || row.build.status != "failed" || !enabled(NotificationKind.Failures)) return
         resolve(id, load = { WorkspaceAction.Retry in row.actions(workspaces.builds.access(row)) }) { retry ->
             BuildAlert(row, retry == true)
         }
@@ -126,8 +140,16 @@ internal class AgentAlerts(
     }
 
     fun observe(chat: ChatSummary, event: String?) {
+        if (AlertReceiver.active !== this) return
         val last = turns[chat.id]
         val turn = turns.update(chat, event) ?: return
+        val ledger = background.ledger
+        val announce = ledger?.foreground(chat) != false
+        // A chat page arrives as one synchronous burst. Persist once per burst.
+        if (ledger != null && saving?.isActive != true) saving = scope.launch {
+            yield()
+            background.save()
+        }
         val previous = shown[turn.id] as? ChatAlert
         if (last?.status == turn.status && turn.kind != null) {
             if (previous != null) display(previous.refreshed(turn))
@@ -135,6 +157,7 @@ internal class AgentAlerts(
         }
         resolving.remove(turn.id)?.cancel()
         if (previous != null) remove(previous)
+        if (!announce) return
         val kind = turn.kind ?: return
         if (kind != NotificationKind.Finishes || !enabled(NotificationKind.NeedsYou)) {
             display(ChatAlert(turn))

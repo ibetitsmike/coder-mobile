@@ -1,0 +1,171 @@
+package com.coder.agents.alerts
+
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.core.content.edit
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import androidx.work.workDataOf
+import com.coder.agents.auth.Account
+import com.coder.agents.auth.SavedSessions
+import com.coder.agents.auth.SessionExpired
+import com.coder.agents.auth.appLockKey
+import com.coder.agents.auth.configuredKey
+import com.coder.agents.auth.preferences
+import com.coder.agents.chats.ChatSummary
+import com.coder.agents.ui.NotificationChoices
+import com.coder.agents.ui.NotificationKind
+import com.coder.agents.workspaces.Workspace
+import java.util.UUID
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+
+internal const val backgroundMinutesKey = "background_minutes"
+internal val checkIntervals = listOf(15, 30, 60, 120)
+private const val generationKey = "background_generation"
+private const val ledgerKey = "background_ledger"
+
+internal fun SharedPreferences.alertEnabled(kind: NotificationKind) = getBoolean(configuredKey, false) &&
+    getBoolean(kind.key, kind.enabled(NotificationChoices()))
+
+internal class BackgroundChecks(private val context: Context, val account: Account) {
+    private val prefs = context.preferences(account)
+    private val notifications = AlertNotifications(context, account.host)
+    val generation get() = prefs.getString(generationKey, null)
+    private val minutes get() = prefs.getInt(backgroundMinutesKey, 0)
+    private val routes = AlertDestinations(prefs)
+    private var history: AlertLedger? = null
+    val ledger: AlertLedger?
+        get() = if (generation == null) null else history ?: AlertLedger(prefs.getString(ledgerKey, null)).also { history = it }
+
+    fun schedule() {
+        val interval = minutes
+        if (interval !in checkIntervals) {
+            if (generation != null) disable()
+            return
+        }
+        val id = generation ?: UUID.randomUUID().toString().also { prefs.edit { putString(generationKey, it) } }
+        val request = PeriodicWorkRequestBuilder<AlertWorker>(interval.toLong(), TimeUnit.MINUTES)
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .setInputData(workDataOf(generationKey to id))
+            .build()
+        WorkManager.getInstance(context).enqueueUniquePeriodicWork("alerts:$id", ExistingPeriodicWorkPolicy.UPDATE, request)
+    }
+
+    fun disable() {
+        val id = generation
+        prefs.edit { remove(generationKey); remove(backgroundMinutesKey); remove(ledgerKey) }
+        history = null
+        clear()
+        if (id != null) WorkManager.getInstance(context).cancelUniqueWork("alerts:$id")
+    }
+
+    fun clear() = routes.clear(notifications::cancelBackground)
+
+    fun save() {
+        if (generation != null) history?.let { prefs.edit { putString(ledgerKey, it.encode()) } }
+    }
+
+    private fun enabled() = NotificationKind.entries.filterTo(mutableSetOf()) {
+        it != NotificationKind.Working && prefs.alertEnabled(it) && notifications.allowed(it)
+    }
+
+    suspend fun run(id: String, saved: SavedSessions) {
+        val interval = minutes
+        val kinds = enabled()
+        fun valid() = generation == id && interval == minutes && interval in checkIntervals &&
+            account in saved.deployments.accounts && enabled() == kinds
+        if (!valid()) return
+        if (kinds.isEmpty()) {
+            current().history = null
+            prefs.edit { remove(ledgerKey) }
+            clear()
+            return
+        }
+        val session = saved.session(account)
+        if (!valid()) return
+        val reads = AlertReads(account, session::get)
+        val chats = read { reads.chats() }
+        val builds = if (NotificationKind.Failures in kinds && valid()) read { reads.builds() } else null
+        if (!valid()) return
+        // Resolve questions before publishing. Foreground events can arrive during these reads,
+        // so apply the snapshot to the current ledger again only after the last suspension.
+        val questions = mutableMapOf<String, PendingQuestion>()
+        if (chats != null && NotificationKind.NeedsYou in kinds) {
+            val preview = AlertLedger(current().ledger?.encode() ?: return)
+            for ((chat, _) in preview.chats(chats).filter { it.second == NotificationKind.Finishes }.take(3)) {
+                if (!valid()) return
+                read { reads.question(chat.id) }?.let { questions[chat.id] = it }
+            }
+        }
+        currentCoroutineContext().ensureActive()
+        if (!valid()) return
+        current().publish(chats, builds, questions, kinds)
+    }
+
+    private fun current() = AlertReceiver.active?.background?.takeIf { it.account === account } ?: this
+
+    private fun publish(chats: List<ChatSummary>?, builds: List<Workspace>?, questions: Map<String, PendingQuestion>, kinds: Set<NotificationKind>) {
+        val ledger = ledger ?: return
+        val changes = buildList<Alert> {
+            if (chats != null) for ((chat, kind) in ledger.chats(chats)) {
+                val turn = Turn(chat.id, chat.title, chat.status, chat.updatedAt, chat.lastTurn, kind,
+                    if (kind == NotificationKind.Failures) chat.error else chat.lastTurn.takeIf { kind == NotificationKind.Finishes })
+                add(ChatAlert(turn, questions[chat.id]))
+            }
+            if (builds != null) ledger.builds(builds).forEach { add(BuildAlert(it, false)) }
+        }
+        save()
+        for (alert in changes.filter { it.kind in kinds }.take(20)) {
+            routes.remember(alert, notifications::cancelBackground)
+            try {
+                notifications.postBackground(alert, prefs.getBoolean(appLockKey, false))
+            } catch (_: SecurityException) {
+                clear()
+                break
+            }
+        }
+    }
+
+    private suspend fun <T> read(block: suspend () -> T): T? = try {
+        withContext(Dispatchers.Default) { block() }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: SessionExpired) {
+        throw e
+    } catch (_: Exception) {
+        null
+    }
+}
+
+class AlertWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        val id = inputData.getString(generationKey) ?: return Result.failure()
+        try {
+            withTimeoutOrNull(45_000) {
+                val saved = SavedSessions.get(applicationContext)
+                val account = saved.load().accounts.singleOrNull {
+                    applicationContext.preferences(it).getString(generationKey, null) == id
+                } ?: return@withTimeoutOrNull
+                withContext(Dispatchers.Main.immediate) {
+                    BackgroundChecks(applicationContext, account).run(id, saved)
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // A later periodic run can retry without waking the device again now.
+        }
+        return Result.success()
+    }
+}
