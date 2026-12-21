@@ -3,8 +3,8 @@
 #
 #   tools/device/testflight.sh [--version x.y.z] [--no-upload | --export]
 #
-# The build number is the commit count of HEAD, so every upload from a newer
-# commit is higher. The build is stamped with HEAD's short sha ("-dirty" for
+# Set CODER_BUILD_NUMBER to a positive integer. For each upload, reserve a
+# number higher than previous builds. HEAD's short SHA is stamped ("-dirty" for
 # a tree with uncommitted or untracked files), shown in Settings. --version
 # overrides MARKETING_VERSION for this archive only. --no-upload stops after
 # the archive. --export signs and exports the ipa to build/TestFlight/Export
@@ -48,6 +48,9 @@ while [ $# -gt 0 ]; do
 done
 
 fail() { echo "$1" >&2; exit 1; }
+
+readonly BUILD_NUMBER=${CODER_BUILD_NUMBER:-}
+[[ $BUILD_NUMBER =~ ^[1-9][0-9]*$ ]] || fail "Set CODER_BUILD_NUMBER to a positive integer."
 
 ASC_ENV=$HOME/.config/coder-ios/asc.env
 AUTH=(-allowProvisioningUpdates)
@@ -105,7 +108,6 @@ if [ -n "$KEYCHAIN" ]; then
     || fail "CODER_SIGNING_KEYCHAIN_PASSWORD_FILE must have mode 600 or stricter."
 fi
 
-BUILD_NUMBER=$(git -C "$ROOT" rev-list --count HEAD)
 COMMIT=$(git -C "$ROOT" rev-parse --short HEAD)
 if [ -n "$(git -C "$ROOT" status --porcelain)" ]; then COMMIT=$COMMIT-dirty; fi
 SETTINGS=(DEVELOPMENT_TEAM="$TEAM" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" CODER_COMMIT="$COMMIT")
