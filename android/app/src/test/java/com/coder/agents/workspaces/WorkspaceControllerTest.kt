@@ -62,6 +62,39 @@ class WorkspaceControllerTest {
         list.cancelAndJoin()
     }
 
+    @Test fun `favorite flips the row at once, rolls back on failure and ignores a second tap`() = runBlocking {
+        var gate = CompletableDeferred<Unit>()
+        val sent = mutableListOf<String>()
+        val builds = WorkspaceBuilds(origin) { request ->
+            sent.add(request.method)
+            gate.await()
+            ""
+        }
+        var source = row
+        val feed = WorkspaceFeed { WorkspacePage(listOf(source), 1) }
+        val controller = WorkspaceController("u", builds, this) { feed }
+        val polling = launch { feed.run() }
+        yield()
+        val failed = requireNotNull(controller.submitFavorite(row))
+        assertTrue(feed.page!!.rows.single().favorite)
+        assertNull(controller.submitFavorite(feed.page!!.rows.single()))
+        gate.completeExceptionally(HttpFailure(500))
+        failed.join()
+        assertFalse(feed.page!!.rows.single().favorite)
+        controller.dismiss(controller.failure!!)
+
+        gate = CompletableDeferred()
+        val saved = requireNotNull(controller.submitFavorite(row))
+        source = row.copy(favorite = true)
+        gate.complete(Unit)
+        saved.join()
+        yield()
+        assertNull(controller.failure)
+        assertTrue(feed.page!!.rows.single().favorite)
+        assertEquals(listOf("PUT", "PUT"), sent)
+        polling.cancelAndJoin()
+    }
+
     @Test fun `cancelling the controller cancels in-flight preflight before any write`() = runBlocking {
         val waiting = CompletableDeferred<Unit>()
         var calls = 0

@@ -140,6 +140,11 @@ class WorkspaceTest {
         assertEquals(AgentState.Timeout, decoded.copy(status = "timeout").state())
     }
 
+    @Test fun `favorite decodes and defaults to off`() {
+        assertTrue(decodeWorkspace(JSONObject(sample).put("favorite", true)).favorite)
+        assertFalse(decodeWorkspace(JSONObject(sample)).favorite)
+    }
+
     @Test fun `invalid identities or a build for another workspace cannot enter the action list`() {
         for (id in listOf("..", "one,two", "a/b", "", JSONObject.NULL, 123)) {
             assertThrows(JSONException::class.java) { decodeWorkspace(JSONObject(sample).put("owner_id", id)) }

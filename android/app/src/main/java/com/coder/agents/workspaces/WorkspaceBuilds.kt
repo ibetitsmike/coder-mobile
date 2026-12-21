@@ -95,6 +95,10 @@ internal class WorkspaceBuilds(origin: HttpUrl, private val send: suspend (Reque
         return WorkspaceAccess(data.optBoolean("start"), data.optBoolean("stop"), update, owner)
     }
 
+    suspend fun setFavorite(row: Workspace, on: Boolean) {
+        send(requests.favorite(row, on))
+    }
+
     private suspend fun siteOwner(): Boolean {
         val roles = JSONObject(get(requests.me)).getJSONArray("roles")
         return (0 until roles.length()).any { index ->

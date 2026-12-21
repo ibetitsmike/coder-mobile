@@ -47,6 +47,8 @@
     <string name="ws_update_confirm">Updating your workspace will start the workspace on the latest template version. This can delete non-persistent data.</string>
     <string name="ws_cancel_title">Cancel workspace build</string>
     <string name="ws_cancel_pending">Are you sure you want to cancel the build for workspace \"%1$s\"? This will remove the current build from the build queue.</string>
+    <string name="ws_favorite">Favorite</string>
+    <string name="ws_unfavorite">Unfavorite</string>
     <string name="ws_cancel_running">Are you sure you want to cancel the build for workspace \"%1$s\"? This will stop the current build process.</string>
     <string name="ws_confirm">Confirm</string>
     <string name="ws_action_failed">Failed to build workspace \"%1$s\".</string>

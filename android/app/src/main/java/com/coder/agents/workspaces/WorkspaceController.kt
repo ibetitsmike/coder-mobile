@@ -29,6 +29,7 @@ internal class WorkspaceController(
     var feed by mutableStateOf(feedFor(query))
         private set
     private val writes = mutableStateMapOf<WorkspaceWrite, Job>()
+    private val favorites = mutableMapOf<String, Job>()
     private val errors = mutableStateListOf<WorkspaceFailure>()
     val failure get() = errors.firstOrNull()
 
@@ -62,6 +63,34 @@ internal class WorkspaceController(
         return job
     }
 
+    // toggleFavorite (site/src/api/queries/workspaces.ts:485-508). Only the owner
+    // may favorite a workspace, so callers check that first. The star flips at
+    // once and flips back if the request fails.
+    fun submitFavorite(row: Workspace, detail: WorkspaceDetailFeed? = null): Job? {
+        if (row.id in favorites) return null
+        fun show(on: Boolean) {
+            feed.patch(row.id) { it.copy(favorite = on) }
+            detail?.patchFavorite(row.id, on)
+        }
+        show(!row.favorite)
+        val job = scope.launch(start = CoroutineStart.LAZY) {
+            try {
+                builds.setFavorite(row, !row.favorite)
+                feed.refresh()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                show(row.favorite)
+                errors.add(WorkspaceFailure(row, e))
+            } finally {
+                favorites.remove(row.id)
+            }
+        }
+        favorites[row.id] = job
+        job.start()
+        return job
+    }
+
     fun dismiss(error: WorkspaceFailure) {
         errors.remove(error)
     }
@@ -69,5 +98,7 @@ internal class WorkspaceController(
     fun cancel() {
         writes.values.toList().forEach { it.cancel() }
         writes.clear()
+        favorites.values.toList().forEach { it.cancel() }
+        favorites.clear()
     }
 }

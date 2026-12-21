@@ -326,8 +326,9 @@ live metadata, the apps you can open in a browser, the linked chat, and
 details such as the template version and a copyable SSH command. The page
 updates while it is open. Desktop apps are listed but do not open on a phone.
 Active builds stream their output here. Use **History** for past builds, or
-long press a list row for quick actions. Available operations depend on your permissions, the template
-and the current build. For a dormant workspace, use **Activate** first.
+long press a list row for quick actions. Favorite a workspace you own with the
+star on its page or from the quick actions. Favorites come first in the list.
+Other operations depend on your permissions, the template and the current build. For a dormant workspace, use **Activate** first.
 Activation alone does not start a build. Restart waits for
 the stop to succeed before starting. Keep the app running until the new build
 starts. Parameter changes, settings and deletion stay in the dashboard.

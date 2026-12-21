@@ -114,6 +114,11 @@ internal class BuildRequests(private val origin: HttpUrl) {
         return origin.authCheck(checks)
     }
 
+    fun favorite(row: Workspace, on: Boolean): Request {
+        val url = api("workspaces", row.id).addPathSegment("favorite").build()
+        return Request.Builder().url(url).method(if (on) "PUT" else "DELETE", ByteArray(0).toRequestBody()).build()
+    }
+
     fun activate(row: Workspace): Request {
         val url = api("workspaces", row.id).addPathSegment("dormant").build()
         return Request.Builder().url(url).put(JSONObject().put("dormant", false).jsonBody()).build()

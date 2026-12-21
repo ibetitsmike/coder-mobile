@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -21,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
@@ -48,6 +50,7 @@ internal data class WorkspaceRowData(
     val icon: ImageBitmap?,
     val caption: String? = null,
     val highlight: Boolean = false,
+    val favorite: Boolean = false,
 )
 
 // Keep clock ticks out of the fade target. Only the displayed timestamp matters.
@@ -69,6 +72,7 @@ internal fun Workspace.rowData(userId: String, icon: ImageBitmap?, caption: Stri
         icon = icon,
         caption = caption,
         highlight = highlight,
+        favorite = favorite,
     )
 }
 
@@ -96,8 +100,11 @@ internal fun WorkspaceRow(row: WorkspaceRowData, now: Instant, modifier: Modifie
             )
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(row.name, style = CoderTheme.type.listTitle, maxLines = if (largeText || header) 2 else 1,
-                overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(row.name, Modifier.weight(1f, fill = false), style = CoderTheme.type.listTitle,
+                    maxLines = if (largeText || header) 2 else 1, overflow = TextOverflow.Ellipsis)
+                if (row.favorite) Icon(painterResource(R.drawable.ic_star), stringResource(R.string.ws_favorite), Modifier.size(14.dp))
+            }
             Text(
                 row.subtitle(now),
                 style = CoderTheme.type.listSupporting,
