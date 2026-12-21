@@ -122,7 +122,9 @@ or **Hide subagents** without leaving the conversation. Opening an agent
 from a tool card expands its parent in the list.
 
 Owners can pin, rename, move to a project, mark read or unread, or archive
-when the chat and its subagents permit it.
+when the chat and its subagents permit it. A pinned chat offers **Move up**
+and **Move down** in the sheet and as row actions for TalkBack. They hide at
+the ends of the pinned list and while a search or a result filter narrows it.
 Search can find archived chats to unarchive. To request a suggested title,
 choose **Rename**, then **Generate**. Nothing changes until you tap **Save**.
 Copy the chat ID or branch and open linked pull requests from the same sheet.
@@ -399,6 +401,7 @@ adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es C
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen notification-settings
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 04-chats
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 05-chat-actions
+adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 05-chat-actions-pinned
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 06-conversation
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 07-panel-git
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen work-summary
