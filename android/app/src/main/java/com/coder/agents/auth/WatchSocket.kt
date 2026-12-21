@@ -48,7 +48,7 @@ internal suspend fun Session.readSocket(
     onText: suspend (String) -> Unit,
 ) = authorized(url) { access ->
     val request = Request.Builder().url(url).header("Authorization", "Bearer $access").build()
-    sockets.frames(request).collect { frame ->
+    (demo ?: sockets).frames(request).collect { frame ->
         when (frame) {
             is Frame.Open -> onOpen(frame.socket)
             is Frame.Text -> onText(frame.value)

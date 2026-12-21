@@ -17,6 +17,7 @@ let package = Package(
         // both packages. The app never links it.
         .library(name: "CoderTestSupport", targets: ["CoderTestSupport"]),
     ],
+    dependencies: [.package(path: "../../../shared")],
     targets: [
         .target(name: "CoderModels"),
         .target(name: "CoderAPI", dependencies: ["CoderModels"]),
@@ -27,10 +28,10 @@ let package = Package(
         .target(name: "CoderNotifications", dependencies: ["CoderModels", "CoderAPI", "CoderRealtime"]),
         .target(
             name: "CoderDemo",
-            dependencies: ["CoderModels", "CoderAPI", "CoderRealtime"],
+            dependencies: ["CoderModels", "CoderAPI", "CoderRealtime", .product(name: "DemoAssets", package: "shared")],
             exclude: ["BuiltinIcons/README.md"],
             // tools/emoji/build_emoji_data.py copies the built-in icons.
-            resources: [.process("Resources"), .copy("BuiltinIcons/icon")]
+            resources: [.copy("BuiltinIcons/icon")]
         ),
         .target(name: "CoderTestSupport", dependencies: ["CoderModels", "CoderAPI", "CoderAuth"], path: "Tests/CoderTestSupport"),
         .testTarget(name: "CoderModelsTests", dependencies: ["CoderModels", "CoderTestSupport"]),

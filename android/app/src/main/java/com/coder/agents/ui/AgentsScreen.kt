@@ -1,6 +1,5 @@
 package com.coder.agents.ui
 
-import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.background
@@ -33,7 +32,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -62,6 +60,9 @@ internal fun AgentsHome(signedIn: SignedIn, selection: ChatSelection, avatarAppr
     val context = LocalContext.current
     val session = signedIn.session
     val account = session.account
+    val demo = session.demo != null
+    val host = if (demo) stringResource(R.string.demo_deployment) else account.host
+    val origin = account.origin.takeUnless { demo }
     val avatar = account.avatar
     val picture by key(account) {
         produceState<ImageBitmap?>(null, avatarApproved) {
@@ -72,7 +73,7 @@ internal fun AgentsHome(signedIn: SignedIn, selection: ChatSelection, avatarAppr
     val visible = selection.visible(conversation)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(visible, lifecycle) {
-        if (visible != null) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { signedIn.alerts.follow(visible) }
+        if (visible != null) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { signedIn.alerts?.follow(visible) }
     }
     fun open(id: String) {
         if (!validResourceId(id)) return
@@ -81,18 +82,21 @@ internal fun AgentsHome(signedIn: SignedIn, selection: ChatSelection, avatarAppr
     }
     CompositionLocalProvider(
         LocalWorkspaceLogs provides signedIn.workspaceLogs,
-        LocalImageOrigin provides account.origin,
-        LocalProjectIcons provides remember(account) { DeploymentIcons(account.origin) },
+        LocalImageOrigin provides origin,
+        LocalProjectIcons provides remember(account) { DeploymentIcons(origin) },
         LocalMarkdownEngine provides rememberMarkdownEngine(),
     ) {
-        AgentsScreen(account.host, signedIn.chats, selection,
-            account = { AccountButton(account.host, account.username.take(2).uppercase(), picture, onSwitch) },
+        AgentsScreen(host, signedIn.chats, selection,
+            account = {
+                if (session.demo != null) DemoAccountButton(host, session.demo.displayName, onSwitch)
+                else AccountButton(host, account.username.take(2).uppercase(), picture, onSwitch)
+            },
             inbox = rememberInboxButton(session, onExpired),
             onExpired = onExpired, conversation = conversation, newChat = signedIn.newChat,
             onChat = ::open, onCreate = { selection.section = HomeSection.Agents; selection.creating = true },
             workspaces = { list ->
-                WorkspaceScreen(signedIn.workspaces, list, account.host, onExpired, onChat = ::open, openDashboard = {
-                    CustomTabsIntent.Builder().build().launchUrl(context, it.toString().toUri())
+                WorkspaceScreen(signedIn.workspaces, list, host, onExpired, onChat = ::open, openDashboard = {
+                    context.openWebLink(it)
                 })
             },
             settings = { SettingsScreen(signedIn, it, onExpired, onSwitch, onSignOut) })

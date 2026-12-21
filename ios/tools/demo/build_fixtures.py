@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Builds the demo deployment's fixtures.
 
-Run from ios/:
+Run from ios/ and compare with ../shared/demo/assets/demo before copying
+changes. Some fixtures have hand-authored fields and extra scenarios.
 
+    out=$(mktemp -d)
     python3 tools/demo/build_fixtures.py \\
-        --out Packages/CoderCore/Sources/CoderDemo/Resources \\
+        --out "$out" \\
         --workspace-template ../shared/fixtures/workspace-detail/captured-local.json
 
 Every shape comes from ../shared/fixtures/ or the pinned web source; every name, title

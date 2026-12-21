@@ -38,6 +38,10 @@ internal fun Context.openWebLink(url: HttpUrl?, onFailure: () -> Unit = {
     Toast.makeText(this, R.string.browser_required, Toast.LENGTH_SHORT).show()
 }) {
     if (url == null) return
+    if (url.host == com.coder.agents.demo.DemoServer.origin.host) {
+        Toast.makeText(this, R.string.demo_unavailable, Toast.LENGTH_SHORT).show()
+        return
+    }
     try {
         CustomTabsIntent.Builder().build().launchUrl(this, url.toString().toUri())
     } catch (_: ActivityNotFoundException) {

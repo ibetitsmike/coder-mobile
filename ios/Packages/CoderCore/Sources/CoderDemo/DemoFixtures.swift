@@ -1,4 +1,5 @@
 import CoderModels
+import DemoAssets
 import Foundation
 
 enum DemoFixtureError: Error {
@@ -13,7 +14,7 @@ enum DemoFixtures {
     static let anchor = Date(timeIntervalSince1970: 1_767_268_800)
 
     static func value(_ name: String, now: Date) throws -> JSONValue {
-        guard let url = Bundle.module.url(forResource: name, withExtension: "json") else {
+        guard let url = DemoAssets.bundle.url(forResource: name, withExtension: "json") else {
             throw DemoFixtureError.missing(name)
         }
         let value = try WireJSON.decoder.decode(JSONValue.self, from: Data(contentsOf: url))
@@ -26,7 +27,7 @@ enum DemoFixtures {
 
     /// A bundled PNG, nil when there is none of that name.
     static func image(_ name: String) -> Data? {
-        Bundle.module.url(forResource: name, withExtension: "png").flatMap { try? Data(contentsOf: $0) }
+        DemoAssets.bundle.url(forResource: name, withExtension: "png").flatMap { try? Data(contentsOf: $0) }
     }
 
     /// Coder's built-in icons by file name (`BuiltinIcons/icon`).

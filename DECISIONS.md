@@ -631,31 +631,34 @@ animates, because the closing panel keeps its place while it slides out.
 The top bar's buttons that come and go with the list fade in place instead
 of morphing into their neighbour.
 
-### P18 A built-in demo, with device-only copy (iOS only, 2026-12-05)
+### P18 A built-in demo, with device-only copy (2026-12-05, Android 2026-12-21)
 
 App Review cannot sign in to a deployment someone else hosts, so the app has
 a demo anyone can open from Welcome. It runs the app as it is against a
-deployment that lives in the app's process (`CoderDemo`): no account, no
-network, nothing saved. The web has no such mode, so its copy has no web
+deployment that lives in the app's process (`CoderDemo` on iOS and
+`DemoServer` on Android): no account, no network, nothing saved.
+The web has no such mode, so its copy has no web
 source (handoff rule 2). All of it is device-only copy that follows the
 handoff's voice for device-only screens. Approved copy:
 
 | Where | Copy |
 |---|---|
-| Welcome, third action | "Try the Demo" |
-| The badge beside the account's avatar while the demo shows | "Demo" |
+| Welcome | "Try the Demo" |
+| The account badge (replaces the avatar on narrow Android phones) | "Demo" |
 | The Settings row that stands in for "Sign Out" | "Exit Demo" |
 | Where a deployment's host shows (the deployment pill, the Settings account row) | "Coder Demo" |
+| Android, unavailable deployment link or demo startup failure | "Not available in the demo." |
 | The demo account | "Demo User" (`demo`), organization "Demo" |
 | The demo's models | "Demo Fast", "Demo Deep", provider "Demo models" |
 
 The demo's content is fiction written for it: the chat titles, summaries and
 messages, the projects with their instructions, the personal skill, the
 workspaces with their build and agent logs, the templates and the pull
-requests in `ios/Packages/CoderCore/Sources/CoderDemo/Resources`, and the scripted replies in
+requests in `shared/demo/assets/demo`, and the scripted replies in
 `replies.json`, which answer whatever the user sends. `ios/tools/demo/build_fixtures.py`
-holds the source text of all of it. The replies read as an agent's ordinary
-work on that fiction; the badge, not the reply, says it is a demo.
+generates the initial samples. The checked-in fixtures also contain later
+additions. The replies read as an agent's ordinary work on that fiction.
+The badge, not the reply, says it is a demo.
 
 The demo's deployment is `https://demo.coder.invalid`, a name that cannot
 resolve. The app never shows that host as a deployment: `DeploymentID.displayHost`

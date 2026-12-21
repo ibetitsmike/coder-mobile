@@ -3,6 +3,10 @@
 Native clients for [Coder](https://github.com/coder/coder) Agents and workspaces.
 Chat with agents, review changes and manage workspaces from a phone or tablet.
 
+Choose **Try the Demo** on Welcome to explore either app without signing in.
+Both clients use their normal screens with a local, fictional deployment.
+**Settings > Exit Demo** ends the session and discards its changes.
+
 | Client | Open | Build and test |
 | --- | --- | --- |
 | iOS and iPadOS | `ios/CoderApp/CoderApp.xcodeproj` in Xcode | [iOS guide](ios/README.md) |
@@ -13,6 +17,7 @@ other platform's toolchain. Run platform commands from `ios/` or `android/`.
 
 ## Shared resources
 
+- `shared/demo/assets/demo/` holds the synthetic deployment and scripted replies bundled by both clients.
 - [Wire fixtures](shared/fixtures/README.md) are test inputs, not app assets.
 - `shared/fixtures/contracts/` pairs synthetic wire inputs with expected results.
   Both native test suites run the same context usage cases.

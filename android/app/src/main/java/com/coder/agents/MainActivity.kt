@@ -80,7 +80,8 @@ class MainActivity : ComponentActivity() {
         setRecentsScreenshotEnabled(false)
         setContent {
             val signedIn = model.signedIn
-            val dark = when (signedIn?.appearance) {
+            val demo = model.demo
+            val dark = when ((demo ?: signedIn)?.appearance) {
                 Appearance.Light -> false
                 Appearance.Dark -> true
                 else -> isSystemInDarkTheme()
@@ -92,6 +93,14 @@ class MainActivity : ComponentActivity() {
             }
             CoderTheme(dark) {
                 Surface(Modifier.fillMaxSize()) {
+                    if (demo != null) {
+                        val selection = remember(demo) { ChatSelection() }
+                        AttachmentDownloads(demo.session) {
+                            AgentsHome(demo, selection, false, onExpired = model::exitDemo,
+                                onSwitch = { selection.section = HomeSection.Settings }, onSignOut = model::exitDemo)
+                        }
+                        return@Surface
+                    }
                     var switching by remember(signedIn) { mutableStateOf(false) }
                     var avatarApproved by remember(signedIn) { mutableStateOf(false) }
                     val switch = { switching = true }
@@ -128,7 +137,7 @@ class MainActivity : ComponentActivity() {
                         else -> key(signedIn.session.account.preferenceKey) {
                             val session = signedIn.session
                             LifecycleResumeEffect(signedIn) {
-                                signedIn.alerts.reconcile()
+                                signedIn.alerts?.reconcile()
                                 onPauseOrDispose { }
                             }
                             val selection = rememberSaveable(session, saver = ChatSelection.saver) { ChatSelection() }
@@ -180,7 +189,7 @@ private fun OpenEntry(target: AppEntry, entries: AppEntries, signedIn: SignedIn,
         if (target is ChatRoute || target is AlertRoute) {
             val id = try {
                 if (target is ChatRoute) Launcher.resolve(signedIn, target.key)
-                else when (val alert = signedIn.alerts.open((target as AlertRoute).key)) {
+                else when (val alert = checkNotNull(signedIn.alerts).open((target as AlertRoute).key)) {
                     is ChatAlert -> alert.id
                     is BuildAlert -> {
                         signedIn.workspaces.requestedLog = alert.row
@@ -267,6 +276,7 @@ private fun Onboarding(model: SignInModel, onSwitch: (() -> Unit)?) {
         composable(welcomeRoute) {
             WelcomeScreen(
                 onSwitch = onSwitch,
+                onDemo = model::tryDemo,
                 onConnect = { nav.navigate(deploymentRoute) { launchSingleTop = true } },
                 onDocs = {
                     try {
