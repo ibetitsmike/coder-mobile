@@ -316,8 +316,8 @@ private fun ChatList(
     val chats = remember(feed.rows, pending) {
         feed.rows?.let { rows -> pending.entries.fold(rows) { data, (id, change) -> query.preview(data, id, change.edit) } }
     }
-    val groups = remember(chats, now, query.filters) {
-        grouped(chats.orEmpty(), now.atZone(ZoneId.systemDefault()).toLocalDate(), query.filters.groupBy)
+    val groups = remember(chats, now, query.filters.groupBy) {
+        grouped(chats.orEmpty(), now.atZone(ZoneId.systemDefault()).toLocalDate(), query.filters.groupBy, actions.source.userId)
     }
     val counts = remember(chats, query, feed.nextOffset) {
         if (feed.nextOffset == null && query == ChatQuery()) chats?.groupingBy { it.projectId }?.eachCount() else null
@@ -456,37 +456,38 @@ private fun ChatItem(row: ChatSummary, now: Instant, onChat: (String) -> Unit, a
     }
 }
 
-// Pinned chats lead the list in pin order; the rest group by date or by
-// status (docs/06 section 2.5). A status the app cannot name falls back to
-// the web's Idle display (statusConfig.ts getChatStatusDisplay).
-internal fun grouped(chats: List<ChatSummary>, today: LocalDate, groupBy: ChatListGroupBy): Map<Int, List<ChatSummary>> {
+// CHAT_STATUS_GROUP_ORDER (site/src/api/queries/chats.ts:70-77).
+private val statusHeadings = linkedMapOf(
+    "requires_action" to R.string.chat_row_requires_action,
+    "error" to R.string.error,
+    "running" to R.string.working,
+    "interrupting" to R.string.conversation_interrupting,
+    "waiting" to R.string.chat_row_idle,
+    "paused" to R.string.chat_row_paused,
+)
+
+// Pinned, Shared with you, then date or status sections in the web's order. A
+// status this version does not know joins Idle.
+internal fun grouped(chats: List<ChatSummary>, today: LocalDate, groupBy: ChatListGroupBy, userId: String): Map<Int, List<ChatSummary>> {
     val zone = ZoneId.systemDefault()
-    val groups = linkedMapOf<Int, MutableList<ChatSummary>>()
-    fun add(key: Int, row: ChatSummary) = groups.getOrPut(key) { mutableListOf() }.add(row)
-    for (row in chats.sortedBy { it.pinOrder?.takeIf { n -> n > 0 } ?: Int.MAX_VALUE }) {
-        when {
-            (row.pinOrder ?: 0) > 0 -> add(R.string.chat_pinned, row)
-            groupBy == ChatListGroupBy.ChatStatus -> add(statusHeading(row.status), row)
-            else -> {
-                val date = row.updatedAt.atZone(zone).toLocalDate()
-                add(when {
-                    date >= today -> R.string.chat_today
-                    date == today.minusDays(1) -> R.string.chat_yesterday
-                    date >= today.minusDays(7) -> R.string.chat_week
-                    else -> R.string.chat_older
-                }, row)
-            }
+    fun heading(row: ChatSummary): Int {
+        val date = row.updatedAt.atZone(zone).toLocalDate()
+        return when {
+            row.ownerId != null && row.ownerId != userId -> R.string.chat_shared
+            (row.pinOrder ?: 0) > 0 -> R.string.chat_pinned
+            groupBy == ChatListGroupBy.ChatStatus -> statusHeadings[row.status] ?: R.string.chat_row_idle
+            date >= today -> R.string.chat_today
+            date == today.minusDays(1) -> R.string.chat_yesterday
+            date >= today.minusDays(7) -> R.string.chat_week
+            else -> R.string.chat_older
         }
     }
-    return groups
-}
-
-private fun statusHeading(status: String): Int = when (status) {
-    "requires_action" -> R.string.chat_row_requires_action
-    "error" -> R.string.error
-    "running", "interrupting" -> R.string.working
-    "paused" -> R.string.chat_row_paused
-    else -> R.string.chat_row_idle
+    val groups = chats.groupBy(::heading)
+    val order = listOf(R.string.chat_pinned, R.string.chat_shared) + statusHeadings.values +
+        listOf(R.string.chat_today, R.string.chat_yesterday, R.string.chat_week, R.string.chat_older)
+    return order.distinct().mapNotNull { id -> groups[id]?.let { id to it } }.toMap().mapValues { (id, rows) ->
+        if (id == R.string.chat_pinned) rows.sortedBy { it.pinOrder } else rows
+    }
 }
 
 @Composable

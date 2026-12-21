@@ -14,12 +14,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.ui.res.painterResource
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,59 +50,46 @@ internal fun ChatFilterSheet(filters: ChatFilters, onFilters: (ChatFilters) -> U
     val title = filterTitle(count)
     AgentSheet(onDismissRequest = dismiss, skipPartiallyExpanded = false,
         modifier = Modifier.semantics { paneTitle = title }) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(title, style = CoderTheme.type.heading, modifier = Modifier.padding(bottom = 12.dp))
             ChoiceField(stringResource(R.string.filter_grouped_by), ChatListGroupBy.entries, filters.groupBy,
                 { option -> stringResource(if (option == ChatListGroupBy.Date) R.string.filter_group_date else R.string.filter_group_status) }) {
                 onFilters(filters.copy(groupBy = it))
             }
-            OptionSection(stringResource(R.string.filter_pr_status)) {
-                for (status in PrStatus.entries) {
-                    OptionRow(prStatusLabel(status), filters.prStatuses.contains(status)) {
-                        onFilters(filters.selectPR(status, it))
-                    }
-                }
+            OptionSection(R.string.filter_pr_status, PrStatus.entries, { prStatusLabel(it) }, { it in filters.prStatuses }) { option, on ->
+                onFilters(filters.selectPR(option, on))
             }
-            OptionSection(stringResource(R.string.filter_chat_status)) {
-                for (status in ChatStatusOption.entries) {
-                    OptionRow(statusLabel(status), filters.allStatuses.contains(status)) {
-                        onFilters(filters.selectStatus(status, it))
-                    }
-                }
+            OptionSection(R.string.filter_chat_status, ChatStatusOption.entries, { statusLabel(it) }, { it in filters.allStatuses }) { option, on ->
+                onFilters(filters.selectStatus(option, on))
             }
-            OptionSection(stringResource(R.string.filter_source)) {
-                for (source in ChatSourceOption.entries) {
-                    OptionRow(sourceLabel(source), filters.sources.contains(source)) {
-                        onFilters(filters.selectSource(source, it))
-                    }
-                }
+            OptionSection(R.string.filter_source, ChatSourceOption.entries, { sourceLabel(it) }, { it in filters.sources }) { option, on ->
+                onFilters(filters.selectSource(option, on))
             }
             val colors = CoderTheme.colors
-            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                .toggleable(filters.unread, role = Role.Switch, onValueChange = { onFilters(filters.selectUnread(it)) })
-                .padding(vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.filter_unread), Modifier.weight(1f), style = CoderTheme.type.listTitle)
-                Switch(filters.unread, onCheckedChange = null, colors = SwitchDefaults.colors(
-                    checkedTrackColor = colors.surfaceInvert,
-                    checkedThumbColor = colors.surfacePrimary,
-                    uncheckedTrackColor = Color.Transparent,
-                    uncheckedBorderColor = colors.borderControl,
-                    uncheckedThumbColor = colors.borderControl,
-                ))
-            }
-            Text(stringResource(R.string.filter_archive_status), style = CoderTheme.type.label,
-                color = colors.contentSecondary, modifier = Modifier.padding(top = 8.dp, bottom = 6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AgentChip(stringResource(R.string.filter_active), !filters.archived, onClick = {
-                    onFilters(filters.selectArchived(active = true))
-                })
-                AgentChip(stringResource(R.string.filter_archived), filters.archived, onClick = {
-                    onFilters(filters.selectArchived(active = false))
-                })
+            SettingsGroup {
+                Row(Modifier.fillMaxWidth().heightIn(min = 52.dp)
+                    .toggleable(filters.unread, role = Role.Switch, onValueChange = { onFilters(filters.selectUnread(it)) }),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.filter_unread), Modifier.weight(1f), style = CoderTheme.type.listTitle)
+                    Switch(filters.unread, onCheckedChange = null, colors = SwitchDefaults.colors(
+                        checkedTrackColor = colors.surfaceInvert,
+                        checkedThumbColor = colors.surfacePrimary,
+                        uncheckedTrackColor = Color.Transparent,
+                        uncheckedBorderColor = colors.borderControl,
+                        uncheckedThumbColor = colors.borderControl,
+                    ))
+                }
+                HorizontalDivider(color = colors.borderDefault)
+                Text(stringResource(R.string.filter_archive_status), Modifier.padding(top = 12.dp), style = CoderTheme.type.label,
+                    color = colors.contentSecondary)
+                Row(Modifier.padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AgentChip(stringResource(R.string.filter_active), !filters.archived, onClick = { onFilters(filters.selectArchived(active = true)) })
+                    AgentChip(stringResource(R.string.filter_archived), filters.archived, onClick = { onFilters(filters.selectArchived(active = false)) })
+                }
             }
             TextButton(onClick = { onFilters(filters.reset()) }, enabled = count > 0,
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp)) {
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                 Text(stringResource(R.string.filter_reset), style = CoderTheme.type.listTitle)
             }
         }
@@ -109,24 +97,18 @@ internal fun ChatFilterSheet(filters: ChatFilters, onFilters: (ChatFilters) -> U
 }
 
 @Composable
-private fun OptionSection(title: String, rows: @Composable () -> Unit) {
-    Text(title, style = CoderTheme.type.label, color = CoderTheme.colors.contentSecondary,
-        modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
-    Column {
-        rows()
-    }
-}
-
-@Composable
-private fun OptionRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
-        .toggleable(checked, role = Role.Checkbox, onValueChange = onChange),
-        verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.weight(1f), style = CoderTheme.type.listTitle)
-        Checkbox(checked = checked, onCheckedChange = null, colors = CheckboxDefaults.colors(
-            checkedColor = CoderTheme.colors.contentLink,
-            uncheckedColor = CoderTheme.colors.borderControl,
-        ))
+private fun <T> OptionSection(title: Int, options: List<T>, label: @Composable (T) -> String, checked: (T) -> Boolean,
+    onChange: (T, Boolean) -> Unit) {
+    DetailSection(stringResource(title)) {
+        options.forEachIndexed { index, option ->
+            if (index > 0) HorizontalDivider(color = CoderTheme.colors.borderDefault)
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                .toggleable(checked(option), role = Role.Checkbox, onValueChange = { onChange(option, it) }),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(label(option), Modifier.weight(1f), style = CoderTheme.type.listTitle)
+                if (checked(option)) Icon(painterResource(R.drawable.ic_check), null, Modifier.size(20.dp))
+            }
+        }
     }
 }
 
