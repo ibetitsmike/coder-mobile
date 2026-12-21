@@ -82,7 +82,6 @@ struct ComposerTextView: UIViewRepresentable {
         view.shortcuts = ComposerShortcut.list(sendShortcut: shortcut, recallsPrompts: recallsPrompts)
         view.accessibilityIdentifier = PaneInput.composer
         view.pasteTarget = isDisabled ? nil : paste
-        view.isEditable = !isDisabled
         view.accessibilityLabel = accessibilityLabel
         view.accessibilityHint = accessibilityHint
         view.placeholder = placeholder
@@ -151,6 +150,16 @@ struct ComposerTextView: UIViewRepresentable {
         /// differs from the last agreed one is written, and a caret request
         /// is applied once.
         func sync(_ view: ComposerUITextView, text: String, caretRequest: ComposerCaretRequest?, undoableEdit: ComposerUndoableEdit? = nil) {
+            if parent.isDisabled, view.isFirstResponder {
+                // Disabling a focused UITextView resigns it synchronously. During
+                // an organization switch that re-enters SwiftUI's responder graph.
+                DispatchQueue.main.async { [weak self, weak view] in
+                    guard self?.parent.isDisabled == true else { return }
+                    view?.isEditable = false
+                }
+            } else {
+                view.isEditable = !parent.isDisabled
+            }
             isUpdating = true
             defer { isUpdating = false }
             // Marked text (IME, keyboard dictation) belongs to the text view

@@ -105,6 +105,34 @@ struct ComposerTextViewTests {
         if !reveals { #expect(scrollView.contentOffset.y == offsetBefore) }
     }
 
+    @Test("Disabling a focused prompt waits for the update and respects a completed reload", arguments: [true, false])
+    func disableWhileFocused(reenabled: Bool) async throws {
+        let coordinator = ComposerTextView(
+            text: .constant("Draft"), selection: .constant(nil), isFocused: .constant(true),
+            placeholder: "", isDisabled: false, accessibilityLabel: "", onKey: { _, _, _ in false }
+        ).makeCoordinator()
+        let view = ComposerUITextView()
+        let window = sceneLessWindow(CGRect(x: 0, y: 0, width: 390, height: 300))
+        window.addSubview(view)
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        coordinator.sync(view, text: "Draft", caretRequest: nil)
+        try #require(view.becomeFirstResponder())
+
+        coordinator.parent.isDisabled = true
+        coordinator.sync(view, text: "Draft", caretRequest: nil)
+        #expect(view.isFirstResponder)
+        #expect(view.isEditable)
+        if reenabled {
+            coordinator.parent.isDisabled = false
+            coordinator.sync(view, text: "Draft", caretRequest: nil)
+        }
+        await withCheckedContinuation { done in DispatchQueue.main.async { done.resume() } }
+        #expect(view.isEditable == reenabled)
+        #expect(view.isFirstResponder == reenabled)
+        #expect(view.text == "Draft")
+    }
+
     @Test("The shortcut list names the composer's keys by the send preference")
     func keyCommandsNameTheComposerKeys() {
         let view = ComposerUITextView()
