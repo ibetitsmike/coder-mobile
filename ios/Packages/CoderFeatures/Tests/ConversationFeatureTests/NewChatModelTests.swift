@@ -807,7 +807,8 @@ struct NewChatModelTests {
         defer { fixture.stop() }
         let model = fixture.model
         let orgBRecord = try #require(model.permittedOrganizations.first { $0.id == orgB })
-        model.selectProject(try #require(model.projectOptions.first))
+        let project = try #require(model.projectOptions.first)
+        model.selectProject(project)
         #expect(model.showsOrganizationPicker)
         model.requestOrganization(orgBRecord)
         #expect(model.pendingOrganizationChange == nil)
