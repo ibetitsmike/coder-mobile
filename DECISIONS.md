@@ -631,7 +631,7 @@ animates, because the closing panel keeps its place while it slides out.
 The top bar's buttons that come and go with the list fade in place instead
 of morphing into their neighbour.
 
-### P18 A built-in demo, with device-only copy (iOS and Android)
+### P18 A built-in demo, with device-only copy (2026-12-05, Android 2026-12-21)
 
 App Review cannot sign in to a deployment someone else hosts, so the app has
 a demo anyone can open from Welcome. It runs the app as it is against a
