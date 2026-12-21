@@ -1,5 +1,6 @@
 package com.coder.agents.auth
 
+import com.coder.agents.demo.DemoServer
 import com.coder.agents.conversation.RemoteImageSource
 import com.coder.agents.conversation.thumbnailSource
 import java.io.IOException
@@ -137,6 +138,7 @@ internal class SessionExpired : IOException()
 internal class Session(
     val account: Account,
     private val oauth: OAuth,
+    val demo: DemoServer? = null,
     private val persist: suspend (JSONObject?) -> Unit,
 ) {
     private val mutex = Mutex()

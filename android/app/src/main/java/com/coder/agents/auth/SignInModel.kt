@@ -24,12 +24,15 @@ import com.coder.agents.conversation.WorkspaceProxy
 import com.coder.agents.conversation.WorkspaceToolLogs
 import com.coder.agents.conversation.NewChat
 import com.coder.agents.conversation.SkillDirectory
+import com.coder.agents.demo.DemoServer
 import com.coder.agents.workspaces.WorkspaceBuilds
 import com.coder.agents.workspaces.WorkspaceController
 import com.coder.agents.workspaces.WorkspaceRequests
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import net.openid.appauth.AuthorizationRequest
@@ -69,11 +72,15 @@ internal class SignedIn(
 
     fun choose(value: Appearance) {
         appearance = value
-        prefs.edit { putString("theme", value.name) }
+        if (session.demo == null) prefs.edit { putString("theme", value.name) }
     }
 
-    private val read: (String) -> String? = { prefs.getString(it, null) }
-    private val save: (String, String?) -> Unit = { key, value -> prefs.edit { putString(key, value) } }
+    private val demoChoices = session.demo?.let { ConcurrentHashMap<String, String>() }
+    private val read: (String) -> String? = { if (demoChoices == null) prefs.getString(it, null) else demoChoices[it] }
+    private val save: (String, String?) -> Unit = { key, value ->
+        if (demoChoices == null) prefs.edit { putString(key, value) }
+        else if (value == null) demoChoices.remove(key) else demoChoices[key] = value
+    }
     val skills = SkillDirectory(session)
     val newChat = NewChat(session, read, skills, save)
     private val pages = WorkspaceRequests(session.account.origin)
@@ -81,8 +88,8 @@ internal class SignedIn(
         pages.feed(query, session::request)
     }
     val workspaceLogs = WorkspaceToolLogs(session, workspaces.builds, expired)
-    val alerts = AgentAlerts(application, session, prefs, scope, workspaces, expired)
-    val chats = DeploymentChats(session, alerts::observe)
+    val alerts = if (session.demo == null) AgentAlerts(application, session, prefs, scope, workspaces, expired) else null
+    val chats = DeploymentChats(session, { chat, kind -> alerts?.observe(chat, kind) })
     private val drafts = ConcurrentHashMap<String, Composer>()
     private val proxy = WorkspaceProxy(session)
     private val feeds = object : LruCache<String, ConversationFeed>(4) {
@@ -98,6 +105,9 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
     private val oauth = OAuth()
     val discovery = DeploymentDiscovery()
     var signedIn by mutableStateOf<SignedIn?>(null)
+        private set
+    // The demo never occupies the saved deployment slot or participates in launcher sync.
+    var demo by mutableStateOf<SignedIn?>(null)
         private set
     private val session get() = signedIn?.session
     var deployments by mutableStateOf(Deployments())
@@ -285,7 +295,40 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
+    fun tryDemo() {
+        if (busy || loading || adding || signedIn != null || demo != null) return
+        val app = getApplication<Application>()
+        busy = true
+        viewModelScope.launch {
+            try {
+                val server = withContext(Dispatchers.IO) {
+                    DemoServer { name -> app.assets.open("demo/$name.json").bufferedReader().use { it.readText() } }
+                }
+                if (signedIn != null || adding) {
+                    server.close()
+                    return@launch
+                }
+                val current = server.session()
+                demo = SignedIn(current, app.preferences(current.account), viewModelScope, app,
+                    ChatDraftStore({ null }, {}), ::exitDemo)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                error = R.string.demo_unavailable
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    fun exitDemo() {
+        demo?.workspaces?.cancel()
+        demo?.session?.demo?.close()
+        demo = null
+    }
+
     override fun onCleared() {
+        exitDemo()
         signedIn?.alerts?.close()
     }
 

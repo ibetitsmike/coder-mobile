@@ -1,0 +1,7 @@
+<resources>
+    <string name="demo_try">Try the Demo</string>
+    <string name="demo_exit">Exit Demo</string>
+    <string name="demo_label">Demo</string>
+    <string name="demo_deployment">Coder Demo</string>
+    <string name="demo_unavailable">Not available in the demo.</string>
+</resources>

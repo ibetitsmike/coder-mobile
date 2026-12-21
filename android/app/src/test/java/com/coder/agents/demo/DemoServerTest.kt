@@ -1,0 +1,107 @@
+package com.coder.agents.demo
+
+import com.coder.agents.alerts.InboxRequests
+import com.coder.agents.auth.HttpFailure
+import com.coder.agents.auth.Session
+import com.coder.agents.chats.ChatQuery
+import com.coder.agents.chats.DeploymentChats
+import com.coder.agents.conversation.*
+import com.coder.agents.workspaces.WorkspaceAction
+import com.coder.agents.workspaces.WorkspaceBuilds
+import com.coder.agents.workspaces.WorkspaceRequests
+import com.coder.agents.workspaces.decodeWorkspacePage
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Test
+
+class DemoServerTest {
+    private val origin = DemoServer.origin
+
+    private suspend fun demo(test: suspend (Session) -> Unit) {
+        val server = DemoServer { name ->
+            requireNotNull(javaClass.getResourceAsStream("/demo/$name.json")).bufferedReader().use { it.readText() }
+        }
+        try { test(server.session()) } finally { server.close() }
+    }
+
+    @Test fun `stream and history agree after a turn, compaction and clear`() = runBlocking {
+        demo { session ->
+            withTimeout(10_000) {
+                val source = DeploymentChats(session, { _, _ -> })
+                val chat = source.page(ChatQuery(), 0).rows.first { it.workspaceId != null }
+                val requests = ConversationRequests(origin, chat.id)
+                val feed = ConversationFeed(session, chat.id)
+                val job = launch { feed.run() }
+                val initial = feed.view.first { it.composer.connected }.history!!.messages
+                session.request(requests.send(TurnInput("Explain the change"), emptyList()))
+                val reply = feed.view.first {
+                    it.history?.status == "waiting" && it.history.messages.size > initial.size + 1
+                }.history!!.messages
+                assertEquals(initial, reply.take(initial.size))
+                assertEquals("assistant", reply.last().role)
+                session.request(requests.command(ChatCommand.Compact))
+                val compacted = feed.view.first { it.history?.messages?.latestUsage(null)?.estimated == true }
+                val estimate = compacted.history!!.messages.latestUsage(null)
+                assertTrue(estimate.used!! in 1 until reply.latestUsage(null).used!!)
+                val fresh = ConversationState.seed(chat.id, requests.page(fetch = session::get))
+                assertEquals(compacted.history.messages, fresh.messages)
+                session.request(requests.send(TurnInput("Continue"), emptyList()))
+                feed.view.first { it.history!!.messages.size > fresh.messages.size + 1 && it.history.status == "waiting" }
+                session.request(requests.command(ChatCommand.Clear))
+                val cleared = feed.view.first { it.history!!.messages.latestUsage(null).used == null && it.history.messages.last().role == "tool" }
+                assertEquals(reply, cleared.history!!.messages.take(reply.size))
+                assertEquals(cleared.history.messages, ConversationState.seed(chat.id, requests.page(fetch = session::get)).messages)
+                job.cancelAndJoin()
+            }
+        }
+    }
+
+    @Test fun `workspace stop and restart agree with history and preserve prior logs`() = runBlocking {
+        demo { session ->
+            val api = WorkspaceRequests(origin)
+            val builds = WorkspaceBuilds(origin, session::request)
+            suspend fun rows() = decodeWorkspacePage(session.get(api.page("owner:me", 0))).rows
+            val running = rows().first { it.build.status == "running" }
+            val before = builds.logs(running.build)
+            assertTrue(before.isNotEmpty())
+            builds.run(running, WorkspaceAction.Restart) {}
+            val current = rows().first { it.id == running.id }
+            assertEquals("running", current.build.status)
+            assertNotEquals(running.build.id, current.build.id)
+            val history = builds.history(current.id, 0)
+            assertEquals(current.build, history.first().build)
+            assertEquals("stopped", history[1].build.status)
+            assertEquals(before, builds.logs(running.build))
+        }
+    }
+
+    @Test fun `inbox and preferences reset between demos and unhandled requests never escape`() = runBlocking {
+        val inbox = InboxRequests(origin)
+        val settings = PersonalSettingsRequests(origin)
+        demo { session ->
+            val page = inbox.page(session.get(inbox.list()))
+            val row = page.items.first { it.unread }
+            val read = inbox.update(session.request(inbox.mark(row.id)))
+            assertFalse(read.item.unread)
+            assertEquals(page.unread - 1, read.unread)
+            session.request(inbox.markAll())
+            assertEquals(0, inbox.page(session.get(inbox.list())).unread)
+            session.request(settings.prompt("Test only"))
+            assertEquals("Test only", parseUserPrompt(JSONObject(session.get(settings.userPrompt))))
+            val unknown = runCatching { session.get(origin.resolve("/unsupported")!!) }.exceptionOrNull()
+            assertEquals(404, (unknown as HttpFailure).status)
+            val external = runCatching { session.get("https://example.com/".toHttpUrl()) }.exceptionOrNull()
+            assertTrue(external is IllegalArgumentException)
+        }
+        demo { session ->
+            assertTrue(inbox.page(session.get(inbox.list())).unread > 0)
+            assertTrue(parseUserPrompt(JSONObject(session.get(settings.userPrompt))).isEmpty())
+        }
+    }
+}

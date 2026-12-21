@@ -213,6 +213,27 @@ private fun ScopeCheck(selected: Boolean) {
 }
 
 @Composable
+internal fun DemoAccountButton(host: String, name: String, onAccount: () -> Unit) {
+    val narrow = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() < 380.dp || fontScale > 1.2f }
+    if (narrow) {
+        Box(Modifier.size(48.dp).clickable(role = Role.Button, onClickLabel = host, onClick = onAccount),
+            contentAlignment = Alignment.Center) { DemoBadge() }
+    } else {
+        val initials = name.split(' ').take(2).joinToString("") { it.take(1) }.uppercase()
+        AccountButton(host, initials, onAccount = onAccount)
+        DemoBadge()
+    }
+}
+
+@Composable
+internal fun DemoBadge() {
+    val colors = CoderTheme.colors
+    Text(stringResource(R.string.demo_label),
+        Modifier.background(colors.surfaceSecondary, RoundedCornerShape(12.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
+        style = CoderTheme.type.caption, color = colors.contentPrimary, maxLines = 1)
+}
+
+@Composable
 internal fun AccountButton(host: String, initials: String, image: ImageBitmap? = null, onAccount: () -> Unit) {
     val colors = CoderTheme.colors
     val type = CoderTheme.type

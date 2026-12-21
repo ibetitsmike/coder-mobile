@@ -26,7 +26,7 @@ import com.coder.agents.ui.theme.CoderTheme
 import com.coder.agents.ui.theme.largeTextScale
 
 @Composable
-internal fun WelcomeScreen(onConnect: () -> Unit, onDocs: () -> Unit, onSwitch: (() -> Unit)? = null) {
+internal fun WelcomeScreen(onConnect: () -> Unit, onDocs: () -> Unit, onSwitch: (() -> Unit)? = null, onDemo: () -> Unit = {}) {
     val colors = CoderTheme.colors
     val type = CoderTheme.type
     OnboardingPage {
@@ -71,6 +71,8 @@ internal fun WelcomeScreen(onConnect: () -> Unit, onDocs: () -> Unit, onSwitch: 
             Spacer(Modifier.height(12.dp))
         }
         CoderButton(stringResource(R.string.what_is_coder), onDocs, outlined = true)
+        Spacer(Modifier.height(12.dp))
+        CoderButton(stringResource(R.string.demo_try), onDemo, outlined = true)
     }
 }
 

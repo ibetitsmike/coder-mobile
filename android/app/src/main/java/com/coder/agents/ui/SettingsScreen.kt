@@ -59,11 +59,14 @@ internal fun SettingsScreen(account: SignedIn, scroll: ScrollState, onExpired: (
         }
         return
     }
+    val demo = account.session.demo != null
+    val host = if (demo) stringResource(R.string.demo_deployment) else account.session.account.host
+    val exit = if (demo) R.string.demo_exit else R.string.sign_out
     var confirm by remember(account) { mutableStateOf(false) }
     if (confirm) AlertDialog(
         onDismissRequest = { confirm = false },
-        title = { Text(stringResource(R.string.settings_confirm_sign_out, account.session.account.host)) },
-        confirmButton = { TextButton(onClick = { confirm = false; onSignOut() }) { Text(stringResource(R.string.sign_out)) } },
+        title = { Text(if (demo) stringResource(exit) else stringResource(R.string.settings_confirm_sign_out, host)) },
+        confirmButton = { TextButton(onClick = { confirm = false; onSignOut() }) { Text(stringResource(exit)) } },
         dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(android.R.string.cancel)) } },
     )
     val context = LocalContext.current
@@ -80,14 +83,15 @@ internal fun SettingsScreen(account: SignedIn, scroll: ScrollState, onExpired: (
         Text(stringResource(R.string.settings_title), Modifier.semantics { heading() }, style = type.title)
         SettingsGroup {
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                AccountButton(account.session.account.host, account.session.account.username.take(2).uppercase(), onAccount = onSwitch)
+                if (demo) DemoBadge()
+                else AccountButton(host, account.session.account.username.take(2).uppercase(), onAccount = onSwitch)
                 Column(Modifier.weight(1f).padding(start = 8.dp)) {
-                    Text(account.session.account.username, style = type.barTitle)
-                    Text(account.session.account.host, style = type.mono, color = colors.contentSecondary,
+                    Text(account.session.demo?.displayName ?: account.session.account.username, style = type.barTitle)
+                    Text(host, style = type.mono, color = colors.contentSecondary,
                         maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
                 }
             }
-            SettingsLink(R.string.switch_deployment, onClick = onSwitch)
+            if (!demo) SettingsLink(R.string.switch_deployment, onClick = onSwitch)
         }
         Text(stringResource(R.string.settings_agents), Modifier.semantics { heading() }, style = type.label, color = colors.contentSecondary)
         SettingsGroup {
@@ -96,15 +100,17 @@ internal fun SettingsScreen(account: SignedIn, scroll: ScrollState, onExpired: (
             SettingsLink(R.string.pinned_skills) { route = SettingsRoute.Skills }
             SettingsLink(R.string.settings_mcp) { route = SettingsRoute.Mcp }
         }
-        Text(stringResource(R.string.settings_user), Modifier.semantics { heading() }, style = type.label, color = colors.contentSecondary)
-        SettingsGroup {
-            DashboardLink(R.string.settings_profile, origin.resolve("/settings/account")!!)
-            DashboardLink(R.string.lock_group, origin.resolve("/settings/security")!!)
-            SettingsLink(R.string.settings_notifications) { route = SettingsRoute.Notifications }
+        if (!demo) {
+            Text(stringResource(R.string.settings_user), Modifier.semantics { heading() }, style = type.label, color = colors.contentSecondary)
+            SettingsGroup {
+                DashboardLink(R.string.settings_profile, origin.resolve("/settings/account")!!)
+                DashboardLink(R.string.lock_group, origin.resolve("/settings/security")!!)
+                SettingsLink(R.string.settings_notifications) { route = SettingsRoute.Notifications }
+            }
+            Text(stringResource(R.string.lock_group), style = type.label, color = colors.contentSecondary)
+            SwitchGroup(listOf(SwitchRowSpec(R.string.lock_title, R.string.lock_sub,
+                secure && account.lockEnabled, secure, account::lock)))
         }
-        Text(stringResource(R.string.lock_group), style = type.label, color = colors.contentSecondary)
-        SwitchGroup(listOf(SwitchRowSpec(R.string.lock_title, R.string.lock_sub,
-            secure && account.lockEnabled, secure, account::lock)))
         ChoiceField(stringResource(R.string.settings_theme), Appearance.entries, account.appearance, text = { option ->
             stringResource(when (option) {
                 Appearance.System -> R.string.settings_system
@@ -112,7 +118,7 @@ internal fun SettingsScreen(account: SignedIn, scroll: ScrollState, onExpired: (
                 Appearance.Dark -> R.string.settings_dark
             })
         }, onSelect = account::choose)
-        SettingsLink(R.string.sign_out, destructive = true) { confirm = true }
+        SettingsLink(exit, destructive = true) { confirm = true }
     }
 }
 

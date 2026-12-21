@@ -1,0 +1,272 @@
+package com.coder.agents.demo
+
+import com.coder.agents.auth.HttpFailure
+import com.coder.agents.conversation.nilUuid
+import java.time.Instant
+import java.util.UUID
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import okhttp3.HttpUrl
+import org.json.JSONArray
+import org.json.JSONObject
+
+private const val root = "/api/v2/chats"
+private fun now() = Instant.now().toString()
+private fun JSONObject.text() = optJSONArray("content")?.rows().orEmpty()
+    .filter { it.optString("type") == "text" }.joinToString(" ") { it.optString("text") }
+
+// All mutations, including scripted replies, use the same lock as socket registration.
+internal class DemoChats(
+    private val fixture: (String) -> String,
+    private val scope: CoroutineScope,
+    private val lock: Any,
+    private val publish: (String, String) -> Unit,
+) {
+    private val history = JSONObject(fixture("messages"))
+    private val chats = JSONArray(fixture("chats")).rows().map { row ->
+        Chat(row, history.optJSONArray(row.getString("id"))?.rows().orEmpty().toMutableList())
+    }.associateBy { it.id }.toMutableMap()
+    private val replies = JSONArray(fixture("replies")).rows()
+    private val spoken = replies.filter { reply -> reply.getJSONArray("steps").rows().none { it.optString("role") == "tool" } }
+    private var nextReply = 0
+    private var nextId = chats.values.flatMap { it.messages }.maxOf { it.getLong("id") } + 1
+
+    fun handle(method: String, url: HttpUrl, body: JSONObject): String? {
+        val path = url.encodedPath
+        if (path == "/api/experimental/chats/projects") return fixture("projects")
+        if (path == root) return if (method == "POST") create(body) else list(url)
+        if (path == "$root/by-workspace") {
+            val links = JSONObject()
+            for (id in url.queryParameter("workspace_ids").orEmpty().split(',')) {
+                val chat = chats.values.firstOrNull { !it.archived && it.row.optString("workspace_id") == id }
+                if (chat != null) links.put(id, chat.id)
+            }
+            return links.toString()
+        }
+        if (!path.startsWith("$root/")) return null
+        val chat = chats[url.pathSegments[3]] ?: return null
+        val route = url.pathSegments.drop(4)
+        return when (route.firstOrNull()) {
+            null -> if (method == "PATCH") chat.update(body) else chat.row.toString()
+            "messages" -> when (method) {
+                "GET" -> chat.page(url)
+                "PATCH" -> chat.edit(route.last().toLong(), body)
+                else -> chat.submit(body)
+            }
+            "interrupt" -> { chat.stop(); chat.row.toString() }
+            "queue" -> chat.queueChange(method, route, body)
+            "compact", "clear" -> chat.boundary(route.first() == "compact")
+            "context" -> chat.row.toString()
+            "title" -> JSONObject().put("title", chat.prompts().firstOrNull()?.take(128) ?: chat.row.getString("title")).toString()
+            "prompts" -> JSONObject().put("prompts", JSONArray(chat.prompts().reversed().map { JSONObject().put("text", it) })).toString()
+            "diff" -> (JSONObject(fixture("chat-diffs")).optJSONObject(chat.id) ?: JSONObject().put("chat_id", chat.id)).toString()
+            "cost" -> JSONObject(fixture("chat-costs")).optJSONObject(chat.id)?.toString()
+            else -> null
+        }
+    }
+
+    private fun create(body: JSONObject): String {
+        val id = UUID.randomUUID().toString()
+        val row = JSONObject(fixture("new-chat")).put("id", id).put("root_chat_id", id)
+            .put("title", body.text().trim().take(128)).put("title_source", "fallback")
+            .put("created_at", now()).put("title_updated_at", now()).put("updated_at", now())
+        row.getJSONObject("diff_status").put("chat_id", id)
+        val chat = Chat(row, mutableListOf())
+        chats[id] = chat
+        chat.update(body)
+        chat.watch("created")
+        if (body.getJSONArray("content").length() > 0) chat.submit(body)
+        return row.toString()
+    }
+
+    private fun list(url: HttpUrl): String {
+        val query = url.queryParameter("q").orEmpty()
+        val project = url.queryParameter("project_id")
+        val term = query.substringAfter("search:\"", "").substringBefore('"')
+        val filters = query.substringBefore("search:").split(' ')
+        val matches = chats.values.filter { chat ->
+            val row = chat.row
+            (project == null || row.optString("project_id") == project) &&
+                ("archived:false" !in filters || !chat.archived) &&
+                ("has_unread:true" !in filters || row.optBoolean("has_unread")) &&
+                ("pr_status:open" !in filters || row.optJSONObject("diff_status")?.optString("pull_request_state") == "open") &&
+                ("status:running,interrupting" !in filters || chat.turn != null) &&
+                (row.getString("title").contains(term, true) || chat.messages.any { it.text().contains(term, true) })
+        }.map { it.row }.sortedByDescending { Instant.parse(it.getString("updated_at")) }
+        return JSONArray(matches.drop(url.queryParameter("offset")?.toInt() ?: 0)
+            .take(url.queryParameter("limit")?.toInt() ?: matches.size)).toString()
+    }
+
+    fun frames(url: HttpUrl): List<String>? {
+        if (!url.encodedPath.startsWith("$root/")) return null
+        val chat = chats[url.pathSegments[3]] ?: return emptyList()
+        if (url.encodedPath.endsWith("/stream/git")) {
+            val repos = JSONObject(fixture("git")).optJSONArray(chat.row.optString("workspace_id")) ?: JSONArray()
+            return listOf(JSONObject().put("type", "changes").put("repositories", repos).toString())
+        }
+        chat.row.put("has_unread", false)
+        val since = url.queryParameter("snapshot_version")?.toLongOrNull() ?: 0
+        val events = JSONArray().put(chat.statusEvent())
+        for ((version, event) in chat.changes) if (version > since) events.put(JSONObject(event))
+        return listOf(events.toString())
+    }
+
+    private inner class Chat(val row: JSONObject, val messages: MutableList<JSONObject>) {
+        val id = row.getString("id")
+        val archived get() = row.optBoolean("archived")
+        var turn: Job? = null
+        val changes = mutableListOf<Pair<Long, String>>()
+        private var version = 1L
+        private val queue = mutableListOf<JSONObject>()
+        private val stream = "$root/$id/stream"
+
+        fun prompts() = messages.filter { it.getString("role") == "user" }.map { it.text() }
+
+        fun page(url: HttpUrl): String {
+            val limit = url.queryParameter("limit")?.toInt() ?: 50
+            val before = url.queryParameter("before_id")?.toLong() ?: Long.MAX_VALUE
+            val rows = messages.asReversed().filter { it.getLong("id") < before }
+            return JSONObject().put("messages", JSONArray(rows.take(limit))).put("has_more", rows.size > limit)
+                .put("queued_messages", JSONArray(queue)).put("snapshot_version", version).toString()
+        }
+
+        fun watch(kind: String) = publish("$root/watch", JSONObject().put("kind", kind).put("chat", row).toString())
+        fun statusEvent() = JSONObject().put("type", "status").put("chat_id", id)
+            .put("status", JSONObject().put("status", row.getString("status")))
+
+        private fun status(value: String) {
+            row.put("status", value).put("updated_at", now()).remove("last_error")
+            publish(stream, JSONArray().put(statusEvent()).toString())
+            watch("status_change")
+        }
+
+        private fun event(type: String, key: String, value: Any) {
+            val event = JSONObject().put("chat_id", id).put("type", type).put(key, value).put("snapshot_version", ++version)
+            changes.add(version to event.toString())
+            publish(stream, JSONArray().put(event).toString())
+        }
+
+        private fun append(message: JSONObject): JSONObject {
+            message.put("chat_id", id).put("id", nextId++).put("created_at", now())
+                .put("model_config_id", row.getString("last_model_config_id"))
+            messages.add(message)
+            event("message", "message", message)
+            return message
+        }
+
+        fun update(body: JSONObject): String {
+            for (key in listOf("pin_order", "archived", "title", "labels", "project_id", "workspace_id", "mcp_server_ids")) {
+                if (body.has(key)) row.put(key, body.get(key).takeUnless { it == nilUuid })
+            }
+            if (body.has("read")) row.put("has_unread", !body.getBoolean("read"))
+            if (body.has("title")) {
+                row.put("title_updated_at", now()).put("title_source", "user")
+                watch("title_change")
+            }
+            if (body.has("project_id")) watch("project_change")
+            return row.toString()
+        }
+
+        fun edit(messageId: Long, body: JSONObject): String {
+            if (turn != null) throw HttpFailure(409)
+            val index = messages.indexOfFirst { it.getLong("id") == messageId && it.getString("role") == "user" }
+            if (index < 0) throw HttpFailure(404)
+            messages.subList(index, messages.size).clear()
+            event("history_reset", "history_reset", JSONObject().put("from_message_id", messageId))
+            return submit(body)
+        }
+
+        fun queueChange(method: String, route: List<String>, body: JSONObject): String {
+            val item = queue.firstOrNull { it.getLong("id").toString() == route[1] } ?: throw HttpFailure(404)
+            when {
+                method == "DELETE" -> queue.remove(item)
+                route.last() == "promote" -> { queue.remove(item); queue.add(0, item) }
+                else -> {
+                    item.put("editing_since", if (body.optBoolean("editing")) now() else null)
+                    body.optJSONArray("content")?.let { item.put("content", it) }
+                }
+            }
+            event("queue_update", "queued_messages", JSONArray(queue))
+            if (turn == null) next()
+            return ""
+        }
+
+        fun submit(body: JSONObject): String {
+            if (archived) throw HttpFailure(400)
+            if (turn != null) {
+                body.put("id", nextId++).put("busy_behavior", "queue").put("created_at", now()).put("chat_id", id)
+                queue.add(body)
+                event("queue_update", "queued_messages", JSONArray(queue))
+                return JSONObject().put("queued_message", body).put("queued", true).toString()
+            }
+            if (body.has("model_config_id")) row.put("last_model_config_id", body.getString("model_config_id"))
+            if (body.has("reasoning_effort")) row.put("last_reasoning_effort", body.getString("reasoning_effort"))
+            val message = append(JSONObject().put("role", "user").put("content", body.getJSONArray("content"))
+                .put("created_by", row.getString("owner_id")).put("queued_message_id", body.opt("id")))
+            val pool = if (row.isNull("workspace_id")) spoken else replies
+            val reply = pool[nextReply++ % pool.size]
+            status("running")
+            turn = scope.launch {
+                for (step in reply.getJSONArray("steps").rows()) {
+                    delay(650)
+                    synchronized(lock) {
+                        if (turn !== coroutineContext[Job]) return@launch
+                        val copy = JSONObject(step.toString())
+                        for (part in copy.getJSONArray("content").rows()) {
+                            if (part.has("tool_call_id")) part.put("tool_call_id", "${part.getString("tool_call_id")}_${message.getLong("id")}")
+                        }
+                        append(copy)
+                    }
+                }
+                synchronized(lock) {
+                    if (turn !== coroutineContext[Job]) return@launch
+                    row.put("last_turn_summary", reply.getString("summary"))
+                    watch("summary_change")
+                    next()
+                }
+            }
+            return JSONObject().put("message", message).put("queued", false).toString()
+        }
+
+        fun stop() {
+            turn?.cancel()
+            next()
+        }
+
+        private fun next() {
+            turn = null
+            status("waiting")
+            val pending = queue.firstOrNull { it.isNull("editing_since") } ?: return
+            queue.remove(pending)
+            event("queue_update", "queued_messages", JSONArray(queue))
+            submit(pending)
+        }
+
+        fun boundary(compact: Boolean): String {
+            if (turn != null || archived) throw HttpFailure(409)
+            val active = messages.asReversed().takeWhile { message ->
+                message.getJSONArray("content").rows().none { it.optString("tool_name") in setOf("chat_cleared", "chat_summarized") }
+            }
+            if (active.isEmpty() || compact && active.none { it.getString("role") == "assistant" }) {
+                throw HttpFailure(409, if (compact) "Nothing to compact." else "Nothing to clear.")
+            }
+            val name = if (compact) "chat_summarized" else "chat_cleared"
+            val call = "${name}_$nextId"
+            fun part(type: String) = JSONObject().put("type", type).put("tool_name", name).put("tool_call_id", call)
+            val args = JSONObject().put("source", "manual")
+            val result = JSONObject(args.toString())
+            if (compact) {
+                val summary = if (row.isNull("last_turn_summary")) row.getString("title") else row.getString("last_turn_summary")
+                val usage = active.firstNotNullOfOrNull { it.optJSONObject("usage") }
+                result.put("summary", summary).put("estimated_context_tokens", maxOf(1, (summary.toByteArray().size + 3) / 4))
+                    .put("context_limit_tokens", usage?.optLong("context_limit"))
+            }
+            append(JSONObject().put("role", "assistant").put("content", JSONArray().put(part("tool-call").put("args", args))))
+            append(JSONObject().put("role", "tool").put("content", JSONArray().put(part("tool-result").put("result", result))))
+            status("waiting")
+            return row.toString()
+        }
+    }
+}
