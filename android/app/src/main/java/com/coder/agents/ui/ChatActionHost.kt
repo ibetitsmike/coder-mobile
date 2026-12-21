@@ -126,13 +126,8 @@ internal fun ChatActionHost(
     val expanded = if (target.fromList && feed.query.search.isBlank() && row != null) expansion.isExpanded(id) else null
     // Move up and Move down act on the pinned order from the list row only,
     // as the web reorders pins by drag in its sidebar (ChatMenuSurface.list).
-    val moves = if (target.fromList && chat != null && !chat.archived && chat.parentId == null &&
-        (chat.pinOrder ?: 0) > 0
-    ) {
-        feed.rows.orEmpty().pinMoves(id, source.userId, feed.query.hasResultFilters)
-    } else {
-        PinMoves.none
-    }
+    val moves = if (target.fromList) feed.rows.orEmpty().pinMoves(id, source.userId, feed.query.narrowsPins)
+    else PinMoves.none
     val options = chat?.actions(source.userId, current != null, expanded, target.fromList)
         .orEmpty().withPinMoves(moves)
     if (chat == null || action != null && (action !in options || !chat.enabled(action))) {

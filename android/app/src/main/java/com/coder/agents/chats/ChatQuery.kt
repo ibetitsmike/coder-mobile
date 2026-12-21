@@ -42,11 +42,12 @@ internal data class ChatQuery(
     val search: String = "",
     val projectId: String? = null,
 ) {
-    // disablePinnedReordering (ChatsPanel.tsx:216-231): result filters narrow
-    // the pinned list, so a move would send a position the full list does not
-    // have. Search results are the same narrowed view.
-    val hasResultFilters: Boolean
-        get() = search.isNotBlank() || filters.prStatuses.isNotEmpty() || filters.unread ||
+    // Whether the list can miss some of the owner's pins. The server ranks pins
+    // per owner, so a position counted in a narrowed list would be wrong. Result
+    // filters are the web's rule (ChatsPanel.tsx:233-242); search and the
+    // project scope narrow this list the same way.
+    val narrowsPins: Boolean
+        get() = search.isNotBlank() || projectId != null || filters.prStatuses.isNotEmpty() || filters.unread ||
             filters.statuses.isNotEmpty() || filters.sources != ChatFilters.default.sources
 
     fun hasMore(rawCount: Int): Boolean = search.isBlank() && rawCount >= pageLimit

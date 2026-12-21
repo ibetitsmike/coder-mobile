@@ -374,7 +374,7 @@ private fun ChatList(
                                 thickness = Dp.Hairline, color = colors.borderDefault,
                             )
                             val moves = if (heading == R.string.chat_pinned) {
-                                rows.pinMoves(row.id, actions.source.userId, query.hasResultFilters)
+                                rows.pinMoves(row.id, actions.source.userId, query.narrowsPins)
                             } else {
                                 PinMoves.none
                             }

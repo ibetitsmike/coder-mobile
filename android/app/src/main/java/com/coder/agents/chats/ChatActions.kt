@@ -94,8 +94,8 @@ internal data class PinMoves(val up: Int?, val down: Int?) {
     companion object {
         val none = PinMoves(null, null)
 
-        fun pinned(index: Int, count: Int, hasResultFilters: Boolean): PinMoves {
-            if (hasResultFilters || index < 0 || index >= count) return none
+        fun pinned(index: Int, count: Int, narrowed: Boolean): PinMoves {
+            if (narrowed || index < 0 || index >= count) return none
             return PinMoves(index.takeIf { it > 0 }, (index + 2).takeIf { it <= count })
         }
     }
@@ -106,9 +106,9 @@ internal data class PinMoves(val up: Int?, val down: Int?) {
 internal fun List<ChatSummary>.ownPins(userId: String): List<ChatSummary> =
     filter { (it.pinOrder ?: 0) > 0 && it.canActAsOwner(userId) }.sortedBy { it.pinOrder }
 
-internal fun List<ChatSummary>.pinMoves(id: String, userId: String, hasResultFilters: Boolean): PinMoves {
+internal fun List<ChatSummary>.pinMoves(id: String, userId: String, narrowed: Boolean): PinMoves {
     val pins = ownPins(userId)
-    return PinMoves.pinned(pins.indexOfFirst { it.id == id }, pins.size, hasResultFilters)
+    return PinMoves.pinned(pins.indexOfFirst { it.id == id }, pins.size, narrowed)
 }
 
 internal sealed interface ChatEdit {

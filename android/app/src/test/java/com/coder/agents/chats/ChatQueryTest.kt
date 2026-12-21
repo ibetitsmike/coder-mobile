@@ -15,14 +15,14 @@ class ChatQueryTest {
     }
 
     @Test fun `result filters and a search hide the pinned move actions`() {
-        assertFalse(ChatQuery().hasResultFilters)
-        assertTrue(ChatQuery(search = "fix").hasResultFilters)
-        assertTrue(ChatQuery(ChatFilters(unread = true)).hasResultFilters)
-        assertTrue(ChatQuery(ChatFilters(prStatuses = listOf(PrStatus.Open))).hasResultFilters)
-        assertTrue(ChatQuery(ChatFilters(statuses = listOf(ChatStatusOption.Running))).hasResultFilters)
-        assertTrue(ChatQuery(ChatFilters(sources = listOf(ChatSourceOption.SharedWithMe))).hasResultFilters)
-        assertFalse(ChatQuery(ChatFilters(archived = true)).hasResultFilters)
-        assertFalse(ChatQuery(projectId = "p").hasResultFilters)
+        assertFalse(ChatQuery().narrowsPins)
+        assertTrue(ChatQuery(search = "fix").narrowsPins)
+        assertTrue(ChatQuery(ChatFilters(unread = true)).narrowsPins)
+        assertTrue(ChatQuery(ChatFilters(prStatuses = listOf(PrStatus.Open))).narrowsPins)
+        assertTrue(ChatQuery(ChatFilters(statuses = listOf(ChatStatusOption.Running))).narrowsPins)
+        assertTrue(ChatQuery(ChatFilters(sources = listOf(ChatSourceOption.SharedWithMe))).narrowsPins)
+        assertFalse(ChatQuery(ChatFilters(archived = true)).narrowsPins)
+        assertTrue(ChatQuery(projectId = "p").narrowsPins)
     }
 
     private val origin = "https://coder.example.com".toHttpUrl()
