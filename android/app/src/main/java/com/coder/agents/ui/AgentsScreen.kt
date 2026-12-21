@@ -373,8 +373,13 @@ private fun ChatList(
                                 Modifier.padding(start = if (pane) 48.dp else 54.dp, end = 16.dp),
                                 thickness = Dp.Hairline, color = colors.borderDefault,
                             )
+                            val moves = if (heading == R.string.chat_pinned) {
+                                actions.pinMoves(rows, row.id, query)
+                            } else {
+                                PinMoves.none
+                            }
                             ChatItem(row, now, onChat, actions, expansion.takeIf { query.search.isBlank() },
-                                pane, selection.chatId.takeUnless { preview })
+                                pane, selection.chatId.takeUnless { preview }, moves)
                         }
                     }
                 }
@@ -418,14 +423,27 @@ private fun ChatList(
 
 @Composable
 private fun ChatItem(row: ChatSummary, now: Instant, onChat: (String) -> Unit, actions: ChatActionState,
-    expansion: SubagentExpansion?, pane: Boolean, selectedId: String?) {
+    expansion: SubagentExpansion?, pane: Boolean, selectedId: String?, moves: PinMoves = PinMoves.none) {
     val current = row.id == selectedId
     val available = row.id !in actions.pending
     val expanded = if (row.children.isEmpty()) null else expansion?.isExpanded(row.id)
-    val shortcuts = if (!available) emptyList() else row.actions(actions.source.userId, current, expanded)
-        .filter { row.enabled(it) }.map { action ->
-            CustomAccessibilityAction(action.label(row.children.size)) { actions.show(row.id, action, fromList = true); true }
+    val shortcuts = if (!available) emptyList() else buildList {
+        row.actions(actions.source.userId, current, expanded).filter { row.enabled(it) }.forEach { action ->
+            add(CustomAccessibilityAction(action.label(row.children.size)) { actions.show(row.id, action, fromList = true); true })
         }
+        // WCAG 2.5.7: Move up and Move down are the single-pointer alternative
+        // to the web's drag (AgentsListView accessibilityActions).
+        moves.up?.let {
+            add(CustomAccessibilityAction(stringResource(R.string.action_move_up)) {
+                actions.show(row.id, ChatAction.MoveUp, fromList = true); true
+            })
+        }
+        moves.down?.let {
+            add(CustomAccessibilityAction(stringResource(R.string.action_move_down)) {
+                actions.show(row.id, ChatAction.MoveDown, fromList = true); true
+            })
+        }
+    }
     val background = if (current) Modifier.background(CoderTheme.colors.surfaceSelected) else Modifier
     val content = ChatRowData(row.title, row.status, chatStatus(row.status) ?: row.status,
         row.summary?.takeIf { it.isNotBlank() }, relativeTime(row.updatedAt, now), row.unread,

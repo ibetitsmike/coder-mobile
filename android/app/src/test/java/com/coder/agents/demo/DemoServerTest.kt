@@ -3,8 +3,10 @@ package com.coder.agents.demo
 import com.coder.agents.alerts.InboxRequests
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.auth.Session
+import com.coder.agents.chats.ChatEdit
 import com.coder.agents.chats.ChatQuery
 import com.coder.agents.chats.DeploymentChats
+import com.coder.agents.chats.change
 import com.coder.agents.conversation.*
 import com.coder.agents.workspaces.WorkspaceAction
 import com.coder.agents.workspaces.WorkspaceBuilds
@@ -78,6 +80,33 @@ class DemoServerTest {
             assertEquals(current.build, history.first().build)
             assertEquals("stopped", history[1].build.status)
             assertEquals(before, builds.logs(running.build))
+        }
+    }
+
+    @Test fun `pin moves renumber the demo pins and keep their order after a reload`() = runBlocking {
+        demo { session ->
+            withTimeout(10_000) {
+                val source = DeploymentChats(session, { _, _ -> })
+                val rows = source.page(ChatQuery(), 0).rows
+                val first = rows[0]
+                val second = rows[1]
+                suspend fun change(chat: String, edit: ChatEdit) =
+                    session.request(ConversationRequests(origin, chat).change(edit))
+                change(first.id, ChatEdit.Pin(true))
+                change(second.id, ChatEdit.Pin(true))
+                suspend fun pins() = source.page(ChatQuery(), 0).rows
+                    .filter { (it.pinOrder ?: 0) > 0 }.sortedBy { it.pinOrder }
+                assertEquals(listOf(first.id, second.id), pins().map { it.id })
+                // Move the first pin below the second, then reload the list.
+                change(first.id, ChatEdit.Reorder(2))
+                assertEquals(listOf(second.id, first.id), pins().map { it.id })
+                assertEquals(listOf(1, 2), pins().map { it.pinOrder })
+                // Move back up and unpin.
+                change(second.id, ChatEdit.Reorder(2))
+                assertEquals(listOf(first.id, second.id), pins().map { it.id })
+                change(first.id, ChatEdit.Pin(false))
+                assertEquals(listOf(second.id), pins().map { it.id })
+            }
         }
     }
 

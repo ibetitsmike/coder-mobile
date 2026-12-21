@@ -37,6 +37,8 @@ import com.coder.agents.ui.theme.largeTextScale
 internal fun ChatAction.label(childCount: Int): String = when (this) {
     ChatAction.Pin -> stringResource(R.string.action_pin)
     ChatAction.Unpin -> stringResource(R.string.action_unpin)
+    ChatAction.MoveUp -> stringResource(R.string.action_move_up)
+    ChatAction.MoveDown -> stringResource(R.string.action_move_down)
     ChatAction.MarkRead -> stringResource(R.string.action_mark_read)
     ChatAction.MarkUnread -> stringResource(R.string.action_mark_unread)
     ChatAction.Rename -> stringResource(R.string.action_rename)
@@ -179,6 +181,8 @@ private fun ChatActionRow(
                 when (action) {
                     ChatAction.Pin -> R.drawable.ic_action_pin
                     ChatAction.Unpin -> R.drawable.ic_action_unpin
+                    ChatAction.MoveUp -> R.drawable.ic_up
+                    ChatAction.MoveDown -> R.drawable.ic_down
                     ChatAction.MarkRead -> R.drawable.ic_action_mark_read
                     ChatAction.MarkUnread -> R.drawable.ic_action_mark_unread
                     ChatAction.Rename -> R.drawable.ic_queue_edit

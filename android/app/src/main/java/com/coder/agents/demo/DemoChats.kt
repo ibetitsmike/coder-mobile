@@ -123,6 +123,42 @@ internal class DemoChats(
         return listOf(events.toString())
     }
 
+    // UpdateChatPinOrder, PinChatByID and UnpinChatByID
+    // (coderd/database/queries/chats.sql:138-290): the moved pin takes the
+    // clamped position, an unpinned chat appends to the end, and the other
+    // pins of the same owner renumber around it. A reload returns the same
+    // order the client's optimistic update predicted.
+    private fun renumberPins(owner: String, id: String, requested: Int) {
+        val pins = chats.values
+            .filter { !it.archived && it.row.optString("owner_id") == owner && it.row.optInt("pin_order", 0) > 0 }
+            .sortedWith(compareBy({ it.row.optInt("pin_order") }, { it.id }))
+        val updates = mutableMapOf<String, Int>()
+        val current = pins.indexOfFirst { it.id == id } + 1
+        when {
+            requested == 0 -> if (current > 0) {
+                pins.forEachIndexed { index, chat -> updates[chat.id] = if (index + 1 > current) index else index + 1 }
+                updates[id] = 0
+            }
+            current > 0 -> {
+                val desired = requested.coerceIn(1, pins.size)
+                pins.forEachIndexed { index, chat ->
+                    val position = index + 1
+                    updates[chat.id] = when {
+                        chat.id == id -> desired
+                        desired < current && position in desired until current -> position + 1
+                        desired > current && position in current + 1..desired -> position - 1
+                        else -> position
+                    }
+                }
+            }
+            else -> {
+                pins.forEachIndexed { index, chat -> updates[chat.id] = index + 1 }
+                updates[id] = pins.size + 1
+            }
+        }
+        for ((chatId, order) in updates) chats.getValue(chatId).row.put("pin_order", order)
+    }
+
     private inner class Chat(val row: JSONObject, val messages: MutableList<JSONObject>) {
         val id = row.getString("id")
         val archived get() = row.optBoolean("archived")
@@ -167,7 +203,8 @@ internal class DemoChats(
         }
 
         fun update(body: JSONObject): String {
-            for (key in listOf("pin_order", "archived", "title", "labels", "project_id", "workspace_id", "mcp_server_ids")) {
+            if (body.has("pin_order")) renumberPins(row.getString("owner_id"), id, body.getInt("pin_order"))
+            for (key in listOf("archived", "title", "labels", "project_id", "workspace_id", "mcp_server_ids")) {
                 if (body.has(key)) row.put(key, body.get(key).takeUnless { it == nilUuid })
             }
             if (body.has("read")) row.put("has_unread", !body.getBoolean("read"))

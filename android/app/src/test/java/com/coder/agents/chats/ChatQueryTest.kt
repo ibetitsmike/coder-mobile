@@ -14,6 +14,17 @@ class ChatQueryTest {
         assertFalse(ChatQuery(search = "bug").hasMore(50))
     }
 
+    @Test fun `result filters and a search hide the pinned move actions`() {
+        assertFalse(ChatQuery().narrowsPins)
+        assertTrue(ChatQuery(search = "fix").narrowsPins)
+        assertTrue(ChatQuery(ChatFilters(unread = true)).narrowsPins)
+        assertTrue(ChatQuery(ChatFilters(prStatuses = listOf(PrStatus.Open))).narrowsPins)
+        assertTrue(ChatQuery(ChatFilters(statuses = listOf(ChatStatusOption.Running))).narrowsPins)
+        assertTrue(ChatQuery(ChatFilters(sources = listOf(ChatSourceOption.SharedWithMe))).narrowsPins)
+        assertFalse(ChatQuery(ChatFilters(archived = true)).narrowsPins)
+        assertTrue(ChatQuery(projectId = "p").narrowsPins)
+    }
+
     private val origin = "https://coder.example.com".toHttpUrl()
 
     private fun url(query: ChatQuery, offset: Int = 0) = query.url(origin, offset)

@@ -42,6 +42,14 @@ internal data class ChatQuery(
     val search: String = "",
     val projectId: String? = null,
 ) {
+    // Whether the list can miss some of the owner's pins. The server ranks pins
+    // per owner, so a position counted in a narrowed list would be wrong. Result
+    // filters are the web's rule (ChatsPanel.tsx:233-242); search and the
+    // project scope narrow this list the same way.
+    val narrowsPins: Boolean
+        get() = search.isNotBlank() || projectId != null || filters.prStatuses.isNotEmpty() || filters.unread ||
+            filters.statuses.isNotEmpty() || filters.sources != ChatFilters.default.sources
+
     fun hasMore(rawCount: Int): Boolean = search.isBlank() && rawCount >= pageLimit
 
     fun url(origin: HttpUrl, offset: Int): HttpUrl {
