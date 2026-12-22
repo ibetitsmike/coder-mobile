@@ -7,6 +7,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import com.coder.agents.conversation.PortForwardHost
 import org.junit.Assert.assertEquals
@@ -14,86 +15,110 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MessageMarkdownTest {
-    private fun prose(source: String, code: SpanStyle = SpanStyle()) =
-        formatMarkdown(source, code, Color.Blue).single().text
+    private fun blocks(source: String, preserveBreaks: Boolean = false) =
+        formatMarkdown(source, SpanStyle(), Color.Blue, preserveBreaks = preserveBreaks)
+
+    private fun leaves(block: MarkdownBlock): List<MarkdownBlock.Section> = when (block) {
+        is MarkdownBlock.Section -> listOf(block)
+        is MarkdownBlock.Items -> block.items.flatMap { it.blocks.flatMap(::leaves) }
+        is MarkdownBlock.Quote -> block.blocks.flatMap(::leaves)
+        is MarkdownBlock.Table -> block.rows.flatten().flatten()
+        MarkdownBlock.Rule -> emptyList()
+    }
+
+    private fun sections(source: String, code: SpanStyle = SpanStyle(), host: PortForwardHost? = null, streaming: Boolean = false) =
+        formatMarkdown(source, code, Color.Blue, host, streaming).flatMap(::leaves)
+
+    private fun prose(source: String, code: SpanStyle = SpanStyle(), host: PortForwardHost? = null) =
+        sections(source, code, host).single().text
+
+    /** The structure as text: markers, quote bars and cell borders are drawn by the view. */
+    private fun outline(blocks: List<MarkdownBlock>): String = blocks.joinToString("\n") { block ->
+        when (block) {
+            is MarkdownBlock.Section -> block.text.text
+            is MarkdownBlock.Items -> block.items.joinToString("\n") { item ->
+                val marker = when (item.checked) { true -> "[x]"; false -> "[ ]"; null -> item.marker }
+                "$marker ${outline(item.blocks).replace("\n", "\n  ")}"
+            }
+            is MarkdownBlock.Quote -> outline(block.blocks).prependIndent("> ")
+            is MarkdownBlock.Table -> block.rows.joinToString("\n") { row -> row.joinToString(" | ") { outline(it) } }
+            MarkdownBlock.Rule -> "---"
+        }
+    }
 
     @Test fun `code blocks split prose without losing adjacent styles and marker order`() {
         val source = "**first**\n\n```Kotlin title\n  <tag>\n\n```\n\n    second\n\n- [ ] *after*"
-        val parts = formatMarkdown(source, SpanStyle(), Color.Blue)
-        assertEquals(listOf("first", "  <tag>", "second", "[ ] after"), parts.map { it.text.text })
+        val parts = sections(source)
+        assertEquals(listOf("first", "  <tag>", "second", "after"), parts.map { it.text.text })
         assertEquals(listOf(null, "Kotlin", "text", null), parts.map { it.language })
         assertEquals(FontWeight.SemiBold, parts.first().text.spanStyles.single().item.fontWeight)
         assertEquals(FontStyle.Italic, parts.last().text.spanStyles.single().item.fontStyle)
-        assertEquals("[ ]", parts.last().text.getStringAnnotations(0, parts.last().text.length).single().item)
+        assertEquals(false, (blocks(source).last() as MarkdownBlock.Items).items.single().checked)
     }
 
-    @Test fun `code in a list and a quote keeps source but not container syntax`() {
+    @Test fun `code in a list and a quote stays inside them and keeps only its source`() {
         val source = "3. A\n\n   ```js\n   first\n   ```\n4. B\n\n> C\n>\n>     second\n\nD"
-        val parts = formatMarkdown(source, SpanStyle(), Color.Blue)
-        assertEquals(listOf("3. A", "first", "4. B\n\n│ C", "second", "D"), parts.map { it.text.text })
-        assertEquals(listOf(null, "js", null, "text", null), parts.map { it.language })
+        assertEquals("3. A\n  first\n4. B\n> C\n> second\nD", outline(blocks(source)))
+        assertEquals(listOf(null, "js", null, null, "text", null), sections(source).map { it.language })
     }
 
     @Test fun `only nonblank block contents get copy controls`() {
-        val parts = formatMarkdown("`inline`\n\n```\n  \n```\n\n~~~text\npartial", SpanStyle(), Color.Blue)
-        assertEquals(listOf(null, "text"), parts.map { it.language })
-        assertEquals("inline\n\n  ", parts.first().text.text)
-        assertEquals("partial", parts.last().text.text)
+        val parts = sections("`inline`\n\n```\n  \n```\n\n~~~text\npartial")
+        assertEquals(listOf(null, null, "text"), parts.map { it.language })
+        assertEquals(listOf("inline", "  ", "partial"), parts.map { it.text.text })
     }
 
     @Test fun `read only tasks replace bullets but not adjacent list numbering or inline styling`() {
-        val rendered = prose("3. [X] **Build**\n4. [ ] Verify\n5. Ship")
-        assertEquals("[x] Build\n[ ] Verify\n5. Ship", rendered.text)
-        assertEquals(listOf("[x]", "[ ]"), rendered.getStringAnnotations(0, rendered.length).map { it.item })
-        val bold = rendered.spanStyles.single()
-        assertEquals("Build", rendered.text.substring(bold.start, bold.end))
-        assertEquals(FontWeight.SemiBold, bold.item.fontWeight)
+        val list = blocks("3. [X] **Build**\n4. [ ] Verify\n5. Ship")
+        assertEquals("[x] Build\n[ ] Verify\n5. Ship", outline(list))
+        val bold = list.flatMap(::leaves).first().text
+        assertEquals("Build", bold.text)
+        assertEquals(FontWeight.SemiBold, bold.spanStyles.single().item.fontWeight)
     }
 
     @Test fun `nested task lists stay indented without moving following siblings`() {
-        val rendered = prose("- parent\n  - [ ] child\n    - [x] done\n- end")
-        assertEquals("• parent\n\u2003[ ] child\n\u2003\u2003[x] done\n• end", rendered.text)
+        assertEquals("• parent\n  [ ] child\n    [x] done\n• end",
+            outline(blocks("- parent\n  - [ ] child\n    - [x] done\n- end")))
     }
 
     @Test fun `task marker recognition verifies raw source rather than decoded text`() {
         val source = "- \\[x] text\n- &#91;X] entity\n- [x]&#32;not a task\n\n> - [X] &#65;"
-        val rendered = prose(source)
-        assertEquals("• [x] text\n• [X] entity\n• [x] not a task\n\n│ [x] A", rendered.text)
-        assertEquals(listOf("[x]"), rendered.getStringAnnotations(0, rendered.length).map { it.item })
+        assertEquals("• [x] text\n• [X] entity\n• [x] not a task\n> [x] A", outline(blocks(source)))
+        assertEquals(listOf(null, null, null), (blocks(source).first() as MarkdownBlock.Items).items.map { it.checked })
     }
 
     @Test fun `task syntax in code or a link does not create a checkbox`() {
-        val rendered = prose("- `[x] literal`\n- [x](https://example.com) link\n- plain [ ] text")
-        assertEquals("• [x] literal\n• x link\n• plain [ ] text", rendered.text)
-        assertEquals(0, rendered.getStringAnnotations(0, rendered.length).size)
-        assertEquals(1, rendered.getLinkAnnotations(0, rendered.length).size)
+        val list = blocks("- `[x] literal`\n- [x](https://example.com) link\n- plain [ ] text")
+        assertEquals("• [x] literal\n• x link\n• plain [ ] text", outline(list))
+        assertEquals(listOf(null, null, null), (list.single() as MarkdownBlock.Items).items.map { it.checked })
+        assertEquals(1, list.flatMap(::leaves).sumOf { it.text.getLinkAnnotations(0, it.text.length).size })
     }
 
     @Test fun `native text styles render lists and preserve code and literal html`() {
         val code = SpanStyle(fontFamily = FontFamily.Monospace)
-        val rendered = prose("**one**\n\n3. `two`\n4. *three*\n\n<div>raw</div>", code)
-        assertEquals("one\n\n3. two\n4. three\n\n<div>raw</div>", rendered.text)
+        val source = "**one**\n\n3. `two`\n4. *three*\n\n<div>raw</div>"
+        assertEquals("one\n3. two\n4. three\n<div>raw</div>", outline(blocks(source)))
         assertEquals(listOf("one" to SpanStyle(fontWeight = FontWeight.SemiBold), "two" to code,
             "three" to SpanStyle(fontStyle = FontStyle.Italic)),
-            rendered.spanStyles.map { rendered.text.substring(it.start, it.end) to it.item })
+            sections(source, code).flatMap { part -> part.text.spanStyles.map { part.text.text.substring(it.start, it.end) to it.item } })
     }
 
     @Test fun `only an open fence during a stream defers diagram rendering`() {
         val body = "flowchart LR\n  A --> B"
         val partial = "````mermaid\n$body\n```"
         fun diagram(source: String, streaming: Boolean) =
-            formatMarkdown(source, SpanStyle(), Color.Blue, streaming = streaming).single()
-        val pending = MarkdownSection(AnnotatedString("$body\n```"), "mermaid", incomplete = true)
+            sections(source, streaming = streaming).single()
+        val pending = MarkdownBlock.Section(AnnotatedString("$body\n```"), "mermaid", incomplete = true)
         assertEquals(pending, diagram(partial, true))
         assertEquals(pending.copy(incomplete = false), diagram(partial, false))
-        assertEquals(MarkdownSection(AnnotatedString(body), "mermaid"), diagram("$partial`", true))
+        assertEquals(MarkdownBlock.Section(AnnotatedString(body), "mermaid"), diagram("$partial`", true))
         val two = "~~~mermaid\n$body\n~~~\n\n~~~mermaid\n$body"
-        assertEquals(listOf(false, true), formatMarkdown(two, SpanStyle(), Color.Blue, streaming = true).map { it.incomplete })
+        assertEquals(listOf(false, true), sections(two, streaming = true).map { it.incomplete })
     }
 
     @Test fun `diagrams over the preview budget still have their code for reading and copying`() {
         val source = List(5) { "```mermaid\ngraph LR\nA --> B$it\n```" }.joinToString("\n\n")
-        val parts = formatMarkdown(source, SpanStyle(), Color.Blue)
+        val parts = sections(source)
         assertEquals(List(4) { "mermaid" } + "text", parts.map { it.language })
         assertEquals("graph LR\nA --> B4", parts.last().text.text)
     }
@@ -107,7 +132,7 @@ class MessageMarkdownTest {
     @Test fun `bare web addresses retain punctuation and style while routing workspace ports`() {
         val host = PortForwardHost("*.apps.example.com", "worker", "lab", "owner")
         val input = "See **www.example.com** or (http://localhost:3000/a_(b)?q=4)."
-        val text = formatMarkdown(input, SpanStyle(), Color.Blue, host).single().text
+        val text = prose(input, host = host)
         assertEquals(input.replace("**", ""), text.text)
         val links = text.getLinkAnnotations(0, text.length)
         assertEquals(listOf("www.example.com", "http://localhost:3000/a_(b)?q=4"), links.map { text.text.substring(it.start, it.end) })
@@ -122,7 +147,7 @@ class MessageMarkdownTest {
         val link = text.getLinkAnnotations(0, text.length).single()
         assertEquals("https://example.com/", (link.item as LinkAnnotation.Url).url)
         assertEquals("https://label.example.com", text.text.substring(link.start, link.end))
-        val image = formatMarkdown("![www.example.com](/a.png)", SpanStyle(), Color.Blue).single()
+        val image = sections("![www.example.com](/a.png)").single()
         assertEquals(AnnotatedString("www.example.com"), image.text)
     }
 
@@ -130,7 +155,7 @@ class MessageMarkdownTest {
         val host = PortForwardHost("*.apps.example.com", "worker", "lab", "owner")
         val source = "[open](https://localhost:3000/a%20b?k=x%26y#old) `http://localhost` [stay](https://example.com/)"
         fun links(forward: PortForwardHost?): List<String> {
-            val text = formatMarkdown(source, SpanStyle(), Color.Blue, forward).single().text
+            val text = prose(source, host = forward)
             assertEquals("open http://localhost stay", text.text)
             return text.getLinkAnnotations(0, text.length).map { (it.item as LinkAnnotation.Url).url }
         }
@@ -205,9 +230,8 @@ class MessageMarkdownTest {
     }
 
     @Test fun `only browser links are active and image slots carry unstyled alt text`() {
-        val parts = formatMarkdown("[ok](https://example.com) [no](intent:local) ![**image**](https://example.com/i)",
-            SpanStyle(), Color.Blue)
-        assertEquals(listOf("ok no ", "image"), parts.map { it.text.text })
+        val parts = sections("[ok](https://example.com) [no](intent:local) ![**image**](https://example.com/i)")
+        assertEquals(listOf("ok no", "image"), parts.map { it.text.text })
         assertEquals(listOf(null, "https://example.com/i"), parts.map { it.image })
         assertEquals(1, parts.first().text.getLinkAnnotations(0, parts.first().text.length).size)
         assertEquals(AnnotatedString("image"), parts.last().text)
@@ -215,99 +239,124 @@ class MessageMarkdownTest {
 
     @Test fun `images preserve order without following nested links or treating code as markup`() {
         val source = "**A ![![inner](/no)](/outer) B**\n\n![](/empty)\n\n```text\n![c](/code)\n```\n\nC"
-        val parts = formatMarkdown(source, SpanStyle(), Color.Blue)
-        assertEquals(listOf("A ", "inner", " B", "", "![c](/code)", "C"), parts.map { it.text.text })
+        val parts = sections(source)
+        assertEquals(listOf("A", "inner", "B", "", "![c](/code)", "C"), parts.map { it.text.text })
         assertEquals(listOf(null, "/outer", null, "/empty", null, null), parts.map { it.image })
         for (index in listOf(0, 2)) assertEquals(FontWeight.SemiBold, parts[index].text.spanStyles.single().item.fontWeight)
     }
 
     @Test fun `excess image slots leave alt text but no load targets`() {
-        val parts = formatMarkdown("![x](/same)".repeat(16) + "![end](/last)", SpanStyle(), Color.Blue)
+        val parts = sections("![x](/same)".repeat(16) + "![end](/last)")
         assertEquals(16, parts.count { it.image != null })
-        assertEquals(MarkdownSection(AnnotatedString("end")), parts.last())
+        assertEquals(MarkdownBlock.Section(AnnotatedString("end")), parts.last())
     }
 
-    @Test fun `empty leading cells keep column boundaries at the start of prose`() {
-        val rendered = prose("""
-            | | b |
-            | --- | --- |
-            | c | d |
-        """.trimIndent())
-        assertEquals(" │ b\nc │ d", rendered.text)
+    @Test fun `tables keep their shape with empty cells and missing cells`() {
+        fun table(source: String) = blocks(source).last() as MarkdownBlock.Table
+        assertEquals(" | b\nc | d", outline(listOf(table("| | b |\n| --- | --- |\n| c | d |"))))
+        assertEquals(" | b\nc | d", outline(listOf(table("```kotlin\nval a = 1\n```\n\n| | b |\n| --- | --- |\n| c | d |"))))
+        assertEquals(" |  | c\n | d | ", outline(listOf(table("| | | c |\n| --- | --- | --- |\n| | d | |"))))
+        assertEquals("\nc", outline(listOf(table("| |\n| --- |\n| c |"))))
+        assertEquals("A | B\n1 | ", outline(listOf(table("A | B\n--- | ---\n1"))))
     }
 
-    @Test fun `empty leading cells keep column boundaries right after code`() {
-        val parts = formatMarkdown("""
-            ```kotlin
-            val a = 1
-            ```
-
-            | | b |
-            | --- | --- |
-            | c | d |
-        """.trimIndent(), SpanStyle(), Color.Blue)
-        assertEquals(2, parts.size)
-        assertEquals("val a = 1", parts.first().text.text)
-        assertEquals("kotlin", parts.first().language)
-        assertEquals(" │ b\nc │ d", parts.last().text.text)
-    }
-
-    @Test fun `several empty cells keep every column boundary`() {
-        val rendered = prose("""
-            | | | c |
-            | --- | --- | --- |
-            | | d | |
-        """.trimIndent())
-        assertEquals(" │  │ c\n │ d │ ", rendered.text)
-        assertEquals(listOf(
-            " │  │ c" to SpanStyle(fontWeight = FontWeight.SemiBold),
-        ), rendered.spanStyles.map { rendered.text.substring(it.start, it.end) to it.item })
-    }
-
-    @Test fun `a wholly empty row keeps the row separator before later cells`() {
-        val rendered = prose("""
-            | |
-            | --- |
-            | c |
-        """.trimIndent())
-        assertEquals("\nc", rendered.text)
-    }
-
-    @Test fun `table rows separate cells and retain formatting and references`() {
+    @Test fun `table columns keep their alignment, formatting and references`() {
         val code = SpanStyle(fontFamily = FontFamily.Monospace)
-        val rendered = prose("""
-            Job | State
-            :--- | ---:
-            `Build` | ~~old~~
-            Test | ok[^1]
+        val source = """
+            Job | State | N
+            :--- | ---: | :-:
+            `Build` | ~~old~~ | 1
+            Test | ok[^1] | 2
 
             [^1]: Check **logs**.
-        """.trimIndent(), code)
-        assertEquals("Job │ State\nBuild │ old\nTest │ ok[^1]\n\n[^1]: Check logs.", rendered.text)
-        assertEquals(listOf(
-            "Job │ State" to SpanStyle(fontWeight = FontWeight.SemiBold),
-            "Build" to code,
-            "old" to SpanStyle(textDecoration = TextDecoration.LineThrough),
-            "logs" to SpanStyle(fontWeight = FontWeight.SemiBold),
-        ), rendered.spanStyles.map { rendered.text.substring(it.start, it.end) to it.item })
+        """.trimIndent()
+        val (table, note) = formatMarkdown(source, code, Color.Blue)
+        assertEquals(listOf(TextAlign.Start, TextAlign.End, TextAlign.Center), (table as MarkdownBlock.Table).alignments)
+        assertEquals("Job | State | N\nBuild | old | 1\nTest | ok[^1] | 2", outline(listOf(table)))
+        assertEquals(code, table.rows[1][0].single().text.spanStyles.single().item)
+        assertEquals(TextDecoration.LineThrough, table.rows[1][1].single().text.spanStyles.single().item.textDecoration)
+        assertEquals("[^1]: Check logs.", outline(listOf(note)))
     }
 
-    @Test fun `missing cells stay separate and nested markup never activates unsafe links`() {
-        val parts = formatMarkdown("""
+    @Test fun `cells keep escaped pipes and images but never activate unsafe links`() {
+        val table = blocks("""
             A | B | C
             --- | --- | ---
-            <b>a</b> | | [ok](https://example.com)
+            <b>a</b> | one<br>two<br/>three | [ok](https://example.com)
             a\|b | ~~[no](intent:local)~~ | ![image](https://example.com/i)
-        """.trimIndent(), SpanStyle(), Color.Blue)
-        assertEquals("https://example.com/i", parts.last().image)
-        val rendered = parts.first().text
-        assertEquals("A │ B │ C\n<b>a</b> │  │ ok\na|b │ no │ image", parts.joinToString("") { it.text.text })
-        val only = rendered.getLinkAnnotations(0, rendered.length).single()
-        assertEquals("ok", rendered.text.substring(only.start, only.end))
+        """.trimIndent()).single() as MarkdownBlock.Table
+        assertEquals("A | B | C\n<b>a</b> | one\ntwo\nthree | ok\na|b | no | image", outline(listOf(table)))
+        assertEquals("https://example.com/i", table.rows[2][2].single().image)
+        val links = leaves(table).flatMap { it.text.getLinkAnnotations(0, it.text.length) }
+        assertEquals(listOf("https://example.com/"), links.map { (it.item as LinkAnnotation.Url).url })
+        assertEquals("a<br>b", prose("a<br>b").text)
     }
 
-    @Test fun `oversized sparse table falls back to literal source without dropping the tail`() {
+    @Test fun `a table in a list or a quote stays inside it`() {
+        val source = "- first\n\n  | a | b |\n  | - | - |\n  | 1 | 2 |\n- second\n\n> | c |\n> | - |\n> | 3 |"
+        assertEquals("• first\n  a | b\n  1 | 2\n• second\n> c\n> 3", outline(blocks(source)))
+    }
+
+    @Test fun `a table that is still streaming gains rows without changing kind`() {
+        val source = "| a | b |\n| - | - |\n| 1 | 2 |\n| 3 | 4 |"
+        val start = source.indexOf("| 1")
+        for (end in start..source.length) {
+            val parts = formatMarkdown(source.take(end), SpanStyle(), Color.Blue, streaming = true)
+            assertTrue(source.take(end), parts.single() is MarkdownBlock.Table)
+        }
+    }
+
+    @Test fun `large tables become one text and oversized ones keep their source`() {
+        val rows = maxTableCells / 2
+        val large = "| a | b |\n| - | - |\n" + "| x | ![y](https://example.com/i) |\n".repeat(rows)
+        val flat = blocks(large).single() as MarkdownBlock.Section
+        assertEquals("a │ b" + "\nx │ y".repeat(rows), flat.text.text)
+        assertEquals("a │ b", flat.text.spanStyles.single().let { flat.text.text.substring(it.start, it.end) })
         val source = "| a".repeat(128) + "|\n" + "| ---".repeat(128) + "|\n" + "| x |\n".repeat(128) + "\nend"
         assertEquals(source, prose(source).text)
+    }
+
+    @Test fun `quotes, rules and headings keep their structure`() {
+        val source = "# One\n\n> a\n> b\n>\n> > c\n>\n> - d\n\n---\n\n###### Six"
+        val parts = blocks(source)
+        assertEquals("One\n> a b\n> > c\n> • d\n---\nSix", outline(parts))
+        assertEquals(listOf(1, 6), listOf(parts.first(), parts.last()).map { (it as MarkdownBlock.Section).heading })
+    }
+
+    @Test fun `line breaks in the source join lines except in user messages`() {
+        val source = "one\ntwo  \nthree\\\nfour"
+        assertEquals("one two\nthree\nfour", outline(blocks(source)))
+        assertEquals("one\ntwo\nthree\nfour", outline(blocks(source, preserveBreaks = true)))
+    }
+
+    @Test fun `only double tildes strike text`() {
+        val text = prose("takes ~5 min, so 10~15, ~~gone~~")
+        assertEquals("takes ~5 min, so 10~15, gone", text.text)
+        val strike = text.spanStyles.single()
+        assertEquals("gone", text.text.substring(strike.start, strike.end))
+        assertEquals("~x~", prose("~x~").text)
+    }
+
+    @Test fun `ordered lists keep written numbers that skip and count repeated ones`() {
+        assertEquals("1. a\n3. b\n2. c", outline(blocks("1. a\n3. b\n2. c")))
+        assertEquals("1. a\n2. b\n3. c", outline(blocks("1. a\n1. b\n1. c")))
+        assertEquals("> 2. a\n> 5. b", outline(blocks("> 2. a\n> 5. b")))
+        assertEquals("• x\n  10. a\n  12. b", outline(blocks("- x\n\n  10. a\n  12. b")))
+        assertEquals("1. a\n  more\n2. b", outline(blocks("1. a\n\n   more\n\n2. b")))
+    }
+
+    @Test fun `extreme nesting keeps its text`() {
+        assertEquals("x", sections("> ".repeat(40) + "x").single().text.text)
+        assertEquals("x", sections((0 until 30).joinToString("\n") { "  ".repeat(it) + "- " + if (it == 29) "x" else "" }).last().text.text)
+    }
+
+    @Test fun `columns shrink the widest first, wrap within limits and then overflow`() {
+        fun widths(available: Int, vararg columns: Pair<Int, Int>) = columnWidths(
+            IntArray(columns.size) { columns[it].first }, IntArray(columns.size) { columns[it].second }, available, 88, 240).toList()
+        assertEquals(listOf(100, 200), widths(300, 100 to 50, 200 to 50))
+        assertEquals(listOf(40, 260), widths(300, 40 to 40, 900 to 60))
+        assertEquals(listOf(150, 151), widths(301, 900 to 60, 800 to 60).sorted())
+        assertEquals(listOf(170, 130), widths(300, 900 to 170, 800 to 60))
+        assertEquals(listOf(240, 240, 40), widths(150, 900 to 60, 800 to 500, 40 to 40))
     }
 }

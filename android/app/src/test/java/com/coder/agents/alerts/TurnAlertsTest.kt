@@ -4,6 +4,7 @@ import com.coder.agents.chats.ChatSummary
 import com.coder.agents.conversation.ChatRecord
 import com.coder.agents.conversation.ConversationState
 import com.coder.agents.conversation.ConversationView
+import com.coder.agents.conversation.PendingQuestion
 import com.coder.agents.conversation.TurnInput
 import com.coder.agents.ui.NotificationKind
 import java.time.Instant

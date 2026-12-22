@@ -50,7 +50,7 @@ internal fun UserBubble(text: String, editing: Boolean) {
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
         MessageMarkdown(text, Modifier.fillMaxWidth(0.84f).wrapContentWidth(Alignment.End)
             .then(outline).background(fill, shape).padding(horizontal = 14.dp, vertical = 10.dp),
-            style = CoderTheme.type.prose.copy(lineHeight = 22.4.sp))
+            preserveBreaks = true, style = CoderTheme.type.prose.copy(lineHeight = 22.4.sp))
     }
 }
 

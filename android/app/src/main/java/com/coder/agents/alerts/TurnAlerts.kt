@@ -8,12 +8,14 @@ import com.coder.agents.conversation.ConversationRequests
 import com.coder.agents.conversation.ConversationState
 import com.coder.agents.conversation.ConversationView
 import com.coder.agents.conversation.MessageBlock
+import com.coder.agents.conversation.PendingQuestion
 import com.coder.agents.conversation.QuestionHistory
 import com.coder.agents.conversation.ToolQuestion
 import com.coder.agents.conversation.TurnInput
 import com.coder.agents.conversation.completedTool
 import com.coder.agents.conversation.fields
 import com.coder.agents.conversation.interrupt
+import com.coder.agents.conversation.openQuestions
 import com.coder.agents.conversation.send
 import com.coder.agents.conversation.toolQuestions
 import com.coder.agents.ui.NotificationKind
@@ -83,17 +85,8 @@ internal fun ConversationView.workingStep(): String? {
     return block.value.lineSequence().firstOrNull { it.isNotBlank() }?.trim()?.take(160)
 }
 
-internal data class PendingQuestion(val id: String, val questions: List<ToolQuestion>) {
-    val choices = questions.singleOrNull()?.options.orEmpty().map { it.label }.filter { it.isNotBlank() }.distinct()
-}
-
-internal fun ConversationState.question(): PendingQuestion? {
-    val id = QuestionHistory(shownMessages).latest ?: return null
-    val (call, result) = completedTool(id, "ask_user_question") ?: return null
-    val questions = toolQuestions(call.args.fields(), result.value.fields())
-    if (questions.isEmpty() || questions.any { it.question.isBlank() }) return null
-    return PendingQuestion(id, questions)
-}
+internal fun ConversationState.question(): PendingQuestion? =
+    openQuestions()?.takeIf { asked -> asked.questions.none { it.question.isBlank() } }
 
 internal sealed interface TurnAction {
     data object Stop : TurnAction

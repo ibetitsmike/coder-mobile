@@ -18,6 +18,7 @@ import com.coder.agents.auth.appLockKey
 import com.coder.agents.auth.configuredKey
 import com.coder.agents.auth.preferences
 import com.coder.agents.chats.ChatSummary
+import com.coder.agents.conversation.PendingQuestion
 import com.coder.agents.ui.NotificationChoices
 import com.coder.agents.ui.NotificationKind
 import com.coder.agents.workspaces.Workspace

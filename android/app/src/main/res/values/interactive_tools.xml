@@ -2,17 +2,16 @@
     <string name="question_number">Question %1$d</string>
     <string name="question_progress">Question %1$d of %2$d</string>
     <string name="question_missing">No question provided.</string>
-    <string name="question_asking">Asking: %1$s</string>
     <string name="question_option">Option %1$d</string>
-    <string name="question_description">No description provided.</string>
     <string name="question_other">Other</string>
     <string name="question_other_description">Share a different answer.</string>
     <string name="question_other_label">Other response for %1$s</string>
     <string name="question_other_hint">Describe another answer</string>
     <string name="question_other_answer">Other: %1$s</string>
+    <string name="question_collapse">Collapse question</string>
+    <string name="question_expand">Expand question</string>
     <string name="question_next">Next</string>
     <string name="question_submit">Submit</string>
-    <string name="question_submitting" tools:ignore="TypographyEllipsis">Submitting...</string>
     <string name="question_submit_failed">Failed to submit your answer.</string>
     <string name="question_failed">Failed to ask questions</string>
     <string name="question_empty">No questions available.</string>
