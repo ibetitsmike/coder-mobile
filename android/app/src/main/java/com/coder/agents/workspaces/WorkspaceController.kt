@@ -25,6 +25,12 @@ internal class WorkspaceFailure(val row: Workspace, val error: Exception, val me
 
 private class Extend(val buildId: String, val deadline: Instant, val job: Job)
 
+// The chips' counts from the last load of the query without its status chip:
+// the server's `count`, and per-status tallies of the loaded rows, which are
+// only known once every page is loaded, as a partial tally would show false
+// zeroes.
+internal class WorkspaceTally(val base: String, val all: Int, val byStatus: Map<String, Int>?)
+
 internal class WorkspaceController(
     val userId: String,
     val builds: WorkspaceBuilds,
@@ -32,14 +38,19 @@ internal class WorkspaceController(
     // Null in the demo, which has no workspace to connect to.
     private val terminalFor: ((title: String, TerminalTarget) -> TerminalHost)? = null,
     private val feedFor: (WorkspaceQuery) -> WorkspaceFeed,
+    private val filtersFor: suspend () -> WorkspaceFilterChoices? = { null },
 ) {
     var query by mutableStateOf(WorkspaceQuery())
         private set
     var requestedLog by mutableStateOf<Workspace?>(null)
     var search by mutableStateOf("")
-    var filter by mutableStateOf(WorkspaceFilter.All)
     var feed by mutableStateOf(feedFor(query))
         private set
+    var tally by mutableStateOf<WorkspaceTally?>(null)
+        private set
+    var choices by mutableStateOf<WorkspaceFilterChoices?>(null)
+        private set
+    private var choicesJob: Job? = null
     private val writes = mutableStateMapOf<WorkspaceWrite, Job>()
     private val favorites = mutableMapOf<String, Job>()
     private val extends = mutableStateMapOf<String, Extend>()
@@ -51,6 +62,31 @@ internal class WorkspaceController(
         if (this.query == query) return
         this.query = query
         feed = feedFor(query)
+    }
+
+    // Called with the page a load just published. Only a query without a
+    // status chip can serve the chips' counts.
+    fun recordTally(page: WorkspacePage?) {
+        if (page == null || query.status != null) return
+        tally = WorkspaceTally(query.value, page.total,
+            if (page.rows.size == page.total) page.rows.groupingBy { it.build.status }.eachCount() else null)
+    }
+
+    // The count beside a chip: the response's `count` for the status the query
+    // carries, else the tally of the last unfiltered load of the same query.
+    fun chipCount(filter: WorkspaceFilter): Int? = when (filter.status) {
+        query.status -> feed.page?.total
+        else -> tally?.takeIf { it.base == query.withoutStatus().value }?.let {
+            filter.status?.let { status -> it.byStatus?.get(status) } ?: it.all
+        }
+    }
+
+    // The filter sheet's choices, loaded once per account and again after a
+    // failed load when the sheet opens.
+    fun loadChoices() {
+        if (choicesJob?.isActive == true) return
+        if (choices != null && choices?.failed == false) return
+        choicesJob = scope.launch { choices = filtersFor() }
     }
 
     fun busy(id: String, action: WorkspaceAction? = null) = writes.keys.any {

@@ -347,11 +347,11 @@ internal fun BuildLog(builds: WorkspaceBuilds, row: Workspace, now: Instant, onE
 }
 
 @Composable
-internal fun WorkspaceError(error: Exception, host: String? = null, retry: () -> Unit) {
-    val message = if (host != null && error.deploymentUnreachable) stringResource(R.string.unreachable, host)
-        else (error as? HttpFailure)?.apiMessage ?: stringResource(R.string.chat_load_failed)
+internal fun WorkspaceError(error: Exception, host: String? = null, message: String? = null, retry: () -> Unit) {
+    val shown = if (host != null && error.deploymentUnreachable) stringResource(R.string.unreachable, host)
+        else message ?: (error as? HttpFailure)?.apiMessage ?: stringResource(R.string.chat_load_failed)
     Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(message, Modifier.weight(1f), style = CoderTheme.type.bodySmall, color = CoderTheme.colors.contentDestructive, maxLines = 3)
+        Text(shown, Modifier.weight(1f), style = CoderTheme.type.bodySmall, color = CoderTheme.colors.contentDestructive, maxLines = 3)
         TextButton(onClick = retry) { Text(stringResource(R.string.chat_retry)) }
     }
 }

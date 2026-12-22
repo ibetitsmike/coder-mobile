@@ -1,17 +1,41 @@
 package com.coder.agents.workspaces
 
+import com.coder.agents.chats.optional
 import com.coder.agents.conversation.NewChatRequests
+import com.coder.agents.conversation.authCheck
 import com.coder.agents.conversation.optionalRequest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
 import okhttp3.Request
+import org.json.JSONArray
 import org.json.JSONObject
 
 private const val workspacePageSize = 25
 private const val maxWorkspaceChatIds = 25
 
 internal class WorkspaceRequests(private val origin: HttpUrl) {
+    private val templatesUrl = origin.resolve("/api/v2/templates")!!
+    private val entitlementsUrl = origin.resolve("/api/v2/entitlements")!!
+
+    fun templates(): Request = Request.Builder().url(templatesUrl).build()
+
+    // permissions.json viewDeploymentConfig: deployment_config read, the gate
+    // that decides whether the owner filter may offer everyone.
+    fun viewDeploymentConfig(): Request = origin.authCheck(JSONObject().put("checks", JSONObject().put(
+        "viewDeploymentConfig",
+        JSONObject().put("object", JSONObject().put("resource_type", "deployment_config")).put("action", "read"))))
+
+    suspend fun choices(send: suspend (Request) -> String): WorkspaceFilterChoices {
+        val templates = optionalRequest { decodeWorkspaceTemplates(send(templates())) }
+        val dormant = optionalRequest { dormantFilterVisible(send(Request.Builder().url(entitlementsUrl).build())) }
+        val everyone = optionalRequest {
+            decodePermission(send(viewDeploymentConfig()), "viewDeploymentConfig")
+        } == true
+        return WorkspaceFilterChoices(templates, dormant, everyone,
+            templates == null || dormant == null)
+    }
+
     fun page(query: String, offset: Int): HttpUrl {
         require(offset >= 0)
         val url = origin.resolve("/api/v2/workspaces")!!.newBuilder()
@@ -61,3 +85,43 @@ internal fun decodeWorkspaceChats(body: String, ids: List<String>): Map<String, 
         }
     }
 }
+
+// A template of the filter sheet, by its token `name` and its labels.
+internal data class WorkspaceFilterTemplate(
+    val name: String,
+    val label: String,
+    val organization: String,
+    val organizationLabel: String,
+)
+
+// What the sheet needs beyond the query. A null templates or dormant value
+// means its request failed; the sheet then shows a set filter and leaves the
+// choice out until it loads.
+internal data class WorkspaceFilterChoices(
+    val templates: List<WorkspaceFilterTemplate>? = null,
+    val dormant: Boolean? = null,
+    val everyone: Boolean = false,
+    val failed: Boolean = false,
+)
+
+internal fun decodeWorkspaceTemplates(body: String): List<WorkspaceFilterTemplate> {
+    val rows = JSONArray(body)
+    return List(rows.length()) { index ->
+        val row = rows.getJSONObject(index)
+        val name = row.getString("name")
+        WorkspaceFilterTemplate(
+            name = name,
+            label = row.optional("display_name")?.takeIf { it.isNotBlank() } ?: name,
+            organization = row.getString("organization_name"),
+            organizationLabel = row.optional("organization_display_name")?.takeIf { it.isNotBlank() }
+                ?: row.getString("organization_name"),
+        )
+    }.filter { it.name.isNotBlank() }
+}
+
+// WorkspacesFilter.tsx:48-49 gates the Dormant option on the feature's
+// `enabled` flag alone, not on the license checks featureVisible adds.
+internal fun dormantFilterVisible(body: String) = JSONObject(body).optJSONObject("features")
+    ?.optJSONObject("advanced_template_scheduling")?.optBoolean("enabled") == true
+
+private fun decodePermission(body: String, check: String) = JSONObject(body).opt(check) as? Boolean ?: false

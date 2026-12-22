@@ -111,9 +111,8 @@ internal class SignedIn(
             }
         }) { target -> previewModel(session, scope, target, expired) }
     val workspaces = WorkspaceController(session.account.id, WorkspaceBuilds(session.account.origin, session::request), scope,
-        terminalFor) { query ->
-        pages.feed(query, session::request)
-    }
+        terminalFor, { query -> pages.feed(query, session::request) },
+        { pages.choices(session::request) })
     val workspaceLogs = WorkspaceToolLogs(session, workspaces.builds, expired)
     val alerts = if (session.demo == null) AgentAlerts(application, session, prefs, scope, workspaces, expired) else null
     val chats = DeploymentChats(session, { chat, kind -> alerts?.observe(chat, kind) })

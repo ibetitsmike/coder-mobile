@@ -59,6 +59,7 @@ internal fun WorkspaceScreen(
     // A workspace another section opens, which the loaded rows may not hold.
     requested: String? = null,
     onRequested: () -> Unit = {},
+    initialFiltering: Boolean = false,
 ) {
     val origin = LocalImageOrigin.current
     val icons = remember(origin) { DeploymentIcons(origin) }
@@ -86,7 +87,7 @@ internal fun WorkspaceScreen(
         }
         onRequested()
     }
-    var filtering by rememberSaveable { mutableStateOf(false) }
+    var filtering by rememberSaveable { mutableStateOf(initialFiltering) }
     var now by remember { mutableStateOf(Instant.now()) }
     fun apply(next: WorkspaceQuery) {
         if (next != query) {
@@ -158,9 +159,10 @@ internal fun WorkspaceScreen(
             scope.launch { snackbar.showSnackbar(resources.getString(R.string.ws_schedule_extended, workspace.name)) }
         }
     }
-    val rows = remember(page, controller.filter) { page?.rows.orEmpty().filter(controller.filter::matches) }
+    val rows = page?.rows.orEmpty()
+    LaunchedEffect(page, query) { controller.recordTally(page) }
     val error = feed.failure
-    val filtered = query != WorkspaceQuery() || controller.filter != WorkspaceFilter.All
+    val filtered = query != WorkspaceQuery()
     controller.terminal?.let { host ->
         val workspace = page?.rows?.firstOrNull { row -> row.agents.any { it.id == host.agentId } }
         val agent = workspace?.agents?.first { it.id == host.agentId }
@@ -185,16 +187,18 @@ internal fun WorkspaceScreen(
             Modifier.padding(horizontal = 16.dp).padding(top = 8.dp)) {
             IconButton(onClick = { filtering = true }) {
                 Icon(painterResource(R.drawable.ic_filter), stringResource(R.string.ws_filter),
-                    tint = if (query.shared || query.outdated) colors.contentLink else colors.contentSecondary)
+                    tint = if (query != WorkspaceQuery()) colors.contentLink else colors.contentSecondary)
             }
         }
-        if (error != null) WorkspaceError(error, host, feed::refresh)
+        if (error != null) WorkspaceError(error, host, queryValidationMessage(error), feed::refresh)
         PullToRefreshBox(feed.refreshing, onRefresh = feed::pull, modifier = Modifier.fillMaxSize()) {
             LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy((-1).dp)) {
                 item {
                     ListHeading(stringResource(R.string.workspaces_title), query.value)
-                    WorkspaceChips(page, controller.filter) { controller.filter = it; list.requestScrollToItem(0) }
+                    WorkspaceChips(controller) { chip ->
+                        apply(controller.query.copy(status = chip.status))
+                    }
                 }
                 if (page == null && error == null) items(4) {
                     Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth().height(64.dp)
@@ -206,7 +210,6 @@ internal fun WorkspaceScreen(
                             Text(stringResource(R.string.new_chat_workspace_empty), style = CoderTheme.type.body)
                             TextButton(onClick = {
                                 controller.search = ""
-                                controller.filter = WorkspaceFilter.All
                                 apply(WorkspaceQuery())
                             }) { Text(stringResource(R.string.chat_clear)) }
                         } else {
@@ -244,7 +247,15 @@ internal fun WorkspaceScreen(
     controller.requestedLog?.let { row ->
         BuildLog(controller.builds, row, now, onExpired) { controller.requestedLog = null }
     }
-    if (filtering) WorkspaceFilters(query, ::apply) { filtering = false }
+    if (filtering) {
+        LaunchedEffect(Unit) { controller.loadChoices() }
+        WorkspaceFilterSheet(query, controller.choices, page?.total,
+            page == null && error == null, ::apply,
+            reset = if (query != WorkspaceQuery() || controller.search.isNotBlank()) {
+                { controller.search = ""; apply(WorkspaceQuery()) }
+            } else null,
+        ) { filtering = false }
+    }
     if (selected != null && page != null) {
         val row = rows.firstOrNull { it.id == selected }
         if (row == null || error != null) LaunchedEffect(selected) { selected = null }
@@ -253,8 +264,11 @@ internal fun WorkspaceScreen(
     }
 }
 
+// The chips are a view of the query's status token: selecting one sends the
+// status with the list request, so the chip and the sheet cannot disagree.
 @Composable
-private fun WorkspaceChips(page: WorkspacePage?, selected: WorkspaceFilter, onSelect: (WorkspaceFilter) -> Unit) {
+private fun WorkspaceChips(controller: WorkspaceController, onSelect: (WorkspaceFilter) -> Unit) {
+    val selected = WorkspaceFilter.entries.firstOrNull { it.status == controller.query.status }
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp).horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         WorkspaceFilter.entries.forEach { filter ->
@@ -264,31 +278,15 @@ private fun WorkspaceChips(page: WorkspacePage?, selected: WorkspaceFilter, onSe
                 WorkspaceFilter.Stopped -> R.string.workspace_status_stopped
                 WorkspaceFilter.Failed -> R.string.workspace_status_failed
             })
-            val count = page?.let(filter::count)
+            val count = controller.chipCount(filter)
             AgentChip(if (count == null) name else stringResource(R.string.ws_count, name, count),
                 selected == filter, onClick = { onSelect(filter) })
         }
     }
 }
 
-@Composable
-private fun WorkspaceFilters(query: WorkspaceQuery, apply: (WorkspaceQuery) -> Unit, dismiss: () -> Unit) {
-    val title = stringResource(R.string.ws_filter)
-    AgentSheet(onDismissRequest = dismiss, modifier = Modifier.semantics { paneTitle = title },
-        skipPartiallyExpanded = false) {
-        Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 24.dp)) {
-            Text(title, style = CoderTheme.type.heading)
-            FilterOption(stringResource(R.string.ws_filter_shared), query.shared) { apply(query.copy(shared = it)) }
-            FilterOption(stringResource(R.string.ws_filter_outdated), query.outdated) { apply(query.copy(outdated = it)) }
-        }
-    }
-}
-
-@Composable
-private fun FilterOption(name: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).toggleable(checked, role = Role.Checkbox, onValueChange = onChange),
-        verticalAlignment = Alignment.CenterVertically) {
-        Text(name, Modifier.weight(1f), style = CoderTheme.type.listTitle)
-        Checkbox(checked, onCheckedChange = null)
-    }
-}
+// An invalid `q` answers 400 with validations, shown as the message instead of
+// the page error (docs/08 section 1.1).
+internal fun queryValidationMessage(error: Exception): String? = (error as? HttpFailure)?.takeIf { it.status == 400 }
+    ?.let { failure -> failure.detail ?: failure.fields.values.filter { it.isNotBlank() }.joinToString("\n").ifEmpty { null } }
+    ?: (error as? HttpFailure)?.apiMessage?.takeIf { (error as? HttpFailure)?.status == 400 }

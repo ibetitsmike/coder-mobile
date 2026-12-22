@@ -9,21 +9,47 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 
-internal data class WorkspaceQuery(val search: String = "", val shared: Boolean = false, val outdated: Boolean = false) {
-    val scope = if (shared) "user:me" else "owner:me"
-    val value = listOfNotNull(scope, "outdated:true".takeIf { outdated }, search.trim().ifEmpty { null }).joinToString(" ")
+// One chip per key in the web's order, then the search text
+// (site/src/components/Filter/FilterCombobox/filterQuery.ts). The owner
+// scope is `owner:{value}` or, with shared workspaces included, `user:{value}`;
+// a null owner means everyone and adds no token.
+internal data class WorkspaceQuery(
+    val owner: String? = "me",
+    val shared: Boolean = false,
+    val status: String? = null,
+    val template: String? = null,
+    val organization: String? = null,
+    val outdated: Boolean = false,
+    val dormant: Boolean = false,
+    val search: String = "",
+) {
+    val value = listOfNotNull(
+        owner?.let { if (shared) "user:$it" else "owner:${quoted(it)}" },
+        status?.let { "status:${quoted(it)}" },
+        template?.let { "template:${quoted(it)}" },
+        organization?.let { "organization:${quoted(it)}" },
+        "outdated:true".takeIf { outdated },
+        "dormant:true".takeIf { dormant },
+        search.trim().ifEmpty { null },
+    ).joinToString(" ")
+
+    // The attributes are mutually exclusive in the UI
+    // (WorkspacesFilter.tsx inlineOptionsExclusive).
+    fun withOutdated(on: Boolean) = copy(outdated = on, dormant = if (on) false else dormant)
+    fun withDormant(on: Boolean) = copy(dormant = on, outdated = if (on) false else outdated)
+
+    fun withoutStatus() = copy(status = null)
+
+    // needsQuotes: the backend splits unquoted elements on ':'.
+    private fun quoted(value: String) = if (value.contains(' ') || value.contains(':')) "\"$value\"" else value
 }
 
-internal enum class WorkspaceFilter(private val status: String?) {
-    All(null), Running("running"), Stopped("stopped"), Failed("failed");
+// The status options the filter sheet offers (categoryOptions.tsx:11-16). The
+// chips row is a view of the same value.
+internal val workspaceStatuses = listOf("running", "stopped", "failed", "pending")
 
-    fun matches(row: Workspace) = status == null || row.build.status == status
-
-    fun count(page: WorkspacePage): Int? = when {
-        this == All -> page.total
-        page.rows.size == page.total -> page.rows.count(::matches)
-        else -> null
-    }
+internal enum class WorkspaceFilter(val status: String?) {
+    All(null), Running("running"), Stopped("stopped"), Failed("failed")
 }
 
 internal class WorkspaceFeed(
