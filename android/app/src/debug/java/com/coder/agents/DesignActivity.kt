@@ -118,7 +118,9 @@ import com.coder.agents.conversation.OverviewCostState
 import com.coder.agents.conversation.PanelTab
 import com.coder.agents.ui.AddPanelMenu
 import com.coder.agents.ui.AgentSheet
+import com.coder.agents.ui.OpenPreviewTool
 import com.coder.agents.ui.PanelTabBar
+import com.coder.agents.ui.PreviewPanel
 import com.coder.agents.ui.PanelTabs
 import com.coder.agents.ui.TerminalPanel
 import com.coder.agents.conversation.ProviderKeyRow
@@ -139,6 +141,7 @@ import com.coder.agents.workspaces.WorkspacePage
 import java.io.IOException
 import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.first
 import org.json.JSONObject
 import kotlinx.coroutines.Dispatchers
@@ -319,6 +322,9 @@ class DesignActivity : ComponentActivity() {
                         }
                         "07-panel-terminal", "07-panel-terminal-stopped", "07-panel-add-panel" ->
                             SamplePanelTerminal(screen.orEmpty())
+                        "07-panel-preview-loading", "07-panel-preview-failed", "07-panel-preview-frame" ->
+                            SamplePanelPreview(screen.orEmpty())
+                        "tool-open-preview" -> SampleOpenPreviewTool()
                         "28-chat-overview", "28-chat-overview-empty" -> SampleOverview(screen == "28-chat-overview")
                         "chat-sharing", "chat-sharing-picker" -> {
                             val chat = remember { sampleChats().first { it.id == "3" } }
@@ -621,7 +627,7 @@ private fun SampleOverview(full: Boolean) {
     val (chat, workspace) = remember(full) { sampleOverview(full) }
     val overview = remember(chat) { ChatOverview(chat, WorkingTree(if (full) sampleOverviewRepos() else emptyMap())) }
     Column(Modifier.fillMaxSize().background(CoderTheme.colors.surfacePrimary).safeDrawingPadding()) {
-        PanelTabs(pane = true, tab = PanelTab.Summary, terminal = false) {}
+        PanelTabs(pane = true, tab = PanelTab.Summary, terminal = false, preview = false) {}
         ChatOverviewView(overview, chat, workspace, workspace?.agents?.values?.firstOrNull(), workspaceFailed = false,
             cost = if (full) OverviewCostState.Value(ChatCost(1_284_500, 2)) else OverviewCostState.Hidden,
             attachments = OverviewAttachments(if (full) sampleOverviewAttachments() else emptyList(), complete = !full, failed = full),
@@ -778,7 +784,7 @@ private fun SamplePanelTerminal(screen: String) {
     AgentSheet(onDismissRequest = {}) {
         if (screen == "07-panel-add-panel") {
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp)) {
-                PanelTabs(false, PanelTab.Terminal, terminal = true, modifier = Modifier.weight(1f)) {}
+                PanelTabs(false, PanelTab.Terminal, terminal = true, preview = false, modifier = Modifier.weight(1f)) {}
                 AddPanelMenu(remember { samplePanelMenuView() }, terminals, pane = false, feed.origin, { "http" },
                     { listOf(ListeningPort("storefront-server", 8080), ListeningPort("metrics", 9090)) }, {}, initiallyOpen = true)
             }
@@ -789,7 +795,8 @@ private fun SamplePanelTerminal(screen: String) {
 
 private fun samplePanelMenuView(): ConversationView {
     val row = JSONObject("""{"id":"58214e84-4735-5358-88ef-730918b8fb6a","name":"storefront-api",
-        "owner_name":"sample","status":"running","latest_build":{"id":"b","status":"running","transition":"start",
+        "owner_name":"sample","owner_id":"9d2e2e42-7cb1-57e5-90c6-d2a98de60c49","status":"running",
+        "latest_build":{"id":"b","status":"running","transition":"start",
         "template_version_id":"648a38e9-b5da-5a49-8202-06caf067725c","resources":[{"agents":[
         {"id":"a3d1f8ca-04cb-562d-9f6b-3bc3702b6979","name":"main","status":"connected",
         "display_apps":["port_forwarding_helper"],"apps":[
@@ -803,6 +810,66 @@ private fun samplePanelMenuView(): ConversationView {
     val record = ChatRecord("Add rate limiting to the checkout API", "waiting", false,
         "58214e84-4735-5358-88ef-730918b8fb6a", null, agent = "a3d1f8ca-04cb-562d-9f6b-3bc3702b6979")
     return ConversationView(record = record, workspace = workspace, proxyWildcard = "*.apps.example.com")
+}
+
+// The preview tab with a canned preview model, so the screen needs no
+// network: loading forever, an address error, or a frame to load.
+private fun samplePreviewSupport(screen: String, scope: CoroutineScope) = PanelPreviewSupport({ true }) { tab ->
+    val address = AppPreviewSignInResponse("https://preview.invalid/", "https://preview.invalid", "allow-scripts")
+    PreviewModel(tab.target(), DemoServer.origin, "9d2e2e42-7cb1-57e5-90c6-d2a98de60c49",
+        when (screen) {
+            "07-panel-preview-loading" -> ({ awaitCancellation() })
+            "07-panel-preview-failed" -> ({ throw HttpFailure(500, "The preview host is unreachable.") })
+            else -> ({ address })
+        }, { address }, scope)
+}
+
+@Composable
+private fun SamplePanelPreview(screen: String) {
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val feed = remember(screen) {
+        val session = DemoServer { name -> context.assets.open("demo/$name.json").bufferedReader().use { it.readText() } }.session()
+        ConversationFeed(session, "c27b3f26-8151-5236-863e-3db86343f3d1",
+            previewSupport = samplePreviewSupport(screen, scope))
+    }
+    val previews = feed.previews ?: return
+    LaunchedEffect(feed) { feed.run() }
+    LaunchedEffect(feed) {
+        feed.view.first { it.boundAgent != null }
+        previews.open(AppPreviewTarget("tool-open", "Storefront", "58214e84-4735-5358-88ef-730918b8fb6a",
+            "main", "preview--site"))
+    }
+    val view by feed.view.collectAsState()
+    AgentSheet(onDismissRequest = {}) {
+        PanelTabBar(feed, view, pane = false, tab = PanelTab.Preview, onExpired = {}) {}
+        Box(Modifier.fillMaxHeight(0.86f)) { PreviewPanel(feed, view, pane = false, onExpired = {}) }
+    }
+}
+
+// The open_preview tool card in its states: openable, rejected for an MCP
+// server, failed and running.
+@Composable
+private fun SampleOpenPreviewTool() {
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val feed = remember {
+        val session = DemoServer { name -> context.assets.open("demo/$name.json").bufferedReader().use { it.readText() } }.session()
+        ConversationFeed(session, "c27b3f26-8151-5236-863e-3db86343f3d1",
+            previewSupport = samplePreviewSupport("tool-open-preview", scope))
+    }
+    val view = remember { samplePanelMenuView() }
+    val args = Payload("""{"title":"Storefront"}""", false)
+    val output = JSONObject("""{"title":"Storefront","workspace_id":"58214e84-4735-5358-88ef-730918b8fb6a",
+        "agent_name":"main","preview_slug":"preview--site"}""")
+    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        OpenPreviewTool(MessageBlock.Tool("tool-open", "open_preview", args, false), null, output, false, false, view, feed)
+        OpenPreviewTool(MessageBlock.Tool("tool-mcp", "mcp__tools__open_preview",
+            args, false, mcpServerConfigId = "cfg"), null, output, false, false, view, feed)
+        OpenPreviewTool(MessageBlock.Tool("tool-failed", "open_preview", args, false), null,
+            JSONObject("""{"error":"the preview host is unreachable"}"""), false, true, view, feed)
+        OpenPreviewTool(MessageBlock.Tool("tool-running", "open_preview", args, false), null, null, true, false, view, feed)
+    }
 }
 
 @Composable
@@ -850,7 +917,7 @@ private fun SampleGit(composer: SampleComposer, pane: Boolean = false, expanded:
     val prompt = stringResource(R.string.git_prompt)
     var panel by retain { mutableStateOf(GitPanel(working, repo.files.first().path.takeIf { expanded })) }
     GitPanelView(views, panel.selected, panel, Result.success(repo.files), waiting = false, editable = true,
-        pane = pane, pending = composer.draft.comments, tab = PanelTab.Git, tabs = { PanelTabs(pane, tab = PanelTab.Git, terminal = false) {} }, onNavigate = { if (it == null) dismiss() else panel = it },
+        pane = pane, pending = composer.draft.comments, tab = PanelTab.Git, tabs = { PanelTabs(pane, tab = PanelTab.Git, terminal = false, preview = false) {} }, onNavigate = { if (it == null) dismiss() else panel = it },
         onRefresh = {}, onCommit = { composer.commit(prompt); dismiss() }, onAdd = {
             composer.add(it)
             if (pane) panel = panel.copy(comment = null) else dismiss()

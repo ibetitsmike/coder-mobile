@@ -251,6 +251,11 @@ there. **Add panel** (the plus button on a phone) opens a new terminal, the
 workspace's apps and its listening ports. Apps and ports open in the browser,
 and an app that runs a command opens in a terminal tab.
 
+When the deployment has the open-preview experiment, an **open_preview** tool
+result shows an **Open preview** button. It opens the preview as a tab in the
+panel: the app frames the preview in its own web view with a per-account
+storage profile, and only the workspace owner may open one.
+
 In a chat you own, type a message and tap Send. The software keyboard’s Return
 key adds a line. While the agent works, tap Send to steer the current turn or
 hold it to choose **Send after turn**. With no draft, tap Stop to interrupt.
@@ -489,6 +494,10 @@ adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es C
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 07-panel-terminal
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 07-panel-terminal-stopped
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 07-panel-add-panel
+adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 07-panel-preview-loading
+adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 07-panel-preview-failed
+adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 07-panel-preview-frame
+adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen tool-open-preview
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen work-summary
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen questions
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen markdown
