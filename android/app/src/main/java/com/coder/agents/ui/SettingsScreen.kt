@@ -34,11 +34,16 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.coder.agents.R
 import com.coder.agents.alerts.backgroundMinutesKey
 import com.coder.agents.auth.Appearance
+import com.coder.agents.auth.SessionExpired
 import com.coder.agents.auth.SignedIn
+import com.coder.agents.conversation.decodeProviderKeys
+import com.coder.agents.conversation.optionalRequest
+import com.coder.agents.conversation.providerKeys
+import com.coder.agents.conversation.sitePermission
 import com.coder.agents.ui.theme.CoderTheme
 import okhttp3.HttpUrl
 
-private enum class SettingsRoute { General, Skills, Compaction, Mcp, Notifications, Usage }
+private enum class SettingsRoute { General, Skills, Compaction, Mcp, Secrets, Notifications, Usage }
 
 @Composable
 internal fun SettingsScreen(account: SignedIn, scroll: ScrollState, onExpired: () -> Unit,
@@ -57,6 +62,7 @@ internal fun SettingsScreen(account: SignedIn, scroll: ScrollState, onExpired: (
                     else OrganizationChoice(organizations) { org -> McpSettings(account.session, org, onExpired) }
                 }
             }
+            SettingsRoute.Secrets -> SecretsSettings(account, onExpired, back)
             SettingsRoute.Notifications -> NotificationSettings(account.prefs, account.session.account.origin, back)
             SettingsRoute.Usage -> UsageSettings(account.usage, back, onExpired)
         }
@@ -82,6 +88,19 @@ internal fun SettingsScreen(account: SignedIn, scroll: ScrollState, onExpired: (
     val type = CoderTheme.type
     val colors = CoderTheme.colors
     val origin = account.session.account.origin
+    // The Secrets row shows for admins or when any provider key exists
+    // (ChatsSidebar.tsx:235-241); it stays hidden while that is unknown.
+    var secretsShown by remember(account.session) { mutableStateOf(false) }
+    LaunchedEffect(account.session) {
+        try {
+            val admin = optionalRequest {
+                account.session.sitePermission("editDeploymentConfig", "deployment_config", "update")
+            } ?: false
+            secretsShown = admin || !optionalRequest {
+                decodeProviderKeys(account.session.get(origin.providerKeys()))
+            }.isNullOrEmpty()
+        } catch (_: SessionExpired) { onExpired() }
+    }
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets(top = 44.dp)))
         .verticalScroll(scroll).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(stringResource(R.string.settings_title), Modifier.semantics { heading() }, style = type.title)
@@ -106,6 +125,7 @@ internal fun SettingsScreen(account: SignedIn, scroll: ScrollState, onExpired: (
             SettingsLink(R.string.settings_compaction) { route = SettingsRoute.Compaction }
             SettingsLink(R.string.pinned_skills) { route = SettingsRoute.Skills }
             SettingsLink(R.string.settings_mcp) { route = SettingsRoute.Mcp }
+            if (secretsShown) SettingsLink(R.string.secrets_title) { route = SettingsRoute.Secrets }
         }
         if (!demo) {
             Text(stringResource(R.string.settings_user), Modifier.semantics { heading() }, style = type.label, color = colors.contentSecondary)

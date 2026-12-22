@@ -80,7 +80,9 @@ internal fun ComposerBar(view: ConversationView, feed: ConversationFeed, pick: A
         else stringResource(R.string.composer_readonly, record.settings?.ownerLabel ?: stringResource(R.string.composer_other))
         Text(label, Modifier.padding(horizontal = 16.dp), style = type.bodySmall, color = colors.contentSecondary)
     } else ComposerNotices(view, feed)
-    ModelKeyHelp(state.catalog, feed.apiKeys, dashboard)
+    var showSecrets by remember { mutableStateOf(false) }
+    ModelKeyHelp(state.catalog) { showSecrets = true }
+    if (showSecrets) SecretsDialog(feed.session, feed.writes, { showSecrets = false }, feed::reloadCatalog)
     ComposerSurface(disabled, typing, feed::edit, content = {
         EditAndQueue(view, feed::cancelEdit) { feed.submit(it) }
         ComposerAttachments(draft.files, creating = false, enabled = typing, edit = feed::edit)

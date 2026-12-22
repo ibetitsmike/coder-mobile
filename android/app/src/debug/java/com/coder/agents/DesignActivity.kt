@@ -80,10 +80,14 @@ import com.coder.agents.ui.ProjectFormSheet
 import com.coder.agents.ui.NotificationChoices
 import com.coder.agents.ui.NotificationsScreen
 import com.coder.agents.ui.NotificationSettings
+import com.coder.agents.ui.SecretsPage
+import com.coder.agents.ui.SecretsRemoveDialog
 import com.coder.agents.ui.PinnedQuestions
 import com.coder.agents.ui.QuestionDraft
 import com.coder.agents.ui.WelcomeScreen
 import com.coder.agents.ui.WorkspaceScreen
+import com.coder.agents.conversation.ProviderKeyRow
+import com.coder.agents.conversation.decodeProviderKeys
 import com.coder.agents.ui.theme.CoderTheme
 import com.coder.agents.workspaces.BuildRequests
 import com.coder.agents.workspaces.Workspace
@@ -268,6 +272,14 @@ class DesignActivity : ComponentActivity() {
                             }, organizations = screen == "usage-organizations")
                         }, ::finish) {}
                         "08-composer-model-picker", "new-chat-organization" -> composer.NewChat { screen = "04-chats" }
+                        "secrets", "secrets-remove", "secrets-empty" -> {
+                            val session = remember { sampleSecretsSession(screen == "secrets-empty") }
+                            SecretsPage(session, remember { ProviderKeyWrites() }, onExpired = null, onBack = ::finish, onChanged = null)
+                            if (screen == "secrets-remove") {
+                                val row = remember { decodeProviderKeys(sampleSecretsRows(false)).first { it.hasUserKey } }
+                                SecretsRemoveDialog(row, busy = false, onConfirm = {}, onDismiss = {})
+                            }
+                        }
                         else -> WelcomeScreen(onConnect = { screen = "02-deployment-url" }, onDocs = ::finish)
                     }
                 }
@@ -696,4 +708,69 @@ private fun sampleUsage(spend: Long, organizations: Boolean): UsageFeed {
     }.build()
     val origin = "https://coder.example.com/".toHttpUrl()
     return UsageFeed(Session(Account(origin, "client", origin, origin, "sample", "demo", Tokens("sample", "sample")), OAuth(client)) {})
+}
+
+private fun sampleSecretsRows(empty: Boolean = false): String {
+    if (empty) return "[]"
+    fun provider(id: String, name: String, display: String) = org.json.JSONObject()
+        .put("id", id).put("type", "openai-compat").put("name", name).put("display_name", display)
+        .put("icon", "").put("enabled", true).put("deleted", false)
+    fun row(provider: org.json.JSONObject, user: Boolean, shared: Boolean, byok: Boolean) =
+        org.json.JSONObject().put("provider", provider).put("has_user_api_key", user)
+            .put("has_provider_api_key", shared).put("byok_enabled", byok)
+    val rows = org.json.JSONArray()
+        .put(row(provider("78339770-90c6-58a2-b446-89d338182bd7", "demo", "Demo models"), false, true, false))
+        .put(row(provider("1e6b8385-494f-4bd4-8d2d-c9d32c1b1b1a", "personal", "Personal key"), true, false, true))
+        .put(row(provider("d0a7ff1a-6a2f-4a7c-9f62-cbc98e6d3aa2", "shared", "Shared key"), false, true, true))
+        .put(row(provider("f4a0b0c6-c8e7-45d8-9d1a-2f6a1b0d8bb3", "empty", "No key"), false, false, true))
+    return rows.toString()
+}
+
+private val secretsModels = """{"providers":[
+    {"id":"78339770-90c6-58a2-b446-89d338182bd7","type":"openai-compat","display_name":"Demo models","enabled":true,"available":true},
+    {"id":"1e6b8385-494f-4bd4-8d2d-c9d32c1b1b1a","type":"openai-compat","display_name":"Personal key","enabled":true,"available":true}],
+    "models":[
+    {"id":"m1","organization_id":"org","ai_provider_id":"78339770-90c6-58a2-b446-89d338182bd7","model":"demo-fast","display_name":"Demo Fast","enabled":true},
+    {"id":"m2","organization_id":"org","ai_provider_id":"78339770-90c6-58a2-b446-89d338182bd7","model":"demo-deep","display_name":"Demo Deep","enabled":true},
+    {"id":"m3","organization_id":"org","ai_provider_id":"1e6b8385-494f-4bd4-8d2d-c9d32c1b1b1a","model":"sonnet","display_name":"Sonnet","enabled":true}]}"""
+
+private fun secretsResponse(request: Request, body: String) = Response.Builder().request(request)
+    .protocol(Protocol.HTTP_1_1).code(if (body.isEmpty()) 204 else 200).message("OK")
+    .body(body.toResponseBody()).build()
+
+// The secrets harness serves one organization's provider keys and models so
+// the page, its writes and the empty state render offline.
+private fun sampleSecretsSession(empty: Boolean): Session {
+    val keys = sampleSecretsRows(empty)
+    val rows = List(org.json.JSONArray(keys).length()) { org.json.JSONArray(keys).getJSONObject(it) }.toMutableList()
+    val origin = "https://coder.example.com/".toHttpUrl()
+    val client = OkHttpClient.Builder().addInterceptor { chain ->
+        val request = chain.request()
+        val path = request.url.encodedPath
+        val result = when {
+            path == "/api/v2/users/me/ai-provider-keys" -> org.json.JSONArray(rows).toString()
+            path.startsWith("/api/v2/users/me/ai-provider-keys/") -> {
+                val row = rows.first { it.getJSONObject("provider").getString("id") == path.substringAfterLast('/') }
+                val apiKey = request.body?.let { body ->
+                    val buffer = okio.Buffer()
+                    body.writeTo(buffer)
+                    org.json.JSONObject(buffer.readUtf8()).optString("api_key").trim()
+                }.orEmpty()
+                if (apiKey.isEmpty()) {
+                    row.put("has_user_api_key", request.method == "DELETE" && row.optBoolean("has_user_api_key"))
+                    ""
+                } else {
+                    row.put("has_user_api_key", true)
+                    row.toString()
+                }
+            }
+            path == "/api/v2/users/me" -> """{"id":"sample","username":"sample","organization_ids":["org"]}"""
+            path == "/api/v2/organizations" -> """[{"id":"org","name":"Sample org","is_default":true}]"""
+            path == "/api/v2/organizations/org/chats/models" -> secretsModels
+            else -> throw IOException()
+        }
+        secretsResponse(request, result)
+    }.build()
+    val account = Account(origin, "client", origin, origin, "sample", "demo", Tokens("sample", "sample"))
+    return Session(account, OAuth(client)) {}
 }

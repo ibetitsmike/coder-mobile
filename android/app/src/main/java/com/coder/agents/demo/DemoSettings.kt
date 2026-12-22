@@ -18,6 +18,23 @@ internal class DemoSettings(private val fixture: (String) -> String) {
     private val orgName = JSONArray(fixture("organizations")).getJSONObject(0).getString("name")
     private val user = JSONObject(fixture("user")).getString("id")
     private val username = JSONObject(fixture("user")).getString("username")
+    // One provider per status: the fixture's disabled one, then saved, shared
+    // and none. The writes below flip has_user_api_key in place.
+    private val keys = JSONArray(fixture("provider-keys")).rows().toMutableList() + listOf(
+        JSONObject().put("provider", JSONObject().put("id", "1e6b8385-494f-4bd4-8d2d-c9d32c1b1b1a")
+            .put("type", "openai-compat").put("name", "personal").put("display_name", "Personal key")
+            .put("icon", "").put("enabled", true).put("deleted", false))
+            .put("has_user_api_key", true).put("has_provider_api_key", false).put("byok_enabled", true),
+        JSONObject().put("provider", JSONObject().put("id", "d0a7ff1a-6a2f-4a7c-9f62-cbc98e6d3aa2")
+            .put("type", "openai-compat").put("name", "shared").put("display_name", "Shared key")
+            .put("icon", "").put("enabled", true).put("deleted", false))
+            .put("has_user_api_key", false).put("has_provider_api_key", true).put("byok_enabled", true),
+        JSONObject().put("provider", JSONObject().put("id", "f4a0b0c6-c8e7-45d8-9d1a-2f6a1b0d8bb3")
+            .put("type", "openai-compat").put("name", "empty").put("display_name", "No key")
+            .put("icon", "").put("enabled", true).put("deleted", false))
+            .put("has_user_api_key", false).put("has_provider_api_key", false).put("byok_enabled", true),
+    )
+    private val providerKeysPath = "/api/v2/users/me/ai-provider-keys"
     private val models = JSONObject(fixture("chat-models")).getJSONArray("models").rows().associateBy { it.getString("id") }
 
     fun handle(method: String, url: HttpUrl, body: JSONObject): String? {
@@ -36,6 +53,7 @@ internal class DemoSettings(private val fixture: (String) -> String) {
             "/api/v2/entitlements" -> fixture("entitlements")
             "/api/v2/experiments" -> fixture("experiments")
             "/api/v2/ai/providers" -> fixture("ai-providers")
+            providerKeysPath -> JSONArray(keys).toString()
             "/api/v2/organizations/$org/chats/models" -> fixture("chat-models")
             "/api/v2/organizations/$org/chats/models/$last" -> models[last]?.toString()
             "/api/v2/organizations/$org/chats/model-overrides" -> fixture("model-overrides")
@@ -87,8 +105,22 @@ internal class DemoSettings(private val fixture: (String) -> String) {
                 unread().put("notification", row).toString()
             }
             path == personal || path == "$personal/$last" -> editSkill(method, last, body)
+            path.startsWith(providerKeysPath) && last != "ai-provider-keys" -> editProviderKey(method, last, body)
             else -> null
         }
+    }
+
+    private fun editProviderKey(method: String, providerId: String, body: JSONObject): String {
+        val row = keys.firstOrNull { it.getJSONObject("provider").getString("id") == providerId } ?: throw HttpFailure(404)
+        if (!row.getBoolean("byok_enabled")) throw HttpFailure(403)
+        if (method == "DELETE") {
+            row.put("has_user_api_key", false)
+            return ""
+        }
+        val apiKey = body.optString("api_key").trim()
+        if (apiKey.isEmpty()) throw HttpFailure(400)
+        row.put("has_user_api_key", true)
+        return row.toString()
     }
 
     private fun unread() = JSONObject().put("unread_count", inbox.count { it.isNull("read_at") })

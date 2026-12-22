@@ -10,8 +10,6 @@ internal sealed interface ModelSetup {
     data class Admin(val providerCount: Int, val providers: HttpUrl, val models: HttpUrl) : ModelSetup
 }
 
-internal val HttpUrl.apiKeys get() = resolve("/agents/settings/api-keys")!!
-
 internal suspend fun Session.sitePermission(check: String, type: String, action: String): Boolean? = optionalRequest {
     val resource = JSONObject().put("resource_type", type)
     val permission = JSONObject().put("object", resource).put("action", action)

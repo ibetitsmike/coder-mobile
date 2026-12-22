@@ -115,7 +115,7 @@ internal data class ConversationView(
 }
 
 internal class ConversationFeed(
-    private val session: Session,
+    internal val session: Session,
     val id: String,
     private val sockets: WebSocket.Factory = coderHttp,
     private val drafts: MutableMap<String, Composer> = mutableMapOf(),
@@ -124,9 +124,9 @@ internal class ConversationFeed(
     private val proxy: WorkspaceProxy = WorkspaceProxy(session),
     private val skillDirectory: SkillDirectory = SkillDirectory(session),
     private val savedDrafts: ChatDraftStore? = null,
+    internal val writes: ProviderKeyWrites = ProviderKeyWrites(),
 ) {
     val mcpConnections = session.account.origin.mcpConnections
-    val apiKeys = session.account.origin.apiKeys
     @Volatile private var visitMcp: List<String>? = null
     private val requests = ConversationRequests(session.account.origin, id)
     val git = GitFeed(session, requests, sockets)
@@ -141,10 +141,10 @@ internal class ConversationFeed(
     private val catalogs = Channel<Unit>(Channel.CONFLATED)
     private val workspaceMenus = Channel<Unit>(Channel.CONFLATED)
     private val skillMenus = Channel<Unit>(Channel.CONFLATED)
-    @Volatile private var writes: CoroutineScope? = null
+    @Volatile private var visitScope: CoroutineScope? = null
 
     tailrec fun refreshContext() {
-        val scope = writes?.takeIf { it.isActive } ?: return
+        val scope = visitScope?.takeIf { it.isActive } ?: return
         val before = state.value
         val pinned = before.record?.context ?: return
         if (!before.owned || before.contextRefresh == ContextRefresh.Refreshing || !pinned.dirty && pinned.error == null) return
@@ -173,7 +173,7 @@ internal class ConversationFeed(
         session.downloadTo(requests.file(id), 100L * 1024 * 1024, target)
 
     tailrec fun loadSpawnModel(organization: String, model: String) {
-        val scope = writes ?: return
+        val scope = visitScope ?: return
         val key = organization to model
         val before = state.value
         if (before.record?.settings?.organization != organization || key in before.spawnModels ||
@@ -193,7 +193,7 @@ internal class ConversationFeed(
 
     fun loadPlan(file: String) {
         if (!validResourceId(file)) return
-        writes?.launch {
+        visitScope?.launch {
             val text = optionalRequest { session.get(requests.file(file)) }
             state.update { it.copy(plans = it.plans + (file to text)) }
         }
@@ -258,7 +258,7 @@ internal class ConversationFeed(
     }
 
     tailrec fun submit(action: Submission, afterTurn: Boolean = false) {
-        val scope = writes?.takeIf { it.isActive } ?: return
+        val scope = visitScope?.takeIf { it.isActive } ?: return
         val view = state.value
         val resolved = if (action == Submission.Send) view.sendAction() ?: return else action
         val allowed = when (resolved) {
@@ -333,7 +333,7 @@ internal class ConversationFeed(
             if (error.status != 404) throw error
             state.update { it.copy(failure = LoadFailure.Missing) }
         } finally {
-            writes = null
+            visitScope = null
             if (state.value.failure == LoadFailure.Missing) {
                 cached = null
                 recentPrompts = null
@@ -356,7 +356,7 @@ internal class ConversationFeed(
         refreshes.tryReceive()
         try {
             val initial = load().followQueue()
-            writes = this
+            visitScope = this
             state.value = initial
         } catch (e: SessionExpired) {
             throw e

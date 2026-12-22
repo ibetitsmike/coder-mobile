@@ -93,11 +93,11 @@ internal fun AgentSetupNotice(notice: AgentSetupNotice?, open: (HttpUrl) -> Unit
 }
 
 @Composable
-internal fun ModelKeyHelp(catalog: ModelCatalog?, apiKeys: HttpUrl, open: (HttpUrl) -> Unit) {
+internal fun ModelKeyHelp(catalog: ModelCatalog?, open: () -> Unit) {
     if (catalog?.showKeyHelp != true) return
     SetupLink(stringResource(R.string.agent_setup_keys_prefix), stringResource(R.string.agent_setup_keys_link),
         " " + stringResource(R.string.agent_setup_keys_tail), secondary = true,
-    ) { open(apiKeys) }
+    ) { open() }
 }
 
 @Composable

@@ -79,7 +79,7 @@ internal fun NewChatScreen(
     LaunchedEffect(form, revision, entry?.id) {
         try {
             entry?.let(form::enter)
-            if (form.state.loading || revision > 0) form.load()
+            if (form.state.loading || form.stale || revision > 0) form.load()
             form.loadSetup()
         } catch (_: SessionExpired) {
             onExpired()
@@ -147,7 +147,9 @@ internal fun NewChatScreen(
         val dashboard = rememberComposerDashboard { revision++ }
         val catalog = state.options?.catalog.takeUnless { state.loading }
         AgentSetupNotice(agentSetupNotice(catalog, state.setup), dashboard)
-        ModelKeyHelp(catalog, form.apiKeys, dashboard)
+        var showSecrets by remember { mutableStateOf(false) }
+        ModelKeyHelp(catalog) { showSecrets = true }
+        if (showSecrets) SecretsDialog(form.session, form.writes, { showSecrets = false }) { revision++ }
         val mcp = rememberMcpPicker(state.options?.mcp, state.mcpIds, form.mcpConnections, state.organization,
             if (state.enabled) form::toggleMcp else null, dashboard, showEmpty = true)
         val voice = rememberVoiceInput(state.draft, state.enabled, form::edit)

@@ -61,14 +61,14 @@ internal data class NewChatState(
 }
 
 internal class NewChat(
-    private val session: Session,
+    internal val session: Session,
     private val preference: (String) -> String?,
     private val skillDirectory: SkillDirectory = SkillDirectory(session),
+    internal val writes: ProviderKeyWrites = ProviderKeyWrites(),
     private val save: (String, String?) -> Unit,
 ) {
     private val origin = session.account.origin
     val mcpConnections = origin.mcpConnections
-    val apiKeys = origin.apiKeys
     private val requests = NewChatRequests(origin)
     var state by mutableStateOf(NewChatState())
         private set
@@ -101,7 +101,12 @@ internal class NewChat(
     private var beforeEntry: String? = null
     private var entryApplied = false
 
+    /** A provider key change can add or remove models while the form keeps its draft. */
+    val stale get() = keysVersion != writes.version
+    private var keysVersion = writes.version
+
     suspend fun load() {
+        keysVersion = writes.version
         if (state.submitting || state.created != null) return
         state = state.copy(loading = true, setup = null, failed = false, denied = false, error = null)
         try {

@@ -121,6 +121,18 @@ class NewChatTest {
         assertTrue(form.state.enabled)
     }
 
+    @Test fun `a provider key change makes the loaded form stale until it loads again`() = runBlocking {
+        val form = form()
+        form.load()
+        form.edit { it.copy(text = "draft") }
+        assertFalse(form.stale)
+        form.writes.version++
+        assertTrue(form.stale)
+        form.load()
+        assertFalse(form.stale)
+        assertEquals("draft", form.state.draft.text)
+    }
+
     @Test fun `setup is independent of model availability and cleared across organizations`() = runBlocking {
         val form = form()
         form.load()
