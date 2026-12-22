@@ -31,6 +31,8 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,6 +49,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.coder.agents.R
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.auth.Session
@@ -58,6 +61,7 @@ import com.coder.agents.conversation.ModelOverridesRequests
 import com.coder.agents.conversation.Organization
 import com.coder.agents.conversation.PersonalOverride
 import com.coder.agents.conversation.PersonalOverrides
+import com.coder.agents.conversation.ProviderKeyWrites
 import com.coder.agents.conversation.OverrideValues
 import com.coder.agents.conversation.defaultOverrideModes
 import com.coder.agents.conversation.overrideContexts
@@ -88,6 +92,9 @@ internal class ModelOverridesModel(
     val organization: Organization,
     val organizations: List<Organization>,
     private val onExpired: () -> Unit,
+    drafts: Map<String, OverrideValues> = emptyMap(),
+    // Tells an open New chat form to load the changed defaults.
+    private val onSaved: () -> Unit = {},
 ) {
     internal sealed interface DefaultDescription {
         data class Model(val label: String) : DefaultDescription
@@ -116,7 +123,8 @@ internal class ModelOverridesModel(
         private set
     var saving by mutableStateOf(false)
         private set
-    var drafts by mutableStateOf<Map<String, OverrideValues>>(emptyMap())
+    // Rows changed and not saved. The others follow the server.
+    var drafts by mutableStateOf(drafts)
         private set
     // The row saved successfully, for its saved notice.
     var savedContext by mutableStateOf<String?>(null)
@@ -136,8 +144,9 @@ internal class ModelOverridesModel(
         modelsRow.await()
     }
 
-    suspend fun retryOverrides() {
-        if (overridesFailed) fetchOverrides()
+    suspend fun retry() = coroutineScope {
+        if (overridesFailed) launch { fetchOverrides() }
+        if (modelsFailed) launch { fetchModels() }
     }
 
     private suspend fun fetchOverrides() {
@@ -183,7 +192,7 @@ internal class ModelOverridesModel(
     // MARK Data
 
     val overridesEnabled get() = overrides?.enabled ?: true
-    val isLoading get() = overrides == null || catalog == null
+    val isLoading get() = (overrides == null && !overridesFailed) || (catalog == null && !modelsFailed)
     // Choices use available models only; descriptions may name unavailable ones.
     val modelOptions: List<ChatModel>
         get() {
@@ -290,7 +299,7 @@ internal class ModelOverridesModel(
 
     fun placeholder(context: String): Placeholder = when {
         showsInvalidRootDeploymentDefault(context) -> Placeholder.InvalidOrganizationDefault
-        isUnavailableSelection(context) -> {
+        catalog != null && isUnavailableSelection(context) -> {
             val id = values(context).modelConfigID
             Placeholder.Unavailable(id, modelLabel(id))
         }
@@ -301,7 +310,7 @@ internal class ModelOverridesModel(
         context == overrideRoot && overrides?.get(context)?.mode == overrideModeDeploymentDefault
 
     fun showsUnavailableSavedModel(context: String): Boolean {
-        val saved = overrides?.get(context) ?: return false
+        val saved = overrides?.get(context)?.takeIf { catalog != null } ?: return false
         if (saved.mode != overrideModeModel || !saved.isSet) return false
         if (saved.modelConfigID.trim().isEmpty()) return false
         return modelOptions.none { it.id == saved.modelConfigID }
@@ -343,6 +352,7 @@ internal class ModelOverridesModel(
                     true))
                 drafts = drafts - context
                 savedContext = context
+                onSaved()
                 fetchOverrides()
             }
             failed -> saveFailure = context to failure
@@ -360,7 +370,7 @@ internal class ModelOverridesModel(
 // MARK Screen
 
 @Composable
-internal fun ModelOverridesScreen(session: Session, onExpired: () -> Unit, onBack: () -> Unit) {
+internal fun ModelOverridesScreen(session: Session, writes: ProviderKeyWrites, onExpired: () -> Unit, onBack: () -> Unit) {
     SettingsPage(R.string.agents_title, onBack) {
         Text(stringResource(R.string.agents_description), style = CoderTheme.type.bodySmall,
             color = CoderTheme.colors.contentSecondary)
@@ -370,7 +380,7 @@ internal fun ModelOverridesScreen(session: Session, onExpired: () -> Unit, onBac
             } else {
                 // The default organization leads, like the web's picker.
                 OrganizationChoice(organizations.sortedByDescending { it.default }) { organization ->
-                    ModelOverridesContent(session, organization, organizations, onExpired)
+                    ModelOverridesContent(session, writes, organization, organizations, onExpired)
                 }
             }
         }
@@ -378,23 +388,37 @@ internal fun ModelOverridesScreen(session: Session, onExpired: () -> Unit, onBac
 }
 
 @Composable
-private fun ModelOverridesContent(session: Session, organization: Organization, organizations: List<Organization>,
-    onExpired: () -> Unit) {
-    val model = remember(organization.id) { ModelOverridesModel(session, organization, organizations, onExpired) }
+private fun ModelOverridesContent(session: Session, writes: ProviderKeyWrites, organization: Organization,
+    organizations: List<Organization>, onExpired: () -> Unit) {
+    fun model(drafts: Map<String, OverrideValues> = emptyMap()) =
+        ModelOverridesModel(session, organization, organizations, onExpired, drafts) { writes.version++ }
+    val model = rememberSaveable(organization.id, saver = draftSaver(::model)) { model() }
     val scope = rememberCoroutineScope()
     val colors = CoderTheme.colors
-    LaunchedEffect(model) { model.load() }
-    if (model.overridesFailed) SettingsLoadError { scope.launch { model.retryOverrides() } }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle, model) { lifecycle.repeatOnStart(onExpired) { model.load() } }
+    if (model.overridesFailed || model.modelsFailed) SettingsLoadError { scope.launch { model.retry() } }
     if (!model.overridesEnabled) Notice(R.drawable.ic_info, colors.contentSecondary, R.string.agents_notice_disabled)
     if (model.showsNoModelsNotice) Notice(R.drawable.ic_info, colors.contentSecondary, R.string.agents_notice_no_models)
-    for (context in overrideContexts) OverrideSection(model, context)
+    for (context in overrideContexts) OverrideSection(model, context) { writes.launch { model.save(context) } }
 }
 
+private fun draftSaver(create: (Map<String, OverrideValues>) -> ModelOverridesModel) = Saver<ModelOverridesModel, Any>(
+    save = { model ->
+        ArrayList(model.drafts.flatMap { (context, draft) ->
+            listOf(context, draft.mode, draft.modelConfigID, draft.reasoningEffort)
+        })
+    },
+    restore = { saved ->
+        create((saved as List<*>).map { it as String }.chunked(4)
+            .associate { (context, mode, model, effort) -> context to OverrideValues(mode, model, effort) })
+    },
+)
+
 @Composable
-private fun OverrideSection(model: ModelOverridesModel, context: String) {
+private fun OverrideSection(model: ModelOverridesModel, context: String, onSave: () -> Unit) {
     val colors = CoderTheme.colors
     val type = CoderTheme.type
-    val scope = rememberCoroutineScope()
     val title = stringResource(contextTitle(context))
     var open by remember { mutableStateOf(false) }
     val enabled = !model.isDisabled(context)
@@ -405,13 +429,13 @@ private fun OverrideSection(model: ModelOverridesModel, context: String) {
             Text(title, Modifier.semantics { heading() }, style = type.label, color = colors.contentSecondary)
             Text(stringResource(contextDescription(context)), style = type.bodySmall, color = colors.contentSecondary)
             OutlinedCard(
-                onClick = { if (enabled) open = true },
+                onClick = { open = true },
                 modifier = Modifier.semantics { contentDescription = description },
                 enabled = enabled,
                 shape = RoundedCornerShape(12.dp),
                 colors = CardDefaults.outlinedCardColors(containerColor = colors.surfacePrimary),
             ) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).heightIn(min = 48.dp),
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(value, Modifier.weight(1f), style = type.listTitle, color = colors.contentPrimary,
                         maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -441,7 +465,7 @@ private fun OverrideSection(model: ModelOverridesModel, context: String) {
                     style = type.bodySmall, color = colors.contentDestructive)
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-                Button(onClick = { scope.launch { model.save(context) } }, enabled = model.canSave(context)) {
+                Button(onSave, enabled = model.canSave(context)) {
                     Text(stringResource(R.string.personal_instructions_save))
                 }
             }
@@ -504,14 +528,12 @@ private fun failedText(model: ModelOverridesModel, title: String): String =
     if (model.organizations.size > 1) stringResource(R.string.agents_save_failed_in_organization, title, model.organization.name)
     else stringResource(R.string.agents_save_failed, title)
 
-@Composable
 private fun contextTitle(context: String) = when (context) {
     overrideRoot -> R.string.agents_root_title
     overrideGeneral -> R.string.agents_general_title
     else -> R.string.agents_explore_title
 }
 
-@Composable
 private fun contextDescription(context: String) = when (context) {
     overrideRoot -> R.string.agents_root_description
     overrideGeneral -> R.string.agents_general_description

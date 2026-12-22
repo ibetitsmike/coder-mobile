@@ -55,7 +55,7 @@ internal fun SettingsScreen(account: SignedIn, scroll: ScrollState, onExpired: (
         BackHandler(onBack = back)
         when (page) {
             SettingsRoute.General -> PersonalSettings(account.session, onExpired, back)
-            SettingsRoute.Agents -> ModelOverridesScreen(account.session, onExpired, back)
+            SettingsRoute.Agents -> ModelOverridesScreen(account.session, account.writes, onExpired, back)
             SettingsRoute.Skills -> SkillSettings(account, onExpired, back)
             SettingsRoute.Compaction -> CompactionSettings(account.session, onExpired, back)
             SettingsRoute.Mcp -> SettingsPage(R.string.settings_mcp, back) {

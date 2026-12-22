@@ -26,7 +26,6 @@
     <string name="agents_explore_description">Choose the model behavior for read-only Explore subagents.</string>
     <string name="agents_behavior">%1$s behavior</string>
     <string name="agents_model_effort">%1$s · %2$s</string>
-    <string name="agents_accessibility_effort">%1$s, effort %2$s</string>
     <string name="agents_saved">%1$s saved successfully.</string>
     <string name="agents_save_failed">Failed to save %1$s.</string>
     <string name="agents_saved_in_organization">%1$s for \"%2$s\" saved successfully.</string>

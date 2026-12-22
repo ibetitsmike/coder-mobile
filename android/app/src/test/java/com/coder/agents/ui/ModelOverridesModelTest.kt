@@ -40,6 +40,7 @@ class ModelOverridesModelTest {
         "deployment_defaults":{"general":{"context":"general","model_config_id":"giant"},
         "explore":{"context":"explore","model_config_id":""}}}"""
     private var modelsBody = catalog()
+    private var saves = 0
     private var overridesGets = AtomicInteger()
     private val updates = mutableListOf<Pair<String, JSONObject>>()
     private var updateStatus = 204
@@ -62,7 +63,7 @@ class ModelOverridesModelTest {
             "type":"openai","display_name":"OpenAI"}],"models":$models}"""
     }
 
-    private fun model(): ModelOverridesModel {
+    private fun model(drafts: Map<String, OverrideValues> = emptyMap()): ModelOverridesModel {
         val origin = "https://coder.example.com".toHttpUrl()
         val account = Account(origin, "client", origin, origin, "user", "tester", Tokens("auth", "refresh"))
         val oauth = OAuth(OkHttpClient.Builder().addInterceptor { chain ->
@@ -95,7 +96,7 @@ class ModelOverridesModelTest {
         }.build())
         val session = Session(account, oauth) {}
         val organizations = listOf(Organization("a", "One", true), Organization("b", "Two", false))
-        return ModelOverridesModel(session, organizations.first(), organizations) { expired.incrementAndGet() }
+        return ModelOverridesModel(session, organizations.first(), organizations, { expired.incrementAndGet() }, drafts) { saves++ }
     }
 
     @Test fun `load fetches rows and models and options keep available providers`() = runBlocking {
@@ -223,6 +224,35 @@ class ModelOverridesModelTest {
         model.load()
         assertTrue(model.showsNoModelsNotice)
         assertTrue(model.modelOptions.isEmpty())
+    }
+
+    @Test fun `a failed model list leaves the defaults usable and can be retried`() = runBlocking {
+        modelsBody = "not json"
+        val model = model().also { it.load() }
+        assertTrue(model.modelsFailed)
+        assertFalse(model.isLoading)
+        // Nothing is known about the saved model, so it is not called unavailable.
+        assertFalse(model.showsUnavailableSavedModel(overrideRoot))
+        model.select(overrideRoot, overrideModeChatDefault)
+        assertTrue(model.canSave(overrideRoot))
+        modelsBody = catalog()
+        model.retry()
+        assertFalse(model.modelsFailed)
+        assertTrue(model.modelOptions.isNotEmpty())
+    }
+
+    @Test fun `restored edits stay until they are saved`() = runBlocking {
+        val edit = OverrideValues(overrideModeModel, "giant", "")
+        val model = model(mapOf(overrideGeneral to edit)).also { it.load() }
+        assertEquals(edit, model.values(overrideGeneral))
+        assertEquals("deep", model.selection(overrideRoot))
+        model.save(overrideGeneral)
+        assertEquals(1, saves)
+        assertTrue(model.drafts.isEmpty())
+        updateStatus = 500
+        model.select(overrideGeneral, overrideModeChatDefault)
+        model.save(overrideGeneral)
+        assertEquals(1, saves)
     }
 
     @Test fun `save puts the row updates state and refetches`() = runBlocking {

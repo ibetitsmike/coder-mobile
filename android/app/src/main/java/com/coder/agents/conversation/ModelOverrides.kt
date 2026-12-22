@@ -84,8 +84,7 @@ internal fun overrideUpdateBody(values: OverrideValues): JSONObject {
 }
 
 internal class ModelOverridesRequests(private val origin: HttpUrl) {
-    fun overrides(id: String): HttpUrl =
-        origin.organization(id).addPathSegments("members/me/chats/model-overrides").build()
+    fun overrides(id: String): HttpUrl = NewChatRequests(origin).overrides(id)
 
     // updateUserChatPersonalModelOverride (api.ts:3874-3884).
     fun update(id: String, context: String, values: OverrideValues): Request {
