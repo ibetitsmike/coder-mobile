@@ -8,7 +8,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
@@ -19,6 +18,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.coder.agents.R
 import com.coder.agents.conversation.Overflow
@@ -77,7 +77,8 @@ internal fun WorkspaceDetail(
             IconButton(onClick = onBack) {
                 Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back))
             }
-            Text(stringResource(R.string.workspaces_title), Modifier.weight(1f), style = type.listTitle)
+            Text(stringResource(R.string.workspaces_title), Modifier.weight(1f), style = type.listTitle,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (row.ownerId == controller.userId) IconButton(onClick = { controller.submitFavorite(row, detail) }) {
                 Icon(painterResource(if (row.favorite) R.drawable.ic_star_filled else R.drawable.ic_star),
                     stringResource(if (row.favorite) R.string.ws_unfavorite else R.string.ws_favorite))
@@ -153,8 +154,9 @@ internal fun ScheduleSection(row: Workspace, now: Instant, canUpdate: Boolean, o
                 }
             }
             if (canUpdate) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedIconButton(onClick = { onExtend(-1) }, enabled = WorkspaceSchedule.canSubtractHour(deadline, now)) {
-                    Icon(painterResource(R.drawable.ic_minus), stringResource(R.string.ws_schedule_subtract_hour))
+                OutlinedButton(onClick = { onExtend(-1) }, Modifier.width(48.dp), contentPadding = PaddingValues(0.dp),
+                    enabled = WorkspaceSchedule.canSubtractHour(deadline, now)) {
+                    Icon(painterResource(R.drawable.ic_minus), stringResource(R.string.ws_schedule_subtract_hour), Modifier.size(20.dp))
                 }
                 OutlinedButton(onClick = { onExtend(1) }, enabled = WorkspaceSchedule.canAddHour(deadline, row)) {
                     Text(stringResource(R.string.ws_schedule_add_hour), style = CoderTheme.type.button)
