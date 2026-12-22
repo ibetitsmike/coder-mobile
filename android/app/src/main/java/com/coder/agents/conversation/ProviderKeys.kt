@@ -14,7 +14,7 @@ import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Runs key writes that outlive the page that started them. [version] counts the successful ones. */
+/** Runs provider key and model override writes that outlive the page that started them. [version] counts the successful ones. */
 internal class ProviderKeyWrites(
     scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
 ) : CoroutineScope by scope {

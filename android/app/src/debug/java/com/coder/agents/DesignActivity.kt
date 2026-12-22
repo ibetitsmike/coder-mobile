@@ -79,7 +79,9 @@ import com.coder.agents.ui.ProjectSkillsModel
 import com.coder.agents.ui.ProjectSkillsScreen
 import com.coder.agents.ui.ShareTargetPicker
 import com.coder.agents.ui.RenameChatDialog
+import com.coder.agents.demo.DemoServer
 import com.coder.agents.ui.LocalAttachmentDownload
+import com.coder.agents.ui.ModelOverridesScreen
 import com.coder.agents.ui.ProjectAccessScreen
 import com.coder.agents.ui.ProjectInstructionsScreen
 import com.coder.agents.ui.RenameDraft
@@ -307,6 +309,12 @@ class DesignActivity : ComponentActivity() {
                             }, organizations = screen == "usage-organizations")
                         }, ::finish) {}
                         "08-composer-model-picker", "new-chat-organization" -> composer.NewChat { screen = "04-chats" }
+                        "model-overrides" -> {
+                            val session = remember {
+                                DemoServer { name -> assets.open("demo/$name.json").bufferedReader().use { it.readText() } }.session()
+                            }
+                            ModelOverridesScreen(session, remember { ProviderKeyWrites() }, ::finish, ::finish)
+                        }
                         "secrets", "secrets-remove", "secrets-empty" -> {
                             val session = remember { sampleSecretsSession(screen == "secrets-empty") }
                             SecretsPage(session, remember { ProviderKeyWrites() }, onExpired = null, onBack = ::finish, onChanged = null)

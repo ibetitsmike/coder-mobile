@@ -101,7 +101,7 @@ internal class NewChat(
     private var beforeEntry: String? = null
     private var entryApplied = false
 
-    /** A provider key change can add or remove models while the form keeps its draft. */
+    /** A provider key or model override change can move the models while the form keeps its draft. */
     val stale get() = keysVersion != writes.version
     private var keysVersion = writes.version
 

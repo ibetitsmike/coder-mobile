@@ -1,0 +1,33 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="agents_title">Agents</string>
+    <string name="agents_description">Choose personal model defaults for root agents and delegated agents.</string>
+    <string name="agents_notice_disabled">Personal model overrides are disabled by an administrator. Saved values are shown for reference, but changes cannot be saved.</string>
+    <string name="agents_notice_no_organization">You do not have access to any organizations. Personal model overrides cannot be changed.</string>
+    <string name="agents_notice_no_models">The selected organization has no available chat models. Default options can still be saved. Ask an organization administrator to add and enable a model before you choose a specific model.</string>
+    <string name="agents_notice_unavailable_saved">The saved model is unavailable and will be ignored until you choose a valid model override.</string>
+    <string name="agents_notice_invalid_root">The saved root override uses the organization default, which is not supported for root agents. Choose a valid value and save to replace it.</string>
+    <string name="agents_models_failed">Failed to load models.</string>
+    <string name="agents_option_defaults">Defaults</string>
+    <string name="agents_option_organization_default">Organization default: %1$s</string>
+    <string name="agents_option_chat_default">Chat default: %1$s</string>
+    <string name="agents_option_current_chat_model">Your current chat model</string>
+    <string name="agents_option_model_definition_default">Model definition default</string>
+    <string name="agents_option_loading_organization_default">Loading organization default</string>
+    <string name="agents_option_chat_default_fallback">Chat default fallback</string>
+    <string name="agents_select" tools:ignore="TypographyEllipsis">Select...</string>
+    <string name="agents_invalid_organization_default">Invalid organization default</string>
+    <string name="agents_unavailable_label">Unavailable: %1$s</string>
+    <string name="agents_unavailable_model">Unavailable model (%1$s)</string>
+    <string name="agents_root_title">Root agent model</string>
+    <string name="agents_root_description">Choose the model behavior for new root agents.</string>
+    <string name="agents_general_title">General subagent model</string>
+    <string name="agents_general_description">Choose the model behavior for delegated agents with write capabilities.</string>
+    <string name="agents_explore_title">Explore subagent model</string>
+    <string name="agents_explore_description">Choose the model behavior for read-only Explore subagents.</string>
+    <string name="agents_behavior">%1$s behavior</string>
+    <string name="agents_model_effort">%1$s · %2$s</string>
+    <string name="agents_saved">%1$s saved successfully.</string>
+    <string name="agents_save_failed">Failed to save %1$s.</string>
+    <string name="agents_saved_in_organization">%1$s for \"%2$s\" saved successfully.</string>
+    <string name="agents_save_failed_in_organization">Failed to save %1$s for \"%2$s\".</string>
+</resources>

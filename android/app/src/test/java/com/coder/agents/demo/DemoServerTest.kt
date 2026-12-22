@@ -244,4 +244,44 @@ class DemoServerTest {
             assertTrue(parseUserPrompt(JSONObject(session.get(settings.userPrompt))).isEmpty())
         }
     }
+
+    @Test fun `demo personal model overrides put validates and persists`() = runBlocking {
+        demo { session ->
+            val org = "49e04d68-4a28-51fd-a09d-3f2bee09c587"
+            val fast = "69544dba-808b-5b5e-81fe-f39c76697281"
+            val requests = ModelOverridesRequests(origin)
+            suspend fun row(context: String) = parsePersonalOverrides(
+                session.get(requests.overrides(org)))[context]!!
+            // The fixture starts on the default modes; a model save lands
+            // with its effort.
+            assertEquals(PersonalOverride("chat_default", "", null, false), row("root"))
+            session.request(requests.update(org, "root",
+                OverrideValues("model", fast, "high")))
+            assertEquals(PersonalOverride("model", fast, "high", true), row("root"))
+            // A default mode clears the model and the effort.
+            session.request(requests.update(org, "general",
+                OverrideValues("deployment_default", "", "")))
+            assertEquals(PersonalOverride("deployment_default", "", null, true), row("general"))
+            // The server's validations reject the same bodies it would refuse.
+            assertThrows(HttpFailure::class.java) {
+                runBlocking {
+                    session.request(requests.update(org, "root",
+                        OverrideValues("deployment_default", "", "")))
+                }
+            }
+            assertThrows(HttpFailure::class.java) {
+                runBlocking {
+                    session.request(requests.update(org, "root",
+                        OverrideValues("model", fast, "ultra")))
+                }
+            }
+            assertThrows(HttpFailure::class.java) {
+                runBlocking {
+                    session.request(requests.update(org, "root",
+                        OverrideValues("model", "69544dba-808b-5b5e-81fe-f39c76697200", "")))
+                }
+            }
+            assertEquals("model", row("root").mode)
+        }
+    }
 }

@@ -37,13 +37,14 @@ import com.coder.agents.auth.Appearance
 import com.coder.agents.auth.SessionExpired
 import com.coder.agents.auth.SignedIn
 import com.coder.agents.conversation.decodeProviderKeys
+import com.coder.agents.conversation.defaultOverridesEnabled
 import com.coder.agents.conversation.optionalRequest
 import com.coder.agents.conversation.providerKeys
 import com.coder.agents.conversation.sitePermission
 import com.coder.agents.ui.theme.CoderTheme
 import okhttp3.HttpUrl
 
-private enum class SettingsRoute { General, Skills, Compaction, Mcp, Secrets, Notifications, Usage }
+private enum class SettingsRoute { General, Agents, Skills, Compaction, Mcp, Secrets, Notifications, Usage }
 
 @Composable
 internal fun SettingsScreen(account: SignedIn, scroll: ScrollState, onExpired: () -> Unit,
@@ -54,6 +55,7 @@ internal fun SettingsScreen(account: SignedIn, scroll: ScrollState, onExpired: (
         BackHandler(onBack = back)
         when (page) {
             SettingsRoute.General -> PersonalSettings(account.session, onExpired, back)
+            SettingsRoute.Agents -> ModelOverridesScreen(account.session, account.writes, onExpired, back)
             SettingsRoute.Skills -> SkillSettings(account, onExpired, back)
             SettingsRoute.Compaction -> CompactionSettings(account.session, onExpired, back)
             SettingsRoute.Mcp -> SettingsPage(R.string.settings_mcp, back) {
@@ -90,7 +92,10 @@ internal fun SettingsScreen(account: SignedIn, scroll: ScrollState, onExpired: (
     val origin = account.session.account.origin
     // The Secrets row shows for admins or when any provider key exists
     // (ChatsSidebar.tsx:235-241); it stays hidden while that is unknown.
+    // The Agents row shows while personal overrides are enabled
+    // (ChatsSidebar.tsx:563-565) and stays hidden until that is known.
     var secretsShown by remember(account.session) { mutableStateOf(false) }
+    var agentsShown by remember(account.session) { mutableStateOf(false) }
     LaunchedEffect(account.session) {
         try {
             val admin = optionalRequest {
@@ -99,6 +104,7 @@ internal fun SettingsScreen(account: SignedIn, scroll: ScrollState, onExpired: (
             secretsShown = admin || !optionalRequest {
                 decodeProviderKeys(account.session.get(origin.providerKeys()))
             }.isNullOrEmpty()
+            agentsShown = optionalRequest { account.session.defaultOverridesEnabled() } ?: false
         } catch (_: SessionExpired) { onExpired() }
     }
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets(top = 44.dp)))
@@ -122,6 +128,7 @@ internal fun SettingsScreen(account: SignedIn, scroll: ScrollState, onExpired: (
         Text(stringResource(R.string.settings_agents), Modifier.semantics { heading() }, style = type.label, color = colors.contentSecondary)
         SettingsGroup {
             SettingsLink(R.string.personal_settings_title) { route = SettingsRoute.General }
+            if (agentsShown) SettingsLink(R.string.agents_title) { route = SettingsRoute.Agents }
             SettingsLink(R.string.settings_compaction) { route = SettingsRoute.Compaction }
             SettingsLink(R.string.pinned_skills) { route = SettingsRoute.Skills }
             SettingsLink(R.string.settings_mcp) { route = SettingsRoute.Mcp }
