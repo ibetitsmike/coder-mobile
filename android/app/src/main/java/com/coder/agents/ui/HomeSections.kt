@@ -51,6 +51,7 @@ internal fun HomeSections(
     onDetailBack: (() -> Unit)?,
     previewChats: @Composable (Dp) -> Unit,
     account: @Composable () -> Unit,
+    usage: @Composable () -> Unit,
     agents: @Composable (Dp) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -108,6 +109,7 @@ internal fun HomeSections(
                             SectionItem(section, current, Modifier.fillMaxWidth(), ::select)
                         }
                     }
+                    usage()
                     account()
                 }
             }

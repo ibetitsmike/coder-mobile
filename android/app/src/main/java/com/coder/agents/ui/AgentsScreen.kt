@@ -92,6 +92,7 @@ internal fun AgentsHome(signedIn: SignedIn, selection: ChatSelection, avatarAppr
                 if (session.demo != null) DemoAccountButton(host, session.demo.displayName, onSwitch)
                 else AccountButton(host, account.username.take(2).uppercase(), picture, onSwitch)
             },
+            usage = { UsageRings(signedIn.usage, onExpired) },
             inbox = rememberInboxButton(session, onExpired),
             onExpired = onExpired, conversation = conversation, newChat = signedIn.newChat,
             onChat = ::open, onCreate = { selection.section = HomeSection.Agents; selection.creating = true },
@@ -184,6 +185,7 @@ internal fun AgentsScreen(
     selection: ChatSelection,
     pins: ProjectPins? = null,
     account: @Composable () -> Unit,
+    usage: @Composable () -> Unit = {},
     onExpired: () -> Unit,
     onChat: (String) -> Unit,
     onCreate: () -> Unit,
@@ -317,7 +319,7 @@ internal fun AgentsScreen(
         onCreate = onCreate,
         onDetailBack = if (form != null || conversation != null || selection.projectPage != null || selection.managingProjects) ::back else null,
         previewChats = { emptySelection(it, preview = true) },
-        account = account) { width ->
+        account = account, usage = usage) { width ->
         val list: @Composable (Boolean) -> Unit = { pane -> chats(pane, preview = false) }
         Box(Modifier.fillMaxSize()) {
             when {

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="usage_title">Usage</string>
+    <string name="usage_ai_spend_title">AI spend</string>
+    <string name="usage_ai_spend_detail">%1$s of %2$s used</string>
+    <string name="usage_ai_spend_exceeded">(limit exceeded)</string>
+    <string name="usage_ai_spend_paused">AI requests are paused until %1$s.</string>
+    <string name="usage_ai_spend_paused_organization">AI requests in this organization are paused until %1$s.</string>
+    <string name="usage_ai_spend_refresh_failed">Couldn\'t refresh AI spend: %1$s</string>
+    <string name="usage_ai_spend_unavailable">AI spend unavailable</string>
+    <string name="usage_ai_spend_unlimited">%1$s used · Unlimited</string>
+    <string name="usage_help_label">%1$s help</string>
+    <string name="usage_limit_exceeded">Limit exceeded</string>
+    <string name="usage_organization">Organization</string>
+    <string name="usage_organization_label">Organization: %1$s</string>
+    <string name="usage_organization_warning">%1$s · Nearing limit</string>
+    <string name="usage_organization_exceeded">%1$s · Limit exceeded</string>
+    <string name="usage_quota_title">Workspace quota</string>
+    <string name="usage_quota_detail">%1$s of %2$s credits used</string>
+    <string name="usage_quota_detail_one">%1$s workspace using %2$s of %3$s credits</string>
+    <string name="usage_quota_detail_other">%1$s workspaces using %2$s of %3$s credits</string>
+    <string name="usage_quota_help">Workspaces, stopped or running, may consume credits. Stop or delete unused ones to free quota.</string>
+    <string name="usage_settings_limit">/ %1$s USD</string>
+    <string name="usage_settings_limit_unlimited">/ Unlimited USD</string>
+    <string name="usage_settings_period">Approximate AI spend %1$s</string>
+    <string name="usage_summary_spend">%1$s / %2$s</string>
+    <string name="usage_summary_unlimited">%1$s / Unlimited</string>
+    <string name="usage_summary_quota">%1$s / %2$s credits</string>
+    <string name="usage_summary_quota_no_budget">%1$s credits</string>
+    <string name="usage_unknown_error">Unknown error</string>
+</resources>
