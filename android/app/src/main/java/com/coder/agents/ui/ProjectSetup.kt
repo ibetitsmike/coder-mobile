@@ -28,6 +28,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.coder.agents.R
 import com.coder.agents.chats.ChatProject
 import com.coder.agents.chats.ChatSource
@@ -57,9 +58,12 @@ internal fun rememberProjectSetup(
     val instructions = remember(source, project.id, project.update) { ProjectInstructionsModel(source, project, onExpired) }
     val skills = remember(source, project.id, project.update) { ProjectSkillsModel(source, project, onExpired, onSkillsChanged) }
     val access = remember(source, project.id, project.share) { ProjectAccessModel(source, project, onExpired, refreshProjects) }
-    LaunchedEffect(instructions) { instructions.load() }
-    LaunchedEffect(skills) { skills.load() }
-    LaunchedEffect(access) { access.load() }
+    // Returning to the app shows what others changed meanwhile, also on the
+    // screens these rows open.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle, instructions) { lifecycle.repeatOnStart(onExpired) { instructions.load() } }
+    LaunchedEffect(lifecycle, skills) { lifecycle.repeatOnStart(onExpired) { skills.load() } }
+    LaunchedEffect(lifecycle, access) { lifecycle.repeatOnStart(onExpired) { access.load() } }
     return ProjectSetupModels(instructions, skills, access)
 }
 

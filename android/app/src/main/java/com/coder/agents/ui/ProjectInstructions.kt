@@ -30,7 +30,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.coder.agents.R
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.chats.ProjectInstructionsEditor
@@ -45,9 +44,7 @@ import kotlinx.coroutines.launch
 internal fun ProjectInstructionsScreen(model: ProjectInstructionsModel, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val saved = model.saved
-    // Returning to the app shows a text that someone else saved meanwhile.
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(lifecycle, model) { lifecycle.repeatOnStart(model.onExpired) { model.load() } }
+    LaunchedEffect(model) { model.load() }
     if (saved != null && model.project.update) {
         InstructionsEditor(model, onBack)
         return
