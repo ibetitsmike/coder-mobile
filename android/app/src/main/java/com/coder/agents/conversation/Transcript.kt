@@ -1,5 +1,19 @@
 package com.coder.agents.conversation
 
+import androidx.compose.runtime.Immutable
+
+// A row is composed again only when it is unequal to the last one. So it gets no draft and
+// no queue, which change with every key press, and live content only if it asks for it.
+internal fun ConversationView.forRows(live: Boolean): ConversationView = ConversationView(
+    history = history?.copy(queue = emptyList(), version = 0, live = if (live) history.live else MessageContent()),
+    record = record, workspace = workspace, preferences = preferences, notice = notice,
+    // Editing a message waits for uploads and needs a model.
+    composer = Composer(draft = ComposerDraft(model = composer.draft.model, files = composer.draft.files.filter { it.uploading }),
+        catalog = composer.catalog, connected = composer.connected, pending = composer.pending, editing = composer.editing),
+    spawnModels = spawnModels, plans = plans, workspaceFailed = workspaceFailed, proxyWildcard = proxyWildcard,
+)
+
+@Immutable
 internal data class TranscriptRow(
     val key: String,
     val role: String,
@@ -25,6 +39,8 @@ internal data class TranscriptRow(
             else blocks.count { it == MessageBlock.Citations }
         return tools.distinctBy { it.id }.size + work.hiddenSteps + citations
     }
+    // An agent session shows output that is still arriving in another row.
+    val readsLive get() = blocks.any { it is MessageBlock.Tool && AcpAction.from(it.name) != null }
     val sources get() = pills?.sources.orEmpty()
     val attachments get() = pills?.attachments.orEmpty()
 }
@@ -149,6 +165,11 @@ internal class Transcript(
     }
 
     fun tools(results: Map<String, ToolResult>) = if (results.isEmpty()) durable else Tools(results)
+
+    // The same instance for a row that live results cannot change.
+    fun toolsFor(row: TranscriptRow, current: Tools): Tools = if (row.blocks.any {
+        it is MessageBlock.Tool && (it.id !in results || current.children !== durableChildren && childAction(it.name) != null)
+    }) current else durable
 
     fun rows(live: MessageContent, tools: Tools = tools(live.results)): List<TranscriptRow> {
         val current = tools.visible(live)

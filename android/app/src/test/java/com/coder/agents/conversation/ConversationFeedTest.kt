@@ -15,6 +15,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -516,6 +517,11 @@ class ConversationFeedTest {
     }
 
     @Test fun `a plan asked for between visits or cut off by leaving loads in the next one`() = runBlocking {
+        // Leaving and loading race, so once proves little.
+        repeat(200) { loadsAfterLeaving() }
+    }
+
+    private suspend fun loadsAfterLeaving() = coroutineScope {
         val plan = "11111111-1111-4111-8111-111111111111"
         val asked = Channel<Unit>(Channel.UNLIMITED)
         val release = CountDownLatch(1)
