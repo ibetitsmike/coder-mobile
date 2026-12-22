@@ -53,6 +53,7 @@ internal class ProjectPins(private val service: Service) {
     // Pin, unpin and reorder in flight, which share the web's
     // projectPinsMutationKey.
     private var pending = 0
+    private var unsettled = false
 
     // Projects whose unpin is in flight: a summaries fetch that lands first
     // still shows them unpinned (queries/chatProjects.ts:56-86).
@@ -148,7 +149,7 @@ internal class ProjectPins(private val service: Service) {
         summaries = summaries?.map { summary ->
             orders[summary.projectId]?.let { summary.copy(pinOrder = it) } ?: summary
         }
-        run(request = { service.reorder(projectIDs) }) { if (previous != null) summaries = previous }
+        run(request = { service.reorder(projectIDs) }) { if (pending == 1) summaries = previous }
     }
 
     // Moves a pinned project offset places among the pins the tab shows, for
@@ -168,9 +169,9 @@ internal class ProjectPins(private val service: Service) {
     }
 
     // Runs a pin request to its end, also when the page that sent it closes.
-    // On failure it rolls back when no other pin change is pending; a 404
-    // marks the routes missing without an error. The last change to settle
-    // refetches the summaries.
+    // A failure rolls back at once; a 404 marks the routes missing without an
+    // error. The last change to settle refetches the summaries, also when an
+    // earlier one failed beside it.
     private suspend fun run(refetchAfterFailure: Boolean = true, request: suspend () -> Unit, rollBack: () -> Unit) =
         withContext(NonCancellable) {
             pending += 1
@@ -178,19 +179,25 @@ internal class ProjectPins(private val service: Service) {
                 try {
                     request()
                 } catch (e: Exception) {
-                    if (pending == 1) rollBack()
+                    rollBack()
                     if (e !is HttpFailure || e.status != 404) {
-                        if (refetchAfterFailure && pending == 1 && e !is SessionExpired) load()
+                        if (pending > 1) unsettled = true
+                        else if ((refetchAfterFailure || unsettled) && e !is SessionExpired) settle()
                         throw e
                     }
                     routesMissing = true
                     return@withContext
                 }
-                if (pending == 1) load()
+                if (pending == 1) settle()
             } finally {
                 pending -= 1
             }
         }
+
+    private suspend fun settle() {
+        unsettled = false
+        load()
+    }
 
     private fun setPin(projectID: String, pinned: Boolean, order: Int) {
         summaries = summaries?.map { summary ->

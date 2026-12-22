@@ -81,6 +81,17 @@ class ChatSelectionTest {
         assertTrue(selection.showsChat)
     }
 
+    @Test fun `managing projects leaves the open chat and returns to the chats`() {
+        val selection = ChatSelection().apply { section = HomeSection.Workspaces; open("chat"); projectPage = "page" }
+        selection.manageProjects()
+        assertEquals(null, selection.chatId)
+        assertEquals(null, selection.projectPage)
+        assertTrue(selection.managingProjects)
+        assertTrue(selection.backToChats)
+        selection.close()
+        assertEquals(HomeSection.Agents, selection.section)
+    }
+
     @Test fun `selection saves and restores every field across rotation`() {
         val selection = ChatSelection().apply {
             open("chat-1")
