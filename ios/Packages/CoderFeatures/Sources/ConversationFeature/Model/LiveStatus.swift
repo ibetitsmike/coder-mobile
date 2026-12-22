@@ -104,3 +104,21 @@ func deriveLiveStatus(
     if let persistedError { return LiveStatus(phase: .failed(persistedError), hasAccumulatedOutput: showOutput) }
     return LiveStatus(phase: .idle, hasAccumulatedOutput: showOutput)
 }
+
+/// `shouldShowGenericThinking` (`streamingActivity.ts:12-24`).
+func showsGenericThinking(phase: LiveStatus.Phase, blocks: [RenderBlock], tools: [MergedTool]) -> Bool {
+    switch phase {
+    case .starting:
+        return true
+    case .streaming:
+        let hasText = blocks.contains { block in
+            switch block {
+            case .response, .thinking: true
+            default: false
+            }
+        }
+        return !hasText && !tools.contains { $0.status == .running }
+    default:
+        return false
+    }
+}

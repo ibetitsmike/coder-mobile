@@ -43,7 +43,8 @@ struct WorkingBlockView: View {
             }
             .onChange(of: receipt.lines.map(\.id), initial: true) {
                 guard voiceOver, item.block.isLive else { return }
-                for line in receipt.lines where line.running && announced.insert(line.id).inserted {
+                // Thoughts share one key, so only a block's first is spoken.
+                for line in receipt.lines where line.running && announced.insert(line.icon == "lightbulb" ? "thinking" : line.id).inserted {
                     AccessibilityNotification.Announcement(line.spoken).post()
                 }
             }
@@ -91,6 +92,7 @@ private struct ReceiptLabel: View {
     let live: Bool
     let expanded: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .footnote) private var labelSize = 13.5
     @ScaledMetric(relativeTo: .caption) private var metaSize = 12.5
     @ScaledMetric(relativeTo: .footnote) private var scaledIcon = 15.0
@@ -123,9 +125,22 @@ private struct ReceiptLabel: View {
     private func card(inline: Bool) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             heading(inline: inline)
-            ForEach(receipt.lines, id: \.id) { line in
-                row(line, single: false).overlay(alignment: .top) { rule }
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(receipt.lines, id: \.id) { line in
+                    row(line, single: false).overlay(alignment: .top) { rule }
+                        .transition(.asymmetric(
+                            insertion: .move(edge: .bottom).combined(with: .opacity),
+                            removal: .move(edge: .top).combined(with: .opacity)
+                        ))
+                }
             }
+            .clipped()
+            // Steps slide only once the card has its full height: the cell
+            // takes a new height at once.
+            .animation(
+                live && !reduceMotion && receipt.lines.count == ReceiptSummary.newestStepCount ? .snappy(duration: 0.3) : nil,
+                value: receipt.lines.map(\.id)
+            )
             if !inline, !receipt.tally.isEmpty {
                 tally
                     .padding(.vertical, 4)

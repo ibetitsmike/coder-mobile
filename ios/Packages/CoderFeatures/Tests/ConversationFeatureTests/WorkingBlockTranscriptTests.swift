@@ -154,3 +154,20 @@ extension WorkingBlockTranscriptTests {
         #expect(receipt.lines.map(\.id) == ["b"])
     }
 }
+
+extension WorkingBlockTranscriptTests {
+    private func liveBlock(_ parts: [ChatMessagePart]) throws -> WorkingBlock {
+        try #require(fx.groupLive([fx.user("Go")] + fx.step("a", 1, 2), parts).blocks.last)
+    }
+
+    @Test("A live block stops previewing steps once a reply or a question streams, not on a retry")
+    func replying() throws {
+        #expect(try !liveBlock([]).isReplying)
+        #expect(try !liveBlock([fx.call("b", fx.at(3))]).isReplying)
+        #expect(try liveBlock([fx.text("Done.")]).isReplying)
+        #expect(try liveBlock([fx.call("q", fx.at(3), name: "ask_user_question")]).isReplying)
+        let retrying = fx.groupLive([fx.user("Go")] + fx.step("a", 1, 2), []) { $0.isLiveRowCollapsible = false }
+        let block = try #require(retrying.blocks.last)
+        #expect(block.isLive && !block.isReplying)
+    }
+}

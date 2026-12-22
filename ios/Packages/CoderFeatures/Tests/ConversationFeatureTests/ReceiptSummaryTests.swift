@@ -81,9 +81,13 @@ struct ReceiptSummaryTests {
             let now = b.now?.date ?? .distantPast
             let block = WorkingBlock(key: "", liveKey: "", slices: [], memberIDs: [], pieceKeys: [], stepCount: b.step_count,
                                      isLive: b.is_live, isPartial: b.is_partial, startedAt: b.started_at?.date, endedAt: b.ended_at?.date)
-            let thinking = b.streaming_thinking.flatMap { applyMessagePart(nil, WorkingFixture().reasoning($0.text, $0.created_at)) }
-            let summary = ReceiptSummary(tools: fixture.tools.enumerated().map { $1.merged(id: $0) },
-                                         live: b.is_live, thinking: thinking, context: .init())
+            let tools = fixture.tools.enumerated().map { $1.merged(id: $0) }
+            let thought = b.streaming_thinking.map {
+                LiveStep.thought(id: "thought", text: $0.text, startedAt: $0.created_at.date, running: true)
+            }
+            let summary = b.is_live
+                ? ReceiptSummary(newest: tools.map(LiveStep.tool) + [thought].compactMap { $0 }, context: .init())
+                : ReceiptSummary(tools: tools, context: .init())
             let expected = fixture.expected
             let id = Comment(rawValue: fixture.id)
             #expect(summary.shape.rawValue == expected.shape, id)
@@ -126,11 +130,12 @@ struct ReceiptSummaryTests {
 
     @Test func parallelAndLive() {
         let reads = (1...5).map { MergedTool(id: String($0), name: "read_file", status: .running) }
-        let live = ReceiptSummary(tools: reads, live: true, context: .init())
-        #expect(live.lines.map(\.id) == ["1", "2"])
+        let live = ReceiptSummary(newest: reads.map(LiveStep.tool), context: .init())
+        #expect(live.lines.map(\.label) == ["Reading 5 files…"])
+        #expect(live.lines.map(\.id) == ["1"])
         #expect(live.tally.isEmpty)
         let done = reads.map { var tool = $0; tool.status = .completed; return tool }
-        let summary = ReceiptSummary(tools: done, live: false, context: .init())
+        let summary = ReceiptSummary(tools: done, context: .init())
         #expect(summary.lines.map(\.label) == ["Read 5 files"])
         #expect(summary.tally == ["5 reads"])
     }
@@ -140,7 +145,7 @@ struct ReceiptSummaryTests {
                                 status: .completed, killedBySignal: .terminate)
         let failed = MergedTool(id: "b", name: "advisor", result: .object(["type": .string("error")]), status: .completed)
         let other = MergedTool(id: "c", name: "unknown", args: .string("{"), result: .string("?"), status: .completed)
-        let summary = ReceiptSummary(tools: [failed, other, killed], live: false, context: .init())
+        let summary = ReceiptSummary(tools: [failed, other, killed], context: .init())
         #expect(summary.failures == 1)
         #expect(summary.lines.last?.signal == .terminate)
         #expect(summary.lines.last?.exitCode == nil)
@@ -155,19 +160,31 @@ extension ReceiptSummaryTests {
             "exit_code": .number(1), "duration_ms": .number(30000),
         ]), status: .completed)
         let ok = MergedTool(id: "b", name: "execute", args: args, result: .object(["exit_code": .number(0)]), status: .completed)
-        let summary = ReceiptSummary(tools: [fail, ok], live: false, context: .init())
+        let summary = ReceiptSummary(tools: [fail, ok], context: .init())
         #expect(summary.lines.map(\.id) == ["b"])
         #expect(summary.failures == 1)
-        let later = ReceiptSummary(tools: [ok, fail], live: false, context: .init())
+        let later = ReceiptSummary(tools: [ok, fail], context: .init())
         #expect(later.lines.map(\.id) == ["a", "b"])
     }
 
     @Test func computerActionsAndTimeouts() {
         let actions = (1...4).map { MergedTool(id: String($0), name: "computer", result: .object([:]), status: .completed) }
         let wait = MergedTool(id: "wait", name: "wait_agent", result: .object(["timed_out": .bool(true)]), status: .completed)
-        let summary = ReceiptSummary(tools: actions + [wait], live: false, context: .init())
+        let summary = ReceiptSummary(tools: actions + [wait], context: .init())
         #expect(summary.lines.first?.warning == true)
         #expect(summary.lines.last?.count == "4 actions")
         #expect(summary.tally == ["5 other", "1 failed"])
+    }
+}
+
+extension ReceiptSummaryTests {
+    @Test func previewsTheNewestThreeSteps() {
+        let ran = (1...4).map { MergedTool(id: "c\($0)", name: "execute", args: .object(["command": .string("go test")]),
+                                           result: .object(["exit_code": .number(0)]), status: .completed) }
+        let steps = ran.map(LiveStep.tool) + [.thought(id: "t", text: "**The fix**", startedAt: nil, running: false), .waiting]
+        let summary = ReceiptSummary(newest: steps, context: .init())
+        #expect(summary.lines.map(\.id) == ["c4", "t", "waiting"])
+        #expect(summary.lines.map(\.running) == [false, false, true])
+        #expect(ReceiptSummary(newest: Array(steps.prefix(2)), context: .init()).lines.map(\.id) == ["c1", "c2"])
     }
 }

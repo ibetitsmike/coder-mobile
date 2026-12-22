@@ -17,7 +17,7 @@ extension WorkingBlock {
             let span = isPartial ? L10n.format("workingBlock.atLeast", duration) : duration
             return ReceiptHeader(title: L10n.format(isLive ? "workingBlock.workingFor" : "workingBlock.workedFor", span), steps: steps)
         }
-        if isLive { return ReceiptHeader(title: L10n.string("workingBlock.working")) }
+        if isLive { return ReceiptHeader(title: L10n.string("workingBlock.working"), steps: steps) }
         return ReceiptHeader(title: steps.map { L10n.format("workingBlock.completedSteps", $0) } ?? L10n.string("workingBlock.completed"))
     }
 }

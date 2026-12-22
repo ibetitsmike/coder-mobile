@@ -935,30 +935,12 @@ struct LiveAssistantRow: View {
                 default:
                     EmptyView()
                 }
-                if transcript.liveStatus.phase == .interrupting || showsGenericThinking(blocks: blocks, tools: tools) {
+                if transcript.liveStatus.phase == .interrupting || showsGenericThinking(phase: transcript.liveStatus.phase, blocks: blocks, tools: tools) {
                     LiveActivitySlot(interrupting: transcript.liveStatus.phase == .interrupting)
                 }
             }
         }
         .frame(minHeight: 24, alignment: .top)
-    }
-
-    /// `shouldShowGenericThinking` (`streamingActivity.ts:12-24`).
-    private func showsGenericThinking(blocks: [RenderBlock], tools: [MergedTool]) -> Bool {
-        switch transcript.liveStatus.phase {
-        case .starting:
-            return true
-        case .streaming:
-            let hasText = blocks.contains { block in
-                switch block {
-                case .response, .thinking: true
-                default: false
-                }
-            }
-            return !hasText && !tools.contains { $0.status == .running }
-        default:
-            return false
-        }
     }
 
     /// A running foreground command at the end of the stream renders as the

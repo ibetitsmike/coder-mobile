@@ -422,6 +422,9 @@ enum ScreenHarness {
         Route(ids: ["Agents-Conversation-Receipts"]) { _ in
             AnyView(HarnessConversation(model: ConversationHarness.receipts()))
         },
+        Route(ids: ["Debug-WorkingPeek"]) { _ in
+            AnyView(HarnessConversation(model: ConversationHarness.workingPeek()))
+        },
         Route(ids: ["Agents-Conversation-Steps"]) { _ in
             // `-CoderIdle`: the same chat with its turn finished.
             let idle = ProcessInfo.processInfo.arguments.contains("-CoderIdle")
