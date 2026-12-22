@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The chat panel's terminal tabs, empty states and menu
+     (iOS PanelFeature Localizable.xcstrings). -->
+<resources>
+    <string name="panel_tab_terminal">Terminal</string>
+    <string name="panel_terminal_name">Terminal</string>
+    <string name="panel_terminal_numbered">Terminal %1$d</string>
+    <string name="panel_terminals">Terminals</string>
+    <string name="panel_close_tab">Close %1$s tab</string>
+    <string name="panel_new_terminal_tab">New terminal tab</string>
+    <string name="panel_new_terminal">New terminal</string>
+    <string name="panel_terminal_empty">No terminal is open.</string>
+    <string name="terminal_start">Start workspace</string>
+    <string name="terminal_update">Update and start</string>
+    <string name="terminal_start_failed">Failed to start workspace.</string>
+    <string name="terminal_start_parameters">The active template version has parameters that must be set before the workspace can be updated.</string>
+    <string name="terminal_state_stopped">The workspace is stopped. Start it to open a terminal.</string>
+    <string name="terminal_state_update">The workspace is stopped and must be updated to the template\'s active version to start.</string>
+    <string name="terminal_state_failed">The last workspace build failed to %1$s.</string>
+    <string name="terminal_state_deleted">The workspace has been deleted.</string>
+    <string name="terminal_state_transition">Workspace is %1$s\u2026</string>
+    <string name="terminal_state_no_agent">Waiting for the workspace agent to connect\u2026</string>
+</resources>

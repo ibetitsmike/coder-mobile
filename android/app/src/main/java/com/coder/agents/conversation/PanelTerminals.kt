@@ -121,6 +121,7 @@ internal class PanelTerminals(
 
     fun select(id: String) {
         activeTerminalID = id
+        persist(activeKey, id)
         showTab(PanelTab.Terminal)
     }
 

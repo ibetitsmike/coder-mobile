@@ -79,13 +79,30 @@ private const val alertShare = 0.45f
 private const val largeTextAlertShare = 0.6f
 private val alertTextWidth = 200.dp
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun TerminalPage(host: TerminalHost, lifecycle: String?, forward: PortForwardHost?, onClose: () -> Unit,
     onExpired: () -> Unit) {
+    BackHandler(onBack = onClose)
+    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onClose) {
+                Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back))
+            }
+            Text(host.title, Modifier.weight(1f), style = CoderTheme.type.listTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        TerminalScreenBody(host, lifecycle, forward, onExpired, Modifier.weight(1f))
+    }
+}
+
+// The terminal itself, shared by the workspace terminal page and the chat
+// panel. Insets stay outside: the page wraps this with safe drawing and the
+// panel with the keyboard inset (iOS TerminalScreen.body).
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun TerminalScreenBody(host: TerminalHost, lifecycle: String?, forward: PortForwardHost?,
+    onExpired: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current.lifecycle
-    BackHandler(onBack = onClose)
     if (host.expired) LaunchedEffect(host) { onExpired() }
     LaunchedEffect(host, owner) {
         owner.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -106,16 +123,10 @@ internal fun TerminalPage(host: TerminalHost, lifecycle: String?, forward: PortF
     // Back hides the keyboard, and a large screen shows it, without asking
     // this page.
     LaunchedEffect(imeVisible) { keyboard = imeVisible }
-    BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+    BoxWithConstraints(modifier) {
         val large = LocalDensity.current.fontScale >= largeTextScale
         val alertHeight = maxHeight * if (large) largeTextAlertShare else alertShare
         Column {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onClose) {
-                    Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back))
-                }
-                Text(host.title, Modifier.weight(1f), style = CoderTheme.type.listTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
             TerminalSurface(host, forward, keyboard, { keyboard = true }, Modifier.weight(1f).padding(horizontal = 12.dp))
             TerminalAlerts(host, lifecycle, alertHeight, large)
             TerminalKeys(host, imeVisible) { keyboard = !imeVisible }

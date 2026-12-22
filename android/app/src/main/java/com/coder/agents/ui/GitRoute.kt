@@ -78,7 +78,6 @@ internal fun gitPanelContent(feed: ConversationFeed, view: ConversationView, cha
                 navigate(GitPanel(selected, tab = panel.tab))
         }
     }
-    LaunchedEffect(panel.tab) { feed.savedPanelTab = panel.tab }
     return { pane ->
         GitPanelView(views, selected, panel, result, waiting, editable, pane, view.composer.draft.comments,
             tabs = { PanelTabs(pane, panel.tab) { navigate(panel.copy(tab = it)) } },

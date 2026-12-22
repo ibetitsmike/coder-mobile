@@ -74,7 +74,15 @@ internal fun ConversationRoute(feed: ConversationFeed, onExpired: () -> Unit, on
     val chat = view.record?.summary
     val focus = LocalFocusManager.current
     val panelContent = if (panel == null || chat == null) null else {
-        gitPanelContent(feed, view, chat, panel, onExpired, onOpenWorkspace) { focusAfterGit = true }
+        // A saved Terminal tab falls back to the summary when this chat has no
+        // terminal (iOS ChatPanelModel.effectiveTab).
+        val terminalAvailable = feed.terminals != null && view.record?.workspaceId != null
+        val shown = if (panel.tab == PanelTab.Terminal && !terminalAvailable) panel.copy(tab = PanelTab.Summary) else panel
+        LaunchedEffect(shown.tab) { feed.savedPanelTab = shown.tab }
+        when (shown.tab) {
+            PanelTab.Terminal -> terminalPanelContent(feed, view, chat, shown, onExpired)
+            else -> gitPanelContent(feed, view, chat, shown, onExpired, onOpenWorkspace) { focusAfterGit = true }
+        }
     }
     fun togglePanel() {
         focus.clearFocus()
