@@ -7,6 +7,11 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -36,13 +41,13 @@ import com.coder.agents.alerts.backgroundMinutesKey
 import com.coder.agents.auth.Appearance
 import com.coder.agents.auth.SessionExpired
 import com.coder.agents.auth.SignedIn
-import com.coder.agents.conversation.decodeProviderKeys
-import com.coder.agents.conversation.defaultOverridesEnabled
-import com.coder.agents.conversation.optionalRequest
-import com.coder.agents.conversation.providerKeys
-import com.coder.agents.conversation.sitePermission
 import com.coder.agents.ui.theme.CoderTheme
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import okhttp3.HttpUrl
+
+// Sign out must stay in reach on a slow network.
+private const val settingsWait = 3_000L
 
 private enum class SettingsRoute { General, Agents, Skills, Compaction, Mcp, Secrets, Notifications, Usage }
 
@@ -90,69 +95,88 @@ internal fun SettingsScreen(account: SignedIn, scroll: ScrollState, onExpired: (
     val type = CoderTheme.type
     val colors = CoderTheme.colors
     val origin = account.session.account.origin
-    // The Secrets row shows for admins or when any provider key exists
-    // (ChatsSidebar.tsx:235-241); it stays hidden while that is unknown.
-    // The Agents row shows while personal overrides are enabled
-    // (ChatsSidebar.tsx:563-565) and stays hidden until that is known.
-    var secretsShown by remember(account.session) { mutableStateOf(false) }
-    var agentsShown by remember(account.session) { mutableStateOf(false) }
-    LaunchedEffect(account.session) {
-        try {
-            val admin = optionalRequest {
-                account.session.sitePermission("editDeploymentConfig", "deployment_config", "update")
-            } ?: false
-            secretsShown = admin || !optionalRequest {
-                decodeProviderKeys(account.session.get(origin.providerKeys()))
-            }.isNullOrEmpty()
-            agentsShown = optionalRequest { account.session.defaultOverridesEnabled() } ?: false
-        } catch (_: SessionExpired) { onExpired() }
+    val rows = account.settingsRows
+    var waited by remember(account) { mutableStateOf(false) }
+    LaunchedEffect(account) {
+        launch {
+            try {
+                rows.load()
+            } catch (_: SessionExpired) {
+                onExpired()
+            }
+        }
+        delay(settingsWait)
+        waited = true
     }
-    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets(top = 44.dp)))
-        .verticalScroll(scroll).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(stringResource(R.string.settings_title), Modifier.semantics { heading() }, style = type.title)
-        SettingsGroup {
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (demo) DemoBadge()
-                else AccountButton(host, account.session.account.username.take(2).uppercase(), onAccount = onSwitch)
-                Column(Modifier.weight(1f).padding(start = 8.dp)) {
-                    Text(account.session.demo?.displayName ?: account.session.account.username, style = type.barTitle)
-                    Text(host, style = type.mono, color = colors.contentSecondary,
-                        maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
+    Crossfade(waited || rows.known && account.usage.answered, animationSpec = tween(150)) { ready ->
+        if (!ready) return@Crossfade SettingsLoading()
+        // Fixed while the page is open. A later answer counts the next time it opens.
+        val secretsShown = remember { rows.secrets == true }
+        val agentsShown = remember { rows.agents == true }
+        val usageShown = remember { account.usage.hasUsage }
+        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets(top = 44.dp)))
+            .verticalScroll(scroll).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(stringResource(R.string.settings_title), Modifier.semantics { heading() }, style = type.title)
+            SettingsGroup {
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (demo) DemoBadge()
+                    else AccountButton(host, account.session.account.username.take(2).uppercase(), onAccount = onSwitch)
+                    Column(Modifier.weight(1f).padding(start = 8.dp)) {
+                        Text(account.session.demo?.displayName ?: account.session.account.username, style = type.barTitle)
+                        Text(host, style = type.mono, color = colors.contentSecondary,
+                            maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
+                    }
+                }
+                if (!demo) SettingsLink(R.string.switch_deployment, onClick = onSwitch)
+                if (usageShown) {
+                    SettingsLink(R.string.usage_title, value = usageSummary(account.usage)) { route = SettingsRoute.Usage }
                 }
             }
-            if (!demo) SettingsLink(R.string.switch_deployment, onClick = onSwitch)
-            if (account.usage.hasUsage) {
-                SettingsLink(R.string.usage_title, value = usageSummary(account.usage)) { route = SettingsRoute.Usage }
-            }
-        }
-        Text(stringResource(R.string.settings_agents), Modifier.semantics { heading() }, style = type.label, color = colors.contentSecondary)
-        SettingsGroup {
-            SettingsLink(R.string.personal_settings_title) { route = SettingsRoute.General }
-            if (agentsShown) SettingsLink(R.string.agents_title) { route = SettingsRoute.Agents }
-            SettingsLink(R.string.settings_compaction) { route = SettingsRoute.Compaction }
-            SettingsLink(R.string.pinned_skills) { route = SettingsRoute.Skills }
-            SettingsLink(R.string.settings_mcp) { route = SettingsRoute.Mcp }
-            if (secretsShown) SettingsLink(R.string.secrets_title) { route = SettingsRoute.Secrets }
-        }
-        if (!demo) {
-            Text(stringResource(R.string.settings_user), Modifier.semantics { heading() }, style = type.label, color = colors.contentSecondary)
+            Text(stringResource(R.string.settings_agents), Modifier.semantics { heading() }, style = type.label, color = colors.contentSecondary)
             SettingsGroup {
-                DashboardLink(R.string.settings_profile, origin.resolve("/settings/account")!!)
-                DashboardLink(R.string.lock_group, origin.resolve("/settings/security")!!)
-                SettingsLink(R.string.settings_notifications) { route = SettingsRoute.Notifications }
+                SettingsLink(R.string.personal_settings_title) { route = SettingsRoute.General }
+                if (agentsShown) SettingsLink(R.string.agents_title) { route = SettingsRoute.Agents }
+                SettingsLink(R.string.settings_compaction) { route = SettingsRoute.Compaction }
+                SettingsLink(R.string.pinned_skills) { route = SettingsRoute.Skills }
+                SettingsLink(R.string.settings_mcp) { route = SettingsRoute.Mcp }
+                if (secretsShown) SettingsLink(R.string.secrets_title) { route = SettingsRoute.Secrets }
             }
-            Text(stringResource(R.string.lock_group), style = type.label, color = colors.contentSecondary)
-            SwitchGroup(listOf(SwitchRowSpec(R.string.lock_title, R.string.lock_sub,
-                secure && account.lockEnabled, secure, account::lock)))
+            if (!demo) {
+                Text(stringResource(R.string.settings_user), Modifier.semantics { heading() }, style = type.label, color = colors.contentSecondary)
+                SettingsGroup {
+                    DashboardLink(R.string.settings_profile, origin.resolve("/settings/account")!!)
+                    DashboardLink(R.string.lock_group, origin.resolve("/settings/security")!!)
+                    SettingsLink(R.string.settings_notifications) { route = SettingsRoute.Notifications }
+                }
+                Text(stringResource(R.string.lock_group), style = type.label, color = colors.contentSecondary)
+                SwitchGroup(listOf(SwitchRowSpec(R.string.lock_title, R.string.lock_sub,
+                    secure && account.lockEnabled, secure, account::lock)))
+            }
+            ChoiceField(stringResource(R.string.settings_theme), Appearance.entries, account.appearance, text = { option ->
+                stringResource(when (option) {
+                    Appearance.System -> R.string.settings_system
+                    Appearance.Light -> R.string.settings_light
+                    Appearance.Dark -> R.string.settings_dark
+                })
+            }, onSelect = account::choose)
+            SettingsLink(exit, destructive = true) { confirm = true }
         }
-        ChoiceField(stringResource(R.string.settings_theme), Appearance.entries, account.appearance, text = { option ->
-            stringResource(when (option) {
-                Appearance.System -> R.string.settings_system
-                Appearance.Light -> R.string.settings_light
-                Appearance.Dark -> R.string.settings_dark
-            })
-        }, onSelect = account::choose)
-        SettingsLink(exit, destructive = true) { confirm = true }
+    }
+}
+
+@Composable
+private fun SettingsLoading() {
+    // Most answers arrive before a spinner is worth showing.
+    var late by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(200)
+        late = true
+    }
+    Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets(top = 44.dp))).padding(16.dp)) {
+        Text(stringResource(R.string.settings_title), Modifier.semantics { heading() }, style = CoderTheme.type.title)
+        AnimatedVisibility(late, Modifier.align(Alignment.Center), enter = fadeIn(tween(200)), exit = ExitTransition.None) {
+            CoderSpinner(24.dp, CoderTheme.colors.contentSecondary)
+        }
     }
 }
 

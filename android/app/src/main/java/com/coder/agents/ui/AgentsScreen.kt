@@ -78,6 +78,10 @@ internal fun AgentsHome(signedIn: SignedIn, selection: ChatSelection, avatarAppr
     LaunchedEffect(visible, lifecycle) {
         if (visible != null) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { signedIn.alerts?.follow(visible) }
     }
+    // Settings opens complete when these are here before it.
+    LaunchedEffect(signedIn, lifecycle) {
+        lifecycle.repeatOnStart(onExpired) { if (!signedIn.settingsRows.known) signedIn.settingsRows.load() }
+    }
     fun open(id: String) {
         if (!validResourceId(id)) return
         if (id != selection.chatId) conversation?.endVisit()
