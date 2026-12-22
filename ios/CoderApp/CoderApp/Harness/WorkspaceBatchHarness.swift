@@ -82,7 +82,7 @@ struct HarnessBatch {
             try await Task.sleep(for: .milliseconds(300))
             return next(workspace, .stop)
         }
-        service.delete = { id in
+        service.delete = { id, _ in
             let workspace = try await lookup(id)
             if workspace.name == "quota-api", failsOnce.withLock({ fail in
                 defer { fail = false }

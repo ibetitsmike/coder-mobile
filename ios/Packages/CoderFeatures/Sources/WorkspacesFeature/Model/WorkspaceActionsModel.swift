@@ -23,8 +23,8 @@ public enum WorkspaceCommand: String, Codable, Sendable {
     case cancel
     case retry
     case activate
-    /// In-flight marker only. There is no single-workspace Delete command.
-    case batchDelete
+    /// Opens `WorkspaceDeleteSheet`, never a confirmation dialog.
+    case delete
 }
 
 /// One button or menu item for the actions matrix (docs/08 sections 3.1 and 3.2).
@@ -55,6 +55,14 @@ public struct WorkspaceConfirmation: Identifiable, Equatable, Sendable {
     public var shortMessage: String?
 
     public var id: String { "\(command.rawValue).\(workspace.id)" }
+}
+
+/// The open `WorkspaceDeleteDialog` (`WorkspaceDeleteDialog.tsx`).
+public struct WorkspaceDeletePrompt: Identifiable, Equatable, Sendable {
+    public var workspace: Workspace
+    public var surface: WorkspaceActionSurface
+
+    public var id: String { workspace.id }
 }
 
 /// A workspace's parameters form on a template version, as the web's
@@ -179,6 +187,7 @@ public final class WorkspaceActionsModel {
 
     public var toast: CoderToast?
     public var confirmation: WorkspaceConfirmation?
+    public var deletePrompt: WorkspaceDeletePrompt?
     public var buildError: WorkspaceBuildErrorPrompt?
     public var ephemeralPrompt: EphemeralParametersPrompt?
     /// A parameters form to open. The shell shows the workspace's detail,
@@ -313,6 +322,10 @@ public final class WorkspaceActionsModel {
     /// Starts an action, asking first where the web asks.
     public func perform(_ command: WorkspaceCommand, on workspace: Workspace, surface: WorkspaceActionSurface) {
         guard sequences[workspace.id] == nil || command == .cancel else { return }
+        if command == .delete {
+            if canDelete(workspace) { deletePrompt = WorkspaceDeletePrompt(workspace: workspace, surface: surface) }
+            return
+        }
         if surface == .detail, let action = ephemeralAction(for: command) {
             checkEphemeralParameters(command, workspace: workspace, action: action)
             return
@@ -338,7 +351,7 @@ public final class WorkspaceActionsModel {
         switch command {
         case .start, .retry: .start
         case .restart: .restart
-        case .stop, .update, .cancel, .activate, .batchDelete: nil
+        case .stop, .update, .cancel, .activate, .delete: nil
         }
     }
 
@@ -434,7 +447,7 @@ public final class WorkspaceActionsModel {
         case .cancel:
             let prefix = workspace.latestBuild.status == .pending ? "confirm.cancelPending" : "confirm.cancel"
             return make(prefix, formatName: true, destructive: true)
-        case .start, .retry, .activate, .batchDelete: return nil
+        case .start, .retry, .activate, .delete: return nil
         }
     }
 
@@ -453,7 +466,7 @@ public final class WorkspaceActionsModel {
 
     private func run(_ command: WorkspaceCommand, on workspace: Workspace, surface: WorkspaceActionSurface) {
         switch command {
-        case .batchDelete: return
+        case .delete: return // `confirmDelete` sends it.
         case .start:
             single(command, workspace, surface) { [service] in
                 try await service.start(workspace.id, workspace.latestBuild.templateVersionID)
@@ -491,7 +504,7 @@ public final class WorkspaceActionsModel {
                 let build = try await request()
                 buildSucceeded(build)
             } catch {
-                fail(error, workspace: workspace, surface: surface)
+                fail(error, workspace: workspace, surface: surface, deleting: command == .delete)
             }
         }
     }
@@ -520,7 +533,7 @@ public final class WorkspaceActionsModel {
             case .stop:
                 return try await service.stop(workspace.id)
             case .delete, .unknown:
-                return try await service.delete(workspace.id)
+                return try await service.delete(workspace.id, nil)
             }
         }
     }
@@ -575,6 +588,50 @@ public final class WorkspaceActionsModel {
         }
     }
 
+    // MARK: Delete
+
+    /// The web disables the whole menu without `canAcceptJobs` and leaves the
+    /// permission to the server (`WorkspaceMoreActions.tsx`, DECISIONS O13).
+    public func canDelete(_ workspace: Workspace) -> Bool {
+        abilities(workspace).canAcceptJobs
+            && workspace.latestBuild.status != .deleted && !activeBuildStatuses.contains(workspace.latestBuild.status)
+            && sequences[workspace.id] == nil && inFlight[workspace.id] == nil
+    }
+
+    /// `canOrphan` (`WorkspaceDeleteDialog.tsx:69-73`), false until the
+    /// permissions load.
+    func canOrphan(_ workspace: Workspace) -> Bool {
+        let permissions = cache.data(.workspacePermissions(workspaceID: workspace.id), as: AuthorizationResponse.self)
+        return Self.isOrphanStatus(workspace)
+            && permissions?[AuthorizationRequest.WorkspacePermission.deleteFailedWorkspace] == true
+    }
+
+    private static func isOrphanStatus(_ workspace: Workspace) -> Bool {
+        workspace.latestBuild.status == .failed || workspace.latestBuild.status == .canceled
+    }
+
+    /// Loads the permissions the open dialog needs; a list row has none yet.
+    func observeDeletePermissions(_ workspace: Workspace) async {
+        guard Self.isOrphanStatus(workspace) else { return }
+        let key = QueryKey.workspacePermissions(workspaceID: workspace.id)
+        let service = service
+        cache.observe(QueryDefinition(key: key, options: QueryOptions(staleTime: .seconds(Int64.max / 2))) {
+            try await service.permissions(workspace)
+        })
+        defer { cache.release(key) }
+        while !Task.isCancelled { try? await Task.sleep(for: .seconds(3600)) }
+    }
+
+    /// `deleteWorkspaceMutation` (`WorkspaceMoreActions.tsx:99-112`).
+    func confirmDelete(_ prompt: WorkspaceDeletePrompt, typedName: String, orphan: Bool) {
+        let workspace = prompt.workspace
+        guard typedName == workspace.name else { return }
+        deletePrompt = nil
+        guard canDelete(workspace) else { return }
+        let orphan = orphan && canOrphan(workspace)
+        single(.delete, workspace, prompt.surface) { [service] in try await service.delete(workspace.id, orphan) }
+    }
+
     // MARK: Batch
 
     /// A batch's start or stop of one workspace: the request with the row
@@ -590,9 +647,9 @@ public final class WorkspaceActionsModel {
     }
 
     func batchDelete(_ workspace: Workspace) async throws {
-        inFlight[workspace.id] = .batchDelete
+        inFlight[workspace.id] = .delete
         defer { inFlight[workspace.id] = nil }
-        let build = try await service.delete(workspace.id)
+        let build = try await service.delete(workspace.id, nil)
         cache.updateWorkspaceBuild(build)
     }
 
@@ -978,13 +1035,17 @@ public final class WorkspaceActionsModel {
     /// List: `Failed to perform action.` (`WorkspacesPage.tsx:224-228`).
     /// Page: a 400 opens `Error building workspace`, anything else toasts
     /// `Failed to build workspace "{name}".` (`WorkspaceReadyPage.tsx:69-86`).
-    private func fail(_ error: any Error, workspace: Workspace, surface: WorkspaceActionSurface, leftStopped: Bool = false) {
+    /// Delete: a 400 opens `Error deleting workspace` on both, anything else
+    /// toasts (`WorkspaceMoreActions.tsx:78-95`).
+    private func fail(
+        _ error: any Error, workspace: Workspace, surface: WorkspaceActionSurface, leftStopped: Bool = false, deleting: Bool = false
+    ) {
         let message: String
         switch error {
         case SequenceError.stopCanceled: message = L10n.string("error.stopCanceled")
         case SequenceError.cleanupStopCanceled: message = L10n.string("error.cleanupStopCanceled")
         default:
-            message = errorMessage(error, fallback: surface == .list
+            message = errorMessage(error, fallback: deleting ? L10n.format("error.delete", workspace.name) : surface == .list
                 ? L10n.string("error.list")
                 : L10n.format("error.build", workspace.name))
         }
@@ -993,15 +1054,15 @@ public final class WorkspaceActionsModel {
             let stopped = L10n.string("error.leftStopped")
             description = description.map { "\($0)\n\(stopped)" } ?? stopped
         }
-        if surface == .detail, let apiError = error as? APIError, apiError.status == 400, case .http(_, let response, _) = apiError {
+        if surface == .detail || deleting, let apiError = error as? APIError, apiError.status == 400, case .http(_, let response, _) = apiError {
             var lines = [L10n.format("error.dialog.message", errorMessage(error, fallback: L10n.string("error.buildGeneric")))]
-            if let detail = response?.detail, !detail.isEmpty { lines.append(L10n.format("error.dialog.detail", detail)) }
+            if !deleting, let detail = response?.detail, !detail.isEmpty { lines.append(L10n.format("error.dialog.detail", detail)) }
             if let validations = response?.validations, !validations.isEmpty {
                 lines.append(L10n.format("error.dialog.validations", validations.map(\.detail).joined(separator: ", ")))
             }
             if leftStopped { lines.append(L10n.string("error.leftStopped")) }
             buildError = WorkspaceBuildErrorPrompt(
-                title: L10n.string("error.dialog.title"),
+                title: L10n.string(deleting ? "error.dialog.deleteTitle" : "error.dialog.title"),
                 lines: lines,
                 buttonLabel: L10n.string("error.dialog.review"),
                 parameters: WorkspaceParametersRequest(

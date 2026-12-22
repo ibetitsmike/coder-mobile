@@ -43,8 +43,8 @@ func stubService(_ workspace: Workspace, log: CallLog, script: BuildScript = Bui
         log.append("change \(version)")
         return server.record(build(from: workspace, number: workspace.latestBuild.buildNumber + 2, transition: .start))
     }
-    service.delete = { id in
-        log.append("delete \(id)")
+    service.delete = { id, orphan in
+        log.append("delete \(id)" + (orphan.map { " orphan=\($0)" } ?? ""))
         return build(from: workspace, number: workspace.latestBuild.buildNumber + 1, transition: .delete)
     }
     service.template = { id in

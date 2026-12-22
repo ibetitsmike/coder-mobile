@@ -4,7 +4,7 @@ import UIKit
 
 extension View {
     /// The presentations the workspace actions open: confirmations, the
-    /// build error dialog, the ephemeral parameters dialog, the logs share sheet, the terminal and the toast banner. Apply
+    /// delete dialog, the build error dialog, the ephemeral parameters dialog, the logs share sheet, the terminal and the toast banner. Apply
     /// once around the Workspaces navigation stack.
     public func workspaceActionsPresentations(_ actions: WorkspaceActionsModel) -> some View {
         modifier(WorkspaceActionsPresentations(actions: actions))
@@ -54,6 +54,9 @@ struct WorkspaceActionsPresentations: ViewModifier {
             }
             .sheet(item: $actions.ephemeralPrompt, onDismiss: actions.ephemeralPromptDismissed) { prompt in
                 EphemeralParametersSheet(prompt: prompt, actions: actions)
+            }
+            .sheet(item: $actions.deletePrompt) { prompt in
+                WorkspaceDeleteSheet(prompt: prompt, actions: actions)
             }
             .sheet(item: $actions.logsArchive) { archive in
                 ActivitySheet(items: [archive.url])

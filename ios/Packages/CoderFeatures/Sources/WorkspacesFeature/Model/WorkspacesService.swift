@@ -39,7 +39,7 @@ public struct WorkspacesService: Sendable {
         _ workspaceID: String, _ templateVersionID: String, _ values: [WorkspaceBuildParameter]
     ) async throws -> WorkspaceBuild
     public var stop: @Sendable (_ workspaceID: String) async throws -> WorkspaceBuild
-    public var delete: @Sendable (_ workspaceID: String) async throws -> WorkspaceBuild
+    public var delete: @Sendable (_ workspaceID: String, _ orphan: Bool?) async throws -> WorkspaceBuild
     public var changeVersion: @Sendable (_ workspaceID: String, _ templateVersionID: String) async throws -> WorkspaceBuild
     public var cancel: @Sendable (_ buildID: String, _ expectStatus: String?) async throws -> Void
     public var activate: @Sendable (_ workspaceID: String) async throws -> Workspace
@@ -93,7 +93,7 @@ public struct WorkspacesService: Sendable {
             throw URLError(.unsupportedURL)
         },
         stop: @escaping @Sendable (String) async throws -> WorkspaceBuild = { _ in throw URLError(.unsupportedURL) },
-        delete: @escaping @Sendable (String) async throws -> WorkspaceBuild = { _ in throw URLError(.unsupportedURL) },
+        delete: @escaping @Sendable (String, Bool?) async throws -> WorkspaceBuild = { _, _ in throw URLError(.unsupportedURL) },
         changeVersion: @escaping @Sendable (String, String) async throws -> WorkspaceBuild = { _, _ in throw URLError(.unsupportedURL) },
         cancel: @escaping @Sendable (String, String?) async throws -> Void = { _, _ in throw URLError(.unsupportedURL) },
         activate: @escaping @Sendable (String) async throws -> Workspace = { _ in throw URLError(.unsupportedURL) },
@@ -184,7 +184,7 @@ public struct WorkspacesService: Sendable {
                 try await client.send(API.startWorkspace(workspaceID: id, templateVersionID: version, buildParameters: values))
             },
             stop: { try await client.send(API.stopWorkspace(workspaceID: $0)) },
-            delete: { try await client.send(API.deleteWorkspace(workspaceID: $0, orphan: nil)) },
+            delete: { try await client.send(API.deleteWorkspace(workspaceID: $0, orphan: $1)) },
             changeVersion: { id, version in
                 try await client.send(API.changeWorkspaceVersionBuild(workspaceID: id, templateVersionID: version))
             },

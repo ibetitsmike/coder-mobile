@@ -697,6 +697,8 @@ struct SignedInShell: View {
         WorkspaceScreen(session: session, route: route, onAttachToChat: attachToChat, onDebugBuild: debugBuild) { chat in
             selection = .agents
             agentsPath = [.chat(chat.id)]
+        } onDeleted: {
+            if workspacesPath.first == route { workspacesPath = [] }
         }
     }
 
@@ -1041,13 +1043,15 @@ private struct WorkspaceScreen: View {
     let onAttachToChat: ((Workspace) -> Void)?
     let onDebugBuild: ((WorkspaceBuild) -> Void)?
     let onOpenChat: (Chat) -> Void
+    let onDeleted: () -> Void
 
     init(
         session: SignedInSession,
         route: SignedInShell.WorkspaceRoute,
         onAttachToChat: ((Workspace) -> Void)?,
         onDebugBuild: ((WorkspaceBuild) -> Void)?,
-        onOpenChat: @escaping (Chat) -> Void
+        onOpenChat: @escaping (Chat) -> Void,
+        onDeleted: @escaping () -> Void
     ) {
         _model = State(initialValue: WorkspaceDetailModel(
             ownerName: route.owner,
@@ -1059,10 +1063,13 @@ private struct WorkspaceScreen: View {
         self.onAttachToChat = onAttachToChat
         self.onDebugBuild = onDebugBuild
         self.onOpenChat = onOpenChat
+        self.onDeleted = onDeleted
     }
 
     var body: some View {
-        WorkspaceDetailView(model: model, onAttachToChat: onAttachToChat, onOpenChat: onOpenChat, onDebugBuild: onDebugBuild)
+        WorkspaceDetailView(
+            model: model, onAttachToChat: onAttachToChat, onOpenChat: onOpenChat, onDebugBuild: onDebugBuild, onDeleted: onDeleted
+        )
     }
 }
 

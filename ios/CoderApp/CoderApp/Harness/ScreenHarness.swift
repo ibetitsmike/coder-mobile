@@ -516,6 +516,9 @@ enum ScreenHarness {
         Route(ids: ["Debug-Workspace-BuildFailed"]) { _ in
             AnyView(HarnessWorkspaces(variant: .detail("legacy-auth"), debugsBuilds: true))
         },
+        Route(ids: ["Debug-Workspace-DeleteOrphan"]) { _ in
+            AnyView(HarnessWorkspaces(variant: .deleteRefused("legacy-auth")))
+        },
         Route(ids: ["Debug-Workspace-BuildFailedNoDebug"]) { _ in
             AnyView(HarnessWorkspaces(variant: .detail("legacy-auth")))
         },
