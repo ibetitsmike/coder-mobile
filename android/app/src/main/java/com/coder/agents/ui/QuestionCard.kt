@@ -61,10 +61,7 @@ internal fun PinnedQuestions(view: ConversationView, submit: (ToolReply) -> Unit
     }
     val failure = state.error?.takeIf { (it.action as? ToolReply)?.toolId == asked.id }
     val replying = (state.pending as? ToolReply)?.toolId == asked.id
-    SideEffect {
-        slot.value = draft
-        if (replying) draft.submitted = true else if (failure != null) draft.submitted = false
-    }
+    SideEffect { slot.value = draft }
     val queued = draft.submitted && failure == null && history.shownQueue.isNotEmpty()
     if (!view.editable || replying || queued) return
 
@@ -73,6 +70,10 @@ internal fun PinnedQuestions(view: ConversationView, submit: (ToolReply) -> Unit
         val answer = draft.answers[i]
         if (answer.option == null) stringResource(R.string.question_other_answer, answer.other.trim())
         else optionLabel(question.options[answer.option], answer.option)
+    }
+    val answer = {
+        draft.submitted = true
+        submit(ToolReply(asked.id, formatAnswers(headers, texts)))
     }
     val ready = state.connected && state.pending == null && history.live.blocks.isEmpty()
     val short = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } < 480.dp
@@ -97,12 +98,12 @@ internal fun PinnedQuestions(view: ConversationView, submit: (ToolReply) -> Unit
                     if (failure != null) Text(failure.message ?: stringResource(R.string.question_submit_failed),
                         Modifier.padding(start = 14.dp, end = 14.dp, bottom = 8.dp), style = CoderTheme.type.bodySmall,
                         color = CoderTheme.colors.contentDestructive)
-                    if (tight) QuestionActions(draft, ready) { submit(ToolReply(asked.id, formatAnswers(headers, texts))) }
+                    if (tight) QuestionActions(draft, ready, answer)
                 }
             }
             if (!tight) {
                 HorizontalDivider(color = CoderTheme.colors.borderDefault)
-                QuestionActions(draft, ready) { submit(ToolReply(asked.id, formatAnswers(headers, texts))) }
+                QuestionActions(draft, ready, answer)
             }
         }
     }
