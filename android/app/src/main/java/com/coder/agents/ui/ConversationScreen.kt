@@ -73,7 +73,7 @@ internal fun ConversationRoute(feed: ConversationFeed, onExpired: () -> Unit, on
     val chat = view.record?.summary
     val focus = LocalFocusManager.current
     val panelContent = if (panel == null || chat == null) null else {
-        gitPanelContent(feed, view, chat, panel, onExpired) { focusAfterGit = true }
+        gitPanelContent(feed, view, chat, panel, onExpired, onOpenWorkspace = {}) { focusAfterGit = true }
     }
     fun togglePanel() {
         focus.clearFocus()

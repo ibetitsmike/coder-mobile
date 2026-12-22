@@ -704,7 +704,7 @@ private fun SampleGit(composer: SampleComposer, pane: Boolean = false, expanded:
     }
     val working = GitView.Working(repo.root)
     val prompt = stringResource(R.string.git_prompt)
-    var panel by retain { mutableStateOf(GitPanel(working, repo.files.first().path.takeIf { expanded })) }
+    var panel by retain { mutableStateOf(GitPanel(working, repo.files.first().path.takeIf { expanded }, overview = false)) }
     GitPanelView(views, panel.selected, panel, Result.success(repo.files), waiting = false, editable = true,
         pane = pane, pending = composer.draft.comments, onNavigate = { if (it == null) dismiss() else panel = it },
         onRefresh = {}, onCommit = { composer.commit(prompt); dismiss() }, onAdd = {

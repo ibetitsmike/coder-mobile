@@ -90,6 +90,13 @@ class ChatOverviewTest {
         assertTrue(overview.branches.rows.all { it.isSelectable })
     }
 
+    @Test fun `pull request rows carry the diff line counts`() {
+        val row = ChatOverview(chat.copy(diffs = listOf(diff(state = "open", number = 1).copy(additions = 42, deletions = 7))),
+            WorkingTree()).branches.rows.single()
+        assertEquals(42, row.additions)
+        assertEquals(7, row.deletions)
+    }
+
     @Test fun `branch rows without a pull request use the branch or head branch`() {
         val named = diff(origin = "origin", branch = "main")
         val headOnly = diff(headBranch = "legacy")

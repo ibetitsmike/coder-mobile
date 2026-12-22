@@ -46,6 +46,7 @@ internal fun GitPanelView(
     editable: Boolean,
     pane: Boolean,
     pending: List<LineComment>,
+    header: (@Composable () -> Unit)? = null,
     onNavigate: (GitPanel?) -> Unit,
     onRefresh: () -> Unit,
     onCommit: () -> Unit,
@@ -58,7 +59,7 @@ internal fun GitPanelView(
     val files = result?.getOrNull()
     val file = files?.firstOrNull { it.path == panel.path && selected == panel.selected }
     val back = { onNavigate(panel.back()) }
-    fun select(view: GitView) { if (view != selected) onNavigate(GitPanel(view)) }
+    fun select(view: GitView) { if (view != selected) onNavigate(panel.copy(selected = view, path = null)) }
     val commit = selected is GitView.Working && editable
     val enabled = !waiting && !files.isNullOrEmpty()
     val namedPane = Modifier.semantics { paneTitle = title }
@@ -68,17 +69,22 @@ internal fun GitPanelView(
         BoxWithConstraints(modifier.fillMaxWidth().fillMaxHeight(height)) {
             val compact = maxHeight < 480.dp
             Column(Modifier.padding(top = if (pane) 12.dp else 0.dp)) {
-                GitFileList(views, selected, result, waiting, editable, ::select, { onNavigate(GitPanel(selected, it)) },
+                GitFileList(views, selected, result, waiting, editable, ::select, { onNavigate(panel.copy(path = it)) },
                     onRefresh, if (compact) onCommit else null, onViewPr, scroll, Modifier.weight(1f))
                 if (!compact && commit) CommitFooter(enabled, onCommit, outline = pane)
             }
         }
     }
     // The full-screen dialog reveals the existing sheet. A pane previews its own list.
-    if (!pane) AgentSheet(onDismissRequest = { onNavigate(null) }, modifier = namedPane) { fileList(Modifier, list) }
-    else if (file == null) {
+    // The header carries the tab strip; a pushed file page renders without it.
+    if (!pane) AgentSheet(onDismissRequest = { onNavigate(null) }, modifier = namedPane) {
+        if (file == null) header?.invoke()
+        fileList(Modifier, list)
+    } else if (file == null) {
         val progress = rememberBackProgress(selected, back)
-        fileList(namedPane.graphicsLayer {
+        Column(Modifier.fillMaxSize()) {
+            header?.invoke()
+            fileList(namedPane.graphicsLayer {
             // Limit uniform shrink to the Material drawer distances until the pane swap commits.
             val swipe = progress.floatValue
             if (swipe != 0f && !size.isEmpty()) {
@@ -88,6 +94,7 @@ internal fun GitPanelView(
                 transformOrigin = TransformOrigin(if (swipe > 0f) 1f else 0f, 0.5f)
             }
         }, list)
+        }
     }
     if (file != null) {
         val repo = views.local(selected)
