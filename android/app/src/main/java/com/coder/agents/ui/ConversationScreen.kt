@@ -90,12 +90,12 @@ internal fun ConversationRoute(feed: ConversationFeed, onExpired: () -> Unit, on
     val imageConsent = retain(feed) { mutableStateSetOf<MarkdownImageConsent>() }
     ChatAttachments(feed, evicted, onExpired) {
         AgentPanes(width, true, list, chat = { split ->
-            CompositionLocalProvider(LocalOpenChat provides onChat, LocalQuestionDraft provides questionDraft,
-                LocalImageConsent provides imageConsent) {
+            CompositionLocalProvider(LocalOpenChat provides onChat, LocalImageConsent provides imageConsent) {
                 Box(Modifier.graphicsLayer { alpha = fade.value }) {
                     ConversationScreen(view, onBack.takeUnless { split }, onRetry = { retry++ }, onOlder = feed::older, feed = feed,
                         onPanel = if (chat == null) null else ::togglePanel, panelOpen = panelContent != null, unread = unread,
                         onActions = if (chat != null && feed.id !in actions.pending) ({ actions.show(feed.id) }) else null) {
+                        PinnedQuestions(view, feed::submit, questionDraft)
                         ComposerBar(view, feed, pick, if (focusAfterGit) ({ focusAfterGit = false }) else null)
                     }
                 }

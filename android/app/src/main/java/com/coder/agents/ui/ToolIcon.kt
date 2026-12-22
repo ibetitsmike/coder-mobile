@@ -20,6 +20,7 @@ internal fun toolIcon(name: String): Int = when (name) {
     "computer" -> R.drawable.ic_receipt_monitor
     "attach_file" -> R.drawable.ic_receipt_paperclip
     "advisor" -> R.drawable.ic_receipt_compass
+    "ask_user_question" -> R.drawable.ic_tool_question
     "find_tools" -> R.drawable.ic_search
     "read_template", "list_templates", "create_workspace" -> R.drawable.ic_tool_server
     "start_workspace" -> R.drawable.ic_tool_power

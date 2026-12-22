@@ -7,6 +7,7 @@ import com.coder.agents.chats.eligibleForAttention
 import com.coder.agents.chats.ownedChats
 import com.coder.agents.conversation.ConversationRequests
 import com.coder.agents.conversation.ConversationState
+import com.coder.agents.conversation.PendingQuestion
 import com.coder.agents.workspaces.Workspace
 import com.coder.agents.workspaces.WorkspaceQuery
 import com.coder.agents.workspaces.WorkspaceRequests

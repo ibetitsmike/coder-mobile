@@ -108,7 +108,7 @@ private fun ConversationTool(tool: MessageBlock.Tool, result: ToolResult?, runni
                 style = CoderTheme.type.bodySmall, color = CoderTheme.colors.contentDestructive)
         } else if (name == "ask_user_question") {
             val items = remember(args, output) { toolQuestions(args, output) }
-            Questions(tool.id, items, transcript.questions, running, view, feed.takeIf { result != null })
+            QuestionRecord(tool.id, items, transcript.questions, running, pinned = result != null && view.editable)
         } else {
             val file = args?.optional("path")?.substringAfterLast('/')?.takeIf { it.isNotBlank() } ?: "PLAN.md"
             Text(stringResource(if (running) R.string.tool_proposing else R.string.tool_proposed, file), style = CoderTheme.type.listTitle)
