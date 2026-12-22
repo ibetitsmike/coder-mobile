@@ -36,6 +36,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.coder.agents.R
 import com.coder.agents.auth.SessionExpired
 import com.coder.agents.auth.deploymentUnreachable
+import com.coder.agents.chats.ChatCost
 import com.coder.agents.chats.ChatCosts
 import com.coder.agents.chats.ChatFeed
 import com.coder.agents.chats.ChatProject
@@ -312,12 +313,14 @@ private fun rowCost(costs: ChatCosts, row: ChatSummary, onExpired: () -> Unit): 
         lifecycle.repeatOnStart(onExpired) { entry.load(idleSince) }
     }
     val cost = entry.cost ?: return null
-    val note = when {
-        cost.unpricedRequestCount == 1L -> stringResource(R.string.projects_cost_unpriced_one)
-        cost.unpricedRequestCount > 1L -> stringResource(R.string.projects_cost_unpriced_many, cost.unpricedRequestCount)
-        else -> null
-    }
-    return formatCost(cost.totalCostMicros) to note
+    return formatCost(cost.totalCostMicros) to unpricedNote(cost)
+}
+
+@Composable
+internal fun unpricedNote(cost: ChatCost): String? = when {
+    cost.unpricedRequestCount == 1L -> stringResource(R.string.projects_cost_unpriced_one)
+    cost.unpricedRequestCount > 1L -> stringResource(R.string.projects_cost_unpriced_many, cost.unpricedRequestCount)
+    else -> null
 }
 
 @Composable

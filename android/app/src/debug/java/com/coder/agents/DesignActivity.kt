@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -109,7 +110,8 @@ import com.coder.agents.ui.WelcomeScreen
 import com.coder.agents.ui.WorkspaceScreen
 import com.coder.agents.ui.ChatOverview
 import com.coder.agents.ui.ChatOverviewView
-import com.coder.agents.ui.OverviewCostState
+import com.coder.agents.ui.OverviewAttachments
+import com.coder.agents.conversation.OverviewCostState
 import com.coder.agents.ui.PanelTabs
 import com.coder.agents.conversation.ProviderKeyRow
 import com.coder.agents.conversation.decodeProviderKeys
@@ -599,28 +601,17 @@ private fun SampleThread(composer: SampleComposer, back: (() -> Unit)?, panel: B
         onExpired = {}, onDismiss = { rename = false })
 }
 
-// The chat panel's overview tab with the design's sample content
-// (iOS OverviewHarness). The empty variant lists nothing and hides the cost.
+// Matches the iOS OverviewHarness. The empty variant has nothing to list.
 @Composable
 private fun SampleOverview(full: Boolean) {
-    val colors = CoderTheme.colors
-    val overview = remember(full) { sampleOverview(full) }
-    Column(Modifier.fillMaxSize().background(colors.surfacePrimary)) {
-        PanelTabs(pane = true, overview = true, onOverview = {}, onGit = {})
-        Box(Modifier.weight(1f)) {
-            ChatOverviewView(
-                overview = ChatOverview(overview.first, WorkingTree(sampleOverviewRepos())),
-                chat = overview.first,
-                workspace = overview.second,
-                agent = overview.second?.agents?.values?.firstOrNull(),
-                workspaceFailed = false,
-                cost = if (full) OverviewCostState.Value(formatCostMicros(1_284_500), 0) else OverviewCostState.Hidden,
-                attachments = if (full) sampleOverviewAttachments() else emptyList(),
-                attachmentsComplete = full,
-                attachmentsFailed = full,
-                attachmentsLoading = false,
-            )
-        }
+    val (chat, workspace) = remember(full) { sampleOverview(full) }
+    val overview = remember(chat) { ChatOverview(chat, WorkingTree(if (full) sampleOverviewRepos() else emptyMap())) }
+    Column(Modifier.fillMaxSize().background(CoderTheme.colors.surfacePrimary).safeDrawingPadding()) {
+        PanelTabs(pane = true, overview = true) {}
+        ChatOverviewView(overview, chat, workspace, workspace?.agents?.values?.firstOrNull(), workspaceFailed = false,
+            cost = if (full) OverviewCostState.Value(ChatCost(1_284_500, 2)) else OverviewCostState.Hidden,
+            attachments = OverviewAttachments(if (full) sampleOverviewAttachments() else emptyList(), complete = !full, failed = full),
+            onRetry = {}, onOpenGit = {}, onOpenChat = {}, onOpenWorkspace = {}, onOpenAttachment = {})
     }
 }
 
@@ -668,10 +659,8 @@ private fun sampleOverviewRepos(): Map<String, LocalRepository> {
 }
 
 private fun sampleOverviewAttachments() = listOf(
-    OverviewAttachmentRow(41032, 0, "user",
-        ChatAttachment("pipeline-notes.txt", "text/plain", null, "U3Bpa2Ugbm90ZXM=")),
-    OverviewAttachmentRow(41031, 0, "user",
-        ChatAttachment("coverage.csv", "text/csv", null, "aWQsY292ZXJhZ2UK"))
+    ChatAttachment("pipeline-notes.txt", "text/plain", null, "U3Bpa2Ugbm90ZXM="),
+    ChatAttachment("coverage.csv", "text/csv", null, "aWQsY292ZXJhZ2UK"),
 )
 
 private fun sampleConversation(panel: Boolean = false): ConversationView {
@@ -786,7 +775,7 @@ private fun SampleGit(composer: SampleComposer, pane: Boolean = false, expanded:
     }
     val working = GitView.Working(repo.root)
     val prompt = stringResource(R.string.git_prompt)
-    var panel by retain { mutableStateOf(GitPanel(working, repo.files.first().path.takeIf { expanded }, overview = false)) }
+    var panel by retain { mutableStateOf(GitPanel(working, repo.files.first().path.takeIf { expanded })) }
     GitPanelView(views, panel.selected, panel, Result.success(repo.files), waiting = false, editable = true,
         pane = pane, pending = composer.draft.comments, onNavigate = { if (it == null) dismiss() else panel = it },
         onRefresh = {}, onCommit = { composer.commit(prompt); dismiss() }, onAdd = {

@@ -133,8 +133,12 @@ internal class ConversationFeed(
     @Volatile private var visitMcp: List<String>? = null
     private val requests = ConversationRequests(session.account.origin, id)
     val git = GitFeed(session, requests, sockets)
-    val overviewAttachments = OverviewAttachments { before -> session.get(requests.attachments(before)) }
-    val overviewCost = OverviewCost(costVisible, chatCost)
+    val earlierAttachments = EarlierAttachments { before -> session.get(requests.attachments(before)) }
+    val cost = OverviewCost(costVisible, chatCost)
+    // The panel tab this chat showed last (iOS ChatPanelModel).
+    var panelOverview: Boolean
+        get() = preference("agents.last-active-tab.$id") != "git"
+        set(value) = save("agents.last-active-tab.$id", if (value) "summary" else "git")
     private val state = MutableStateFlow(ConversationView())
     val view = state.asStateFlow()
     private val visit = Mutex()

@@ -14,6 +14,7 @@
     <string name="ws_used">%1$s · used %2$s ago</string>
     <string name="ws_used_date">%1$s · %2$s</string>
     <string name="ws_started">%1$s · started by you %2$s ago</string>
+    <string name="ws_open_failed">Couldn\'t open the workspace.</string>
     <string name="ws_build_failed">Build failed</string>
     <string name="ws_actions">Workspace actions</string>
     <string name="ws_open_dashboard">Open in Dashboard</string>

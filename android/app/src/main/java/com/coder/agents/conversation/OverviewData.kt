@@ -5,165 +5,104 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.coder.agents.auth.SessionExpired
 import com.coder.agents.chats.ChatCost
-import com.coder.agents.chats.decodeChatCost
-import com.coder.agents.chats.optional
+import com.coder.agents.chats.ChatCosts
+import java.time.Instant
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
-// The chat panel's overview attachments and cost. iOS: ChatSummaryModel
-// and the attachments of ChatOverviewCard (PanelFeature), which port the
-// web's useChatAttachments.ts and the chat cost query.
-
-// A downloadable file in a chat message, keyed by message and part
-// (messageHelpers.ts MessageAttachment).
-internal data class OverviewAttachmentRow(
-    val messageId: Long,
-    val partIndex: Int,
-    val role: String,
-    val file: ChatAttachment,
-) {
-    val key = "$messageId:$partIndex"
-}
-
-// The files in the loaded messages, newest first: user and assistant
-// messages only (messageHelpers.ts getMessageAttachments).
-internal fun loadedAttachments(messages: List<ChatMessage>): List<OverviewAttachmentRow> =
-    messages.asSequence()
-        .filter { it.role == "user" || it.role == "assistant" }
-        .flatMap { message ->
-            message.content.blocks.asSequence().mapIndexedNotNull { index, block ->
-                val reference = block as? MessageBlock.Reference ?: return@mapIndexedNotNull null
-                val file = reference.attachment ?: return@mapIndexedNotNull null
-                OverviewAttachmentRow(message.id, index, message.role, file)
-            }
-        }
-        .toList()
+// The files in the loaded messages, newest first (messageHelpers.ts getMessageAttachments).
+internal fun loadedAttachments(messages: List<ChatMessage>): List<ChatAttachment> =
+    messages.filter { it.role == "user" || it.role == "assistant" }
+        .flatMap { it.content.blocks.mapNotNull { block -> (block as? MessageBlock.Reference)?.attachment } }
         .asReversed()
 
-// The server's list of attachments before the loaded ones, newest first
-// (useChatAttachments.ts earlierAttachmentsQuery).
-internal class OverviewAttachments(
-    private val fetch: suspend (beforeId: Long) -> String,
-) {
-    // Null until this boundary's list lands; a boundary change clears it.
-    var rows by mutableStateOf<List<OverviewAttachmentRow>?>(null)
+// The files before the oldest loaded message, newest first (useChatAttachments.ts).
+internal class EarlierAttachments(private val fetch: suspend (before: Long) -> String) {
+    // Null until the list for the oldest loaded message arrives.
+    var files by mutableStateOf<List<ChatAttachment>?>(null)
         private set
     var loading by mutableStateOf(false)
         private set
+    // Stays set while a retry runs.
     var failed by mutableStateOf(false)
         private set
-    // A retried failure stays visible until the retry settles
-    // (useChatAttachments.ts retriedFailure).
-    var retrying by mutableStateOf(false)
-        private set
-    private var boundary: Long? = null
+    private var before: Long? = null
+    private val turn = Mutex()
 
-    suspend fun load(oldest: Long?, hasMore: Boolean) {
-        if (!hasMore) {
-            boundary = null
-            rows = null
+    // Null when the whole chat is loaded.
+    suspend fun load(oldest: Long?) = turn.withLock {
+        if (oldest != before) {
+            before = oldest
+            files = null
+            failed = false
+        }
+        if (oldest == null || files != null) return@withLock
+        loading = true
+        try {
+            val body = fetch(oldest)
+            files = withContext(Dispatchers.Default) { decode(body) }
+            failed = false
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: SessionExpired) {
+            throw e
+        } catch (_: Exception) {
+            failed = true
+        } finally {
             loading = false
-            failed = false
-            retrying = false
-            return
         }
-        val target = oldest ?: return
-        if (boundary == target && (loading || retrying || rows != null)) return
-        if (boundary == target && failed) return
-        boundary = target
-        rows = null
-        failed = false
-        retrying = false
-        loading = true
-        try {
-            rows = decode(fetch(target))
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: SessionExpired) {
-            throw e
-        } catch (_: Exception) {
-            failed = true
-        }
-        loading = false
     }
 
-    suspend fun retry() {
-        val target = boundary ?: return
-        if (loading || retrying) return
-        retrying = true
-        try {
-            rows = decode(fetch(target))
-            failed = false
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: SessionExpired) {
-            throw e
-        } catch (_: Exception) {
-        }
-        retrying = false
-    }
-
-    private fun decode(body: String): List<OverviewAttachmentRow> {
-        val list = JSONObject(body).getJSONArray("attachments")
-        return (0 until list.length()).mapNotNull { index ->
-            val row = list.getJSONObject(index)
-            val file = ChatAttachment.decode(row.getJSONObject("file")) ?: return@mapNotNull null
-            OverviewAttachmentRow(row.getLong("message_id"), row.optInt("part_index"), row.optional("role").orEmpty(), file)
-        }
+    private fun decode(body: String): List<ChatAttachment> {
+        val rows = JSONObject(body).getJSONArray("attachments")
+        return (0 until rows.length()).mapNotNull { ChatAttachment.decode(rows.getJSONObject(it).getJSONObject("file")) }
     }
 }
 
-// The chat's total cost, gated by the deployment's aibridge entitlement,
-// fetched at most once per 30 seconds per chat tree root (chats.ts
-// chatCost query, staleTime 30s). A failed refresh keeps the last cost.
+internal sealed interface OverviewCostState {
+    // The deployment has no AI Bridge, so it prices nothing.
+    data object Hidden : OverviewCostState
+    data object Loading : OverviewCostState
+    data object Unavailable : OverviewCostState
+    data object None : OverviewCostState
+    data class Value(val cost: ChatCost) : OverviewCostState
+}
+
+// The total cost of the chat's tree (iOS ChatSummaryModel).
 internal class OverviewCost(
-    private val visibleFetch: suspend () -> Boolean,
-    private val fetch: suspend (root: String) -> ChatCost?,
-    private val now: () -> Long = System::currentTimeMillis,
+    private val entitled: suspend () -> Boolean,
+    fetch: suspend (root: String) -> ChatCost?,
 ) {
-    // Null until the entitlement settles; the cost stays hidden then.
-    var visible by mutableStateOf<Boolean?>(null)
-        private set
-    var cost by mutableStateOf<ChatCost?>(null)
-        private set
-    var loading by mutableStateOf(false)
-        private set
-    var failed by mutableStateOf(false)
-        private set
-    private var root: String? = null
-    private var fetchedAt: Long? = null
+    private val costs = ChatCosts(fetch)
+    // Null until the entitlements answer. A failure asks again on the next load.
+    private var visible by mutableStateOf<Boolean?>(null)
 
-    suspend fun load(treeId: String?) {
-        if (visible == null) {
-            visible = try {
-                visibleFetch()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: SessionExpired) {
-                throw e
-            } catch (_: Exception) {
-                false
-            }
-        }
-        if (visible != true) return
-        val target = treeId ?: return
-        val recent = fetchedAt?.let { now() - it < staleMillis } == true
-        if (root == target && recent && !loading) return
-        root = target
-        loading = true
-        try {
-            cost = fetch(target)
-            failed = false
-            fetchedAt = now()
+    suspend fun load(root: String, idleSince: Instant?) {
+        if (visible == null) visible = try {
+            entitled()
         } catch (e: CancellationException) {
             throw e
         } catch (e: SessionExpired) {
             throw e
         } catch (_: Exception) {
-            failed = true
+            null
         }
-        loading = false
+        if (visible == true) costs.entry(root).load(idleSince)
+    }
+
+    fun state(root: String): OverviewCostState {
+        if (visible != true) return OverviewCostState.Hidden
+        val entry = costs.entry(root)
+        val cost = entry.cost
+        return when {
+            entry.failed -> OverviewCostState.Unavailable
+            cost != null -> OverviewCostState.Value(cost)
+            entry.loaded -> OverviewCostState.None
+            else -> OverviewCostState.Loading
+        }
     }
 }
-
-private const val staleMillis = 30_000L

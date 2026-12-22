@@ -9,12 +9,12 @@ internal data class GitPanel(
     val path: String? = null,
     val target: String? = null,
     val comment: LineComment? = null,
-    // The panel opens on the overview tab; git flows pass false.
-    val overview: Boolean = true,
+    // The Overview tab covers the Git tab.
+    val overview: Boolean = false,
 ) {
     fun back(): GitPanel? = when {
         comment != null -> copy(comment = null)
-        path != null -> copy(path = null, target = null)
+        path != null -> GitPanel(selected)
         else -> null
     }
 }

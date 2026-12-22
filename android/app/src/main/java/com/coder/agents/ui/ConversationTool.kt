@@ -135,7 +135,7 @@ private fun ConversationTool(tool: MessageBlock.Tool, result: ToolResult?, runni
                     } else file.path
                     ToolCard(label, error.takeIf { failed }, running, failed, file = file,
                         initiallyExpanded = show && !file.large,
-                        open = if (feed == null || running || failed) null else ({ feed.git.panel.value = GitPanel(target = file.path, overview = false) }))
+                        open = if (feed == null || running || failed) null else ({ feed.git.panel.value = GitPanel(target = file.path) }))
                 }
             }
             return

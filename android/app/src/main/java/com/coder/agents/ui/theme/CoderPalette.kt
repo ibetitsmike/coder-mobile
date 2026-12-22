@@ -33,6 +33,7 @@ data class CoderPalette(
     val badgeRedContent: Color,
     val gitAdded: Color,
     val gitDeleted: Color,
+    val gitMerged: Color,
     val gitAddedSurface: Color,
     val gitDeletedSurface: Color,
 ) {
@@ -70,6 +71,7 @@ val CoderDarkPalette = CoderPalette(
     badgeRedContent = Color(0xFFF87272),
     gitAdded = Color(0xFF85EFAC),
     gitDeleted = Color(0xFFFCA6A6),
+    gitMerged = Color(0xFFBF83FC),
     gitAddedSurface = Color(0xFF1F2F1F),
     gitDeletedSurface = Color(0xFF382423),
 )
@@ -105,6 +107,7 @@ val CoderLightPalette = CoderPalette(
     badgeRedContent = Color(0xFFBA1C1C),
     gitAdded = Color(0xFF157F3C),
     gitDeleted = Color(0xFFBA1C1C),
+    gitMerged = Color(0xFF7E22CE),
     gitAddedSurface = Color(0xFFE2F7E2),
     gitDeletedSurface = Color(0xFFFFEBE9),
 )

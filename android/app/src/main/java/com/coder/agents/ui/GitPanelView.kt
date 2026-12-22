@@ -46,7 +46,9 @@ internal fun GitPanelView(
     editable: Boolean,
     pane: Boolean,
     pending: List<LineComment>,
-    header: (@Composable () -> Unit)? = null,
+    tabs: @Composable () -> Unit = {},
+    // Replaces the file list while the Overview tab is selected.
+    overview: (@Composable () -> Unit)? = null,
     onNavigate: (GitPanel?) -> Unit,
     onRefresh: () -> Unit,
     onCommit: () -> Unit,
@@ -54,37 +56,34 @@ internal fun GitPanelView(
     onViewPr: (ChatDiff) -> Unit,
 ) {
     val colors = CoderTheme.colors
-    val title = stringResource(R.string.git_title)
+    val title = stringResource(if (overview == null) R.string.git_title else R.string.overview_title)
     val list = key(selected) { rememberLazyListState() }
     val files = result?.getOrNull()
     val file = files?.firstOrNull { it.path == panel.path && selected == panel.selected }
     val back = { onNavigate(panel.back()) }
-    fun select(view: GitView) { if (view != selected) onNavigate(panel.copy(selected = view, path = null)) }
+    fun select(view: GitView) { if (view != selected) onNavigate(GitPanel(view)) }
     val commit = selected is GitView.Working && editable
     val enabled = !waiting && !files.isNullOrEmpty()
     val namedPane = Modifier.semantics { paneTitle = title }
+    val height = if (pane) 1f else 0.86f
     @Composable
     fun fileList(modifier: Modifier, scroll: LazyListState) {
-        val height = if (pane) 1f else 0.86f
         BoxWithConstraints(modifier.fillMaxWidth().fillMaxHeight(height)) {
             val compact = maxHeight < 480.dp
             Column(Modifier.padding(top = if (pane) 12.dp else 0.dp)) {
-                GitFileList(views, selected, result, waiting, editable, ::select, { onNavigate(panel.copy(path = it)) },
+                GitFileList(views, selected, result, waiting, editable, ::select, { onNavigate(GitPanel(selected, it)) },
                     onRefresh, if (compact) onCommit else null, onViewPr, scroll, Modifier.weight(1f))
                 if (!compact && commit) CommitFooter(enabled, onCommit, outline = pane)
             }
         }
     }
     // The full-screen dialog reveals the existing sheet. A pane previews its own list.
-    // The header carries the tab strip; a pushed file page renders without it.
     if (!pane) AgentSheet(onDismissRequest = { onNavigate(null) }, modifier = namedPane) {
-        if (file == null) header?.invoke()
-        fileList(Modifier, list)
+        tabs()
+        if (overview != null) Box(Modifier.fillMaxHeight(height)) { overview() } else fileList(Modifier, list)
     } else if (file == null) {
         val progress = rememberBackProgress(selected, back)
-        Column(Modifier.fillMaxSize()) {
-            header?.invoke()
-            fileList(namedPane.graphicsLayer {
+        Column(namedPane.fillMaxSize().graphicsLayer {
             // Limit uniform shrink to the Material drawer distances until the pane swap commits.
             val swipe = progress.floatValue
             if (swipe != 0f && !size.isEmpty()) {
@@ -93,7 +92,9 @@ internal fun GitPanelView(
                 scaleY = scale
                 transformOrigin = TransformOrigin(if (swipe > 0f) 1f else 0f, 0.5f)
             }
-        }, list)
+        }) {
+            tabs()
+            if (overview != null) Box(Modifier.fillMaxHeight(height)) { overview() } else fileList(Modifier, list)
         }
     }
     if (file != null) {

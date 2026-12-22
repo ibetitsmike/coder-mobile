@@ -325,15 +325,15 @@ class DemoServerTest {
         }
     }
 
-    @Test fun `chat attachments honor before_id`() = runBlocking {
+    @Test fun `earlier attachments come from the messages before the oldest loaded one`() = runBlocking {
         demo { session ->
             withTimeout(10_000) {
                 val requests = ConversationRequests(origin, "3065dcac-e866-5873-882d-8d2f71d476f0")
-                val all = JSONObject(session.get(requests.attachments(null))).getJSONArray("attachments")
-                assertEquals(1, all.length())
-                assertEquals("pipeline-notes.txt", all.getJSONObject(0).getJSONObject("file").getString("name"))
-                val older = JSONObject(session.get(requests.attachments(1))).getJSONArray("attachments")
-                assertEquals(0, older.length())
+                val earlier = EarlierAttachments { session.get(requests.attachments(it)) }
+                earlier.load(41034)
+                assertEquals(listOf("pipeline-notes.txt"), earlier.files?.map { it.name })
+                earlier.load(41033)
+                assertEquals(emptyList<ChatAttachment>(), earlier.files)
             }
         }
     }

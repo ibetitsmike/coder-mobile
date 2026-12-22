@@ -40,8 +40,8 @@ internal data class ChatSummary(
     val additions = sole?.additions ?: 0
     val deletions = sole?.deletions ?: 0
     val openPr = diffs.any { it.state == "open" }
-    // The web costs a chat by its tree root: root_chat_id ?? parent_chat_id ?? id.
-    val costTreeId = sequenceOf(rootChatId, parentId, id).firstOrNull { !it.isNullOrEmpty() }.orEmpty()
+    // A chat's cost covers its whole tree (chatHelpers.ts getChatCostTreeID).
+    val costTreeId = rootChatId ?: parentId ?: id
 }
 
 internal data class DiffRef(val origin: String, val branch: String)

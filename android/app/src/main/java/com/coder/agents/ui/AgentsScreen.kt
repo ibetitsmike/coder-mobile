@@ -103,7 +103,7 @@ internal fun AgentsHome(signedIn: SignedIn, selection: ChatSelection, avatarAppr
             workspaces = { list ->
                 WorkspaceScreen(signedIn.workspaces, signedIn.workspaceDetail, list, host, onExpired, onChat = ::open, openDashboard = {
                     context.openWebLink(it)
-                }, pendingDetail = selection.workspaceId, onDetailDismissed = { selection.workspaceId = null })
+                }, requested = selection.workspaceId, onRequested = { selection.workspaceId = null })
             },
             workspacesHideTabs = signedIn.workspaces.terminal != null,
             settings = { SettingsScreen(signedIn, it, onExpired, onSwitch, onSignOut) })
@@ -127,7 +127,7 @@ internal class ChatSelection {
     var projectPage by mutableStateOf<String?>(null)
     // The project a New Chat from a project page locks to.
     var creatingProjectId by mutableStateOf<String?>(null)
-    // A workspace detail requested from the chat overview.
+    // The workspace the chat overview opens.
     var workspaceId by mutableStateOf<String?>(null)
 
     val backToChats: Boolean

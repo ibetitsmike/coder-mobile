@@ -186,7 +186,7 @@ private fun workspaceBadge(status: String) = when (status) {
     else -> WorkspaceBadge.Neutral
 }
 
-private fun workspaceStatusRes(status: String) = when (status) {
+internal fun workspaceStatusRes(status: String) = when (status) {
     "succeeded" -> R.string.ws_job_succeeded
     "running" -> R.string.conversation_running
     "starting" -> R.string.workspace_status_starting
