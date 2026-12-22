@@ -140,6 +140,14 @@ internal class ChatSelection {
         chatId = id
     }
 
+    // The list can stay beside an open chat, which would cover Projects.
+    fun manageProjects() {
+        chatId = null
+        fromWorkspace = false
+        projectPage = null
+        managingProjects = true
+    }
+
     fun close() {
         chatId = null
         if (fromWorkspace) section = HomeSection.Workspaces
@@ -289,7 +297,12 @@ internal fun AgentsScreen(
     fun chats(pane: Boolean, preview: Boolean) {
         ChatList(host, selection, input, { input = it }, account, inbox, onChat, query, feed, expansion, actions,
             projects, projectError, now, listState, pane, onCreate, preview, refreshProjects = { revision++ },
-            onManageProjects = { if (!preview) selection.managingProjects = true })
+            onManageProjects = {
+                if (!preview) {
+                    conversation?.endVisit()
+                    selection.manageProjects()
+                }
+            })
     }
     @Composable
     fun emptySelection(width: Dp, preview: Boolean) {

@@ -8,6 +8,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.json.JSONArray
@@ -320,5 +322,30 @@ class ProjectsTest {
         assertFalse(counts("status_change", chat.copy(projectId = null)))
         assertFalse(counts("status_change", chat.copy(parentId = "root")))
         assertFalse(counts("title_change", chat))
+    }
+
+    @Test fun `two unpins that fail together both come back, also without a reload`() = runBlocking {
+        val gate = CompletableDeferred<Unit>()
+        var online = true
+        var loads = 0
+        val pins = ProjectPins(ProjectPins.Service(
+            summaries = {
+                loads++
+                if (!online) throw java.io.IOException("down")
+                """[{"project_id":"p","pinned":true,"pin_order":1},{"project_id":"d","pinned":true,"pin_order":2}]"""
+            },
+            pin = { _, _ -> },
+            unpin = { _, _ -> gate.await(); throw HttpFailure(500) },
+            reorder = { },
+        ))
+        pins.load()
+        online = false
+        val both = listOf("p", "d").map { id -> async { runCatching { pins.unpin(ChatProject(id, id, "org")) } } }
+        yield()
+        assertEquals(emptyList<String>(), pins.summaries.orEmpty().pinnedIDs())
+        gate.complete(Unit)
+        both.awaitAll()
+        assertEquals(listOf("p", "d"), pins.summaries.orEmpty().pinnedIDs())
+        assertEquals(2, loads)
     }
 }

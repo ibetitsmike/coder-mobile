@@ -179,14 +179,7 @@ private fun Page(
             showsCost = false
         }
     }
-    // Costs load per row while it is on screen and refetch when its turn ends.
     val costs = remember { ChatCosts(source::chatCost) }
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(lifecycle, costs) {
-        lifecycle.repeatOnStart(onExpired) {
-            snapshotFlow { feed.rows }.collect { costs.turnEnds(it) }
-        }
-    }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
         item(key = "header") {
             Column(Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -266,14 +259,10 @@ private fun LazyListScope.chatItems(
 @Composable
 private fun rowCost(costs: ChatCosts, row: ChatSummary, onExpired: () -> Unit): Pair<String, String?>? {
     val entry = costs.entry(row.parentId ?: row.id)
-    LaunchedEffect(entry.generation) {
-        try {
-            entry.load()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: SessionExpired) {
-            onExpired()
-        }
+    val idleSince = row.updatedAt.takeUnless { row.status == "running" || row.status == "interrupting" }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle, entry, idleSince) {
+        lifecycle.repeatOnStart(onExpired) { entry.load(idleSince) }
     }
     val cost = entry.cost ?: return null
     val note = when {

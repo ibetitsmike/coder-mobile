@@ -245,6 +245,39 @@ class NewChatTest {
         assertEquals("project-a", form.state.project)
     }
 
+    @Test fun `leaving a project's form drops what belongs to its organization and keeps the text`() = runBlocking {
+        val uploaded = DraftFile(null, FileInfo("photo.png", "image/png"), UploadedFile.Chat("photo"))
+        val form = form()
+        form.load()
+        form.enter(ChatProject("project-b", "B", "b"))
+        form.load()
+        form.edit { it.changed("request").copy(files = listOf(uploaded), model = "second", effort = "high") }
+        form.clear()
+        assertEquals("a", form.state.organization)
+        assertEquals("request", form.state.draft.text)
+        assertTrue(form.state.draft.files.isEmpty())
+        assertNull(form.state.draft.model)
+        // Without a change of organization the attachment stays.
+        form.load()
+        form.edit { it.copy(files = listOf(uploaded)) }
+        form.clear()
+        assertEquals(listOf(uploaded), form.state.draft.files)
+    }
+
+    @Test fun `a project in an organization without permission is refused, not moved elsewhere`() = runBlocking {
+        val form = form()
+        form.load()
+        form.enter(ChatProject("project-c", "C", "c"))
+        form.load()
+        assertTrue(form.state.denied)
+        assertFalse(form.state.enabled)
+        assertNull(form.state.project)
+        form.clear()
+        form.load()
+        assertEquals("a", form.state.organization)
+        assertTrue(form.state.enabled)
+    }
+
     @Test fun `workspace choice works without a model but generation and planning stay disabled`() = runBlocking {
         val form = form()
         form.load()
