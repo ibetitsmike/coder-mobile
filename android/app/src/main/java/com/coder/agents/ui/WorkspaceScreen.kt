@@ -143,8 +143,10 @@ internal fun WorkspaceScreen(
     val error = feed.failure
     val filtered = query != WorkspaceQuery() || controller.filter != WorkspaceFilter.All
     controller.terminal?.let { host ->
-        val lifecycle = page?.rows?.firstNotNullOfOrNull { row -> row.agents.firstOrNull { it.id == host.agentId } }?.lifecycle
-        TerminalPage(host, lifecycle, controller::closeTerminal, onExpired)
+        val workspace = page?.rows?.firstOrNull { row -> row.agents.any { it.id == host.agentId } }
+        val agent = workspace?.agents?.first { it.id == host.agentId }
+        LaunchedEffect(lifecycle, host) { lifecycle.repeatOnStart(onExpired) { detail.loadHost() } }
+        TerminalPage(host, agent?.lifecycle, agent?.let { detail.forwardHost(workspace, it) }, controller::closeTerminal, onExpired)
         return
     }
     val row = detailId?.let { id -> page?.rows?.firstOrNull { it.id == id } }

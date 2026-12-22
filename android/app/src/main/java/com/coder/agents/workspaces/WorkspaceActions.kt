@@ -90,6 +90,23 @@ internal class BuildRequests(private val origin: HttpUrl) {
     fun workspace(id: String) = api("workspaces", id).build()
     fun watch(id: String) = api("workspaces", id).addPathSegment("watch-ws").build()
     fun agentMetadata(id: String) = api("workspaceagents", id).addPathSegment("watch-metadata-ws").build()
+    fun listeningPorts(agentId: String) = api("workspaceagents", agentId).addPathSegment("listening-ports").build()
+    fun portShares(id: String) = api("workspaces", id).addPathSegment("port-share").build()
+
+    fun sharePort(id: String, share: PortShare): Request = Request.Builder().url(portShares(id)).post(JSONObject()
+        .put("agent_name", share.agentName).put("port", share.port).put("share_level", share.level)
+        .put("protocol", share.protocol).jsonBody()).build()
+
+    fun removePortShare(id: String, agentName: String, port: Int): Request = Request.Builder().url(portShares(id))
+        .delete(JSONObject().put("agent_name", agentName).put("port", port).jsonBody()).build()
+
+    // The server checks ActionUpdate on the workspace to change a share
+    // (dbauthz.go:2874).
+    fun updateCheck(row: Workspace): Request {
+        val resource = JSONObject().put("resource_type", "workspace").put("resource_id", row.id).put("owner_id", row.ownerId)
+        return origin.authCheck(JSONObject().put("update", JSONObject().put("object", resource).put("action", "update")))
+    }
+
     fun usage(id: String) = api("workspaces", id).addPathSegment("usage").build()
 
     // terminalWebsocketUrl (site/src/utils/terminal.ts:3-54).

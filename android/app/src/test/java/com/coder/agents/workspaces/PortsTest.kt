@@ -1,20 +1,25 @@
 package com.coder.agents.workspaces
 
 import com.coder.agents.auth.Account
+import com.coder.agents.auth.HttpFailure
 import com.coder.agents.auth.OAuth
 import com.coder.agents.auth.Session
 import com.coder.agents.auth.Tokens
+import com.coder.agents.conversation.PortForwardHost
+import com.coder.agents.terminal.terminalLink
 import java.io.IOException
-import java.util.concurrent.atomic.AtomicReference
-import kotlinx.coroutines.CompletableDeferred
+import java.util.concurrent.CountDownLatch
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
-import okhttp3.Request
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
+import okio.Buffer
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -25,285 +30,198 @@ import org.junit.Test
 
 class PortsTest {
     private val origin = "https://coder.example.com/".toHttpUrl()
+    private val row = Workspace("w", "dev", "me", "demo", "t", "Docker", WorkspaceBuild("b", "running", "start", "v", "succeeded"))
+    private val agent = WorkspaceAgent("a", "main", "connected", "ready", displayApps = listOf("port_forwarding_helper"))
+    private val host = PortForwardHost("*.apps.example.com", "main", "dev", "demo")
 
-    private fun body(request: Request, code: Int, text: String) =
-        Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(code).message("")
-            .body(text.toResponseBody()).build()
+    private var level: String? = "public"
+    private var controlled = true
+    private var update = true
+    private var templateFails = false
+    private var entitlementsFail = false
+    private var refusal: String? = null
+    private val shares = mutableListOf(JSONObject("""{"agent_name":"main","port":8080,"share_level":"authenticated","protocol":"http"}"""),
+        JSONObject("""{"agent_name":"other","port":3000,"share_level":"public","protocol":"http"}"""))
+    private val changes = mutableListOf<Pair<String, String>>()
+    private val saved = mutableMapOf<String, String>()
+    private var listening: List<ListeningPort>? = listOf(ListeningPort("storefront", 8080), ListeningPort("vite", 5173))
+    private var onChange = {}
 
-    private fun session(routing: (Request) -> Response) =
-        Session(Account(origin, "client", origin.resolve("token")!!, origin.resolve("revoke")!!,
-            "user", "demo", Tokens("t", "r")), OAuth(OkHttpClient.Builder()
-            .addInterceptor { routing(it.request()) }.build())) {}
-
-    private val workspaceId = "0f1c6a15-c99b-5a70-8b8f-8bd5dbf46be6"
-    private val templateId = "cc86e8c5-ecc0-5243-8824-4e975a9456ce"
-
-    private fun workspace() = Workspace(
-        id = workspaceId, name = "dev", ownerId = "me", ownerName = "demo", templateId = templateId,
-        template = "linux", build = WorkspaceBuild("b", "running", "start", "v", "succeeded"))
-
-    private fun agent() = WorkspaceAgent(id = "a1", name = "main", status = "connected", lifecycle = "ready",
-        displayApps = listOf("port_forwarding_helper"))
-
-    private fun model(session: Session) = PortsModel(
-        session, PortsRequests(origin), workspace(), agent(), host = "*.apps.example.com",
-        origin = origin, protocol = PortProtocolPreference({ null }, { _, _ -> }))
-
-    private fun entitlements(enabled: Boolean) =
-        """{"has_license":true,"features":{"control_shared_ports":{"entitlement":"entitled","enabled":$enabled}}}"""
-
-    // A session whose requests go through routing, and a model over it.
-    private fun route(routing: (Request) -> Response) = model(session(routing))
-
-    @Test fun `listening ports decode and skip malformed rows`() {
-        val rows = JSONArray().put(JSONObject().put("process_name", "storefront").put("network", "tcp").put("port", 8080))
-            .put(JSONObject().put("port", "x")).put(JSONObject().put("port", 9090)).put(JSONObject())
-        val ports = decodeListeningPorts(JSONObject().put("ports", rows).toString())
-        assertEquals(listOf(ListeningPort("storefront", "tcp", 8080), ListeningPort("", "", 9090)), ports)
-        assertEquals(0, decodeListeningPorts(JSONObject().put("ports", JSONArray()).toString()).size)
-    }
-
-    @Test fun `port shares decode unknown levels and protocols`() {
-        val shares = JSONArray()
-            .put(JSONObject().put("workspace_id", workspaceId).put("agent_name", "main").put("port", 8080)
-                .put("share_level", "organization").put("protocol", "https"))
-            .put(JSONObject().put("workspace_id", workspaceId).put("agent_name", "main").put("port", 9090)
-                .put("share_level", "hologram").put("protocol", "gopher"))
-            .put(JSONObject().put("workspace_id", workspaceId).put("agent_name", "other").put("port", 1))
-            .put(JSONObject().put("port", 2))
-        val decoded = decodePortShares(JSONObject().put("shares", shares).toString())
-        assertEquals(3, decoded.size)
-        assertEquals("main", decoded[0].agentName)
-        assertEquals("organization", decoded[0].level)
-        assertEquals("https", decoded[0].protocol)
-        assertEquals("hologram", decoded[1].level)
-        assertEquals("Hologram", levelLabel(decoded[1].level))
-        assertEquals("GOPHER", protocolLabel(decoded[1].protocol))
-        assertEquals("Owner", levelLabel("owner"))
-    }
-
-    @Test fun `a template without a widest level shares unrestricted`() {
-        assertNull(decodeTemplateMaxLevel("""{"id":"template","max_port_share_level":null}"""))
-        assertNull(decodeTemplateMaxLevel("""{"id":"$templateId"}"""))
-        assertEquals("owner", decodeTemplateMaxLevel("""{"id":"$templateId","max_port_share_level":"owner"}"""))
-        assertTrue(decodeControlSharedPorts(entitlements(true)))
-        assertFalse(decodeControlSharedPorts(entitlements(false)))
-        assertFalse(decodeControlSharedPorts("""{"has_license":false}"""))
-    }
-
-    @Test fun `port urls build the wildcard subdomain with the s suffix for https`() {
-        val expected = "https://12345--main--dev--demo.apps.example.com/"
-        assertEquals(expected, portForwardUrl(origin, "*.apps.example.com", 12345, "main", "dev", "demo", "http").toString())
-        assertEquals(expected.replace("12345", "12345s"),
-            portForwardUrl(origin, "*.apps.example.com", 12345, "main", "dev", "demo", "https").toString())
-        assertNull(portForwardUrl(origin, null, 8080, "main", "dev", "demo", "http"))
-        assertNull(portForwardUrl(origin, "", 8080, "main", "dev", "demo", "http"))
-        assertEquals("http://8080--main--dev--demo.apps.example.com/",
-            portForwardUrl("http://coder.example.com".toHttpUrl(), "*.apps.example.com", 8080, "main", "dev", "demo", "http").toString())
-    }
-
-    @Test fun `parsePort keeps the web bounds and rejects trailing text`() {
-        assertEquals(9, parsePort(" 9 "))
-        assertEquals(65535, parsePort("65535"))
-        assertNull(parsePort("8"))
-        assertNull(parsePort("65536"))
-        assertNull(parsePort("8080abc"))
-        assertNull(parsePort("80.5"))
-        assertNull(parsePort(""))
-    }
-
-    @Test fun `ports need a wildcard host and the port forwarding display app`() {
-        assertTrue(portsAvailable(agent(), "*.apps.example.com"))
-        assertFalse(portsAvailable(agent(), null))
-        assertFalse(portsAvailable(agent(), ""))
-        assertFalse(portsAvailable(agent().copy(displayApps = listOf("vscode")), "*.apps.example.com"))
-        assertFalse(portsAvailable(agent().copy(displayApps = emptyList()), "*.apps.example.com"))
-    }
-
-    @Test fun `the template limits the level menu and the form default`() {
-        fun limits(max: String?, controls: Boolean) = model(session { request ->
-            when (request.url.encodedPath) {
-                "/api/v2/authcheck" -> body(request, 200, """{"update":true}""")
-                "/api/v2/entitlements" -> body(request, 200, entitlements(controls))
-                "/api/v2/templates/$templateId" -> body(request, 200,
-                    """{"id":"$templateId","max_port_share_level":${max?.let { "\"$it\"" } ?: "null"}}""")
-                "/api/v2/workspaces/$workspaceId/port-share" -> body(request, 200, """{"shares":[]}""")
-                else -> throw IOException(request.url.encodedPath)
-            }
-        }).also { model -> runBlocking { model.load(kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined)) } }
-
-        val unrestricted = limits(null, true)
-        assertTrue(unrestricted.canSharePorts && unrestricted.canShareAuthenticated && unrestricted.canSharePublic)
-        assertEquals("authenticated", unrestricted.defaultShareLevel)
-
-        val organization = limits("organization", true)
-        assertTrue(organization.canSharePorts)
-        assertFalse(organization.canShareAuthenticated)
-        assertFalse(organization.canSharePublic)
-        assertFalse(organization.isAllowed("public"))
-        assertEquals("organization", organization.defaultShareLevel)
-        assertTrue(organization.levelLimitNote && organization.levelLimitOrganization())
-
-        val authenticated = limits("authenticated", true)
-        assertTrue(authenticated.canSharePorts && authenticated.canShareAuthenticated)
-        assertFalse(authenticated.canSharePublic)
-        assertTrue(authenticated.levelLimitNote && !authenticated.levelLimitOrganization())
-
-        val owner = limits("owner", true)
-        assertFalse(owner.canSharePorts)
-        assertFalse(owner.levelLimitNote)
-
-        // Without the entitlement the template limits do not apply.
-        val unlicensed = limits("owner", false)
-        assertTrue(unlicensed.canSharePorts)
-        assertTrue(unlicensed.isAllowed("public"))
-    }
-
-    @Test fun `a failed load shows an error and keeps the answer readable`() = runBlocking {
-        val model = model(session { request ->
-            when (request.url.encodedPath) {
-                "/api/v2/templates/$templateId" -> throw IOException("offline")
-                else -> throw IOException(request.url.encodedPath)
-            }
-        })
-        model.load(kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined))
-        assertFalse(model.templateLoaded)
-        assertFalse(model.loading)
-        assertTrue(model.failure is IOException)
-        assertFalse(model.showsShareControls)
-    }
-
-    @Test fun `read-only shared ports hide the controls without update permission`() = runBlocking {
-        val shares = """{"shares":[{"workspace_id":"$workspaceId","agent_name":"main","port":8080,"share_level":"authenticated","protocol":"http"}]}"""
-        val model = route { request ->
-            when (request.url.encodedPath) {
-                "/api/v2/authcheck" -> body(request, 200, """{"update":false}""")
-                "/api/v2/entitlements" -> body(request, 200, entitlements(true))
-                "/api/v2/templates/$templateId" -> body(request, 200, """{"id":"$templateId"}""")
-                "/api/v2/workspaces/$workspaceId/port-share" -> body(request, 200, shares)
-                else -> throw IOException(request.url.encodedPath)
-            }
-        }
-        model.load(kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined))
-        assertTrue(model.templateLoaded)
-        assertFalse(model.showsShareControls)
-        assertEquals(8080, model.sharedPorts.single().port)
-        assertEquals(listOf(8080), model.sharedPorts.map { it.port })
-        assertTrue(model.unsharedPorts.isEmpty())
-    }
-
-    @Test fun `a change sends the web request and refetches the shares`() = runBlocking {
-        val sent = AtomicReference<String?>()
-        val posted = AtomicReference(false)
-        val shared = JSONObject().put("shares", JSONArray().put(JSONObject()
-            .put("workspace_id", workspaceId).put("agent_name", "main").put("port", 8080)
-            .put("share_level", "authenticated").put("protocol", "http"))).toString()
-        val model = route { request ->
-            when (request.url.encodedPath) {
-                "/api/v2/authcheck" -> body(request, 200, """{"update":true}""")
-                "/api/v2/entitlements" -> body(request, 200, entitlements(true))
-                "/api/v2/templates/$templateId" -> body(request, 200, """{"id":"$templateId"}""")
-                "/api/v2/workspaces/$workspaceId/port-share" ->
-                    if (request.method == "POST") {
-                        sent.set(okio.Buffer().also { request.body!!.writeTo(it) }.readUtf8())
-                        posted.set(true)
-                        body(request, 200, """{"shares":[]}""")
-                    } else body(request, 200, if (posted.get()) shared else """{"shares":[]}""")
-                else -> throw IOException(request.url.encodedPath)
-            }
-        }
-        model.load(kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined))
-        assertTrue(model.showsShareControls)
-        assertTrue(model.sharedPorts.isEmpty())
-        assertTrue(model.share(ListeningPort("", "", 8080)))
-        assertEquals(JSONObject().put("agent_name", "main").put("port", 8080)
-            .put("share_level", "authenticated").put("protocol", "http").toString(),
-            JSONObject(sent.get()!!).toString())
-        assertEquals(8080, model.sharedPorts.single().port)
-        assertFalse(model.changePending)
-    }
-
-    @Test fun `a failed change keeps the form values and reports the error`() = runBlocking {
-        val writes = CompletableDeferred<Unit>()
-        val model = route { request ->
-            when (request.url.encodedPath) {
-                "/api/v2/authcheck" -> body(request, 200, """{"update":true}""")
-                "/api/v2/entitlements" -> body(request, 200, entitlements(true))
-                "/api/v2/templates/$templateId" -> body(request, 200, """{"id":"$templateId"}""")
-                "/api/v2/workspaces/$workspaceId/port-share" -> body(request, 200, """{"shares":[]}""")
-                else -> throw IOException(request.url.encodedPath)
-            }
-        }
-        model.load(kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined))
-        val failing = model(session { request ->
-            when {
-                request.url.encodedPath == "/api/v2/authcheck" -> body(request, 200, """{"update":true}""")
-                request.method == "POST" -> {
-                    writes.complete(Unit)
-                    body(request, 500, """{"message":"Port sharing is disabled"}""")
+    private fun model(): PortsModel {
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            val path = request.url.encodedPath
+            val data = when {
+                path.endsWith("/authcheck") -> """{"update":$update}"""
+                path.endsWith("/entitlements") && !entitlementsFail -> """{"features":{"control_shared_ports":{"enabled":$controlled}}}"""
+                path == "/api/v2/templates/t" && !templateFails -> JSONObject().put("max_port_share_level", level ?: JSONObject.NULL).toString()
+                path == "/api/v2/workspaces/w/port-share" -> {
+                    if (request.method != "GET") {
+                        val body = Buffer().also { request.body!!.writeTo(it) }.readUtf8()
+                        changes.add(request.method to body)
+                        onChange()
+                        refusal?.let { throw HttpFailure(400, it) }
+                        val change = JSONObject(body)
+                        shares.removeAll { it.getInt("port") == change.getInt("port") }
+                        if (request.method == "POST") shares.add(change)
+                    }
+                    JSONObject().put("shares", JSONArray(shares)).toString()
                 }
-                request.url.encodedPath == "/api/v2/entitlements" -> body(request, 200, entitlements(true))
-                request.url.encodedPath == "/api/v2/templates/$templateId" -> body(request, 200, """{"id":"$templateId"}""")
-                request.url.encodedPath == "/api/v2/workspaces/$workspaceId/port-share" -> body(request, 200, """{"shares":[]}""")
-                else -> throw IOException(request.url.encodedPath)
+                else -> throw IOException(path)
             }
-        })
-        failing.load(kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined))
-        failing.formPort = "8080"
-        failing.formProtocol = "https"
-        failing.formLevel = "public"
-        assertFalse(failing.submitForm())
-        assertTrue(failing.changeFailed)
-        writes.await()
-        assertEquals("8080", failing.formPort)
-        assertEquals("https", failing.formProtocol)
-        assertEquals("public", failing.formLevel)
-        // The web re-enables a valid form after a failed submit, so the user can retry.
-        assertTrue(failing.canSubmitForm)
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("").body(data.toResponseBody()).build()
+        }.build()
+        val session = Session(Account(origin, "client", origin, origin, "me", "demo", Tokens("t", "r")), OAuth(client)) {}
+        return PortsModel(session, BuildRequests(origin), row, agent, host, PortProtocolPreference(saved::get, saved::set)) { listening }
     }
 
-    @Test fun `requests build the web endpoints and bodies`() {
-        val requests = PortsRequests(origin)
-        assertEquals("https://coder.example.com/api/v2/workspaceagents/a1/listening-ports",
-            requests.listeningPorts("a1").toString())
-        assertEquals("https://coder.example.com/api/v2/workspaces/$workspaceId/port-share",
-            requests.shares(workspaceId).toString())
-        assertEquals("https://coder.example.com/api/v2/templates/$templateId",
-            requests.template(templateId).toString())
-        val upsert = requests.upsert(workspaceId, "main", 8080, "authenticated", "https")
-        assertEquals("POST", upsert.method)
-        fun Request.json() = JSONObject(okio.Buffer().also { body!!.writeTo(it) }.readUtf8())
-        assertEquals(JSONObject().put("agent_name", "main").put("port", 8080).put("share_level", "authenticated").put("protocol", "https").toString(),
-            upsert.json().toString())
-        val remove = requests.remove(workspaceId, "main", 8080)
-        assertEquals("DELETE", remove.method)
-        assertEquals(JSONObject().put("agent_name", "main").put("port", 8080).toString(), remove.json().toString())
-        assertEquals(JSONObject().put("update", JSONObject().put("object", JSONObject().put("resource_type", "workspace")
-            .put("resource_id", workspaceId).put("owner_id", "me")).put("action", "update")).toString(),
-            requests.permissions(workspace()).json().getJSONObject("checks").toString())
+    @Test fun `ports decode without malformed rows`() {
+        assertEquals(listOf(ListeningPort("vite", 5173), ListeningPort("", 9090)),
+            decodeListeningPorts("""{"ports":[{"process_name":"vite","port":5173},{"port":"x"},7,{"process_name":null,"port":9090}]}"""))
+        assertEquals(listOf(PortShare("main", 1234, "hologram", "")),
+            decodePortShares("""{"shares":[{"agent_name":"main","port":1234,"share_level":"hologram"},{"port":2}]}"""))
     }
 
-    @Test fun `form rules match the web defaults`() {
-        val model = route { request ->
-            when (request.url.encodedPath) {
-                "/api/v2/authcheck" -> body(request, 200, """{"update":true}""")
-                "/api/v2/entitlements" -> body(request, 200, entitlements(true))
-                "/api/v2/templates/$templateId" -> body(request, 200, """{"id":"$templateId","max_port_share_level":"organization"}""")
-                "/api/v2/workspaces/$workspaceId/port-share" -> body(request, 200, """{"shares":[]}""")
-                else -> throw IOException(request.url.encodedPath)
-            }
-        }
-        runBlocking {
-            model.load(kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined))
-        }
-        assertEquals("organization", model.formLevelValue)
-        assertTrue(model.formPort.isEmpty() || model.formPortValue == null)
-        assertFalse(model.canSubmitForm)
-        model.formPort = "8080"
+    @Test fun `a port is a whole number in coderd's range`() {
+        assertEquals(listOf(9, 65535, 8080), listOf("9", "65535", " 8080 ").map(::parsePort))
+        for (text in listOf("8", "65536", "8080abc", "8080f", "80.5", "-80", "")) assertNull(text, parsePort(text))
+    }
+
+    @Test fun `ports show with a wildcard host on a connected agent that offers them`() {
+        assertTrue(agent.showsPorts("*.apps.example.com"))
+        assertFalse(agent.showsPorts(null))
+        assertFalse(agent.showsPorts(""))
+        assertFalse(agent.copy(status = "disconnected").showsPorts("*.apps.example.com"))
+        assertFalse(agent.copy(displayApps = listOf("web_terminal")).showsPorts("*.apps.example.com"))
+    }
+
+    @Test fun `an https port gets the s suffix and local terminal links follow the forwarded port`() {
+        assertEquals("https://8080--main--dev--demo.apps.example.com/", host.url(8080, "http").toString())
+        assertEquals("https://8080s--main--dev--demo.apps.example.com/", host.url(8080, "https").toString())
+        assertEquals("https://5173--main--dev--demo.apps.example.com/app?a=b", terminalLink("http://localhost:5173/app?a=b", host).toString())
+        assertEquals("http://localhost:5173/", terminalLink("http://localhost:5173/").toString())
+        assertEquals("https://coder.com/", terminalLink("coder.com", host).toString())
+    }
+
+    @Test fun `listening ports leave out this agent's shared ones and follow the filter`() = runBlocking {
+        val model = model()
+        model.load()
+        assertEquals(listOf(5173), model.filteredPorts.map { it.port })
+        model.query = " 80 "
+        assertEquals(emptyList<ListeningPort>(), model.filteredPorts)
+        assertEquals(80, model.typedPort)
+        listening = null
+        assertNull(model.unsharedPorts)
+    }
+
+    @Test fun `the protocol is kept per workspace under the web's key`() {
+        val model = model()
+        assertEquals("http", model.listeningProtocol)
+        model.setListeningProtocol("https")
+        assertEquals("https", model.listeningProtocol)
+        assertEquals(mapOf("listening-ports-protocol-workspace-w" to "https"), saved)
+    }
+
+    private fun allowed(level: String?, controlled: Boolean = true): List<String> = runBlocking {
+        this@PortsTest.level = level
+        this@PortsTest.controlled = controlled
+        val model = model()
+        model.load()
+        shareLevels.filter(model::allows)
+    }
+
+    @Test fun `the template limits the levels as on the web`() {
+        assertEquals(shareLevels, allowed("public"))
+        assertEquals(listOf("organization", "authenticated"), allowed("authenticated"))
+        assertEquals(listOf("organization"), allowed("organization"))
+        assertEquals(emptyList<String>(), allowed("owner"))
+        assertEquals("a level the server does not report is no limit", shareLevels, allowed(null))
+        assertEquals("only owner needs the entitlement", listOf("organization"), allowed("organization", controlled = false))
+        assertEquals(listOf("organization"), allowed("owner", controlled = false))
+    }
+
+    @Test fun `an organization template starts at organization`() = runBlocking {
+        level = "organization"
+        val model = model()
+        model.load()
+        assertEquals("organization", model.formLevel)
+        assertTrue(model.share(ListeningPort("vite", 5173)))
+        assertEquals("organization", JSONObject(changes.single().second).getString("share_level"))
+    }
+
+    @Test fun `shared ports show read only without permission`() = runBlocking {
+        update = false
+        val model = model()
+        model.load()
+        assertTrue(model.sharesLoaded)
+        assertEquals(listOf(8080), model.shares!!.map { it.port })
+        assertFalse(model.controls)
+        assertFalse(model.remove(model.shares!!.single()))
+        assertEquals(0, changes.size)
+    }
+
+    @Test fun `only the template and the shares can hold the shared ports back`() = runBlocking {
+        entitlementsFail = true
+        val partial = model()
+        partial.load()
+        assertTrue(partial.sharesLoaded && partial.controls)
+        templateFails = true
+        val model = model()
+        model.load()
+        assertFalse(model.sharesLoaded)
+        assertTrue(model.failure is IOException)
+        templateFails = false
+        model.load()
+        assertTrue(model.sharesLoaded)
+        assertNull(model.failure)
+    }
+
+    @Test fun `changes send the web's requests and reload the shares`() = runBlocking {
+        val model = model()
+        model.load()
+        model.setListeningProtocol("https")
+        assertTrue(model.share(ListeningPort("vite", 5173)))
+        assertEquals(PortShare("main", 5173, "authenticated", "https"), model.shares!!.last())
+        assertTrue(model.setLevel(model.shares!!.last(), "public"))
+        assertTrue(model.setProtocol(model.shares!!.last(), "http"))
+        assertEquals(PortShare("main", 5173, "public", "http"), model.shares!!.last())
+        assertTrue(model.remove(model.shares!!.last()))
+        assertEquals(listOf(8080), model.shares!!.map { it.port })
+        assertEquals(listOf("POST", "POST", "POST", "DELETE"), changes.map { it.first })
+        assertEquals(setOf("agent_name", "port"), JSONObject(changes.last().second).keys().asSequence().toSet())
+        assertNull(model.pendingPort)
+    }
+
+    @Test fun `a refused form keeps its values`() = runBlocking {
+        val model = model()
+        model.load()
+        model.formPort = "4000"
+        model.formProtocol = "https"
+        model.chosenLevel = "public"
+        refusal = "Not today"
+        assertFalse(model.submitForm())
+        assertEquals("Not today", (model.changeError as HttpFailure).apiMessage)
+        assertEquals(listOf("4000", "https", "public"), listOf(model.formPort, model.formProtocol, model.formLevel))
         assertTrue(model.canSubmitForm)
-        assertFalse(model.formPortInvalid())
-        model.formPort = "8080x"
-        assertTrue(model.formPortInvalid())
-        assertFalse(model.canSubmitForm)
+        refusal = null
+        assertTrue(model.submitForm())
+        assertNull(model.changeError)
+        assertEquals(listOf("", "http", "authenticated"), listOf(model.formPort, model.formProtocol, model.formLevel))
+    }
+
+    @Test fun `closing the sheet does not stop a change that was sent`() = runBlocking {
+        val model = model()
+        model.load()
+        val sent = CountDownLatch(1)
+        val finish = CountDownLatch(1)
+        onChange = { sent.countDown(); finish.await() }
+        val sheet = launch { model.share(ListeningPort("vite", 5173)) }
+        withTimeout(5_000) { while (sent.count > 0) yield() }
+        val closing = launch { sheet.cancelAndJoin() }
+        yield()
+        finish.countDown()
+        closing.join()
+        assertTrue(model.shares!!.any { it.port == 5173 })
+        assertNull(model.pendingPort)
     }
 }

@@ -52,6 +52,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.coder.agents.R
+import com.coder.agents.conversation.PortForwardHost
 import com.coder.agents.terminal.TerminalAlert
 import com.coder.agents.terminal.TerminalHost
 import com.coder.agents.terminal.TerminalKey
@@ -80,7 +81,8 @@ private val alertTextWidth = 200.dp
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun TerminalPage(host: TerminalHost, lifecycle: String?, onClose: () -> Unit, onExpired: () -> Unit) {
+internal fun TerminalPage(host: TerminalHost, lifecycle: String?, forward: PortForwardHost?, onClose: () -> Unit,
+    onExpired: () -> Unit) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current.lifecycle
     BackHandler(onBack = onClose)
@@ -114,7 +116,7 @@ internal fun TerminalPage(host: TerminalHost, lifecycle: String?, onClose: () ->
                 }
                 Text(host.title, Modifier.weight(1f), style = CoderTheme.type.listTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            TerminalSurface(host, keyboard, { keyboard = true }, Modifier.weight(1f).padding(horizontal = 12.dp))
+            TerminalSurface(host, forward, keyboard, { keyboard = true }, Modifier.weight(1f).padding(horizontal = 12.dp))
             TerminalAlerts(host, lifecycle, alertHeight, large)
             TerminalKeys(host, imeVisible) { keyboard = !imeVisible }
         }
@@ -122,7 +124,7 @@ internal fun TerminalPage(host: TerminalHost, lifecycle: String?, onClose: () ->
 }
 
 @Composable
-private fun TerminalSurface(host: TerminalHost, keyboard: Boolean, onTap: () -> Unit, modifier: Modifier) {
+private fun TerminalSurface(host: TerminalHost, forward: PortForwardHost?, keyboard: Boolean, onTap: () -> Unit, modifier: Modifier) {
     val context = LocalContext.current
     val colors = CoderTheme.colors
     val emulator = host.emulator
@@ -150,7 +152,7 @@ private fun TerminalSurface(host: TerminalHost, keyboard: Boolean, onTap: () -> 
             modifierManager = host.modifiers,
             onTerminalTap = onTap,
             onSelectionControllerAvailable = { selection = it },
-            onHyperlinkClick = { context.openWebLink(terminalLink(it)) },
+            onHyperlinkClick = { context.openWebLink(terminalLink(it, forward)) },
             onPasteRequest = ::paste,
             // The terminal gets Ctrl+C and Ctrl+V, so Shift makes them the
             // clipboard's, as in desktop terminals.

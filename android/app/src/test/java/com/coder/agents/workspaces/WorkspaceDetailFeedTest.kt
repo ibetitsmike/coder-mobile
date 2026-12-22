@@ -297,8 +297,8 @@ class WorkspaceDetailFeedTest {
         withTimeout(5000) { while (feed.ports["a1"].orEmpty().isEmpty()) delay(10) }
         val row = feed.workspace!!
         val agent = row.agents.single()
-        assertEquals(listOf(ListeningPort("storefront", "tcp", 8080)), feed.ports.getValue("a1"))
-        assertTrue(portsAvailable(agent, feed.appHost))
+        assertEquals(listOf(ListeningPort("storefront", 8080)), feed.ports.getValue("a1"))
+        assertTrue(agent.showsPorts(feed.appHost))
         assertEquals("https://8080--main--dev--demo.apps.example.com/",
             feed.portUrl(row, agent, 8080).toString())
         // The answer keeps polling every 5 seconds.

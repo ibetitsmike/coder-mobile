@@ -104,7 +104,7 @@ internal class SignedIn(
     private val drafts = ConcurrentHashMap<String, Composer>()
     private val proxy = WorkspaceProxy(session)
     val workspaceDetail = WorkspaceDetailFeed(session, workspaces.builds.requests, wildcard = proxy::wildcard,
-        protocol = PortProtocolPreference(read) { key, value -> save(key, value) })
+        protocol = PortProtocolPreference(read, save))
     private val feeds = object : LruCache<String, ConversationFeed>(4) {
         override fun create(key: String) = ConversationFeed(session, key, drafts = drafts, preference = read,
             save = save, proxy = proxy, skillDirectory = skills, savedDrafts = savedDrafts, writes = writes)

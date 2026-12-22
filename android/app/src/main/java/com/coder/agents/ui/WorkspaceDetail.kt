@@ -37,6 +37,7 @@ import com.coder.agents.workspaces.WorkspaceController
 import com.coder.agents.workspaces.WorkspaceDetailFeed
 import com.coder.agents.workspaces.WorkspaceSchedule
 import com.coder.agents.workspaces.autostop
+import com.coder.agents.workspaces.showsPorts
 import com.coder.agents.workspaces.timeLeft
 import java.time.Instant
 import java.time.ZoneId
@@ -148,7 +149,7 @@ internal fun WorkspaceDetail(
                     onStartupLogs = { agentLogs = agent.id },
                     onTerminal = if (!controller.hasTerminal) null else { app ->
                         controller.openTerminal(row, agent, app.name ?: app.slug, app.command)
-                    }, onPorts = { portsAgent = it.id })
+                    }, onPorts = { portsAgent = agent.id })
                 row.chatId?.let { chat ->
                     DetailSection(stringResource(R.string.ws_chats)) {
                         DetailLink(stringResource(R.string.ws_open_chat), onClick = { onChat(chat) },
@@ -170,10 +171,13 @@ internal fun WorkspaceDetail(
             }
         }
     }
-    val portsRow = row.agents.firstOrNull { it.id == portsAgent }
-    if (portsRow != null) {
-        val model = remember(portsRow.id, detail, row.id) { detail.ports(row, portsRow) }
-        PortsSheet(model, onExpired) { portsAgent = null }
+    val portsFor = row.agents.firstOrNull { it.id == portsAgent && it.showsPorts(detail.appHost) }
+    val portsHost = portsFor?.let { detail.forwardHost(row, it) }
+    if (portsFor != null && portsHost != null) {
+        PortsSheet(detail.openPorts(row, portsFor, portsHost), onExpired) {
+            portsAgent = null
+            detail.closePorts()
+        }
     }
     if (history) BuildHistorySheet(controller.builds, row, now, onExpired) { history = false }
 }

@@ -1,11 +1,15 @@
 package com.coder.agents.conversation
 
 import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 private val localHosts = setOf("localhost", "127.0.0.1", "0.0.0.0")
 
 // The wildcard is a host with an optional port, never an authority with credentials or a path.
 internal data class PortForwardHost(val wildcard: String, val agent: String, val workspace: String, val owner: String) {
+    fun url(port: Int, https: Boolean): HttpUrl? =
+        "${if (https) "https" else "http"}://localhost:$port/".toHttpUrlOrNull()?.let(::rewrite)
+
     fun rewrite(url: HttpUrl): HttpUrl? {
         if (url.host !in localHosts) return url
         if (url.username.isNotEmpty() || url.password.isNotEmpty()) return null
