@@ -21,6 +21,7 @@ import com.coder.agents.conversation.UsageFeed
 import com.coder.agents.conversation.quotaSection
 import com.coder.agents.workspaces.BuildRequests
 import com.coder.agents.workspaces.WorkspaceAction
+import com.coder.agents.workspaces.WorkspaceNoticesLoader
 import com.coder.agents.workspaces.WorkspaceBuilds
 import com.coder.agents.workspaces.WorkspaceRequests
 import com.coder.agents.workspaces.canOrphan
@@ -155,7 +156,7 @@ class DemoServerTest {
 
     @Test fun `demo workspaces carry their notice reads`() = runBlocking {
         demo { session ->
-            val loader = com.coder.agents.workspaces.WorkspaceNoticesLoader(session, BuildRequests(origin))
+            val loader = WorkspaceNoticesLoader(session, BuildRequests(origin))
             suspend fun rows() = decodeWorkspacePage(session.get(WorkspaceRequests(origin).page("owner:me", 0))).rows
             // docs-site is dormant with an autostart schedule the required
             // update blocks, so the loader reads the mismatch and the
