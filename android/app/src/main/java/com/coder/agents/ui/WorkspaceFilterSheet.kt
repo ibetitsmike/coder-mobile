@@ -29,8 +29,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -64,7 +64,9 @@ internal fun WorkspaceFilterSheet(
 ) {
     val title = stringResource(R.string.ws_filter)
     // On a short screen or with large text a pinned footer leaves no room for the filters.
-    val pinned = LocalDensity.current.fontScale < 1.5f && LocalConfiguration.current.screenHeightDp >= 480
+    val density = LocalDensity.current
+    val height = with(density) { LocalWindowInfo.current.containerSize.height.toDp() }
+    val pinned = density.fontScale < 1.5f && height >= 480.dp
     AgentSheet(onDismissRequest = dismiss, modifier = Modifier.semantics { paneTitle = title }) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) {
