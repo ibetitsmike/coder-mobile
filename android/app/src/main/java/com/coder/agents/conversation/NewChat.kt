@@ -111,8 +111,11 @@ internal class NewChat(
                     JSONObject(session.get(origin.userPreferences)).modifierEnter
                 }
                 val orgs = organizations()
-                val selected = state.organization ?: preference("agents.selected-organization-id")
-                val org = orgs.find { it.id == selected } ?: orgs.find { it.default } ?: orgs.firstOrNull()
+                val project = entry
+                val selected = project?.organization ?: state.organization ?: preference("agents.selected-organization-id")
+                // A project's chat belongs in its own organization, so it has no fallback.
+                val org = orgs.find { it.id == selected }
+                    ?: if (project == null) orgs.find { it.default } ?: orgs.firstOrNull() else null
                 val options = org?.let { options(it.id) }
                 val available = workspaces.await()
                 val workspace = (state.workspace ?: preference("agents.selected-workspace-id"))?.takeIf { id ->
@@ -179,9 +182,13 @@ internal class NewChat(
 
     private fun switchOrganization(id: String) {
         state = state.copy(organization = id, workspace = null, project = null, options = null, setup = null, skills = null, pickedMcp = null,
-            draft = state.draft.dropSkills(setOf(SkillSource.Project, SkillSource.Organization, SkillSource.Workspace))
-                .copy(files = state.draft.files.filter { it.staged }, model = null, effort = null), loading = true)
+            draft = state.draft.withoutOrganization(), loading = true)
     }
+
+    // What another organization can use: text and files that are not uploaded yet.
+    private fun ComposerDraft.withoutOrganization() =
+        dropSkills(setOf(SkillSource.Project, SkillSource.Organization, SkillSource.Workspace))
+            .copy(files = files.filter { it.staged }, model = null, effort = null)
 
     fun toggleMcp(id: String) {
         if (!state.enabled) return
@@ -316,7 +323,9 @@ internal class NewChat(
     fun clear() {
         if (state.submitting) return
         val draft = state.draft.interruptedUploads().dropSkills(setOf(SkillSource.Project))
-        state = NewChatState(draft = draft, organization = if (entry != null) beforeEntry else state.organization)
+        val organization = if (entry != null) beforeEntry else state.organization
+        state = NewChatState(organization = organization,
+            draft = if (organization == state.organization) draft else draft.withoutOrganization())
         entry = null
     }
 }
