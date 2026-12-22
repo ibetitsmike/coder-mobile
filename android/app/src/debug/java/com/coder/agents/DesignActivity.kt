@@ -733,7 +733,7 @@ private fun sampleDetailFeed(workspaces: WorkspaceController, screen: String): W
             {"log_source_id":"agent","run_on_start":false,"exit_code":1,"status":"exit"}]"""
         // An unhealthy workspace reports its failing agent so the notice cards
         // and the agent rows agree.
-        val display = if (ports) """,""display_apps":["code-server","port_forwarding_helper"]""" else ""
+        val display = if (ports) ""","display_apps":["code-server","port_forwarding_helper"]""" else ""
         val agent = when {
             !running -> ""
             !row.health.healthy -> """{"id":"agent","name":"main","status":"connected","lifecycle_state":"ready",
@@ -784,6 +784,10 @@ private fun sampleDetailFeed(workspaces: WorkspaceController, screen: String): W
                 """{"id":"$id","template_id":"template","message":"Adds **Node 22** and new sandbox sizes."}""")
             path.last() == "resolve-autostart" -> response(request,
                 """{"parameter_mismatch":${path[path.lastIndex - 1] == "api-gateway"}}""")
+            // The shared ports' controls need the workspace update permission,
+            // which the sheet checks through authcheck (PortsRequests.permissions).
+            path.last() == "authcheck" -> response(request,
+                if (screen == "26-workspace-ports-viewer") "{}" else """{"update":true}""")
             path.last() == "entitlements" -> {
                 val entitlements = org.json.JSONObject(
                     """{"has_license":true,"features":{"advanced_template_scheduling":{"entitlement":"entitled","enabled":true}}}""")
@@ -827,7 +831,10 @@ private fun sampleDetailFeed(workspaces: WorkspaceController, screen: String): W
         }
         socket
     }
-    return WorkspaceDetailFeed(Session(account, OAuth(client)) {}, BuildRequests(origin), sockets)
+    // A deployment without a wildcard host shows no port rows, so the ports
+    // samples pass the wildcard the ports poll and URLs need (DECISIONS P24).
+    return WorkspaceDetailFeed(Session(account, OAuth(client)) {}, BuildRequests(origin), sockets,
+        wildcard = { if (ports) "*.coder.example.com" else null })
 }
 
 private fun sampleWorkspaces(scope: CoroutineScope, screen: String,

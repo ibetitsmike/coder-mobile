@@ -274,40 +274,47 @@ private fun SharedRow(model: PortsModel, share: PortShare, context: Context,
         .padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically) {
         DetailIcon(levelIcon(share.level))
-        Text(share.port.toString(), Modifier.weight(1f), style = type.listTitle)
-        if (model.pendingPort == share.port) CoderSpinner(size = 16.dp, label = null)
-        if (model.showsShareControls) {
-            MenuChip(protocolLabel(share.protocol),
-                stringResource(R.string.ports_protocol_for, share.port, protocolLabel(share.protocol)),
-                enabled = !model.changePending) {
-                for (option in portProtocols) DropdownMenuItem(
-                    text = { Text(protocolLabel(option), style = type.body) },
-                    trailingIcon = { if (option == share.protocol) Icon(painterResource(R.drawable.ic_check), null) },
-                    onClick = { change(model, scope, onExpired) { setProtocol(option, share) } },
-                )
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(share.port.toString(), style = type.listTitle)
+                if (model.pendingPort == share.port) CoderSpinner(size = 16.dp, label = null)
             }
-            MenuChip(levelLabel(share.level),
-                stringResource(R.string.ports_level_for, share.port, levelLabel(share.level)),
-                enabled = !model.changePending) {
-                // The levels the template does not allow stay listed and
-                // disabled (DECISIONS P24).
-                for (level in shareLevels) DropdownMenuItem(
-                    text = { Text(levelLabel(level), style = type.body) },
-                    enabled = model.isAllowed(level),
-                    trailingIcon = { if (level == share.level) Icon(painterResource(R.drawable.ic_check), null) },
-                    onClick = { change(model, scope, onExpired) { setLevel(level, share) } },
-                )
-                HorizontalDivider(color = colors.borderDefault)
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.ports_remove), color = colors.contentDestructive) },
-                    leadingIcon = { Icon(painterResource(R.drawable.ic_trash), null, Modifier.size(20.dp),
-                        tint = colors.contentDestructive) },
-                    onClick = { change(model, scope, onExpired) { remove(share) } },
-                )
+            if (model.showsShareControls) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    MenuChip(protocolLabel(share.protocol),
+                        stringResource(R.string.ports_protocol_for, share.port, protocolLabel(share.protocol)),
+                        enabled = !model.changePending) {
+                        for (option in portProtocols) DropdownMenuItem(
+                            text = { Text(protocolLabel(option), style = type.body) },
+                            trailingIcon = { if (option == share.protocol) Icon(painterResource(R.drawable.ic_check), null) },
+                            onClick = { change(model, scope, onExpired) { setProtocol(option, share) } },
+                        )
+                    }
+                    MenuChip(levelLabel(share.level),
+                        stringResource(R.string.ports_level_for, share.port, levelLabel(share.level)),
+                        enabled = !model.changePending) {
+                        // The levels the template does not allow stay listed and
+                        // disabled (DECISIONS P24).
+                        for (level in shareLevels) DropdownMenuItem(
+                            text = { Text(levelLabel(level), style = type.body) },
+                            enabled = model.isAllowed(level),
+                            trailingIcon = { if (level == share.level) Icon(painterResource(R.drawable.ic_check), null) },
+                            onClick = { change(model, scope, onExpired) { setLevel(level, share) } },
+                        )
+                        HorizontalDivider(color = colors.borderDefault)
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.ports_remove), color = colors.contentDestructive) },
+                            leadingIcon = { Icon(painterResource(R.drawable.ic_trash), null, Modifier.size(20.dp),
+                                tint = colors.contentDestructive) },
+                            onClick = { change(model, scope, onExpired) { remove(share) } },
+                        )
+                    }
+                }
+            } else {
+                Text(protocolLabel(share.protocol) + " \u00B7 " + levelLabel(share.level),
+                    style = type.bodySmall, color = colors.contentSecondary)
             }
-        } else {
-            Text(protocolLabel(share.protocol) + " \u00B7 " + levelLabel(share.level),
-                style = type.bodySmall, color = colors.contentSecondary)
         }
     }
 }
