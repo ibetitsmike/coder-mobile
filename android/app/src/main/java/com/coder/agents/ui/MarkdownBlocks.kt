@@ -1,0 +1,222 @@
+package com.coder.agents.ui
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
+import androidx.compose.ui.text.withStyle
+import com.coder.agents.chats.webLink
+import com.coder.agents.conversation.PortForwardHost
+import com.coder.agents.conversation.bareLinks
+import com.coder.agents.conversation.markdownCode
+import com.coder.agents.conversation.parseChatMarkdown
+import com.coder.agents.conversation.takeTaskMarker
+import com.coder.agents.conversation.writtenNumbers
+import okhttp3.HttpUrl
+import org.commonmark.ext.footnotes.FootnoteDefinition
+import org.commonmark.ext.footnotes.FootnoteReference
+import org.commonmark.ext.gfm.strikethrough.Strikethrough
+import org.commonmark.ext.gfm.tables.TableBlock
+import org.commonmark.ext.gfm.tables.TableCell
+import org.commonmark.ext.gfm.tables.TableRow
+import org.commonmark.node.*
+
+internal sealed interface MarkdownBlock {
+    /** Prose, or code when it has a language, or the alt text of an image. */
+    data class Section(val text: AnnotatedString, val language: String? = null, val image: String? = null,
+        val incomplete: Boolean = false, val heading: Int = 0) : MarkdownBlock
+
+    data class Item(val marker: String, val blocks: List<MarkdownBlock>, val checked: Boolean? = null)
+    data class Items(val items: List<Item>) : MarkdownBlock
+    data class Quote(val blocks: List<MarkdownBlock>) : MarkdownBlock
+
+    /** The first row is the header, and every row has one cell per alignment. */
+    data class Table(val alignments: List<TextAlign>, val rows: List<List<List<Section>>>) : MarkdownBlock
+    data object Rule : MarkdownBlock
+}
+
+// Bound both the number of decoded previews and the cost of splitting styled prose.
+private const val maxImages = 16
+// A rendered diagram can hold up to six MiB of pixels until its message leaves composition.
+private const val maxDiagrams = 4
+// Every cell is its own text layout, so a larger table falls back to one text with separators.
+internal const val maxTableCells = 1_024
+// Deeper quotes and lists keep their text but stop narrowing the column.
+private const val maxNesting = 8
+private const val maxDepth = 64
+private val lineBreakTag = Regex("<br\\s*/?>", RegexOption.IGNORE_CASE)
+
+private fun Node.children() = generateSequence(firstChild) { it.next }
+
+internal fun formatMarkdown(text: String, code: SpanStyle, link: Color, host: PortForwardHost? = null,
+    streaming: Boolean = false, preserveBreaks: Boolean = false): List<MarkdownBlock> =
+    MarkdownFormatter(if (streaming) text.withoutOpenRow() else text, code, link, host, streaming, preserveBreaks).format()
+
+/** The first pipe of a row that is still arriving would end the table and show as a paragraph for a moment. */
+private fun String.withoutOpenRow() = if (substringAfterLast('\n').trim() == "|") substringBeforeLast('\n', "") else this
+
+private class MarkdownFormatter(private val source: String, private val code: SpanStyle, private val link: Color,
+    private val host: PortForwardHost?, private val streaming: Boolean, private val preserveBreaks: Boolean) {
+    private class ImageSpan(val start: Int, val end: Int, val url: String)
+
+    private var remainingImages = maxImages
+    private var diagrams = 0
+
+    fun format(): List<MarkdownBlock> {
+        val root = parseChatMarkdown(source)
+        return if (root is Document) blocks(root, 0, 0) else inline(root)
+    }
+
+    private fun blocks(parent: Node, depth: Int, nesting: Int): List<MarkdownBlock> =
+        if (depth >= maxDepth) emptyList() else parent.children().flatMap { block(it, depth + 1, nesting) }.toList()
+
+    private fun block(node: Node, depth: Int, nesting: Int): List<MarkdownBlock> {
+        val block = node.markdownCode()
+        if (block != null) {
+            val open = streaming && node is FencedCodeBlock && node.closingFenceLength == null
+            val diagram = block.language == "mermaid"
+            if (diagram) diagrams++
+            val language = if (diagram && diagrams > maxDiagrams) "text" else block.language
+            return listOf(MarkdownBlock.Section(AnnotatedString(block.content), language, incomplete = open))
+        }
+        return when (node) {
+            is Paragraph -> inline(node)
+            is Heading -> inline(node).map { if (it.image == null) it.copy(heading = node.level) else it }
+            is FencedCodeBlock -> blankCode(node.literal)
+            is IndentedCodeBlock -> blankCode(node.literal)
+            is HtmlBlock -> listOf(MarkdownBlock.Section(AnnotatedString(node.literal)))
+            is ThematicBreak -> listOf(MarkdownBlock.Rule)
+            is TableBlock -> table(node)
+            is BlockQuote -> blocks(node, depth, nesting + 1).let {
+                if (nesting >= maxNesting || it.isEmpty()) it else listOf(MarkdownBlock.Quote(it))
+            }
+            is ListBlock -> list(node, depth, nesting)
+            is FootnoteDefinition -> listOf(MarkdownBlock.Items(listOf(
+                MarkdownBlock.Item("[^${node.label}]:", blocks(node, depth, nesting + 1)))))
+            else -> emptyList()
+        }
+    }
+
+    private fun blankCode(literal: String): List<MarkdownBlock> {
+        val text = literal.trimEnd('\n')
+        return if (text.isEmpty()) emptyList()
+        else listOf(MarkdownBlock.Section(AnnotatedString(text, listOf(AnnotatedString.Range(code, 0, text.length)))))
+    }
+
+    private fun list(node: ListBlock, depth: Int, nesting: Int): List<MarkdownBlock> {
+        val numbers = (node as? OrderedList)?.writtenNumbers(source)
+        val items = node.children().filterIsInstance<ListItem>().mapIndexed { index, item ->
+            val checked = item.takeTaskMarker(source)
+            MarkdownBlock.Item(if (numbers == null) "•" else "${numbers[index]}.", blocks(item, depth, nesting + 1), checked)
+        }.toList()
+        return if (nesting >= maxNesting) items.flatMap { it.blocks } else listOf(MarkdownBlock.Items(items))
+    }
+
+    private fun table(node: TableBlock): List<MarkdownBlock> {
+        val rows = node.children().flatMap { it.children() }.filterIsInstance<TableRow>()
+            .map { row -> row.children().filterIsInstance<TableCell>().toList() }.toList()
+        val header = rows.firstOrNull() ?: return emptyList()
+        if (rows.size * header.size > maxTableCells) return listOf(MarkdownBlock.Section(flatTable(rows)))
+        return listOf(MarkdownBlock.Table(header.map {
+            when (it.alignment) {
+                TableCell.Alignment.CENTER -> TextAlign.Center
+                TableCell.Alignment.RIGHT -> TextAlign.End
+                else -> TextAlign.Start
+            }
+        }, rows.map { row -> row.map(::inline) }))
+    }
+
+    private fun flatTable(rows: List<List<TableCell>>) = with(AnnotatedString.Builder()) {
+        // Alt text is enough here, so no cell may claim an image slot.
+        val images = remainingImages
+        remainingImages = 0
+        rows.forEachIndexed { index, row ->
+            if (index > 0) append('\n')
+            val start = length
+            row.forEachIndexed { column, cell ->
+                if (column > 0) append(" │ ")
+                inline(cell).forEach { append(it.text) }
+            }
+            if (index == 0) addStyle(SpanStyle(fontWeight = FontWeight.SemiBold), start, length)
+        }
+        remainingImages = images
+        toAnnotatedString()
+    }
+
+    private fun inline(node: Node): List<MarkdownBlock.Section> {
+        val images = mutableListOf<ImageSpan>()
+        val value = with(AnnotatedString.Builder()) {
+            if (node is Text) write(node, 0, true, images) else node.children().forEach { write(it, 0, true, images) }
+            toAnnotatedString()
+        }
+        if (images.isEmpty()) return if (value.isEmpty()) emptyList() else listOf(MarkdownBlock.Section(value))
+        return buildList {
+            var start = 0
+            fun fragment(end: Int) {
+                while (start < end && value[start].isWhitespace()) start++
+                var stop = end
+                while (stop > start && value[stop - 1].isWhitespace()) stop--
+                if (start < stop) add(MarkdownBlock.Section(value.subSequence(start, stop)))
+            }
+            for (image in images) {
+                fragment(image.start)
+                add(MarkdownBlock.Section(AnnotatedString(value.text.substring(image.start, image.end)), image = image.url))
+                start = image.end
+            }
+            fragment(value.length)
+        }
+    }
+
+    /** Images record their span, or are null inside alt text, where nested images are plain text. */
+    private fun AnnotatedString.Builder.write(node: Node, depth: Int, autoLink: Boolean, images: MutableList<ImageSpan>?) {
+        fun children(nested: MutableList<ImageSpan>? = images) {
+            if (depth < maxDepth) node.children().forEach {
+                write(it, depth + 1, autoLink && node !is Link && node !is Image, nested)
+            }
+        }
+        when (node) {
+            is Text -> if (autoLink) proseLinks(node.literal) else append(node.literal)
+            is SoftLineBreak -> append(if (preserveBreaks) '\n' else ' ')
+            is HardLineBreak -> append('\n')
+            is Code -> withStyle(code) { append(node.literal) }
+            // A table row is one source line, so a tag is the only way to break a line in a cell.
+            is HtmlInline -> append(if (lineBreakTag.matches(node.literal) && node.inTable()) "\n" else node.literal)
+            is FootnoteReference -> append("[^${node.label}]")
+            is Strikethrough -> withStyle(SpanStyle(textDecoration = TextDecoration.LineThrough)) { children() }
+            is StrongEmphasis -> withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { children() }
+            is Emphasis -> withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { children() }
+            is Image -> if (images == null || remainingImages == 0 || node.destination.isEmpty()) children() else {
+                val start = length
+                children(null)
+                images.add(ImageSpan(start, length, node.destination))
+                remainingImages--
+            }
+            is Link -> web(node.destination.webLink()) { children() }
+            else -> children()
+        }
+    }
+
+    private fun Node.inTable() = generateSequence(parent) { it.parent }.any { it is TableCell }
+
+    private fun AnnotatedString.Builder.web(url: HttpUrl?, content: () -> Unit) {
+        val destination = if (host == null || url == null) url else host.rewrite(url)
+        if (destination == null) content()
+        else withLink(LinkAnnotation.Url(destination.toString(), TextLinkStyles(SpanStyle(color = link)))) { content() }
+    }
+
+    private fun AnnotatedString.Builder.proseLinks(value: String) {
+        var start = 0
+        for (match in bareLinks(value)) {
+            append(value, start, match.start)
+            web(match.url) { append(value, match.start, match.end) }
+            start = match.end
+        }
+        append(value, start, value.length)
+    }
+}
