@@ -92,11 +92,18 @@ internal class WorkspaceBuilds(origin: HttpUrl, private val send: suspend (Reque
         val data = JSONObject(send(requests.access(row)))
         val update = data.optBoolean("update")
         val owner = update && row.build.jobStatus == "running" && !row.allowsCancel && siteOwner()
-        return WorkspaceAccess(data.optBoolean("start"), data.optBoolean("stop"), update, owner)
+        return WorkspaceAccess(data.optBoolean("start"), data.optBoolean("stop"), update, owner,
+            data.optBoolean("deleteFailedWorkspace"))
     }
 
     suspend fun setFavorite(row: Workspace, on: Boolean) {
         send(requests.favorite(row, on))
+    }
+
+    suspend fun delete(row: Workspace, orphan: Boolean): WorkspaceBuild = withContext(Dispatchers.Default) {
+        val build = JSONObject(send(requests.delete(row, orphan)))
+        check(build.getString("workspace_id") == row.id && build.getString("transition") == "delete")
+        decodeWorkspaceBuild(build, row.id)
     }
 
     suspend fun extend(workspaceId: String, deadline: Instant) {

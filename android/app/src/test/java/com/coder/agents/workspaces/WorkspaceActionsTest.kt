@@ -89,7 +89,30 @@ class WorkspaceActionsTest {
         assertEquals("/api/v2/authcheck", permission.url.encodedPath)
         val target = """{"resource_type":"workspace","resource_id":"w","owner_id":"u"}"""
         permission.assertBody("""{"checks":{"start":{"object":$target,"action":"start"},
-            "stop":{"object":$target,"action":"stop"},"update":{"object":$target,"action":"update"}}}""")
+            "stop":{"object":$target,"action":"stop"},"update":{"object":$target,"action":"update"},
+            "deleteFailedWorkspace":{"object":{"resource_type":"template","resource_id":"t"},"action":"update"}}}""")
+    }
+
+    @Test fun `delete posts the transition with the orphan choice`() {
+        val delete = requests.delete(row, false)
+        assertEquals("POST", delete.method)
+        assertEquals("/api/v2/workspaces/w/builds", delete.url.encodedPath)
+        delete.assertBody("""{"transition":"delete","orphan":false}""")
+        requests.delete(row, true).assertBody("""{"transition":"delete","orphan":true}""")
+    }
+
+    @Test fun `delete waits for active builds and only a failed or canceled build can orphan`() {
+        val admin = full.copy(orphan = true)
+        for (state in listOf("pending", "starting", "stopping", "canceling", "deleting", "deleted", "unknown")) {
+            assertFalse(state, row.copy(build = build.copy(status = state), dormant = true).canDelete)
+        }
+        for (state in listOf("running", "stopped", "failed", "canceled")) {
+            val workspace = row.copy(build = build.copy(status = state))
+            assertTrue(state, workspace.canDelete)
+            assertEquals(state, state in setOf("failed", "canceled"), workspace.canOrphan(admin))
+            assertFalse(state, workspace.canOrphan(full))
+            assertFalse(state, workspace.canOrphan(null))
+        }
     }
 
     @Test fun `extend puts the iso deadline on the workspace extend path`() {

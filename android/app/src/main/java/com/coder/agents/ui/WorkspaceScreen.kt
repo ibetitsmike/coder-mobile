@@ -51,6 +51,7 @@ internal fun WorkspaceScreen(
     openDashboard: (HttpUrl) -> Unit,
     initialActions: String? = null,
     initialDetail: String? = null,
+    initialDelete: Boolean = false,
 ) {
     val origin = LocalImageOrigin.current
     val icons = remember(origin) { DeploymentIcons(origin) }
@@ -205,7 +206,7 @@ internal fun WorkspaceScreen(
         val row = rows.firstOrNull { it.id == selected }
         if (row == null || error != null) LaunchedEffect(selected) { selected = null }
         else WorkspaceActions(controller, null, row, now, icons.image(row.templateIcon), onExpired, onChat,
-            dashboard = { dashboard(row) }, dismiss = { selected = null })
+            dashboard = { dashboard(row) }, dismiss = { selected = null }, initialDelete = initialDelete)
     }
 }
 

@@ -8,7 +8,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 internal class DemoWorkspaces(fixture: (String) -> String) {
-    private val workspaces = JSONArray(fixture("workspaces")).rows().associateBy { it.getString("id") }.apply { schedule() }
+    private val workspaces = JSONArray(fixture("workspaces")).rows()
+        .associateByTo(LinkedHashMap()) { it.getString("id") }.apply { schedule() }
+    private val gone = mutableMapOf<String, Instant>()
     private val templates = JSONArray(fixture("templates")).rows().associateBy { it.getString("id") }
     private val versions = JSONObject(fixture("template-versions"))
     private val histories = JSONObject(fixture("workspace-builds"))
@@ -25,6 +27,7 @@ internal class DemoWorkspaces(fixture: (String) -> String) {
     fun handle(method: String, url: HttpUrl, body: JSONObject): String? {
         val segments = url.pathSegments
         if (segments.size < 3) return null
+        gone.filterValues { it <= Instant.now() }.keys.forEach { workspaces.remove(it); gone.remove(it) }
         val id = segments.getOrNull(3) ?: ""
         val row = workspaces[id]
         return when (segments[2]) {
@@ -100,18 +103,24 @@ internal class DemoWorkspaces(fixture: (String) -> String) {
         }
     }
 
-    // Complete a demo build locally. Keep previous records intact so the history and
+    // Complete a demo build locally. A delete runs for a few seconds, then the
+    // workspace leaves the list. Keep previous records intact so the history and
     // log screens still describe the build that was selected before the action.
     private fun build(id: String, workspace: JSONObject, input: JSONObject): JSONObject {
         val transition = input.getString("transition")
-        if (transition != "start" && transition != "stop") throw HttpFailure(403)
+        val status = when (transition) {
+            "start" -> "running"
+            "stop" -> "stopped"
+            "delete" -> "deleting"
+            else -> throw HttpFailure(403)
+        }
         val start = transition == "start"
         val old = workspace.getJSONObject("latest_build")
         val history = histories.getJSONArray(id).rows()
         val buildId = UUID.randomUUID().toString()
         val stamp = Instant.now().toString()
         val build = JSONObject(old.toString()).put("id", buildId).put("transition", transition)
-            .put("status", if (start) "running" else "stopped").put("created_at", stamp).put("updated_at", stamp)
+            .put("status", status).put("created_at", stamp).put("updated_at", stamp)
             .put("build_number", old.getInt("build_number") + 1)
         build.getJSONObject("job").put("id", UUID.randomUUID().toString()).put("status", "succeeded")
             .put("created_at", stamp).put("started_at", stamp).put("completed_at", stamp).remove("error")
@@ -125,11 +134,15 @@ internal class DemoWorkspaces(fixture: (String) -> String) {
             resource.optJSONArray("agents")?.takeIf { it.length() > 0 }?.let { agents.put(id, it) }
             resource.put("agents", JSONArray())
         }
-        val previous = history.firstOrNull { it.getString("status") == build.getString("status") }
+        val previous = history.firstOrNull { it.getString("status") == if (transition == "delete") "stopped" else status }
         val logs = previous?.let { buildLogs.optJSONArray(it.getString("id")) } ?: JSONArray()
         buildLogs.put(buildId, logs)
         histories.put(id, JSONArray(listOf(build) + history))
         workspace.put("latest_build", build).put("updated_at", stamp)
+        if (transition == "delete") {
+            build.getJSONObject("job").put("status", "running").remove("completed_at")
+            gone[id] = Instant.now().plusSeconds(4)
+        }
         return build
     }
 }

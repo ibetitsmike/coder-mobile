@@ -11,6 +11,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -53,11 +54,13 @@ internal fun WorkspaceActions(
     dashboard: () -> Unit,
     dismiss: () -> Unit,
     asPage: Boolean = false,
+    initialDelete: Boolean = false,
 ) {
     val colors = CoderTheme.colors
     val title = stringResource(R.string.ws_actions)
     val builds = controller.builds
     var log by rememberSaveable(row.id) { mutableStateOf(false) }
+    var deleting by rememberSaveable(row.id) { mutableStateOf(initialDelete) }
     var confirming by remember(row.build, row.activeVersion) { mutableStateOf<WorkspaceAction?>(null) }
     var access by remember(row.build) { mutableStateOf<WorkspaceAccess?>(null) }
     var error by remember(row.build) { mutableStateOf<Exception?>(null) }
@@ -123,9 +126,16 @@ internal fun WorkspaceActions(
             ActionRow(R.drawable.ic_build_log, R.string.ws_build_log) { log = true }
         }
     }
+    val canDelete = row.canDelete && controller.feed.failure == null && !controller.busy(row.id)
     val links: @Composable () -> Unit = {
-        if (asPage) SettingsGroup {
-            DetailLink(stringResource(R.string.ws_open_dashboard), dashboard, icon = { DetailIcon(R.drawable.ic_external) }) {}
+        if (asPage) {
+            SettingsGroup {
+                DetailLink(stringResource(R.string.ws_open_dashboard), dashboard, icon = { DetailIcon(R.drawable.ic_external) }) {}
+            }
+            if (canDelete) SettingsGroup {
+                DetailLink(stringResource(R.string.ws_delete), { deleting = true }, color = colors.contentDestructive,
+                    icon = { DetailIcon(R.drawable.ic_trash, colors.contentDestructive) }) {}
+            }
         } else {
             row.chatId?.let { chat ->
                 ActionRow(R.drawable.ic_agents, R.string.ws_chats) { dismiss(); onChat(chat) }
@@ -134,6 +144,10 @@ internal fun WorkspaceActions(
             ActionRow(R.drawable.ic_external, R.string.ws_open_dashboard, R.string.ws_dashboard_detail) {
                 dismiss()
                 dashboard()
+            }
+            if (canDelete) {
+                HorizontalDivider(color = colors.borderDefault)
+                ActionRow(R.drawable.ic_trash, R.string.ws_delete, destructive = true) { deleting = true }
             }
         }
     }
@@ -163,17 +177,24 @@ internal fun WorkspaceActions(
     confirming?.takeIf { it in available }?.let { action ->
         BuildConfirmation(builds, row, action, onExpired, { confirming = null }) { submit(action) }
     }
+    if (deleting) DeleteWorkspaceDialog(row, row.canOrphan(access), now, { deleting = false }) { orphan ->
+        deleting = false
+        controller.submitDelete(row, orphan)
+        if (!asPage) dismiss()
+    }
 }
 
 @Composable
-internal fun ActionRow(icon: Int, label: Int, detail: Int? = null, onClick: () -> Unit) {
+internal fun ActionRow(icon: Int, label: Int, detail: Int? = null, destructive: Boolean = false, onClick: () -> Unit) {
+    val colors = CoderTheme.colors
     Row(Modifier.fillMaxWidth().heightIn(min = if (detail == null) 52.dp else 64.dp)
         .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 24.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Icon(painterResource(icon), null, tint = CoderTheme.colors.contentSecondary)
+        Icon(painterResource(icon), null, tint = if (destructive) colors.contentDestructive else colors.contentSecondary)
         Column {
-            Text(stringResource(label), style = CoderTheme.type.listTitle)
-            if (detail != null) Text(stringResource(detail), color = CoderTheme.colors.contentSecondary, style = CoderTheme.type.listSupporting)
+            Text(stringResource(label), color = if (destructive) colors.contentDestructive else Color.Unspecified,
+                style = CoderTheme.type.listTitle)
+            if (detail != null) Text(stringResource(detail), color = colors.contentSecondary, style = CoderTheme.type.listSupporting)
         }
     }
 }

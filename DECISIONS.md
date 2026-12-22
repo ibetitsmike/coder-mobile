@@ -357,6 +357,19 @@ the collapsed summary. **Copy** appears on a row once it is open, where the
 web shows it on hover. Commands use the boxed terminal icon that iOS uses.
 Rows are 44 dp tall and span the full width of the card.
 
+### O13 Both apps can delete one workspace (2026-12-22)
+
+Mike asked for a single workspace delete on Android and iOS. This overrides
+"delete workspace" in the out of scope list of `handoff/docs/01-product-brief.md`.
+Deleting several workspaces at once on Android can come later.
+
+- Delete follows the web's `WorkspaceDeleteDialog`: type the exact name, and
+  "Orphan resources" only for a template admin after a failed or canceled
+  build. It is offered in every state where the web's `canAcceptJobs` is true
+  and no build is active.
+- The page follows the delete build and closes when the workspace leaves the
+  list. The web keeps a deleted workspace's page and shows a banner.
+
 ## Parity choices
 
 Calls made to match the web where the product owner may want something

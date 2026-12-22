@@ -17,7 +17,7 @@
     <string name="ws_build_failed">Build failed</string>
     <string name="ws_actions">Workspace actions</string>
     <string name="ws_open_dashboard">Open in Dashboard</string>
-    <string name="ws_dashboard_detail">Parameters, settings, and deletion</string>
+    <string name="ws_dashboard_detail">Parameters and settings</string>
     <string name="ws_build_log">Build log</string>
     <string name="ws_job_succeeded">Succeeded</string>
     <string name="ws_history">History</string>
@@ -69,6 +69,18 @@
     <string name="ws_favorite">Favorite</string>
     <string name="ws_unfavorite">Unfavorite</string>
     <string name="ws_cancel_running">Are you sure you want to cancel the build for workspace \"%1$s\"? This will stop the current build process.</string>
+    <string name="ws_delete">Delete</string>
+    <string name="ws_delete_title">Delete workspace</string>
+    <string name="ws_delete_entity">workspace</string>
+    <string name="ws_delete_created">created</string>
+    <string name="ws_delete_irreversible">Deleting this workspace is irreversible!</string>
+    <string name="ws_delete_type">Type \u201C%1$s\u201D below to confirm:</string>
+    <string name="ws_delete_name">Workspace name</string>
+    <string name="ws_delete_mismatch">\u201C%1$s\u201D does not match the name of this workspace</string>
+    <string name="ws_delete_orphan">Orphan resources</string>
+    <string name="ws_delete_orphan_detail">As a Template Admin, you may skip resource cleanup to delete a failed workspace. Resources such as volumes and virtual machines will not be destroyed.</string>
+    <string name="ws_delete_orphan_docs">Learn more</string>
+    <string name="ws_delete_failed">Failed to delete workspace \"%1$s\".</string>
     <string name="ws_confirm">Confirm</string>
     <string name="ws_action_failed">Failed to build workspace \"%1$s\".</string>
     <string name="agent_state_connecting" tools:ignore="TypographyEllipsis">Connecting...</string>
