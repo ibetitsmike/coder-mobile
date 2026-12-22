@@ -13,8 +13,8 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 
 internal enum class ChatAction {
-    Pin, Unpin, MoveUp, MoveDown, MarkRead, MarkUnread, Rename, Move, ShowSubagents,
-    HideSubagents, ViewPullRequest, CopyId, CopyBranch, Archive, Unarchive
+    Pin, Unpin, MoveUp, MoveDown, MarkRead, MarkUnread, Rename, Move, Share,
+    ShowSubagents, HideSubagents, ViewPullRequest, CopyId, CopyBranch, Archive, Unarchive
 }
 
 internal enum class FamilyBlock { Active, Paused }
@@ -28,11 +28,14 @@ internal val ChatSummary.block: FamilyBlock? get() = when {
 internal fun ChatSummary.canActAsOwner(userId: String) =
     userId.isNotBlank() && ownerId == userId && validResourceId(id)
 
+// canShare is the chat's `share` authorization, asked when the menu opens
+// (ChatTopBar.tsx:133-147). While it is unknown the row stays hidden.
 internal fun ChatSummary.actions(
     userId: String,
     current: Boolean,
     subagentsExpanded: Boolean? = null,
     listRow: Boolean = true,
+    canShare: Boolean? = null,
 ): List<ChatAction> = buildList {
     val owned = canActAsOwner(userId)
     val root = parentId == null
@@ -43,6 +46,8 @@ internal fun ChatSummary.actions(
             add(ChatAction.Rename)
             if (root) add(ChatAction.Move)
         }
+        // iOS keeps Share for archived root chats too (ChatMenu showsShare).
+        if (root && canShare == true) add(ChatAction.Share)
     }
     if (listRow && root && children.isNotEmpty() && subagentsExpanded != null) {
         add(if (subagentsExpanded) ChatAction.HideSubagents else ChatAction.ShowSubagents)

@@ -43,6 +43,7 @@ internal fun ChatAction.label(childCount: Int): String = when (this) {
     ChatAction.MarkUnread -> stringResource(R.string.action_mark_unread)
     ChatAction.Rename -> stringResource(R.string.action_rename)
     ChatAction.Move -> stringResource(R.string.action_move)
+    ChatAction.Share -> stringResource(R.string.action_share)
     ChatAction.ShowSubagents -> stringResource(R.string.chat_show_subagents, childCount)
     ChatAction.HideSubagents -> stringResource(R.string.chat_hide_subagents)
     ChatAction.ViewPullRequest -> stringResource(R.string.action_view_pull_request)
@@ -187,6 +188,7 @@ private fun ChatActionRow(
                     ChatAction.MarkUnread -> R.drawable.ic_action_mark_unread
                     ChatAction.Rename -> R.drawable.ic_queue_edit
                     ChatAction.Move -> R.drawable.ic_action_move
+                    ChatAction.Share -> R.drawable.ic_action_share
                     ChatAction.ShowSubagents, ChatAction.HideSubagents -> R.drawable.ic_bot
                     ChatAction.ViewPullRequest -> R.drawable.ic_pull_request
                     ChatAction.CopyId -> R.drawable.ic_action_copy_id

@@ -10,11 +10,14 @@ import com.coder.agents.conversation.featureVisible
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl
 import okhttp3.WebSocket
 import org.json.JSONObject
 
 internal interface ChatSource {
     val userId: String
+    // The deployment's web origin, for the share link ({origin}/agents/{chatId}).
+    val origin: HttpUrl
     val writes: ChatWrites
     suspend fun propose(id: String): String
     suspend fun workspaceName(chat: ChatSummary): String?
@@ -23,6 +26,12 @@ internal interface ChatSource {
     // The deployment prices its chats (useFeatureVisibility().aibridge).
     suspend fun showsCost(): Boolean
     suspend fun chatCost(root: String): ChatCost?
+    // Chat sharing (issue 14): the chat's ACL, its changes, the picker
+    // directory and the share authorization asked when the menu opens.
+    suspend fun chatAcl(chatId: String): ChatAcl
+    suspend fun changeAcl(chatId: String, edit: AclChange)
+    suspend fun shareDirectory(organization: String): ShareDirectory
+    suspend fun shareAllowed(chat: ChatSummary): Boolean
     suspend fun watch(onOpen: () -> Unit, onUpdate: (ChatWatch) -> Unit)
 }
 
@@ -31,7 +40,7 @@ internal class DeploymentChats(
     private val observe: (ChatSummary, String?) -> Unit,
     private val sockets: WebSocket.Factory = coderHttp,
 ) : ChatSource {
-    private val origin = session.account.origin
+    override val origin = session.account.origin
 
     override val userId = session.account.id
     val attentionChanges = Channel<Unit>(Channel.CONFLATED)
@@ -82,6 +91,14 @@ internal class DeploymentChats(
             if (e.status == 404) null else throw e
         }
     }
+
+    override suspend fun chatAcl(chatId: String): ChatAcl = session.chatAcl(chatId)
+
+    override suspend fun changeAcl(chatId: String, edit: AclChange) = session.changeAcl(chatId, edit)
+
+    override suspend fun shareDirectory(organization: String): ShareDirectory = session.shareDirectory(organization)
+
+    override suspend fun shareAllowed(chat: ChatSummary): Boolean = session.shareAllowed(chat)
 
     override suspend fun watch(onOpen: () -> Unit, onUpdate: (ChatWatch) -> Unit) {
         session.watch({ origin.resolve("/api/v2/chats/watch")!! }, sockets, onOpen = {

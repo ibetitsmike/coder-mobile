@@ -24,6 +24,7 @@ internal data class ChatSummary(
     val workspaceId: String? = null,
     val archived: Boolean = false,
     val primary: ChatDiff? = null,
+    val shared: Boolean = false,
 ) {
     val headBranch get() = primary?.headBranch
     val summary = when (status) {
@@ -89,6 +90,7 @@ internal fun JSONObject.toChatSummary(includeChildren: Boolean = true): ChatSumm
         parentId = optional("parent_chat_id")?.ifEmpty { null },
         workspaceId = optional("workspace_id"),
         archived = optBoolean("archived"),
+        shared = optBoolean("shared"),
         primary = optJSONObject("diff_status")?.toDiff(),
         title = getString("title"),
         status = getString("status"),
