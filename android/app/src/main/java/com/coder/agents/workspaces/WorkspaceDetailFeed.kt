@@ -11,11 +11,13 @@ import com.coder.agents.auth.watch
 import com.coder.agents.conversation.PortForwardHost
 import com.coder.agents.conversation.optionalRequest
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import okhttp3.Request
 import okhttp3.WebSocket
 import org.json.JSONException
@@ -86,6 +88,11 @@ internal class WorkspaceDetailFeed(
 
     fun patch(id: String, update: (Workspace) -> Workspace) {
         workspace = workspace?.let { if (it.id == id) update(it) else it }
+    }
+
+    suspend fun find(id: String): Workspace {
+        val body = session.get(requests.workspace(id))
+        return withContext(Dispatchers.Default) { decodeWorkspace(JSONObject(body)) }
     }
 
     suspend fun run(id: String) = coroutineScope {

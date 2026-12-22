@@ -149,6 +149,7 @@ internal class DemoChats(
             "prompts" -> JSONObject().put("prompts", JSONArray(chat.prompts().reversed().map { JSONObject().put("text", it) })).toString()
             "diff" -> (JSONObject(fixture("chat-diffs")).optJSONObject(chat.id) ?: JSONObject().put("chat_id", chat.id)).toString()
             "cost" -> JSONObject(fixture("chat-costs")).optJSONObject(chat.id)?.toString()
+            "attachments" -> JSONObject().put("attachments", chat.attachments(url)).toString()
             "acl" -> when (method) {
                 "GET" -> chat.acl()
                 "PATCH" -> chat.changeAcl(body)
@@ -422,6 +423,13 @@ internal class DemoChats(
         private val stream = "$root/$id/stream"
 
         fun prompts() = messages.filter { it.getString("role") == "user" }.map { it.text() }
+
+        fun attachments(url: HttpUrl): JSONArray {
+            val before = url.queryParameter("before_id")?.toLong() ?: Long.MAX_VALUE
+            return JSONArray(messages.asReversed().filter { it.getLong("id") < before }.flatMap { message ->
+                message.getJSONArray("content").rows().filter { it.getString("type") == "file" }.map { JSONObject().put("file", it) }
+            })
+        }
 
         fun page(url: HttpUrl): String {
             val limit = url.queryParameter("limit")?.toInt() ?: 50

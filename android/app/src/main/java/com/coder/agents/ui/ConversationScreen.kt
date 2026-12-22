@@ -55,7 +55,8 @@ internal val LocalOpenChat = compositionLocalOf<((String) -> Unit)?> { null }
 
 @Composable
 internal fun ConversationRoute(feed: ConversationFeed, onExpired: () -> Unit, onBack: () -> Unit, actions: ChatActionState,
-    width: Dp, list: @Composable (Boolean) -> Unit, unread: Int, onChat: (String) -> Unit) {
+    width: Dp, list: @Composable (Boolean) -> Unit, unread: Int, onChat: (String) -> Unit,
+    onOpenWorkspace: (String) -> Unit) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var retry by remember { mutableIntStateOf(0) }
     LaunchedEffect(feed, lifecycle, retry) {
@@ -73,11 +74,11 @@ internal fun ConversationRoute(feed: ConversationFeed, onExpired: () -> Unit, on
     val chat = view.record?.summary
     val focus = LocalFocusManager.current
     val panelContent = if (panel == null || chat == null) null else {
-        gitPanelContent(feed, view, chat, panel, onExpired) { focusAfterGit = true }
+        gitPanelContent(feed, view, chat, panel, onExpired, onOpenWorkspace) { focusAfterGit = true }
     }
     fun togglePanel() {
         focus.clearFocus()
-        feed.git.panel.update { if (it == null) GitPanel() else null }
+        feed.git.panel.update { if (it == null) GitPanel(overview = feed.panelOverview) else null }
     }
     val fade = remember { Animatable(if (width >= railThreshold) 0f else 1f) }
     LaunchedEffect(feed) { fade.animateTo(1f, tween(150)) }
@@ -89,8 +90,8 @@ internal fun ConversationRoute(feed: ConversationFeed, onExpired: () -> Unit, on
     val questionDraft = retain(feed) { mutableStateOf<QuestionDraft?>(null) }
     val imageConsent = retain(feed) { mutableStateSetOf<MarkdownImageConsent>() }
     ChatAttachments(feed, evicted, onExpired) {
-        AgentPanes(width, true, list, chat = { split ->
-            CompositionLocalProvider(LocalOpenChat provides onChat, LocalImageConsent provides imageConsent) {
+        CompositionLocalProvider(LocalOpenChat provides onChat, LocalImageConsent provides imageConsent) {
+            AgentPanes(width, true, list, chat = { split ->
                 Box(Modifier.graphicsLayer { alpha = fade.value }) {
                     ConversationScreen(view, onBack.takeUnless { split }, onRetry = { retry++ }, onOlder = feed::older, feed = feed,
                         onPanel = if (chat == null) null else ::togglePanel, panelOpen = panelContent != null, unread = unread,
@@ -99,8 +100,8 @@ internal fun ConversationRoute(feed: ConversationFeed, onExpired: () -> Unit, on
                         ComposerBar(view, feed, pick, if (focusAfterGit) ({ focusAfterGit = false }) else null)
                     }
                 }
-            }
-        }, panel = panelContent)
+            }, panel = panelContent)
+        }
     }
 }
 

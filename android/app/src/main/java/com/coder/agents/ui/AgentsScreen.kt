@@ -103,7 +103,7 @@ internal fun AgentsHome(signedIn: SignedIn, selection: ChatSelection, avatarAppr
             workspaces = { list ->
                 WorkspaceScreen(signedIn.workspaces, signedIn.workspaceDetail, list, host, onExpired, onChat = ::open, openDashboard = {
                     context.openWebLink(it)
-                })
+                }, requested = selection.workspaceId, onRequested = { selection.workspaceId = null })
             },
             workspacesHideTabs = signedIn.workspaces.terminal != null,
             settings = { SettingsScreen(signedIn, it, onExpired, onSwitch, onSignOut) })
@@ -127,6 +127,8 @@ internal class ChatSelection {
     var projectPage by mutableStateOf<String?>(null)
     // The project a New Chat from a project page locks to.
     var creatingProjectId by mutableStateOf<String?>(null)
+    // The workspace the chat overview opens.
+    var workspaceId by mutableStateOf<String?>(null)
 
     val backToChats: Boolean
         get() = when {
@@ -168,7 +170,7 @@ internal class ChatSelection {
             save = { listOf(
                 it.filters.saved(), it.projectId.orEmpty(), it.chatId.orEmpty(), it.creating.toString(),
                 it.section.name, it.fromWorkspace.toString(), it.managingProjects.toString(),
-                it.projectPage.orEmpty(), it.creatingProjectId.orEmpty(),
+                it.projectPage.orEmpty(), it.creatingProjectId.orEmpty(), it.workspaceId.orEmpty(),
             ) },
             restore = { saved -> ChatSelection().apply {
                 filters = ChatFilters.restore(saved[0])
@@ -179,6 +181,7 @@ internal class ChatSelection {
                 managingProjects = saved.getOrNull(6).toBoolean()
                 projectPage = saved.getOrNull(7)?.takeIf(::validResourceId)
                 creatingProjectId = saved.getOrNull(8)?.takeIf(::validResourceId)
+                workspaceId = saved.getOrNull(9)?.takeIf(::validResourceId)
                 section = HomeSection.entries.firstOrNull { it.name == saved.getOrNull(4) } ?: HomeSection.Agents
             } },
         )
@@ -377,7 +380,13 @@ internal fun AgentsScreen(
                     }, onExpired = onExpired, onBack = ::back)
                 conversation != null -> {
                     val unread = remember(feed.rows) { feed.rows.orEmpty().count { it.unread } }
-                    key(conversation.id) { ConversationRoute(conversation, onExpired, ::back, actions, width, list, unread, onChat) }
+                    key(conversation.id) {
+                        ConversationRoute(conversation, onExpired, ::back, actions, width, list, unread, onChat,
+                            onOpenWorkspace = { id ->
+                                selection.workspaceId = id
+                                selection.section = HomeSection.Workspaces
+                            })
+                    }
                 }
                 selection.projectPage != null -> key(selection.projectPage) {
                     ProjectPage(host, source, actions, pins, loadedProjects, projectError, { revision++ }, pageFeed,

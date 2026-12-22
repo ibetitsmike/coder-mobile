@@ -62,6 +62,9 @@ internal class ConversationRequests(private val origin: HttpUrl, chatId: String)
         return page
     }
 
+    fun attachments(before: Long): HttpUrl = chat.newBuilder().addPathSegment("attachments")
+        .addQueryParameter("before_id", before.toString()).build()
+
     fun messages(before: Long?, after: Long?, limit: Int): HttpUrl {
         val builder = chat.newBuilder().addPathSegment("messages")
         if (before != null && before > 0) builder.addQueryParameter("before_id", before.toString())

@@ -12,7 +12,7 @@ import kotlinx.coroutines.sync.withPermit
 // staleTime of the web's cost query (site/src/api/queries/chats.ts).
 private const val staleMillis = 30_000L
 
-// GET /api/v2/chats/{root}/cost for the project chat rows on screen, a few at a time.
+// GET /api/v2/chats/{root}/cost for the project chat rows on screen and the chat overview, a few at a time.
 internal class ChatCosts(
     private val fetch: suspend (root: String) -> ChatCost?,
     parallel: Int = 4,
@@ -21,6 +21,10 @@ internal class ChatCosts(
     inner class Entry internal constructor(private val root: String) {
         // Null until the server prices the chat: a row shows no cost, never $0.00.
         var cost by mutableStateOf<ChatCost?>(null)
+            private set
+        var loaded by mutableStateOf(false)
+            private set
+        var failed by mutableStateOf(false)
             private set
         private var fetched: Long? = null
         private var version: Instant? = null
@@ -33,6 +37,8 @@ internal class ChatCosts(
             if (recent && (idleSince == null || idleSince == version)) return@withPermit
             try {
                 cost = fetch(root)
+                loaded = true
+                failed = false
                 fetched = now()
                 version = idleSince
             } catch (e: CancellationException) {
@@ -40,6 +46,7 @@ internal class ChatCosts(
             } catch (e: SessionExpired) {
                 throw e
             } catch (_: Exception) {
+                failed = true
             }
         }
     }

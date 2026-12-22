@@ -9,6 +9,8 @@ internal data class GitPanel(
     val path: String? = null,
     val target: String? = null,
     val comment: LineComment? = null,
+    // The Overview tab covers the Git tab.
+    val overview: Boolean = false,
 ) {
     fun back(): GitPanel? = when {
         comment != null -> copy(comment = null)

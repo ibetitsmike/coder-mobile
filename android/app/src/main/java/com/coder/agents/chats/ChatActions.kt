@@ -77,14 +77,19 @@ internal val ChatDiff.pullRequest: HttpUrl? get() {
 
 private val repoRoutes = setOf("tree", "blob", "compare", "commit", "commits", "branches", "releases", "tags", "wiki")
 
-internal val ChatDiff.pullNumber: String? get() {
-    if (number != null) return number.toString()
-    val segments = pullRequest?.encodedPathSegments?.filter(String::isNotEmpty) ?: return null
+internal val ChatDiff.pullNumber: String? get() = number?.toString() ?: pullRequest?.pullPath()?.last()
+
+// The owner and repository in the pull request's URL.
+internal val ChatDiff.pullRepository: String? get() = url?.webLink()?.pullPath()?.let { "${it[0]}/${it[1]}" }
+
+// The owner, repository, "pull" and number of a URL such as /coder/coder/pull/12/files.
+private fun HttpUrl.pullPath(): List<String>? {
+    val segments = encodedPathSegments.filter(String::isNotEmpty)
     for ((index, segment) in segments.withIndex()) {
         if (segment in repoRoutes) return null
         if (segment == "pull" && index >= 2) {
             val next = segments.getOrNull(index + 1) ?: return null
-            if (next.all { it in '0'..'9' }) return next
+            if (next.all { it in '0'..'9' }) return segments.subList(index - 2, index + 2)
         }
     }
     return null

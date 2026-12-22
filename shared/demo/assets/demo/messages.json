@@ -887,6 +887,12 @@
         {
           "type": "text",
           "text": "Try the new image pipeline on the product photos and tell me if it is worth switching."
+        },
+        {
+          "type": "file",
+          "name": "pipeline-notes.txt",
+          "media_type": "text/plain",
+          "data": "SW1hZ2UgcGlwZWxpbmUgc3Bpa2U6IGNvbnZlcnRlZCB0aHJlZSBwcm9kdWN0IHBob3RvcyB3aXRoIHRoZSBuZXcgZW5jb2Rlci4KQXZlcmFnZSBlbmNvZGUgdGltZSBkcm9wcGVkIGZyb20gMTgwbXMgdG8gOTVtcy4KUXVhbGl0eSBzY29yZSBoZWxkIGF0IDAuOTQgb24gdGhlIHJldmlldyBzZXQu"
         }
       ]
     },

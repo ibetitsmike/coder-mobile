@@ -5,6 +5,7 @@ import com.coder.agents.auth.Session
 import com.coder.agents.auth.SessionExpired
 import com.coder.agents.auth.coderHttp
 import com.coder.agents.auth.watch
+import com.coder.agents.chats.ChatCost
 import com.coder.agents.chats.ChatSummary
 import com.coder.agents.chats.ChatWatch
 import com.coder.agents.chats.toChatSummary
@@ -125,11 +126,19 @@ internal class ConversationFeed(
     private val skillDirectory: SkillDirectory = SkillDirectory(session),
     private val savedDrafts: ChatDraftStore? = null,
     internal val writes: ProviderKeyWrites = ProviderKeyWrites(),
+    costVisible: suspend () -> Boolean = { false },
+    chatCost: suspend (String) -> ChatCost? = { null },
 ) {
     val mcpConnections = session.account.origin.mcpConnections
     @Volatile private var visitMcp: List<String>? = null
     private val requests = ConversationRequests(session.account.origin, id)
     val git = GitFeed(session, requests, sockets)
+    val earlierAttachments = EarlierAttachments { before -> session.get(requests.attachments(before)) }
+    val cost = OverviewCost(costVisible, chatCost)
+    // The panel tab this chat showed last (iOS ChatPanelModel).
+    var panelOverview: Boolean
+        get() = preference("agents.last-active-tab.$id") != "git"
+        set(value) = save("agents.last-active-tab.$id", if (value) "summary" else "git")
     private val state = MutableStateFlow(ConversationView())
     val view = state.asStateFlow()
     private val visit = Mutex()

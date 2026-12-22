@@ -109,6 +109,13 @@ private class Viewer(
 internal val LocalEvictedFiles = compositionLocalOf { emptySet<String>() }
 private val LocalViewer = staticCompositionLocalOf<Viewer?> { null }
 
+// Opens a file of the chat outside its messages, such as from the overview.
+@Composable
+internal fun attachmentOpener(): (ChatAttachment) -> Unit {
+    val viewer = LocalViewer.current
+    return { file -> viewer?.selection?.value = Selection.File(file, null) }
+}
+
 @Composable
 internal fun ChatAttachments(feed: ConversationFeed, evicted: Set<String>, onExpired: () -> Unit, content: @Composable () -> Unit) {
     val selected = retain(feed) { mutableStateOf<Selection?>(null) }
@@ -131,7 +138,7 @@ internal fun ChatAttachments(feed: ConversationFeed, evicted: Set<String>, onExp
 }
 
 @Composable
-private fun ChatAttachment.displayName() = name ?: stringResource(when {
+internal fun ChatAttachment.displayName() = name ?: stringResource(when {
     media.rasterImage -> R.string.attach_image
     media.previewText -> R.string.attach_text
     else -> R.string.attach_other

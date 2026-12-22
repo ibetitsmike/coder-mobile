@@ -46,6 +46,9 @@ internal fun GitPanelView(
     editable: Boolean,
     pane: Boolean,
     pending: List<LineComment>,
+    tabs: @Composable () -> Unit,
+    // Replaces the file list while the Overview tab is selected.
+    overview: (@Composable () -> Unit)? = null,
     onNavigate: (GitPanel?) -> Unit,
     onRefresh: () -> Unit,
     onCommit: () -> Unit,
@@ -53,7 +56,7 @@ internal fun GitPanelView(
     onViewPr: (ChatDiff) -> Unit,
 ) {
     val colors = CoderTheme.colors
-    val title = stringResource(R.string.git_title)
+    val title = stringResource(if (overview == null) R.string.git_title else R.string.overview_title)
     val list = key(selected) { rememberLazyListState() }
     val files = result?.getOrNull()
     val file = files?.firstOrNull { it.path == panel.path && selected == panel.selected }
@@ -62,9 +65,9 @@ internal fun GitPanelView(
     val commit = selected is GitView.Working && editable
     val enabled = !waiting && !files.isNullOrEmpty()
     val namedPane = Modifier.semantics { paneTitle = title }
+    val height = if (pane) 1f else 0.86f
     @Composable
     fun fileList(modifier: Modifier, scroll: LazyListState) {
-        val height = if (pane) 1f else 0.86f
         BoxWithConstraints(modifier.fillMaxWidth().fillMaxHeight(height)) {
             val compact = maxHeight < 480.dp
             Column(Modifier.padding(top = if (pane) 12.dp else 0.dp)) {
@@ -75,10 +78,12 @@ internal fun GitPanelView(
         }
     }
     // The full-screen dialog reveals the existing sheet. A pane previews its own list.
-    if (!pane) AgentSheet(onDismissRequest = { onNavigate(null) }, modifier = namedPane) { fileList(Modifier, list) }
-    else if (file == null) {
+    if (!pane) AgentSheet(onDismissRequest = { onNavigate(null) }, modifier = namedPane) {
+        tabs()
+        if (overview != null) Box(Modifier.fillMaxHeight(height)) { overview() } else fileList(Modifier, list)
+    } else if (file == null) {
         val progress = rememberBackProgress(selected, back)
-        fileList(namedPane.graphicsLayer {
+        Column(namedPane.fillMaxSize().graphicsLayer {
             // Limit uniform shrink to the Material drawer distances until the pane swap commits.
             val swipe = progress.floatValue
             if (swipe != 0f && !size.isEmpty()) {
@@ -87,7 +92,10 @@ internal fun GitPanelView(
                 scaleY = scale
                 transformOrigin = TransformOrigin(if (swipe > 0f) 1f else 0f, 0.5f)
             }
-        }, list)
+        }) {
+            tabs()
+            if (overview != null) Box(Modifier.fillMaxHeight(height)) { overview() } else fileList(Modifier, list)
+        }
     }
     if (file != null) {
         val repo = views.local(selected)
@@ -95,7 +103,12 @@ internal fun GitPanelView(
         key(selected, file.path) {
             GitFileView(file, panel.comment, pending, editable, pane,
                 onChange = { onNavigate(panel.copy(comment = it)) }, onAdd = onAdd, onBack = back,
-                previewList = { fileList(Modifier, list.previewCopy()) },
+                previewList = {
+                    Column {
+                        tabs()
+                        fileList(Modifier, list.previewCopy())
+                    }
+                },
                 heading = {
                     Text(title, style = CoderTheme.type.listTitle,
                         modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 12.dp).semantics { heading() })
@@ -131,9 +144,6 @@ private fun GitFileList(views: GitViews, selected: GitView?, result: Result<List
     }
     LazyColumn(modifier.fillMaxWidth(), state = list) {
         item {
-            Text(stringResource(R.string.git_title), style = type.listTitle,
-                modifier = Modifier.padding(start = 20.dp, bottom = 12.dp).semantics { heading() })
-            HorizontalDivider(color = colors.borderDefault)
             GitBranch(repo, tracked, waiting, onRefresh)
             if (waiting && !views.working.connected && views.working.everDirty.isNotEmpty()) {
                 Text(stringResource(R.string.git_offline), Modifier.padding(horizontal = 16.dp),

@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
+import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,6 +36,7 @@ import com.coder.agents.auth.SessionExpired
 import com.coder.agents.ui.theme.CoderTheme
 import com.coder.agents.workspaces.*
 import java.time.Instant
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import okhttp3.HttpUrl
@@ -54,6 +56,9 @@ internal fun WorkspaceScreen(
     initialDelete: Boolean = false,
     initialLogs: String? = null,
     initialPorts: String? = null,
+    // A workspace another section opens, which the loaded rows may not hold.
+    requested: String? = null,
+    onRequested: () -> Unit = {},
 ) {
     val origin = LocalImageOrigin.current
     val icons = remember(origin) { DeploymentIcons(origin) }
@@ -67,6 +72,20 @@ internal fun WorkspaceScreen(
     val snackbar = remember { SnackbarHostState() }
     var selected by rememberSaveable { mutableStateOf(initialActions) }
     var detailId by rememberSaveable { mutableStateOf(initialDetail) }
+    var linked by retain { mutableStateOf<Workspace?>(null) }
+    if (requested != null) LaunchedEffect(requested) {
+        try {
+            linked = if (page?.rows.orEmpty().any { it.id == requested }) null else detail.find(requested)
+            detailId = requested
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: SessionExpired) {
+            onExpired()
+        } catch (_: Exception) {
+            scope.launch { snackbar.showSnackbar(resources.getString(R.string.ws_open_failed)) }
+        }
+        onRequested()
+    }
     var filtering by rememberSaveable { mutableStateOf(false) }
     var now by remember { mutableStateOf(Instant.now()) }
     fun apply(next: WorkspaceQuery) {
@@ -149,7 +168,7 @@ internal fun WorkspaceScreen(
         TerminalPage(host, agent?.lifecycle, agent?.let { detail.forwardHost(workspace, it) }, controller::closeTerminal, onExpired)
         return
     }
-    val row = detailId?.let { id -> page?.rows?.firstOrNull { it.id == id } }
+    val row = detailId?.let { id -> page?.rows?.firstOrNull { it.id == id } ?: linked?.takeIf { it.id == id } }
     if (detailId != null && page != null && row == null) LaunchedEffect(detailId) { detailId = null; controller.closeParameters() }
     if (row != null) {
         Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {

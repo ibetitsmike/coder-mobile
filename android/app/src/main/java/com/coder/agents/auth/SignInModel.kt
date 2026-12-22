@@ -107,7 +107,8 @@ internal class SignedIn(
         protocol = PortProtocolPreference(read, save))
     private val feeds = object : LruCache<String, ConversationFeed>(4) {
         override fun create(key: String) = ConversationFeed(session, key, drafts = drafts, preference = read,
-            save = save, proxy = proxy, skillDirectory = skills, savedDrafts = savedDrafts, writes = writes)
+            save = save, proxy = proxy, skillDirectory = skills, savedDrafts = savedDrafts, writes = writes,
+            costVisible = chats::showsCost, chatCost = chats::chatCost)
     }
 
     fun conversation(id: String): ConversationFeed = feeds.get(id)

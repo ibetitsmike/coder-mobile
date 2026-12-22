@@ -22,7 +22,7 @@ import kotlinx.coroutines.withContext
 
 @Composable
 internal fun gitPanelContent(feed: ConversationFeed, view: ConversationView, chat: ChatSummary, panel: GitPanel,
-    onExpired: () -> Unit, focus: () -> Unit): @Composable (Boolean) -> Unit {
+    onExpired: () -> Unit, onOpenWorkspace: (String) -> Unit, focus: () -> Unit): @Composable (Boolean) -> Unit {
     val git = feed.git
     val workspace = view.record?.workspaceId.takeIf { view.workspaceConnected }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -49,7 +49,7 @@ internal fun gitPanelContent(feed: ConversationFeed, view: ConversationView, cha
     var revision by remember { mutableIntStateOf(0) }
     val result = when {
         local != null -> Result.success(local.files)
-        remote != null && !(waiting && panel.target != null) -> remoteFiles(git, remote, revision, onExpired)
+        remote != null && !panel.overview && !(waiting && panel.target != null) -> remoteFiles(git, remote, revision, onExpired)
         else -> null
     }
     val files = result?.getOrNull()
@@ -73,11 +73,19 @@ internal fun gitPanelContent(feed: ConversationFeed, view: ConversationView, cha
                     if (path == null) Toast.makeText(context, R.string.git_no_diff, Toast.LENGTH_SHORT).show()
                 }
             }
-            selected != panel.selected || (panel.path != null && files != null && files.none { it.path == panel.path }) -> navigate(GitPanel(selected))
+            selected != panel.selected || (panel.path != null && files != null && files.none { it.path == panel.path }) ->
+                navigate(GitPanel(selected, overview = panel.overview))
         }
     }
+    LaunchedEffect(panel.overview) { feed.panelOverview = panel.overview }
     return { pane ->
         GitPanelView(views, selected, panel, result, waiting, editable, pane, view.composer.draft.comments,
+            tabs = { PanelTabs(pane, panel.overview) { navigate(panel.copy(overview = it)) } },
+            overview = if (panel.overview) ({
+                ChatOverviewTab(feed, view, chat, if (workspace == null) WorkingTree() else tree, onExpired, onOpenWorkspace) {
+                    navigate(GitPanel(it))
+                }
+            }) else null,
             onNavigate = ::navigate, onRefresh = ::refresh, onCommit = {
                 feed.edit { it.appendCommit(prompt) }
                 navigate(null)

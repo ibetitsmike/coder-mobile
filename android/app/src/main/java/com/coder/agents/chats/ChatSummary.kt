@@ -25,6 +25,9 @@ internal data class ChatSummary(
     val archived: Boolean = false,
     val primary: ChatDiff? = null,
     val shared: Boolean = false,
+    val summaryText: String? = null,
+    val createdAt: Instant? = null,
+    val rootChatId: String? = null,
 ) {
     val headBranch get() = primary?.headBranch
     val summary = when (status) {
@@ -37,6 +40,8 @@ internal data class ChatSummary(
     val additions = sole?.additions ?: 0
     val deletions = sole?.deletions ?: 0
     val openPr = diffs.any { it.state == "open" }
+    // A chat's cost covers its whole tree (chatHelpers.ts getChatCostTreeID).
+    val costTreeId = rootChatId ?: parentId ?: id
 }
 
 internal data class DiffRef(val origin: String, val branch: String)
@@ -54,6 +59,8 @@ internal data class ChatDiff(
     val files: Int = 0,
     val commits: Int? = null,
     val draft: Boolean = false,
+    val changesRequested: Boolean = false,
+    val approved: Boolean? = null,
 )
 
 internal data class ChatPage(val rows: List<ChatSummary>, val rawCount: Int)
@@ -99,6 +106,9 @@ internal fun JSONObject.toChatSummary(includeChildren: Boolean = true): ChatSumm
         pinOrder = if (isNull("pin_order")) null else optInt("pin_order"),
         projectId = optional("project_id"),
         lastTurn = optional("last_turn_summary"),
+        summaryText = optional("summary")?.ifBlank { null },
+        createdAt = optional("created_at")?.let { OffsetDateTime.parse(it).toInstant() },
+        rootChatId = optional("root_chat_id")?.ifEmpty { null },
         error = optJSONObject("last_error")?.optional("message"),
         titleUpdatedAt = optional("title_updated_at")?.let { OffsetDateTime.parse(it).toInstant() },
         diffs = if (diffs == null) emptyList() else List(diffs.length()) { diffs.getJSONObject(it).toDiff() },
@@ -117,6 +127,7 @@ internal fun JSONObject.toDiff() = ChatDiff(
     optional("pull_request_title")?.ifBlank { null }, optional("base_branch")?.ifBlank { null },
     optional("head_branch")?.ifBlank { null }, optInt("changed_files"),
     if (isNull("commits")) null else optInt("commits"), optBoolean("pull_request_draft"),
+    optBoolean("changes_requested"), if (isNull("approved")) null else optBoolean("approved"),
 )
 
 internal fun JSONObject.optional(key: String): String? = if (isNull(key)) null else optString(key)
