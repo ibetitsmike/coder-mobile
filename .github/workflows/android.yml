@@ -7,12 +7,22 @@ on:
       - shared/**
       - ios/Packages/CoderFeatures/Sources/ProjectsFeature/Resources/EmojiPickerData.json
       - .github/workflows/android.yml
+  # A pull request can only read its own Gradle cache and main's. Run on main
+  # when a file in setup-java's cache key changes, so that new ones start warm.
+  push:
+    branches: [main]
+    paths:
+      - android/**/*.gradle.kts
+      - android/gradle.properties
+      - android/gradle/wrapper/gradle-wrapper.properties
+      - .github/workflows/android.yml
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: android-pr-${{ github.event.pull_request.number }}
+  group: android-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
