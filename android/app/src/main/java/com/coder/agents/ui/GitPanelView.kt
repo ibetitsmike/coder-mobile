@@ -46,7 +46,7 @@ internal fun GitPanelView(
     editable: Boolean,
     pane: Boolean,
     pending: List<LineComment>,
-    tabs: @Composable () -> Unit = {},
+    tabs: @Composable () -> Unit,
     // Replaces the file list while the Overview tab is selected.
     overview: (@Composable () -> Unit)? = null,
     onNavigate: (GitPanel?) -> Unit,
@@ -103,7 +103,12 @@ internal fun GitPanelView(
         key(selected, file.path) {
             GitFileView(file, panel.comment, pending, editable, pane,
                 onChange = { onNavigate(panel.copy(comment = it)) }, onAdd = onAdd, onBack = back,
-                previewList = { fileList(Modifier, list.previewCopy()) },
+                previewList = {
+                    Column {
+                        tabs()
+                        fileList(Modifier, list.previewCopy())
+                    }
+                },
                 heading = {
                     Text(title, style = CoderTheme.type.listTitle,
                         modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 12.dp).semantics { heading() })
@@ -139,9 +144,6 @@ private fun GitFileList(views: GitViews, selected: GitView?, result: Result<List
     }
     LazyColumn(modifier.fillMaxWidth(), state = list) {
         item {
-            Text(stringResource(R.string.git_title), style = type.listTitle,
-                modifier = Modifier.padding(start = 20.dp, bottom = 12.dp).semantics { heading() })
-            HorizontalDivider(color = colors.borderDefault)
             GitBranch(repo, tracked, waiting, onRefresh)
             if (waiting && !views.working.connected && views.working.everDirty.isNotEmpty()) {
                 Text(stringResource(R.string.git_offline), Modifier.padding(horizontal = 16.dp),

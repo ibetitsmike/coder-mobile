@@ -644,7 +644,7 @@ private fun sampleOverviewRepos(): Map<String, LocalRepository> {
     fun diff(plus: Int, minus: Int) = buildString {
         appendLine("--- a/file.go")
         appendLine("+++ b/file.go")
-        appendLine("@@")
+        appendLine("@@ -1,$minus +1,$plus @@")
         repeat(plus) { appendLine("+    tick()") }
         repeat(minus) { appendLine("-    sleep()") }
     }
@@ -777,7 +777,7 @@ private fun SampleGit(composer: SampleComposer, pane: Boolean = false, expanded:
     val prompt = stringResource(R.string.git_prompt)
     var panel by retain { mutableStateOf(GitPanel(working, repo.files.first().path.takeIf { expanded })) }
     GitPanelView(views, panel.selected, panel, Result.success(repo.files), waiting = false, editable = true,
-        pane = pane, pending = composer.draft.comments, onNavigate = { if (it == null) dismiss() else panel = it },
+        pane = pane, pending = composer.draft.comments, tabs = { PanelTabs(pane, overview = false) {} }, onNavigate = { if (it == null) dismiss() else panel = it },
         onRefresh = {}, onCommit = { composer.commit(prompt); dismiss() }, onAdd = {
             composer.add(it)
             if (pane) panel = panel.copy(comment = null) else dismiss()
