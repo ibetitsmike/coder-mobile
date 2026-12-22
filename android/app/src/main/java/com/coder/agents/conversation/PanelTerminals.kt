@@ -3,16 +3,15 @@ package com.coder.agents.conversation
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.coder.agents.chats.optional
 import com.coder.agents.git.GitPanel
 import com.coder.agents.terminal.TerminalHost
 import com.coder.agents.terminal.TerminalTarget
 import com.coder.agents.terminal.newTerminalToken
 import java.util.UUID
-import org.json.JSONObject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
+import org.json.JSONObject
 
 // A terminal tab the user opened, stored with the web's other panel tabs
 // (site/src/pages/AgentsPage/utils/rightPanelTabs.ts).
@@ -55,13 +54,12 @@ internal inline fun namedTerminals(tabs: List<PanelTerminalTab>, name: (Int) -> 
 // The terminal tabs of one chat's panel (iOS ChatPanelModel). Their hosts live
 // here, so a tab switch, a rotation or leaving the chat keeps the session.
 internal class PanelTerminals(
-    private val chatId: String,
+    chatId: String,
     private val state: StateFlow<ConversationView>,
     private val panel: MutableStateFlow<GitPanel?>,
     private val terminalFor: (title: String, TerminalTarget) -> TerminalHost,
-    private val userTabs: PanelTabs,
+    private val saved: SavedPanelTabs,
     private val read: (String) -> String?,
-    private val write: (String, String?) -> Unit,
 ) {
     private val activeKey = "agents.last-active-tab.$chatId"
     private val hiddenKey = "agents.default-terminal-hidden.$chatId"
@@ -78,8 +76,7 @@ internal class PanelTerminals(
     val tabs: List<PanelTerminalTab>
         get() {
             if (state.value.boundAgent == null) return emptyList()
-            val saved = userTabs.terminals
-            return if (hidden) saved else listOf(PanelTerminalTab.builtIn(builtInToken)) + saved
+            return if (hidden) saved.terminals else listOf(PanelTerminalTab.builtIn(builtInToken)) + saved.terminals
         }
 
     val active get() = tabs.let { tabs -> tabs.firstOrNull { it.id == selectedId } ?: tabs.firstOrNull() }
@@ -104,13 +101,13 @@ internal class PanelTerminals(
     // A command app has one terminal tab.
     fun openApp(id: String, label: String, command: String) {
         if (!canCreate) return
-        val open = userTabs.terminals.firstOrNull { it.sourceAppId == id }
+        val open = saved.terminals.firstOrNull { it.sourceAppId == id }
         if (open != null) select(open.id) else add(PanelTerminalTab.make(label, command, id))
     }
 
     private fun add(tab: PanelTerminalTab) {
-        userTabs.terminals += tab
-        userTabs.save()
+        saved.terminals += tab
+        saved.save()
         select(tab.id)
     }
 
@@ -125,8 +122,8 @@ internal class PanelTerminals(
             hidden = true
             persist(hiddenKey, "true")
         } else {
-            userTabs.terminals.removeAll { it.id == id }
-            userTabs.save()
+            saved.terminals = saved.terminals.filter { it.id != id }
+            saved.save()
         }
         if (!wasActive) return
         val index = before.indexOfFirst { it.id == id }
@@ -143,8 +140,8 @@ internal class PanelTerminals(
     fun restart(id: String) {
         val token = newTerminalToken()
         if (id == PanelTerminalTab.builtInId) saveToken(token) else {
-            userTabs.terminals.replaceAll { if (it.id == id) it.copy(reconnectionToken = token) else it }
-            userTabs.save()
+            saved.terminals = saved.terminals.map { if (it.id == id) it.copy(reconnectionToken = token) else it }
+            saved.save()
         }
         hosts[id]?.restart(token)
     }
@@ -171,5 +168,5 @@ internal class PanelTerminals(
         persist(tokenKey, token)
     }
 
-    private fun persist(key: String, value: String) = userTabs.persist(key, value)
+    private fun persist(key: String, value: String) = saved.persist(key, value)
 }

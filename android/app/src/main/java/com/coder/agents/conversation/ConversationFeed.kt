@@ -141,8 +141,7 @@ internal class ConversationFeed(
     chatCost: suspend (String) -> ChatCost? = { null },
     // Null in the demo, which has no workspace to connect to.
     terminalFor: ((title: String, TerminalTarget) -> TerminalHost)? = null,
-    // Null in the demo and for deployments without the open-preview experiment.
-    previewSupport: PanelPreviewSupport? = null,
+    previewSupport: PreviewSupport? = null,
     val portProtocol: PortProtocolPreference = PortProtocolPreference({ null }, { _, _ -> }),
 ) {
     val origin get() = session.account.origin
@@ -167,9 +166,9 @@ internal class ConversationFeed(
         }
     private val state = MutableStateFlow(ConversationView())
     val view = state.asStateFlow()
-    private val userTabs = PanelTabs(id, view, preference, save)
-    val terminals = terminalFor?.let { PanelTerminals(id, view, git.panel, it, userTabs, preference, save) }
-    val previews = previewSupport?.let { PanelPreviews(id, view, git.panel, it, userTabs, session.account.id, preference, save) }
+    private val panelTabs = SavedPanelTabs(id, view, preference, save)
+    val terminals = terminalFor?.let { PanelTerminals(id, view, git.panel, it, panelTabs, preference) }
+    val previews = previewSupport?.let { PanelPreviews(id, view, git.panel, it, panelTabs, preference) }
 
     // ChatWorkspaceWatch.startWorkspace. The workspace watch reports the build.
     fun startWorkspace() {
@@ -464,6 +463,7 @@ internal class ConversationFeed(
         launch { queuePermissions() }
         launch { fetchPages() }
         launch { refreshRecord() }
+        launch { previews?.load() }
         launch { state.watchWorkspace(session, requests, sockets, workspaceRetries, ::refresh) }
         launch {
             state.first { it.portForwardAgent != null }

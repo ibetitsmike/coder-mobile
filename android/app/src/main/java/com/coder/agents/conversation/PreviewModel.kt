@@ -1,54 +1,40 @@
 package com.coder.agents.conversation
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.auth.Session
-import com.coder.agents.chats.optional
+import com.coder.agents.auth.SessionExpired
 import java.io.IOException
 import java.net.URI
 import java.net.URISyntaxException
 import java.security.MessageDigest
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import okhttp3.HttpUrl
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
-import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONException
 import org.json.JSONObject
 
-// A preview an open_preview call published: the web's NewPreviewTab
-// (utils/rightPanelTabs.ts), parsed by parseOpenPreviewResult.
+// A preview an open_preview call published.
 internal data class AppPreviewTarget(
-    val id: String,
     val title: String,
     val workspaceId: String,
     val agentName: String,
     val slug: String,
     val urlPath: String? = null,
 ) {
-    // The address and sign-in body. The app has no proxy selection, so the
-    // region is left out, which picks the primary.
-    fun request() = AppPreviewSignInRequest(agentName, slug, urlPath)
+    // AppPreviewSignInRequest (codersdk/apppreviews.go). Without a region coderd
+    // picks the primary one.
+    fun request(): JSONObject = JSONObject().put("agent_name", agentName).put("preview_slug", slug)
+        .putOpt("url_path", urlPath)
 }
 
-// AppPreviewSignInRequest (codersdk/apppreviews.go).
-internal class AppPreviewSignInRequest(
-    val agentName: String,
-    val previewSlug: String,
-    val urlPath: String? = null,
-) {
-    fun encode(): JSONObject = JSONObject()
-        .put("agent_name", agentName)
-        .put("preview_slug", previewSlug)
-        .also { urlPath?.let { path -> it.put("url_path", path) } }
-}
-
-// AppPreviewSignInResponse: how a client frames a preview. The decode checks
-// what framing requires, because the web view trusts these fields.
+// How to frame a preview. The web view trusts these fields, so decode checks
+// them. The url can carry a sign-in token: never log it.
 internal class AppPreviewSignInResponse(val url: String, val origin: String, val sandbox: String) {
     companion object {
         private val sandboxTokens = setOf("allow-scripts", "allow-same-origin", "allow-forms")
@@ -94,38 +80,31 @@ internal class AppPreviewSignInResponse(val url: String, val origin: String, val
 
 internal sealed interface PreviewPhase {
     data object Loading : PreviewPhase
-
-    data class Failed(val message: String?) : PreviewPhase
-
-    // The address to frame, from the address or the sign-in request.
-    data class Frame(val address: AppPreviewSignInResponse) : PreviewPhase
+    class Failed(val message: String?) : PreviewPhase
+    class Frame(val address: AppPreviewSignInResponse) : PreviewPhase
 }
 
-// A panel tab's kept web view (iOS AppPreviewWebViewSlot): the ui layer sets
-// it when it builds one, and release destroys it.
 internal interface PreviewWebViewSlot {
     fun release()
 }
 
-// parseOpenPreviewResult (OpenPreviewTool.tsx:20-50). coderd checks the slug
-// and path in full on every request, so only their shape is checked here.
-internal fun parseOpenPreviewResult(result: JSONObject?, toolId: String): AppPreviewTarget? {
-    if (result == null) return null
-    val title = result.optional("title") ?: return null
-    if (!isPreviewTitle(title)) return null
-    val workspaceId = result.optional("workspace_id") ?: return null
-    val agentName = result.optional("agent_name") ?: return null
-    val slug = result.optional("preview_slug")?.takeIf { it.startsWith("preview--") } ?: return null
-    val urlPath = if (result.has("url_path")) {
-        // The web rejects a null url_path like a non string one.
-        result.optional("url_path")?.takeIf { it.startsWith("/") } ?: return null
-    } else null
-    return AppPreviewTarget(toolId, title, workspaceId, agentName, slug, urlPath)
+// parseOpenPreviewResult (OpenPreviewTool.tsx). coderd checks the slug and the
+// path in full on every request.
+internal fun parseOpenPreviewResult(result: JSONObject?): AppPreviewTarget? {
+    fun text(key: String) = result?.opt(key) as? String
+    val path = text("url_path")
+    if (result?.has("url_path") == true && path?.startsWith("/") != true) return null
+    return AppPreviewTarget(
+        title = text("title")?.takeIf(::isPreviewTitle) ?: return null,
+        workspaceId = text("workspace_id") ?: return null,
+        agentName = text("agent_name") ?: return null,
+        slug = text("preview_slug")?.takeIf { it.startsWith("preview--") } ?: return null,
+        urlPath = path,
+    )
 }
 
-// 1 to 80 code points, none a control, format (bidirectional overrides among
-// them), line or paragraph separator, which could disguise the title the
-// user decides to open.
+// Control, format (including bidirectional overrides) and separator characters
+// could disguise the title the user decides to open.
 internal fun isPreviewTitle(title: String): Boolean {
     if (title.codePointCount(0, title.length) !in 1..80) return false
     var index = 0
@@ -140,141 +119,105 @@ internal fun isPreviewTitle(title: String): Boolean {
     return true
 }
 
-// The web view storage previews load with, one per account, so a preview
-// host's session cookie outlives the sheet but never passes to another
-// account on the device (iOS AppPreviewDataStore.identifier).
+// Each account has its own web view storage (DECISIONS P29).
 internal fun previewProfileName(origin: HttpUrl, userId: String): String {
     val digest = MessageDigest.getInstance("SHA-256")
         .digest("coder-preview\n$origin\n$userId".toByteArray(Charsets.UTF_8))
-    // RFC 9562 version 8 (custom), variant 10.
-    digest[6] = ((digest[6].toInt() and 0x0F) or 0x80).toByte()
-    digest[8] = ((digest[8].toInt() and 0x3F) or 0x80).toByte()
-    val hex = digest.copyOf(16).joinToString("") { "%02x".format(it.toInt() and 0xFF) }
-    return "${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}"
+    return "preview-" + digest.joinToString("") { "%02x".format(it) }
 }
 
-// PreviewFrame (RightPanel/PreviewFrame.tsx): fetches where the preview loads
-// on every open, frames it with the preview session it already has, and signs
-// in only when the preview host says that session is missing.
+// PreviewFrame.tsx: asks where the preview loads, frames it with the session
+// the web view already has, and signs in only when the preview host asks.
 internal class PreviewModel(
     val target: AppPreviewTarget,
-    internal val deploymentOrigin: HttpUrl,
-    internal val userId: String,
-    private val requestAddress: suspend (AppPreviewSignInRequest) -> AppPreviewSignInResponse,
-    private val requestSignIn: suspend (AppPreviewSignInRequest) -> AppPreviewSignInResponse,
+    val deployment: HttpUrl,
+    val profile: String,
     private val scope: CoroutineScope,
+    private val onExpired: () -> Unit,
+    private val request: suspend (path: String, body: JSONObject) -> JSONObject,
 ) {
     private var address by mutableStateOf<AppPreviewSignInResponse?>(null)
-    private var addressError by mutableStateOf<String?>(null)
-    private var addressFailed = false
-    private var fetchingAddress = false
-
-    // One mount of the web's SignInOnRequestFrame: a reload starts a new one,
-    // which loads the frame again and may sign in again.
-    var mount by mutableStateOf(0)
-        private set
-    private var signInRequested = false
-    private var signingIn by mutableStateOf(false)
     private var signedIn by mutableStateOf<AppPreviewSignInResponse?>(null)
-    private var signInError by mutableStateOf<String?>(null)
-    internal var slot: PreviewWebViewSlot? = null
+    private var signingIn by mutableStateOf(false)
+    private var failure by mutableStateOf<PreviewPhase.Failed?>(null)
+    private var loading: Job? = null
+    private var signIn: Job? = null
+    var slot: PreviewWebViewSlot? = null
+
+    // Counts the loads. Each may sign in once.
+    var mount by mutableIntStateOf(0)
+        private set
 
     val phase: PreviewPhase
         get() {
-            val current = address ?: return addressError?.let(PreviewPhase::Failed) ?: PreviewPhase.Loading
-            signInError?.let { return PreviewPhase.Failed(it) }
-            if (signingIn) return PreviewPhase.Loading
-            return PreviewPhase.Frame(signedIn ?: current)
+            val current = signedIn ?: address
+            return failure ?: if (current == null || signingIn) PreviewPhase.Loading else PreviewPhase.Frame(current)
         }
 
-    // new URL(address.origin).host: the host and any port.
-    val host: String?
-        get() {
-            val url = address?.origin?.toHttpUrlOrNull() ?: return null
-            return if (url.port == 443) url.host else "${url.host}:${url.port}"
-        }
+    val host get() = address?.origin?.removePrefix("https://")
 
-    suspend fun load() {
-        if (address != null || fetchingAddress) return
-        fetchingAddress = true
-        try {
-            address = requestAddress(target.request())
-            addressError = null
-            addressFailed = false
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: IOException) {
-            addressError = (e as? HttpFailure)?.apiMessage
-            addressFailed = true
-        } finally {
-            fetchingAddress = false
-        }
+    fun load() {
+        if (address != null || failure != null || loading?.isActive == true) return
+        loading = scope.launch { address = ask("address") }
     }
 
-    // The header's Reload: frames the preview again and, after an address
-    // error, fetches the address again.
     fun reload() {
-        mount += 1
-        signInRequested = false
+        mount++
+        signIn?.cancel()
+        signIn = null
         signingIn = false
         signedIn = null
-        signInError = null
-        if (addressFailed) {
-            addressError = null
-            addressFailed = false
-            scope.launch { load() }
-        }
+        failure = null
+        load()
     }
 
-    // The preview host's coder-preview-sign-in-needed message from the framed
-    // preview. Script in the preview can post it too, so a mount signs in at
-    // most once, and only for the address's own origin.
+    // Script in the preview can send the same message, so a load signs in at
+    // most once.
     fun signInNeeded(origin: String, mount: Int) {
-        if (mount != this.mount || signInRequested) return
-        val current = address ?: return
-        if (origin != current.origin) return
-        signInRequested = true
+        if (mount != this.mount || signIn != null || origin != address?.origin) return
         signingIn = true
-        scope.launch {
-            try {
-                val response = requestSignIn(target.request())
-                if (mount != this@PreviewModel.mount) return@launch
-                signedIn = response
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: IOException) {
-                if (mount != this@PreviewModel.mount) return@launch
-                signInError = (e as? HttpFailure)?.apiMessage
-            }
+        signIn = scope.launch {
+            signedIn = ask("sign-in")
             signingIn = false
         }
     }
 
-    // Drops the tab's web view, when the model leaves the live limit, the tab
-    // closes or the preview loads again.
-    internal fun release() {
+    fun crashed() {
+        release()
+        failure = PreviewPhase.Failed(null)
+    }
+
+    fun release() {
         slot?.release()
         slot = null
     }
+
+    fun close() {
+        loading?.cancel()
+        signIn?.cancel()
+        release()
+    }
+
+    private suspend fun ask(path: String): AppPreviewSignInResponse? = try {
+        AppPreviewSignInResponse.decode(request(path, target.request()), deployment)
+            .also { if (it == null) failure = PreviewPhase.Failed(null) }
+    } catch (_: SessionExpired) {
+        onExpired()
+        null
+    } catch (e: IOException) {
+        failure = PreviewPhase.Failed((e as? HttpFailure)?.apiMessage)
+        null
+    } catch (_: JSONException) {
+        failure = PreviewPhase.Failed(null)
+        null
+    }
 }
 
-// The preview endpoints (api/queries/previews.ts). Fetching the address mints
-// no key; signing in to the preview host does.
-internal fun PreviewModel(
-    session: Session,
-    scope: CoroutineScope,
-    target: AppPreviewTarget,
-): PreviewModel {
+internal fun previewModel(session: Session, scope: CoroutineScope, target: AppPreviewTarget, onExpired: () -> Unit): PreviewModel {
     val origin = session.account.origin
-    fun url(path: String): HttpUrl {
-        require(validResourceId(target.workspaceId))
-        return origin.resolve("/api/experimental/workspaces")!!.newBuilder()
-            .addPathSegment(target.workspaceId).addPathSegment("app-previews").addPathSegment(path).build()
+    return PreviewModel(target, origin, previewProfileName(origin, session.account.id), scope, onExpired) { path, body ->
+        val url = origin.newBuilder().encodedPath("/api/experimental/workspaces").addPathSegment(target.workspaceId)
+            .addPathSegment("app-previews").addPathSegment(path).build()
+        JSONObject(session.request(Request.Builder().url(url).post(body.jsonBody()).build()))
     }
-    suspend fun send(path: String, request: AppPreviewSignInRequest): AppPreviewSignInResponse {
-        val body = request.encode().toString().toRequestBody("application/json".toMediaType())
-        val data = JSONObject(session.request(Request.Builder().url(url(path)).post(body).build()))
-        return AppPreviewSignInResponse.decode(data, origin) ?: throw IOException()
-    }
-    return PreviewModel(target, origin, session.account.id, { send("address", it) }, { send("sign-in", it) }, scope)
 }

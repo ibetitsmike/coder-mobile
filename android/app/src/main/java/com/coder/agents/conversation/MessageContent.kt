@@ -25,6 +25,7 @@ internal data class ToolResult(
     val reasoning: String,
     val createdAt: Instant? = null,
     val acp: AcpStream? = null,
+    val mcpServerConfigId: String? = null,
 )
 
 internal data class MessageContent(
@@ -160,6 +161,7 @@ internal data class MessageContent(
             reasoning = if (final) "" else previous?.reasoning.orEmpty() + reasoning,
             createdAt = part.partTime("created_at") ?: previous?.createdAt,
             acp = acp,
+            mcpServerConfigId = part.optional("mcp_server_config_id") ?: previous?.mcpServerConfigId,
         )
         val toolName = name ?: old?.name
         val invalidate = streaming && final && toolName != null && toolName.isWorkspaceTool() && id !in workspaceChanges

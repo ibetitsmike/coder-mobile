@@ -2,21 +2,16 @@ package com.coder.agents.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,12 +19,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.coder.agents.R
 import com.coder.agents.conversation.ConversationFeed
 import com.coder.agents.conversation.ConversationView
-import com.coder.agents.conversation.PanelTerminalItem
 import com.coder.agents.conversation.PanelTerminals
 import com.coder.agents.conversation.StartAction
 import com.coder.agents.conversation.boundAgent
@@ -49,7 +42,9 @@ internal fun TerminalPanel(feed: ConversationFeed, view: ConversationView, pane:
     }
     Column(Modifier.fillMaxSize().imePadding()) {
         if (items.isNotEmpty() || terminals.canCreate) {
-            TerminalTabs(terminals, items, terminals.active?.id, terminals.canCreate, pane)
+            val canCreate = terminals.canCreate
+            PanelCapsules(stringResource(R.string.panel_terminals), items.map { PanelCapsule(it.tab.id, it.label) },
+                terminals.active?.id, terminals::select, { terminals.close(it) }) { NewTerminalButton(terminals, canCreate, pane) }
             HorizontalDivider(color = CoderTheme.colors.borderDefault)
         }
         val tab = terminals.active
@@ -70,51 +65,16 @@ internal fun TerminalPanel(feed: ConversationFeed, view: ConversationView, pane:
 }
 
 @Composable
-private fun TerminalTabs(terminals: PanelTerminals, items: List<PanelTerminalItem>, active: String?, canCreate: Boolean, pane: Boolean) {
+private fun NewTerminalButton(terminals: PanelTerminals, enabled: Boolean, pane: Boolean) {
     val colors = CoderTheme.colors
-    val group = stringResource(R.string.panel_terminals)
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp)
-        .semantics { contentDescription = group; collectionInfo = CollectionInfo(1, items.size) },
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (item in items) key(item.tab.id) {
-            TerminalCapsule(item.label, item.tab.id == active, { terminals.select(item.tab.id) }, { terminals.close(item.tab.id) })
-        }
-        val label = stringResource(R.string.panel_new_terminal_tab)
-        Surface(onClick = terminals::create, enabled = canCreate, shape = CircleShape, color = colors.surfaceRaised,
-            contentColor = colors.contentSecondary, border = BorderStroke(1.dp, colors.borderSecondary),
-            modifier = Modifier.heightIn(min = 36.dp).semantics { contentDescription = label }) {
-            Row(Modifier.padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Icon(painterResource(R.drawable.ic_plus), null, Modifier.size(16.dp))
-                if (pane) Text(stringResource(R.string.panel_new_terminal), style = CoderTheme.type.bodySmall)
-            }
-        }
-    }
-}
-
-@Composable
-internal fun TerminalCapsule(label: String, active: Boolean, onSelect: () -> Unit, onClose: () -> Unit) {
-    val colors = CoderTheme.colors
-    val close = stringResource(R.string.panel_close_tab, label)
-    var menu by remember { mutableStateOf(false) }
-    Box {
-        Surface(shape = CircleShape, color = if (active) colors.surfaceInvert else colors.surfaceSecondary,
-            contentColor = if (active) colors.contentInvert else colors.contentSecondary,
-            border = if (active) null else BorderStroke(1.dp, colors.borderSecondary),
-            modifier = Modifier.minimumInteractiveComponentSize()) {
-            Box(Modifier.combinedClickable(role = Role.Tab, onLongClick = { menu = true }, onClick = onSelect)
-                .semantics { selected = active; customActions = listOf(CustomAccessibilityAction(close) { onClose(); true }) }
-                .heightIn(min = 36.dp).widthIn(max = 220.dp).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
-                Text(label, style = CoderTheme.type.code, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
-        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = colors.surfaceRaised) {
-            DropdownMenuItem(text = { Text(close, style = CoderTheme.type.bodySmall, color = colors.contentDestructive) },
-                leadingIcon = { Icon(painterResource(R.drawable.ic_queue_remove), null, Modifier.size(20.dp), tint = colors.contentDestructive) },
-                onClick = {
-                    menu = false
-                    onClose()
-                })
+    val label = stringResource(R.string.panel_new_terminal_tab)
+    Surface(onClick = terminals::create, enabled = enabled, shape = CircleShape, color = colors.surfaceRaised,
+        contentColor = colors.contentSecondary, border = BorderStroke(1.dp, colors.borderSecondary),
+        modifier = Modifier.heightIn(min = 36.dp).semantics { contentDescription = label }) {
+        Row(Modifier.padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Icon(painterResource(R.drawable.ic_plus), null, Modifier.size(16.dp))
+            if (pane) Text(stringResource(R.string.panel_new_terminal), style = CoderTheme.type.bodySmall)
         }
     }
 }

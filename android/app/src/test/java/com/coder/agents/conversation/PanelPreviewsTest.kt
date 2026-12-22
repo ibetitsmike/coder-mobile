@@ -1,0 +1,119 @@
+package com.coder.agents.conversation
+
+import com.coder.agents.R
+import com.coder.agents.git.GitPanel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.TestScope
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import org.json.JSONArray
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class PanelPreviewsTest {
+    private val values = mutableMapOf<String, String?>()
+    private val released = mutableListOf<String>()
+    private val shown = MutableStateFlow<GitPanel?>(GitPanel(tab = PanelTab.Git))
+    private var enabled = true
+    private fun view(workspace: String = "w", agent: String = "main", owner: String = "me", archived: Boolean = false) = ConversationView(
+        record = ChatRecord("Chat", "running", archived, workspace, null, agent = "a"),
+        workspace = BoundWorkspace("work", ownerId = owner, status = "running", agents = mapOf("a" to BoundAgent("a", agent, true, false))))
+    private val state = MutableStateFlow(view())
+    private val saved by lazy { SavedPanelTabs("c", state, values::get, values::set) }
+    private val support = PreviewSupport("me", { enabled }, {}) { target ->
+        PreviewModel(target, "https://coder.example.com/".toHttpUrl(), "p", TestScope(), {}) { _, _ -> error("not asked") }.also {
+            it.slot = object : PreviewWebViewSlot { override fun release() { released += target.slug } }
+        }
+    }
+    private val previews by lazy { PanelPreviews("c", state, shown, support, saved, values::get) }
+    private fun target(slug: String, title: String = slug) = AppPreviewTarget(title, "w", "main", "preview--$slug")
+    private fun kinds() = JSONArray(values["agents.right-panel-tabs.c"]).let { rows -> List(rows.length()) { rows.getJSONObject(it).getString("kind") } }
+
+    @Test fun `opening shows the tab, and the same preview again only takes the new title`() {
+        previews.open(target("a", "First"))
+        assertEquals(PanelTab.Preview, shown.value?.tab)
+        val tab = previews.active!!
+        val model = previews.model(tab)
+        previews.open(target("b"))
+        previews.open(target("a", "Second"))
+        assertEquals(listOf("Second", "b"), previews.tabs.map { it.target.title })
+        assertEquals(tab.id, previews.active?.id)
+        assertEquals(1, model.mount)
+        assertSame(model, previews.model(previews.active!!))
+        assertEquals(tab.id, values["agents.last-active-tab.c"])
+    }
+
+    @Test fun `terminals and previews never undo each other's writes`() {
+        val terminals = PanelTerminals("c", state, shown, { _, _ -> error("no host") }, saved, values::get)
+        previews.open(target("a"))
+        terminals.create()
+        previews.open(target("b"))
+        assertEquals(listOf("terminal", "preview", "preview"), kinds())
+        previews.close(previews.tabs.first().id)
+        terminals.create()
+        assertEquals(listOf("terminal", "terminal", "preview"), kinds())
+        terminals.close(terminals.tabs.last().id)
+        assertEquals(listOf("terminal", "preview"), kinds())
+        val restored = SavedPanelTabs("c", state, values::get, values::set)
+        assertEquals(saved.previews, restored.previews)
+        assertEquals(saved.terminals, restored.terminals)
+    }
+
+    @Test fun `closing goes left, then right, then to Summary`() {
+        listOf("a", "b", "c").forEach { previews.open(target(it)) }
+        val (a, b, c) = previews.tabs
+        previews.select(b.id)
+        previews.close(b.id)
+        assertEquals(a, previews.active)
+        previews.close(a.id)
+        assertEquals(c, previews.active)
+        previews.close(c.id)
+        assertNull(previews.active)
+        assertEquals(PanelTab.Summary, shown.value?.tab)
+        assertEquals("summary", values["agents.last-active-tab.c"])
+    }
+
+    @Test fun `only three web views live, and the least recently shown goes first`() {
+        val tabs = listOf("a", "b", "c", "d").onEach { previews.open(target(it)) }.let { previews.tabs }
+        val first = previews.model(tabs[0])
+        previews.model(tabs[1])
+        previews.model(tabs[2])
+        previews.model(tabs[0])
+        previews.model(tabs[3])
+        assertEquals(listOf("preview--b"), released)
+        assertSame(first, previews.model(tabs[0]))
+        previews.close(tabs[0].id)
+        previews.disconnect()
+        assertEquals(setOf("preview--a", "preview--b", "preview--c", "preview--d"), released.toSet())
+        assertNotSame(first, previews.model(tabs[1]))
+    }
+
+    @Test fun `tabs follow the workspace, its agent and the experiment, and stay saved`() {
+        previews.open(target("a"))
+        for (other in listOf(view(workspace = "other"), view(agent = "second"), ConversationView())) {
+            state.value = other
+            assertTrue(previews.tabs.isEmpty())
+        }
+        state.value = view()
+        enabled = false
+        assertTrue(previews.tabs.isEmpty())
+        enabled = true
+        assertEquals(1, previews.tabs.size)
+    }
+
+    @Test fun `only the owner opens previews of the chat's own workspace`() {
+        assertNull(previews.blocked(target("a"), view()))
+        assertEquals(R.string.preview_other_workspace, previews.blocked(target("a"), view(workspace = "other")))
+        assertEquals(R.string.preview_other_workspace, previews.blocked(target("a"), view(agent = "second")))
+        assertEquals(R.string.preview_owner_only, previews.blocked(target("a"), view(owner = "someone")))
+    }
+
+    @Test fun `an archived chat writes nothing`() {
+        state.value = view(archived = true)
+        previews.open(target("a"))
+        assertTrue(values.isEmpty())
+    }
+}

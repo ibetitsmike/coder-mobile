@@ -150,8 +150,8 @@ private fun ConversationTool(tool: MessageBlock.Tool, result: ToolResult?, runni
         WorkspaceTool(name, label, output, running, failed, view)
         return
     }
-    if (name == "open_preview" || name.endsWith("__open_preview")) {
-        OpenPreviewTool(tool, args, output, running, failed, view, feed)
+    if (name == "open_preview") {
+        OpenPreviewTool(tool.mcpServerConfigId ?: result?.mcpServerConfigId, args, output, running, failed, view, feed?.previews)
         return
     }
     val shown = when (name) {

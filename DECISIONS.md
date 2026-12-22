@@ -985,6 +985,12 @@ every open and relaunch but protect nothing more. The store mainly keeps the
 previewed app's own state: its cookies, local storage and caches, as the
 browser keeps them for the web.
 
+Android keeps the same storage in a WebView profile per deployment and user
+(`androidx.webkit` `Profile`), never the default one that every web view of the
+app shares. A WebView without profiles shows no previews. WebView cannot delete
+a profile the running app loaded, so signing out clears it and the next launch
+deletes it.
+
 ### P30 Terminal alerts stack their action on a phone's narrow panel (2026-12-10)
 
 The web shows each terminal alert as one row: icon, text, action, Dismiss

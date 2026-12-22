@@ -21,8 +21,10 @@ import com.coder.agents.chats.ProjectPins
 import com.coder.agents.conversation.ChatDraftStore
 import com.coder.agents.conversation.Composer
 import com.coder.agents.conversation.ConversationFeed
-import com.coder.agents.conversation.PanelPreviewSupport
-import com.coder.agents.conversation.PreviewModel
+import com.coder.agents.conversation.PreviewSupport
+import com.coder.agents.conversation.optionalRequest
+import com.coder.agents.conversation.previewModel
+import com.coder.agents.conversation.previewProfileName
 import com.coder.agents.conversation.WorkspaceProxy
 import com.coder.agents.conversation.UsageFeed
 import com.coder.agents.conversation.WorkspaceToolLogs
@@ -31,8 +33,8 @@ import com.coder.agents.conversation.ProviderKeyWrites
 import com.coder.agents.conversation.SkillDirectory
 import com.coder.agents.demo.DemoServer
 import com.coder.agents.terminal.TerminalHost
-import com.coder.agents.ui.purgePreviewProfile
 import com.coder.agents.terminal.TerminalTarget
+import com.coder.agents.ui.PreviewProfiles
 import com.coder.agents.workspaces.WorkspaceBuilds
 import com.coder.agents.workspaces.WorkspaceController
 import com.coder.agents.workspaces.WorkspaceRequests
@@ -100,15 +102,14 @@ internal class SignedIn(
     private val pages = WorkspaceRequests(session.account.origin)
     private val terminalFor: ((String, TerminalTarget) -> TerminalHost)? =
         if (session.demo != null) null else { title, target -> TerminalHost(title, target, session, scope) }
-
-    // The open-preview experiment (api/queries/experiments.ts). Read once per
-    // session; a failure leaves it off until the next session.
-    var openPreview by mutableStateOf(false)
-        private set
-    private val previewSupport: PanelPreviewSupport? =
-        if (session.demo != null) null else PanelPreviewSupport({ openPreview }) { tab ->
-            PreviewModel(session, scope, tab.target())
-        }
+    private var openPreview by mutableStateOf<Boolean?>(null)
+    private val previewSupport = if (session.demo != null) null else PreviewSupport(session.account.id, { openPreview == true },
+        load = {
+            if (openPreview == null) openPreview = optionalRequest {
+                val enabled = JSONArray(session.get(session.account.origin.resolve("/api/v2/experiments")!!))
+                (0 until enabled.length()).any { enabled.opt(it) == "open-preview" }
+            }
+        }) { target -> previewModel(session, scope, target, expired) }
     val workspaces = WorkspaceController(session.account.id, WorkspaceBuilds(session.account.origin, session::request), scope,
         terminalFor) { query ->
         pages.feed(query, session::request)
@@ -117,15 +118,6 @@ internal class SignedIn(
     val alerts = if (session.demo == null) AgentAlerts(application, session, prefs, scope, workspaces, expired) else null
     val chats = DeploymentChats(session, { chat, kind -> alerts?.observe(chat, kind) })
     val pins = ProjectPins(session)
-
-    init {
-        scope.launch {
-            openPreview = runCatching {
-                val rows = JSONArray(session.get(session.account.origin.resolve("/api/v2/experiments")!!))
-                (0 until rows.length()).any { rows.optString(it) == "open-preview" }
-            }.getOrDefault(false)
-        }
-    }
     private val drafts = ConcurrentHashMap<String, Composer>()
     private val proxy = WorkspaceProxy(session)
     val workspaceDetail = WorkspaceDetailFeed(session, workspaces.builds.requests, wildcard = proxy::wildcard,
@@ -158,6 +150,7 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
         private set
     private val session get() = signedIn?.session
     private val saved = SavedSessions.get(application)
+    private val previewProfiles = PreviewProfiles(application)
     val deployments get() = saved.deployments
     var adding by mutableStateOf(false)
         private set
@@ -178,7 +171,10 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
     init {
         viewModelScope.launch {
             try {
-                saved.load().active?.let { attach(it) }
+                val accounts = saved.load()
+                previewProfiles.keepOnly((accounts.others + listOfNotNull(accounts.active))
+                    .map { previewProfileName(it.origin, it.id) }.toSet())
+                accounts.active?.let { attach(it) }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -209,14 +205,20 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
     }
 
     private fun closeActive() {
-        // The demo never opens previews, so it never owns a profile.
-        signedIn?.session?.takeIf { it.demo == null }?.account?.let { purgePreviewProfile(it.origin, it.id) }
         signedIn?.savedDrafts?.let { drafts -> viewModelScope.launch { runCatching { drafts.clear() } } }
         signedIn?.alerts?.close()
         signedIn?.workspaces?.cancel()
         signedIn?.writes?.cancel()
         signedIn?.closeConversations()
         signedIn = null
+    }
+
+    // Sign out and expiry end the account's preview sessions too. Switching to
+    // another deployment keeps them (DECISIONS P29).
+    private fun forgetActive() {
+        val account = session?.account
+        closeActive()
+        if (account != null) previewProfiles.clear(previewProfileName(account.origin, account.id))
     }
 
     fun addDeployment(value: Boolean, initialHost: String? = null) {
@@ -386,7 +388,7 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
         if (busy) return
         busy = true
         signedIn?.alerts?.background?.disable()
-        closeActive()
+        forgetActive()
         viewModelScope.launch {
             try {
                 current.signOut()
@@ -404,7 +406,7 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
 
     fun expired(current: Session) {
         if (current === session && !busy) {
-            closeActive()
+            forgetActive()
             adding = false
             reconnectHost = current.account.host
             signInError = R.string.sign_in_again
