@@ -114,7 +114,7 @@ internal fun ChatOverviewTab(feed: ConversationFeed, view: ConversationView, cha
                 onOpenWorkspace(it)
             }
         },
-        onOpenAttachment = rememberAttachmentOpener() ?: {},
+        onOpenAttachment = attachmentOpener(),
     )
 }
 

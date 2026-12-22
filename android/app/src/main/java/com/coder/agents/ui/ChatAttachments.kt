@@ -109,13 +109,11 @@ private class Viewer(
 internal val LocalEvictedFiles = compositionLocalOf { emptySet<String>() }
 private val LocalViewer = staticCompositionLocalOf<Viewer?> { null }
 
-// Opens an attachment in the conversation's preview from outside the chat
-// body, null when no viewer is composed (PanelFeature ChatOverviewCard
-// attachments). The caller closes its own overlay first.
+// Opens a file of the chat outside its messages, such as from the overview.
 @Composable
-internal fun rememberAttachmentOpener(): ((ChatAttachment) -> Unit)? {
-    val viewer = LocalViewer.current ?: return null
-    return remember(viewer) { { file: ChatAttachment -> viewer.selection.value = Selection.File(file, null) } }
+internal fun attachmentOpener(): (ChatAttachment) -> Unit {
+    val viewer = LocalViewer.current
+    return { file -> viewer?.selection?.value = Selection.File(file, null) }
 }
 
 @Composable
