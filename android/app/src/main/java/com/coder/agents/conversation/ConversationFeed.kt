@@ -14,6 +14,7 @@ import com.coder.agents.git.GitFeed
 import com.coder.agents.git.GitPanel
 import com.coder.agents.terminal.TerminalHost
 import com.coder.agents.terminal.TerminalTarget
+import com.coder.agents.workspaces.BuildRequests
 import com.coder.agents.workspaces.validWorkspaceId
 import java.io.IOException
 import java.io.OutputStream
@@ -85,6 +86,14 @@ internal enum class Paging { Ready, Loading, Failed }
 
 internal fun String?.isActiveTurn() = this == "running" || this == "requires_action" || this == "interrupting"
 
+// Why the panel's start of a stopped workspace refused
+// (ChatWorkspaceWatch.startError).
+internal sealed interface StartError {
+    // The active template version has parameters that must be set first.
+    data object Parameters : StartError
+    data class Api(val message: String?) : StartError
+}
+
 internal data class ConversationView(
     val history: ConversationState? = null,
     val record: ChatRecord? = null,
@@ -105,6 +114,8 @@ internal data class ConversationView(
     val workspaceListFailed: Boolean = false,
     val workspaceFailed: Boolean = false,
     val proxyWildcard: String? = null,
+    val starting: Boolean = false,
+    val startError: StartError? = null,
 ) {
     fun actionSummary(row: ChatSummary?): ChatSummary? {
         val record = record ?: return null
@@ -138,6 +149,7 @@ internal class ConversationFeed(
     val mcpConnections = session.account.origin.mcpConnections
     @Volatile private var visitMcp: List<String>? = null
     private val requests = ConversationRequests(session.account.origin, id)
+    private val builds = BuildRequests(session.account.origin)
     val git = GitFeed(session, requests, sockets)
     val earlierAttachments = EarlierAttachments { before -> session.get(requests.attachments(before)) }
     val cost = OverviewCost(costVisible, chatCost)
@@ -160,6 +172,36 @@ internal class ConversationFeed(
     internal val terminals = terminalFor?.let {
         PanelTerminals(id, view, it, preference, save) { tab ->
             git.panel.update { panel -> (panel ?: GitPanel()).copy(tab = tab) }
+        }
+    }
+
+    // The panel's start of a stopped workspace: a plain start, or an update
+    // to the template's active version (ChatWorkspaceWatch.startWorkspace,
+    // DesktopWorkspaceState.tsx useStartDesktopWorkspace).
+    fun startWorkspace(update: Boolean, version: String, activeVersion: String?) {
+        val scope = visitScope?.takeIf { it.isActive } ?: return
+        val workspaceId = state.value.record?.workspaceId ?: return
+        if (state.value.starting) return
+        state.update { it.copy(starting = true, startError = null) }
+        scope.launch {
+            try {
+                val request = if (update) {
+                    val active = activeVersion ?: return@launch state.update { it.copy(starting = false) }
+                    builds.start(workspaceId, active, update = true)
+                } else {
+                    builds.start(workspaceId, version, update = false)
+                }
+                session.request(request)
+            } catch (e: HttpFailure) {
+                val error = if (e.status == 400 && e.validations > 0) StartError.Parameters else StartError.Api(e.apiMessage)
+                state.update { it.copy(startError = error) }
+            } catch (e: SessionExpired) {
+                throw e
+            } catch (_: IOException) {
+                state.update { it.copy(startError = StartError.Api(null)) }
+            } finally {
+                state.update { if (it.starting) it.copy(starting = false) else it }
+            }
         }
     }
 

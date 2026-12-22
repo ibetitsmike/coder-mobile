@@ -42,6 +42,11 @@ internal data class BoundWorkspace(
     val maxDeadline: Instant? = null,
     val queuePosition: Int? = null,
     val queueSize: Int? = null,
+    val outdated: Boolean = false,
+    val requiresActiveVersion: Boolean = false,
+    val activeVersion: String? = null,
+    val templateVersion: String? = null,
+    val transition: String? = null,
 ) {
     fun uploads(agent: String?) = agents[agent]?.connected ?: connectedRoot
     fun unresolved(agent: String?) = status == "running" && agents.isNotEmpty() && agent !in agents
@@ -73,6 +78,11 @@ internal data class BoundWorkspace(
                 maxDeadline = build?.timestamp("max_deadline"),
                 queuePosition = job?.optNumber("queue_position"),
                 queueSize = job?.optNumber("queue_size"),
+                outdated = workspace.optBoolean("outdated"),
+                requiresActiveVersion = workspace.optBoolean("template_require_active_version"),
+                activeVersion = workspace.string("template_active_version_id").takeIf(::validWorkspaceId),
+                templateVersion = build?.string("template_version_id")?.takeIf(::validWorkspaceId),
+                transition = build?.optional("transition"),
             )
         }
 
@@ -87,6 +97,21 @@ internal data class BoundWorkspace(
         }
     }
 }
+
+// The build that brings a stopped workspace back up
+// (DesktopWorkspaceState.tsx getDesktopStartAction). Never a retry: like iOS
+// the panel starts a failed start directly, without the cleanup stop.
+internal enum class StartAction { Start, Update }
+
+internal fun BoundWorkspace.startAction(): StartAction? {
+    val status = status ?: return null
+    if (status !in stoppedStatuses) return null
+    if (outdated && requiresActiveVersion) return StartAction.Update
+    if (status == "failed" && transition != "start") return null
+    return StartAction.Start
+}
+
+internal val stoppedStatuses = setOf("stopped", "failed", "canceled")
 
 private val ConversationView.watchedWorkspace get() = record?.workspaceId.takeUnless { composer.pending is WorkspaceChange }
 

@@ -12,12 +12,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -57,6 +59,10 @@ import com.coder.agents.git.GitPanel
 import com.coder.agents.conversation.PanelTab
 import com.coder.agents.conversation.PanelTerminals
 import com.coder.agents.conversation.PanelTerminalItem
+import com.coder.agents.conversation.StartAction
+import com.coder.agents.conversation.StartError
+import com.coder.agents.conversation.startAction
+import com.coder.agents.conversation.stoppedStatuses
 import kotlinx.coroutines.flow.update
 import com.coder.agents.ui.theme.CoderTheme
 
@@ -75,13 +81,13 @@ internal fun terminalPanelContent(feed: ConversationFeed, view: ConversationView
             AgentSheet(onDismissRequest = close) {
                 PanelTabs(pane, panel.tab, terminal = true) { navigate(it) }
                 Box(Modifier.fillMaxWidth().fillMaxHeight(0.86f).imePadding()) {
-                    if (terminals != null) TerminalPanelView(terminals, view, pane, onExpired, Modifier.fillMaxSize())
+                    if (terminals != null) TerminalPanelView(feed, terminals, view, pane, onExpired, Modifier.fillMaxSize())
                 }
             }
         } else {
             Column(Modifier.fillMaxSize()) {
                 PanelTabs(pane, panel.tab, terminal = true) { navigate(it) }
-                if (terminals != null) TerminalPanelView(terminals, view, pane, onExpired, Modifier.weight(1f))
+                if (terminals != null) TerminalPanelView(feed, terminals, view, pane, onExpired, Modifier.weight(1f))
             }
         }
     }
@@ -89,7 +95,7 @@ internal fun terminalPanelContent(feed: ConversationFeed, view: ConversationView
 
 // The terminal capsules, then the active terminal or why there is none.
 @Composable
-internal fun TerminalPanelView(terminals: PanelTerminals, view: ConversationView, pane: Boolean,
+internal fun TerminalPanelView(feed: ConversationFeed, terminals: PanelTerminals, view: ConversationView, pane: Boolean,
     onExpired: () -> Unit, modifier: Modifier) {
     val agent = view.workspace?.agents?.get(view.record?.agent)
     Column(modifier) {
@@ -109,11 +115,10 @@ internal fun TerminalPanelView(terminals: PanelTerminals, view: ConversationView
                     TerminalEmpty(terminals, Modifier.weight(1f))
                 }
             }
-            // The workspace is not ready to open a terminal (part of the
-            // workspace state rules). Replaced by the start/failed states.
-            else -> Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
+            // Why no terminal can open: stopped (with a start action), failed,
+            // deleted or in flight
+            // (AP/components/RightPanel/DesktopWorkspaceState.tsx).
+            else -> WorkspaceStateView(feed, view, Modifier.weight(1f))
         }
     }
 }
@@ -197,22 +202,79 @@ private fun NewTabCapsule(terminals: PanelTerminals, pane: Boolean) {
     }
 }
 
-// The panel shows this when the workspace runs but every terminal is closed
-// (iOS PanelEmptyState).
+// Why the workspace has no terminal yet, with the build that brings it back
+// up when it is stopped (iOS WorkspaceStateView).
 @Composable
-private fun TerminalEmpty(terminals: PanelTerminals, modifier: Modifier) {
+private fun WorkspaceStateView(feed: ConversationFeed, view: ConversationView, modifier: Modifier) {
+    val workspace = view.workspace
+    val colors = CoderTheme.colors
+    if (workspace == null) {
+        Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        return
+    }
+    val action = workspace.startAction()
+    val status = workspace.status
+    when {
+        action != null -> PanelEmptyState(R.drawable.ic_stop,
+            stringResource(if (action == StartAction.Update) R.string.terminal_state_update else R.string.terminal_state_stopped),
+            view.startError?.let { error ->
+                when (error) {
+                    StartError.Parameters -> stringResource(R.string.terminal_start_parameters)
+                    is StartError.Api -> error.message ?: stringResource(R.string.terminal_start_failed)
+                }
+            }) {
+            Button(onClick = {
+                feed.startWorkspace(action == StartAction.Update, workspace.templateVersion.orEmpty(), workspace.activeVersion)
+            }, enabled = !view.starting, modifier = Modifier.heightIn(min = 48.dp), shape = RoundedCornerShape(8.dp),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.contentPrimary),
+                border = ButtonDefaults.outlinedButtonBorder(enabled = !view.starting)) {
+                if (view.starting) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(if (action == StartAction.Update) R.string.terminal_update else R.string.terminal_start),
+                    style = CoderTheme.type.button)
+            }
+        }
+        status in stoppedStatuses -> PanelEmptyState(R.drawable.ic_octagon_alert,
+            stringResource(R.string.terminal_state_failed, workspace.transition.orEmpty()), null)
+        status == "deleted" -> PanelEmptyState(R.drawable.ic_trash,
+            stringResource(R.string.terminal_state_deleted), null)
+        else -> Column(Modifier.fillMaxWidth().padding(vertical = 40.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            CircularProgressIndicator()
+            Text(stringResource(if (workspace.status == "running") R.string.terminal_state_no_agent
+                else R.string.terminal_state_transition, status.orEmpty()),
+                style = CoderTheme.type.bodySmall, color = colors.contentSecondary)
+        }
+    }
+}
+
+// The panel's empty state: icon in a tile, title, optional message and
+// actions (iOS PanelEmptyState).
+@Composable
+private fun PanelEmptyState(icon: Int, title: String, message: String?, modifier: Modifier = Modifier,
+    actions: @Composable () -> Unit = {}) {
     val colors = CoderTheme.colors
     Column(modifier.fillMaxWidth().padding(vertical = 40.dp, horizontal = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Box(Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)).background(colors.surfaceSecondary),
             contentAlignment = Alignment.Center) {
-            Icon(painterResource(R.drawable.ic_tool_terminal), null, Modifier.size(20.dp), tint = colors.contentSecondary)
+            Icon(painterResource(icon), null, Modifier.size(20.dp), tint = colors.contentSecondary)
         }
-        Text(stringResource(R.string.panel_terminal_empty), style = CoderTheme.type.listTitle,
-            color = colors.contentPrimary, textAlign = TextAlign.Center)
+        Text(title, style = CoderTheme.type.listTitle, color = colors.contentPrimary, textAlign = TextAlign.Center)
+        if (message != null) Text(message, style = CoderTheme.type.bodySmall, color = colors.contentSecondary,
+            textAlign = TextAlign.Center)
+        actions()
+    }
+}
+
+// The panel shows this when the workspace runs but every terminal is closed
+@Composable
+private fun TerminalEmpty(terminals: PanelTerminals, modifier: Modifier) {
+    PanelEmptyState(R.drawable.ic_tool_terminal,
+        stringResource(R.string.panel_terminal_empty), null, modifier) {
         Button(onClick = terminals::newTerminal, enabled = terminals.canCreateTerminal,
             modifier = Modifier.heightIn(min = 48.dp), shape = RoundedCornerShape(8.dp),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.contentPrimary),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = CoderTheme.colors.contentPrimary),
             border = ButtonDefaults.outlinedButtonBorder(enabled = terminals.canCreateTerminal)) {
             Text(stringResource(R.string.panel_new_terminal), style = CoderTheme.type.button)
         }
