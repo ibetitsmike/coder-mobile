@@ -133,10 +133,13 @@ creates a project with a name, description, organization and icon. Pick the
 icon from emoji and the deployment's icons. With permission, edit or delete a
 project from its menu. Deleting asks for its name and keeps its chats.
 
-On a project page, **Project skills** lists the project's skills. With
-permission, add a skill by hand or from a `SKILL.md` file, edit it, delete it,
-or turn it on and off. A skill can also show as an action in the composer menu
-of the project's chats. Unsaved edits survive rotation and a killed process.
+The project page has a **Setup** card. **Instructions** holds the text every
+chat in the project receives. **Project skills** lists the project's skills:
+add one by hand or from a `SKILL.md` file, edit it, delete it, or turn it on
+and off. A skill can also show as an action in the composer menu of the
+project's chats. **Manage access** adds people and groups as members or admins
+and changes or removes their role. Without permission, the same rows are read
+only. Unsaved edits survive rotation, and leaving asks before discarding them.
 
 The filter sheet picks the pull request and chat statuses, the source, unread
 chats and the archive view, and can group the list by date or chat status.
@@ -445,6 +448,9 @@ adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es C
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen work-summary
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen questions
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen markdown
+adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen project-instructions
+adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen project-skills
+adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen project-access
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen secrets
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen new-chat-organization
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 08-composer-model-picker

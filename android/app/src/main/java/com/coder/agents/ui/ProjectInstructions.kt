@@ -17,11 +17,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -79,16 +82,19 @@ private fun InstructionsEditor(model: ProjectInstructionsModel, onBack: () -> Un
     BackHandler(onBack = ::close)
     SettingsPage(if (editor.isEditing) R.string.project_instructions_edit else R.string.project_instructions_create, ::close,
         actions = {
-            Button(onClick = { scope.launch { if (editor.save()) onBack() } }, enabled = editor.canSave) {
+            Button(onClick = { scope.launch { if (editor.save()) onBack() } }, Modifier.padding(end = 8.dp), enabled = editor.canSave) {
                 if (editor.saving) CoderSpinner(label = null) else Text(stringResource(R.string.project_skills_editor_save))
             }
         }) {
         Text(stringResource(R.string.project_instructions_description), style = type.bodySmall, color = colors.contentSecondary)
         val label = stringResource(R.string.project_instructions)
+        val focus = remember { FocusRequester() }
+        // Focus puts the cursor at the start, so existing text waits for a tap.
+        LaunchedEffect(Unit) { if (editor.draft.isEmpty()) focus.requestFocus() }
         OutlinedTextField(
             editor.draft,
             onValueChange = editor::edit,
-            modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
+            modifier = Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = label },
             readOnly = editor.busy,
             minLines = 6,
             placeholder = { Text(stringResource(R.string.project_instructions_placeholder)) },

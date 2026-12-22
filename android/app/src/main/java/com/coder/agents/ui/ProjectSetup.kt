@@ -3,12 +3,12 @@ package com.coder.agents.ui
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -84,7 +84,7 @@ internal fun ProjectSetupCard(setup: ProjectSetupModels, onOpen: (SetupScreen) -
             title = stringResource(R.string.project_instructions),
             subtitle = when {
                 text == null -> null
-                text.isNotEmpty() -> text
+                text.isNotEmpty() -> text.trimEnd()
                 canUpdate -> stringResource(R.string.project_instructions_empty_editor)
                 else -> stringResource(R.string.project_instructions_empty_reader)
             },
@@ -127,12 +127,16 @@ private fun SetupRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(painterResource(icon), null, Modifier.size(20.dp), tint = colors.contentSecondary)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, style = type.listTitle)
+            // The value moves under the title when both do not fit.
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                itemVerticalAlignment = Alignment.CenterVertically) {
+                Text(title, Modifier.padding(end = 12.dp), style = type.listTitle)
+                if (value != null) Text(value, style = type.bodySmall, color = colors.contentSecondary)
+            }
             if (subtitle != null) Text(subtitle, style = type.bodySmall, color = colors.contentSecondary,
                 maxLines = subtitleLines, overflow = TextOverflow.Ellipsis)
         }
         if (loading) CoderSpinner(size = 16.dp)
-        if (value != null) Text(value, Modifier.widthIn(max = 160.dp), style = type.bodySmall, color = colors.contentSecondary)
         if (enabled) Icon(painterResource(R.drawable.ic_conversation_chevron), null, Modifier.size(20.dp),
             tint = colors.contentSecondary)
     }
