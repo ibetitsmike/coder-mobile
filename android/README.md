@@ -63,14 +63,13 @@ or all of them as read, open actions in a browser, or load older notifications.
 The inbox receives live updates while the app is open.
 
 Open **Settings > General** to edit personal instructions, choose how to
-show thinking, shell output and diffs, collapse assistant steps, or change
-the hardware keyboard shortcut. These preferences sync with the deployment.
+show thinking, shell output and diffs, or change the hardware keyboard
+shortcut. These preferences sync with the deployment.
 Tap the information icons for details about each display option.
 
-With **Collapse assistant steps** on, tap a work summary to see the steps
-and their output. A single tool gets one line. Longer runs highlight up to
-two items, such as an edit or a failed command. The header counts model
-steps, while the totals count tool calls. A step can run several commands.
+In a chat, tap a work summary to see the agent's steps and their output.
+A single tool gets one line. Longer runs highlight up to two items,
+such as an edit or a failed command. The header counts model steps, while the totals count tool calls. A step can run several commands.
 Retried failures still count in the total. Canceled commands do not.
 
 In **Settings > Skills**, tap a personal skill to edit its `SKILL.md` or

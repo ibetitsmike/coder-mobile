@@ -16,7 +16,6 @@ internal class PersonalSettingsRequests(origin: HttpUrl) {
     fun thinking(mode: String) = preference("thinking_display_mode", mode)
     fun shell(mode: String) = preference("shell_tool_display_mode", mode)
     fun diff(mode: String) = preference("code_diff_display_mode", mode)
-    fun collapse(on: Boolean) = preference("collapse_assistant_steps", on)
     fun shortcut(modifier: Boolean) = preference("agent_chat_send_shortcut", if (modifier) "modifier_enter" else "enter")
 
     fun prompt(text: String) = Request.Builder().url(userPrompt)
@@ -29,7 +28,6 @@ internal fun parsePreferences(json: JSONObject, defaultShell: String = DisplayPr
     thinking = json.optString("thinking_display_mode", DisplayPreferences.Auto),
     shell = json.optString("shell_tool_display_mode", defaultShell),
     diff = json.optString("code_diff_display_mode", DisplayPreferences.Auto),
-    collapseSteps = if (json.has("collapse_assistant_steps")) json.optBoolean("collapse_assistant_steps") else null,
     modifierEnter = json.modifierEnter,
 )
 

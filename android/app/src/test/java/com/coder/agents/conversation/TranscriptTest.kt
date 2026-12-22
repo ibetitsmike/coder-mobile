@@ -22,18 +22,16 @@ class TranscriptTest {
             }
         }
         val transcript = Transcript(state.messages)
-        val rows = transcript.rows(state.live, collapse = false)
+        val rows = transcript.rows(state.live)
         assertFalse(rows.any { it.role == "tool" })
-        val tools = rows.flatMap { it.blocks }.filterIsInstance<MessageBlock.Tool>()
+        val tools = rows.filter { it.steps }.flatMap { it.blocks }.filterIsInstance<MessageBlock.Tool>()
         assertEquals(3, tools.size)
         assertTrue(tools.all { it.id in transcript.results && !transcript.pending(it.id) })
         val edit = tools.last()
         val change = fileChanges(edit.name, edit.args.fields(), transcript.results[edit.id]?.value.fields(), false).single()
         assertTrue(change.additions > 0 && change.deletions > 0)
-        val collapsed = transcript.rows(state.live, collapse = true)
-        assertEquals(tools, collapsed.filter { it.steps }.flatMap { it.blocks }.filterIsInstance<MessageBlock.Tool>())
-        assertEquals(collapsed.size, collapsed.distinctBy { it.key }.size)
-        assertFalse(collapsed.last().steps)
+        assertEquals(rows.size, rows.distinctBy { it.key }.size)
+        assertFalse(rows.last().steps)
     }
 
     @Test fun `durable message rows carry their id while merged and live rows stay anonymous`() {
@@ -43,34 +41,31 @@ class TranscriptTest {
             MessageBlock.Tool("t", "read_file", Payload("""{"path":"a"}""", false), false))))
         val answer = ChatMessage(8, "assistant", MessageContent(listOf(MessageBlock.Text("Answer", false, false))))
         val transcript = Transcript(listOf(user, narration, read, answer))
-        assertEquals(listOf(5L, 6L, null, 8L), transcript.rows(MessageContent(), collapse = false).map { it.messageId })
-        assertEquals(listOf(5L, null, 8L), transcript.rows(MessageContent(), collapse = true).map { it.messageId })
-        val live = transcript.rows(MessageContent(listOf(MessageBlock.Text("live", false, false))), collapse = false)
+        assertEquals(listOf(5L, null, 8L), transcript.rows(MessageContent()).map { it.messageId })
+        val live = transcript.rows(MessageContent(listOf(MessageBlock.Text("live", false, false))))
         assertNull(live.last().messageId)
     }
 
-    @Test fun `only the durable prompt projects an edit target in both layouts`() {
+    @Test fun `only the durable prompt projects an edit target`() {
         val prompt = TurnInput("Prompt").content().content()
         val transcript = Transcript(listOf(
             ChatMessage(5, "user", prompt, draft = ComposerDraft("Prompt")),
             ChatMessage(6, "assistant", TurnInput("Answer").content().content()),
             ChatMessage(firstPendingId, "user", prompt),
         ))
-        for (collapse in listOf(false, true)) {
-            val rows = transcript.rows(MessageContent(), collapse)
-            assertEquals(listOf(5L, null, null), rows.map { it.editableId })
-            assertEquals(listOf(5L, 6L, null), rows.map { it.messageId })
-        }
+        val rows = transcript.rows(MessageContent())
+        assertEquals(listOf(5L, null, null), rows.map { it.editableId })
+        assertEquals(listOf(5L, 6L, null), rows.map { it.messageId })
     }
 
     @Test fun `live reasoning extends only the durable step tail and preserves the user row`() {
         val user = ChatMessage(1, "user", TurnInput("prompt").content().content())
         val tool = MessageBlock.Tool("t", "execute", Payload("""{"command":"test"}""", false), false)
         val transcript = Transcript(listOf(user, ChatMessage(2, "assistant", MessageContent(listOf(tool)))), status = "running")
-        val old = transcript.rows(MessageContent(), true)
+        val old = transcript.rows(MessageContent())
         val reasoning = MessageBlock.Text("work", true, false)
         val prose = MessageBlock.Text("answer", false, false)
-        val rows = transcript.rows(MessageContent(listOf(reasoning, prose)), true)
+        val rows = transcript.rows(MessageContent(listOf(reasoning, prose)))
         assertSame(old.first(), rows.first())
         assertEquals(listOf("1", "work:1", "live"), rows.map { it.key })
         assertTrue(rows[1].live)
@@ -103,35 +98,7 @@ class TranscriptTest {
         assertNull(args.stringList("names"))
     }
 
-    @Test fun `read only assistant runs merge into one row keyed through the newest member`() {
-        val read1 = MessageBlock.Tool("t1", "read_file", null, false)
-        val read2 = MessageBlock.Tool("t2", "read_file", null, false)
-        val read3 = MessageBlock.Tool("t3", "read_file", null, false)
-        val transcript = Transcript(listOf(
-            ChatMessage(1, "assistant", MessageContent(listOf(read1))),
-            ChatMessage(2, "tool", MessageContent(results = mapOf("t1" to ToolResult(null, false, false, "")))),
-            ChatMessage(3, "assistant", MessageContent(listOf(read2))),
-            ChatMessage(4, "user", TurnInput("next").content().content()),
-            ChatMessage(5, "assistant", MessageContent(listOf(read3)))))
-        val rows = transcript.rows(MessageContent(), false)
-        assertEquals(listOf("read-file-group:through:3", "4", "read-file-group:through:5"), rows.map { it.key })
-        assertEquals(listOf(read1, read2), rows.first().blocks)
-    }
-
-    @Test fun `rows with other blocks or non read tools stay plain rows and split runs`() {
-        val read = MessageBlock.Tool("t1", "read_file", null, false)
-        val execute = MessageBlock.Tool("t2", "execute", Payload("""{"command":"test"}""", false), false)
-        val transcript = Transcript(listOf(
-            ChatMessage(1, "assistant", MessageContent(listOf(read))),
-            ChatMessage(2, "assistant", MessageContent(listOf(read.copy(id = "t3"), execute))),
-            ChatMessage(3, "assistant", MessageContent(listOf(read.copy(id = "t4"),
-                MessageBlock.Text("answer", false, false))))))
-        val rows = transcript.rows(MessageContent(), false)
-        assertEquals(listOf("read-file-group:through:1", "2", "3"), rows.map { it.key })
-        assertEquals(listOf(read.copy(id = "t4"), MessageBlock.Text("answer", false, false)), rows.last().blocks)
-    }
-
-    @Test fun `explicit citations break a read run and turn citations stay on the final group`() {
+    @Test fun `turn citations stay on the folded reads`() {
         val read = MessageBlock.Tool("a", "read_file", null, false)
         val source = SourceLink("https://example.com", "Example")
         val messages = listOf(
@@ -139,23 +106,7 @@ class TranscriptTest {
             ChatMessage(2, "assistant", MessageContent(listOf(read.copy(id = "b")))),
             ChatMessage(3, "assistant", MessageContent(listOf(read.copy(id = "c")))),
         )
-        val rows = Transcript(messages).rows(MessageContent(), false)
-        assertEquals(listOf("1", "read-file-group:through:3"), rows.map { it.key })
-        assertTrue(rows.first().sources.isEmpty())
-        assertEquals(listOf(source), rows.last().sources)
-        assertEquals(listOf(source), Transcript(messages).rows(MessageContent(), true).single().sources)
-    }
-
-    @Test fun `prepending older reads extends the run without changing its key`() {
-        val read2 = MessageBlock.Tool("t2", "read_file", null, false)
-        val before = Transcript(listOf(ChatMessage(2, "assistant", MessageContent(listOf(read2)))))
-        assertEquals(listOf("read-file-group:through:2"), before.rows(MessageContent(), false).map { it.key })
-        val after = Transcript(listOf(
-            ChatMessage(1, "assistant", MessageContent(listOf(read2.copy(id = "t1")))),
-            ChatMessage(2, "assistant", MessageContent(listOf(read2)))))
-        val rows = after.rows(MessageContent(), false)
-        assertEquals(listOf("read-file-group:through:2"), rows.map { it.key })
-        assertEquals(listOf("t1", "t2"), rows.single().blocks.filterIsInstance<MessageBlock.Tool>().map { it.id })
+        assertEquals(listOf(source), Transcript(messages).rows(MessageContent()).single().sources)
     }
 
     @Test fun `collapsed folding keeps grouped read steps with their ids and count`() {
@@ -165,7 +116,7 @@ class TranscriptTest {
             ChatMessage(2, "assistant", MessageContent(listOf(reads[0]))),
             ChatMessage(3, "assistant", MessageContent(listOf(reads[1]))),
             ChatMessage(4, "assistant", MessageContent(listOf(reads[2])))))
-        val rows = transcript.rows(MessageContent(), true)
+        val rows = transcript.rows(MessageContent())
         assertEquals(listOf("1", "work:1"), rows.map { it.key })
         val tools = rows.last().blocks.filterIsInstance<MessageBlock.Tool>()
         assertEquals(listOf("t1", "t2", "t3"), tools.map { it.id })
@@ -186,7 +137,7 @@ class TranscriptTest {
         val merged = Transcript(listOf(
             ChatMessage(1, "assistant", MessageContent(listOf(read("t1")))),
             ChatMessage(2, "assistant", MessageContent(listOf(read("t2"))))))
-            .rows(MessageContent(), false).single().blocks
+            .rows(MessageContent()).single().blocks
         assertEquals(listOf(read("t1"), read("t2")), merged.groupedReads().single())
     }
 }

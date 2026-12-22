@@ -28,7 +28,7 @@ class WorkingBlocksTest {
     private fun live(vararg parts: JSONObject) = parts.fold(MessageContent()) { content, part -> content.append(part, true) }
     private fun fold(vararg rows: ChatMessage, status: String = "waiting", stream: MessageContent = MessageContent(),
         kept: Set<String> = emptySet(), callout: Boolean = false) =
-        Transcript(listOf(prompt) + rows, status, kept = kept, callout = callout).rows(stream, true).drop(1)
+        Transcript(listOf(prompt) + rows, status, kept = kept, callout = callout).rows(stream).drop(1)
 
     private fun TranscriptRow.texts() = blocks.filterIsInstance<MessageBlock.Text>().map { it.value }
     private fun List<TranscriptRow>.layout() = map { if (it.steps) "steps:${it.stepCount}" else it.texts().joinToString("") }
@@ -37,13 +37,11 @@ class WorkingBlocksTest {
         val history = listOf(message(2, answer, source), message(3, role = "user"),
             message(4, step), message(5, note, JSONObject().put("type", "source").put("url", "https://example.com/b")))
         val transcript = Transcript(history)
-        for (collapse in listOf(false, true)) {
-            val rows = transcript.rows(MessageContent(), collapse)
-            val answers = rows.filterNot { it.steps }.filter { it.texts().isNotEmpty() }
-            assertEquals(listOf("Done.", "Next."), answers.layout())
-            assertEquals(listOf("https://example.com/a", "https://example.com/b"), answers.map { it.sources.single().url })
-            assertFalse(rows.any { it.role == "user" })
-        }
+        val rows = transcript.rows(MessageContent())
+        val answers = rows.filterNot { it.steps }.filter { it.texts().isNotEmpty() }
+        assertEquals(listOf("Done.", "Next."), answers.layout())
+        assertEquals(listOf("https://example.com/a", "https://example.com/b"), answers.map { it.sources.single().url })
+        assertFalse(rows.any { it.role == "user" })
     }
 
     @Test fun `only the last turn stays active across empty prompts and earlier empty prompts still close work`() {
@@ -62,10 +60,6 @@ class WorkingBlocksTest {
             assertTrue(rows.first().steps)
             assertEquals(listOf("Done."), rows.last().texts())
         }
-        val adjacent = listOf(message(2, step), message(4, second))
-        fun plain(middle: ChatMessage) = Transcript(listOf(adjacent.first(), middle, adjacent.last())).rows(MessageContent(), false)
-        assertEquals(1, plain(metadata).size)
-        assertEquals(2, plain(message(3, role = "user")).size)
     }
 
     @Test fun `only visible tool calls affect steps grouping and copy`() {
@@ -73,16 +67,15 @@ class WorkingBlocksTest {
         val output = result("e", 5).put("result", JSONObject().put("output", "discard"))
         val rows = listOf(message(2, step), message(3, empty), message(4, output, role = "tool"), message(5, second))
         val transcript = Transcript(rows, "waiting")
-        val shown = transcript.rows(MessageContent(), false).single()
+        val shown = transcript.rows(MessageContent()).single()
         assertEquals(listOf("a", "b"), shown.blocks.map { (it as MessageBlock.Tool).id })
-        assertEquals(2, transcript.rows(MessageContent(), true).single().stepCount)
+        assertEquals(2, shown.stepCount)
         val thinking = thought.put("created_at", at(6)).put("completed_at", at(8))
         val mixed = message(6, empty, thinking, second, answer, empty.put("tool_call_id", "extra"))
         val folded = fold(mixed)
         assertEquals(listOf("steps:1", "Done."), folded.layout())
         assertEquals(6000L, folded.first().work.start)
         assertEquals("Done.", folded.last().copyText)
-        assertEquals("Done.", Transcript(listOf(mixed)).rows(MessageContent(), false).single().copyText)
     }
 
     @Test fun `a streamed child target or final result reveals a hidden pending call without changing history`() {
@@ -90,16 +83,14 @@ class WorkingBlocksTest {
         val running = Transcript(listOf(message(2, partial)), "running")
         val target = result("c", 2).apply { remove("result") }.put("result_delta", """{"chat_id":"other"}""")
         val final = result("c", 4)
-        for (collapse in listOf(false, true)) {
-            assertTrue(running.rows(MessageContent(), collapse).isEmpty())
-            assertTrue(running.rows(live(result("c", 1).apply { remove("result") }.put("result_delta", "{")), collapse).isEmpty())
-            for (part in listOf(target, final)) {
-                val shown = running.rows(live(part), collapse).single()
-                assertEquals("c", (shown.blocks.single() as MessageBlock.Tool).id)
-                assertEquals(1, shown.stepCount)
-            }
-            assertTrue(running.rows(MessageContent(), collapse).isEmpty())
+        assertTrue(running.rows(MessageContent()).isEmpty())
+        assertTrue(running.rows(live(result("c", 1).apply { remove("result") }.put("result_delta", "{"))).isEmpty())
+        for (part in listOf(target, final)) {
+            val shown = running.rows(live(part)).single()
+            assertEquals("c", (shown.blocks.single() as MessageBlock.Tool).id)
+            assertEquals(1, shown.stepCount)
         }
+        assertTrue(running.rows(MessageContent()).isEmpty())
         assertEquals(1, fold(message(2, partial)).single().stepCount)
     }
 
@@ -110,14 +101,12 @@ class WorkingBlocksTest {
         val command = call("exec", "execute").put("args_delta", """{"command":"test"""")
         val args = names.map { call(it, it).put("args", JSONObject().put("chat_id", "c")) }
         val transcript = Transcript(emptyList(), "running")
-        for (collapse in listOf(false, true)) {
-            assertTrue(transcript.rows(live(*empty.toTypedArray()), collapse).isEmpty())
-            val initial = transcript.rows(live(*empty.toTypedArray(), spawn, command), collapse).single()
-            assertEquals(2, initial.stepCount)
-            assertEquals(listOf("spawn", "exec"), initial.blocks.map { (it as MessageBlock.Tool).id })
-            val targets = transcript.rows(live(*args.toTypedArray()), collapse).single()
-            assertEquals(names.size, targets.stepCount)
-        }
+        assertTrue(transcript.rows(live(*empty.toTypedArray())).isEmpty())
+        val initial = transcript.rows(live(*empty.toTypedArray(), spawn, command)).single()
+        assertEquals(2, initial.stepCount)
+        assertEquals(listOf("spawn", "exec"), initial.blocks.map { (it as MessageBlock.Tool).id })
+        val targets = transcript.rows(live(*args.toTypedArray())).single()
+        assertEquals(names.size, targets.stepCount)
     }
 
     @Test fun `folded narration retains stream ownership when idle precedes the stored reply`() {
@@ -153,7 +142,7 @@ class WorkingBlocksTest {
         val history = listOf(prompt, message(2, step), message(3, result("a", 4), role = "tool"), recent)
         val stream = live(second, answer, call("c"))
         fun work(messages: List<ChatMessage>) = Transcript(messages, "running", hasMore = true, streamAfter = recent.id)
-            .rows(stream, true).filter { it.steps }
+            .rows(stream).filter { it.steps }
         val initial = work(listOf(recent))
         val loaded = work(history)
         assertEquals(2, initial.size)

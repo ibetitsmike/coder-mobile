@@ -19,8 +19,6 @@ class PersonalSettingsTest {
             requests.thinking("preview") to """{"thinking_display_mode":"preview"}""",
             requests.shell("always_expanded") to """{"shell_tool_display_mode":"always_expanded"}""",
             requests.diff("always_collapsed") to """{"code_diff_display_mode":"always_collapsed"}""",
-            requests.collapse(true) to """{"collapse_assistant_steps":true}""",
-            requests.collapse(false) to """{"collapse_assistant_steps":false}""",
             requests.shortcut(true) to """{"agent_chat_send_shortcut":"modifier_enter"}""",
             requests.shortcut(false) to """{"agent_chat_send_shortcut":"enter"}""",
         )) {
@@ -43,7 +41,6 @@ class PersonalSettingsTest {
         assertEquals(DisplayPreferences.Auto, parsed.thinking)
         assertEquals(DisplayPreferences.Auto, parsed.shell)
         assertEquals(DisplayPreferences.Auto, parsed.diff)
-        assertEquals(null, parsed.collapseSteps)
         assertEquals(false, parsed.modifierEnter)
     }
 
@@ -52,16 +49,13 @@ class PersonalSettingsTest {
             .put("thinking_display_mode", "preview")
             .put("shell_tool_display_mode", "always_expanded")
             .put("code_diff_display_mode", "always_collapsed")
-            .put("collapse_assistant_steps", true)
             .put("agent_chat_send_shortcut", "modifier_enter")
         val parsed = parsePreferences(json)
         assertEquals("preview", parsed.thinking)
         assertEquals("always_expanded", parsed.shell)
         assertEquals("always_collapsed", parsed.diff)
-        assertEquals(true, parsed.collapseSteps)
         assertEquals(true, parsed.modifierEnter)
 
-        assertEquals(false, parsePreferences(json.put("collapse_assistant_steps", false)).collapseSteps)
 
         val unknown = parsePreferences(
             JSONObject().put("thinking_display_mode", "teal").put("agent_chat_send_shortcut", "both"),
