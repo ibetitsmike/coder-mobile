@@ -171,7 +171,12 @@ internal fun WorkspaceScreen(
     // Stopping a workspace drops it from a list of running ones. Its page stays.
     if (filtered && listed != null) LaunchedEffect(listed) { linked = listed }
     if (page != null && listed == null) detailId?.let { id ->
-        LaunchedEffect(lifecycle, id) { lifecycle.repeatOnStart(onExpired) { detail.follow(id) { linked = it } } }
+        LaunchedEffect(lifecycle, id) {
+            lifecycle.repeatOnStart(onExpired) {
+                // Only the list knows the chat.
+                detail.follow(id) { row -> linked = row?.copy(chatId = linked?.takeIf { it.id == id }?.chatId) }
+            }
+        }
     }
     controller.terminal?.let { host ->
         val workspace = (rows + listOfNotNull(linked)).firstOrNull { row -> row.agents.any { it.id == host.agentId } }
