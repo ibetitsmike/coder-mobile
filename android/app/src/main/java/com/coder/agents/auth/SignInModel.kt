@@ -110,7 +110,7 @@ internal class SignedIn(
                 (0 until enabled.length()).any { enabled.opt(it) == "open-preview" }
             }
         }) { target -> previewModel(session, scope, target, expired) }
-    val workspaces = WorkspaceController(session.account.id, WorkspaceBuilds(session.account.origin, session::request), scope,
+    val workspaces = WorkspaceController(session.account.id, WorkspaceBuilds(session.account.origin, send = session::request), scope,
         terminalFor, { pages.choices(session::request) }) { query ->
         pages.feed(query, session::request)
     }
