@@ -250,6 +250,8 @@ but locked while sending. A failed send restores it for editing and retry.
 Archived and shared read-only chats do not offer sending.
 
 The plus menu holds attachments, **Plan first**, workspace and MCP controls.
+Where the row has room, the number of active MCP servers also shows beside the
+model. Tap it to change them.
 Tap **Planning** in the toolbar to turn plan mode off.
 In existing chats the app saves draft text, skill and comment references,
 and completed upload references in encrypted local storage outside backups.
