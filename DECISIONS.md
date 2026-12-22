@@ -1241,3 +1241,11 @@ iOS uses SwiftTerm, which has no Android version. Android uses
 - The app never writes terminal output to a log or to storage.
 - Like iOS, the demo has no terminal. Until the app can pick a workspace proxy,
   the terminal connects through the deployment itself.
+
+### P39 Android always collapses the agent's steps (2026-12-22)
+
+The app folds the agent's work into its summaries on every server and has no
+setting or other rendering for it (product owner, 2026-12-22). It ignores
+`collapse_assistant_steps` from older servers. The web dropped the setting in
+coder/coder#33939, which is newer than the pinned commit. The display settings
+for thinking, shell output and diffs stay, as they apply inside opened steps.
