@@ -358,7 +358,11 @@ outdated workspaces, search across the deployment, or narrow the list with
 a status chip. Status counts appear once all pages have loaded. Pull down to
 refresh, or tap the selected tab to scroll back to the top.
 
-Tap a workspace to open its detail page. It shows each agent's state and
+Tap a workspace to open its detail page. Cards at the top surface what needs
+attention: an available update or an autostart a required update blocks,
+unhealthy agents, a dormant workspace, a build waiting in the queue and a
+deprecated template, each with its action or troubleshooting link. Below the
+cards the page shows each agent's state and
 live metadata, the apps you can open in a browser, the linked chat, and
 details such as the template version and a copyable SSH command. The page
 updates while it is open. Desktop apps are listed but do not open on a phone.
