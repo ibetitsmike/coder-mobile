@@ -51,6 +51,8 @@ public final class GeneralSettingsModel {
     public var thinkingDisplay: ThinkingDisplayMode { pending.thinkingDisplayMode ?? saved?.thinkingDisplayMode ?? .auto }
     public var shellDisplay: AgentDisplayMode { pending.shellToolDisplayMode ?? saved?.shellToolDisplayMode ?? .auto }
     public var codeDiffDisplay: AgentDisplayMode { pending.codeDiffDisplayMode ?? saved?.codeDiffDisplayMode ?? .auto }
+    /// Newer servers always collapse steps and have no such setting.
+    public var offersCollapseSteps: Bool { saved?.collapseAssistantSteps != nil }
     public var collapseSteps: Bool { pending.collapseAssistantSteps ?? saved?.collapseAssistantSteps ?? false }
     public var requiresModifierToSend: Bool {
         (pending.agentChatSendShortcut ?? saved?.agentChatSendShortcut ?? .enter) == .modifierEnter

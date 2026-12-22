@@ -388,7 +388,8 @@ three steps, finished or running, while the agent works on them (product
 owner, 2026-12-22). This follows coder/coder#32550, which is newer than the
 pinned commit. A reply, a question or a plan hides them, and the finished
 block keeps the iOS summary. Consecutive reads share a row. The setting stays
-off by default, as on the web.
+off by default, as on the web. Newer servers dropped the setting and the web
+always collapses there, so without it the app does too and hides the switch.
 
 ## Parity choices
 

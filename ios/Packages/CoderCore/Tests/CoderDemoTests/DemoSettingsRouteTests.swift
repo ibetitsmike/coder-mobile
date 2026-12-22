@@ -95,7 +95,7 @@ import Testing
         var update = UpdateUserPreferenceSettingsRequest()
         update.collapseAssistantSteps = true
         let updated = try await client.send(API.updateUserPreferenceSettings(request: update))
-        #expect(updated.collapseAssistantSteps)
+        #expect(updated.collapseAssistantSteps == true)
         #expect(updated.agentChatSendShortcut == .enter)
         #expect(try await client.send(API.getUserPreferenceSettings()) == updated)
 

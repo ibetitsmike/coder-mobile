@@ -53,7 +53,7 @@ struct TranscriptCacheTests {
         return model.transcriptDerivations - before
     }
 
-    private func preferences(collapsesSteps: Bool) -> UserPreferenceSettings {
+    private func preferences(collapsesSteps: Bool?) -> UserPreferenceSettings {
         UserPreferenceSettings(
             thinkingDisplayMode: .auto, shellToolDisplayMode: .alwaysCollapsed, codeDiffDisplayMode: .auto,
             collapseAssistantSteps: collapsesSteps, agentChatSendShortcut: .enter
@@ -122,6 +122,13 @@ struct TranscriptCacheTests {
         #expect(derivations(model) {
             cache.setData(.preferenceSettings, as: UserPreferenceSettings.self) { _ in preferences(collapsesSteps: true) }
         } == 1)
+        #expect(firstBlock(model) != nil)
+    }
+
+    @Test func aServerWithoutTheSettingCollapsesSteps() async throws {
+        let (model, cache, run) = try await loaded()
+        defer { run.cancel() }
+        cache.setData(.preferenceSettings, as: UserPreferenceSettings.self) { _ in preferences(collapsesSteps: nil) }
         #expect(firstBlock(model) != nil)
     }
 
