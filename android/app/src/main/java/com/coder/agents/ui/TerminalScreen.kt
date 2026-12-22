@@ -90,17 +90,15 @@ internal fun TerminalPage(host: TerminalHost, lifecycle: String?, forward: PortF
             }
             Text(host.title, Modifier.weight(1f), style = CoderTheme.type.listTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        TerminalScreenBody(host, lifecycle, forward, onExpired, Modifier.weight(1f))
+        TerminalScreenBody(host, lifecycle, forward, onExpired, Modifier.weight(1f)) { host.restart() }
     }
 }
 
-// The terminal itself, shared by the workspace terminal page and the chat
-// panel. Insets stay outside: the page wraps this with safe drawing and the
-// panel with the keyboard inset (iOS TerminalScreen.body).
+// The caller applies the window insets.
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun TerminalScreenBody(host: TerminalHost, lifecycle: String?, forward: PortForwardHost?,
-    onExpired: () -> Unit, modifier: Modifier = Modifier) {
+    onExpired: () -> Unit, modifier: Modifier, onRestart: () -> Unit) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current.lifecycle
     if (host.expired) LaunchedEffect(host) { onExpired() }
@@ -128,7 +126,7 @@ internal fun TerminalScreenBody(host: TerminalHost, lifecycle: String?, forward:
         val alertHeight = maxHeight * if (large) largeTextAlertShare else alertShare
         Column {
             TerminalSurface(host, forward, keyboard, { keyboard = true }, Modifier.weight(1f).padding(horizontal = 12.dp))
-            TerminalAlerts(host, lifecycle, alertHeight, large)
+            TerminalAlerts(host, lifecycle, alertHeight, large, onRestart)
             TerminalKeys(host, imeVisible) { keyboard = !imeVisible }
         }
     }
@@ -194,7 +192,7 @@ private fun Context.clipboardText(): String? {
 }
 
 @Composable
-private fun TerminalAlerts(host: TerminalHost, lifecycle: String?, maxHeight: Dp, large: Boolean) {
+private fun TerminalAlerts(host: TerminalHost, lifecycle: String?, maxHeight: Dp, large: Boolean, onRestart: () -> Unit) {
     // The web's refresh reloads the page, which brings a dismissed alert back.
     var dismissed by remember(host.emulator) { mutableStateOf<TerminalAlert?>(null) }
     var previous by remember(host.emulator) { mutableStateOf(lifecycle) }
@@ -205,14 +203,14 @@ private fun TerminalAlerts(host: TerminalHost, lifecycle: String?, maxHeight: Dp
         previous = lifecycle
     }
     val alert = terminalAlert(host.status, lifecycle, loaded)?.takeIf { it != dismissed } ?: return
-    key(alert) { TerminalAlertRow(alert, maxHeight, large, host) { dismissed = alert } }
+    key(alert) { TerminalAlertRow(alert, maxHeight, large, if (alert is TerminalAlert.Exited) onRestart else host::refresh) { dismissed = alert } }
 }
 
 // Where a message that wraps would get too little width beside the action, the
 // action goes under the text. With large text the icon goes above it too
 // (DECISIONS P30).
 @Composable
-private fun TerminalAlertRow(alert: TerminalAlert, maxHeight: Dp, large: Boolean, host: TerminalHost, onDismiss: () -> Unit) {
+private fun TerminalAlertRow(alert: TerminalAlert, maxHeight: Dp, large: Boolean, onAction: () -> Unit, onDismiss: () -> Unit) {
     val colors = CoderTheme.colors
     val style = CoderTheme.type.bodySmall
     val (icon, tint) = when (alert) {
@@ -239,7 +237,7 @@ private fun TerminalAlertRow(alert: TerminalAlert, maxHeight: Dp, large: Boolean
     val restart = alert is TerminalAlert.Exited
     val actionLabel = stringResource(if (restart) R.string.terminal_restart else R.string.terminal_refresh)
     val action = @Composable {
-        Surface(onClick = { if (restart) host.restart() else host.refresh() }, shape = CircleShape, color = colors.surfaceSecondary,
+        Surface(onClick = onAction, shape = CircleShape, color = colors.surfaceSecondary,
             border = BorderStroke(1.dp, colors.borderSecondary)) {
             Row(Modifier.heightIn(min = 32.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)) {

@@ -92,49 +92,7 @@
               "logs_overflowed": false,
               "version": "v2.39.0",
               "api_version": "1.0",
-              "apps": [
-                {
-                  "id": "app-browser",
-                  "slug": "agent-browser",
-                  "display_name": "Browser",
-                  "url": "",
-                  "external": false,
-                  "icon": "/emojis/1f310.png",
-                  "subdomain": false,
-                  "subdomain_name": "",
-                  "health": "healthy",
-                  "hidden": false
-                },
-                {
-                  "id": "app-shell",
-                  "slug": "dev-shell",
-                  "display_name": "Dev shell",
-                  "command": "bash",
-                  "icon": "/emojis/1f41a.png",
-                  "health": "healthy",
-                  "hidden": false
-                },
-                {
-                  "id": "app-ide",
-                  "slug": "ide",
-                  "display_name": "IDE",
-                  "url": "vscode://coder.coder-remote/open?token=$SESSION_TOKEN",
-                  "external": true,
-                  "icon": "/emojis/1f4bb.png",
-                  "health": "healthy",
-                  "hidden": false
-                },
-                {
-                  "id": "app-status",
-                  "slug": "status",
-                  "display_name": "Status page",
-                  "url": "https://status.example.com/",
-                  "external": true,
-                  "icon": "/emojis/1f4c8.png",
-                  "health": "healthy",
-                  "hidden": false
-                }
-              ],
+              "apps": [],
               "latency": {
                 "Demo Relay": {
                   "preferred": true,

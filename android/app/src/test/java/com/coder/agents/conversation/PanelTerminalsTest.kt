@@ -4,6 +4,7 @@ import com.coder.agents.auth.Account
 import com.coder.agents.auth.OAuth
 import com.coder.agents.auth.Session
 import com.coder.agents.auth.Tokens
+import com.coder.agents.git.GitPanel
 import com.coder.agents.terminal.TerminalHost
 import com.coder.agents.terminal.TerminalStatus
 import com.coder.agents.terminal.TerminalTarget
@@ -91,11 +92,10 @@ class PanelTerminalsTest {
         "https://coder.example.com/".toHttpUrl(), "https://coder.example.com/".toHttpUrl(), "user", "demo",
         Tokens("access", "refresh")), OAuth(OkHttpClient.Builder().addInterceptor { throw java.io.IOException() }.build())) {}
 
-    private fun terminals(store: Store, state: MutableStateFlow<ConversationView>, pty: Pty? = null,
-        show: MutableList<PanelTab> = mutableListOf(), scope: TestScope? = null) = PanelTerminals(chatId, state,
-        if (pty == null) ({ _, _ -> error("no host in this test") })
-        else { title, target -> TerminalHost(title, target, session(), scope!!, pty) },
-        store.read, store.write) { show.add(it) }
+    private fun terminals(store: Store, state: MutableStateFlow<ConversationView>, pty: Pty = Pty(),
+        panel: MutableStateFlow<GitPanel?> = MutableStateFlow(GitPanel(tab = PanelTab.Terminal)), scope: TestScope = TestScope()) =
+        PanelTerminals(chatId, state, panel, { title, target -> TerminalHost(title, target, session(), scope, pty) },
+            store.read, store.write)
 
     private fun savedTabs(store: Store) = store.values["agents.right-panel-tabs.$chatId"]?.let { JSONArray(it) }
 
@@ -122,7 +122,7 @@ class PanelTerminalsTest {
             """[{"id":"preview-1","kind":"preview","label":"Web","workspaceId":"w"}]"""
         val state = MutableStateFlow(view())
         val panel = terminals(store, state)
-        panel.newTerminal()
+        panel.create()
         val tabs = savedTabs(store)!!
         assertEquals(2, tabs.length())
         assertEquals("terminal", tabs.getJSONObject(0).optString("kind"))
@@ -137,23 +137,38 @@ class PanelTerminalsTest {
 
     @Test fun `closing the active tab picks the next neighbor, else the previous, else Git`() {
         val store = Store()
-        val state = MutableStateFlow(view())
-        val show = mutableListOf<PanelTab>()
-        val panel = terminals(store, state, show = show)
-        panel.newTerminal()
-        panel.newTerminal()
-        val second = panel.tabs[1].id
-        val third = panel.tabs[2].id
+        val shown = MutableStateFlow<GitPanel?>(GitPanel(tab = PanelTab.Terminal))
+        val panel = terminals(store, MutableStateFlow(view()), panel = shown)
+        panel.create()
+        panel.create()
+        val (_, second, third) = panel.tabs.map { it.id }
         panel.select(second)
-        assertEquals(PanelTab.Terminal, show.last())
-        panel.closeTerminal(second)
-        assertEquals(third, panel.activeID)
+        panel.close(second)
+        assertEquals(third, panel.active?.id)
         assertEquals(third, store.values["agents.last-active-tab.$chatId"])
-        panel.closeTerminal(third)
-        assertEquals(PanelTerminalTab.builtInID, panel.activeID)
-        panel.closeTerminal(PanelTerminalTab.builtInID)
-        assertEquals(PanelTab.Git, show.last())
-        assertNull(panel.activeID)
+        panel.close(third)
+        assertEquals(PanelTerminalTab.builtInId, panel.active?.id)
+        assertEquals(PanelTab.Terminal, shown.value?.tab)
+        panel.close(PanelTerminalTab.builtInId)
+        assertEquals(PanelTab.Git, shown.value?.tab)
+        assertEquals("git", store.values["agents.last-active-tab.$chatId"])
+        assertNull(panel.active)
+    }
+
+    @Test fun `closing another tab keeps the active one`() {
+        val panel = terminals(Store(), MutableStateFlow(view()))
+        panel.create()
+        val second = panel.tabs[1].id
+        panel.close(PanelTerminalTab.builtInId)
+        assertEquals(second, panel.active?.id)
+    }
+
+    @Test fun `a new terminal shows its tab`() {
+        val shown = MutableStateFlow<GitPanel?>(GitPanel(tab = PanelTab.Summary))
+        val panel = terminals(Store(), MutableStateFlow(view()), panel = shown)
+        panel.create()
+        assertEquals(PanelTab.Terminal, shown.value?.tab)
+        assertEquals(panel.tabs[1].id, panel.active?.id)
     }
 
     @Test fun `the hidden built-in terminal reopens with its token`() {
@@ -162,9 +177,9 @@ class PanelTerminalsTest {
         store.values["agents.default-terminal-reconnection-token.$chatId"] = "kept"
         val panel = terminals(store, MutableStateFlow(view()))
         assertEquals(emptyList<PanelTerminalTab>(), panel.tabs)
-        panel.newTerminal()
+        panel.create()
         assertEquals("false", store.values["agents.default-terminal-hidden.$chatId"])
-        assertEquals(listOf(PanelTerminalTab.builtInID), panel.tabs.map { it.id })
+        assertEquals(listOf(PanelTerminalTab.builtInId), panel.tabs.map { it.id })
         assertEquals("kept", panel.tabs.first().reconnectionToken)
         assertNull(savedTabs(store))
     }
@@ -172,13 +187,13 @@ class PanelTerminalsTest {
     @Test fun `a manual close keeps the built-in token and an exit rotates it`() {
         val store = Store()
         val panel = terminals(store, MutableStateFlow(view()))
-        panel.closeTerminal(PanelTerminalTab.builtInID)
+        panel.close(PanelTerminalTab.builtInId)
         assertNull(store.values["agents.default-terminal-reconnection-token.$chatId"])
         assertEquals("true", store.values["agents.default-terminal-hidden.$chatId"])
 
         val exitStore = Store()
         val exitPanel = terminals(exitStore, MutableStateFlow(view()))
-        exitPanel.closeTerminal(PanelTerminalTab.builtInID, shellExit = true)
+        exitPanel.close(PanelTerminalTab.builtInId, ended = true)
         assertNotEquals(chatId, exitStore.values["agents.default-terminal-reconnection-token.$chatId"])
         assertEquals("true", exitStore.values["agents.default-terminal-hidden.$chatId"])
     }
@@ -187,22 +202,22 @@ class PanelTerminalsTest {
         val store = Store()
         val state = MutableStateFlow(view())
         val panel = terminals(store, state)
-        panel.newTerminal()
+        panel.create()
         val user = panel.tabs[1].id
         val userToken = panel.tabs[1].reconnectionToken
-        panel.restartTerminal(user)
+        panel.restart(user)
         val saved = savedTabs(store)!!
         assertEquals(user, saved.getJSONObject(0).optString("id"))
         assertNotEquals(userToken, saved.getJSONObject(0).optString("reconnectionToken"))
-        panel.restartTerminal(PanelTerminalTab.builtInID)
+        panel.restart(PanelTerminalTab.builtInId)
         assertNotEquals(chatId, store.values["agents.default-terminal-reconnection-token.$chatId"])
     }
 
     @Test fun `a command app reuses its terminal tab`() {
         val store = Store()
         val panel = terminals(store, MutableStateFlow(view()))
-        panel.openCommandApp("app1", "npm test", "Test")
-        panel.openCommandApp("app1", "npm test", "Test")
+        panel.openApp("app1", "Test", "npm test")
+        panel.openApp("app1", "Test", "npm test")
         val tabs = savedTabs(store)!!
         assertEquals(1, tabs.length())
         assertEquals("app1", tabs.getJSONObject(0).optString("sourceAppId"))
@@ -214,8 +229,8 @@ class PanelTerminalsTest {
     @Test fun `an archived chat writes nothing`() {
         val store = Store()
         val panel = terminals(store, MutableStateFlow(view(archived = true)))
-        panel.newTerminal()
-        panel.closeTerminal(PanelTerminalTab.builtInID)
+        panel.create()
+        panel.close(PanelTerminalTab.builtInId)
         assertTrue(store.written.isEmpty())
     }
 
@@ -231,12 +246,7 @@ class PanelTerminalsTest {
         assertSame(next, panel.host(panel.tabs.first()))
     }
 
-    @Test fun `an exited shell closes its tab and leaves no socket open`() = runTest {
-        val pty = Pty()
-        val store = Store()
-        val show = mutableListOf<PanelTab>()
-        val panel = terminals(store, MutableStateFlow(view()), pty, show, this)
-        val host = panel.host(panel.tabs.first())!!
+    private fun TestScope.end(pty: Pty, host: TerminalHost) {
         host.attach()
         settle()
         pty.open()
@@ -244,11 +254,52 @@ class PanelTerminalsTest {
         assertEquals(TerminalStatus.Connected, host.status)
         pty.end(4000, "0")
         settle()
-        assertTrue(host.status is TerminalStatus.Exited)
+        assertEquals(TerminalStatus.Exited(0), host.status)
         assertTrue(pty.socket.closed || pty.socket.cancelled)
-        assertEquals(PanelTab.Git, show.last())
+    }
+
+    @Test fun `a shell that ends closes its tab, but does not open a closed panel`() = runTest {
+        val pty = Pty()
+        val store = Store()
+        store.values["agents.last-active-tab.$chatId"] = "terminal"
+        val shown = MutableStateFlow<GitPanel?>(null)
+        val panel = terminals(store, MutableStateFlow(view()), pty, shown, this)
+        end(pty, panel.host(panel.tabs.first())!!)
+        assertTrue(panel.tabs.isEmpty())
+        assertNull(shown.value)
+        assertEquals("git", store.values["agents.last-active-tab.$chatId"])
         assertNotEquals(chatId, store.values["agents.default-terminal-reconnection-token.$chatId"])
-        assertEquals("true", store.values["agents.default-terminal-hidden.$chatId"])
+    }
+
+    @Test fun `a command that ends keeps its tab, and Restart saves its new token`() = runTest {
+        val pty = Pty()
+        val store = Store()
+        val panel = terminals(store, MutableStateFlow(view()), pty, scope = this)
+        panel.openApp("app1", "Test", "npm test")
+        val tab = panel.active!!
+        val host = panel.host(tab)!!
+        end(pty, host)
+        assertEquals(tab.id, panel.active?.id)
+        panel.restart(tab.id)
+        val restarted = panel.active!!
+        assertNotEquals(tab.reconnectionToken, restarted.reconnectionToken)
+        assertSame(host, panel.host(restarted))
+        settle()
+        assertEquals(restarted.reconnectionToken, pty.requests.last().url.queryParameter("reconnect"))
+        assertEquals(restarted.reconnectionToken, savedTabs(store)!!.getJSONObject(0).getString("reconnectionToken"))
+        panel.disconnect()
+    }
+
+    @Test fun `leaving the session closes every socket`() = runTest {
+        val pty = Pty()
+        val panel = terminals(Store(), MutableStateFlow(view()), pty, scope = this)
+        val host = panel.host(panel.tabs.first())!!
+        host.attach()
+        settle()
+        pty.open()
+        panel.disconnect()
+        runCurrent()
+        assertTrue(pty.socket.cancelled)
     }
 
     @Test fun `closing the tab cancels its socket`() = runTest {
@@ -259,7 +310,7 @@ class PanelTerminalsTest {
         settle()
         pty.open()
         runCurrent()
-        panel.closeTerminal(PanelTerminalTab.builtInID)
+        panel.close(PanelTerminalTab.builtInId)
         runCurrent()
         assertTrue(pty.socket.cancelled)
     }

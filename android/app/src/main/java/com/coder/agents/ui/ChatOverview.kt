@@ -47,7 +47,6 @@ import com.coder.agents.conversation.ChatAttachment
 import com.coder.agents.conversation.ConversationFeed
 import com.coder.agents.conversation.ConversationView
 import com.coder.agents.conversation.OverviewCostState
-import com.coder.agents.conversation.PanelTab
 import com.coder.agents.conversation.formatCostMicros
 import com.coder.agents.conversation.loadedAttachments
 import com.coder.agents.git.GitView
@@ -60,30 +59,6 @@ import java.time.format.FormatStyle
 import kotlinx.coroutines.delay
 
 private const val collapsedRows = 3
-
-@Composable
-internal fun PanelTabs(pane: Boolean, tab: PanelTab, terminal: Boolean = false,
-    modifier: Modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = if (pane) 12.dp else 0.dp),
-    onSelect: (PanelTab) -> Unit) {
-    val labels = buildList {
-        add(if (pane) R.string.overview_title else R.string.overview_summary)
-        add(R.string.git_title)
-        if (terminal) add(R.string.panel_tab_terminal)
-    }
-    SingleChoiceSegmentedButtonRow(modifier) {
-        labels.forEachIndexed { index, label ->
-            val value = when (index) {
-                0 -> PanelTab.Summary
-                1 -> PanelTab.Git
-                else -> PanelTab.Terminal
-            }
-            SegmentedButton(selected = tab == value, onClick = { onSelect(value) },
-                shape = SegmentedButtonDefaults.itemShape(index, labels.size), modifier = Modifier.heightIn(min = 48.dp)) {
-                Text(stringResource(label), style = CoderTheme.type.listTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
-    }
-}
 
 internal class OverviewAttachments(
     val files: List<ChatAttachment>,

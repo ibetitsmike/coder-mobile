@@ -1,9 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The chat panel's terminal tabs, empty states and menu
-     (iOS PanelFeature Localizable.xcstrings). -->
 <resources>
-    <string name="panel_tab_terminal">Terminal</string>
-    <string name="panel_terminal_name">Terminal</string>
+    <string name="panel_terminal">Terminal</string>
     <string name="panel_terminal_numbered">Terminal %1$d</string>
     <string name="panel_terminals">Terminals</string>
     <string name="panel_close_tab">Close %1$s tab</string>

@@ -105,9 +105,7 @@ internal data class BoundWorkspace(
     }
 }
 
-// The build that brings a stopped workspace back up
-// (DesktopWorkspaceState.tsx getDesktopStartAction). Never a retry: like iOS
-// the panel starts a failed start directly, without the cleanup stop.
+// getDesktopStartAction (DesktopWorkspaceState.tsx).
 internal enum class StartAction { Start, Update }
 
 internal fun BoundWorkspace.startAction(): StartAction? {
@@ -119,6 +117,8 @@ internal fun BoundWorkspace.startAction(): StartAction? {
 }
 
 internal val stoppedStatuses = setOf("stopped", "failed", "canceled")
+
+internal val ConversationView.boundAgent get() = workspace?.agents?.get(record?.agent)
 
 private val ConversationView.watchedWorkspace get() = record?.workspaceId.takeUnless { composer.pending is WorkspaceChange }
 

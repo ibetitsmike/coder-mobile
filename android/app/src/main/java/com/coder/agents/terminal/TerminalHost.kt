@@ -44,17 +44,18 @@ internal fun newTerminalToken() = UUID.randomUUID().toString()
 // session and its output, which stay in memory only.
 internal class TerminalHost(
     val title: String,
-    var target: TerminalTarget,
+    target: TerminalTarget,
     private val session: Session,
     private val scope: CoroutineScope,
     private val sockets: WebSocket.Factory = terminalSockets,
 ) {
-    // The emulator arrives with the first render or output, not with the
-    // host, so a hidden terminal holds no screen state.
+    // The emulator starts with the first render or output.
     private class Screen(val pty: PtySession, makeEmulator: () -> TerminalEmulator) {
         val emulator by lazy(makeEmulator)
     }
 
+    var target = target
+        private set
     val agentId get() = target.agentId
     private val sessionId = newSessionId()
     private var size: TerminalSize? = null
@@ -66,7 +67,7 @@ internal class TerminalHost(
     var expired by mutableStateOf(false)
         private set
     var onCopy: (String) -> Unit = {}
-    // Runs once when the shell exits by itself, not when the host is closed.
+    // The process ended by itself.
     var onExit: (() -> Unit)? = null
     private var connection: Job? = null
     private var detaching: Job? = null

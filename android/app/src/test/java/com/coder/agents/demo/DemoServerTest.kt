@@ -21,8 +21,6 @@ import com.coder.agents.conversation.UsageFeed
 import com.coder.agents.conversation.quotaSection
 import com.coder.agents.workspaces.BuildRequests
 import com.coder.agents.workspaces.EphemeralParameters
-import com.coder.agents.workspaces.ListeningPort
-import com.coder.agents.workspaces.decodeListeningPorts
 import com.coder.agents.workspaces.NoticeKind
 import com.coder.agents.workspaces.ParametersRequired
 import com.coder.agents.workspaces.WorkspaceAction
@@ -324,17 +322,6 @@ class DemoServerTest {
                 }
             }
             assertEquals("model", row("root").mode)
-        }
-    }
-
-    @Test fun `the demo serves an agent's listening ports by id`() = runBlocking {
-        demo { session ->
-            val storefront = "a3d1f8ca-04cb-562d-9f6b-3bc3702b6979"
-            val ports = decodeListeningPorts(session.get(BuildRequests(origin).listeningPorts(storefront)))
-            assertEquals(listOf(ListeningPort("storefront-server", 8080), ListeningPort("metrics", 9090)), ports)
-            assertThrows(HttpFailure::class.java) {
-                runBlocking { session.get(BuildRequests(origin).listeningPorts("missing-agent")) }
-            }
         }
     }
 

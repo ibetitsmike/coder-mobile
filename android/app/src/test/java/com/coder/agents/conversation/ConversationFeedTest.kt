@@ -8,7 +8,6 @@ import com.coder.agents.chats.ChatSummary
 import com.coder.agents.chats.ChatWatch
 import com.coder.agents.chats.DiffRef
 import com.coder.agents.chats.decodeWatch
-import com.coder.agents.workspaces.ListeningPort
 import java.io.IOException
 import java.time.Instant
 import java.util.concurrent.CountDownLatch
@@ -636,65 +635,6 @@ class ConversationFeedTest {
             feed.view.first { it.parentTitle == "Other" }
             assertNull(opened.tryReceive().getOrNull())
             assertFalse(socket.cancelled.isCompleted)
-            job.cancelAndJoin()
-        }
-    }
-
-    @Test fun `the panel polls listening ports while its menu can show them`() = runBlocking {
-        val gets = AtomicInteger()
-        val running = """{"id":"lab","name":"lab","owner_name":"owner","status":"running","latest_build":{
-            "resources":[{"agents":[{"id":"a1","name":"bound","status":"connected",
-            "display_apps":["port_forwarding_helper"]}]}]}}"""
-        val quiet = """{"id":"lab","name":"lab","owner_name":"owner","status":"running","latest_build":{
-            "resources":[{"agents":[{"id":"a1","name":"bound","status":"connected"}]}]}}"""
-        val feed = feed(loadRecord = {
-            200 to """{"id":"c","title":"Chat","status":"waiting","workspace_id":"lab","agent_id":"a1"}"""
-        }) { url ->
-            when (url.encodedPath) {
-                "/api/v2/workspaces/lab" -> 200 to running
-                "/api/v2/regions" -> 200 to """{"regions":[{"name":"primary","wildcard_hostname":"*.apps.example.com"}]}"""
-                "/api/v2/workspaceagents/a1/listening-ports" -> {
-                    gets.incrementAndGet()
-                    200 to """{"ports":[{"process_name":"storefront","network":"tcp","port":8080}]}"""
-                }
-                else -> 200 to newest
-            }
-        }
-        withTimeout(6000) {
-            val job = launch { feed.run() }
-            withTimeout(5000) { feed.view.first { it.portsAgentID == "a1" } }
-            val poll = launch { feed.pollPorts() }
-            withTimeout(5000) { feed.view.first { it.ports != null } }
-            assertEquals(listOf(ListeningPort("storefront", 8080)), feed.view.value.ports)
-            // The answer keeps polling every 5 seconds.
-            val first = gets.get()
-            withTimeout(15000) { while (gets.get() <= first) kotlinx.coroutines.delay(50) }
-            // Losing the forwarding app clears the ports.
-            val socket = generateSequence { opened.tryReceive().getOrNull() }
-                .first { it.request().url.encodedPath == "/api/v2/workspaces/lab/watch-ws" }
-            socket.listener.onMessage(socket, """{"type":"data","data":$quiet}""")
-            withTimeout(3000) { feed.view.first { it.ports == null } }
-            poll.cancel()
-            job.cancelAndJoin()
-        }
-    }
-
-    @Test fun `the ports poll ends when no agent offers port forwarding`() = runBlocking {
-        val feed = feed(loadRecord = {
-            200 to """{"id":"c","title":"Chat","status":"waiting","workspace_id":"lab","agent_id":"a1"}"""
-        }) { url ->
-            when (url.encodedPath) {
-                "/api/v2/workspaces/lab" -> 200 to """{"id":"lab","name":"lab","owner_name":"owner",
-                    "status":"running","latest_build":{"resources":[{"agents":[
-                    {"id":"a1","name":"bound","status":"connected"}]}]}}"""
-                else -> 200 to newest
-            }
-        }
-        withTimeout(6000) {
-            val job = launch { feed.run() }
-            feed.view.first { it.workspace != null }
-            feed.pollPorts()
-            assertNull(feed.view.value.ports)
             job.cancelAndJoin()
         }
     }

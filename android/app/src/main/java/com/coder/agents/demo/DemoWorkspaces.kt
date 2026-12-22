@@ -7,7 +7,7 @@ import okhttp3.HttpUrl
 import org.json.JSONArray
 import org.json.JSONObject
 
-internal class DemoWorkspaces(private val fixture: (String) -> String) {
+internal class DemoWorkspaces(fixture: (String) -> String) {
     private val workspaces = JSONArray(fixture("workspaces")).rows()
         .associateByTo(LinkedHashMap()) { it.getString("id") }.apply { schedule(); noticeStates() }
     private val gone = mutableMapOf<String, Instant>()
@@ -18,7 +18,6 @@ internal class DemoWorkspaces(private val fixture: (String) -> String) {
     private val buildLogs = JSONObject(fixture("build-logs"))
     private val agentLogs = JSONObject(fixture("agent-logs"))
     private val agents = JSONObject(fixture("stopped-agents"))
-    private val ports = JSONObject(fixture("listening-ports"))
     private val parameters = DemoParameters(fixture)
 
     private fun page(url: HttpUrl, rows: List<JSONObject>): JSONArray {
@@ -76,9 +75,6 @@ internal class DemoWorkspaces(private val fixture: (String) -> String) {
                 method == "POST" -> build(id, row, body).toString()
                 else -> null
             }
-            "workspaceagents" -> if (segments.last() == "listening-ports") {
-                ports.optJSONObject(id)?.toString()
-            } else null
             else -> null
         }
     }

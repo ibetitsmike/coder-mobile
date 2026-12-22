@@ -11,12 +11,10 @@ import com.coder.agents.chats.ChatWatch
 import com.coder.agents.chats.toChatSummary
 import com.coder.agents.chats.optional
 import com.coder.agents.git.GitFeed
-import com.coder.agents.git.GitPanel
 import com.coder.agents.terminal.TerminalHost
 import com.coder.agents.terminal.TerminalTarget
 import com.coder.agents.workspaces.BuildRequests
 import com.coder.agents.workspaces.decodeListeningPorts
-import com.coder.agents.workspaces.ListeningPort
 import com.coder.agents.workspaces.PortProtocolPreference
 import com.coder.agents.workspaces.validWorkspaceId
 import java.io.IOException
@@ -89,13 +87,8 @@ internal enum class Paging { Ready, Loading, Failed }
 
 internal fun String?.isActiveTurn() = this == "running" || this == "requires_action" || this == "interrupting"
 
-// Why the panel's start of a stopped workspace refused
-// (ChatWorkspaceWatch.startError).
-internal sealed interface StartError {
-    // The active template version has parameters that must be set first.
-    data object Parameters : StartError
-    data class Api(val message: String?) : StartError
-}
+// A 400 with validations means the version needs parameters first.
+internal class StartError(val message: String?, val parameters: Boolean = false)
 
 internal data class ConversationView(
     val history: ConversationState? = null,
@@ -119,7 +112,6 @@ internal data class ConversationView(
     val proxyWildcard: String? = null,
     val starting: Boolean = false,
     val startError: StartError? = null,
-    val ports: List<ListeningPort>? = null,
 ) {
     fun actionSummary(row: ChatSummary?): ChatSummary? {
         val record = record ?: return null
@@ -147,11 +139,9 @@ internal class ConversationFeed(
     internal val writes: ProviderKeyWrites = ProviderKeyWrites(),
     costVisible: suspend () -> Boolean = { false },
     chatCost: suspend (String) -> ChatCost? = { null },
-    // Null where no terminal can be reached, as in the demo.
-    private val terminalFor: ((title: String, TerminalTarget) -> TerminalHost)? = null,
-    // The listening ports' http or https, shared with the workspace page
-    // (SignInModel passes the workspaceDetail protocol).
-    internal val portsPreference: PortProtocolPreference = PortProtocolPreference({ null }, { _, _ -> }),
+    // Null in the demo, which has no workspace to connect to.
+    terminalFor: ((title: String, TerminalTarget) -> TerminalHost)? = null,
+    val portProtocol: PortProtocolPreference = PortProtocolPreference({ null }, { _, _ -> }),
 ) {
     val origin get() = session.account.origin
     val mcpConnections = session.account.origin.mcpConnections
@@ -162,80 +152,48 @@ internal class ConversationFeed(
     val earlierAttachments = EarlierAttachments { before -> session.get(requests.attachments(before)) }
     val cost = OverviewCost(costVisible, chatCost)
     // The panel tab this chat showed last (iOS ChatPanelModel).
-    var savedPanelTab: PanelTab
+    var panelTab: PanelTab
         get() = savedTab(preference("agents.last-active-tab.$id"))
         set(value) {
-            // An archived chat writes nothing (ChatPanelModel.persist).
             if (state.value.record?.archived == true) return
             save("agents.last-active-tab.$id", when (value) {
-                PanelTab.Git -> "git"
-                PanelTab.Terminal -> terminals?.activeTabValue() ?: "terminal"
                 PanelTab.Summary -> "summary"
+                PanelTab.Git -> "git"
+                PanelTab.Terminal -> terminals?.active?.id ?: PanelTerminalTab.builtInId
             })
         }
     private val state = MutableStateFlow(ConversationView())
     val view = state.asStateFlow()
-    // The panel's terminal tabs (iOS ChatPanelModel). Null where no terminal
-    // can be reached, as in the demo.
-    internal val terminals = terminalFor?.let {
-        PanelTerminals(id, view, it, preference, save) { tab ->
-            git.panel.update { panel -> (panel ?: GitPanel()).copy(tab = tab) }
-        }
-    }
+    val terminals = terminalFor?.let { PanelTerminals(id, view, git.panel, it, preference, save) }
 
-    // The panel's start of a stopped workspace: a plain start, or an update
-    // to the template's active version (ChatWorkspaceWatch.startWorkspace,
-    // DesktopWorkspaceState.tsx useStartDesktopWorkspace).
-    fun startWorkspace(update: Boolean, version: String, activeVersion: String?) {
+    // ChatWorkspaceWatch.startWorkspace. The workspace watch reports the build.
+    fun startWorkspace() {
         val scope = visitScope?.takeIf { it.isActive } ?: return
-        val workspaceId = state.value.record?.workspaceId ?: return
-        if (state.value.starting) return
+        val before = state.value
+        val workspaceId = before.record?.workspaceId ?: return
+        val action = before.workspace?.startAction() ?: return
+        if (before.starting) return
+        val update = action == StartAction.Update
+        val version = before.workspace.run { if (update) activeVersion else templateVersion }
+        if (version == null) return state.update { it.copy(startError = StartError(null)) }
         state.update { it.copy(starting = true, startError = null) }
         scope.launch {
             try {
-                val request = if (update) {
-                    val active = activeVersion ?: return@launch state.update { it.copy(starting = false) }
-                    builds.start(workspaceId, active, update = true)
-                } else {
-                    builds.start(workspaceId, version, update = false)
-                }
-                session.request(request)
-            } catch (e: HttpFailure) {
-                val error = if (e.status == 400 && e.validations > 0) StartError.Parameters else StartError.Api(e.apiMessage)
-                state.update { it.copy(startError = error) }
+                session.request(builds.start(workspaceId, version, update))
             } catch (e: SessionExpired) {
                 throw e
-            } catch (_: IOException) {
-                state.update { it.copy(startError = StartError.Api(null)) }
+            } catch (e: IOException) {
+                val failure = e as? HttpFailure
+                val parameters = failure?.status == 400 && failure.validations > 0
+                state.update { it.copy(startError = StartError(failure?.apiMessage, parameters)) }
             } finally {
-                state.update { if (it.starting) it.copy(starting = false) else it }
+                state.update { it.copy(starting = false) }
             }
         }
     }
 
-    // The panel polls the listening ports while its menu can show them
-    // (ChatWorkspaceWatch.pollPorts, usePortsData.ts:43-52). A failed poll
-    // keeps the last answer.
-    suspend fun pollPorts() {
-        while (true) {
-            val agent = view.value.portsAgentID ?: return
-            try {
-                val ports = decodeListeningPorts(session.get(builds.listeningPorts(agent)))
-                state.update { if (it.portsAgentID != agent) it else it.copy(ports = ports) }
-            } catch (e: SessionExpired) {
-                throw e
-            } catch (_: IOException) {
-                // The next poll retries.
-            }
-            delay(5_000)
-        }
-    }
+    suspend fun listeningPorts(agentId: String) = decodeListeningPorts(session.get(builds.listeningPorts(agentId)))
 
-    // Ends the terminal sockets when the feed leaves the cache or the session
-    // ends (ChatPanelModel hosts).
-    fun close() {
-        terminals?.close()
-    }
     private val visit = Mutex()
     private var cached: ConversationState? = null
     private var recentPrompts: CachedPrompts? = null
@@ -503,11 +461,6 @@ internal class ConversationFeed(
             state.first { it.portForwardAgent != null }
             val wildcard = proxy.wildcard() ?: return@launch
             state.update { it.copy(proxyWildcard = wildcard) }
-        }
-        launch {
-            view.map { it.portsAgentID }.distinctUntilChanged().collectLatest { agent ->
-                if (agent == null) state.update { if (it.ports == null) it else it.copy(ports = null) }
-            }
         }
         session.watch(
             requestUrl = { requests.stream(state.value.history!!.version) },
