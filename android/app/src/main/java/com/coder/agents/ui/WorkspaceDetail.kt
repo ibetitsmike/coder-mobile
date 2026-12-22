@@ -30,6 +30,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.coder.agents.auth.SessionExpired
 import com.coder.agents.workspaces.Workspace
+import com.coder.agents.workspaces.WorkspaceAction
+import com.coder.agents.workspaces.WorkspaceNoticeData
 import com.coder.agents.workspaces.Autostop
 import com.coder.agents.workspaces.WorkspaceController
 import com.coder.agents.workspaces.WorkspaceDetailFeed
@@ -41,6 +43,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ensureActive
 
 @Composable
 internal fun WorkspaceDetail(
@@ -52,6 +55,8 @@ internal fun WorkspaceDetail(
     onBack: () -> Unit,
     onChat: (String) -> Unit,
     controls: @Composable () -> Unit,
+    canUpdate: Boolean,
+    onNotice: (WorkspaceAction) -> Unit,
     schedule: @Composable () -> Unit,
     links: @Composable () -> Unit,
     initialLogs: String? = null,
@@ -63,6 +68,20 @@ internal fun WorkspaceDetail(
     var history by rememberSaveable(row.id) { mutableStateOf(false) }
     var agentLogs by rememberSaveable(row.id) { mutableStateOf(initialLogs) }
     BackHandler(onBack = onBack)
+    // The reads the notice cards need; a new workspace starts them over.
+    val noticeLoader = remember(row.id, detail) { detail.notices() }
+    var noticeData by remember(row.id, detail) { mutableStateOf(WorkspaceNoticeData()) }
+    LaunchedEffect(row.id, row.outdated, row.activeVersion, row.autostartSchedule, row.dormant, detail) {
+        try {
+            val loaded = noticeLoader.load(row)
+            ensureActive()
+            noticeData = loaded
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: SessionExpired) {
+            onExpired()
+        }
+    }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var attempt by remember(row.id) { mutableIntStateOf(0) }
     LaunchedEffect(lifecycle, row.id, attempt) {
@@ -111,6 +130,7 @@ internal fun WorkspaceDetail(
                     if (row.dormant) Text(stringResource(R.string.ws_dormant), style = type.label, color = colors.contentWarning)
                     if (row.outdated) Text(stringResource(R.string.ws_filter_outdated), style = type.label, color = colors.contentLink)
                 }
+                WorkspaceNoticesView(row, noticeData, canUpdate, controller.busy(row.id), now, onNotice)
                 row.build.error?.let { Text(it, style = type.bodySmall, color = colors.contentDestructive) }
                 detail.failure?.let { WorkspaceError(it, retry = { attempt++ }) }
                 controls()

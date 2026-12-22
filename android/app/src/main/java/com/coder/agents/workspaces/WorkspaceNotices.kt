@@ -2,7 +2,6 @@ package com.coder.agents.workspaces
 
 import com.coder.agents.R
 import com.coder.agents.auth.Session
-import com.coder.agents.auth.SessionExpired
 import com.coder.agents.conversation.featureVisible
 import com.coder.agents.conversation.optionalRequest
 import java.time.Duration
@@ -50,7 +49,7 @@ internal data class WorkspaceNotice(
 // Resolves a string resource with its placeholders. Composition resolves the
 // titles and details the same way the rest of the app does.
 internal fun interface NoticeFormat {
-    fun text(id: Int, args: List<String>): String
+    fun text(id: Int, args: List<Any>): String
 }
 
 // The template fields the deprecated notice reads.
@@ -96,7 +95,7 @@ internal object WorkspaceNotices {
                     title = format.text(R.string.notice_pending_title, emptyList()),
                     body = NoticeBody.Text(format.text(R.string.notice_pending_detail, emptyList())),
                     footnote = format.text(R.string.notice_pending_position,
-                        listOf(workspace.build.queuePosition.toString())),
+                        listOf(workspace.build.queuePosition)),
                 ))
             }
             val template = data.template
@@ -231,7 +230,7 @@ internal object WorkspaceNotices {
             R.string.notice_since_years -> per(31_556_952.0).coerceAtLeast(2)
             else -> 1
         }
-        return format.text(id, listOf(count.toString()))
+        return format.text(id, listOf(count))
     }
 }
 
@@ -243,16 +242,9 @@ internal object WorkspaceNotices {
 internal class WorkspaceNoticesLoader(
     private val session: Session,
     private val requests: BuildRequests,
-    private val expired: () -> Unit,
 ) {
-    suspend fun load(workspace: Workspace): WorkspaceNoticeData = try {
+    suspend fun load(workspace: Workspace): WorkspaceNoticeData =
         withContext(Dispatchers.Default) { fetch(workspace) }
-    } catch (e: CancellationException) {
-        throw e
-    } catch (_: SessionExpired) {
-        expired()
-        WorkspaceNoticeData()
-    }
 
     private suspend fun fetch(workspace: Workspace): WorkspaceNoticeData {
         var data = WorkspaceNoticeData()
