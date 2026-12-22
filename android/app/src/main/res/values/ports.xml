@@ -1,0 +1,31 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="ports_title">Open ports</string>
+    <string name="ports_listening">Listening ports</string>
+    <string name="ports_listening_help">The listening ports are exclusively accessible to you. Selecting HTTP/S will change the protocol for all listening ports.</string>
+    <string name="ports_empty">No open ports were detected.</string>
+    <string name="ports_filter" tools:ignore="TypographyEllipsis">Filter ports…</string>
+    <string name="ports_connect">Connect</string>
+    <string name="ports_port">Port</string>
+    <string name="ports_protocol">Protocol</string>
+    <string name="ports_protocol_for">Protocol for port %1$s, %2$s</string>
+    <string name="ports_level">Sharing level</string>
+    <string name="ports_level_for">Sharing level for port %1$s, %2$s</string>
+    <string name="ports_level_organization">Organization</string>
+    <string name="ports_level_authenticated">Authenticated</string>
+    <string name="ports_level_public">Public</string>
+    <string name="ports_level_owner">Owner</string>
+    <string name="ports_limit_organization">This workspace template does not allow sharing ports outside of its organization.</string>
+    <string name="ports_limit_public">This workspace template does not allow sharing ports publicly.</string>
+    <string name="ports_shared">Shared ports</string>
+    <string name="ports_shared_help">Ports can be shared with organization members, other Coder users, or with the public.</string>
+    <string name="ports_shared_disabled">This workspace template does not allow sharing ports. Contact a template administrator to enable port sharing.</string>
+    <string name="ports_share_port">Share port %1$s</string>
+    <string name="ports_form_title">Share port</string>
+    <string name="ports_form_submit">Share port</string>
+    <string name="ports_form_invalid">Enter a port from %1$s to %2$s.</string>
+    <string name="ports_no_match_connect">No listening port matches &#8220;%1$s&#8221;. Connect to it anyway if it is not detected yet.</string>
+    <string name="ports_no_match_invalid">No listening port matches &#8220;%1$s&#8221;. Enter a port from %2$s to %3$s to connect.</string>
+    <string name="ports_remove">Remove</string>
+    <string name="ports_retry">Retry</string>
+    <string name="ports_error_fallback">Something went wrong.</string>
+</resources>
