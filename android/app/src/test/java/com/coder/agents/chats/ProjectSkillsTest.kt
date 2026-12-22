@@ -85,7 +85,7 @@ class ProjectSkillsTest {
         assertEquals(1, toggleBody.length())
     }
 
-    @Test fun `delete is a request with an empty body`() {
+    @Test fun `delete names the skill`() {
         val delete = ProjectSkillRequests("https://coder.example.com".toHttpUrl(), "org", "p").delete("lint")
         assertEquals("DELETE", delete.method)
         assertEquals("/api/experimental/organizations/org/chats/projects/p/skills/lint", delete.url.encodedPath)
@@ -146,6 +146,22 @@ class ProjectSkillsTest {
         assertEquals("lint", parsed.name)
         assertEquals(description, parsed.description)
         assertEquals("Body.", parsed.body)
+    }
+
+    @Test fun `frontmatter reads the YAML forms a SKILL file uses`() {
+        fun parse(vararg lines: String) = parseSkillMarkdown("---\n${lines.joinToString("\n")}\n---\nBody.\n")
+        val lists = parse("# A comment", "name: lint # inline", "allowed-tools:", "  - Bash", "- Read", "description: 'It''s: fine'")
+        assertEquals("lint", lists.name)
+        assertEquals("It's: fine", lists.description)
+        assertEquals("one two\nthree", parse("name: a", "description: >-", "  one", "  two", "", "  three").description)
+        assertEquals("one\n  two", parse("name: a", "description: |", "  one", "    two").description)
+        assertEquals("plain text goes on", parse("name: a", "description: plain text", "  goes on").description)
+        assertEquals("a \"b\" \\ é", parse("name: a", "description: \"a \\\"b\\\" \\\\ \\u00e9\"").description)
+        assertNull(parse("name: a", "disable-model-invocation: \"true\"").modelInvocable)
+        for (name in listOf("12", "true", "", "[a]")) {
+            val error = assertThrows(SkillMarkdownException::class.java) { parse("name: $name") }
+            assertEquals("Skill name must be a string.", error.message)
+        }
     }
 
     @Test fun `malformed SKILL file fails with the web's messages`() {

@@ -133,11 +133,10 @@ creates a project with a name, description, organization and icon. Pick the
 icon from emoji and the deployment's icons. With permission, edit or delete a
 project from its menu. Deleting asks for its name and keeps its chats.
 
-On a project page with edit permission, **Skills** opens the project's
-skill list. Add a skill by pasting a `SKILL.md` or importing a file, edit or
-view an existing skill's content, and use the switch to enable it for the
-project's new chats. Editing drafts survive rotation or a killed process
-until you save or discard them.
+On a project page, **Project skills** lists the project's skills. With
+permission, add a skill by hand or from a `SKILL.md` file, edit it, delete it,
+or turn it on and off. A skill can also show as an action above the composer
+in the project's chats. Unsaved edits survive rotation and a killed process.
 
 The filter sheet picks the pull request and chat statuses, the source, unread
 chats and the archive view, and can group the list by date or chat status.

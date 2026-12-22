@@ -239,8 +239,7 @@ class DesignActivity : ComponentActivity() {
                                     owner = SampleSource.userId, description = "coderd endpoints and database.",
                                     memberCount = 3, update = true, delete = true), onExpired = ::finish)
                             }
-                            LaunchedEffect(model) { model.load() }
-                            ProjectSkillsScreen(model, onExpired = ::finish, onBack = ::finish)
+                            ProjectSkillsScreen(model, onBack = ::finish)
                         }
                         "emoji-picker" -> {
                             val context = LocalContext.current
@@ -392,7 +391,7 @@ private object SampleSource : ChatSource {
                 throw HttpFailure(400)
             }
             if (parsed.name in skillRows) throw HttpFailure(409)
-            skillRows[parsed.name] = skillRow(parsed.name, parsed.description, content,
+            skillRows[parsed.name] = skillRow(parsed.name, parsed.description, parsed.body,
                 action = edit.action ?: false, displayName = edit.displayName.orEmpty(),
                 modelInvocable = edit.modelInvocable ?: true)
             return

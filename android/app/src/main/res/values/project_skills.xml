@@ -6,9 +6,7 @@
     <string name="project_skills_description">Chats use these when relevant, or when you ask.</string>
     <string name="project_skills_limit">You have reached the limit of 100 project skills. Delete a skill before creating another one.</string>
     <string name="project_skills_empty_editor">Add reusable guides for specific tasks, like reviewing PRs, writing release notes, or drafting updates.</string>
-    <string name="project_skills_empty_editor_button">New skill</string>
     <string name="project_skills_empty_readonly">No skills added yet</string>
-    <string name="project_skills_new">New</string>
     <string name="project_skills_load_failed">Failed to load skill.</string>
     <string name="project_skills_unknown">Unknown</string>
     <string name="project_skills_setup_title">Setup</string>
@@ -22,8 +20,8 @@
     <string name="project_skills_menu_delete">Delete…</string>
     <string name="project_skills_menu_view">View</string>
     <string name="project_skills_menu_edit">Edit</string>
+    <string name="project_skills_summary_none">None</string>
     <plurals name="project_skills_summary">
-        <item quantity="zero">None</item>
         <item quantity="one">%1$d skill</item>
         <item quantity="other">%1$d skills</item>
     </plurals>

@@ -1,5 +1,6 @@
 package com.coder.agents.ui
 
+import androidx.compose.runtime.saveable.SaverScope
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.auth.SessionExpired
 import com.coder.agents.chats.ChatAcl
@@ -16,7 +17,6 @@ import com.coder.agents.chats.ProjectSkillDetail
 import com.coder.agents.chats.ProjectSkillEdit
 import com.coder.agents.chats.ShareDirectory
 import com.coder.agents.chats.ShareOption
-import com.coder.agents.chats.SKILL_MAX_SIZE_BYTES
 import com.coder.agents.chats.ShareGroup
 import com.coder.agents.chats.ShareMember
 import com.coder.agents.chats.buildSkillMarkdown
@@ -48,7 +48,7 @@ class ProjectSkillsModelTest {
         var listFailure: Exception? = null
         var saveFailure: Exception? = null
         val saved = mutableListOf<Pair<String?, ProjectSkillEdit>>()
-        var deleted: String? = null
+        var deleteFailure: Exception? = null
 
         init {
             skills["p"] = mutableMapOf("lint" to Pair(row("lint"), content("lint")))
@@ -100,7 +100,7 @@ class ProjectSkillsModelTest {
             }
         }
         override suspend fun deleteProjectSkill(project: ChatProject, name: String) {
-            deleted = name
+            deleteFailure?.let { throw it }
             skills.getValue(project.id).remove(name) ?: throw HttpFailure(404)
         }
         override suspend fun showsCost() = false
@@ -118,7 +118,7 @@ class ProjectSkillsModelTest {
         ProjectSkillsModel(source, ChatProject(id, "Project", organization = "org", update = update),
             onExpired = {}, onChanged = {})
     private fun editor(source: FakeSource, name: String? = null) =
-        ProjectSkillsModel(source, project, onExpired = {}).makeEditor(name)
+        ProjectSkillEditor(ProjectSkillsModel(source, project, onExpired = {}), name)
 
     @Test fun `a first failed load shows the error and a failed refresh keeps the list`() = runBlocking {
         val source = FakeSource()
@@ -178,13 +178,12 @@ class ProjectSkillsModelTest {
         val source = FakeSource()
         val skills = model(source)
         skills.load()
-        val lint = skills.skills.orEmpty().single { it.name == "lint" }
-        assertTrue(skills.remove(lint))
+        assertTrue(skills.remove("lint"))
         assertEquals(ProjectSkillsModel.Kind.Deleted, skills.notice?.kind)
         assertTrue(skills.skills.orEmpty().isEmpty())
         skills.load()
         // Delete again: the skill is already gone, so the list reloads empty.
-        skills.remove(lint)
+        skills.remove("lint")
         assertEquals(ProjectSkillsModel.Kind.DeletedWhileEditing, skills.notice?.kind)
     }
 
@@ -192,9 +191,8 @@ class ProjectSkillsModelTest {
         val source = FakeSource()
         val skills = model(source)
         skills.load()
-        val editor = skills.makeEditor(null)
-        editor.name = "new-one"
-        editor.body = "Body."
+        val editor = ProjectSkillEditor(skills, null)
+        editor.edit { copy(name = "new-one", body = "Body.") }
         assertTrue(editor.canSave)
         assertTrue(editor.submit())
         assertEquals(null to ProjectSkillEdit(
@@ -207,8 +205,7 @@ class ProjectSkillsModelTest {
         val source = FakeSource()
         source.saveFailure = HttpFailure(500, apiMessage = "boom", detail = "no")
         val editor = editor(source)
-        editor.name = "lint"
-        editor.body = "Body."
+        editor.edit { copy(name = "lint", body = "Body.") }
         assertFalse(editor.submit())
         val error = requireNotNull(editor.submitError)
         assertEquals("boom", (error as HttpFailure).apiMessage)
@@ -219,9 +216,9 @@ class ProjectSkillsModelTest {
         val source = FakeSource()
         val skills = model(source)
         skills.load()
-        val editor = skills.makeEditor("lint")
+        val editor = ProjectSkillEditor(skills, "lint")
         editor.load()
-        editor.body = "Changed."
+        editor.edit { copy(body = "Changed.") }
         source.saveFailure = HttpFailure(404)
         assertTrue(editor.submit())
         assertEquals(ProjectSkillsModel.Kind.DeletedWhileEditing, skills.notice?.kind)
@@ -230,53 +227,104 @@ class ProjectSkillsModelTest {
 
     @Test fun `import limits and read failures map to their own states`() {
         val editor = editor(FakeSource())
-        editor.importFile(null)
+        editor.importFailed()
+        assertEquals(ProjectSkillEditor.ImportStatus.ReadFailed, editor.importStatus)
+        editor.importFile(byteArrayOf(0xFF.toByte()))
         assertEquals(ProjectSkillEditor.ImportStatus.ReadFailed, editor.importStatus)
         editor.importFile(ByteArray(0))
         assertEquals(ProjectSkillEditor.ImportStatus.Empty, editor.importStatus)
-        editor.importFile(ByteArray(SKILL_MAX_SIZE_BYTES + 1))
+        // The bounded read returns null for a file past the limit.
+        editor.importFile(null)
         assertEquals(ProjectSkillEditor.ImportStatus.TooLarge, editor.importStatus)
         editor.importFile("not frontmatter".toByteArray())
         assertTrue(editor.importStatus is ProjectSkillEditor.ImportStatus.Parse)
         editor.importFile("---\nname: lint\n---\nBody.\n".toByteArray())
-        assertEquals(ProjectSkillEditor.ImportStatus.DoneDetail.Create,
-            (editor.importStatus as ProjectSkillEditor.ImportStatus.Done).detail)
-        assertEquals("lint", editor.name)
+        assertEquals(ProjectSkillEditor.ImportStatus.Created, editor.importStatus)
+        assertEquals("lint", editor.values.name)
+    }
+
+    @Test fun `importing into an existing skill keeps its name and settings`() = runBlocking {
+        val editor = editor(FakeSource(), "lint")
+        editor.load()
+        editor.edit { copy(modelInvocable = false) }
+        editor.importFile("---\nname: other\ndescription: New.\n---\nChanged.\n".toByteArray())
+        assertEquals(ProjectSkillEditor.ImportStatus.Edited, editor.importStatus)
+        assertEquals(ProjectSkillEditor.Values("lint", "New.", "Changed.", modelInvocable = false), editor.values)
     }
 
     @Test fun `a viewer cannot edit and sees no take of the fields`() {
         val source = FakeSource()
         val skills = model(source, update = false)
-        val editor = skills.makeEditor("lint")
+        val editor = ProjectSkillEditor(skills, "lint")
         assertFalse(skills.canEdit)
         assertTrue(editor.isReadOnly)
         assertFalse(editor.canSave)
     }
 
-    @Test fun `a draft restore keeps the fields and the touched problems`() {
-        val editor = editor(FakeSource())
-        editor.name = "lint"
-        editor.description = "Adds a test."
-        editor.body = ""
-        editor.touch(ProjectSkillEditor.Field.Name)
-        editor.touch(ProjectSkillEditor.Field.Body)
-        editor.importText = "---\nname: lint\n---\nBody.\n"
-        val saved = editor.savedState
-        val other = editor(FakeSource())
-        other.restore(
-            saved[0] as String, saved[1] as String, saved[2] as String, saved[3] as String,
-            saved[4] as Boolean, saved[5] as Boolean,
-            (saved[6] as List<*>).map { ProjectSkillEditor.Field.valueOf(it as String) }.toSet(),
-            saved[7] as String,
-        )
-        assertEquals("lint", other.name)
-        assertEquals("Adds a test.", other.description)
-        assertEquals("", other.body)
-        assertEquals("---\nname: lint\n---\nBody.\n", other.importText)
-        // The touched fields keep their problems after the restore.
-        assertNull(other.problem(ProjectSkillEditor.Field.Name))
-        assertEquals(ProjectSkillEditor.Problem.BodyRequired,
-            other.problem(ProjectSkillEditor.Field.Body))
+    private fun recreate(editor: ProjectSkillEditor, source: FakeSource, name: String?): ProjectSkillEditor {
+        val saver = ProjectSkillEditor.saver(ProjectSkillsModel(source, project, onExpired = {}), name)
+        val state = with(saver) { SaverScope { true }.save(editor) }
+        return requireNotNull(saver.restore(requireNotNull(state)))
+    }
+
+    @Test fun `a restored draft keeps cleared fields and compares with the stored skill`() = runBlocking {
+        val source = FakeSource()
+        val editor = editor(source, "lint")
+        editor.load()
+        editor.edit(ProjectSkillEditor.Field.Description) { copy(description = "") }
+        editor.edit(ProjectSkillEditor.Field.Body) { copy(body = "") }
+        val restored = recreate(editor, source, "lint")
+        assertFalse(restored.hasOpened)
+        restored.load()
+        assertEquals(editor.values, restored.values)
+        assertTrue(restored.dirty)
+        assertEquals(ProjectSkillEditor.Problem.BodyRequired, restored.problem(ProjectSkillEditor.Field.Body))
+    }
+
+    @Test fun `an editor recreated before its skill loaded shows the stored skill`() = runBlocking {
+        val source = FakeSource()
+        val restored = recreate(editor(source, "lint"), source, "lint")
+        restored.load()
+        assertEquals("Body.", restored.values.body)
+        assertFalse(restored.dirty)
+    }
+
+    @Test fun `a new skill's draft survives a restore`() {
+        val source = FakeSource()
+        val editor = editor(source)
+        editor.edit { copy(name = "lint", action = true, displayName = "Lint") }
+        editor.editImport("---")
+        val restored = recreate(editor, source, null)
+        assertEquals(editor.values, restored.values)
+        assertEquals("---", restored.importText)
+        assertTrue(restored.dirty)
+    }
+
+    @Test fun `every change invalidates the composer's skills`() = runBlocking {
+        val source = FakeSource()
+        var changes = 0
+        val skills = ProjectSkillsModel(source, project, onExpired = {}, onChanged = { changes++ })
+        skills.load()
+        skills.setEnabled(skills.skills.orEmpty().single(), false)
+        assertEquals(1, changes)
+        val editor = ProjectSkillEditor(skills, "lint")
+        editor.load()
+        editor.edit { copy(action = true) }
+        assertTrue(editor.submit())
+        assertEquals(2, changes)
+        // Only the settings changed, so the stored file stays as written.
+        assertNull(source.saved.last().second.content)
+        skills.remove("lint")
+        assertEquals(3, changes)
+    }
+
+    @Test fun `a failed delete stays open with its error`() = runBlocking {
+        val source = FakeSource()
+        val skills = model(source)
+        source.deleteFailure = IOException("offline")
+        assertFalse(skills.remove("lint"))
+        assertTrue(skills.deleteError is IOException)
+        assertFalse(skills.deleting)
     }
 
     @Test fun `an expired session calls onExpired`() = runBlocking {
