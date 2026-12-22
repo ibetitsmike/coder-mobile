@@ -482,6 +482,33 @@ class ConversationFeedTest {
         }
     }
 
+    @Test fun `an upload that runs while the app is away arrives in the draft`() = runBlocking {
+        val asked = CompletableDeferred<Unit>()
+        val release = CountDownLatch(1)
+        val feed = feed(titled("Chat"), write = {
+            asked.complete(Unit)
+            release.await(5, TimeUnit.SECONDS)
+            201 to """{"id":"attachment"}"""
+        }) { 200 to newest }
+        withTimeout(6000) {
+            val job = launch { feed.run() }
+            opened.receive()
+            feed.view.first { it.canAttach }
+            val file = DraftFile(TestFile("text/plain"))
+            feed.edit { it.copy(files = listOf(file)) }
+            val upload = launch { feed.upload(file) }
+            asked.await()
+            job.cancelAndJoin()
+            assertTrue(feed.view.value.composer.draft.files.single().uploading)
+            release.countDown()
+            upload.join()
+            val next = launch { feed.run() }
+            opened.receive()
+            assertEquals(UploadedFile.Chat("attachment"), feed.view.value.composer.draft.files.single().result)
+            next.cancelAndJoin()
+        }
+    }
+
     @Test fun `a return to a deleted chat reports it missing`() = runBlocking {
         val reads = AtomicInteger()
         val feed = feed(loadRecord = { if (reads.incrementAndGet() == 1) 200 to titled("Before") else 404 to "" }) { 200 to newest }
