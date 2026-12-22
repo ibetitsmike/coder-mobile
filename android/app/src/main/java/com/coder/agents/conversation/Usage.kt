@@ -223,6 +223,10 @@ internal class UsageFeed(private val session: Session) {
     private val polling = Mutex()
     private var loaded: TimeMark? = null
 
+    // Whether the first load has ended, with or without usage to show.
+    var answered by mutableStateOf(false)
+        private set
+
     // Only one observer polls. When it leaves, the next takes over without
     // loading again before the minute is up.
     suspend fun observe() = polling.withLock {
@@ -230,6 +234,7 @@ internal class UsageFeed(private val session: Session) {
             loaded?.let { delay(1.minutes - it.elapsedNow()) }
             load()
             loaded = TimeSource.Monotonic.markNow()
+            answered = true
         }
     }
 
