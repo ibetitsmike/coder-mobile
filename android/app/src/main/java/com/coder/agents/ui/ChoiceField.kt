@@ -21,6 +21,9 @@ internal fun <T> ChoiceField(
     text: @Composable (T) -> String,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    // A disabled option stays listed but cannot be picked, like the web's
+    // menus (PortForwardButton.tsx:171-205).
+    isEnabled: (T) -> Boolean = { true },
     placeholder: String? = null,
     onSelect: (T) -> Unit,
 ) {
@@ -43,6 +46,7 @@ internal fun <T> ChoiceField(
             for (option in options) DropdownMenuItem(
                 text = { Text(text(option), style = CoderTheme.type.body) },
                 modifier = Modifier.semantics { selected = option == current },
+                enabled = isEnabled(option),
                 trailingIcon = { if (option == current) Icon(painterResource(R.drawable.ic_check), null) },
                 onClick = { expanded = false; if (option != current) onSelect(option) },
             )

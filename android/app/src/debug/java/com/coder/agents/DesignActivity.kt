@@ -168,6 +168,7 @@ class DesignActivity : ComponentActivity() {
                         "10-workspace-actions", "10-workspace-delete", "22-workspace-schedule", "22-workspace-schedule-limit",
                         "23-agent-logs", "24-workspace-notices", "25-workspace-parameters", "25-workspace-parameters-viewer",
                         "26-workspace-terminal", "26-workspace-terminal-exited", "26-workspace-terminal-offline", "26-workspace-terminal-starting", "26-workspace-terminal-error",
+                        "27-workspace-ports", "27-workspace-ports-share", "27-workspace-ports-viewer",
                         "13-expanded-chats", "14-expanded-panel" -> {
                             val panel = screen == "14-expanded-panel"
                             val expanded = screen == "13-expanded-chats" || panel
@@ -176,7 +177,7 @@ class DesignActivity : ComponentActivity() {
                                     if (expanded) chatId = "2"
                                     if (screen in setOf("09-workspaces", "10-workspace-actions", "10-workspace-delete",
                                             "22-workspace-schedule", "22-workspace-schedule-limit", "23-agent-logs",
-                                            "24-workspace-notices", "25-workspace-parameters", "25-workspace-parameters-viewer") || screen.orEmpty().startsWith("26-")) section = HomeSection.Workspaces
+                                            "24-workspace-notices", "25-workspace-parameters", "25-workspace-parameters-viewer") || screen.orEmpty().let { it.startsWith("26-") || it.startsWith("27-") }) section = HomeSection.Workspaces
                                 }
                             }
                             SampleSource.secondPin = screen == "05-chat-actions-pinned"
@@ -207,7 +208,7 @@ class DesignActivity : ComponentActivity() {
                                 },
                                 workspacesHideTabs = workspaces.terminal != null,
                                 workspaces = { list ->
-                                    WorkspaceScreen(workspaces, remember { sampleDetailFeed(workspaces) }, list, host, ::finish,
+                                    WorkspaceScreen(workspaces, remember(screen) { sampleDetailFeed(workspaces, screen.orEmpty()) }, list, host, ::finish,
                                         chat, openDashboard = { finish() },
                                         initialActions = when (screen) {
                                             "10-workspace-actions" -> "quota-api"
@@ -221,9 +222,11 @@ class DesignActivity : ComponentActivity() {
                                             "23-agent-logs" -> "coder-dev-demo"
                                             "24-workspace-notices" -> "edge-runner"
                                             "25-workspace-parameters", "25-workspace-parameters-viewer" -> "coder-dev-demo"
+                                            "27-workspace-ports", "27-workspace-ports-share", "27-workspace-ports-viewer" -> "coder-dev-demo"
                                             else -> null
                                         },
-                                        initialLogs = if (screen == "23-agent-logs") "agent" else null)
+                                        initialLogs = if (screen == "23-agent-logs") "agent" else null,
+                                        initialPorts = if (screen == "27-workspace-ports-share" || screen == "27-workspace-ports-viewer") "agent" else null)
                                 },
                                 settings = {
                                     NotificationsScreen(choices, canLock = true, onChange = { choices = it },
@@ -710,14 +713,18 @@ private fun SampleGit(composer: SampleComposer, pane: Boolean = false, expanded:
         }, onViewPr = {})
 }
 
-private fun sampleDetailFeed(workspaces: WorkspaceController): WorkspaceDetailFeed {
+private fun sampleDetailFeed(workspaces: WorkspaceController, screen: String): WorkspaceDetailFeed {
     val origin = "https://coder.example.com/".toHttpUrl()
+    // The web's port forward button needs a wildcard host and the agent's
+    // port forwarding display app (DECISIONS P24).
+    val ports = screen.startsWith("27-")
+    val shares = mutableListOf(org.json.JSONObject("""{"agent_name":"main","port":8080,"share_level":"authenticated","protocol":"http"}"""))
     fun response(request: Request, body: String) = Response.Builder().request(request).protocol(Protocol.HTTP_1_1)
         .code(200).message("OK").body(body.toResponseBody()).build()
     fun workspace(id: String): String {
         val row = workspaces.feed.page?.rows.orEmpty().first { it.id == id }
         val running = row.build.status == "running"
-        val apps = """"display_apps":["web_terminal"],"apps":[
+        val apps = """"display_apps":["web_terminal"${if (ports) ",\"port_forwarding_helper\"" else ""}],"apps":[
             {"id":"htop","slug":"htop","display_name":"htop","command":"htop","health":"disabled"},
             {"id":"code","slug":"code-server","display_name":"code-server","health":"healthy"},
             {"id":"jupyter","slug":"jupyter","display_name":"Jupyter Notebook","health":"disabled"},
@@ -760,17 +767,40 @@ private fun sampleDetailFeed(workspaces: WorkspaceController): WorkspaceDetailFe
         val id = path.last()
         when {
             path.last() == "ssh" -> response(request, """{"hostname_suffix":"coder"}""")
+            path.last() == "listening-ports" -> response(request,
+                """{"ports":[{"process_name":"storefront","network":"tcp","port":8080},
+                {"process_name":"webdev","network":"tcp","port":3000},{"process_name":"","network":"udp","port":9090}]}""")
+            path.last() == "port-share" -> {
+                if (request.method != "GET") {
+                    val change = org.json.JSONObject(okio.Buffer().also { request.body!!.writeTo(it) }.readUtf8())
+                    if (change.getInt("port") == 9999) throw com.coder.agents.auth.HttpFailure(500, "Port 9999 cannot be shared.")
+                    shares.removeAll { it.getInt("port") == change.getInt("port") }
+                    if (request.method == "POST") shares.add(change)
+                }
+                response(request, org.json.JSONObject().put("shares", org.json.JSONArray(shares)).toString())
+            }
             path[path.lastIndex - 1] == "workspaces" -> response(request, workspace(path.last()))
             path[path.lastIndex - 1] == "templates" -> response(request,
                 if (id == "legacy") """{"id":"legacy","deprecated":true,
                 "deprecation_message":"Use **docker-v2** instead. It ships Node 22, keeps your home directory and starts faster. Update the workspace's parameters first, then ask your template admin to move any saved snapshots before this template is removed."}"""
-                else """{"id":"$id","deprecated":false}""")
+                else """{"id":"$id","deprecated":false,"max_port_share_level":${
+                    if (screen == "27-workspace-ports-share") "\"authenticated\"" else "\"public\""
+                }}"""")
             path[path.lastIndex - 1] == "templateversions" -> response(request,
                 """{"id":"$id","template_id":"template","message":"Adds **Node 22** and new sandbox sizes."}""")
             path.last() == "resolve-autostart" -> response(request,
                 """{"parameter_mismatch":${path[path.lastIndex - 1] == "api-gateway"}}""")
-            path.last() == "entitlements" -> response(request,
-                """{"has_license":true,"features":{"advanced_template_scheduling":{"entitlement":"entitled","enabled":true}}}""")
+            // The shared ports' controls need the workspace update permission,
+            // which the sheet checks through authcheck (BuildRequests.updateCheck).
+            path.last() == "authcheck" -> response(request,
+                if (screen == "27-workspace-ports-viewer") "{}" else """{"update":true}""")
+            path.last() == "entitlements" -> {
+                val entitlements = org.json.JSONObject(
+                    """{"has_license":true,"features":{"advanced_template_scheduling":{"entitlement":"entitled","enabled":true}}}""")
+                if (ports) entitlements.getJSONObject("features").put("control_shared_ports",
+                    org.json.JSONObject("""{"entitlement":"entitled","enabled":true}"""))
+                response(request, entitlements.toString())
+            }
             else -> throw IOException()
         }
     }.build()
@@ -807,7 +837,10 @@ private fun sampleDetailFeed(workspaces: WorkspaceController): WorkspaceDetailFe
         }
         socket
     }
-    return WorkspaceDetailFeed(Session(account, OAuth(client)) {}, BuildRequests(origin), sockets)
+    // A deployment without a wildcard host shows no port rows, so the ports
+    // samples pass the wildcard the ports poll and URLs need (DECISIONS P24).
+    return WorkspaceDetailFeed(Session(account, OAuth(client)) {}, BuildRequests(origin), sockets,
+        wildcard = { if (ports) "*.coder.example.com" else null })
 }
 
 private fun sampleWorkspaces(scope: CoroutineScope, screen: String,
@@ -857,7 +890,7 @@ private fun sampleWorkspaces(scope: CoroutineScope, screen: String,
     ) else emptyList()
     val builds = WorkspaceBuilds("https://coder.example.com".toHttpUrl()) { request ->
         when (request.url.pathSegments.last()) {
-            "authcheck" -> if (screen == "25-workspace-parameters-viewer") "{}" else """{"start":true,"stop":true,"update":true,"deleteFailedWorkspace":true}"""
+            "authcheck" -> if (screen == "25-workspace-parameters-viewer" || screen == "27-workspace-ports-viewer") "{}" else """{"start":true,"stop":true,"update":true,"deleteFailedWorkspace":true}"""
             "logs" -> "[]"
             "next" -> """{"id":"next","template_id":"template","message":""}"""
             "extend" -> ""

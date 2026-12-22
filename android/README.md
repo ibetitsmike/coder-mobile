@@ -381,6 +381,13 @@ workspace with them. An update that needs new values opens the same form.
 Values stay in memory. Without permission to update the workspace you see the
 latest build's values and a dashboard link.
 
+**Ports** appear with the apps of a connected agent when the deployment has a
+wildcard host. Tap a port to open it in the browser. **Open ports** sets HTTP or
+HTTPS for them, connects to a port that was not detected, and lists the shared
+ports. With permission to update the workspace you can share a port, change its
+level within the template's limit, or stop sharing it. `localhost` links in the
+terminal open through the forwarded port.
+
 Active builds stream their output here. Use **History** for past builds, or
 long press a list row for quick actions. Favorite a workspace you own with the
 star on its page or from the quick actions. Favorites come first in the list.
@@ -492,6 +499,9 @@ adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es C
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 26-workspace-terminal-offline
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 26-workspace-terminal-starting
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 26-workspace-terminal-error
+adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 27-workspace-ports
+adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 27-workspace-ports-share
+adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 27-workspace-ports-viewer
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 13-expanded-chats
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 14-expanded-panel
 adb shell cmd uimode night no

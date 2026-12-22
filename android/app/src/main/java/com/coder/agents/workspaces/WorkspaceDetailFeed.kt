@@ -8,8 +8,11 @@ import com.coder.agents.auth.Session
 import com.coder.agents.auth.SessionExpired
 import com.coder.agents.auth.coderHttp
 import com.coder.agents.auth.watch
+import com.coder.agents.conversation.PortForwardHost
+import com.coder.agents.conversation.optionalRequest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -27,6 +30,7 @@ internal class WorkspaceDetailFeed(
     private val requests: BuildRequests,
     private val sockets: WebSocket.Factory = coderHttp,
     private val wildcard: suspend () -> String? = { null },
+    private val protocol: PortProtocolPreference = PortProtocolPreference({ null }, { _, _ -> }),
 ) {
     fun startupLogs(agentId: String, expired: () -> Unit) = AgentLogsModel(agentId, session, requests, sockets, expired)
 
@@ -40,11 +44,36 @@ internal class WorkspaceDetailFeed(
     var failure by mutableStateOf<Exception?>(null)
         private set
     val metadata = mutableStateMapOf<String, List<AgentMetadata>>()
+    val ports = mutableStateMapOf<String, List<ListeningPort>>()
     var ssh by mutableStateOf<SshConfig?>(null)
         private set
     private var watching by mutableStateOf(false)
     var appHost by mutableStateOf<String?>(null)
         private set
+
+    suspend fun loadHost() {
+        appHost = wildcard()
+    }
+
+    fun forwardHost(row: Workspace, agent: WorkspaceAgent) =
+        appHost?.let { PortForwardHost(it, agent.name, row.name, row.ownerName) }
+
+    fun portUrl(row: Workspace, agent: WorkspaceAgent, port: Int) =
+        forwardHost(row, agent)?.url(port, protocol.value(row.id))
+
+    // The Ports sheets by agent. They live here so rotation keeps the form.
+    private val portsModels = mutableMapOf<String, PortsModel>()
+
+    fun openPorts(row: Workspace, agent: WorkspaceAgent, host: PortForwardHost): PortsModel {
+        portsModels[agent.id]?.let { if (it.host == host) return it }
+        return PortsModel(session, requests, row, agent, host, protocol) { ports[agent.id] }.also { portsModels[agent.id] = it }
+    }
+
+    // A change still being saved keeps its sheet, so opening it again shows
+    // the result.
+    fun closePorts(agentId: String) {
+        if (portsModels[agentId]?.pendingPort == null) portsModels.remove(agentId)
+    }
 
     // The list keeps polling, so it wins while the watch is down and right
     // after an action starts a build. Only the list knows the chat.
@@ -64,6 +93,7 @@ internal class WorkspaceDetailFeed(
             workspace = null
             failure = null
             metadata.clear()
+            ports.clear()
         }
         watching = false
         val connectedAgents = MutableStateFlow<List<String>>(emptyList())
@@ -90,7 +120,7 @@ internal class WorkspaceDetailFeed(
             }
         }
         launch { ssh = fetchSsh() }
-        launch { appHost = wildcard() }
+        val host = launch { loadHost() }
         launch {
             fetch()
             session.watch({ requests.watch(id) }, sockets, onOpen = { fetch(); watching = failure == null },
@@ -105,8 +135,15 @@ internal class WorkspaceDetailFeed(
         }
         launch {
             connectedAgents.collectLatest { agents ->
+                ports.keys.retainAll(agents.toSet())
                 coroutineScope {
-                    for (agentId in agents) launch { watchMetadata(agentId) }
+                    for (agentId in agents) {
+                        launch { watchMetadata(agentId) }
+                        launch {
+                            host.join()
+                            pollPorts(agentId)
+                        }
+                    }
                 }
             }
         }
@@ -126,6 +163,17 @@ internal class WorkspaceDetailFeed(
             }
         } finally {
             metadata.remove(agentId)
+        }
+    }
+
+    // usePortsData.ts:43-52. A failed poll keeps the last answer.
+    private suspend fun pollPorts(agentId: String) {
+        while (true) {
+            if (workspace?.agents?.firstOrNull { it.id == agentId }?.showsPorts(appHost) == true) {
+                optionalRequest { decodeListeningPorts(session.get(requests.listeningPorts(agentId))) }
+                    ?.let { ports[agentId] = it }
+            }
+            delay(5_000)
         }
     }
 

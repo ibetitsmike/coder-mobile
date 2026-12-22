@@ -63,7 +63,7 @@ internal fun DetailLink(title: String, onClick: (() -> Unit)?, icon: @Composable
 
 @Composable
 internal fun AgentSections(feed: WorkspaceDetailFeed, workspace: Workspace, agent: WorkspaceAgent,
-    onStartupLogs: () -> Unit, onTerminal: ((AgentApp) -> Unit)?) {
+    onStartupLogs: () -> Unit, onTerminal: ((AgentApp) -> Unit)?, onPorts: () -> Unit) {
     val colors = CoderTheme.colors
     val type = CoderTheme.type
     val state = agent.state()
@@ -92,7 +92,9 @@ internal fun AgentSections(feed: WorkspaceDetailFeed, workspace: Workspace, agen
         }
     }
     val apps = agent.apps.filter(AgentApp::offered)
-    if (apps.isNotEmpty()) DetailSection(stringResource(R.string.ws_apps)) {
+    val showsPorts = agent.showsPorts(feed.appHost)
+    val listening = feed.ports[agent.id]
+    if (apps.isNotEmpty() || showsPorts) DetailSection(stringResource(R.string.ws_apps)) {
         val context = LocalContext.current
         apps.forEachIndexed { index, app ->
             if (index > 0) HorizontalDivider(color = colors.borderDefault)
@@ -105,6 +107,26 @@ internal fun AgentSections(feed: WorkspaceDetailFeed, workspace: Workspace, agen
                 else -> null
             }, icon = { IconTile(name, app.icon) }) {
                 DetailIcon(if (url != null) R.drawable.ic_external else R.drawable.ic_tool_terminal)
+            }
+        }
+        if (showsPorts) {
+            listening.orEmpty().forEachIndexed { index, port ->
+                if (index > 0 || apps.isNotEmpty()) HorizontalDivider(color = colors.borderDefault)
+                val url = feed.portUrl(workspace, agent, port.port)
+                DetailLink(stringResource(R.string.ws_port, port.port),
+                    onClick = if (url == null) null else ({ context.openWebLink(url) }),
+                    icon = { DetailIcon(R.drawable.ic_receipt_globe) }) {
+                    Text(port.processName, Modifier.widthIn(max = 160.dp), style = type.code, color = colors.contentSecondary,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    DetailIcon(R.drawable.ic_external)
+                }
+            }
+            if (apps.isNotEmpty() || !listening.isNullOrEmpty()) HorizontalDivider(color = colors.borderDefault)
+            DetailLink(stringResource(R.string.ws_ports), onClick = onPorts,
+                icon = { DetailIcon(R.drawable.ic_ports) }) {
+                listening?.let {
+                    Text(it.size.toString(), style = type.bodySmall, color = colors.contentSecondary)
+                }
             }
         }
     }
