@@ -1,0 +1,160 @@
+package com.coder.agents.workspaces
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.coder.agents.auth.Session
+import com.coder.agents.auth.SessionExpired
+import com.coder.agents.auth.readSocket
+import com.coder.agents.conversation.partTime
+import java.time.Instant
+import kotlinx.coroutines.CancellationException
+import org.json.JSONArray
+import org.json.JSONException
+import org.json.JSONObject
+
+// The display name coderd gives startup scripts' log source (AgentRow.tsx).
+internal const val startupScriptName = "Startup Script"
+
+internal data class AgentLogSource(val id: String, val displayName: String)
+
+internal data class AgentScript(
+    val logSourceId: String,
+    val runOnStart: Boolean = false,
+    val exitCode: Int? = null,
+    val status: String? = null,
+)
+
+internal fun decodeAgentLogSources(row: JSONObject): List<AgentLogSource> = buildList {
+    val sources = row.optJSONArray("log_sources") ?: return@buildList
+    for (index in 0 until sources.length()) {
+        val source = sources.optJSONObject(index) ?: continue
+        try {
+            add(AgentLogSource(source.id("id"), source.getString("display_name")))
+        } catch (_: JSONException) {
+            // Skip the malformed source.
+        }
+    }
+}
+
+internal fun decodeAgentScripts(row: JSONObject): List<AgentScript> = buildList {
+    val scripts = row.optJSONArray("scripts") ?: return@buildList
+    for (index in 0 until scripts.length()) {
+        val script = scripts.optJSONObject(index) ?: continue
+        try {
+            add(AgentScript(
+                logSourceId = script.id("log_source_id"),
+                runOnStart = script.optBoolean("run_on_start"),
+                exitCode = (script.opt("exit_code") as? Number)?.toInt(),
+                status = script.string("status"),
+            ))
+        } catch (_: JSONException) {
+            // Skip the malformed script.
+        }
+    }
+}
+
+// isScriptFailed (AgentRow.tsx:133-138): a non-zero exit or a status other
+// than ok. A missing status is a script still running.
+internal fun isScriptFailed(script: AgentScript?) = script != null &&
+    ((script.exitCode ?: 0) != 0 || script.status?.let { it != "ok" } == true)
+
+// The badge on an agent's Startup logs row (AgentRow.tsx:165-166 and
+// DECISIONS P21): scripts still running while the agent starts, or a warning
+// when it failed or timed out starting or a script failed.
+internal enum class AgentLogsBadge { None, Running, Warning }
+
+internal fun agentLogsBadge(agent: WorkspaceAgent): AgentLogsBadge = when {
+    agent.lifecycle == "start_error" || agent.lifecycle == "start_timeout" ||
+        agent.scripts.any(::isScriptFailed) -> AgentLogsBadge.Warning
+    agent.lifecycle == "starting" && agent.scripts.any { it.runOnStart && it.status == null } ->
+        AgentLogsBadge.Running
+    else -> AgentLogsBadge.None
+}
+
+// One log entry as drawn: the output after its last carriage return, which
+// progress bars redraw from (AgentLogLine.tsx:16-26), and the same text
+// without ANSI codes for search, Copy and Share.
+internal data class AgentLogEntry(
+    val id: Long,
+    val sourceId: String,
+    val level: String,
+    val output: String,
+    val plain: String,
+    val created: Instant?,
+) {
+    constructor(log: BuildLogLine) : this(
+        id = log.id,
+        sourceId = "",
+        level = log.level,
+        output = log.output.substringAfterLast('\r'),
+        plain = plainLog(log.output.substringAfterLast('\r')),
+        created = log.created,
+    )
+}
+
+private val ansiCode = Regex("\u001B\\[[0-9;]*m")
+
+internal fun plainLog(output: String) = output.replace(ansiCode, "")
+
+internal fun AgentLogEntry.sortKey() = (created?.toEpochMilli() ?: Long.MAX_VALUE) to id
+
+// Tab identifiers: "all" then one per source with output
+// (AgentRow.tsx:224-294). Failed sources sort first, then the startup
+// script, then by name.
+internal data class AgentLogTab(
+    val id: String,
+    val title: String,
+    val failed: Boolean = false,
+    val startup: Boolean = false,
+) {
+    companion object {
+        val All = AgentLogTab("all", "")
+    }
+}
+
+internal fun agentLogTabs(agent: WorkspaceAgent, entries: List<AgentLogEntry>, allTitle: String): List<AgentLogTab> {
+    val withOutput = entries.filter { it.output.isNotEmpty() }.mapTo(HashSet()) { it.sourceId }
+    val sources = agent.logSources
+        .filter { it.id in withOutput }
+        .map { source ->
+            val failed = agent.scripts.firstOrNull { it.logSourceId == source.id }
+            AgentLogTab(source.id, source.displayName, isScriptFailed(failed), source.displayName == startupScriptName)
+        }
+        .sortedWith(
+            compareByDescending<AgentLogTab> { it.failed }
+                .thenByDescending { it.startup }
+                .thenBy { it.title },
+        )
+    return listOf(AgentLogTab.All.copy(title = allTitle)) + sources
+}
+
+// The reader's tab while it exists, else the first failed source with
+// output, else All logs (AgentRow.tsx:224-235).
+internal fun selectedAgentLogTab(tabs: List<AgentLogTab>, chosen: String?): AgentLogTab {
+    chosen?.let { id -> tabs.firstOrNull { it.id == id }?.let { return it } }
+    return tabs.firstOrNull { it.failed } ?: AgentLogTab.All
+}
+
+// determineScriptDisplayColor (AgentLogs.tsx:346-351): JavaScript's 32-bit
+// shift over the UTF-16 units, so a source keeps the web's dot color.
+internal fun agentLogColorIndex(displayName: String): Int {
+    var hash = 0
+    for (unit in displayName) {
+        hash = (hash shl 5) + hash + unit.code
+    }
+    return kotlin.math.abs(hash) % 10
+}
+
+// The shown lines, plain text without ANSI codes.
+internal fun agentLogsText(lines: List<AgentLogEntry>) = lines.joinToString("\n") { it.plain }
+
+// DownloadSelectedAgentLogsButton's {agent}-{suffix}.txt.
+internal fun agentLogsFileName(agentName: String, tab: AgentLogTab): String {
+    if (tab.id == AgentLogTab.All.id) return "$agentName-all-logs.txt"
+    val slug = tab.title.lowercase()
+        .replace(Regex("[^a-z0-9]+"), "-")
+        .trim('-')
+    return "$agentName-${slug.ifEmpty { tab.id }}.txt"
+}
