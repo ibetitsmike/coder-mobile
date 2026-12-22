@@ -344,7 +344,11 @@ A running workspace with a deadline shows when it stops. With permission to
 update it, move that time an hour earlier or later on its page.
 Activation alone does not start a build. Restart waits for
 the stop to succeed before starting. Keep the app running until the new build
-starts. Parameter changes, settings and deletion stay in the dashboard.
+starts. Parameter changes and settings stay in the dashboard.
+
+**Delete** on the page or in the quick actions asks for the workspace name.
+The page follows the delete build and closes when the workspace is gone. After
+a failed or canceled build, template admins can also skip resource cleanup.
 
 If a workspace you own fails while the workspace list is updating, its
 failure notification opens that build's log. **Retry** appears when permitted
@@ -424,6 +428,7 @@ adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es C
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 08-composer-model-picker
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 09-workspaces
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 10-workspace-actions
+adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 10-workspace-delete
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 22-workspace-schedule
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 22-workspace-schedule-limit
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 13-expanded-chats

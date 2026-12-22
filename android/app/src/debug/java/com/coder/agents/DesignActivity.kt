@@ -116,14 +116,14 @@ class DesignActivity : ComponentActivity() {
                             onAllow = { screen = "04-chats" }, onSkip = { screen = "04-chats" },
                         )
                         "04-chats", "05-chat-actions", "05-chat-actions-pinned", "09-workspaces",
-                        "10-workspace-actions", "22-workspace-schedule", "22-workspace-schedule-limit",
+                        "10-workspace-actions", "10-workspace-delete", "22-workspace-schedule", "22-workspace-schedule-limit",
                         "13-expanded-chats", "14-expanded-panel" -> {
                             val panel = screen == "14-expanded-panel"
                             val expanded = screen == "13-expanded-chats" || panel
                             val selection = remember {
                                 ChatSelection().apply {
                                     if (expanded) chatId = "2"
-                                    if (screen == "09-workspaces" || screen == "10-workspace-actions") section = HomeSection.Workspaces
+                                    if (screen in setOf("09-workspaces", "10-workspace-actions", "10-workspace-delete")) section = HomeSection.Workspaces
                                 }
                             }
                             SampleSource.secondPin = screen == "05-chat-actions-pinned"
@@ -152,7 +152,12 @@ class DesignActivity : ComponentActivity() {
                                 workspaces = { list ->
                                     WorkspaceScreen(workspaces, remember { sampleDetailFeed(workspaces) }, list, host, ::finish,
                                         chat, openDashboard = { finish() },
-                                        initialActions = "quota-api".takeIf { screen == "10-workspace-actions" },
+                                        initialActions = when (screen) {
+                                            "10-workspace-actions" -> "quota-api"
+                                            "10-workspace-delete" -> "legacy-auth"
+                                            else -> null
+                                        },
+                                        initialDelete = screen == "10-workspace-delete",
                                         initialDetail = when (screen) {
                                             "22-workspace-schedule" -> "coder-dev-demo"
                                             "22-workspace-schedule-limit" -> "quota-api"
@@ -551,7 +556,8 @@ private fun sampleWorkspaces(scope: CoroutineScope): WorkspaceController {
             if (status == "starting") "running" else "succeeded", initiator = "sample", created = now.minusSeconds(seconds),
             error = "Build failed 5h ago".takeIf { status == "failed" })
         return Workspace(name, name, "sample", "demo", "template", template, build, lastUsed = now.minusSeconds(seconds),
-            outdated = name == "gpu-sandbox", activeVersion = "next", allowsCancel = true, chatId = chat)
+            outdated = name == "gpu-sandbox", activeVersion = "next", allowsCancel = true, chatId = chat,
+            created = now.minusSeconds(2_592_000))
     }
     val rows = listOf(
         row("coder-dev-demo", "Coder dev", "running", 0, "2").let {
@@ -568,7 +574,7 @@ private fun sampleWorkspaces(scope: CoroutineScope): WorkspaceController {
     )
     val builds = WorkspaceBuilds("https://coder.example.com".toHttpUrl()) { request ->
         when (request.url.pathSegments.last()) {
-            "authcheck" -> """{"start":true,"stop":true,"update":true}"""
+            "authcheck" -> """{"start":true,"stop":true,"update":true,"deleteFailedWorkspace":true}"""
             "logs" -> "[]"
             "next" -> """{"id":"next","template_id":"template","message":""}"""
             "extend" -> ""

@@ -20,8 +20,10 @@ import com.coder.agents.conversation.*
 import com.coder.agents.workspaces.WorkspaceAction
 import com.coder.agents.workspaces.WorkspaceBuilds
 import com.coder.agents.workspaces.WorkspaceRequests
+import com.coder.agents.workspaces.canOrphan
 import com.coder.agents.workspaces.decodeWorkspacePage
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -127,6 +129,23 @@ class DemoServerTest {
                 assertTrue(rows().first().favorite)
                 builds.setFavorite(before.last(), false)
                 assertEquals(before.map { it.id }, rows().map { it.id })
+            }
+        }
+    }
+
+    @Test fun `a deleted demo workspace shows its running build and then leaves the list in place`() = runBlocking {
+        demo { session ->
+            withTimeout(10_000) {
+                val builds = WorkspaceBuilds(origin, session::request)
+                suspend fun rows() = decodeWorkspacePage(session.get(WorkspaceRequests(origin).page("owner:me", 0))).rows
+                val before = rows()
+                val failed = before.first { it.build.status == "failed" }
+                assertTrue(failed.canOrphan(builds.access(failed)))
+                val build = builds.delete(failed, true)
+                assertEquals("deleting", build.status)
+                assertEquals(build, rows().first { it.id == failed.id }.build)
+                while (rows().any { it.id == failed.id }) delay(100)
+                assertEquals(before.map { it.id } - failed.id, rows().map { it.id })
             }
         }
     }

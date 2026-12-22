@@ -13,6 +13,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -46,14 +47,16 @@ internal fun DetailSection(title: String, trailing: (@Composable () -> Unit)? = 
 }
 
 @Composable
-internal fun DetailIcon(id: Int) = Icon(painterResource(id), null, Modifier.size(20.dp), tint = CoderTheme.colors.contentSecondary)
+internal fun DetailIcon(id: Int, tint: Color = CoderTheme.colors.contentSecondary) =
+    Icon(painterResource(id), null, Modifier.size(20.dp), tint = tint)
 
 @Composable
-internal fun DetailLink(title: String, onClick: (() -> Unit)?, icon: @Composable () -> Unit, trailing: @Composable () -> Unit) {
+internal fun DetailLink(title: String, onClick: (() -> Unit)?, icon: @Composable () -> Unit, color: Color = Color.Unspecified,
+    trailing: @Composable () -> Unit) {
     Row(Modifier.fillMaxWidth().then(if (onClick == null) Modifier.alpha(0.6f) else Modifier.clickable(role = Role.Button, onClick = onClick))
         .heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         icon()
-        Text(title, Modifier.weight(1f), style = CoderTheme.type.listTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(title, Modifier.weight(1f), color = color, style = CoderTheme.type.listTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (onClick != null) trailing()
     }
 }

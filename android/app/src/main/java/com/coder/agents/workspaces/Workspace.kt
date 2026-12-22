@@ -49,6 +49,7 @@ internal data class Workspace(
     val chatId: String? = null,
     val templateIcon: String? = null,
     val favorite: Boolean = false,
+    val created: Instant? = null,
     val health: WorkspaceHealth = WorkspaceHealth(),
     val agents: List<WorkspaceAgent> = emptyList(),
 )
@@ -104,6 +105,7 @@ internal fun decodeWorkspace(row: JSONObject): Workspace {
         requiresUpdate = outdated && (row.optBoolean("template_require_active_version") || row.string("automatic_updates") == "always"),
         allowsCancel = row.optBoolean("template_allow_user_cancel_workspace_jobs"),
         favorite = row.optBoolean("favorite"),
+        created = row.time("created_at"),
         dormant = !row.isNull("dormant_at"),
         deleting = !row.isNull("deleting_at"),
         health = decodeWorkspaceHealth(row),

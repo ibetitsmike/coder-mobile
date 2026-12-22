@@ -14,7 +14,8 @@ internal const val buildPageSize = 25
 
 internal enum class WorkspaceAction { Activate, Start, Stop, Restart, Update, Retry, Cancel }
 
-internal data class WorkspaceAccess(val start: Boolean, val stop: Boolean, val update: Boolean, val siteOwner: Boolean)
+internal data class WorkspaceAccess(val start: Boolean, val stop: Boolean, val update: Boolean, val siteOwner: Boolean,
+    val orphan: Boolean = false)
 
 internal fun Workspace.actions(access: WorkspaceAccess): List<WorkspaceAction> = buildList {
     if (dormant) {
@@ -47,6 +48,14 @@ internal fun Workspace.actions(access: WorkspaceAccess): List<WorkspaceAction> =
         }
     }
 }
+
+// canAcceptJobs (site/src/modules/workspaces/actions.ts:51-195). The web shows
+// Delete without a permission check and lets the server refuse it.
+internal val Workspace.canDelete get() = build.status in setOf("running", "stopped", "canceled", "failed")
+
+// WorkspaceDeleteDialog.tsx:60-71. Orphaning skips the resource cleanup.
+internal fun Workspace.canOrphan(access: WorkspaceAccess?) =
+    access?.orphan == true && build.status in setOf("failed", "canceled")
 
 internal class BuildRequests(private val origin: HttpUrl) {
     private fun dashboardRoot() = origin.newBuilder().encodedPath("/").query(null).fragment(null)
@@ -112,6 +121,9 @@ internal class BuildRequests(private val origin: HttpUrl) {
         for (verb in listOf("start", "stop", "update")) {
             checks.put(verb, JSONObject().put("object", resource).put("action", verb))
         }
+        // deleteFailedWorkspace (site/src/modules/workspaces/permissions.ts:36-43).
+        val template = JSONObject().put("resource_type", "template").put("resource_id", row.templateId)
+        checks.put("deleteFailedWorkspace", JSONObject().put("object", template).put("action", "update"))
         return origin.authCheck(checks)
     }
 
@@ -140,6 +152,9 @@ internal class BuildRequests(private val origin: HttpUrl) {
     private fun build(row: Workspace) = Request.Builder().url(api("workspaces", row.id).addPathSegment("builds").build())
 
     fun stop(row: Workspace): Request = build(row).post(JSONObject().put("transition", "stop").jsonBody()).build()
+
+    fun delete(row: Workspace, orphan: Boolean): Request =
+        build(row).post(JSONObject().put("transition", "delete").put("orphan", orphan).jsonBody()).build()
 
     fun start(row: Workspace, version: String, update: Boolean): Request {
         require(validWorkspaceId(version))

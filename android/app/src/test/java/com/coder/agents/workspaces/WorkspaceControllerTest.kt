@@ -186,6 +186,38 @@ class WorkspaceControllerTest {
         case.polling.cancelAndJoin()
     }
 
+    @Test fun `delete shows its build at once and a refusal keeps the workspace with its own message`() = runBlocking {
+        val answer = CompletableDeferred<String>()
+        var refuse = false
+        var sent = 0
+        val builds = WorkspaceBuilds(origin) {
+            sent++
+            if (refuse) throw HttpFailure(409, "Busy")
+            answer.await()
+        }
+        val controller = WorkspaceController("u", builds, this) { WorkspaceFeed { WorkspacePage(listOf(row), 1) } }
+        val list = launch { controller.feed.run() }
+        yield()
+        fun shown() = controller.feed.page!!.rows.single().build
+
+        refuse = true
+        controller.submitDelete(row, false)!!.join()
+        assertEquals(row.build, shown())
+        assertEquals(R.string.ws_delete_failed, controller.failure!!.message)
+        assertFalse(controller.busy(row.id))
+        list.cancelAndJoin()
+
+        refuse = false
+        val job = controller.submitDelete(row, true)!!
+        yield()
+        assertNull(controller.submitDelete(row, true))
+        assertNull(controller.submit(row, WorkspaceAction.Stop))
+        answer.complete("""{"id":"d","workspace_id":"w","transition":"delete","status":"deleting","job":{"status":"running"}}""")
+        job.join()
+        assertEquals("deleting", shown().status)
+        assertEquals(2, sent)
+    }
+
     @Test fun `cancelling the controller cancels in-flight preflight before any write`() = runBlocking {
         val waiting = CompletableDeferred<Unit>()
         var calls = 0

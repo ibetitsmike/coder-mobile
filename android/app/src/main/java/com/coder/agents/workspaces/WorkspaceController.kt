@@ -14,7 +14,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private data class WorkspaceWrite(val id: String, val action: WorkspaceAction)
+// A null action is a delete.
+private data class WorkspaceWrite(val id: String, val action: WorkspaceAction?)
 
 internal class WorkspaceFailure(val row: Workspace, val error: Exception, val message: Int = R.string.ws_action_failed)
 
@@ -52,14 +53,28 @@ internal class WorkspaceController(
 
     fun submit(row: Workspace, action: WorkspaceAction): Job? {
         if (busy(row.id, action)) return null
+        return write(row, action, R.string.ws_action_failed) { builds.run(row, action) { feed.refresh() } }
+    }
+
+    // The returned build shows at once, so the row and its page follow the
+    // delete until the list no longer has the workspace.
+    fun submitDelete(row: Workspace, orphan: Boolean): Job? {
+        if (busy(row.id)) return null
+        return write(row, null, R.string.ws_delete_failed) {
+            val build = builds.delete(row, orphan)
+            feed.patch(row.id) { it.copy(build = build) }
+        }
+    }
+
+    private fun write(row: Workspace, action: WorkspaceAction?, message: Int, send: suspend () -> Unit): Job {
         val write = WorkspaceWrite(row.id, action)
         val job = scope.launch(start = CoroutineStart.LAZY) {
             try {
-                builds.run(row, action) { feed.refresh() }
+                send()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                errors.add(WorkspaceFailure(row, e))
+                errors.add(WorkspaceFailure(row, e, message))
             } finally {
                 writes.remove(write)
                 feed.refresh()

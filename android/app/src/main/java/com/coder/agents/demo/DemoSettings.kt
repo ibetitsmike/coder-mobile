@@ -53,8 +53,9 @@ internal class DemoSettings(private val fixture: (String) -> String) {
                 val response = JSONObject()
                 for (key in checks.keys()) {
                     val check = checks.getJSONObject(key)
-                    val owner = check.getJSONObject("object").optString("owner_id")
-                    response.put(key, owner in setOf("me", user))
+                    val target = check.getJSONObject("object")
+                    response.put(key, target.optString("resource_type") == "template" ||
+                        target.optString("owner_id") in setOf("me", user))
                 }
                 response.toString()
             }
