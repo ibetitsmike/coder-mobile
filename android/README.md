@@ -369,10 +369,11 @@ message.
 
 ## Workspaces
 
-**Workspaces** starts with `owner:me`. Use **Filter** to include shared or
-outdated workspaces, search across the deployment, or narrow the list with
-a status chip. Status counts appear once all pages have loaded. Pull down to
-refresh, or tap the selected tab to scroll back to the top.
+**Workspaces** starts with `owner:me`. Use **Filter** to pick the owner, include
+shared, outdated or dormant workspaces, or narrow the list by status, template
+or organization; **Reset** clears every filter. The sheet shows a live count of
+the query and the status chips carry counts once all pages have loaded. Pull
+down to refresh, or tap the selected tab to scroll back to the top.
 
 Tap a workspace to open its detail page. Cards at the top say
 what needs attention: an available update, disabled autostart, unhealthy
