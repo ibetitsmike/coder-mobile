@@ -3,7 +3,6 @@ package com.coder.agents.ui
 import android.app.UiModeManager
 import android.os.Build
 import android.util.LruCache
-import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,7 +20,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -187,9 +185,6 @@ private fun PickedLine(line: ReceiptLine, label: String, now: Long, single: Bool
     val colors = CoderTheme.colors
     val failed = line.failed && line.exitCode == null
     val duration = receiptDuration(line.startedAt?.let { now - it } ?: line.durationMs)
-    val pulse = if (line.running && android.animation.ValueAnimator.areAnimatorsEnabled()) {
-        rememberInfiniteTransition().animateFloat(1f, 0.86f, infiniteRepeatable(tween(1100), RepeatMode.Reverse))
-    } else null
     Row(Modifier.fillMaxWidth().heightIn(min = 32.dp).padding(vertical = 5.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(painterResource(if (failed) R.drawable.ic_error else line.icon()), null, Modifier.size(16.dp), when {
@@ -198,7 +193,7 @@ private fun PickedLine(line: ReceiptLine, label: String, now: Long, single: Bool
             else -> colors.contentSecondary
         })
         Column(Modifier.weight(1f)) {
-            Text(label, Modifier.graphicsLayer { alpha = pulse?.value ?: 1f }, style = CoderTheme.type.bodySmall.copy(fontSize = 13.5.sp),
+            Text(label, Modifier.shimmer(line.running), style = CoderTheme.type.bodySmall.copy(fontSize = 13.5.sp),
                 color = if (hovered) colors.contentPrimary else colors.contentSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (stacked) LineDetails(line, duration)
         }
