@@ -1,7 +1,7 @@
 import CoderModels
 import Foundation
 
-// "Collapse assistant steps" (docs/07 section 4.4): a port of
+// Working blocks (docs/07 section 4.4, always on: DECISIONS O15): a port of
 // `AP/components/ChatConversation/workingBlockGrouping.ts`.
 
 /// A half-open range of a row's pieces from `splitRowPieces`.
@@ -66,13 +66,6 @@ enum TimelineItem: Hashable, Sendable {
 struct WorkingBlockLayout: Hashable, Sendable {
     var blocks: [WorkingBlock]
     var items: [TimelineItem]
-
-    /// Every row whole (`wholeRowItem`), as with the preference off.
-    static func whole(_ rows: [TimelineRow]) -> WorkingBlockLayout {
-        WorkingBlockLayout(blocks: [], items: rows.enumerated().map { index, row in
-            .slice(RowSlice(rowIndex: index, pieceRange: nil, key: row.id))
-        })
-    }
 }
 
 struct GroupWorkingBlocksOptions {

@@ -106,8 +106,6 @@ public struct UserPreferenceSettings: Codable, Hashable, Sendable {
     public var thinkingDisplayMode: ThinkingDisplayMode
     public var shellToolDisplayMode: AgentDisplayMode
     public var codeDiffDisplayMode: AgentDisplayMode
-    /// Nil from servers that dropped the setting and always collapse steps.
-    public var collapseAssistantSteps: Bool?
     public var agentChatSendShortcut: AgentChatSendShortcut
     public var chatOverviewSectionOrder: [String]?
     public var favoriteModelIDs: [String]?
@@ -116,7 +114,6 @@ public struct UserPreferenceSettings: Codable, Hashable, Sendable {
         thinkingDisplayMode: ThinkingDisplayMode,
         shellToolDisplayMode: AgentDisplayMode,
         codeDiffDisplayMode: AgentDisplayMode,
-        collapseAssistantSteps: Bool?,
         agentChatSendShortcut: AgentChatSendShortcut,
         chatOverviewSectionOrder: [String]? = nil,
         favoriteModelIDs: [String]? = nil
@@ -124,7 +121,6 @@ public struct UserPreferenceSettings: Codable, Hashable, Sendable {
         self.thinkingDisplayMode = thinkingDisplayMode
         self.shellToolDisplayMode = shellToolDisplayMode
         self.codeDiffDisplayMode = codeDiffDisplayMode
-        self.collapseAssistantSteps = collapseAssistantSteps
         self.agentChatSendShortcut = agentChatSendShortcut
         self.chatOverviewSectionOrder = chatOverviewSectionOrder
         self.favoriteModelIDs = favoriteModelIDs
@@ -134,7 +130,6 @@ public struct UserPreferenceSettings: Codable, Hashable, Sendable {
         case thinkingDisplayMode = "thinking_display_mode"
         case shellToolDisplayMode = "shell_tool_display_mode"
         case codeDiffDisplayMode = "code_diff_display_mode"
-        case collapseAssistantSteps = "collapse_assistant_steps"
         case agentChatSendShortcut = "agent_chat_send_shortcut"
         case chatOverviewSectionOrder = "chat_overview_section_order"
         case favoriteModelIDs = "favorite_model_ids"
@@ -147,7 +142,6 @@ public struct UpdateUserPreferenceSettingsRequest: Codable, Hashable, Sendable {
     public var thinkingDisplayMode: ThinkingDisplayMode?
     public var shellToolDisplayMode: AgentDisplayMode?
     public var codeDiffDisplayMode: AgentDisplayMode?
-    public var collapseAssistantSteps: Bool?
     public var agentChatSendShortcut: AgentChatSendShortcut?
     public var chatOverviewSectionOrder: [String]?
     public var favoriteModelIDs: [String]?
@@ -156,7 +150,6 @@ public struct UpdateUserPreferenceSettingsRequest: Codable, Hashable, Sendable {
         thinkingDisplayMode: ThinkingDisplayMode? = nil,
         shellToolDisplayMode: AgentDisplayMode? = nil,
         codeDiffDisplayMode: AgentDisplayMode? = nil,
-        collapseAssistantSteps: Bool? = nil,
         agentChatSendShortcut: AgentChatSendShortcut? = nil,
         chatOverviewSectionOrder: [String]? = nil,
         favoriteModelIDs: [String]? = nil
@@ -164,7 +157,6 @@ public struct UpdateUserPreferenceSettingsRequest: Codable, Hashable, Sendable {
         self.thinkingDisplayMode = thinkingDisplayMode
         self.shellToolDisplayMode = shellToolDisplayMode
         self.codeDiffDisplayMode = codeDiffDisplayMode
-        self.collapseAssistantSteps = collapseAssistantSteps
         self.agentChatSendShortcut = agentChatSendShortcut
         self.chatOverviewSectionOrder = chatOverviewSectionOrder
         self.favoriteModelIDs = favoriteModelIDs
@@ -174,7 +166,6 @@ public struct UpdateUserPreferenceSettingsRequest: Codable, Hashable, Sendable {
         case thinkingDisplayMode = "thinking_display_mode"
         case shellToolDisplayMode = "shell_tool_display_mode"
         case codeDiffDisplayMode = "code_diff_display_mode"
-        case collapseAssistantSteps = "collapse_assistant_steps"
         case agentChatSendShortcut = "agent_chat_send_shortcut"
         case chatOverviewSectionOrder = "chat_overview_section_order"
         case favoriteModelIDs = "favorite_model_ids"

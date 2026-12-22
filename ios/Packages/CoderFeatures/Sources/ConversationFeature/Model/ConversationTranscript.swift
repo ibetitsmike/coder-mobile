@@ -26,14 +26,15 @@ public struct ConversationTranscript: Sendable {
     var pendingQuestion: ToolPresentation?
     /// Each finished turn's files, keyed by the row that shows the pill.
     public var turnAttachments: [String: [MessageAttachment]]
+    /// Rows of only files in a turn that may still add some. They show their
+    /// files until the turn's pill lists them.
+    var inlineAttachmentRows: Set<String>
     /// Each finished turn's citations, keyed by the row that shows the pill.
     public var turnSources: [String: [SourceLink]]
     /// Files the chat record no longer lists (`deriveEvictedFileIds`).
     public var evictedFileIDs: Set<String>
     /// The chat's raster images, oldest first, so the viewer swipes between them.
     public var chatImages: [ChatFilePart]
-    /// The reader's `collapse_assistant_steps` preference (docs/07 section 4.4).
-    public var collapsesSteps: Bool
     /// The reader's display modes for thinking, shell and diff cards, applied
     /// to the presentation context; nil keeps its defaults.
     public var displayPreferences: UserPreferenceSettings?
@@ -52,11 +53,11 @@ public struct ConversationTranscript: Sendable {
 
     public init(
         state: ChatStoreState, view: ChatView, chat: Chat?, cachedErrorReason: ChatDetailError?,
-        collapsesSteps: Bool = false, keptBlockKeys: Set<String> = []
+        keptBlockKeys: Set<String> = []
     ) {
         self.init(
             state: state, view: view, chat: chat, cachedErrorReason: cachedErrorReason,
-            collapsesSteps: collapsesSteps, keptBlockKeys: keptBlockKeys,
+            keptBlockKeys: keptBlockKeys,
             durable: DurableTranscriptParse(DurableTranscriptParse.Key(state: state, view: view, chat: chat))
         )
     }
@@ -64,7 +65,7 @@ public struct ConversationTranscript: Sendable {
     /// `durable` must be built from this state, view and chat.
     init(
         state: ChatStoreState, view: ChatView, chat: Chat?, cachedErrorReason: ChatDetailError?,
-        collapsesSteps: Bool, keptBlockKeys: Set<String>, durable: DurableTranscriptParse
+        keptBlockKeys: Set<String>, durable: DurableTranscriptParse
     ) {
         let chatStatus = state.chatStatus ?? chat?.status
         self.chatStatus = chatStatus
@@ -87,7 +88,6 @@ public struct ConversationTranscript: Sendable {
         let showsStreamOutput = liveStatus.phase == .streaming || liveStatus.hasAccumulatedOutput
         liveBlocks = showsStreamOutput ? live?.blocks ?? [] : []
         liveTools = showsStreamOutput ? streamTools : []
-        self.collapsesSteps = collapsesSteps
 
         let parsed = durable.parsed
         parsedMessages = parsed
@@ -101,41 +101,39 @@ public struct ConversationTranscript: Sendable {
         userNeighbors = userMessageNeighbors(rows)
         // `ConversationTimeline.tsx:461-472`.
         let pillOptions = TurnPillOptions(
-            hidesAttachmentRows: collapsesSteps,
             isChatActive: isActiveChatStatus(chatStatus) || liveStatus.rendersLiveAssistant,
             isCompacting: liveTools.contains { $0.name == "chat_summarized" }
         )
         turnAttachments = turnAttachmentsByRow(rows, options: pillOptions)
         turnSources = turnSourcesByRow(rows, options: pillOptions)
-        layout = collapsesSteps
-            ? groupWorkingBlocks(rows, entries: parsed, options: GroupWorkingBlocksOptions(
-                hasMoreMessages: state.hasMoreMessages,
-                // requires_action is the agent waiting on the user, not working.
-                isTurnActive: chatStatus == .running || chatStatus == .interrupting,
-                isTurnParked: chatStatus == .requiresAction,
-                isWorking: chatStatus == .running,
-                isLiveRowCollapsible: liveStatus.phase == .streaming || liveStatus.phase == .starting,
-                liveBlocks: liveBlocks,
-                liveTools: liveTools,
-                streamState: live,
-                keptBlockKeys: keptBlockKeys
-            ))
-            : .whole(rows)
+        inlineAttachmentRows = inlineAttachmentRowKeys(rows, options: pillOptions)
+        layout = groupWorkingBlocks(rows, entries: parsed, options: GroupWorkingBlocksOptions(
+            hasMoreMessages: state.hasMoreMessages,
+            // requires_action is the agent waiting on the user, not working.
+            isTurnActive: chatStatus == .running || chatStatus == .interrupting,
+            isTurnParked: chatStatus == .requiresAction,
+            isWorking: chatStatus == .running,
+            isLiveRowCollapsible: liveStatus.phase == .streaming || liveStatus.phase == .starting,
+            liveBlocks: liveBlocks,
+            liveTools: liveTools,
+            streamState: live,
+            keptBlockKeys: keptBlockKeys
+        ))
         evictedFileIDs = durable.evictedFileIDs
         chatImages = durable.chatImages
         resolveItems(liveBlockKeys: LiveBlockKeys(), expandedBlocks: [:])
     }
 
     /// Gives each block its item key and expansion
-    /// (`ConversationTimeline.tsx:491-500`, `:665-748`). Collapsed steps
-    /// hide agent rows that only attach files; the turn's pill lists them.
+    /// (`ConversationTimeline.tsx:491-500`, `:665-748`). Agent rows
+    /// that only attach files are hidden once the turn's pill lists them.
     mutating func resolveItems(liveBlockKeys: LiveBlockKeys, expandedBlocks: [String: Bool], expandsByDefault: Bool = false) {
         let rows = rows
         items = layout.items.compactMap { item in
             switch item {
             case .slice(let slice):
                 let row = rows[slice.rowIndex]
-                if collapsesSteps, isAgentAttachmentOnlyRow(row) { return nil }
+                if isAgentAttachmentOnlyRow(row), !inlineAttachmentRows.contains(row.id), turnAttachments[row.id] == nil { return nil }
                 return .slice(TranscriptSlice(slice: slice, row: row))
             case .block(let block):
                 let id = liveBlockKeys.itemKey(for: block)

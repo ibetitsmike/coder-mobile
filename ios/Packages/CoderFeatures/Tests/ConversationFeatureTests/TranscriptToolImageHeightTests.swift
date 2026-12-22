@@ -68,8 +68,11 @@ struct TranscriptToolImageHeightTests {
             message(9002, role: "tool", #"{"type":"tool-result","tool_call_id":"shot9","tool_name":"computer","result":[{"type":"image","data":"\#(base64)","mime_type":"image/png"}]}"#),
             message(9003, role: "assistant", #"{"type":"text","text":"The login form is centered."}"#),
         ].joined(separator: ",") + "]")
+        // The screenshot is a step, so it shows only in an open block.
+        var transcript = replay.transcript
+        transcript.resolveItems(liveBlockKeys: LiveBlockKeys(), expandedBlocks: [:], expandsByDefault: true)
         let content = TranscriptContent(
-            transcript: replay.transcript, context: ToolPresentationContext(), editedMessageID: nil,
+            transcript: transcript, context: ToolPresentationContext(), editedMessageID: nil,
             isFetchingOlder: false, hasFetchOlderError: false
         )
         let window = sceneLessWindow(CGRect(x: 0, y: 0, width: width, height: 844))

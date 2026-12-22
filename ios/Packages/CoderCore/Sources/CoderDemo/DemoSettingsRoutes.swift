@@ -64,7 +64,6 @@ extension DemoServer {
             if let mode = update.thinkingDisplayMode { state.preferences.thinkingDisplayMode = mode }
             if let mode = update.shellToolDisplayMode { state.preferences.shellToolDisplayMode = mode }
             if let mode = update.codeDiffDisplayMode { state.preferences.codeDiffDisplayMode = mode }
-            if let collapse = update.collapseAssistantSteps { state.preferences.collapseAssistantSteps = collapse }
             if let shortcut = update.agentChatSendShortcut { state.preferences.agentChatSendShortcut = shortcut }
             if let order = update.chatOverviewSectionOrder { state.preferences.chatOverviewSectionOrder = order }
             if let ids = update.favoriteModelIDs { state.preferences.favoriteModelIDs = ids }

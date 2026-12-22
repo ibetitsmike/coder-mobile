@@ -17,28 +17,13 @@ enum ConversationHarness {
     /// `queued` adds the design's after-turn message (screen 10); screens
     /// 29 and 30 show none. `idle` ends the turn: the chat waits and nothing
     /// streams.
-    /// A cache whose preferences fold the agent's steps (docs/07 section 4.4).
-    /// Its display modes are the harness `context`'s, so the screens match
-    /// the design.
-    static func collapsedStepsCache() -> QueryCache {
-        let cache = QueryCache()
-        cache.setData(.preferenceSettings, as: UserPreferenceSettings.self) { _ in
-            UserPreferenceSettings(
-                thinkingDisplayMode: .auto, shellToolDisplayMode: .auto, codeDiffDisplayMode: .alwaysCollapsed,
-                collapseAssistantSteps: true, agentChatSendShortcut: .enter
-            )
-        }
-        return cache
-    }
-
-    /// `collapsesSteps` folds the running turn into a live working block.
     /// `skills` puts a skill and a file reference in the first prompt and a
     /// skill in the queued message.
     /// `entitlements` holds the stream while they report the AI Gateway off.
     /// `undecodableStream` replays an update that never decodes until the
     /// stream stops.
     static func model(
-        queued: Bool = true, idle: Bool = false, collapsesSteps: Bool = false, skills: Bool = false, inProject: Bool = false,
+        queued: Bool = true, idle: Bool = false, skills: Bool = false, inProject: Bool = false,
         context: [String: Any]? = nil, contextRefresh: HarnessContextRefresh? = nil, estimated: Bool = false,
         entitlements: (@Sendable () async throws -> Entitlements)? = nil, cache shared: QueryCache? = nil,
         capacity: HarnessCapacityQueue? = nil, chatExtra: [String: Any] = [:], usage: [String: Any]? = nil,
@@ -94,7 +79,7 @@ enum ConversationHarness {
             deploymentURL: URL(string: "https://coder.example.com")
         )
         if let parent { service.getChatByID = { _ in parent } }
-        let cache = shared ?? (collapsesSteps ? collapsedStepsCache() : QueryCache())
+        let cache = shared ?? QueryCache()
         return ConversationModel(chatID: chatID, service: service, cache: cache, registry: ChatStoreRegistry())
     }
 

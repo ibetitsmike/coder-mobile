@@ -32,7 +32,7 @@ enum DisplayModesHarness {
     private static func settings(thinking: ThinkingDisplayMode, shell: AgentDisplayMode, diff: AgentDisplayMode) -> UserPreferenceSettings {
         UserPreferenceSettings(
             thinkingDisplayMode: thinking, shellToolDisplayMode: shell, codeDiffDisplayMode: diff,
-            collapseAssistantSteps: false, agentChatSendShortcut: .enter
+            agentChatSendShortcut: .enter
         )
     }
 

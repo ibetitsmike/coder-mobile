@@ -13,7 +13,7 @@ struct DisplayModeTests {
     ) -> UserPreferenceSettings {
         UserPreferenceSettings(
             thinkingDisplayMode: thinking, shellToolDisplayMode: shell, codeDiffDisplayMode: diff,
-            collapseAssistantSteps: false, agentChatSendShortcut: .enter
+            agentChatSendShortcut: .enter
         )
     }
 

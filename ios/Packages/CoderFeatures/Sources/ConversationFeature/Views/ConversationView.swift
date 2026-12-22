@@ -856,7 +856,7 @@ struct TimelineRowView: View {
     private func assistant(_ entry: ParsedMessageEntry) -> some View {
         let content = sliceContent(
             blocks: entry.parsed.blocks, tools: entry.parsed.tools, pieceRange: pieceRange,
-            hideAttachments: transcript.collapsesSteps && !inWorkingBlock
+            hideAttachments: !inWorkingBlock && !transcript.inlineAttachmentRows.contains(row.id)
         )
         return VStack(alignment: .leading, spacing: 12) {
             BlockList(

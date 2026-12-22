@@ -8,7 +8,7 @@ private func preferences(_ shortcut: AgentChatSendShortcut) -> @Sendable () asyn
     {
         UserPreferenceSettings(
             thinkingDisplayMode: .auto, shellToolDisplayMode: .auto, codeDiffDisplayMode: .auto,
-            collapseAssistantSteps: false, agentChatSendShortcut: shortcut
+            agentChatSendShortcut: shortcut
         )
     }
 }

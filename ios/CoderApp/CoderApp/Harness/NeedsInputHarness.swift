@@ -35,7 +35,7 @@ enum NeedsInputHarness {
             }
         )
         // The design folds the agent's steps (docs/07 section 4.4).
-        let cache = ConversationHarness.collapsedStepsCache()
+        let cache = QueryCache()
         let model = ConversationModel(chatID: chatID, service: service, cache: cache, registry: ChatStoreRegistry())
         model.harnessExpandsBlocks = expandsSteps
         return HarnessConversation(

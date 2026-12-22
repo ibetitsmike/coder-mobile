@@ -360,7 +360,6 @@ public final class ConversationModel {
             view: view,
             chat: chat,
             cachedErrorReason: cachedErrorReason,
-            collapsesSteps: collapsesSteps,
             keptBlockKeys: keptBlockKeys,
             durable: durableParse(state: state, view: view)
         )
@@ -443,10 +442,6 @@ public final class ConversationModel {
             }
             await waitUntil { self.parentChatID != parentID }
         }
-    }
-
-    private var collapsesSteps: Bool {
-        displayPreferences.map { $0.collapseAssistantSteps ?? true } ?? false
     }
 
     /// Records the reader's toggle under every key the block may carry

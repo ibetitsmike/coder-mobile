@@ -281,7 +281,6 @@ struct WorkingBlocksPiecesTests {
 
         for isChatActive in [true, false] {
             let values = pills(rows) {
-                $0.hidesAttachmentRows = true
                 $0.isChatActive = isChatActive
             }
             #expect(values == expected)
@@ -301,11 +300,29 @@ struct WorkingBlocksPiecesTests {
         }
     }
 
+    @Test("uses an attachment-only row only when no other pill host is loaded")
+    func usesAttachmentOnlyRowAsLastResort() {
+        let messages = [
+            fx.user("Build the report"), fx.message(.assistant, [fx.text("Report attached.")]), fx.message(.assistant, [file("a")]),
+        ]
+        let rows = fx.group(messages).rows
+        #expect(pills(rows) == ["message:\(messages[1].id)": ["a"]])
+        #expect(pills(Array(rows.suffix(1))) == ["message:\(messages[2].id)": ["a"]])
+    }
+
+    @Test("shows files inline while their turn may still add some")
+    func inlineAttachmentRows() {
+        let messages = [fx.user("Attach the report")] + attachSteps("a")
+        let rows = fx.group(messages).rows
+        #expect(inlineAttachmentRowKeys(rows, options: TurnPillOptions(isChatActive: true)) == ["message:\(messages[2].id)"])
+        #expect(inlineAttachmentRowKeys(rows, options: TurnPillOptions()).isEmpty)
+    }
+
     @Test("gives a block the pill only when its turn ends without an answer")
     func givesBlockPillOnlyWhenTurnEndsWithoutAnswer() throws {
         let stopped = fx.group([fx.user("Attach the report")] + attachSteps("a"))
         let expected: [[String?]?] = [["a"]]
-        #expect(blockPills(stopped) { $0.hidesAttachmentRows = true } == expected)
+        #expect(blockPills(stopped) == expected)
 
         let answered = fx.group([
             fx.user("Attach the report"),
@@ -314,7 +331,7 @@ struct WorkingBlocksPiecesTests {
             fx.message(.tool, [fx.result("check")]),
         ])
         let none: [[String?]?] = [nil]
-        #expect(blockPills(answered) { $0.hidesAttachmentRows = true } == none)
+        #expect(blockPills(answered) == none)
 
         let state = [fx.reasoning("Thinking"), fx.text("Sure")]
             .reduce(StreamState?.none) { applyMessagePart($0, $1) }
@@ -327,21 +344,7 @@ struct WorkingBlocksPiecesTests {
             $0.liveTools = buildStreamTools(state)
         }
         let live: [[String?]?] = [["c"]]
-        #expect(blockPills(running) { $0.hidesAttachmentRows = true } == live)
-    }
-
-    @Test("skips hidden attachment-only rows when picking the pill's row")
-    func skipsHiddenAttachmentOnlyRowsWhenPickingPillRow() {
-        let messages = [
-            fx.user("Build the report"),
-            fx.message(.assistant, [fx.text("Report attached.")]),
-            fx.message(.assistant, [file("a")]),
-        ]
-        let rows = fx.group(messages).rows
-
-        let hidden = pills(rows) { $0.hidesAttachmentRows = true }
-        #expect(hidden == ["message:\(messages[1].id)": ["a"]])
-        #expect(pills(rows) == ["message:\(messages[2].id)": ["a"]])
+        #expect(blockPills(running) == live)
     }
 
     @Test("keeps the pill off a later chat_cleared row")
@@ -397,7 +400,6 @@ struct WorkingBlocksPiecesTests {
         let rows = fx.group(messages) { $0.isTurnActive = true }.rows
 
         let values = pills(rows) {
-            $0.hidesAttachmentRows = true
             $0.isChatActive = true
         }
         #expect(values == ["message:\(messages[1].id)": ["a"]])

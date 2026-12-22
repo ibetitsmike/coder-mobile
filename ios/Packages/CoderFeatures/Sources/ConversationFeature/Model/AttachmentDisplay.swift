@@ -238,9 +238,6 @@ func deriveEvictedFileIDs(
 /// `TurnPillOptions` (`workingBlockGrouping.ts:320-331`): controls pill
 /// placement without exposing an unfinished turn's files or citations.
 struct TurnPillOptions: Hashable, Sendable {
-    /// Collapsed steps hide attachment-only rows, so those rows never host the
-    /// turn's action pills.
-    var hidesAttachmentRows: Bool = false
     /// The chat may still add to its newest turn.
     var isChatActive: Bool = false
     /// A streaming compaction adds no answer or file to a turn.
@@ -308,17 +305,6 @@ private func splitIntoTurns(_ rows: [TimelineRow]) -> [[ParsedMessageEntry]] {
     return turns
 }
 
-/// `canHostPill` (`workingBlockGrouping.ts:352-363`).
-private func canHostPill(_ entry: ParsedMessageEntry, hidesAttachmentRows: Bool) -> Bool {
-    if isContextBoundaryRow(entry) {
-        return false
-    }
-    if hidesAttachmentRows && isAgentAttachmentOnlyRow(entry) {
-        return false
-    }
-    return true
-}
-
 /// `hasNewestTurnEnded` (`workingBlockGrouping.ts:370-384`). A running chat
 /// can still add files or text to its newest turn, even after an answer, so
 /// the pill waits for the chat to stop unless a compaction or context clear
@@ -336,31 +322,43 @@ private func hasNewestTurnEnded(
         || turnEntries.dropFirst(pillEntryIndex + 1).contains(where: isContextBoundaryRow)
 }
 
-/// Each completed turn's pill row key and its assistant rows
-/// (`getTurnPillsByRow`, `workingBlockGrouping.ts:390-411`).
-private func turnPillHosts(_ rows: [TimelineRow], options: TurnPillOptions) -> [(key: String, entries: [ParsedMessageEntry])] {
+/// The assistant row that shows a turn's pills. A row of only files is hidden
+/// once the pill lists them, so it hosts only when nothing else is loaded, as
+/// when the files' tool call is on an older page.
+private func pillEntryIndex(_ turnEntries: [ParsedMessageEntry]) -> Int? {
+    turnEntries.lastIndex { !isContextBoundaryRow($0) && !isAgentAttachmentOnlyRow($0) }
+        ?? turnEntries.lastIndex(where: isAgentAttachmentOnlyRow)
+}
+
+/// Each completed turn's pill row key and its assistant rows, and the newest
+/// turn's rows of only files while it may still add some
+/// (`getTurnPillsByRow`, coder/coder#33939).
+private func turnPills(
+    _ rows: [TimelineRow], options: TurnPillOptions
+) -> (hosts: [(key: String, entries: [ParsedMessageEntry])], inlineKeys: Set<String>) {
     let turns = splitIntoTurns(rows)
     var hosts: [(key: String, entries: [ParsedMessageEntry])] = []
+    var inlineKeys: Set<String> = []
     for (turnIndex, turnEntries) in turns.enumerated() {
-        let pillEntryIndex = turnEntries.lastIndex {
-            canHostPill($0, hidesAttachmentRows: options.hidesAttachmentRows)
-        } ?? -1
-        if pillEntryIndex == -1
-            || (turnIndex == turns.count - 1
-                && !hasNewestTurnEnded(turnEntries, pillEntryIndex: pillEntryIndex, options: options))
-        {
+        guard let pillEntryIndex = pillEntryIndex(turnEntries) else { continue }
+        if turnIndex == turns.count - 1, !hasNewestTurnEnded(turnEntries, pillEntryIndex: pillEntryIndex, options: options) {
+            inlineKeys = Set(turnEntries.filter(isAgentAttachmentOnlyRow).map(displayMessageKey))
             continue
         }
         hosts.append((displayMessageKey(turnEntries[pillEntryIndex]), turnEntries))
     }
-    return hosts
+    return (hosts, inlineKeys)
+}
+
+func inlineAttachmentRowKeys(_ rows: [TimelineRow], options: TurnPillOptions) -> Set<String> {
+    turnPills(rows, options: options).inlineKeys
 }
 
 /// The attachments half of `getTurnPillsByRow` (`workingBlockGrouping.ts:390-436`):
 /// files keyed by each completed turn's last eligible assistant row.
 func turnAttachmentsByRow(_ rows: [TimelineRow], options: TurnPillOptions) -> [String: [MessageAttachment]] {
     var attachmentsByRow: [String: [MessageAttachment]] = [:]
-    for host in turnPillHosts(rows, options: options) {
+    for host in turnPills(rows, options: options).hosts {
         let attachments = host.entries.flatMap { messageFileAttachments($0.message) }
         if !attachments.isEmpty {
             attachmentsByRow[host.key] = attachments
@@ -374,7 +372,7 @@ func turnAttachmentsByRow(_ rows: [TimelineRow], options: TurnPillOptions) -> [S
 /// title replaces one whose title is missing or only its URL.
 func turnSourcesByRow(_ rows: [TimelineRow], options: TurnPillOptions) -> [String: [SourceLink]] {
     var sourcesByRow: [String: [SourceLink]] = [:]
-    for host in turnPillHosts(rows, options: options) {
+    for host in turnPills(rows, options: options).hosts {
         var sources: [SourceLink] = []
         var indexByURL: [String: Int] = [:]
         for source in host.entries.flatMap(\.parsed.sources) {

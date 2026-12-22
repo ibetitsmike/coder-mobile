@@ -15,13 +15,12 @@ struct SettingsDecodingTests {
         #expect(settings.thinkingDisplayMode == .preview)
         #expect(settings.shellToolDisplayMode == .auto)
         #expect(settings.codeDiffDisplayMode == .alwaysCollapsed)
-        #expect(settings.collapseAssistantSteps == true)
         #expect(settings.agentChatSendShortcut == .enter)
         #expect(settings.chatOverviewSectionOrder == nil)
         #expect(settings.favoriteModelIDs == nil)
     }
 
-    @Test("Preferences decode from a server without collapse_assistant_steps")
+    @Test("Preferences decode from a server that dropped collapse_assistant_steps")
     func preferencesWithoutCollapse() throws {
         let json = #"""
         {"thinking_display_mode":"auto","shell_tool_display_mode":"auto","code_diff_display_mode":"auto",
@@ -29,7 +28,6 @@ struct SettingsDecodingTests {
          "chat_overview_section_order":[],"favorite_model_ids":[]}
         """#
         let settings = try WireJSON.decoder.decode(UserPreferenceSettings.self, from: Data(json.utf8))
-        #expect(settings.collapseAssistantSteps == nil)
         #expect(settings.agentChatSendShortcut == .enter)
     }
 
