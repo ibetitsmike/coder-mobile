@@ -29,7 +29,7 @@ internal fun parsePreferences(json: JSONObject, defaultShell: String = DisplayPr
     thinking = json.optString("thinking_display_mode", DisplayPreferences.Auto),
     shell = json.optString("shell_tool_display_mode", defaultShell),
     diff = json.optString("code_diff_display_mode", DisplayPreferences.Auto),
-    collapseSteps = json.optBoolean("collapse_assistant_steps"),
+    collapseSteps = if (json.has("collapse_assistant_steps")) json.optBoolean("collapse_assistant_steps") else null,
     modifierEnter = json.modifierEnter,
 )
 

@@ -43,7 +43,7 @@ class PersonalSettingsTest {
         assertEquals(DisplayPreferences.Auto, parsed.thinking)
         assertEquals(DisplayPreferences.Auto, parsed.shell)
         assertEquals(DisplayPreferences.Auto, parsed.diff)
-        assertEquals(false, parsed.collapseSteps)
+        assertEquals(null, parsed.collapseSteps)
         assertEquals(false, parsed.modifierEnter)
     }
 
@@ -60,6 +60,8 @@ class PersonalSettingsTest {
         assertEquals("always_collapsed", parsed.diff)
         assertEquals(true, parsed.collapseSteps)
         assertEquals(true, parsed.modifierEnter)
+
+        assertEquals(false, parsePreferences(json.put("collapse_assistant_steps", false)).collapseSteps)
 
         val unknown = parsePreferences(
             JSONObject().put("thinking_display_mode", "teal").put("agent_chat_send_shortcut", "both"),
