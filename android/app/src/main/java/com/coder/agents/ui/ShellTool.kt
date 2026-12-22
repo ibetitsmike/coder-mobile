@@ -38,8 +38,13 @@ internal fun ShellTool(tool: MessageBlock.Tool, shell: ShellCommand, raw: String
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             CoderSpinner()
-            Text(stringResource(R.string.conversation_running), style = CoderTheme.type.bodySmall, color = colors.contentSecondary)
-            Text(shell.command, Modifier.weight(1f), style = CoderTheme.type.code, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // One band sweeps across both.
+            Row(Modifier.weight(1f).wrapContentWidth(Alignment.Start).shimmer(true), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.conversation_running), style = CoderTheme.type.bodySmall, color = colors.contentSecondary)
+                Text(shell.command, style = CoderTheme.type.code, color = colors.contentSecondary, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis)
+            }
             if (start != null) CommandElapsed(start)
             CopyButton(shell.command, stringResource(R.string.tool_copy_command))
         }
