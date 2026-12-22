@@ -47,7 +47,8 @@ internal data class DisplayPreferences(
     val thinking: String = Auto,
     val shell: String = Collapsed,
     val diff: String = Auto,
-    val collapseSteps: Boolean = false,
+    // Null from servers that dropped the setting and always collapse steps.
+    val collapseSteps: Boolean? = false,
     val modifierEnter: Boolean = true,
 ) {
     companion object {

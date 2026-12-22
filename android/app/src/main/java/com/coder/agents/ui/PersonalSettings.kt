@@ -190,9 +190,11 @@ private fun PreferenceControls(session: Session, requests: PersonalSettingsReque
         save(requests.diff(it), R.string.personal_diff_failed)
     }
     if (error == R.string.personal_diff_failed) SaveFailed(R.string.personal_diff_failed)
-    SwitchGroup(listOf(SwitchRowSpec(R.string.personal_collapse_title, R.string.personal_collapse_help,
-        current.collapseSteps, !saving) { save(requests.collapse(it), R.string.personal_collapse_failed) }))
-    if (error == R.string.personal_collapse_failed) SaveFailed(R.string.personal_collapse_failed)
+    if (current.collapseSteps != null) {
+        SwitchGroup(listOf(SwitchRowSpec(R.string.personal_collapse_title, R.string.personal_collapse_help,
+            current.collapseSteps, !saving) { save(requests.collapse(it), R.string.personal_collapse_failed) }))
+        if (error == R.string.personal_collapse_failed) SaveFailed(R.string.personal_collapse_failed)
+    }
     Text(stringResource(R.string.personal_shortcut_label), style = type.label, color = colors.contentSecondary)
     SwitchGroup(listOf(SwitchRowSpec(R.string.personal_shortcut_title, R.string.personal_shortcut_help,
         current.modifierEnter, !saving) { save(requests.shortcut(it), R.string.personal_shortcut_failed) }))
