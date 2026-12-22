@@ -150,6 +150,10 @@ private fun ConversationTool(tool: MessageBlock.Tool, result: ToolResult?, runni
         WorkspaceTool(name, label, output, running, failed, view)
         return
     }
+    if (name == "open_preview") {
+        OpenPreviewTool(tool.mcpServerConfigId ?: result?.mcpServerConfigId, args, output, running, failed, view, feed?.previews)
+        return
+    }
     val shown = when (name) {
         "read_skill_file" -> output?.optional("content")
         "read_skill" -> output?.optional("body")

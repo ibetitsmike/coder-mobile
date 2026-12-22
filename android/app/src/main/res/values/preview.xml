@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="panel_preview">Preview</string>
+    <string name="panel_previews">Previews</string>
+    <string name="preview_agent_disconnected">The preview will be available once the workspace agent reconnects.</string>
+    <string name="preview_loading">Loading preview</string>
+    <string name="preview_reload">Reload preview</string>
+    <string name="preview_unsupported">Update Android System WebView to show previews.</string>
+    <string name="preview_load_failed">Failed to load the preview.</string>
+    <string name="preview_open">Open preview</string>
+    <string name="preview_default_title">preview</string>
+    <string name="preview_preparing">Preparing %1$s\u2026</string>
+    <string name="preview_open_failed">Failed to open %1$s</string>
+    <string name="preview_error_fallback">Failed to open preview</string>
+    <string name="preview_owner_only">Only the workspace owner can open this preview.</string>
+    <string name="preview_other_workspace">This preview belongs to a different workspace or agent.</string>
+    <string name="preview_mcp_only">Only the built-in preview tool can open a preview.</string>
+</resources>

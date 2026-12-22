@@ -45,12 +45,18 @@ import okhttp3.HttpUrl
 private const val portsInterval = 5_000L
 private const val browserSlug = "agent-browser"
 
-internal fun ConversationFeed.showsTerminal(view: ConversationView) = terminals != null && view.record?.workspaceId != null
+internal fun ConversationFeed.panelTabs(view: ConversationView) = PanelTab.entries.filter {
+    when (it) {
+        PanelTab.Summary, PanelTab.Git -> true
+        PanelTab.Terminal -> terminals != null && view.record?.workspaceId != null
+        PanelTab.Preview -> !previews?.tabs.isNullOrEmpty()
+    }
+}
 
 @Composable
 internal fun PanelTabBar(feed: ConversationFeed, view: ConversationView, pane: Boolean, tab: PanelTab,
     onExpired: () -> Unit, onSelect: (PanelTab) -> Unit) {
-    val tabs = @Composable { modifier: Modifier -> PanelTabs(pane, tab, feed.showsTerminal(view), modifier, onSelect) }
+    val tabs = @Composable { modifier: Modifier -> PanelTabs(pane, tab, feed.panelTabs(view), modifier, onSelect) }
     val menu = @Composable {
         AddPanelMenu(view, feed.terminals, pane, feed.origin, { feed.portProtocol.value(it) }, feed::listeningPorts, onExpired)
     }
@@ -70,16 +76,16 @@ internal fun PanelTabBar(feed: ConversationFeed, view: ConversationView, pane: B
 }
 
 @Composable
-internal fun PanelTabs(pane: Boolean, tab: PanelTab, terminal: Boolean, modifier: Modifier = Modifier, onSelect: (PanelTab) -> Unit) {
-    val tabs = if (terminal) PanelTab.entries else listOf(PanelTab.Summary, PanelTab.Git)
+internal fun PanelTabs(pane: Boolean, tab: PanelTab, tabs: List<PanelTab>, modifier: Modifier = Modifier, onSelect: (PanelTab) -> Unit) {
     SingleChoiceSegmentedButtonRow(modifier) {
         tabs.forEachIndexed { index, value ->
             val label = when (value) {
                 PanelTab.Summary -> if (pane) R.string.overview_title else R.string.overview_summary
                 PanelTab.Git -> R.string.git_title
                 PanelTab.Terminal -> R.string.panel_terminal
+                PanelTab.Preview -> R.string.panel_preview
             }
-            // Three labels need the width of the check mark.
+            // Four labels need the width of the check mark.
             SegmentedButton(selected = tab == value, onClick = { onSelect(value) }, icon = {},
                 shape = SegmentedButtonDefaults.itemShape(index, tabs.size), modifier = Modifier.heightIn(min = 48.dp),
                 contentPadding = PaddingValues(horizontal = 6.dp)) {

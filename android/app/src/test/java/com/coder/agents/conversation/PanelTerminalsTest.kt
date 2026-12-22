@@ -95,7 +95,7 @@ class PanelTerminalsTest {
     private fun terminals(store: Store, state: MutableStateFlow<ConversationView>, pty: Pty = Pty(),
         panel: MutableStateFlow<GitPanel?> = MutableStateFlow(GitPanel(tab = PanelTab.Terminal)), scope: TestScope = TestScope()) =
         PanelTerminals(chatId, state, panel, { title, target -> TerminalHost(title, target, session(), scope, pty) },
-            store.read, store.write)
+            SavedPanelTabs(chatId, state, store.read, store.write), store.read)
 
     private fun savedTabs(store: Store) = store.values["agents.right-panel-tabs.$chatId"]?.let { JSONArray(it) }
 
@@ -104,16 +104,18 @@ class PanelTerminalsTest {
         runCurrent()
     }
 
-    @Test fun `decoding keeps unknown kinds and drops broken terminal entries`() {
-        val saved = """[{"id":"terminal-abc","kind":"terminal","reconnectionToken":"tok","label":"Build"},
-            {"id":"preview-1","kind":"preview","label":"Web","workspaceId":"w"},
-            {"id":"terminal-x","kind":"terminal"},
-            {"kind":"port","port":8080}]"""
-        val (terminals, others) = decodePanelTabs(saved)
-        assertEquals(listOf("terminal-abc"), terminals.map { it.id })
-        assertEquals(listOf("preview", "terminal", "port"), others.map { it.optString("kind") })
-        assertEquals(emptyList<PanelTerminalTab>(), decodePanelTabs("not json").first)
-        assertEquals(emptyList<PanelTerminalTab>(), decodePanelTabs(null).first)
+    @Test fun `broken and unknown entries give no tabs and survive a write`() {
+        val store = Store()
+        store.values["agents.right-panel-tabs.$chatId"] = """[{"id":"terminal-abc","kind":"terminal","reconnectionToken":"tok","label":"Build"},
+            {"id":"terminal-x","kind":"terminal"}, {"id":"preview-x","kind":"preview"}, {"kind":"port","port":8080}, 7]"""
+        val saved = SavedPanelTabs(chatId, MutableStateFlow(view()), store.read, store.write)
+        assertEquals(listOf("terminal-abc"), saved.terminals.map { it.id })
+        assertTrue(saved.previews.isEmpty())
+        saved.save()
+        val written = savedTabs(store)!!
+        assertEquals(listOf("terminal", "terminal", "preview", "port"), List(written.length()) { written.getJSONObject(it).getString("kind") })
+        store.values["agents.right-panel-tabs.$chatId"] = "not json"
+        assertTrue(SavedPanelTabs(chatId, MutableStateFlow(view()), store.read, store.write).terminals.isEmpty())
     }
 
     @Test fun `a write keeps the entries of kinds this app does not open`() {

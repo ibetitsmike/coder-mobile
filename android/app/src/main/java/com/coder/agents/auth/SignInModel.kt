@@ -21,6 +21,10 @@ import com.coder.agents.chats.ProjectPins
 import com.coder.agents.conversation.ChatDraftStore
 import com.coder.agents.conversation.Composer
 import com.coder.agents.conversation.ConversationFeed
+import com.coder.agents.conversation.PreviewSupport
+import com.coder.agents.conversation.optionalRequest
+import com.coder.agents.conversation.previewModel
+import com.coder.agents.conversation.previewProfileName
 import com.coder.agents.conversation.WorkspaceProxy
 import com.coder.agents.conversation.UsageFeed
 import com.coder.agents.conversation.WorkspaceToolLogs
@@ -30,6 +34,7 @@ import com.coder.agents.conversation.SkillDirectory
 import com.coder.agents.demo.DemoServer
 import com.coder.agents.terminal.TerminalHost
 import com.coder.agents.terminal.TerminalTarget
+import com.coder.agents.ui.PreviewProfiles
 import com.coder.agents.workspaces.WorkspaceBuilds
 import com.coder.agents.workspaces.WorkspaceController
 import com.coder.agents.workspaces.WorkspaceRequests
@@ -40,6 +45,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
@@ -96,6 +102,14 @@ internal class SignedIn(
     private val pages = WorkspaceRequests(session.account.origin)
     private val terminalFor: ((String, TerminalTarget) -> TerminalHost)? =
         if (session.demo != null) null else { title, target -> TerminalHost(title, target, session, scope) }
+    private var openPreview by mutableStateOf<Boolean?>(null)
+    private val previewSupport = if (session.demo != null) null else PreviewSupport(session.account.id, { openPreview == true },
+        load = {
+            if (openPreview == null) openPreview = optionalRequest {
+                val enabled = JSONArray(session.get(session.account.origin.resolve("/api/v2/experiments")!!))
+                (0 until enabled.length()).any { enabled.opt(it) == "open-preview" }
+            }
+        }) { target -> previewModel(session, scope, target, expired) }
     val workspaces = WorkspaceController(session.account.id, WorkspaceBuilds(session.account.origin, session::request), scope,
         terminalFor) { query ->
         pages.feed(query, session::request)
@@ -112,10 +126,11 @@ internal class SignedIn(
         override fun create(key: String) = ConversationFeed(session, key, drafts = drafts, preference = read,
             save = save, proxy = proxy, skillDirectory = skills, savedDrafts = savedDrafts, writes = writes,
             costVisible = chats::showsCost, chatCost = chats::chatCost,
-            terminalFor = terminalFor, portProtocol = workspaceDetail.protocol)
+            terminalFor = terminalFor, portProtocol = workspaceDetail.protocol, previewSupport = previewSupport)
 
         override fun entryRemoved(evicted: Boolean, key: String, oldValue: ConversationFeed, newValue: ConversationFeed?) {
             oldValue.terminals?.disconnect()
+            oldValue.previews?.disconnect()
         }
     }
 
@@ -135,6 +150,7 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
         private set
     private val session get() = signedIn?.session
     private val saved = SavedSessions.get(application)
+    private val previewProfiles = PreviewProfiles(application)
     val deployments get() = saved.deployments
     var adding by mutableStateOf(false)
         private set
@@ -155,7 +171,10 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
     init {
         viewModelScope.launch {
             try {
-                saved.load().active?.let { attach(it) }
+                val accounts = saved.load()
+                previewProfiles.keepOnly((accounts.others + listOfNotNull(accounts.active))
+                    .map { previewProfileName(it.origin, it.id) }.toSet())
+                accounts.active?.let { attach(it) }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -192,6 +211,14 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
         signedIn?.writes?.cancel()
         signedIn?.closeConversations()
         signedIn = null
+    }
+
+    // Sign out and expiry end the account's preview sessions too. Switching to
+    // another deployment keeps them (DECISIONS P29).
+    private fun forgetActive() {
+        val account = session?.account
+        closeActive()
+        if (account != null) previewProfiles.clear(previewProfileName(account.origin, account.id))
     }
 
     fun addDeployment(value: Boolean, initialHost: String? = null) {
@@ -361,7 +388,7 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
         if (busy) return
         busy = true
         signedIn?.alerts?.background?.disable()
-        closeActive()
+        forgetActive()
         viewModelScope.launch {
             try {
                 current.signOut()
@@ -379,7 +406,7 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
 
     fun expired(current: Session) {
         if (current === session && !busy) {
-            closeActive()
+            forgetActive()
             adding = false
             reconnectHost = current.account.host
             signInError = R.string.sign_in_again

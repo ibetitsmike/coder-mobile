@@ -62,6 +62,7 @@ internal fun GitPanelView(
         PanelTab.Summary -> R.string.overview_title
         PanelTab.Git -> R.string.git_title
         PanelTab.Terminal -> R.string.panel_terminal
+        PanelTab.Preview -> R.string.panel_preview
     })
     val list = key(selected) { rememberLazyListState() }
     val files = result?.getOrNull()
