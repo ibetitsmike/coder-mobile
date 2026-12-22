@@ -573,10 +573,14 @@ public struct ConversationView: View {
                     .hoverEffect(.highlight)
             } else if layout == .regular {
                 if let workspaceName, !workspaceName.isEmpty { workspaceLabel(workspaceName) }
-            } else if let subtitle {
-                subtitle
-                    .font(CoderTextStyle.meta.font(size: 11))
-                    .lineLimit(1)
+            } else if headerStatus != nil || workspaceName?.isEmpty == false {
+                HStack(spacing: 0) {
+                    if let status = headerStatus { statusLabel(status, isLast: workspaceName?.isEmpty != false) }
+                    if let workspaceName { Text(verbatim: workspaceName) }
+                }
+                .font(Self.subtitleFont)
+                .foregroundStyle(CoderColor.contentSecondary)
+                .lineLimit(1)
             }
         }
         .accessibilityElement(children: workspaceMenu == nil && parent == nil ? .combine : .contain)
@@ -600,7 +604,7 @@ public struct ConversationView: View {
     }
 
     private func workspaceMenuButton(_ menu: ConversationWorkspaceMenu) -> some View {
-        let appearance = layout == .regular ? nil : headerStatus.map(ChatStatusAppearance.init)
+        let status = layout == .regular ? nil : headerStatus
         return Menu {
             menu.items
             if let composer, composer.canAttachWorkspace {
@@ -618,13 +622,7 @@ public struct ConversationView: View {
                 // Only the name gives way when the bar is narrow; the status,
                 // the icon and the chevron stay whole.
                 HStack(spacing: 0) {
-                    if let appearance {
-                        Text(verbatim: appearance.label.uppercased())
-                            .foregroundStyle(appearance.color)
-                            .fixedSize()
-                        Text(verbatim: " \u{00B7} ")
-                            .fixedSize()
-                    }
+                    if let status { statusLabel(status) }
                     Image(systemName: menu.systemImage)
                     Text(verbatim: menu.name)
                         .lineLimit(1)
@@ -634,7 +632,7 @@ public struct ConversationView: View {
                     Image(systemName: "chevron.down")
                         .font(.system(size: 8, weight: .bold))
                 }
-                .font(CoderTextStyle.meta.font(size: 11))
+                .font(Self.subtitleFont)
                 .foregroundStyle(CoderColor.contentSecondary)
             }
         }
@@ -642,7 +640,7 @@ public struct ConversationView: View {
         .buttonStyle(.plain)
         .menuOrder(.fixed)
         .accessibilityLabel(L10n.format("conversation.workspaceMenu", menu.name))
-        .accessibilityValue(appearance.map { "\($0.label), \(menu.statusLabel)" } ?? menu.statusLabel)
+        .accessibilityValue(status.map { "\(ChatStatusAppearance($0).label), \(menu.statusLabel)" } ?? menu.statusLabel)
         .confirmationDialog(
             L10n.format("conversation.detachWorkspace.title", menu.name),
             isPresented: $confirmsDetach,
@@ -695,16 +693,21 @@ public struct ConversationView: View {
         }
     }
 
-    private var subtitle: Text? {
-        guard let status = headerStatus else {
-            guard let workspaceName, !workspaceName.isEmpty else { return nil }
-            return Text(verbatim: workspaceName).foregroundStyle(CoderColor.contentSecondary)
-        }
+    private static let subtitleFont = CoderTextStyle.caption.font(size: 12)
+
+    /// The phone header's status, before the workspace. Only a status that
+    /// needs a look takes its color; the spinner marks a working chat.
+    private func statusLabel(_ status: ChatStatus, isLast: Bool = false) -> some View {
         let appearance = ChatStatusAppearance(status)
-        let label = Text(verbatim: appearance.label.uppercased()).foregroundStyle(appearance.color)
-        guard let workspaceName, !workspaceName.isEmpty else { return label }
-        let suffix = Text(verbatim: " \u{00B7} \(workspaceName)").foregroundStyle(CoderColor.contentSecondary)
-        return Text("\(label)\(suffix)")
+        return HStack(spacing: 0) {
+            ChatStatusGlyph(status, size: 11)
+                .accessibilityHidden(true)
+                .padding(.trailing, 4)
+            Text(verbatim: appearance.label)
+                .foregroundStyle(status == .running ? CoderColor.contentSecondary : appearance.color)
+            if !isLast { Text(verbatim: " \u{00B7} ") }
+        }
+        .fixedSize()
     }
 
     // MARK: Transcript
