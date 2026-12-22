@@ -222,6 +222,20 @@ class ParametersTest {
         assertNull(controller.form)
     }
 
+    @Test fun `a tag still being typed is evaluated before anything stops`() = runBlocking {
+        workspace.getJSONObject("latest_build").put("transition", "start").put("status", "running")
+        val controller = controller()
+        val form = controller.opened()
+        form.draft("tags", "bad")
+        evaluate = { inputs -> echo(inputs).replaceFirst(""""form_type":"tag-select"""",
+            """"form_type":"tag-select","diagnostics":[{"severity":"error","summary":"No"}]""") }
+        controller.submitParameters(form, restart = true)!!.join()
+        assertTrue(transitions().isEmpty())
+        assertSame(form, controller.form)
+        assertNull(form.submitting)
+        assertEquals(listOf("No"), form.parameters.first { it.name == "tags" }.problems.map { it.summary })
+    }
+
     @Test fun `a refused start stays on the form and says the workspace is stopped`() = runBlocking {
         workspace.getJSONObject("latest_build").put("transition", "start").put("status", "running")
         start = { throw HttpFailure(400, "Unable to validate parameters") }

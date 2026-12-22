@@ -67,7 +67,8 @@ internal class ParametersForm(
 
     // WorkspaceParametersPageView.tsx:296-311: every value evaluated, no error
     // and every validation passed.
-    val canSubmit get() = canUpdate && submitting == null && parameters.isNotEmpty() && diagnostics.none { it.error } &&
+    val canSubmit get() = submitting == null && valid
+    private val valid get() = canUpdate && parameters.isNotEmpty() && diagnostics.none { it.error } &&
         parameters.all { parameter ->
             val value = value(parameter.name)
             value == parameter.value && parameter.passes(value) && parameter.diagnostics.none { it.error }
@@ -172,14 +173,19 @@ internal class ParametersForm(
         if (added.isNotEmpty()) set(name, stringListValue((list(name) + added).distinct()))
     }
 
-    // Marks the submit and returns its values: only mutable parameters are sent
-    // (WorkspaceParametersPage.tsx:237-266). A tag still being typed counts.
-    fun submit(action: WorkspaceAction): Map<String, String> {
+    // The values to build with: only mutable parameters are sent
+    // (WorkspaceParametersPage.tsx:237-266). A tag still being typed counts, so
+    // its evaluation ends before anything stops; null when that finds a problem.
+    suspend fun submit(action: WorkspaceAction): Map<String, String>? {
         drafts.keys.toList().forEach(::commitDraft)
-        evaluation?.cancel()
         submitting = action
         submitFailure = null
         leftStopped = false
+        evaluation?.join()
+        if (!valid) {
+            submitting = null
+            return null
+        }
         return parameters.filter { it.mutable }.associate { it.name to value(it.name) }
     }
 
@@ -191,7 +197,8 @@ internal class ParametersForm(
 
     fun close() {
         loading?.cancel()
-        evaluation?.cancel()
+        // A submit still waits for it.
+        if (submitting == null) evaluation?.cancel()
     }
 
     val expired get() = failure is SessionExpired || evaluationFailure is SessionExpired

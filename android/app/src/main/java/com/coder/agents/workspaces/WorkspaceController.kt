@@ -79,8 +79,8 @@ internal class WorkspaceController(
         val version = form.version
         if (busy(row.id) || version == null || !form.canSubmit) return null
         val action = if (restart) WorkspaceAction.Restart else WorkspaceAction.Start
-        val values = form.submit(action)
         return write(row, action, R.string.ws_action_failed) {
+            val values = form.submit(action) ?: return@write
             var stopped = false
             try {
                 builds.start(row, version, values, restart) { stopped = true; feed.refresh() }
