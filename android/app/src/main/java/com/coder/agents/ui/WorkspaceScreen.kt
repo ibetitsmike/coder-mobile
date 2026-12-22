@@ -54,6 +54,10 @@ internal fun WorkspaceScreen(
     initialDelete: Boolean = false,
     initialLogs: String? = null,
     initialPorts: String? = null,
+    // A detail requested from outside the section, e.g. the chat overview's
+    // workspace row. Cleared through onDetailDismissed.
+    pendingDetail: String? = null,
+    onDetailDismissed: () -> Unit = {},
 ) {
     val origin = LocalImageOrigin.current
     val icons = remember(origin) { DeploymentIcons(origin) }
@@ -66,7 +70,8 @@ internal fun WorkspaceScreen(
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     var selected by rememberSaveable { mutableStateOf(initialActions) }
-    var detailId by rememberSaveable { mutableStateOf(initialDetail) }
+    var detailId by rememberSaveable { mutableStateOf(initialDetail ?: pendingDetail) }
+    LaunchedEffect(pendingDetail) { if (pendingDetail != null && pendingDetail != detailId) detailId = pendingDetail }
     var filtering by rememberSaveable { mutableStateOf(false) }
     var now by remember { mutableStateOf(Instant.now()) }
     fun apply(next: WorkspaceQuery) {
@@ -150,11 +155,15 @@ internal fun WorkspaceScreen(
         return
     }
     val row = detailId?.let { id -> page?.rows?.firstOrNull { it.id == id } }
-    if (detailId != null && page != null && row == null) LaunchedEffect(detailId) { detailId = null; controller.closeParameters() }
+    if (detailId != null && page != null && row == null) LaunchedEffect(detailId) {
+        detailId = null
+        onDetailDismissed()
+        controller.closeParameters()
+    }
     if (row != null) {
         Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             WorkspaceActions(controller, detail, detail.current(row), now, icons.image(row.templateIcon), onExpired, onChat,
-                dashboard = { dashboard(row, it) }, dismiss = { detailId = null }, asPage = true,
+                dashboard = { dashboard(row, it) }, dismiss = { detailId = null; onDetailDismissed() }, asPage = true,
                 initialLogs = initialLogs, initialPorts = initialPorts)
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
         }
