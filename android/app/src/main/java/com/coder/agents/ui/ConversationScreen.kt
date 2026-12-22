@@ -319,7 +319,9 @@ private fun BoxScope.ConversationThread(view: ConversationView, history: Convers
         }
         if (notice != null) item(key = "notice") {
             Column {
-                Text(notice, style = type.bodySmall, color = if (view.status == "error" || view.notice == StreamNotice.Malformed)
+                // Thinking or interrupting, not an error or a retry.
+                val active = view.notice == null && history.retry == null && view.status != "error"
+                Text(notice, Modifier.shimmer(active), style = type.bodySmall, color = if (view.status == "error" || view.notice == StreamNotice.Malformed)
                     colors.contentDestructive else colors.contentSecondary)
                 if (history.retry != null && view.notice == null && view.status != "error") RetryInfo(history.retry)
             }

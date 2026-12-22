@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -108,9 +109,10 @@ internal fun ToolCard(
                 leadingIcon?.invoke()
                 Text(
                     label, style = if (recessed) type.bodySmall.copy(fontSize = 13.5.sp) else if (proseHeader) type.bodySmall else type.code,
-                    color = if (recessed) colors.contentSecondary else colors.contentPrimary,
+                    color = if (recessed || running) colors.contentSecondary else colors.contentPrimary,
                     maxLines = if (proseHeader) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f).padding(vertical = if (proseHeader) 8.dp else 0.dp),
+                    modifier = Modifier.weight(1f).padding(vertical = if (proseHeader) 8.dp else 0.dp)
+                        .wrapContentWidth(Alignment.Start).shimmer(running),
                 )
                 if (!recessed && secondaryLabel != null) Text(secondaryLabel, style = type.caption, color = colors.contentSecondary)
                 if (diff != null && !running && !failed) {
