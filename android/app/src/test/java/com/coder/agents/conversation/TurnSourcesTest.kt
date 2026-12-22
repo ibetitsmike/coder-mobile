@@ -45,7 +45,7 @@ class TurnSourcesTest {
             message(4, answer, role = "user"),
             message(5, answer, link),
         )
-        fun links(active: Boolean) = Transcript(history, status = if (active) "running" else "waiting").rows(MessageContent(), false).map { it.sources }
+        fun links(active: Boolean) = Transcript(history, status = if (active) "running" else "waiting").rows(MessageContent()).map { it.sources }
         assertEquals(listOf(emptyList(), emptyList(), listOf(link, second), emptyList(), emptyList()), links(true))
         assertEquals(listOf(link), links(false).last())
     }
@@ -54,32 +54,27 @@ class TurnSourcesTest {
         val history = listOf(message(1, answer, link))
         val summary = MessageBlock.Tool("c", "chat_summarized", null, false)
         val transcript = Transcript(history + message(2, summary), status = "running")
-        assertEquals(listOf(listOf(link), emptyList()), transcript.rows(MessageContent(), true).map { it.sources })
-        assertEquals(listOf(link), Transcript(history, status = "running", compacting = true).rows(MessageContent(), false).single().sources)
+        assertEquals(listOf(listOf(link), emptyList()), transcript.rows(MessageContent()).map { it.sources })
+        assertEquals(listOf(link), Transcript(history, status = "running", compacting = true).rows(MessageContent()).single().sources)
         val work = message(1, answer.copy(narration = true), link)
-        assertTrue(Transcript(listOf(work), status = "running", compacting = true).rows(MessageContent(), true).single().sources.isEmpty())
-        assertEquals(listOf(link), Transcript(listOf(work)).rows(MessageContent(), true).single().sources)
+        assertTrue(Transcript(listOf(work), status = "running", compacting = true).rows(MessageContent()).single().sources.isEmpty())
+        assertEquals(listOf(link), Transcript(listOf(work)).rows(MessageContent()).single().sources)
     }
 
     @Test fun `a source-only tail can host a pill but hidden metadata cannot`() {
         val citation = ChatMessage(2, "assistant", JSONArray().put(page("unknown")).content())
         val history = listOf(message(1, answer), citation, ChatMessage(3, "assistant", MessageContent()))
-        val plain = Transcript(history).rows(MessageContent(), false)
-        assertEquals(listOf("1", "2"), plain.map { it.key })
-        assertEquals(listOf(link), plain.last().sources)
-        val folded = Transcript(history).rows(MessageContent(), true).single()
+        val folded = Transcript(history).rows(MessageContent()).single()
         assertEquals(1, folded.stepCount)
         assertEquals(listOf(link), folded.sources)
         val running = Transcript(history, status = "running")
-        assertEquals("1", running.rows(MessageContent(), false).single().key)
-        assertTrue(running.rows(MessageContent(), true).all { it.sources.isEmpty() })
+        assertTrue(running.rows(MessageContent()).all { it.sources.isEmpty() })
     }
 
     @Test fun `folded attachment-only rows are not citation hosts`() {
         val history = listOf(message(1, answer, link), message(2, MessageBlock.Reference("file", "example.txt")))
         val transcript = Transcript(history)
-        assertEquals(listOf(link), transcript.rows(MessageContent(), false).last().sources)
-        assertEquals(listOf(link), transcript.rows(MessageContent(), true).first().sources)
+        assertEquals(listOf(link), transcript.rows(MessageContent()).first().sources)
     }
 
     @Test fun `agent files and sources share one host when the turn ends`() {
@@ -88,15 +83,13 @@ class TurnSourcesTest {
         fun file(item: ChatAttachment) = MessageBlock.Reference("file", item.name!!, item)
         val history = listOf(message(1, file(notes), role = "user"), message(2, file(photo)),
             message(3, answer, link), message(4, file(notes)))
-        fun rows(active: Boolean, collapse: Boolean) = Transcript(history, status = if (active) "running" else "waiting").rows(MessageContent(), collapse)
-        for (collapse in listOf(true, false)) {
-            assertTrue(rows(true, collapse).all { it.attachments.isEmpty() })
-            val rows = rows(false, collapse)
-            assertEquals(listOf(link), rows.last().sources)
-            assertEquals(listOf(photo, notes), rows.last().attachments)
-            assertEquals(if (collapse) listOf("1", "3") else listOf("1", "2", "3", "4"), rows.map { it.key })
-            assertEquals(listOf(file(notes)), rows.first().blocks)
-        }
+        fun rows(active: Boolean) = Transcript(history, status = if (active) "running" else "waiting").rows(MessageContent())
+        assertTrue(rows(true).all { it.attachments.isEmpty() })
+        val rows = rows(false)
+        assertEquals(listOf(link), rows.last().sources)
+        assertEquals(listOf(photo, notes), rows.last().attachments)
+        assertEquals(listOf("1", "3"), rows.map { it.key })
+        assertEquals(listOf(file(notes)), rows.first().blocks)
     }
 
     @Test fun `folded files from mixed rows stay accessible on a steps host or without an answer`() {
@@ -104,7 +97,7 @@ class TurnSourcesTest {
         val file = MessageBlock.Reference("file", "file", photo)
         val tool = MessageBlock.Tool("id", "read_file", null, false)
         val work = ChatMessage(1, "assistant", MessageContent(listOf(tool, file)))
-        val rows = Transcript(listOf(work, message(2, answer, role = "user"), message(3, file))).rows(MessageContent(), true)
+        val rows = Transcript(listOf(work, message(2, answer, role = "user"), message(3, file))).rows(MessageContent())
         assertTrue(rows.first().steps)
         assertEquals(listOf(tool, file), rows.first().blocks)
         assertEquals(1, rows.first().stepCount)
@@ -117,14 +110,12 @@ class TurnSourcesTest {
         val file = MessageBlock.Reference("file", "result.csv", attachment)
         val tool = MessageBlock.Tool("id", "read_file", null, false)
         val work = ChatMessage(1, "assistant", MessageContent(listOf(tool, file)))
-        for (collapse in listOf(false, true)) {
-            val rows = Transcript(listOf(work, message(2, answer))).rows(MessageContent(), collapse)
-            assertEquals(2, rows.size)
-            assertEquals(collapse, rows.first().steps)
-            assertEquals(listOf(tool, file), rows.first().blocks)
-            assertTrue(rows.first().attachments.isEmpty())
-            assertEquals(listOf(attachment), rows.last().attachments)
-        }
+        val rows = Transcript(listOf(work, message(2, answer))).rows(MessageContent())
+        assertEquals(2, rows.size)
+        assertTrue(rows.first().steps)
+        assertEquals(listOf(tool, file), rows.first().blocks)
+        assertTrue(rows.first().attachments.isEmpty())
+        assertEquals(listOf(attachment), rows.last().attachments)
     }
 
     @Test fun `starts turn follows the pinned visibility boundary on raw user content`() {

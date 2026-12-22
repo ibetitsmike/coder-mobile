@@ -14,7 +14,7 @@ internal data class SourceLink(val url: String, val title: String) {
 
 internal data class TurnPills(val sources: List<SourceLink>, val attachments: List<ChatAttachment>)
 
-internal fun List<ChatMessage>.turnPills(active: Boolean, compacting: Boolean, collapse: Boolean): Map<Long, TurnPills> {
+internal fun List<ChatMessage>.turnPills(active: Boolean, compacting: Boolean): Map<Long, TurnPills> {
     if (none { it.content.sources.isNotEmpty() || it.content.blocks.any { block -> block is MessageBlock.Reference && block.attachment != null } }) return emptyMap()
     val byMessage = mutableMapOf<Long, TurnPills>()
     val sources = linkedMapOf<String, SourceLink>()
@@ -54,7 +54,7 @@ internal fun List<ChatMessage>.turnPills(active: Boolean, compacting: Boolean, c
             boundary = true
             continue
         }
-        if (collapse && blocks.isNotEmpty() && blocks.all { it.isFile }) {
+        if (blocks.isNotEmpty() && blocks.all { it.isFile }) {
             fileOnly = message
             continue
         }

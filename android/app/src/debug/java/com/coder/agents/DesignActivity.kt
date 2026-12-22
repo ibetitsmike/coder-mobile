@@ -749,7 +749,7 @@ private fun sampleSteps(): ConversationView {
             ChatMessage(3, "assistant", MessageContent(listOf(MessageBlock.Text("**Deployed.** Production matches `main`.", false, false)))),
         ), emptyList(), false, 1, live = live),
         record = ChatRecord("Fork maintainer", "running", false, "work", null, owned = true),
-        workspace = BoundWorkspace("fork-maintainer"), preferences = DisplayPreferences(diff = "always_collapsed", collapseSteps = true),
+        workspace = BoundWorkspace("fork-maintainer"), preferences = DisplayPreferences(diff = "always_collapsed"),
     )
 }
 

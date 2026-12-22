@@ -12,16 +12,16 @@ class MessageCopyTest {
     private val source = JSONObject("""{"type":"source","url":"https://example.com"}""")
     private val reasoning = JSONObject("""{"type":"reasoning","text":"not for the clipboard"}""")
 
-    private fun rows(vararg parts: JSONObject, role: String = "assistant", fold: Boolean = false): List<TranscriptRow> {
+    private fun rows(vararg parts: JSONObject, role: String = "assistant"): List<TranscriptRow> {
         val message = ChatMessage(1, role, JSONArray(parts.toList()).content())
-        return Transcript(listOf(message)).rows(MessageContent(), fold)
+        return Transcript(listOf(message)).rows(MessageContent())
     }
 
     @Test fun `copy original Markdown including internal whitespace but never reasoning or citation titles`() {
-        val result = rows(text("  "), text("**one**"), tool, text("\n\n"), reasoning, text("`two` "), source, fold = true)
+        val result = rows(text("  "), text("**one**"), tool, text("\n\n"), reasoning, text("`two` "), source)
         assertNull(result.first().copyText)
         assertEquals("**one**\n\n`two` ", result.last().copyText)
-        assertEquals("**one**", rows(text("**one**"), source).single().copyText)
+        assertEquals("**one**", rows(text("**one**"), source).last().copyText)
         assertEquals("  user ", rows(text("  user "), role = "user").single().copyText)
     }
 
@@ -32,6 +32,6 @@ class MessageCopyTest {
             assertNull(rows(file, text("caption"), role = "user").single().copyText)
         }
         val live = MessageContent().append(text("answer"), streaming = true)
-        assertNull(Transcript(emptyList()).rows(live, false).single().copyText)
+        assertNull(Transcript(emptyList()).rows(live).single().copyText)
     }
 }

@@ -20,7 +20,7 @@ class WorkSummaryTest {
         val rows = Transcript(listOf(user,
             row(2, """{"type":"reasoning","text":"Check","created_at":"1970-01-01T00:00:02Z","completed_at":"1970-01-01T00:00:07Z"}"""),
             row(3, call), row(4, second), row(5, answer), row(6, result, role = "tool")), hasMore = true)
-            .rows(MessageContent(), true)
+            .rows(MessageContent())
         val work = rows.single { it.steps }
         assertEquals(2, work.stepCount)
         assertFalse(work.partial)
@@ -31,22 +31,22 @@ class WorkSummaryTest {
 
     @Test fun `only the leading orphan block may continue unloaded steps`() {
         val messages = listOf(row(1, call), user.copy(id = 2), row(3, second))
-        val rows = Transcript(messages, hasMore = true).rows(MessageContent(), true).filter { it.steps }
+        val rows = Transcript(messages, hasMore = true).rows(MessageContent()).filter { it.steps }
         assertEquals(listOf(true, false), rows.map { it.partial })
         assertEquals(0L, rows.last().work.duration)
-        assertFalse(Transcript(messages).rows(MessageContent(), true).first().partial)
+        assertFalse(Transcript(messages).rows(MessageContent()).first().partial)
     }
 
     @Test fun `loading an earlier prompt neither closes work nor expands unrelated partial history`() {
         val original = row(4, second)
-        val initial = Transcript(listOf(original), hasMore = true).rows(MessageContent(), true).single()
+        val initial = Transcript(listOf(original), hasMore = true).rows(MessageContent()).single()
         val expanded = initial.expansionKeys
         val rows = Transcript(listOf(row(1, call), user.copy(id = 2), row(3, call), original), hasMore = true)
-            .rows(MessageContent(), true)
+            .rows(MessageContent())
         assertFalse(rows.first().expansionKeys.any { it in expanded })
         assertTrue(rows.last().expansionKeys.any { it in expanded })
-        val live = Transcript(listOf(user.copy(id = 2)), status = "running").rows(original.content, true).last()
-        val persisted = Transcript(listOf(user.copy(id = 2), original), status = "running").rows(MessageContent(), true).last()
+        val live = Transcript(listOf(user.copy(id = 2)), status = "running").rows(original.content).last()
+        val persisted = Transcript(listOf(user.copy(id = 2), original), status = "running").rows(MessageContent()).last()
         assertTrue(live.expansionKeys.any { it in persisted.expansionKeys })
         assertTrue(live.expansionKeys.any { it in rows.last().expansionKeys })
     }
@@ -55,32 +55,31 @@ class WorkSummaryTest {
         val request = hidden.replace("tool-result", "tool-call")
         val transcript = Transcript(listOf(user, row(2, call, request), row(3, hidden, role = "tool"),
             row(4, second, request), row(5, answer)))
-        val rows = transcript.rows(MessageContent(), true)
+        val rows = transcript.rows(MessageContent())
         val work = rows.single { it.steps }
         assertEquals(3, work.stepCount)
         assertEquals(2, work.blocks.size)
         assertEquals(3_000L, work.work.duration)
-        assertEquals(4, transcript.rows(MessageContent(), false).sumOf { it.blocks.size })
     }
 
     @Test fun `streaming reasoning extends durable time and a hidden result counts once until persistence`() {
         val transcript = Transcript(listOf(user, row(2, call)), status = "running")
         val reasoning = JSONObject("""{"type":"reasoning","text":"Check","created_at":"1970-01-01T00:00:03Z"}""")
         val live = MessageContent().append(reasoning, true).append(JSONObject(hidden), true).append(JSONObject(hidden), true)
-        val work = transcript.rows(live, true).last()
+        val work = transcript.rows(live).last()
         assertEquals("work:1", work.key)
         assertEquals(3_000L, work.work.start)
         assertEquals(2, work.stepCount)
-        assertEquals(1, transcript.rows(MessageContent(), true).last().stepCount)
+        assertEquals(1, transcript.rows(MessageContent()).last().stepCount)
     }
 
     @Test fun `bad clocks never hide work and reasoning completion can finish it`() {
         val bad = call.replace("1970-01-01T00:00:05Z", "later")
-        val invalid = Transcript(listOf(user, row(2, bad))).rows(MessageContent(), true).last()
+        val invalid = Transcript(listOf(user, row(2, bad))).rows(MessageContent()).last()
         assertNull(invalid.work.duration)
         assertEquals(1, invalid.stepCount)
         val thought = """{"type":"reasoning","text":"Almost","completed_at":"1970-01-01T00:00:09.500Z"}"""
-        val work = Transcript(listOf(user, row(2, call, thought))).rows(MessageContent(), true).last()
+        val work = Transcript(listOf(user, row(2, call, thought))).rows(MessageContent()).last()
         assertEquals(4_500L, work.work.duration)
     }
 }

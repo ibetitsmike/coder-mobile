@@ -18,9 +18,9 @@ class ReceiptTest {
     @Test fun `tool count and model steps are distinct and a live card stays open on completion`() {
         val calls = List(5) { call("read$it", "read_file", """{"path":"$it"}""") }
         val parts = MessageContent(calls.map { it.tool }, calls.associate { it.tool.id to it.result!! })
-        val live = Transcript(emptyList(), "running").rows(parts, true).single()
+        val live = Transcript(emptyList(), "running").rows(parts).single()
         val transcript = Transcript(listOf(ChatMessage(7, "assistant", parts)))
-        val row = transcript.rows(MessageContent(), true).single()
+        val row = transcript.rows(MessageContent()).single()
         assertTrue(live.working)
         assertFalse(row.working)
         assertEquals(live.key, row.key)
@@ -83,7 +83,7 @@ class ReceiptTest {
         val thought = JSONObject("""{"type":"reasoning","text":"**The gofumpt diff**\n\nMore","created_at":"1970-01-01T00:00:08Z"}""")
         val content = MessageContent().append(thought, true).append(thought.put("created_at", "1970-01-01T00:00:09Z"), true)
         val transcript = Transcript(emptyList(), "running")
-        val row = transcript.rows(content, true).single()
+        val row = transcript.rows(content).single()
         val line = row.receiptInput(transcript.tools(emptyMap()), emptyMap()).summarize().lines.single()
         assertEquals("the gofumpt diff", line.thinking?.heading)
         assertEquals(8000L, line.startedAt)
@@ -92,14 +92,13 @@ class ReceiptTest {
     @Test fun `only server backed workspace aliases get builtin behavior and string arguments decode`() {
         val part = JSONObject().put("type", "tool-call").put("tool_name", "ws__coder_workspace_execute")
             .put("args", """{"command":"cd site && pnpm test"}""")
-        fun tool(collapse: Boolean = true): MessageBlock.Tool {
+        fun tool(): MessageBlock.Tool {
             val transcript = Transcript(listOf(ChatMessage(1, "assistant", MessageContent().append(part, false))))
-            return transcript.rows(MessageContent(), collapse).single().blocks.single() as MessageBlock.Tool
+            return transcript.rows(MessageContent()).single().blocks.single() as MessageBlock.Tool
         }
         assertEquals(ReceiptGroup.Other, tool().receiptGroup())
         part.put("mcp_server_config_id", "m1")
         assertEquals(ReceiptGroup.Command, tool().receiptGroup())
-        assertEquals(ReceiptGroup.Other, tool(false).receiptGroup())
         assertEquals("cd site && pnpm test", tool().args.fields().string("command"))
         assertEquals("", tool().commandSummary)
         part.put("tool_name", "__coder_workspace_execute")

@@ -227,9 +227,7 @@ private fun BoxScope.ConversationThread(view: ConversationView, history: Convers
             hasLive = hasLive, callout = callout, kept = keptWork.toSet(), streamAfter = newest.takeIf { missingPrompt })
     }
     val tools = remember(transcript, live.results) { transcript.tools(live.results) }
-    val rows = remember(transcript, live, view.preferences.collapseSteps) {
-        transcript.rows(live, view.preferences.collapseSteps != false, tools)
-    }
+    val rows = remember(transcript, live) { transcript.rows(live, tools) }
     val working = rows.any { it.working }
     val scope = rememberCoroutineScope()
     var follow by rememberSaveable { mutableStateOf(true) }

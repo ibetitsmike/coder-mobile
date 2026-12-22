@@ -106,8 +106,7 @@ internal class Transcript(
                 if (content === row.content) row else row.copy(content = content)
             }
         }
-        val pills by lazy(LazyThreadSafetyMode.NONE) { shown.turnPills(active, compacting, true) }
-        val plain by lazy(LazyThreadSafetyMode.NONE) { displayRows(shown) }
+        val pills by lazy(LazyThreadSafetyMode.NONE) { shown.turnPills(active, compacting) }
         val children by lazy(LazyThreadSafetyMode.NONE) {
             if (resolvesChildren(live)) ChildTools(messages, results, live) else durableChildren
         }
@@ -151,45 +150,11 @@ internal class Transcript(
 
     fun tools(results: Map<String, ToolResult>) = if (results.isEmpty()) durable else Tools(results)
 
-    fun rows(live: MessageContent, collapse: Boolean, tools: Tools = tools(live.results)): List<TranscriptRow> {
+    fun rows(live: MessageContent, tools: Tools = tools(live.results)): List<TranscriptRow> {
         val current = tools.visible(live)
         val history = if (resolvesChildren(live.results)) tools else durable
-        if (collapse) {
-            val tail = fold(history.shown.subList(lastTurn, messages.size), !open, hasMore && lastTurn == 0, tools.folded(current), history.pills)
-            return earlier + tail
-        }
-        if (current.blocks.none { it != MessageBlock.Citations }) return history.plain
-        return history.plain + TranscriptRow("live", "assistant", current.blocks, live = true)
-    }
-
-    private fun displayRows(messages: List<ChatMessage>): List<TranscriptRow> {
-        val pills = messages.turnPills(active, compacting, false)
-        val grouped = mutableListOf<TranscriptRow>()
-        var reads = mutableListOf<MessageBlock>()
-        var through = 0L
-        fun flush() {
-            if (reads.isEmpty()) return
-            grouped.add(TranscriptRow("read-file-group:through:$through", "assistant", reads, pills = pills[through]))
-            reads = mutableListOf()
-        }
-        for (row in messages) {
-            val blocks = row.content.blocks
-            if (blocks.none { it != MessageBlock.Citations } && row.id !in pills) {
-                if (row.startsTurn) flush()
-                continue
-            }
-            if (row.role == "assistant" && blocks.isNotEmpty() && row.content.sources.isEmpty() && blocks.all { it.isRead() }) {
-                through = row.id
-                reads.addAll(blocks)
-            } else {
-                flush()
-                grouped.add(TranscriptRow(row.id.toString(), row.role, blocks, pills = pills[row.id],
-                    copyText = row.copyText(), editableId = row.id.takeIf { row.draft != null },
-                    messageId = row.durableId))
-            }
-        }
-        flush()
-        return grouped
+        val tail = fold(history.shown.subList(lastTurn, messages.size), !open, hasMore && lastTurn == 0, tools.folded(current), history.pills)
+        return earlier + tail
     }
 
     private fun fold(turns: List<ChatMessage>, ended: Boolean, partial: Boolean, live: MessageContent?,
