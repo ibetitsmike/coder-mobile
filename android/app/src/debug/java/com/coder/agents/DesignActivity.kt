@@ -164,7 +164,8 @@ class DesignActivity : ComponentActivity() {
                         )
                         "04-chats", "05-chat-actions", "05-chat-actions-pinned", "09-workspaces",
                         "10-workspace-actions", "10-workspace-delete", "22-workspace-schedule", "22-workspace-schedule-limit",
-                        "23-agent-logs", "24-workspace-notices", "13-expanded-chats", "14-expanded-panel" -> {
+                        "23-agent-logs", "24-workspace-notices", "25-workspace-parameters", "25-workspace-parameters-viewer",
+                        "13-expanded-chats", "14-expanded-panel" -> {
                             val panel = screen == "14-expanded-panel"
                             val expanded = screen == "13-expanded-chats" || panel
                             val selection = remember {
@@ -172,12 +173,14 @@ class DesignActivity : ComponentActivity() {
                                     if (expanded) chatId = "2"
                                     if (screen in setOf("09-workspaces", "10-workspace-actions", "10-workspace-delete",
                                             "22-workspace-schedule", "22-workspace-schedule-limit", "23-agent-logs",
-                                            "24-workspace-notices")) section = HomeSection.Workspaces
+                                            "24-workspace-notices", "25-workspace-parameters", "25-workspace-parameters-viewer")) section = HomeSection.Workspaces
                                 }
                             }
                             SampleSource.secondPin = screen == "05-chat-actions-pinned"
                             val scope = rememberCoroutineScope()
-                            val workspaces = remember { sampleWorkspaces(scope, screen == "24-workspace-notices") }
+                            val workspaces = remember { sampleWorkspaces(scope, screen.orEmpty()) {
+                                    assets.open("demo/$it.json").bufferedReader().use { file -> file.readText() }
+                                } }
                             val chat: (String) -> Unit = { screen = "06-conversation" }
                             val host = "coder.example.com"
                             AgentsScreen(host, SampleSource, selection,
@@ -213,6 +216,7 @@ class DesignActivity : ComponentActivity() {
                                             "22-workspace-schedule-limit" -> "quota-api"
                                             "23-agent-logs" -> "coder-dev-demo"
                                             "24-workspace-notices" -> "edge-runner"
+                                            "25-workspace-parameters", "25-workspace-parameters-viewer" -> "coder-dev-demo"
                                             else -> null
                                         },
                                         initialLogs = if (screen == "23-agent-logs") "agent" else null)
@@ -801,7 +805,10 @@ private fun sampleDetailFeed(workspaces: WorkspaceController): WorkspaceDetailFe
     return WorkspaceDetailFeed(Session(account, OAuth(client)) {}, BuildRequests(origin), sockets)
 }
 
-private fun sampleWorkspaces(scope: CoroutineScope, notices: Boolean = false): WorkspaceController {
+private fun sampleWorkspaces(scope: CoroutineScope, screen: String,
+    fixture: (String) -> String): WorkspaceController {
+    val parameters = com.coder.agents.demo.DemoParameters(fixture)
+    val nodeV12 = "cc86e8c5-ecc0-5243-8824-4e975a9456ce"
     val now = Instant.now()
     fun row(name: String, template: String, status: String, seconds: Long, chat: String? = null): Workspace {
         val build = WorkspaceBuild(name, status, if (status == "stopped") "stop" else "start", "version",
@@ -823,7 +830,7 @@ private fun sampleWorkspaces(scope: CoroutineScope, notices: Boolean = false): W
         row("gpu-sandbox", "ML GPU", "stopped", 259_200),
         row("legacy-auth", "Coder dev", "failed", 18_000),
         row("scratch", "Ubuntu", "stopped", 604_800),
-    ) + if (notices) listOf(
+    ) + if (screen == "24-workspace-notices") listOf(
         // One workspace per notice: agents needing attention, dormant under a
         // deprecated template, a queued build and an autostart the required
         // update blocks.
@@ -840,17 +847,22 @@ private fun sampleWorkspaces(scope: CoroutineScope, notices: Boolean = false): W
     ) else emptyList()
     val builds = WorkspaceBuilds("https://coder.example.com".toHttpUrl()) { request ->
         when (request.url.pathSegments.last()) {
-            "authcheck" -> """{"start":true,"stop":true,"update":true,"deleteFailedWorkspace":true}"""
+            "authcheck" -> if (screen == "25-workspace-parameters-viewer") "{}" else """{"start":true,"stop":true,"update":true,"deleteFailedWorkspace":true}"""
             "logs" -> "[]"
             "next" -> """{"id":"next","template_id":"template","message":""}"""
             "extend" -> ""
+            "parameters" -> parameters.values("mobile-app").toString()
+            "evaluate" -> {
+                val inputs = org.json.JSONObject(okio.Buffer().also { request.body!!.writeTo(it) }.readUtf8()).getJSONObject("inputs")
+                org.json.JSONObject().put("parameters", parameters.evaluate(nodeV12, inputs)).toString()
+            }
             else -> throw java.io.IOException()
         }
     }
     return WorkspaceController("sample", builds, scope) { query ->
         val matches = rows.filter { (!query.outdated || it.outdated) && it.name.contains(query.search.trim(), ignoreCase = true) }
         WorkspaceFeed { WorkspacePage(matches, matches.size) }
-    }
+    }.also { if (screen.startsWith("25-")) it.openParameters(rows.first()) }
 }
 
 private fun sampleUsage(spend: Long, organizations: Boolean): UsageFeed {

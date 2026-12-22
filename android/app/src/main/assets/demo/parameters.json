@@ -1,0 +1,479 @@
+{
+  "versions": {
+    "f9c3f99b-ce38-563e-bc0c-2d57bea36daa": [
+      {
+        "name": "branch",
+        "display_name": "Git branch",
+        "description": "The branch the repository is checked out on.",
+        "type": "string",
+        "form_type": "input",
+        "order": 1,
+        "mutable": true,
+        "required": true,
+        "ephemeral": false,
+        "default": "main",
+        "options": [],
+        "validations": [],
+        "styling": {
+          "placeholder": "main"
+        }
+      },
+      {
+        "name": "cpu",
+        "display_name": "CPU cores",
+        "description": "Cores for the workspace container, from 2 to 16.",
+        "type": "number",
+        "form_type": "input",
+        "order": 2,
+        "mutable": true,
+        "required": false,
+        "ephemeral": false,
+        "default": "4",
+        "options": [],
+        "validations": [
+          {
+            "validation_min": 2,
+            "validation_max": 16
+          }
+        ],
+        "styling": {}
+      },
+      {
+        "name": "region",
+        "display_name": "Region",
+        "description": "Where the workspace runs.",
+        "type": "string",
+        "form_type": "dropdown",
+        "order": 3,
+        "mutable": true,
+        "required": false,
+        "ephemeral": false,
+        "default": "us-east",
+        "options": [
+          {
+            "name": "US East",
+            "description": "",
+            "value": {
+              "value": "us-east",
+              "valid": true
+            }
+          },
+          {
+            "name": "Europe West",
+            "description": "",
+            "value": {
+              "value": "eu-west",
+              "valid": true
+            }
+          },
+          {
+            "name": "Asia Pacific",
+            "description": "",
+            "value": {
+              "value": "ap-south",
+              "valid": true
+            }
+          }
+        ],
+        "validations": [],
+        "styling": {}
+      },
+      {
+        "name": "jetbrains",
+        "display_name": "JetBrains Gateway",
+        "description": "Install the Gateway backend on start.",
+        "type": "bool",
+        "form_type": "switch",
+        "order": 4,
+        "mutable": true,
+        "required": false,
+        "ephemeral": false,
+        "default": "false",
+        "options": [],
+        "validations": [],
+        "styling": {}
+      },
+      {
+        "name": "memory",
+        "display_name": "Memory (GiB)",
+        "description": "",
+        "type": "number",
+        "form_type": "slider",
+        "order": 5,
+        "mutable": true,
+        "required": false,
+        "ephemeral": false,
+        "default": "8",
+        "options": [],
+        "validations": [
+          {
+            "validation_min": 4,
+            "validation_max": 32
+          }
+        ],
+        "styling": {}
+      },
+      {
+        "name": "image",
+        "display_name": "Base image",
+        "description": "The container image the workspace was created from.",
+        "type": "string",
+        "form_type": "input",
+        "order": 6,
+        "mutable": false,
+        "required": false,
+        "ephemeral": false,
+        "default": "codercom/enterprise-golang:ubuntu",
+        "options": [],
+        "validations": [],
+        "styling": {}
+      },
+      {
+        "name": "registry_token",
+        "display_name": "Registry token",
+        "description": "Pulls private images.",
+        "type": "string",
+        "form_type": "input",
+        "order": 7,
+        "mutable": true,
+        "required": false,
+        "ephemeral": false,
+        "default": "demo-registry-token",
+        "options": [],
+        "validations": [],
+        "styling": {
+          "mask_input": true
+        }
+      }
+    ],
+    "648a38e9-b5da-5a49-8202-06caf067725c": [
+      {
+        "name": "region",
+        "display_name": "Region",
+        "description": "Where the workspace runs.",
+        "type": "string",
+        "form_type": "dropdown",
+        "order": 1,
+        "mutable": true,
+        "required": false,
+        "ephemeral": false,
+        "default": "us-east",
+        "options": [
+          {
+            "name": "US East",
+            "description": "",
+            "value": {
+              "value": "us-east",
+              "valid": true
+            }
+          },
+          {
+            "name": "Europe West",
+            "description": "",
+            "value": {
+              "value": "eu-west",
+              "valid": true
+            }
+          },
+          {
+            "name": "Asia Pacific",
+            "description": "",
+            "value": {
+              "value": "ap-south",
+              "valid": true
+            }
+          }
+        ],
+        "validations": [],
+        "styling": {}
+      },
+      {
+        "name": "workers",
+        "display_name": "Workers",
+        "description": "Server worker processes, from 1 to 8.",
+        "type": "number",
+        "form_type": "input",
+        "order": 2,
+        "mutable": true,
+        "required": false,
+        "ephemeral": false,
+        "default": "2",
+        "options": [],
+        "validations": [
+          {
+            "validation_min": 1,
+            "validation_max": 8
+          }
+        ],
+        "styling": {}
+      },
+      {
+        "name": "verbose",
+        "display_name": "Verbose logs",
+        "description": "Log every request the server handles.",
+        "type": "bool",
+        "form_type": "switch",
+        "order": 3,
+        "mutable": true,
+        "required": false,
+        "ephemeral": false,
+        "default": "false",
+        "options": [],
+        "validations": [],
+        "styling": {}
+      },
+      {
+        "name": "flavor",
+        "display_name": "Flavor",
+        "description": "The image flavor the workspace was created with.",
+        "type": "string",
+        "form_type": "input",
+        "order": 4,
+        "mutable": false,
+        "required": false,
+        "ephemeral": false,
+        "default": "plain",
+        "options": [],
+        "validations": [],
+        "styling": {}
+      }
+    ],
+    "cc86e8c5-ecc0-5243-8824-4e975a9456ce": [
+      {
+        "name": "region",
+        "display_name": "Region",
+        "description": "Where the workspace runs.",
+        "type": "string",
+        "form_type": "dropdown",
+        "order": 1,
+        "mutable": true,
+        "required": false,
+        "ephemeral": false,
+        "default": "us-east",
+        "options": [
+          {
+            "name": "US East",
+            "description": "",
+            "value": {
+              "value": "us-east",
+              "valid": true
+            }
+          },
+          {
+            "name": "Asia Pacific",
+            "description": "",
+            "value": {
+              "value": "ap-south",
+              "valid": true
+            }
+          }
+        ],
+        "validations": [],
+        "styling": {}
+      },
+      {
+        "name": "workers",
+        "display_name": "Workers",
+        "description": "Server worker processes, from 1 to 4.",
+        "type": "number",
+        "form_type": "input",
+        "order": 2,
+        "mutable": true,
+        "required": false,
+        "ephemeral": false,
+        "default": "2",
+        "options": [],
+        "validations": [
+          {
+            "validation_min": 1,
+            "validation_max": 4
+          }
+        ],
+        "styling": {}
+      },
+      {
+        "name": "project",
+        "display_name": "Project",
+        "description": "The project the workspace builds.",
+        "type": "string",
+        "form_type": "input",
+        "order": 3,
+        "mutable": true,
+        "required": true,
+        "ephemeral": false,
+        "default": "",
+        "options": [],
+        "validations": [],
+        "styling": {}
+      },
+      {
+        "name": "tier",
+        "display_name": "Tier",
+        "description": "The support tier, set when the workspace is created.",
+        "type": "string",
+        "form_type": "input",
+        "order": 4,
+        "mutable": false,
+        "required": false,
+        "ephemeral": false,
+        "default": "standard",
+        "options": [],
+        "validations": [],
+        "styling": {}
+      },
+      {
+        "name": "flavor",
+        "display_name": "Flavor",
+        "description": "The image flavor the workspace was created with.",
+        "type": "string",
+        "form_type": "dropdown",
+        "order": 5,
+        "mutable": false,
+        "required": false,
+        "ephemeral": false,
+        "default": "plain",
+        "options": [
+          {
+            "name": "Plain",
+            "description": "",
+            "value": {
+              "value": "plain",
+              "valid": true
+            }
+          },
+          {
+            "name": "Spicy",
+            "description": "",
+            "value": {
+              "value": "spicy",
+              "valid": true
+            }
+          }
+        ],
+        "validations": [],
+        "styling": {}
+      },
+      {
+        "name": "clean_cache",
+        "display_name": "Clear build cache",
+        "description": "Wipes node_modules and the build cache on this start.",
+        "type": "bool",
+        "form_type": "switch",
+        "order": 6,
+        "mutable": true,
+        "required": false,
+        "ephemeral": true,
+        "default": "false",
+        "options": [],
+        "validations": [],
+        "styling": {}
+      },
+      {
+        "name": "ides",
+        "display_name": "IDEs",
+        "description": "The editors installed in the workspace.",
+        "type": "list(string)",
+        "form_type": "multi-select",
+        "order": 7,
+        "mutable": true,
+        "required": false,
+        "ephemeral": false,
+        "default": "[\"vscode\"]",
+        "options": [
+          {
+            "name": "VS Code",
+            "description": "code-server in the browser",
+            "value": {
+              "value": "vscode",
+              "valid": true
+            }
+          },
+          {
+            "name": "JetBrains Gateway",
+            "description": "IntelliJ IDEA and WebStorm backends",
+            "value": {
+              "value": "jetbrains",
+              "valid": true
+            }
+          },
+          {
+            "name": "Cursor",
+            "description": "Connects over SSH",
+            "value": {
+              "value": "cursor",
+              "valid": true
+            }
+          },
+          {
+            "name": "Zed",
+            "description": "Remote development over SSH",
+            "value": {
+              "value": "zed",
+              "valid": true
+            }
+          }
+        ],
+        "validations": [],
+        "styling": {}
+      },
+      {
+        "name": "labels",
+        "display_name": "Labels",
+        "description": "Free-form labels for the workspace's metrics.",
+        "type": "list(string)",
+        "form_type": "tag-select",
+        "order": 8,
+        "mutable": true,
+        "required": false,
+        "ephemeral": false,
+        "default": "[]",
+        "options": [],
+        "validations": [],
+        "styling": {}
+      }
+    ]
+  },
+  "builds": {
+    "mobile-app": {
+      "region": "us-east",
+      "workers": "2",
+      "project": "mobile",
+      "tier": "standard",
+      "flavor": "plain",
+      "clean_cache": "false",
+      "ides": "[\"vscode\",\"jetbrains\"]",
+      "labels": "[\"ios\"]"
+    },
+    "docs-site": {
+      "region": "eu-west",
+      "workers": "6",
+      "verbose": "true",
+      "flavor": "plain"
+    },
+    "billing-worker": {
+      "region": "ap-south",
+      "workers": "4",
+      "project": "billing",
+      "tier": "standard",
+      "flavor": "spicy",
+      "clean_cache": "false",
+      "ides": "[\"zed\"]",
+      "labels": "[]"
+    },
+    "data-pipeline": {
+      "region": "us-east",
+      "workers": "2",
+      "verbose": "false",
+      "flavor": "vanilla"
+    },
+    "storefront-api": {
+      "branch": "main",
+      "cpu": "4",
+      "region": "us-east",
+      "jetbrains": "false",
+      "memory": "8",
+      "image": "codercom/enterprise-golang:ubuntu",
+      "registry_token": "demo-registry-token"
+    }
+  }
+}

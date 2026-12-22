@@ -104,6 +104,8 @@ internal class BuildRequests(private val origin: HttpUrl) {
 
     fun buildById(id: String): HttpUrl = api("workspacebuilds", id).build()
 
+    fun buildParameters(id: String): HttpUrl = api("workspacebuilds", id).addPathSegment("parameters").build()
+
     fun followBuildLogs(id: String): HttpUrl = logs(id).newBuilder()
         .addQueryParameter("follow", "true").addQueryParameter("after", "-1").build()
 
@@ -154,9 +156,9 @@ internal class BuildRequests(private val origin: HttpUrl) {
         return Request.Builder().url(url).put(JSONObject().put("dormant", false).jsonBody()).build()
     }
 
-    fun evaluate(row: Workspace, version: String): Request {
+    fun evaluate(row: Workspace, version: String, inputs: Map<String, String> = emptyMap()): Request {
         val url = api("templateversions", version).addPathSegments("dynamic-parameters/evaluate").build()
-        val data = JSONObject().put("id", 1).put("owner_id", row.ownerId).put("inputs", JSONObject())
+        val data = JSONObject().put("id", 1).put("owner_id", row.ownerId).put("inputs", JSONObject(inputs))
         return Request.Builder().url(url).post(data.jsonBody()).build()
     }
 
@@ -172,6 +174,15 @@ internal class BuildRequests(private val origin: HttpUrl) {
         val body = JSONObject().put("transition", "start").put("template_version_id", version)
         if (update) body.put("rich_parameter_values", JSONArray()) else body.put("reason", "dashboard")
         return build(row).post(body.jsonBody()).build()
+    }
+
+    // WorkspaceParametersPage.tsx:200-233.
+    fun start(row: Workspace, version: String, values: Map<String, String>): Request {
+        require(validWorkspaceId(version))
+        val rows = JSONArray()
+        for ((name, value) in values) rows.put(JSONObject().put("name", name).put("value", value))
+        return build(row).post(JSONObject().put("transition", "start").put("template_version_id", version)
+            .put("rich_parameter_values", rows).put("reason", "dashboard").jsonBody()).build()
     }
 
     fun cancel(build: WorkspaceBuild): Request {

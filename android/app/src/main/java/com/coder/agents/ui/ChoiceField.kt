@@ -15,12 +15,13 @@ import com.coder.agents.ui.theme.CoderTheme
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun <T> ChoiceField(
-    label: String,
+    label: String?,
     options: List<T>,
     current: T?,
     text: @Composable (T) -> String,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    placeholder: String? = null,
     onSelect: (T) -> Unit,
 ) {
     var expanded by remember(enabled) { mutableStateOf(false) }
@@ -30,7 +31,8 @@ internal fun <T> ChoiceField(
             value = if (current == null) "" else text(current), onValueChange = {},
             modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled),
             enabled = enabled, readOnly = true, singleLine = true,
-            label = { Text(label) }, textStyle = CoderTheme.type.body,
+            label = if (label == null) null else ({ Text(label) }),
+            placeholder = if (placeholder == null) null else ({ Text(placeholder) }), textStyle = CoderTheme.type.body,
             shape = RoundedCornerShape(12.dp),
             colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = colors.borderControl,
                 focusedBorderColor = colors.contentLink, focusedLabelColor = colors.contentLink),

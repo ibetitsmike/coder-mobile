@@ -15,7 +15,12 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
-internal class ParametersRequired(val version: String) : IOException()
+// The server refused a start because of its parameters.
+internal class ParametersRequired(val version: String, val update: Boolean, val refusal: HttpFailure) : IOException()
+
+// The action would reset one-time parameters, so the user decides first
+// (EphemeralParametersDialog.tsx).
+internal class EphemeralParameters(val action: WorkspaceAction, val parameters: List<FormParameter>) : IOException()
 
 internal data class BuildLogLine(
     val id: Long,
@@ -131,13 +136,26 @@ internal class WorkspaceBuilds(origin: HttpUrl, private val send: suspend (Reque
         fresh
     }
 
-    private suspend fun ephemeral(row: Workspace, version: String): Boolean {
-        val data = optionalRequest { JSONObject(send(requests.evaluate(row, version))) } ?: return false
-        val parameters = data.optJSONArray("parameters") ?: return false
-        return (0 until parameters.length()).any { parameters.optJSONObject(it)?.optBoolean("ephemeral") == true }
+    suspend fun parameters(buildId: String): Map<String, String> =
+        withContext(Dispatchers.Default) { decodeBuildParameters(get(requests.buildParameters(buildId))) }
+
+    suspend fun evaluate(row: Workspace, version: String, inputs: Map<String, String>): ParametersAnswer =
+        withContext(Dispatchers.Default) { decodeParametersAnswer(JSONObject(send(requests.evaluate(row, version, inputs)))) }
+
+    suspend fun versionName(id: String): String? = JSONObject(get(requests.version(id))).string("name")
+
+    // The parameters form's build. A canceled stop ends the restart without a
+    // start (WorkspaceParametersPage.tsx:218-221).
+    suspend fun start(row: Workspace, version: String, values: Map<String, String>, restart: Boolean, stopped: () -> Unit) {
+        if (restart) {
+            awaitBuild(row, send(requests.stop(row)), "stop") ?: return
+            stopped()
+        }
+        send(requests.start(row, version, values))
     }
 
-    suspend fun run(row: Workspace, action: WorkspaceAction, refresh: () -> Unit) {
+    // `asked`: the user already chose to continue without the one-time parameters.
+    suspend fun run(row: Workspace, action: WorkspaceAction, asked: Boolean = false, refresh: () -> Unit) {
         val fresh = current(row)
         check(fresh.build == row.build && action in fresh.actions(access(fresh)))
         if (action == WorkspaceAction.Activate) {
@@ -158,7 +176,11 @@ internal class WorkspaceBuilds(origin: HttpUrl, private val send: suspend (Reque
             check(template.getString("id") == fresh.templateId)
             template.getString("active_version_id").also { check(it == row.activeVersion && it == fresh.activeVersion) }
         } else requireNotNull(fresh.build.version)
-        if (ephemeral(fresh, version)) throw ParametersRequired(version)
+        // WorkspaceReadyPage.tsx:258-356 checks before every start but an update's.
+        if (!update && !asked) {
+            val ephemeral = optionalRequest { evaluate(fresh, version, emptyMap()) }?.parameters.orEmpty().filter { it.ephemeral }
+            if (ephemeral.isNotEmpty()) throw EphemeralParameters(action, ephemeral)
+        }
         if (action == WorkspaceAction.Restart || action == WorkspaceAction.Retry || fresh.build.status == "running") {
             val stop = send(requests.stop(fresh))
             refresh()
@@ -173,7 +195,7 @@ internal class WorkspaceBuilds(origin: HttpUrl, private val send: suspend (Reque
         val start = try {
             send(requests.start(fresh, version, update))
         } catch (e: HttpFailure) {
-            if (e.status == 400 && e.validations > 0) throw ParametersRequired(version)
+            if (e.status == 400 && e.validations > 0) throw ParametersRequired(version, update, e)
             throw e
         }
         if (action == WorkspaceAction.Restart) {

@@ -436,11 +436,11 @@ private object SecureFlags {
 private tailrec fun Context.window(): Window = when (this) {
     is Activity -> window
     is ContextWrapper -> baseContext.window()
-    else -> throw IllegalStateException("Secrets needs an activity window")
+    else -> throw IllegalStateException("A secret needs an activity window")
 }
 
 @Composable
-private fun SecureWindow() {
+internal fun SecureWindow() {
     val view = LocalView.current
     DisposableEffect(view) {
         val dialog = (view.parent as? DialogWindowProvider)?.window

@@ -108,10 +108,24 @@ internal fun WorkspaceScreen(
         }
     }
     controller.failure?.let { failure ->
+        fun dismiss() = controller.dismiss(failure)
+        // The form opens on the workspace's page, so closing it lands there.
+        fun openForm(version: String?) {
+            dismiss()
+            selected = null
+            detailId = failure.row.id
+            controller.openParameters(failure.row, version)
+        }
+        when (val error = failure.error) {
+            is ParametersRequired -> return@let ParametersRequiredDialog(error, { openForm(error.version) }, ::dismiss)
+            is EphemeralParameters -> return@let EphemeralParametersDialog(error, { openForm(null) }, dismiss = ::dismiss, proceed = {
+                dismiss()
+                controller.submit(failure.row, error.action, asked = true)
+            })
+        }
         LaunchedEffect(failure) {
             when (val error = failure.error) {
                 is SessionExpired -> onExpired()
-                is ParametersRequired -> dashboard(failure.row, error.version)
                 else -> snackbar.showSnackbar((error as? HttpFailure)?.apiMessage
                     ?: resources.getString(failure.message, failure.row.name))
             }
@@ -128,11 +142,11 @@ internal fun WorkspaceScreen(
     val error = feed.failure
     val filtered = query != WorkspaceQuery() || controller.filter != WorkspaceFilter.All
     val row = detailId?.let { id -> page?.rows?.firstOrNull { it.id == id } }
-    if (detailId != null && page != null && row == null) LaunchedEffect(detailId) { detailId = null }
+    if (detailId != null && page != null && row == null) LaunchedEffect(detailId) { detailId = null; controller.closeParameters() }
     if (row != null) {
         Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             WorkspaceActions(controller, detail, detail.current(row), now, icons.image(row.templateIcon), onExpired, onChat,
-                dashboard = { dashboard(row) }, dismiss = { detailId = null }, asPage = true, initialLogs = initialLogs)
+                dashboard = { dashboard(row, it) }, dismiss = { detailId = null }, asPage = true, initialLogs = initialLogs)
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
         }
         return
@@ -207,7 +221,7 @@ internal fun WorkspaceScreen(
         val row = rows.firstOrNull { it.id == selected }
         if (row == null || error != null) LaunchedEffect(selected) { selected = null }
         else WorkspaceActions(controller, null, row, now, icons.image(row.templateIcon), onExpired, onChat,
-            dashboard = { dashboard(row) }, dismiss = { selected = null }, initialDelete = initialDelete)
+            dashboard = { dashboard(row, it) }, dismiss = { selected = null }, initialDelete = initialDelete)
     }
 }
 
