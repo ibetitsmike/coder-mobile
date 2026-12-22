@@ -203,7 +203,7 @@ class ProjectFormTest {
         val form = createForm(source)
         form.name = "Name"
         assertNull(form.submit {})
-        assertEquals("" to null, form.alert)
+        assertEquals(null to null, form.alert)
     }
 
     @Test fun `an expired session calls onExpired`() = runBlocking {

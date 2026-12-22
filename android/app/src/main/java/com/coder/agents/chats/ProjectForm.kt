@@ -179,7 +179,7 @@ internal class ProjectForm(
     val alert: Pair<String?, String?>?
         get() {
             val failure = error ?: return null
-            val http = failure as? HttpFailure ?: return "" to null
+            val http = failure as? HttpFailure ?: return null to null
             if (http.fields.isNotEmpty()) return null
             val detail = http.detail?.takeIf { http.apiMessage != null }
             return (http.apiMessage ?: http.detail) to detail
