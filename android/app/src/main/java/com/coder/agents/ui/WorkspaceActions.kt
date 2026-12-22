@@ -42,6 +42,13 @@ private val WorkspaceAction.label get() = when (this) {
     WorkspaceAction.Retry -> R.string.chat_retry
 }
 
+private val WorkspaceAction.icon get() = when (this) {
+    WorkspaceAction.Activate, WorkspaceAction.Start -> R.drawable.ic_start
+    WorkspaceAction.Stop -> R.drawable.ic_stop
+    WorkspaceAction.Cancel -> R.drawable.ic_queue_remove
+    else -> R.drawable.ic_git_refresh
+}
+
 @Composable
 internal fun WorkspaceActions(
     controller: WorkspaceController,
@@ -96,6 +103,8 @@ internal fun WorkspaceActions(
         }
     }
     val actions = available.filterNot { controller.busy(row.id, it) }
+    val terminalTitle = stringResource(R.string.ws_terminal)
+    val terminalAgent = row.terminalAgent.takeIf { controller.hasTerminal && row.opensTerminal }
     val controls: @Composable () -> Unit = {
         error?.let { WorkspaceError(it) { attempt++ } }
         if (error == null && (access == null || controller.busy(row.id))) {
@@ -103,20 +112,22 @@ internal fun WorkspaceActions(
         }
         if (asPage) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                terminalAgent?.let { agent ->
+                    PageAction(R.drawable.ic_tool_terminal, terminalTitle, filled = true) {
+                        controller.openTerminal(row, agent, terminalTitle)
+                    }
+                }
                 actions.forEachIndexed { index, action ->
-                    if (index == 0) Button(onClick = { choose(action) }) { Text(stringResource(action.label), style = CoderTheme.type.button) }
-                    else OutlinedButton(onClick = { choose(action) }) { Text(stringResource(action.label), style = CoderTheme.type.button) }
+                    PageAction(action.icon, stringResource(action.label), filled = index == 0 && terminalAgent == null) { choose(action) }
                 }
             }
         } else {
-            for (action in actions) {
-                val actionIcon = when (action) {
-                    WorkspaceAction.Activate, WorkspaceAction.Start -> R.drawable.ic_start
-                    WorkspaceAction.Stop -> R.drawable.ic_stop
-                    WorkspaceAction.Cancel -> R.drawable.ic_queue_remove
-                    else -> R.drawable.ic_git_refresh
+            for (action in actions) ActionRow(action.icon, action.label) { choose(action) }
+            terminalAgent?.let { agent ->
+                ActionRow(R.drawable.ic_tool_terminal, R.string.ws_open_terminal) {
+                    dismiss()
+                    controller.openTerminal(row, agent, terminalTitle)
                 }
-                ActionRow(actionIcon, action.label) { choose(action) }
             }
             if (row.ownerId == controller.userId) {
                 ActionRow(if (row.favorite) R.drawable.ic_star_off else R.drawable.ic_star,
@@ -189,6 +200,16 @@ internal fun WorkspaceActions(
         controller.submitDelete(row, orphan)
         if (!asPage) dismiss()
     }
+}
+
+@Composable
+private fun PageAction(icon: Int, label: String, filled: Boolean, onClick: () -> Unit) {
+    val content: @Composable RowScope.() -> Unit = {
+        Icon(painterResource(icon), null, Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(label, style = CoderTheme.type.button)
+    }
+    if (filled) Button(onClick, content = content) else OutlinedButton(onClick, content = content)
 }
 
 @Composable

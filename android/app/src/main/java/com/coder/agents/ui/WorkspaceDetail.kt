@@ -143,7 +143,10 @@ internal fun WorkspaceDetail(
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 schedule()
                 for (agent in row.agents) AgentSections(detail, row, agent,
-                    onStartupLogs = { agentLogs = agent.id })
+                    onStartupLogs = { agentLogs = agent.id },
+                    onTerminal = if (!controller.hasTerminal) null else { app ->
+                        controller.openTerminal(row, agent, app.name ?: app.slug, app.command)
+                    })
                 row.chatId?.let { chat ->
                     DetailSection(stringResource(R.string.ws_chats)) {
                         DetailLink(stringResource(R.string.ws_open_chat), onClick = { onChat(chat) },

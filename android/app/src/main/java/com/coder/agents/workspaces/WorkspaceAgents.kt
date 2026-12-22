@@ -228,8 +228,17 @@ internal fun sshCommand(
     }
 }
 
-// getAppHref (site/src/modules/apps/apps.ts:131-168). A command app opens the
-// web terminal and an app with a custom scheme needs a desktop IDE, so neither
+// The web's terminal page opens the first top-level agent
+// (WorkspacesTable.tsx:738-741).
+internal val Workspace.terminalAgent get() = agents.firstOrNull { it.parentId == null } ?: agents.firstOrNull()
+
+// "Open terminal" needs a running build and the agent's web_terminal display
+// app (WorkspacesTable.tsx:799-815).
+internal val Workspace.opensTerminal get() =
+    build.status == "running" && terminalAgent?.displayApps?.contains("web_terminal") == true
+
+// getAppHref (site/src/modules/apps/apps.ts:131-168). A command app opens in
+// the terminal and an app with a custom scheme needs a desktop IDE, so neither
 // has a link here.
 internal fun agentAppUrl(app: AgentApp, workspace: Workspace, agent: WorkspaceAgent, origin: HttpUrl, host: String?): HttpUrl? {
     if (app.external) return app.url?.toHttpUrlOrNull()

@@ -28,6 +28,7 @@ import com.coder.agents.conversation.NewChat
 import com.coder.agents.conversation.ProviderKeyWrites
 import com.coder.agents.conversation.SkillDirectory
 import com.coder.agents.demo.DemoServer
+import com.coder.agents.terminal.TerminalHost
 import com.coder.agents.workspaces.WorkspaceBuilds
 import com.coder.agents.workspaces.WorkspaceController
 import com.coder.agents.workspaces.WorkspaceRequests
@@ -91,7 +92,8 @@ internal class SignedIn(
     val skills = SkillDirectory(session)
     val newChat = NewChat(session, read, skills, writes, save)
     private val pages = WorkspaceRequests(session.account.origin)
-    val workspaces = WorkspaceController(session.account.id, WorkspaceBuilds(session.account.origin, session::request), scope) { query ->
+    val workspaces = WorkspaceController(session.account.id, WorkspaceBuilds(session.account.origin, session::request), scope,
+        terminalFor = if (session.demo != null) null else { title, target -> TerminalHost(title, target, session, scope) }) { query ->
         pages.feed(query, session::request)
     }
     val workspaceLogs = WorkspaceToolLogs(session, workspaces.builds, expired)

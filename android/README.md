@@ -369,6 +369,13 @@ Each agent has a **Startup logs** row that shows running and failed scripts.
 It opens the logs with a tab per source, search, copy and share, and follows
 new lines until you scroll up.
 
+**Terminal** opens a shell in the workspace, and so do apps that run a command.
+The key row has Escape, Tab, Control and the arrows. Control applies to the next
+character or arrow. Touch and hold to select, copy or paste. On a hardware
+keyboard, Ctrl+Shift+C copies and Ctrl+Shift+V pastes. Pinch to change the text
+size. The session stays connected for 30 seconds after you leave the app and
+attaches again when you return. Its output stays in memory only.
+
 **Parameters** edits the template's parameters and starts or restarts the
 workspace with them. An update that needs new values opens the same form.
 Values stay in memory. Without permission to update the workspace you see the
@@ -480,6 +487,11 @@ adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es C
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 24-workspace-notices
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 25-workspace-parameters
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 25-workspace-parameters-viewer
+adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 26-workspace-terminal
+adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 26-workspace-terminal-exited
+adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 26-workspace-terminal-offline
+adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 26-workspace-terminal-starting
+adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 26-workspace-terminal-error
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 13-expanded-chats
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 14-expanded-panel
 adb shell cmd uimode night no

@@ -7,6 +7,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.coder.agents.R
 import com.coder.agents.auth.SessionExpired
+import com.coder.agents.terminal.TerminalHost
+import com.coder.agents.terminal.TerminalTarget
+import com.coder.agents.terminal.newTerminalToken
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -26,6 +29,8 @@ internal class WorkspaceController(
     val userId: String,
     val builds: WorkspaceBuilds,
     private val scope: CoroutineScope,
+    // Null in the demo, which has no workspace to connect to.
+    private val terminalFor: ((title: String, TerminalTarget) -> TerminalHost)? = null,
     private val feedFor: (WorkspaceQuery) -> WorkspaceFeed,
 ) {
     var query by mutableStateOf(WorkspaceQuery())
@@ -70,6 +75,21 @@ internal class WorkspaceController(
     fun closeParameters() {
         form?.close()
         form = null
+    }
+
+    var terminal by mutableStateOf<TerminalHost?>(null)
+        private set
+    val hasTerminal get() = terminalFor != null
+
+    // Each open starts a new session, like the web's terminal page.
+    fun openTerminal(row: Workspace, agent: WorkspaceAgent, title: String, command: String? = null) {
+        terminal?.close()
+        terminal = terminalFor?.invoke(title, TerminalTarget(row.id, agent.id, newTerminalToken(), command))
+    }
+
+    fun closeTerminal() {
+        terminal?.close()
+        terminal = null
     }
 
     // The build goes on when the form closes; its failure then shows like any
@@ -192,6 +212,7 @@ internal class WorkspaceController(
     }
 
     fun cancel() {
+        closeTerminal()
         writes.values.toList().forEach { it.cancel() }
         writes.clear()
         favorites.values.toList().forEach { it.cancel() }

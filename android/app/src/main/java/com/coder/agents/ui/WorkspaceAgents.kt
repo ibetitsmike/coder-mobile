@@ -63,7 +63,7 @@ internal fun DetailLink(title: String, onClick: (() -> Unit)?, icon: @Composable
 
 @Composable
 internal fun AgentSections(feed: WorkspaceDetailFeed, workspace: Workspace, agent: WorkspaceAgent,
-    onStartupLogs: () -> Unit) {
+    onStartupLogs: () -> Unit, onTerminal: ((AgentApp) -> Unit)?) {
     val colors = CoderTheme.colors
     val type = CoderTheme.type
     val state = agent.state()
@@ -98,8 +98,14 @@ internal fun AgentSections(feed: WorkspaceDetailFeed, workspace: Workspace, agen
             if (index > 0) HorizontalDivider(color = colors.borderDefault)
             val url = agentAppUrl(app, workspace, agent, feed.origin, feed.appHost)
             val name = app.name ?: app.slug
-            DetailLink(name, onClick = if (url == null) null else ({ context.openWebLink(url) }),
-                icon = { IconTile(name, app.icon) }) { DetailIcon(R.drawable.ic_external) }
+            val terminal = onTerminal.takeIf { app.command != null && !app.external }
+            DetailLink(name, onClick = when {
+                url != null -> ({ context.openWebLink(url) })
+                terminal != null -> ({ terminal(app) })
+                else -> null
+            }, icon = { IconTile(name, app.icon) }) {
+                DetailIcon(if (url != null) R.drawable.ic_external else R.drawable.ic_tool_terminal)
+            }
         }
     }
 }

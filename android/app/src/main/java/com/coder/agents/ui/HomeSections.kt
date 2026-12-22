@@ -49,6 +49,7 @@ internal fun HomeSections(
     settings: (@Composable (ScrollState) -> Unit)?,
     onCreate: () -> Unit,
     onDetailBack: (() -> Unit)?,
+    hidesTabs: Boolean,
     previewChats: @Composable (Dp) -> Unit,
     account: @Composable () -> Unit,
     usage: @Composable () -> Unit,
@@ -132,7 +133,7 @@ internal fun HomeSections(
                         }
                     }
                 }
-                if (rail == null && !detail) bottomBar()
+                if (rail == null && !detail && !(hidesTabs && current == HomeSection.Workspaces)) bottomBar()
             }
         }
     }

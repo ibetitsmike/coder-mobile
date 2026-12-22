@@ -141,6 +141,11 @@ internal fun WorkspaceScreen(
     val rows = remember(page, controller.filter) { page?.rows.orEmpty().filter(controller.filter::matches) }
     val error = feed.failure
     val filtered = query != WorkspaceQuery() || controller.filter != WorkspaceFilter.All
+    controller.terminal?.let { host ->
+        val lifecycle = page?.rows?.firstNotNullOfOrNull { row -> row.agents.firstOrNull { it.id == host.agentId } }?.lifecycle
+        TerminalPage(host, lifecycle, controller::closeTerminal, onExpired)
+        return
+    }
     val row = detailId?.let { id -> page?.rows?.firstOrNull { it.id == id } }
     if (detailId != null && page != null && row == null) LaunchedEffect(detailId) { detailId = null; controller.closeParameters() }
     if (row != null) {
