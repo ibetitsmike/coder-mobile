@@ -94,6 +94,7 @@ internal fun ChatRow(row: ChatRowData, pane: Boolean, hasDisclosure: Boolean) {
                 }
                 Text(
                     row.activity ?: row.statusLabel,
+                    Modifier.weight(1f, fill = false),
                     style = type.listSupporting,
                     color = if (errored) colors.contentDestructive else colors.contentSecondary,
                     maxLines = if (largeText) 2 else 1,
@@ -101,9 +102,7 @@ internal fun ChatRow(row: ChatRowData, pane: Boolean, hasDisclosure: Boolean) {
                 )
                 if (row.cost != null) {
                     Text(row.cost, style = type.mono, color = colors.contentSecondary, maxLines = 1)
-                    Icon(painterResource(if (row.costNote != null) R.drawable.ic_error else R.drawable.ic_info),
-                        null, Modifier.size(11.dp),
-                        tint = if (row.costNote != null) colors.contentWarning else colors.contentSecondary)
+                    if (row.costNote != null) Icon(painterResource(R.drawable.ic_error), null, Modifier.size(11.dp), colors.contentWarning)
                 }
             }
             if (largeText) Trailing(row)

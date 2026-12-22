@@ -110,7 +110,7 @@ internal fun ProjectsScreen(
         }
         Text(stringResource(R.string.projects_intro), Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
             style = type.bodySmall, color = colors.contentSecondary)
-        Row(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AgentChip(stringResource(R.string.projects_tab_yours), tab == 0, onClick = { tab = 0 })
             AgentChip(stringResource(R.string.projects_tab_shared), tab == 1, onClick = { tab = 1 })
         }
@@ -335,25 +335,29 @@ internal fun membersText(project: ChatProject): String? {
 private fun ProjectMetadata(row: ProjectRow, now: Instant) {
     val colors = CoderTheme.colors
     val type = CoderTheme.type
-    Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        when (row.activity.kind) {
-            ProjectActivityKind.NeedsAttention ->
-                Icon(painterResource(R.drawable.ic_needs_you), null, Modifier.size(14.dp), tint = colors.contentWarning)
-            ProjectActivityKind.Thinking -> CoderSpinner(size = 12.dp)
-            ProjectActivityKind.Unread ->
-                Box(Modifier.size(6.dp).background(colors.contentLink, CircleShape))
-            else -> {}
+    @Composable
+    fun part(text: String, mark: (@Composable () -> Unit)? = null) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            mark?.invoke()
+            Text(text, style = type.caption, color = colors.contentSecondary)
         }
-        Text(activityLabel(row.activity), style = type.caption, color = colors.contentSecondary, maxLines = 1)
+    }
+    FlowRow(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        part(activityLabel(row.activity), when (row.activity.kind) {
+            ProjectActivityKind.NeedsAttention -> {
+                { Icon(painterResource(R.drawable.ic_needs_you), null, Modifier.size(14.dp), tint = colors.contentWarning) }
+            }
+            ProjectActivityKind.Thinking -> { { CoderSpinner(size = 12.dp) } }
+            ProjectActivityKind.Unread -> { { Box(Modifier.size(6.dp).background(colors.contentLink, CircleShape)) } }
+            else -> null
+        })
         membersText(row.project)?.let {
-            Icon(painterResource(if (row.project.ownerOnly) R.drawable.ic_lock else R.drawable.ic_shared),
-                null, Modifier.size(12.dp), tint = colors.contentSecondary)
-            Text(it, style = type.caption, color = colors.contentSecondary, maxLines = 1)
+            part(it) {
+                Icon(painterResource(if (row.project.ownerOnly) R.drawable.ic_lock else R.drawable.ic_shared),
+                    null, Modifier.size(12.dp), tint = colors.contentSecondary)
+            }
         }
-        row.lastActivityAt?.let {
-            Text(relativeTime(it, now), style = type.caption, color = colors.contentSecondary, maxLines = 1)
-        }
+        row.lastActivityAt?.let { part(relativeTime(it, now)) }
     }
 }
 
