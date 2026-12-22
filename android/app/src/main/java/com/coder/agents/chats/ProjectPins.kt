@@ -55,6 +55,9 @@ internal class ProjectPins(private val service: Service) {
     private var pending = 0
     private var unsettled = false
 
+    // An answer from before a later load or change is stale.
+    private var loads = 0
+
     // Projects whose unpin is in flight: a summaries fetch that lands first
     // still shows them unpinned (queries/chatProjects.ts:56-86).
     private val unpinning = mutableMapOf<String, Int>()
@@ -83,8 +86,10 @@ internal class ProjectPins(private val service: Service) {
     }
 
     suspend fun load() {
+        val load = ++loads
         try {
             val fetched = withContext(Dispatchers.Default) { decodeSummaries(service.summaries()) }
+            if (load != loads) return
             failure = null
             summaries = fetched.maskingUnpins(unpinning.keys)
         } catch (e: CancellationException) {
@@ -92,11 +97,11 @@ internal class ProjectPins(private val service: Service) {
         } catch (e: SessionExpired) {
             throw e
         } catch (e: HttpFailure) {
-            if (e.status == 404) routesMissing = true else failure = e
+            if (e.status == 404) routesMissing = true else if (load == loads) failure = e
         } catch (e: IOException) {
-            failure = e
+            if (load == loads) failure = e
         } catch (e: JSONException) {
-            failure = e
+            if (load == loads) failure = e
         }
     }
 
@@ -175,6 +180,7 @@ internal class ProjectPins(private val service: Service) {
     private suspend fun run(refetchAfterFailure: Boolean = true, request: suspend () -> Unit, rollBack: () -> Unit) =
         withContext(NonCancellable) {
             pending += 1
+            loads++
             try {
                 try {
                     request()
@@ -182,7 +188,9 @@ internal class ProjectPins(private val service: Service) {
                     rollBack()
                     if (e !is HttpFailure || e.status != 404) {
                         if (pending > 1) unsettled = true
-                        else if ((refetchAfterFailure || unsettled) && e !is SessionExpired) settle()
+                        else if (e !is SessionExpired) {
+                            if (refetchAfterFailure || unsettled) settle() else invalidate()
+                        }
                         throw e
                     }
                     routesMissing = true

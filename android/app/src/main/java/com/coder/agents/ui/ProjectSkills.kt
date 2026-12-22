@@ -67,7 +67,6 @@ internal fun ProjectSkillsScreen(model: ProjectSkillsModel, onBack: () -> Unit) 
             }
         }
     }
-    LaunchedEffect(model) { model.load() }
     var creating by rememberSaveable { mutableStateOf(false) }
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     var removing by rememberSaveable { mutableStateOf<String?>(null) }

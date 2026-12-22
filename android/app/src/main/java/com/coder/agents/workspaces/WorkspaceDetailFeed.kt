@@ -155,7 +155,11 @@ internal class WorkspaceDetailFeed(
                 onDisconnect = { watching = false }) { frame ->
                 try {
                     val event = JSONObject(frame)
-                    if (event.optString("type") == "data") apply(event.getJSONObject("data"))
+                    if (event.optString("type") != "data") return@watch
+                    // A frame is the whole workspace, so it makes up for a failed fetch.
+                    apply(event.getJSONObject("data"))
+                    failure = null
+                    watching = true
                 } catch (_: JSONException) {
                     // Skip a frame the decoder cannot read.
                 }

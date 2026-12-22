@@ -2,17 +2,18 @@ package com.coder.agents.chats
 
 import com.coder.agents.auth.HttpFailure
 import java.time.Instant
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.runBlocking
-import okio.Buffer
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okio.Buffer
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -277,6 +278,25 @@ class ProjectsTest {
                 .put("pin_order", pinned[id] ?: 0))
         }
         return rows.toString()
+    }
+
+    @Test fun `an answer from before a pin does not undo it`() = runBlocking {
+        val before = """[{"project_id":"p","pinned":false,"pin_order":0}]"""
+        val after = """[{"project_id":"p","pinned":true,"pin_order":1}]"""
+        val answers = List(3) { CompletableDeferred<String>() }
+        val asked = AtomicInteger()
+        val pins = ProjectPins(ProjectPins.Service(
+            summaries = { answers[asked.getAndIncrement()].await() },
+            pin = { _, _ -> }, unpin = { _, _ -> }, reorder = { }))
+        answers[0].complete(before)
+        pins.load()
+        val late = launch { pins.load() }
+        while (asked.get() < 2) yield()
+        answers[2].complete(after)
+        pins.pin(ChatProject("p", "Platform API", "org"))
+        answers[1].complete(before)
+        late.join()
+        assertEquals(listOf("p"), pins.summaries.orEmpty().pinnedIDs())
     }
 
     @Test fun `a missing pin route hides pinning without failing`() = runBlocking {

@@ -112,8 +112,8 @@ class SecretsTest {
     private fun fixture(name: String) =
         requireNotNull(javaClass.getResourceAsStream("/demo/$name.json")).bufferedReader().use { it.readText() }
 
-    private fun state(server: Server, scope: CoroutineScope, onChanged: (() -> Unit)? = null) =
-        SecretsState(server.session(), ProviderKeyWrites(scope), text = { id -> "res:$id" }, onChanged = onChanged)
+    private fun state(server: Server, scope: CoroutineScope, writes: ProviderKeyWrites = ProviderKeyWrites(scope)) =
+        SecretsState(server.session(), writes, text = { id -> "res:$id" })
 
     // Writes and chips need the decoded rows, so load before acting.
     private suspend fun CoroutineScope.load(state: SecretsState) {
@@ -173,16 +173,16 @@ class SecretsTest {
         assertEquals("https://coder.example.com/api/v2/users/me/ai-provider-keys", secretsOrigin.providerKeys().toString())
     }
 
-    @Test fun `a save refreshes keys models and the caller and clears the draft`() = runTest {
+    @Test fun `a save refreshes keys and models, counts as a change and clears the draft`() = runTest {
         val server = Server(userKey = false)
-        var changed = 0
-        val state = state(server, this) { changed++ }
+        val writes = ProviderKeyWrites(this)
+        val state = state(server, this, writes)
         load(state)
         state.drafts[personal] = "  sk-key \n"
         state.save(personal)
         assertTrue(state.busy(personal))
         // The write also refetches the key list and every model list.
-        while (changed == 0 || server.reads.size < 2 || server.modelReads.size < 2) delay(1)
+        while (writes.version == 0 || server.reads.size < 2 || server.modelReads.size < 2) delay(1)
         assertEquals("res:${R.string.secrets_saved}", state.toast)
         assertFalse(state.drafts.containsKey(personal))
         assertFalse(state.busy(personal))
@@ -219,8 +219,8 @@ class SecretsTest {
 
     @Test fun `remove asks the state only for a stored key and refreshes after the delete`() = runTest {
         val server = Server(userKey = true)
-        var changed = 0
-        val state = state(server, this) { changed++ }
+        val writes = ProviderKeyWrites(this)
+        val state = state(server, this, writes)
         state.refresh()
         while (state.keys == null) delay(1)
         val row = state.keys.orEmpty().find { it.providerId == personal }!!
@@ -229,7 +229,7 @@ class SecretsTest {
         state.remove(personal)
         // The state assigns keys before it fetches models, so model reads
         // prove the refetched list landed.
-        while (changed == 0 || server.reads.size < 2 || server.modelReads.size < 2) delay(1)
+        while (writes.version == 0 || server.reads.size < 2 || server.modelReads.size < 2) delay(1)
         assertEquals("res:${R.string.secrets_removed}", state.toast)
         assertFalse(state.drafts.containsKey(personal))
         assertEquals("DELETE", server.writes.single().method)
@@ -263,8 +263,8 @@ class SecretsTest {
     @Test fun `a late answer for an abandoned session never touches the new one`() = runTest {
         val gate = CompletableDeferred<Unit>()
         val old = Server(userKey = false, putGate = gate)
-        var oldChanged = 0
-        val oldState = state(old, this) { oldChanged++ }
+        val oldWrites = ProviderKeyWrites(this)
+        val oldState = state(old, this, oldWrites)
         load(oldState)
         oldState.drafts[personal] = "sk-key"
         oldState.save(personal)
@@ -272,7 +272,7 @@ class SecretsTest {
         val fresh = Server(userKey = false)
         val freshState = state(fresh, this)
         gate.complete(Unit)
-        while (oldChanged == 0 || old.reads.size < 2 || old.modelReads.size < 2) delay(1)
+        while (oldWrites.version == 0 || old.reads.size < 2 || old.modelReads.size < 2) delay(1)
         assertTrue(oldState.keys.orEmpty().find { it.providerId == personal }!!.hasUserKey)
         assertNull(freshState.keys)
         assertTrue(fresh.reads.isEmpty() && fresh.modelReads.isEmpty() && fresh.writes.isEmpty())

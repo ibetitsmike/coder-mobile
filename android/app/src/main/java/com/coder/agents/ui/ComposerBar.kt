@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.sp
 import com.coder.agents.R
 import com.coder.agents.conversation.*
 import com.coder.agents.ui.theme.CoderTheme
+import kotlinx.coroutines.flow.drop
 
 @Composable
 internal fun ComposerBar(view: ConversationView, feed: ConversationFeed, pick: AttachmentPicker?, onFocus: (() -> Unit)?) {
@@ -49,6 +50,8 @@ internal fun ComposerBar(view: ConversationView, feed: ConversationFeed, pick: A
     val workspacePicker = if (view.canBindWorkspace) ({ showWorkspaces = true }) else null
     if (showWorkspaces && workspacePicker != null) WorkspacePicker(view, feed) { showWorkspaces = false }
     val dashboard = rememberComposerDashboard(feed::reloadCatalog)
+    // Each visit loads the models, so only later writes matter.
+    LaunchedEffect(feed) { snapshotFlow { feed.writes.version }.drop(1).collect { feed.reloadCatalog() } }
     val model = view.selectedModel
     val disabled = !view.owned || model == null
     val ready = !disabled && state.pending == null
@@ -82,7 +85,7 @@ internal fun ComposerBar(view: ConversationView, feed: ConversationFeed, pick: A
     } else ComposerNotices(view, feed)
     var showSecrets by remember { mutableStateOf(false) }
     ModelKeyHelp(state.catalog) { showSecrets = true }
-    if (showSecrets) SecretsDialog(feed.session, feed.writes, { showSecrets = false }, feed::reloadCatalog)
+    if (showSecrets) SecretsDialog(feed.session, feed.writes) { showSecrets = false }
     ComposerSurface(disabled, typing, feed::edit, content = {
         EditAndQueue(view, feed::cancelEdit) { feed.submit(it) }
         ComposerAttachments(draft.files, creating = false, enabled = typing, edit = feed::edit)

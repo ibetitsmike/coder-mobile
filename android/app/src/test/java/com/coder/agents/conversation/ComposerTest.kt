@@ -210,6 +210,9 @@ class ComposerTest {
         assertEquals(ready.copy(text = "new"), send.finish(typing, IOException()).composer.draft)
         assertEquals(ready, ready.interruptedUploads())
         assertEquals(UploadIssue.Failed(), draft.copy(files = listOf(file)).interruptedUploads().files.single().issue)
+        val failed = file.copy(issue = UploadIssue.Failed())
+        val sent = file.copy(result = UploadedFile.Chat("sent"))
+        assertEquals(listOf(failed, sent.copy(source = null)), draft.copy(files = listOf(failed, sent)).parked().files)
         val reply = SubmissionRequest(ToolReply("reply", "answer"), withDraft(ready), false)
         assertEquals(ready, reply.begin().composer.draft)
         reply.request(requests).assertBody("""{"content":[{"type":"text","text":"answer"}],"model_config_id":"id",

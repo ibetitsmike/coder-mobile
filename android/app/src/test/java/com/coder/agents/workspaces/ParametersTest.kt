@@ -261,4 +261,11 @@ class ParametersTest {
         job.join()
         assertEquals(500, (controller.failure!!.error as HttpFailure).status)
     }
+
+    @Test fun `cancelling the controller closes the form`() = runBlocking {
+        val controller = controller()
+        controller.opened()
+        controller.cancel()
+        assertNull(controller.form)
+    }
 }

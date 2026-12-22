@@ -136,7 +136,12 @@ internal class SignedIn(
 
     fun conversation(id: String): ConversationFeed = feeds.get(id)
 
-    fun closeConversations() = feeds.evictAll()
+    fun close() {
+        alerts?.close()
+        workspaces.cancel()
+        writes.cancel()
+        feeds.evictAll()
+    }
 }
 
 internal class SignInModel(application: Application) : AndroidViewModel(application) {
@@ -172,8 +177,7 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
         viewModelScope.launch {
             try {
                 val accounts = saved.load()
-                previewProfiles.keepOnly((accounts.others + listOfNotNull(accounts.active))
-                    .map { previewProfileName(it.origin, it.id) }.toSet())
+                previewProfiles.keepOnly(accounts.previewNames())
                 accounts.active?.let { attach(it) }
             } catch (e: CancellationException) {
                 throw e
@@ -181,6 +185,16 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
                 error = R.string.sign_in_again
             } finally {
                 loading = false
+            }
+            // A background check can end an account that is not open. The open one
+            // clears its previews after they close, in forgetActive().
+            launch {
+                var known = emptySet<String>()
+                snapshotFlow { deployments.previewNames() }.collect { names ->
+                    val open = session?.account?.let { previewProfileName(it.origin, it.id) }
+                    (known - names).filter { it != open }.forEach(previewProfiles::clear)
+                    known = names
+                }
             }
             launch {
                 snapshotFlow { session?.takeUnless { busy || it.account === deployments.active } }
@@ -196,6 +210,8 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
+    private fun Deployments.previewNames() = accounts.map { previewProfileName(it.origin, it.id) }.toSet()
+
     private suspend fun attach(account: Account) {
         val prefs = getApplication<Application>().preferences(account)
         val current = saved.session(account)
@@ -206,10 +222,7 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
 
     private fun closeActive() {
         signedIn?.savedDrafts?.let { drafts -> viewModelScope.launch { runCatching { drafts.clear() } } }
-        signedIn?.alerts?.close()
-        signedIn?.workspaces?.cancel()
-        signedIn?.writes?.cancel()
-        signedIn?.closeConversations()
+        signedIn?.close()
         signedIn = null
     }
 
@@ -371,16 +384,14 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
     }
 
     fun exitDemo() {
-        demo?.workspaces?.cancel()
-        demo?.writes?.cancel()
+        demo?.close()
         demo?.session?.demo?.close()
         demo = null
     }
 
     override fun onCleared() {
         exitDemo()
-        signedIn?.alerts?.close()
-        signedIn?.writes?.cancel()
+        signedIn?.close()
     }
 
     fun signOut() {

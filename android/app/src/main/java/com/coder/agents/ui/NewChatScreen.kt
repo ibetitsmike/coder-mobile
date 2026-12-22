@@ -76,7 +76,7 @@ internal fun NewChatScreen(
     var revision by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
     BackHandler(enabled = state.submitting) {}
-    LaunchedEffect(form, revision, entry?.id) {
+    LaunchedEffect(form, revision, entry?.id, form.writes.version) {
         try {
             entry?.let(form::enter)
             if (form.state.loading || form.stale || revision > 0) form.load()
@@ -149,7 +149,7 @@ internal fun NewChatScreen(
         AgentSetupNotice(agentSetupNotice(catalog, state.setup), dashboard)
         var showSecrets by remember { mutableStateOf(false) }
         ModelKeyHelp(catalog) { showSecrets = true }
-        if (showSecrets) SecretsDialog(form.session, form.writes, { showSecrets = false }) { revision++ }
+        if (showSecrets) SecretsDialog(form.session, form.writes) { showSecrets = false }
         val mcp = rememberMcpPicker(state.options?.mcp, state.mcpIds, form.mcpConnections, state.organization,
             if (state.enabled) form::toggleMcp else null, dashboard, showEmpty = true)
         val voice = rememberVoiceInput(state.draft, state.enabled, form::edit)

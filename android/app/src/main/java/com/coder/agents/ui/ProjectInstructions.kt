@@ -44,7 +44,6 @@ import kotlinx.coroutines.launch
 internal fun ProjectInstructionsScreen(model: ProjectInstructionsModel, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val saved = model.saved
-    LaunchedEffect(model) { model.load() }
     if (saved != null && model.project.update) {
         InstructionsEditor(model, onBack)
         return

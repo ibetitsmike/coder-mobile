@@ -1,5 +1,8 @@
 package com.coder.agents.conversation
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import com.coder.agents.R
 import com.coder.agents.auth.Session
 import com.coder.agents.chats.optional
@@ -18,7 +21,7 @@ import org.json.JSONObject
 internal class ProviderKeyWrites(
     scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
 ) : CoroutineScope by scope {
-    @Volatile var version = 0
+    var version by mutableIntStateOf(0)
 }
 
 internal enum class ProviderKeyStatus { Disabled, Saved, Shared, None }

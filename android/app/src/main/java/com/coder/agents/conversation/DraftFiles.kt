@@ -42,6 +42,11 @@ internal data class DraftFile(
     val workspace get() = result is UploadedFile.Workspace || (result == null && info?.media?.routesToWorkspace == true)
 }
 
+// Without the bytes of what is uploaded, for a draft no screen shows.
+internal fun ComposerDraft.parked() = interruptedUploads().let { draft ->
+    draft.copy(files = draft.files.map { if (it.result != null) it.copy(source = null) else it })
+}
+
 internal fun ComposerDraft.interruptedUploads() = copy(files = files.map {
     if (it.uploading) it.copy(issue = UploadIssue.Failed()) else it
 })
