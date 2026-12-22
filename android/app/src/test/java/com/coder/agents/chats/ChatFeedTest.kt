@@ -4,6 +4,7 @@ import java.io.IOException
 import java.net.ConnectException
 import java.time.Instant
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
@@ -12,6 +13,9 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -19,6 +23,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class ChatFeedTest {
     private val first = List(50) { ChatSummary("$it", "Title $it", "running", Instant.EPOCH) }
 
@@ -43,6 +48,36 @@ class ChatFeedTest {
             assertEquals(51, feed.rows!!.size)
         }
         job.cancelAndJoin()
+    }
+
+    @Test fun `a return loads once, when the watch opens or after a short wait without it`() = runTest {
+        val loads = mutableListOf<Long>()
+        val feed = ChatFeed(ChatQuery()) {
+            loads += testScheduler.currentTime
+            ChatPage(first.take(1).map { it.copy(title = "Load ${loads.size}") }, 1)
+        }
+        val start = launch { feed.run() }
+        runCurrent()
+        assertEquals(listOf(0L), loads)
+        start.cancelAndJoin()
+
+        val watched = launch { feed.run() }
+        advanceTimeBy(300)
+        assertEquals("Load 1", feed.rows!!.single().title)
+        feed.refresh()
+        advanceTimeBy(10_000)
+        assertEquals(listOf(0L, 300L), loads)
+        assertEquals("Load 2", feed.rows!!.single().title)
+        watched.cancelAndJoin()
+
+        val from = testScheduler.currentTime
+        val alone = launch { feed.run() }
+        advanceTimeBy(10_000)
+        assertEquals(listOf(0L, 300L, from + 2_000), loads)
+        feed.refresh()
+        runCurrent()
+        assertEquals(4, loads.size)
+        alone.cancelAndJoin()
     }
 
     @Test fun `an in-flight stale response cannot clobber a newer watch title`() = runBlocking {
