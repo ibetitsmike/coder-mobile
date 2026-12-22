@@ -21,10 +21,13 @@ import org.connectbot.terminal.TerminalEmulator
 import org.connectbot.terminal.TerminalEmulatorFactory
 import org.connectbot.terminal.VTermKey
 
-internal enum class TerminalKey(val code: Int?) {
+internal enum class TerminalKey(val code: Int?, val arrow: Boolean = false) {
     Escape(VTermKey.ESCAPE), Tab(VTermKey.TAB), Control(null),
-    Up(VTermKey.UP), Down(VTermKey.DOWN), Left(VTermKey.LEFT), Right(VTermKey.RIGHT),
+    Up(VTermKey.UP, true), Down(VTermKey.DOWN, true), Left(VTermKey.LEFT, true), Right(VTermKey.RIGHT, true),
 }
+
+// VTERM_MOD_CTRL
+private const val controlModifier = 4
 
 // Without pings a terminal on a lost network would look connected for minutes.
 private val terminalSockets by lazy { coderHttp.newBuilder().pingInterval(20, TimeUnit.SECONDS).build() }
@@ -148,7 +151,10 @@ internal class TerminalHost(
             control = !control
             return
         }
+        // Shells read Ctrl with an arrow as a move by word. Escape and Tab have
+        // no form with Ctrl that they know.
+        val modifiers = if (control && key.arrow) controlModifier else 0
         control = false
-        emulator.dispatchKey(0, key.code)
+        emulator.dispatchKey(modifiers, key.code)
     }
 }

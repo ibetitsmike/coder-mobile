@@ -1220,6 +1220,8 @@ iOS uses SwiftTerm, which has no Android version. Android uses
 - The socket stays in app code with the bearer token, so no cookie is needed.
   The terminal follows the same protocol, backoff, 30 s detach and alerts as
   iOS, and P30 applies.
+- Control on the key row also applies to the arrows, so Ctrl+Left and
+  Ctrl+Right move by word. On iOS the arrows ignore it.
 - The app never writes terminal output to a log or to storage.
 - Like iOS, the demo has no terminal. Until the app can pick a workspace proxy,
   the terminal connects through the deployment itself.
