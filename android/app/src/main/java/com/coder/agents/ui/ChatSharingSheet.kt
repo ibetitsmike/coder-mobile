@@ -254,7 +254,7 @@ internal fun ShareTargetPicker(model: ChatSharingModel, onDismiss: () -> Unit) {
         modifier = Modifier.semantics { paneTitle = title }) {
         var query by remember { mutableStateOf("") }
         Column(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
-            Text(title, Modifier.padding(horizontal = 24.dp).semantics { heading() }, style = CoderTheme.type.heading)
+            Text(title, Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp).semantics { heading() }, style = CoderTheme.type.heading)
             model.directoryFailure?.let { failure -> FailureRow(failure, retryable = true) { attempt++ } }
             OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                 singleLine = true, placeholder = { Text(stringResource(R.string.share_placeholder)) },
