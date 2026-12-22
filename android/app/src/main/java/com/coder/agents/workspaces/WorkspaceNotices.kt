@@ -181,9 +181,12 @@ internal object WorkspaceNotices {
         val marked = workspace.dormantAt?.atZone(zone)
             ?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(locale)).orEmpty()
         val body = workspace.deletingAt?.let { deleting ->
-            val at = deleting.atZone(zone).format(DateTimeFormatter
-                .ofLocalizedDateTime(FormatStyle.LONG, FormatStyle.SHORT).withLocale(locale))
-            NoticeBody.Text(format.text(R.string.notice_dormant_deleting, listOf(unused, marked, at)))
+            // The web and iOS read "June 15, 2026 at 9:30 AM"; Java's combined
+            // localized style writes a comma, so the day and time are joined.
+            val at = deleting.atZone(zone)
+            val day = DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(locale).format(at)
+            val time = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale).format(at)
+            NoticeBody.Text(format.text(R.string.notice_dormant_deleting, listOf(unused, marked, "$day at $time")))
         } ?: NoticeBody.Text(format.text(R.string.notice_dormant_detail, listOf(unused, marked)))
         return WorkspaceNotice(
             kind = NoticeKind.Dormant,
