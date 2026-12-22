@@ -1,0 +1,57 @@
+{
+  "members": [
+    {
+      "user_id": "9d2e2e42-7cb1-57e5-90c6-d2a98de60c49",
+      "username": "demo",
+      "name": "Demo User",
+      "email": "demo@example.com",
+      "avatar_url": "",
+      "created_at": "2026-01-01T12:00:00Z",
+      "updated_at": "2026-01-01T12:00:00Z",
+      "organization_id": "49e04d68-4a28-51fd-a09d-3f2bee09c587",
+      "roles": [
+        "member"
+      ]
+    },
+    {
+      "user_id": "6f2a2e42-1111-57e5-90c6-d2a98de60c49",
+      "username": "priya",
+      "name": "Priya Sharma",
+      "email": "priya@example.com",
+      "avatar_url": "",
+      "created_at": "2026-01-01T12:00:00Z",
+      "updated_at": "2026-01-01T12:00:00Z",
+      "organization_id": "49e04d68-4a28-51fd-a09d-3f2bee09c587",
+      "roles": [
+        "member"
+      ]
+    },
+    {
+      "user_id": "7c3b2e42-2222-57e5-90c6-d2a98de60c49",
+      "username": "sam",
+      "name": "Sam Ortiz",
+      "email": "sam@example.com",
+      "avatar_url": "",
+      "created_at": "2026-01-01T12:00:00Z",
+      "updated_at": "2026-01-01T12:00:00Z",
+      "organization_id": "49e04d68-4a28-51fd-a09d-3f2bee09c587",
+      "roles": [
+        "member"
+      ]
+    },
+    {
+      "user_id": "8d4c2e42-3333-57e5-90c6-d2a98de60c49",
+      "username": "lena",
+      "name": null,
+      "email": "lena@example.com",
+      "avatar_url": "",
+      "created_at": "2026-01-01T12:00:00Z",
+      "updated_at": "2026-01-01T12:00:00Z",
+      "organization_id": "49e04d68-4a28-51fd-a09d-3f2bee09c587",
+      "roles": [
+        "member"
+      ]
+    }
+  ],
+  "count": 4
+}
