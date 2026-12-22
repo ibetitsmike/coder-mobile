@@ -101,16 +101,23 @@ internal class ProjectAccessModel(
 
     suspend fun load() {
         val load = ++loads
-        failure = null
+        // A refresh must not bring back a row that disabled sharing hides.
+        if (!sharingDisabled) failure = null
         try {
             val loaded = source.projectAccess(project)
-            if (load == loads) entries = loaded
+            if (load == loads) {
+                entries = loaded
+                failure = null
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (_: SessionExpired) {
             onExpired()
         } catch (e: Exception) {
-            if (load == loads && entries == null) failure = e
+            if (load == loads) {
+                failure = e
+                if (sharingDisabled) entries = null
+            }
         }
     }
 

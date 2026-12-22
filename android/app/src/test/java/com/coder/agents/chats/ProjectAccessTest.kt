@@ -163,5 +163,13 @@ class ProjectAccessTest {
         model.load()
         assertNull(model.failure)
         assertEquals(4, model.entries!!.size)
+        // A failed refresh keeps the list, unless sharing was turned off.
+        source.loadFailure = IOException("offline")
+        model.load()
+        assertEquals(4, model.entries!!.size)
+        source.loadFailure = HttpFailure(403)
+        model.load()
+        assertTrue(model.sharingDisabled)
+        assertNull(model.entries)
     }
 }
