@@ -22,6 +22,7 @@ import com.coder.agents.conversation.ChatDraftStore
 import com.coder.agents.conversation.Composer
 import com.coder.agents.conversation.ConversationFeed
 import com.coder.agents.conversation.WorkspaceProxy
+import com.coder.agents.conversation.UsageFeed
 import com.coder.agents.conversation.WorkspaceToolLogs
 import com.coder.agents.conversation.NewChat
 import com.coder.agents.conversation.SkillDirectory
@@ -83,6 +84,7 @@ internal class SignedIn(
         if (demoChoices == null) prefs.edit { putString(key, value) }
         else if (value == null) demoChoices.remove(key) else demoChoices[key] = value
     }
+    val usage = UsageFeed(session)
     val skills = SkillDirectory(session)
     val newChat = NewChat(session, read, skills, save)
     private val pages = WorkspaceRequests(session.account.origin)

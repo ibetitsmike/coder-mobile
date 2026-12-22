@@ -38,7 +38,7 @@ import com.coder.agents.auth.SignedIn
 import com.coder.agents.ui.theme.CoderTheme
 import okhttp3.HttpUrl
 
-private enum class SettingsRoute { General, Skills, Compaction, Mcp, Notifications }
+private enum class SettingsRoute { General, Skills, Compaction, Mcp, Notifications, Usage }
 
 @Composable
 internal fun SettingsScreen(account: SignedIn, scroll: ScrollState, onExpired: () -> Unit,
@@ -58,9 +58,11 @@ internal fun SettingsScreen(account: SignedIn, scroll: ScrollState, onExpired: (
                 }
             }
             SettingsRoute.Notifications -> NotificationSettings(account.prefs, account.session.account.origin, back)
+            SettingsRoute.Usage -> UsageSettings(account.usage, back, onExpired)
         }
         return
     }
+    ObserveUsage(account.usage, onExpired)
     val demo = account.session.demo != null
     val host = if (demo) stringResource(R.string.demo_deployment) else account.session.account.host
     val exit = if (demo) R.string.demo_exit else R.string.sign_out
@@ -94,6 +96,9 @@ internal fun SettingsScreen(account: SignedIn, scroll: ScrollState, onExpired: (
                 }
             }
             if (!demo) SettingsLink(R.string.switch_deployment, onClick = onSwitch)
+            if (account.usage.hasUsage) {
+                SettingsLink(R.string.usage_title, value = usageSummary(account.usage)) { route = SettingsRoute.Usage }
+            }
         }
         Text(stringResource(R.string.settings_agents), Modifier.semantics { heading() }, style = type.label, color = colors.contentSecondary)
         SettingsGroup {
@@ -183,12 +188,17 @@ private fun DashboardLink(label: Int, url: HttpUrl) {
 }
 
 @Composable
-private fun SettingsLink(label: Int, external: Boolean = false, destructive: Boolean = false, onClick: () -> Unit) {
+private fun SettingsLink(label: Int, external: Boolean = false, destructive: Boolean = false,
+    value: UsageSummary? = null, onClick: () -> Unit) {
     val colors = CoderTheme.colors
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onClick)
         .padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(label), Modifier.weight(1f), style = CoderTheme.type.listTitle,
             color = if (destructive) colors.contentDestructive else colors.contentPrimary)
+        value?.let {
+            Text(it.text, Modifier.padding(horizontal = 4.dp), style = CoderTheme.type.listTitle,
+                color = if (it.exceeded) colors.contentDestructive else colors.contentSecondary)
+        }
         if (!destructive) Icon(
             painterResource(if (external) R.drawable.ic_external else R.drawable.ic_conversation_chevron),
             if (external) stringResource(R.string.ws_open_dashboard) else null,

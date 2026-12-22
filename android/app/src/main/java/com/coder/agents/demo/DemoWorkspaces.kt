@@ -48,9 +48,11 @@ internal class DemoWorkspaces(fixture: (String) -> String) {
                 id.isEmpty() -> {
                     val terms = url.queryParameter("q").orEmpty().split(' ')
                     val rows = workspaces.values.filter { workspace ->
-                        terms.all { term -> when (term) {
-                            "user:me", "owner:me" -> true
-                            "outdated:true" -> workspace.optBoolean("outdated")
+                        terms.all { term -> when {
+                            term == "user:me" || term == "owner:me" -> true
+                            term == "outdated:true" -> workspace.optBoolean("outdated")
+                            term.startsWith("organization:") -> workspace.optString("organization_name")
+                                .equals(term.substringAfter(':'), ignoreCase = true)
                             else -> workspace.getString("name").contains(term, ignoreCase = true)
                         } }
                     }.sortedByDescending { it.optBoolean("favorite") }

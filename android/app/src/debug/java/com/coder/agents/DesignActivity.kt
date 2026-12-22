@@ -4,6 +4,12 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -13,8 +19,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import com.coder.agents.auth.Account
 import com.coder.agents.auth.Discovery
 import com.coder.agents.auth.Endpoints
@@ -44,6 +53,8 @@ import com.coder.agents.chats.DiffRef
 import com.coder.agents.conversation.*
 import com.coder.agents.git.*
 import com.coder.agents.ui.AccountButton
+import com.coder.agents.ui.UsageRings
+import com.coder.agents.ui.UsageSettings
 import com.coder.agents.ui.ChatActions
 import com.coder.agents.ui.ChatSharingSheet
 import com.coder.agents.ui.ShareTargetPicker
@@ -76,6 +87,7 @@ import java.io.IOException
 import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import okhttp3.HttpUrl
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
@@ -133,6 +145,7 @@ class DesignActivity : ComponentActivity() {
                             val host = "coder.example.com"
                             AgentsScreen(host, SampleSource, selection,
                                 account = { AccountButton(host, "JL", onAccount = ::finish) },
+                                usage = { UsageRings(remember { sampleUsage(45_000_000, organizations = true) }) {} },
                                 onExpired = ::finish, onChat = chat, onCreate = { screen = "08-composer-model-picker" },
                                 initialActions = when (screen) {
                                     "05-chat-actions" -> "3"
@@ -200,6 +213,13 @@ class DesignActivity : ComponentActivity() {
                             }
                         }
                         "work-summary" -> ConversationScreen(remember { sampleSteps() }, onBack = ::finish, onRetry = {}, onOlder = {}) {}
+                        "usage", "usage-warning", "usage-exceeded", "usage-organizations" -> UsageSettings(remember {
+                            sampleUsage(when (screen) {
+                                "usage-warning" -> 45_000_000
+                                "usage-exceeded" -> 52_100_000
+                                else -> 18_420_000
+                            }, organizations = screen == "usage-organizations")
+                        }, ::finish) {}
                         "08-composer-model-picker", "new-chat-organization" -> composer.NewChat { screen = "04-chats" }
                         else -> WelcomeScreen(onConnect = { screen = "02-deployment-url" }, onDocs = ::finish)
                     }
@@ -585,4 +605,27 @@ private fun sampleWorkspaces(scope: CoroutineScope): WorkspaceController {
         val matches = rows.filter { (!query.outdated || it.outdated) && it.name.contains(query.search.trim(), ignoreCase = true) }
         WorkspaceFeed { WorkspacePage(matches, matches.size) }
     }
+}
+
+private fun sampleUsage(spend: Long, organizations: Boolean): UsageFeed {
+    val period = """"period_start":"${Instant.now().minusSeconds(10L * 86400)}","period_end":"${Instant.now().plusSeconds(20L * 86400)}""""
+    fun amount(spend: Long) = """"effective_budget":{"spend_limit_micros":50000000,"limit_source":"group"},"current_spend_micros":$spend"""
+    fun organization(name: String, spend: Long) =
+        """{"organization":{"id":"$name","name":"$name","display_name":"$name"},${amount(spend)}}"""
+    val rows = listOfNotNull(organization("Coder", spend), organization("Platform team", 52_100_000).takeIf { organizations })
+    val client = OkHttpClient.Builder().addInterceptor { chain ->
+        val path = chain.request().url.encodedPath
+        val data = when {
+            path.endsWith("/entitlements") -> """{"has_license":true,"features":{"aibridge":{"entitlement":"entitled","enabled":true}}}"""
+            path.endsWith("/ai/spend") -> "{$period,${amount(spend)}}"
+            path.endsWith("/ai/spend/organizations") -> """{$period,"organization_id":"Coder","organizations":[${rows.joinToString()}]}"""
+            path.endsWith("/workspace-quota") -> """{"credits_consumed":24,"budget":120}"""
+            path.endsWith("/organizations") -> """[{"id":"Coder","name":"Coder","is_default":true}]"""
+            else -> """{"count":3}"""
+        }
+        Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+            .body(data.toResponseBody("application/json".toMediaType())).build()
+    }.build()
+    val origin = "https://coder.example.com/".toHttpUrl()
+    return UsageFeed(Session(Account(origin, "client", origin, origin, "sample", "demo", Tokens("sample", "sample")), OAuth(client)) {})
 }
