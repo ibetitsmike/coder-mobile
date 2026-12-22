@@ -98,6 +98,9 @@ internal class PortsModel(
         private set
     private var latest = 0
 
+    // False until the newest request for the shares succeeds.
+    private var current by mutableStateOf(false)
+
     var query by mutableStateOf("")
     var formPort by mutableStateOf("")
     var formProtocol by mutableStateOf("http")
@@ -146,9 +149,13 @@ internal class PortsModel(
     // A slower, older answer never replaces a newer one.
     private suspend fun loadShares() {
         val request = ++latest
+        current = false
         attempt {
             val loaded = decodePortShares(session.get(requests.portShares(workspace.id))).filter { it.agentName == agent.name }
-            if (request == latest) shares = loaded
+            if (request == latest) {
+                shares = loaded
+                current = true
+            }
         }
     }
 
@@ -183,9 +190,9 @@ internal class PortsModel(
     val formLevel get() = chosenLevel ?: defaultLevel
     val controls get() = canUpdate && maxLevel != null && canShare
 
-    // A change sends the share's other values back, so old ones could undo
-    // someone's change, such as making a port public again.
-    val canChange get() = controls && pendingPort == null && failure == null
+    // A change replaces the whole share, so one made from a missing or old list
+    // could undo a setting, such as making a port public again.
+    val canChange get() = controls && pendingPort == null && current
     val canSubmitForm get() = canChange && parsePort(formPort) != null && allows(formLevel)
 
     suspend fun share(port: ListeningPort) = upsert(port.port, defaultLevel, listeningProtocol)

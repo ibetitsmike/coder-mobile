@@ -43,6 +43,7 @@ class PortsTest {
     private var entitlementsFail = false
     private var refusal: String? = null
     private var sharesFail = false
+    private var onShares = {}
     private val shares = mutableListOf(JSONObject("""{"agent_name":"main","port":8080,"share_level":"authenticated","protocol":"http"}"""),
         JSONObject("""{"agent_name":"other","port":3000,"share_level":"public","protocol":"http"}"""))
     private val changes = mutableListOf<Pair<String, String>>()
@@ -67,7 +68,10 @@ class PortsTest {
                         val change = JSONObject(body)
                         shares.removeAll { it.getInt("port") == change.getInt("port") }
                         if (request.method == "POST") shares.add(change)
-                    } else if (sharesFail) throw IOException()
+                    } else {
+                        onShares()
+                        if (sharesFail) throw IOException()
+                    }
                     JSONObject().put("shares", JSONArray(shares)).toString()
                 }
                 else -> throw IOException(path)
@@ -212,6 +216,24 @@ class PortsTest {
         assertNull(model.failure)
         assertTrue(model.setProtocol(model.shares!!.single(), "https"))
         assertEquals(PortShare("main", 8080, "authenticated", "https"), model.shares!!.single())
+    }
+
+    @Test fun `nothing can change while the shares load or reload`() = runBlocking {
+        val model = model()
+        repeat(2) {
+            val asked = CountDownLatch(1)
+            val answer = CountDownLatch(1)
+            onShares = { asked.countDown(); answer.await() }
+            val load = launch { model.load() }
+            withTimeout(5_000) { while (asked.count > 0 || !model.controls) yield() }
+            assertFalse(model.canChange)
+            assertFalse(model.share(ListeningPort("storefront", 8080)))
+            answer.countDown()
+            load.join()
+            onShares = {}
+            assertTrue(model.canChange)
+        }
+        assertEquals(0, changes.size)
     }
 
     @Test fun `a refused form keeps its values`() = runBlocking {
