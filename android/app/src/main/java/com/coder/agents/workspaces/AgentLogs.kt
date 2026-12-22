@@ -11,6 +11,8 @@ import com.coder.agents.conversation.partTime
 import java.io.IOException
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -250,13 +252,17 @@ internal class AgentLogsModel(
     }
 
     // Merges one frame; visible to tests. Returns whether the entries changed.
-    internal fun merge(frame: String): Boolean {
-        val fresh = decodeAgentLogEntries(frame)
-        val known = entries.mapTo(HashSet()) { it.id }
-        val unseen = fresh.filter { known.add(it.id) }
-        if (unseen.isEmpty()) return false
-        lastId = maxOf(lastId, unseen.maxOf { it.id })
-        entries = (entries + unseen).sortedWith(compareBy({ it.sortKey().first }, { it.sortKey().second })).takeLast(maxAgentLogEntries)
+    internal suspend fun merge(frame: String): Boolean {
+        val current = entries
+        val (last, merged) = withContext(Dispatchers.Default) {
+            val known = current.mapTo(HashSet()) { it.id }
+            val unseen = decodeAgentLogEntries(frame).filter { known.add(it.id) }
+            if (unseen.isEmpty()) null
+            else unseen.maxOf { it.id } to (current + unseen)
+                .sortedWith(compareBy({ it.sortKey().first }, { it.sortKey().second })).takeLast(maxAgentLogEntries)
+        } ?: return false
+        lastId = maxOf(lastId, last)
+        entries = merged
         return true
     }
 }

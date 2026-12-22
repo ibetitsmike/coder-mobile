@@ -65,7 +65,7 @@ class AgentLogsTest {
 
     private fun model(vararg frames: String): AgentLogsModel {
         val model = AgentLogsModel("agent-1", session, BuildRequests(origin), OkHttpClient(), expired = {})
-        frames.forEach { model.merge(it) }
+        runBlocking { frames.forEach { model.merge(it) } }
         return model
     }
 
@@ -153,7 +153,7 @@ class AgentLogsTest {
             .forEach { (name, index) -> assertEquals(index, agentLogColorIndex(name)) }
     }
 
-    @Test fun `merge orders by time without repeats`() {
+    @Test fun `merge orders by time without repeats`() = runBlocking {
         val logs = model(frame(line(2, script, "b"), line(1, script, "a")))
         assertEquals(listOf(1L, 2L), logs.entries.map { it.id })
         // A reconnect replays a line and adds one that ran earlier.
@@ -162,7 +162,7 @@ class AgentLogsTest {
         assertFalse(logs.merge(frame(line(2, script, "b"))))
     }
 
-    @Test fun `merge drops the oldest lines past the bound`() {
+    @Test fun `merge drops the oldest lines past the bound`() = runBlocking {
         val logs = model()
         val flood = (1..maxAgentLogEntries + 1).map { id ->
             JSONObject().put("id", id).put("output", "line").put("source_id", script)
