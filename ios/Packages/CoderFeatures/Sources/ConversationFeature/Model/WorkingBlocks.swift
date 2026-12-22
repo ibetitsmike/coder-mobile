@@ -41,6 +41,9 @@ struct WorkingBlock: Hashable, Sendable {
     /// Distinct model messages, including a nonempty live step.
     var stepCount: Int
     var isLive: Bool
+    /// The block is live, but a reply or a tool that needs the user already
+    /// streams after it (`WorkingBlockState`, coder/coder#32550).
+    var isReplying = false
     /// Unloaded older history may hold earlier rows of this block.
     var isPartial: Bool
     var startedAt: Date?
@@ -638,6 +641,10 @@ func groupWorkingBlocks(_ rows: [TimelineRow], entries: [ParsedMessageEntry], op
     var blockOfPiece: [[Int: WorkingBlock]] = rows.map { _ in [:] }
     var rowInBlock = rows.map { _ in false }
 
+    // A retry or reconnect also closes the block, without a reply.
+    let liveRowReplies = splitRowPieces(options.liveBlocks, tools: options.liveTools).pieces.contains { $0.kind == .output }
+        || options.liveTools.contains { uncollapsibleTools.contains($0.name) }
+
     let blocks = blockDrafts.enumerated().map { draftIndex, draft -> WorkingBlock in
         let last = draft.slices[draft.slices.count - 1]
         let workPieces = draft.slices.flatMap { slice in slice.workOrdinals.map { (rowIndex: slice.rowIndex, workOrdinal: $0) } }
@@ -660,6 +667,7 @@ func groupWorkingBlocks(_ rows: [TimelineRow], entries: [ParsedMessageEntry], op
             liveWorkOrdinal: draft.slices.first { $0.rowIndex == liveRowIndex }?.workOrdinals.first,
             stepCount: draft.steps.count + (draft.hasLiveStep ? 1 : 0),
             isLive: isLive,
+            isReplying: isLive && draft.closedBy == .live && liveRowReplies,
             isPartial: draft.isPartial,
             startedAt: draft.times.min(),
             endedAt: isLive ? nil : draft.times.max()

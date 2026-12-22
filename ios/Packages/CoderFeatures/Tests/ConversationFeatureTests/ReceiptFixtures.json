@@ -39,7 +39,7 @@
       {"tool_name": "execute", "args": {"command": "git push"}, "call_created_at": "2026-12-18T09:00:04Z", "result": {"output": "", "exit_code": 0, "wall_duration_ms": 4000}, "result_created_at": "2026-12-18T09:00:08Z", "parsed_commands": [["git", "push"]], "is_error": false},
       {"tool_name": "execute", "args": {"command": "gh pr checks --watch"}, "call_created_at": "2026-12-18T09:00:16Z", "parsed_commands": [["gh", "pr", "checks", "--watch"]], "running": true}
     ],
-    "expected": {"shape": "card", "live": true, "header": "Working for 8m 27s", "steps": "5 steps", "lines": [{"label": "Running gh pr…", "running": true, "elapsed": "8m 11s"}], "tally": null}
+    "expected": {"shape": "card", "live": true, "header": "Working for 8m 27s", "steps": "5 steps", "lines": [{"label": "Ran git push", "duration": "4s"}, {"label": "Running gh pr…", "running": true, "elapsed": "8m 11s"}], "tally": null}
   },
   {
     "id": "F05",
@@ -47,7 +47,7 @@
     "tools": [
       {"tool_name": "read_file", "args": {"path": "a.go"}, "call_created_at": "2026-12-18T09:00:01Z", "result": {"content": "..."}, "result_created_at": "2026-12-18T09:00:01Z"}
     ],
-    "expected": {"shape": "card", "live": true, "header": "Working for 12s", "steps": "1 step", "lines": [{"label": "Thinking about the gofumpt diff", "running": true, "elapsed": "4s"}], "tally": null}
+    "expected": {"shape": "card", "live": true, "header": "Working for 12s", "steps": "1 step", "lines": [{"label": "Read a.go"}, {"label": "Thinking about the gofumpt diff", "running": true, "elapsed": "4s"}], "tally": null}
   },
   {
     "id": "F06",

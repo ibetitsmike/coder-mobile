@@ -151,6 +151,14 @@ private func pageCount(_ count: Int) -> String? {
     return count == 1 ? L10n.string("tool.webSearch.onePage") : L10n.format("tool.webSearch.pages", count)
 }
 
+/// One step of a working block that is still working, oldest first.
+enum LiveStep {
+    case tool(MergedTool)
+    case thought(id: String, text: String, startedAt: Date?, running: Bool)
+    /// The next step has not started streaming.
+    case waiting
+}
+
 struct ReceiptSummary: Equatable {
     enum Shape: String { case header, line, card }
     let shape: Shape
@@ -158,16 +166,43 @@ struct ReceiptSummary: Equatable {
     var tally: [String] = []
     var failures = 0
 
-    init(tools: [MergedTool], live: Bool, thinking: StreamState? = nil, context: ToolPresentationContext) {
-        if live {
-            shape = .card
-            lines = tools.lazy.filter { $0.status == .running }.compactMap(Fact.init).prefix(2).map { $0.line(context) }
-            if lines.isEmpty, let thinking, thinking.thinkingEndedAt == nil, case .thinking(let text) = thinking.blocks.last {
-                let title = thinkingDisclosureDisplay(text, isStreaming: true).title
-                lines = [ReceiptLine(id: "thinking", icon: "lightbulb", label: title, running: true, startedAt: thinking.thinkingStartedAt?.date)]
+    static let newestStepCount = 3
+
+    /// The newest steps, finished or running (`getBlockPeek`,
+    /// `WorkingBlockPeek.tsx`, coder/coder#32550).
+    init(newest steps: [LiveStep], context: ToolPresentationContext) {
+        shape = .card
+        var index = steps.endIndex
+        while index > steps.startIndex, lines.count < Self.newestStepCount {
+            index -= 1
+            switch steps[index] {
+            case .waiting:
+                lines.append(.thinking(id: "waiting", label: L10n.string("live.thinking"), running: true))
+            case .thought(let id, let text, let startedAt, let running):
+                let title = thinkingDisclosureDisplay(text, isStreaming: running).title
+                lines.append(.thinking(id: id, label: title, running: running, startedAt: startedAt))
+            case .tool(let tool):
+                guard let fact = Fact(tool) else { continue }
+                var line = fact.line(context)
+                if tool.name == "read_file" {
+                    // Consecutive reads are one row, as in the open block.
+                    var reads = [tool]
+                    while index > steps.startIndex, case .tool(let earlier) = steps[index - 1], earlier.name == "read_file" {
+                        index -= 1
+                        reads.append(earlier)
+                    }
+                    if reads.count > 1, let group = presentReadFileGroup(reads) {
+                        line = ReceiptLine(id: reads[reads.count - 1].id, icon: group.icon, label: group.label,
+                                           running: group.status == .running, failed: group.isError, policy: group.hookRewritten)
+                    }
+                }
+                lines.append(line)
             }
-            return
         }
+        lines.reverse()
+    }
+
+    init(tools: [MergedTool], context: ToolPresentationContext) {
         let facts = tools.compactMap(Fact.init)
         if facts.count < 2 {
             shape = facts.isEmpty ? .header : .line
@@ -265,11 +300,58 @@ struct ReceiptSummary: Equatable {
     }
 }
 
+private extension ReceiptLine {
+    static func thinking(id: String, label: String, running: Bool, startedAt: Date? = nil) -> ReceiptLine {
+        ReceiptLine(id: id, icon: "lightbulb", label: label, running: running, startedAt: startedAt)
+    }
+}
+
 extension TranscriptBlock {
+    /// The steps the collapsed card previews: none once a reply streams.
+    func liveSteps(transcript: ConversationTranscript) -> [LiveStep] {
+        guard block.isLive, !block.isReplying else { return [] }
+        var steps: [LiveStep] = []
+        var seen: Set<String> = []
+        var thoughts = 0
+        for member in slices {
+            var isLiveRow = false
+            let blocks: [RenderBlock]
+            let calls: [MergedTool]
+            switch member.row {
+            case .message(let entry, _, _):
+                (blocks, calls) = (entry.parsed.blocks, entry.parsed.tools)
+            case .live:
+                (blocks, calls) = (transcript.liveBlocks, transcript.liveTools)
+                isLiveRow = true
+            }
+            let content = sliceContent(blocks: blocks, tools: calls, pieceRange: member.slice.pieceRange, hideAttachments: true)
+            let tools = Dictionary(content.tools.map { ($0.id, $0) }) { first, _ in first }
+            for (index, block) in content.blocks.enumerated() {
+                switch block {
+                case .thinking(let text):
+                    let isStreaming = isLiveRow && content.endsRow && index == content.blocks.count - 1
+                        && transcript.liveStream?.thinkingEndedAt == nil
+                    // Counted, so a thought keeps its ID when its step persists.
+                    steps.append(.thought(id: "thought-\(thoughts)", text: text,
+                                          startedAt: isStreaming ? transcript.liveStream?.thinkingStartedAt?.date : nil, running: isStreaming))
+                    thoughts += 1
+                case .tool(let id):
+                    if let tool = tools[id], seen.insert(id).inserted { steps.append(.tool(tool)) }
+                default: break
+                }
+            }
+            if isLiveRow, content.endsRow,
+               showsGenericThinking(phase: transcript.liveStatus.phase, blocks: content.blocks, tools: content.tools) {
+                steps.append(.waiting)
+            }
+        }
+        return steps
+    }
+
     func receipt(transcript: ConversationTranscript, context: ToolPresentationContext) -> ReceiptSummary {
+        if block.isLive { return ReceiptSummary(newest: liveSteps(transcript: transcript), context: context) }
         var tools: [MergedTool] = []
         var seen: Set<String> = []
-        var thinking: StreamState?
         for member in slices {
             let blocks: [RenderBlock]
             let calls: [MergedTool]
@@ -280,11 +362,10 @@ extension TranscriptBlock {
             case .live:
                 blocks = transcript.liveBlocks
                 calls = transcript.liveTools
-                if case .thinking = blocks.last { thinking = transcript.liveStream }
             }
             let content = sliceContent(blocks: blocks, tools: calls, pieceRange: member.slice.pieceRange, hideAttachments: true)
             tools += content.tools.filter { seen.insert($0.id).inserted }
         }
-        return ReceiptSummary(tools: tools, live: block.isLive, thinking: thinking, context: context)
+        return ReceiptSummary(tools: tools, context: context)
     }
 }
