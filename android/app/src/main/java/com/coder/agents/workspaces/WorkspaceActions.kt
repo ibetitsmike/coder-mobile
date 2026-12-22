@@ -103,8 +103,16 @@ internal class BuildRequests(private val origin: HttpUrl) {
     fun followBuildLogs(id: String): HttpUrl = logs(id).newBuilder()
         .addQueryParameter("follow", "true").addQueryParameter("after", "-1").build()
 
-    fun followAgentLogs(id: String): HttpUrl = api("workspaceagents", id).addPathSegment("logs")
-        .addQueryParameter("follow", "true").addQueryParameter("after", "0").build()
+    // The first watch reads from the start (useAgentLogs.ts); a reconnect
+    // resumes after the last line.
+    fun agentLogs(id: String, after: Long = 0): HttpUrl {
+        require(after >= 0)
+        val url = api("workspaceagents", id).addPathSegment("logs").addQueryParameter("follow", "true")
+        if (after > 0) url.addQueryParameter("after", after.toString())
+        return url.build()
+    }
+
+    fun followAgentLogs(id: String): HttpUrl = agentLogs(id)
 
     fun history(workspaceId: String, offset: Int): HttpUrl {
         require(offset >= 0)

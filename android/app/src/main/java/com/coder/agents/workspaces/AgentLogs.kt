@@ -1,13 +1,14 @@
 package com.coder.agents.workspaces
 
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.coder.agents.auth.Session
 import com.coder.agents.auth.SessionExpired
+import com.coder.agents.auth.coderHttp
 import com.coder.agents.auth.readSocket
 import com.coder.agents.conversation.partTime
+import java.io.IOException
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import org.json.JSONArray
@@ -157,4 +158,85 @@ internal fun agentLogsFileName(agentName: String, tab: AgentLogTab): String {
         .replace(Regex("[^a-z0-9]+"), "-")
         .trim('-')
     return "$agentName-${slug.ifEmpty { tab.id }}.txt"
+}
+
+// One frame of the agent logs socket (useAgentLogs.ts): malformed frames are
+// ignored and malformed rows are skipped so one bad line never ends the watch.
+internal fun decodeAgentLogEntries(frame: String): List<AgentLogEntry> = buildList {
+    val logs = try {
+        JSONArray(frame)
+    } catch (_: JSONException) {
+        return@buildList
+    }
+    for (index in 0 until logs.length()) {
+        val log = logs.optJSONObject(index) ?: continue
+        try {
+            val output = log.getString("output").substringAfterLast('\r')
+            add(AgentLogEntry(
+                id = log.logId(),
+                sourceId = log.optString("source_id"),
+                level = log.optString("level"),
+                output = output,
+                plain = plainLog(output),
+                created = log.partTime("created_at"),
+            ))
+        } catch (_: JSONException) {
+            // Skip the malformed line.
+        }
+    }
+}
+
+// The watch keeps at most this many lines; older lines fall off the top
+// instead of growing without bound while the agent keeps writing.
+internal const val maxAgentLogEntries = 4000
+
+// Streams one agent's startup logs (AgentLogsModel.swift): each frame merges
+// into the sorted entries, and a reconnect or a retry resumes after the last
+// line seen so nothing duplicates or goes missing.
+internal class AgentLogsModel(
+    val agentId: String,
+    private val session: Session,
+    private val requests: BuildRequests,
+    private val expired: () -> Unit,
+) {
+    var entries by mutableStateOf<List<AgentLogEntry>>(emptyList())
+        private set
+    var loading by mutableStateOf(true)
+        private set
+    // The stream ended without the screen closing it.
+    var failed by mutableStateOf(false)
+        private set
+
+    private var lastId = 0L
+
+    suspend fun watch() {
+        failed = false
+        loading = entries.isEmpty()
+        try {
+            session.readSocket(requests.agentLogs(agentId, lastId), coderHttp) { frame ->
+                merge(frame)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: SessionExpired) {
+            expired()
+            return
+        } catch (_: IOException) {
+            // A failed handshake shows the same failure notice as a closed socket.
+        }
+        loading = false
+        failed = true
+    }
+
+    // Merges one frame; visible to tests. Returns whether the entries changed.
+    internal fun merge(frame: String): Boolean {
+        val fresh = decodeAgentLogEntries(frame)
+        val known = entries.mapTo(HashSet()) { it.id }
+        val unseen = fresh.filter { known.add(it.id) }
+        if (unseen.isEmpty()) return false
+        lastId = maxOf(lastId, unseen.maxOf { it.id })
+        entries = (entries + unseen).sortedWith(compareBy({ it.sortKey().first }, { it.sortKey().second })).takeLast(maxAgentLogEntries)
+        loading = false
+        return true
+    }
 }

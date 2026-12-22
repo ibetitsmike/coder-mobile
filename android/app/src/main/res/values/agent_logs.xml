@@ -1,0 +1,22 @@
+<resources>
+    <!-- Agent startup logs, DECISIONS.md P21; the strings copy the web's
+         AgentRow logs panel and iOS agentLogs strings. -->
+    <string name="agent_logs_title">Startup logs</string>
+    <string name="agent_logs_all">All logs</string>
+    <string name="agent_logs_search">Search logs</string>
+    <string name="agent_logs_copy">Copy</string>
+    <string name="agent_logs_copied">Copied</string>
+    <string name="agent_logs_share">Share</string>
+    <string name="agent_logs_empty">This agent has no startup logs.</string>
+    <string name="agent_logs_empty_starting">No startup logs yet.</string>
+    <string name="agent_logs_no_matches">No matching lines</string>
+    <string name="agent_logs_failed_tab">Failed</string>
+    <string name="agent_logs_problem">Startup problem</string>
+    <string name="agent_logs_overflowed">Logs overflowed</string>
+    <string name="agent_logs_overflowed_detail">Startup logs exceeded the max size of 1MB, and will not continue to be written to the database. Logs will continue to be written to the /tmp/coder-startup-script.log file in the workspace.</string>
+    <string name="agent_logs_watch_failed">Unable to watch \"%1$s\" agent logs.</string>
+    <plurals name="agent_logs_running">
+        <item quantity="one">%1$d script running</item>
+        <item quantity="other">%1$d scripts running</item>
+    </plurals>
+</resources>
