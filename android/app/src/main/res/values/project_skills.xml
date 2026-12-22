@@ -52,7 +52,7 @@
     <string name="project_skills_editor_description_label">Description</string>
     <string name="project_skills_editor_description_placeholder">When to use this skill</string>
     <string name="project_skills_editor_action">Show as action</string>
-    <string name="project_skills_editor_action_help">Adds a button above the composer in this project\'s chats that inserts the skill.</string>
+    <string name="project_skills_editor_action_help">Adds a button to the composer menu in this project\'s chats that inserts the skill.</string>
     <string name="project_skills_editor_display_name">Display name</string>
     <string name="project_skills_editor_display_name_help">Shown on the action button. Uses the name when empty.</string>
     <string name="project_skills_editor_display_name_placeholder">Review database query</string>

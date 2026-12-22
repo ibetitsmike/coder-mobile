@@ -135,8 +135,8 @@ project from its menu. Deleting asks for its name and keeps its chats.
 
 On a project page, **Project skills** lists the project's skills. With
 permission, add a skill by hand or from a `SKILL.md` file, edit it, delete it,
-or turn it on and off. A skill can also show as an action above the composer
-in the project's chats. Unsaved edits survive rotation and a killed process.
+or turn it on and off. A skill can also show as an action in the composer menu
+of the project's chats. Unsaved edits survive rotation and a killed process.
 
 The filter sheet picks the pull request and chat statuses, the source, unread
 chats and the archive view, and can group the list by date or chat status.

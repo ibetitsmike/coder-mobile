@@ -147,7 +147,7 @@ private fun SkillSection(account: SignedIn, skills: List<ManagedSkill>, org: Ski
         enabled = !busy, role = Role.Switch, onValueChange = { update(org.useInChats(null, it)) }),
         verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(R.string.skills_use_all), Modifier.weight(1f), style = CoderTheme.type.body)
-        Switch(!prefs.disabled, onCheckedChange = null, enabled = !busy)
+        Switch(!prefs.disabled, onCheckedChange = null, enabled = !busy, colors = coderSwitchColors())
     }
     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
     if (editor == null && removing == null) error?.let { Text(it, color = CoderTheme.colors.contentDestructive) }
@@ -164,7 +164,7 @@ private fun SkillSection(account: SignedIn, skills: List<ManagedSkill>, org: Ski
                 val label = stringResource(if (org == null) R.string.skills_enable else R.string.skills_use, skill.name)
                 Switch(if (prefs == null) skill.enabled else skill.id !in prefs.excluded,
                     { update(org?.useInChats(skill.id, it) ?: personal.enable(skill.name, it)) },
-                    Modifier.semantics { contentDescription = label }, enabled = !busy && prefs?.disabled != true)
+                    Modifier.semantics { contentDescription = label }, enabled = !busy && prefs?.disabled != true, colors = coderSwitchColors())
             }
             var menu by remember { mutableStateOf(false) }
             Box {

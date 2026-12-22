@@ -161,11 +161,12 @@ private fun SkillRow(
     val download = LocalAttachmentDownload.current
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(
-            Modifier.weight(1f).heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onOpen).padding(vertical = 8.dp),
+            Modifier.weight(1f).heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onOpen).padding(top = 8.dp, end = 12.dp, bottom = 8.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(skill.name, Modifier.weight(1f, fill = false), style = type.listTitle,
+            // The badges wrap below a name that needs the full width.
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                Text(skill.name, style = type.listTitle,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (skill.action) SkillBadge(stringResource(R.string.project_skills_row_action))
                 if (!skill.modelInvocable) SkillBadge(stringResource(R.string.project_skills_row_manual_only))
@@ -184,6 +185,7 @@ private fun SkillRow(
                 onCheckedChange = { scope.launch { model.setEnabled(skill, it) } },
                 Modifier.semantics { contentDescription = label },
                 enabled = !model.isPending(skill),
+                colors = coderSwitchColors(),
             )
         } else {
             // A read-only viewer sees iOS's check or cross instead.
@@ -394,7 +396,7 @@ private fun SkillSwitch(title: Int, help: Int, checked: Boolean, enabled: Boolea
             Text(stringResource(title), style = CoderTheme.type.body)
             Text(stringResource(help), style = CoderTheme.type.caption, color = CoderTheme.colors.contentSecondary)
         }
-        Switch(checked, onCheckedChange = null, enabled = enabled)
+        Switch(checked, onCheckedChange = null, enabled = enabled, colors = coderSwitchColors())
     }
 }
 
@@ -543,8 +545,8 @@ internal fun SkillsSetupCard(model: ProjectSkillsModel, onOpen: () -> Unit) {
             style = type.mono, color = colors.contentSecondary,
             modifier = Modifier.padding(start = 12.dp, top = 18.dp, bottom = 8.dp).semantics { heading() })
         SettingsGroup {
-            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onOpen)
-                .padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onOpen),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Icon(painterResource(R.drawable.ic_sparkle), null, Modifier.size(20.dp), tint = colors.contentSecondary)
                 Text(stringResource(R.string.project_skills_title), Modifier.weight(1f),
