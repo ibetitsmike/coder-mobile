@@ -1,5 +1,6 @@
 package com.coder.agents.conversation
 
+import com.coder.agents.auth.Session
 import okhttp3.HttpUrl
 import okhttp3.Request
 import org.json.JSONObject
@@ -98,3 +99,12 @@ internal class ModelOverridesRequests(private val origin: HttpUrl) {
 internal fun defaultOverrideModes(context: String): List<String> =
     if (context == overrideRoot) listOf(overrideModeChatDefault)
     else listOf(overrideModeDeploymentDefault, overrideModeChatDefault)
+
+// The Agents settings row gate (ChatsSidebar's SettingsPanel.tsx:84): the
+// default organization's enabled flag, else the first, else no row.
+internal suspend fun Session.defaultOverridesEnabled(): Boolean? {
+    val origin = account.origin
+    val organizations = decodeOrganizations(get(NewChatRequests(origin).organizations))
+    val organization = organizations.firstOrNull { it.default } ?: organizations.firstOrNull() ?: return null
+    return parsePersonalOverrides(get(ModelOverridesRequests(origin).overrides(organization.id))).enabled
+}
