@@ -79,6 +79,7 @@ import com.coder.agents.ui.AccountButton
 import android.graphics.Paint
 import com.coder.agents.ui.UsageRings
 import com.coder.agents.ui.UsageSettings
+import com.coder.agents.ui.CapacityCallout
 import com.coder.agents.ui.ChatActions
 import com.coder.agents.ui.EmojiPickerSheet
 import com.coder.agents.ui.ChatSharingSheet
@@ -354,6 +355,18 @@ class DesignActivity : ComponentActivity() {
                             val draft = retain { mutableStateOf<QuestionDraft?>(null) }
                             ConversationScreen(view, onBack = ::finish, onRetry = {}, onOlder = {}) {
                                 PinnedQuestions(view, {}, draft)
+                                composer.Controls(view)
+                            }
+                        }
+                        "queued-capacity", "queued-capacity-licensed", "queued-capacity-hours", "queued-capacity-admin",
+                        "queued-capacity-admin-licensed" -> {
+                            val view = remember { sampleConversation() }
+                            val licensed = screen != "queued-capacity" && screen != "queued-capacity-admin"
+                            val hours = if (screen == "queued-capacity-hours") ""","agent_runtime_hours":{"enabled":true,"actual":500,"hard_limit":500}""" else ""
+                            val notice = CapacityNotice.decode(JSONObject("""{"has_license":$licensed,"features":{"aibridge":{}$hours}}"""),
+                                managesLicenses = screen in setOf("queued-capacity-admin", "queued-capacity-admin-licensed"))
+                            ConversationScreen(view, onBack = ::finish, onRetry = {}, onOlder = {}) {
+                                CapacityCallout(notice, "https://coder.example.com/".toHttpUrl())
                                 composer.Controls(view)
                             }
                         }

@@ -101,6 +101,7 @@ internal fun ConversationRoute(feed: ConversationFeed, onExpired: () -> Unit, on
                     ConversationScreen(view, onBack.takeUnless { split }, onRetry = { retry++ }, onOlder = feed::older, feed = feed,
                         onPanel = if (chat == null) null else ::togglePanel, panelOpen = panelContent != null, unread = unread,
                         onActions = if (chat != null && feed.id !in actions.pending) ({ actions.show(feed.id) }) else null) {
+                        view.capacity?.takeIf { view.queuedForCapacity }?.let { CapacityCallout(it, feed.origin) }
                         PinnedQuestions(view, feed::submit, questionDraft)
                         ComposerBar(view, feed, pick, if (focusAfterGit) ({ focusAfterGit = false }) else null)
                     }

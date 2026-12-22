@@ -78,6 +78,7 @@ internal data class ChatRecord(
     val summary: ChatSummary? = null,
     val linkedFiles: Set<String>? = null,
     val buildId: String? = null,
+    val queuedForCapacity: Boolean = false,
 )
 
 internal enum class LoadFailure { Missing, Failed }
@@ -112,6 +113,7 @@ internal data class ConversationView(
     val proxyWildcard: String? = null,
     val starting: Boolean = false,
     val startError: StartError? = null,
+    val capacity: CapacityNotice? = null,
 ) {
     fun actionSummary(row: ChatSummary?): ChatSummary? {
         val record = record ?: return null
@@ -124,6 +126,8 @@ internal data class ConversationView(
     val workspaceConnected get() = workspace?.uploads(record?.agent) == true
     val status get() = history?.status ?: record?.status
     val active get() = status.isActiveTurn()
+    // The stream can end the turn before the record is read again.
+    val queuedForCapacity get() = record?.queuedForCapacity == true && status == "running"
 }
 
 internal class ConversationFeed(
@@ -487,6 +491,7 @@ internal class ConversationFeed(
             launch { loadSkills() }
             launch { loadPrompts() }
             launch { queuePermissions() }
+            launch { loadCapacity() }
             launch { previews?.load() }
             if (returning) launch {
                 val preferences = preferences() ?: return@launch
@@ -573,7 +578,7 @@ internal class ConversationFeed(
             chat.optional("workspace_id")?.takeIf(::validResourceId), chat.optJSONObject("last_error")?.optional("message"),
             settings, settings.owner == session.account.id, titleUpdatedAt, chat.optional("agent_id"),
             chat.optJSONObject("context")?.let(PinnedContext::decode), summary, chat.linkedChatFiles(),
-            chat.string("build_id").takeIf(::validWorkspaceId))
+            chat.string("build_id").takeIf(::validWorkspaceId), chat.opt("queued_for_capacity") == true)
     }
 
     private suspend fun loadParent() {
@@ -609,6 +614,31 @@ internal class ConversationFeed(
                 if (allowed != null) break
                 permissions.receive()
                 state.update { it.copy(composer = it.composer.copy(permission = QueuePermission.Checking)) }
+            }
+        }
+    }
+
+    private suspend fun loadCapacity() {
+        state.map { it.queuedForCapacity }.distinctUntilChanged().collectLatest { queued ->
+            if (!queued) return@collectLatest
+            val origin = session.account.origin
+            val licenses = optionalRequest { JSONObject(session.request(origin.licensePermission())).optBoolean(viewLicenses) } ?: false
+            while (true) {
+                val notice = optionalRequest {
+                    val entitlements = try {
+                        session.get(NewChatRequests(origin).entitlements)
+                    } catch (e: HttpFailure) {
+                        // A Community build has no entitlements route (getEntitlements, api.ts).
+                        if (e.status != 404) throw e
+                        "{}"
+                    }
+                    CapacityNotice.decode(JSONObject(entitlements), licenses)
+                }
+                if (notice != null) {
+                    state.update { it.copy(capacity = notice) }
+                    break
+                }
+                delay(5000)
             }
         }
     }
