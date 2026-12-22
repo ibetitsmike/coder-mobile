@@ -28,7 +28,8 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.Request
 
-private const val minAttentionRefreshMillis = 350L
+// One turn sends several events in its first seconds.
+private const val minAttentionRefreshMillis = 5_000L
 private const val needsYouId = "needs_you"
 private const val routePrefix = "com.coder.agents.OPEN."
 

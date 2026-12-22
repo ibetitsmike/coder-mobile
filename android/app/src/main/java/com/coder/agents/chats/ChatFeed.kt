@@ -6,6 +6,9 @@ import androidx.compose.runtime.setValue
 import com.coder.agents.auth.SessionExpired
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.withTimeoutOrNull
+
+private const val watchWait = 2_000L
 
 private typealias ChatPatch = (List<ChatSummary>) -> List<ChatSummary>
 
@@ -44,6 +47,9 @@ internal class ChatFeed(val query: ChatQuery, private val fetch: suspend (Int) -
     }
 
     suspend fun run() {
+        // The watch asks for a load when it opens, because it missed what changed before. With rows
+        // to show, that load is enough. Without a watch the list still loads.
+        if (rows != null) withTimeoutOrNull(watchWait) { requests.receive() }
         refresh()
         for (request in requests) {
             val append = !reload
