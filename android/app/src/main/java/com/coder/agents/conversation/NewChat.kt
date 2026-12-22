@@ -110,7 +110,8 @@ internal class NewChat(
         if (state.submitting || state.created != null) return
         state = state.copy(loading = true, setup = null, failed = false, denied = false, error = null)
         try {
-            val loaded = withContext(Dispatchers.Default) {
+            // The draft can change while this loads, so only the loaded values go in.
+            val apply: (NewChatState) -> NewChatState = withContext(Dispatchers.Default) {
                 val workspaces = async { decodeWorkspaces(session.get(requests.workspaces)) }
                 val shortcut = async {
                     JSONObject(session.get(origin.userPreferences)).modifierEnter
@@ -126,9 +127,11 @@ internal class NewChat(
                 val workspace = (state.workspace ?: preference("agents.selected-workspace-id"))?.takeIf { id ->
                     available.any { it.id == id && it.organization == org?.id }
                 }
-                state.copy(organizations = orgs, organization = org?.id, denied = org == null, workspaces = available,
-                    workspace = workspace, options = options, modifierEnter = shortcut.await(), loading = false)
+                val modifierEnter = shortcut.await();
+                { it.copy(organizations = orgs, organization = org?.id, denied = org == null, workspaces = available,
+                    workspace = workspace, options = options, modifierEnter = modifierEnter, loading = false) }
             }
+            val loaded = apply(state)
             val selected = loaded.model?.id
             val stored = selected?.let { preference("agents.reasoning-effort.$it") }
             val draft = if (loaded.organization == state.organization) loaded.draft else ComposerDraft(
@@ -235,12 +238,14 @@ internal class NewChat(
     }
 
     suspend fun upload(file: DraftFile) {
-        if (!state.canDraft) return
         val org = state.organization ?: return
         val provider = state.model?.providerType
         val workspace = state.connectedWorkspace.takeIf { state.enabled }
-        val result = session.upload(file, org, provider, workspace, null) { next -> edit { it.replace(file, next) } }
-        edit { it.replace(file, result) }
+        // Not edit(), which drops changes while the form reloads.
+        fun store(next: DraftFile) {
+            if (state.organization == org) state = state.copy(draft = state.draft.replace(file, next))
+        }
+        store(session.upload(file, org, provider, workspace, null, ::store))
     }
 
     fun chooseModel(id: String) {

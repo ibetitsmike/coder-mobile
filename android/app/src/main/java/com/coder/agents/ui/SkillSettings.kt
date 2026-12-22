@@ -57,10 +57,13 @@ internal fun SkillSettings(account: SignedIn, onExpired: () -> Unit, onBack: () 
             var retry by remember { mutableIntStateOf(0) }
             LaunchedEffect(organizations, retry) {
                 try {
-                    lists = organizations.map { org -> async {
-                        val url = SkillRequests(origin, SkillScope(org.id)).skills
-                        org to optionalRequest { managedSkills(session.get(url)).filter { it.enabled } }
-                    } }.awaitAll().toMap().filterValues { it == null || it.isNotEmpty() }
+                    // A failed child of the effect itself would escape this catch.
+                    lists = coroutineScope {
+                        organizations.map { org -> async {
+                            val url = SkillRequests(origin, SkillScope(org.id)).skills
+                            org to optionalRequest { managedSkills(session.get(url)).filter { it.enabled } }
+                        } }.awaitAll()
+                    }.toMap().filterValues { it == null || it.isNotEmpty() }
                 } catch (_: SessionExpired) { onExpired() }
             }
             val rows = lists
@@ -233,7 +236,7 @@ private fun SkillFile(initial: SkillEditor, readOnly: Boolean, busy: Boolean, er
             } finally { reading = false }
         }
     }
-    AgentSheet(close) {
+    AgentSheet(close, canHide = { !busy }) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(initial.name ?: stringResource(R.string.skills_add), style = CoderTheme.type.heading)

@@ -296,6 +296,10 @@ internal fun AgentsScreen(
                 loadedProjects = loaded
                 projectError = false
                 if (loaded.none { it.id == selection.projectId }) selection.projectId = null
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: SessionExpired) {
+                throw e
             } catch (_: Exception) {
                 projectError = true
             }
@@ -306,6 +310,8 @@ internal fun AgentsScreen(
             try {
                 projectOrgs = source.organizations()
             } catch (e: CancellationException) {
+                throw e
+            } catch (e: SessionExpired) {
                 throw e
             } catch (_: Exception) {
                 // Without the organizations the create form stays closed.

@@ -206,10 +206,14 @@ class OAuthTest {
         assertEquals("Blocked", error.detail)
         assertEquals(1, error.validations)
         assertNull(error.message)
+        val project = request.newBuilder().url(origin.resolve("/api/experimental/organizations/o/chats/projects")!!).build()
+        val rejected = assertThrows(HttpFailure::class.java) { runBlocking { session.request(project) } }
+        assertEquals("Denied", rejected.apiMessage)
+        assertEquals(mapOf("name" to "Missing"), rejected.fields)
         for (url in listOf("http://coder.example.com", "https://coder.example.com:8443", "https://elsewhere.example.com")) {
             assertThrows(IllegalArgumentException::class.java) { runBlocking { session.request(request.newBuilder().url(url).build()) } }
         }
-        assertEquals(listOf("POST Bearer first 2", "POST Bearer second 2"), sent)
+        assertEquals(listOf("POST Bearer first 2", "POST Bearer second 2", "POST Bearer second 2"), sent)
     }
 
     @Test fun `downloads preserve arbitrary bytes through a single refresh and never leave the origin`() = runBlocking {

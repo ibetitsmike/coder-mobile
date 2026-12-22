@@ -170,8 +170,9 @@ internal class ProjectAccessModel(
                 source.changeProjectAccess(project, id, group, role)
                 true
             } catch (_: SessionExpired) {
+                pending = null
                 onExpired()
-                false
+                return@withContext false
             } catch (e: Exception) {
                 changeError = e
                 false

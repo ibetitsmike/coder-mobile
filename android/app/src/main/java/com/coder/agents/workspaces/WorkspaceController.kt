@@ -248,6 +248,7 @@ internal class WorkspaceController(
 
     fun cancel() {
         closeTerminal()
+        closeParameters()
         writes.values.toList().forEach { it.cancel() }
         writes.clear()
         favorites.values.toList().forEach { it.cancel() }

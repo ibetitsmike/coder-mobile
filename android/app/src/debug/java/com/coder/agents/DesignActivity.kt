@@ -291,9 +291,13 @@ class DesignActivity : ComponentActivity() {
                         "project-instructions", "project-access" -> {
                             val project = ChatProject("p", "Platform API", "org", update = true, share = true)
                             if (screen == "project-access") {
-                                ProjectAccessScreen(remember { ProjectAccessModel(SampleSource, project, ::finish) }, ::finish)
+                                val model = remember { ProjectAccessModel(SampleSource, project, ::finish) }
+                                LaunchedEffect(model) { model.load() }
+                                ProjectAccessScreen(model, ::finish)
                             } else {
-                                ProjectInstructionsScreen(remember { ProjectInstructionsModel(SampleSource, project, ::finish) }, ::finish)
+                                val model = remember { ProjectInstructionsModel(SampleSource, project, ::finish) }
+                                LaunchedEffect(model) { model.load() }
+                                ProjectInstructionsScreen(model, ::finish)
                             }
                         }
                         "project-skills" -> {
@@ -302,6 +306,7 @@ class DesignActivity : ComponentActivity() {
                                     owner = SampleSource.userId, description = "coderd endpoints and database.",
                                     memberCount = 3, update = true, delete = true), onExpired = ::finish)
                             }
+                            LaunchedEffect(model) { model.load() }
                             CompositionLocalProvider(LocalAttachmentDownload provides null) {
                                 ProjectSkillsScreen(model, onBack = ::finish)
                             }
@@ -369,7 +374,7 @@ class DesignActivity : ComponentActivity() {
                         }
                         "secrets", "secrets-remove", "secrets-empty" -> {
                             val session = remember { sampleSecretsSession(screen == "secrets-empty") }
-                            SecretsPage(session, remember { ProviderKeyWrites() }, onExpired = null, onBack = ::finish, onChanged = null)
+                            SecretsPage(session, remember { ProviderKeyWrites() }, onExpired = null, onBack = ::finish)
                             if (screen == "secrets-remove") {
                                 val row = remember { decodeProviderKeys(sampleSecretsRows(false)).first { it.hasUserKey } }
                                 SecretsRemoveDialog(row, busy = false, onConfirm = {}, onDismiss = {})

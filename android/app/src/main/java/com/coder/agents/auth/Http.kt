@@ -38,7 +38,9 @@ internal val Exception.deploymentUnreachable: Boolean
     get() = this is UnknownHostException || this is SocketException || this is InterruptedIOException
 
 private fun Response.failure(): HttpFailure {
-    if (code == 401 || request.header("Authorization") == null || !request.url.encodedPath.startsWith("/api/v2/")) {
+    val path = request.url.encodedPath
+    val api = path.startsWith("/api/v2/") || path.startsWith("/api/experimental/")
+    if (code == 401 || request.header("Authorization") == null || !api) {
         return HttpFailure(code)
     }
     val data = try {

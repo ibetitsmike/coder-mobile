@@ -412,7 +412,8 @@ internal class ConversationFeed(
                     savedDrafts.save(id, composer.editing?.previous ?: composer.draft)
                 }
                 if (composer.draft == ComposerDraft() && composer.error == null && composer.editing == null) drafts.remove(id)
-                else drafts[id] = Composer(draft = composer.draft.interruptedUploads(), error = composer.error, editing = composer.editing)
+                else drafts[id] = Composer(draft = composer.draft.parked(), error = composer.error,
+                    editing = composer.editing?.let { it.copy(previous = it.previous.parked()) })
             }
             state.value = ConversationView(failure = state.value.failure)
         }

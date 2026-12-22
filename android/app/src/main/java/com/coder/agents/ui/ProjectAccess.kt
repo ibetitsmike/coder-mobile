@@ -18,7 +18,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -50,7 +49,6 @@ internal fun ProjectAccessScreen(model: ProjectAccessModel, onBack: () -> Unit) 
     val type = CoderTheme.type
     val scope = rememberCoroutineScope()
     var picking by remember { mutableStateOf(false) }
-    LaunchedEffect(model) { model.load() }
     BackHandler(onBack = onBack)
     SettingsPage(if (model.canManage) R.string.project_access_manage else R.string.project_access_view, onBack) {
         val entries = model.entries

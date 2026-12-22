@@ -81,7 +81,6 @@ internal class SecretsState(
     private val session: Session,
     private val writes: ProviderKeyWrites,
     private val text: (Int) -> String,
-    private val onChanged: (() -> Unit)? = null,
     private val onExpired: (() -> Unit)? = null,
 ) {
     var keys by mutableStateOf<List<ProviderKeyRow>?>(null)
@@ -201,7 +200,6 @@ internal class SecretsState(
         toast = message
         writes.version++
         refresh()
-        onChanged?.invoke()
     }
 
     private fun fail(providerId: String, failure: HttpFailure?, fallback: Int) {
@@ -222,7 +220,7 @@ internal class SecretsState(
 
 @Composable
 internal fun SecretsSettings(account: SignedIn, onExpired: () -> Unit, onBack: () -> Unit) {
-    SecretsPage(account.session, account.writes, { onExpired() }, onBack, onChanged = null)
+    SecretsPage(account.session, account.writes, { onExpired() }, onBack)
 }
 
 @Composable
@@ -231,7 +229,6 @@ internal fun SecretsPage(
     writes: ProviderKeyWrites,
     onExpired: (() -> Unit)?,
     onBack: () -> Unit,
-    onChanged: (() -> Unit)?,
 ) {
     SecureWindow()
     val context = LocalContext.current
@@ -244,7 +241,7 @@ internal fun SecretsPage(
         R.string.secrets_remove_failed to stringResource(R.string.secrets_remove_failed),
     )
     val state = remember(session, strings) {
-        SecretsState(session, writes, strings::getValue, onChanged, onExpired)
+        SecretsState(session, writes, strings::getValue, onExpired)
     }
     DisposableEffect(state) {
         state.refresh()
@@ -281,12 +278,11 @@ internal fun SecretsDialog(
     session: Session,
     writes: ProviderKeyWrites,
     onBack: () -> Unit,
-    onChanged: (() -> Unit)? = null,
 ) {
     Dialog(onDismissRequest = onBack,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Surface(Modifier.fillMaxSize(), color = CoderTheme.colors.surfacePrimary) {
-            SecretsPage(session, writes, onExpired = null, onBack = onBack, onChanged = onChanged)
+            SecretsPage(session, writes, onExpired = null, onBack = onBack)
         }
     }
 }

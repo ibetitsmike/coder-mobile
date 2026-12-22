@@ -153,6 +153,19 @@ class WorkspaceDetailFeedTest {
         assertEquals(4, shown.size)
     }
 
+    @Test fun `a frame makes up for a failed fetch when the socket opens`() = runBlocking {
+        val client = okhttp { body(500, "{}") }
+        val feed = WorkspaceDetailFeed(session(client), BuildRequests(origin), frames(mapOf(
+            "/api/v2/workspaces/w/watch-ws" to { listener ->
+                open(listener, JSONObject().put("type", "data").put("data", workspaceJson("stopped", connected = false)).toString())
+            })))
+        val listed = decodeWorkspace(workspaceJson("running"))
+        val job = launch { feed.run("w") }
+        withTimeout(3000) { while (feed.current(listed).build.status != "stopped") kotlinx.coroutines.delay(10) }
+        assertNull(feed.failure)
+        job.cancelAndJoin()
+    }
+
     @Test fun `connected agents open metadata sockets and fill the map`() = runBlocking {
         val client = okhttp { request ->
             when (request.url.encodedPath) {

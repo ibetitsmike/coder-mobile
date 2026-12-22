@@ -5,7 +5,10 @@ import com.coder.agents.auth.OAuth
 import com.coder.agents.auth.Session
 import com.coder.agents.auth.Tokens
 import com.coder.agents.chats.ChatProject
+import java.util.concurrent.CountDownLatch
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
@@ -39,6 +42,7 @@ class NewChatTest {
         "model_config_id":"second","reasoning_effort":"low"}}"""
     private var denied = false
     private var noModels = false
+    private var hold: CountDownLatch? = null
 
     private fun form(preferences: String = "{}"): NewChat {
         val origin = "https://coder.example.com".toHttpUrl()
@@ -54,7 +58,7 @@ class NewChatTest {
                 "/api/v2/authcheck" -> if (body().getJSONObject("checks").has("createChat")) 200 to """{"createChat":${!denied}}"""
                     else if (body().getJSONObject("checks").has("editDeploymentConfig")) 200 to """{"editDeploymentConfig":false}"""
                     else 200 to """{"a":true,"b":true,"c":false}"""
-                "/api/v2/workspaces" -> 200 to """{"workspaces":[{"id":"wa","name":"dev","organization_id":"a",
+                "/api/v2/workspaces" -> 200.also { hold?.await() } to """{"workspaces":[{"id":"wa","name":"dev","organization_id":"a",
                     "latest_build":{"resources":[{"agents":[{"id":"root","status":"connected"}]}]}},
                     {"id":"wb","name":"test","organization_id":"b"}]}"""
                 "/api/v2/users/me/preferences" -> 200 to preferences
@@ -330,6 +334,25 @@ class NewChatTest {
         edit { it.copy(files = it.files + file) }
         upload(file)
         return state.draft.files.last()
+    }
+
+    @Test fun `an upload and shared text that arrive during a reload stay in the draft`() = runBlocking {
+        val form = form()
+        form.load()
+        val file = DraftFile(TestFile("text/plain"))
+        form.edit { it.copy(files = listOf(file)) }
+        val gate = CountDownLatch(1).also { hold = it }
+        val reload = launch { form.load() }
+        yield()
+        assertTrue(form.state.loading)
+        form.upload(file)
+        form.share("Shared", emptyList())
+        gate.countDown()
+        reload.join()
+        assertFalse(form.state.loading)
+        assertEquals(UploadedFile.Chat("sent"), form.state.draft.files.single().result)
+        assertEquals("Shared", form.state.draft.text)
+        assertTrue(form.state.canSend)
     }
 
     @Test fun `an empty catalog allows a draft and chat uploads but no workspace upload or submission`() = runBlocking {

@@ -118,7 +118,7 @@ internal fun ProjectFormSheet(
         }
     }
 
-    AgentSheet(onDismissRequest = { if (!model.saving) onDismiss() }, modifier = Modifier.semantics { paneTitle = title }) {
+    AgentSheet(onDismiss, Modifier.semantics { paneTitle = title }, canHide = { !model.saving }) {
         Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 24.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onDismiss, enabled = !model.saving) { Text(stringResource(android.R.string.cancel), style = type.button) }
             Spacer(Modifier.weight(1f))
