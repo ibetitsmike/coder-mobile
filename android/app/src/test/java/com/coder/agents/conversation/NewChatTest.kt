@@ -35,6 +35,8 @@ class NewChatTest {
     private val created = mutableListOf<JSONObject>()
     private var refuse = true
     private var overridesUnavailable = false
+    private var overridesRow = """{"enabled":true,"root":{"is_set":true,"mode":"model",
+        "model_config_id":"second","reasoning_effort":"low"}}"""
     private var denied = false
     private var noModels = false
 
@@ -77,8 +79,7 @@ class NewChatTest {
                 else -> {
                     val org = request.url.pathSegments[3]
                     when {
-                        path.endsWith("/model-overrides") -> if (overridesUnavailable) 503 to "" else 200 to
-                            """{"enabled":true,"root":{"is_set":true,"mode":"model","model_config_id":"second","reasoning_effort":"low"}}"""
+                        path.endsWith("/model-overrides") -> if (overridesUnavailable) 503 to "" else 200 to overridesRow
                         path.endsWith("/chats/models") -> if (noModels) 200 to """{"providers":[],"models":[]}""" else 200 to
                             """{"providers":[{"id":"p","available":true,"type":"provider"}],
                             "models":[{"id":"first","organization_id":"$org","enabled":true,"model":"First","ai_provider_id":"p"},
@@ -486,5 +487,20 @@ class NewChatTest {
         form.submit(emptyList())
         assertTrue(created.isEmpty())
         assertFalse(form.state.canSend)
+    }
+
+    @Test fun `reopening the form reloads the personal override`() = runBlocking {
+        val form = form()
+        form.load()
+        assertEquals("second", form.state.model?.id)
+        assertEquals("low", form.state.effort)
+        // A save in settings changed the override; the closed form keeps its
+        // state, and reopening clears it so the next load refetches.
+        overridesRow = """{"enabled":true,"root":{"is_set":false,"mode":"chat_default"}}"""
+        form.clear()
+        assertTrue(form.state.loading)
+        form.load()
+        assertEquals("first", form.state.model?.id)
+        assertNull(form.state.effort)
     }
 }
