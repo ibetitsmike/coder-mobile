@@ -161,6 +161,7 @@ internal class DemoWorkspaces(fixture: (String) -> String) {
             build.put("template_version_id", version)
             workspace.put("outdated", version != workspace.getString("template_active_version_id"))
             agents.optJSONArray(id)?.let { resource.put("agents", it) }
+            workspace.put("health", JSONObject().put("healthy", true).put("failing_agents", JSONArray()))
         } else {
             resource.optJSONArray("agents")?.takeIf { it.length() > 0 }?.let { agents.put(id, it) }
             resource.put("agents", JSONArray())

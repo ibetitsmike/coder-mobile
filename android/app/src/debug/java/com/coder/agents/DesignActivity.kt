@@ -733,15 +733,17 @@ private fun sampleDetailFeed(workspaces: WorkspaceController): WorkspaceDetailFe
         val failing = row.health.failingAgents.joinToString(",", "[", "]") { "\"$it\"" }
         return """{"id":"$id","name":"${row.name}","owner_id":"${row.ownerId}","owner_name":"${row.ownerName}",
             "template_id":"${row.templateId}","template_name":"${row.template}","last_used_at":"${row.lastUsed ?: Instant.now()}",
-            "outdated":${row.outdated},"template_active_version_id":"${row.activeVersion ?: org.json.JSONObject.NULL}",
+            "outdated":${row.outdated},"template_active_version_id":${row.activeVersion?.let { "\"$it\"" }},
             "template_require_active_version":${row.requiresUpdate},"automatic_updates":null,
-            "autostart_schedule":"${row.autostartSchedule ?: ""}","dormant_at":"${row.dormantAt ?: org.json.JSONObject.NULL}",
-            "deleting_at":"${row.deletingAt ?: org.json.JSONObject.NULL}",
+            "autostart_schedule":"${row.autostartSchedule ?: ""}","dormant_at":${row.dormantAt?.let { "\"$it\"" }},
+            "deleting_at":${row.deletingAt?.let { "\"$it\"" }},
             "health":{"healthy":${row.health.healthy},"failing_agents":$failing},
             "latest_build":{"id":"${build.id}","workspace_id":"$id",
             "status":"${build.status}","transition":"start","template_version_name":"brave_lamport4",
-            "deadline":"$deadline","max_deadline":"$max","updated_at":"$updated",
-            "job":{"status":"succeeded"},"resources":[{"agents":[$agent]}]}}"""
+            "template_version_id":"${build.version}","deadline":"$deadline","max_deadline":"$max","updated_at":"$updated",
+            "created_at":${build.created?.let { "\"$it\"" }},
+            "job":{"status":"${build.jobStatus}","queue_position":${build.queuePosition},"queue_size":${build.queueSize}},
+            "resources":[{"agents":[$agent]}]}}"""
     }
     val client = OkHttpClient.Builder().addInterceptor { chain ->
         val request = chain.request()
@@ -752,7 +754,7 @@ private fun sampleDetailFeed(workspaces: WorkspaceController): WorkspaceDetailFe
             path[path.lastIndex - 1] == "workspaces" -> response(request, workspace(path.last()))
             path[path.lastIndex - 1] == "templates" -> response(request,
                 if (id == "legacy") """{"id":"legacy","deprecated":true,
-                "deprecation_message":"Use **docker-v2** instead. Update the workspace's parameters first."}"""
+                "deprecation_message":"Use **docker-v2** instead. It ships Node 22, keeps your home directory and starts faster. Update the workspace's parameters first, then ask your template admin to move any saved snapshots before this template is removed."}"""
                 else """{"id":"$id","deprecated":false}""")
             path[path.lastIndex - 1] == "templateversions" -> response(request,
                 """{"id":"$id","template_id":"template","message":"Adds **Node 22** and new sandbox sizes."}""")
@@ -831,7 +833,7 @@ private fun sampleWorkspaces(scope: CoroutineScope, notices: Boolean = false): W
             .copy(templateId = "legacy", lastUsed = now.minusSeconds(60L * 86_400),
                 dormantAt = now.minusSeconds(30L * 86_400)),
         row("sandbox-pool", "ML GPU", "pending", 30)
-            .copy(build = WorkspaceBuild("sandbox-pool", "pending", "start", "version", "succeeded",
+            .copy(build = WorkspaceBuild("sandbox-pool", "pending", "start", "version", "pending",
                 initiator = "sample", queuePosition = 2, queueSize = 3, created = now.minusSeconds(30))),
         row("api-gateway", "Coder dev", "running", 7_200)
             .copy(outdated = true, requiresUpdate = true, autostartSchedule = "CRON_TZ=UTC 30 9 * * 1-5"),

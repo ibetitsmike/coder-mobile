@@ -90,7 +90,7 @@ internal object WorkspaceNotices {
             if (workspace.build.status == "running" && !workspace.health.healthy) {
                 add(unhealthy(workspace, format))
             }
-            if (data.advancedScheduling && workspace.dormant) add(dormant(workspace, now, locale, zone, format))
+            if (data.advancedScheduling) workspace.dormantAt?.let { add(dormant(workspace, it, now, locale, zone, format)) }
             if (showsPending && isQueued(workspace)) {
                 add(WorkspaceNotice(
                     kind = NoticeKind.Pending,
@@ -178,17 +178,17 @@ internal object WorkspaceNotices {
     }
 
     private fun dormant(
-        workspace: Workspace, now: Instant, locale: Locale, zone: ZoneId, format: NoticeFormat,
+        workspace: Workspace, since: Instant, now: Instant, locale: Locale, zone: ZoneId, format: NoticeFormat,
     ): WorkspaceNotice {
         val unused = timeLeft(workspace.lastUsed ?: Instant.EPOCH, now)
             .let { format.text(it.span.plain, it.count) }
-        val marked = workspace.dormantAt?.atZone(zone)
-            ?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(locale)).orEmpty()
+        val longDate = DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(locale)
+        val marked = longDate.format(since.atZone(zone))
         val body = workspace.deletingAt?.let { deleting ->
             // The web and iOS read "June 15, 2026 at 9:30 AM"; Java's combined
             // localized style writes a comma, so the day and time are joined.
             val at = deleting.atZone(zone)
-            val day = DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(locale).format(at)
+            val day = longDate.format(at)
             val time = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale).format(at)
             NoticeBody.Text(format.text(R.string.notice_dormant_deleting, unused, marked, "$day at $time"))
         } ?: NoticeBody.Text(format.text(R.string.notice_dormant_detail, unused, marked))
