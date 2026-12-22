@@ -9,7 +9,7 @@ struct AgentPreferencesTests {
     private let cache = QueryCache(sleep: { _ in })
     private let stored = UserPreferenceSettings(
         thinkingDisplayMode: .auto, shellToolDisplayMode: .auto, codeDiffDisplayMode: .auto,
-        collapseAssistantSteps: false, agentChatSendShortcut: .enter,
+        agentChatSendShortcut: .enter,
         chatOverviewSectionOrder: [], favoriteModelIDs: ["old"]
     )
 

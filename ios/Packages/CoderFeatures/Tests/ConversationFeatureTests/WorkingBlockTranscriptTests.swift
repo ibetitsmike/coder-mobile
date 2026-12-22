@@ -49,14 +49,14 @@ struct WorkingBlockTranscriptTests {
 
     // MARK: Transcript items
 
-    private func transcript(_ messages: [ChatMessage], collapsesSteps: Bool) throws -> ConversationTranscript {
+    private func transcript(_ messages: [ChatMessage]) throws -> ConversationTranscript {
         let json = #"{"messages": [], "queued_messages": [], "has_more": false}"#
         var page = try WireJSON.decoder.decode(ChatMessagesResponse.self, from: Data(json.utf8))
         page.messages = messages.reversed()
         let store = ChatStore(chatID: "c")
         store.batch { $0.seed(page) }
         return ConversationTranscript(
-            state: store.state, view: store.view, chat: nil, cachedErrorReason: nil, collapsesSteps: collapsesSteps
+            state: store.state, view: store.view, chat: nil, cachedErrorReason: nil
         )
     }
 
@@ -67,16 +67,10 @@ struct WorkingBlockTranscriptTests {
         return (prompt, steps, answer, [prompt] + steps + [answer])
     }
 
-    @Test("With the preference off every row renders whole")
-    func preferenceOff() throws {
-        let transcript = try transcript(turn().messages, collapsesSteps: false)
-        #expect(transcript.items.map(\.id) == transcript.rows.map(\.id))
-    }
-
     @Test("Collapsed steps fold into one block between the prompt and the answer, and the answer hosts the files")
     func collapsedItems() throws {
         let (prompt, steps, answer, messages) = turn()
-        let transcript = try transcript(messages, collapsesSteps: true)
+        let transcript = try transcript(messages)
         #expect(transcript.items.count == 3)
         guard case .block(let block) = transcript.items[1] else {
             Issue.record("expected a block")
@@ -94,21 +88,28 @@ struct WorkingBlockTranscriptTests {
         #expect(transcript.itemID(forRow: "message:\(answer.id)") == "message:\(answer.id)")
     }
 
-    @Test("An agent row of only files is hidden outside a block while steps collapse")
+    @Test("An agent row of only files is hidden once its turn's pill lists them")
     func hidesAttachmentRows() throws {
         let prompt = fx.user("Report")
         let files = fx.message(.assistant, [fx.mockAttachment])
         let answer = fx.message(.assistant, [fx.text("Attached.")])
         let messages = [prompt, files, answer]
-        #expect(try transcript(messages, collapsesSteps: false).items.map(\.id).contains("message:\(files.id)"))
-        let collapsed = try transcript(messages, collapsesSteps: true)
+        let collapsed = try transcript(messages)
         #expect(collapsed.items.map(\.id) == ["message:\(prompt.id)", "message:\(answer.id)"])
         #expect(collapsed.turnAttachments["message:\(answer.id)"]?.map(\.file.fileID) == ["report-file"])
     }
 
+    @Test("Files alone in the loaded part of a turn stay visible with their pill")
+    func attachmentRowAlone() throws {
+        let files = fx.message(.assistant, [fx.mockAttachment])
+        let transcript = try transcript([files])
+        #expect(transcript.items.map(\.id) == ["message:\(files.id)"])
+        #expect(transcript.turnAttachments["message:\(files.id)"]?.map(\.file.fileID) == ["report-file"])
+    }
+
     @Test("The newest expansion key the reader set decides whether a block is open")
     func expansion() throws {
-        var transcript = try transcript(turn().messages, collapsesSteps: true)
+        var transcript = try transcript(turn().messages)
         guard case .block(let block) = transcript.items[1] else {
             Issue.record("expected a block")
             return
@@ -129,7 +130,7 @@ extension WorkingBlockTranscriptTests {
         let live = fx.groupLive([user], [fx.call("tool", fx.at(1))])
         let keys = LiveBlockKeys().settled(with: live.blocks, streamStartedAt: fx.at(1))
         let id = keys.itemKey(for: try #require(live.blocks.first))
-        var finished = try transcript([user] + fx.step("tool", 1, 3), collapsesSteps: true)
+        var finished = try transcript([user] + fx.step("tool", 1, 3))
         let settled = keys.settled(with: finished.layout.blocks, streamStartedAt: nil)
         finished.resolveItems(liveBlockKeys: settled, expandedBlocks: [id: true])
         guard case .block(let item) = finished.items[1] else { Issue.record("expected a receipt"); return }
@@ -146,7 +147,7 @@ extension WorkingBlockTranscriptTests {
         let user = fx.user("Go")
         let calls = fx.message(.assistant, [fx.call("a", fx.at(1)), fx.call("b", fx.at(1))])
         let results = fx.message(.tool, [fx.result("a", fx.at(2)), fx.result("b", fx.at(2))])
-        let value = try transcript([user, calls, results], collapsesSteps: true)
+        let value = try transcript([user, calls, results])
         guard case .block(let item) = value.items[1] else { Issue.record("expected a receipt"); return }
         #expect(item.block.stepCount == 1)
         let receipt = item.receipt(transcript: value, context: .init())

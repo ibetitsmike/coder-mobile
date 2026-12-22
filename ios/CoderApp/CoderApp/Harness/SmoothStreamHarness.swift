@@ -60,7 +60,7 @@ enum SmoothStreamHarness {
             cache.setData(.preferenceSettings, as: UserPreferenceSettings.self) { _ in
                 UserPreferenceSettings(
                     thinkingDisplayMode: .preview, shellToolDisplayMode: .auto, codeDiffDisplayMode: .auto,
-                    collapseAssistantSteps: false, agentChatSendShortcut: .enter
+                    agentChatSendShortcut: .enter
                 )
             }
         }

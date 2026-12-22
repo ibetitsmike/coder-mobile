@@ -881,39 +881,6 @@
         }
       }
     },
-    "general.collapse.failed": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Failed to save your collapse assistant steps preference."
-          }
-        }
-      }
-    },
-    "general.collapse.help": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fold each run of steps into a short summary: how long the agent worked, what changed, and what failed. Answers and questions stay visible."
-          }
-        }
-      }
-    },
-    "general.collapse.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Collapse assistant steps"
-          }
-        }
-      }
-    },
     "general.display": {
       "extractionState": "manual",
       "localizations": {

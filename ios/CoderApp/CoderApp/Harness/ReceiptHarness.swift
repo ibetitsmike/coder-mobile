@@ -3,6 +3,7 @@ import CoderModels
 import CoderRealtime
 import ConversationFeature
 import Foundation
+import QueryCache
 
 extension ConversationHarness {
     /// Separate blocks within one active turn, including a recovered failure
@@ -65,7 +66,7 @@ extension ConversationHarness {
         let service = ConversationService(getChat: { chat }, fetchMessages: { _, _, _ in page }, streamEvents: { _, _ in
             AsyncStream { continuation in continuation.yield(.open) }
         })
-        return ConversationModel(chatID: chatID, service: service, cache: collapsedStepsCache(), registry: ChatStoreRegistry())
+        return ConversationModel(chatID: chatID, service: service, cache: QueryCache(), registry: ChatStoreRegistry())
     }
 }
 #endif

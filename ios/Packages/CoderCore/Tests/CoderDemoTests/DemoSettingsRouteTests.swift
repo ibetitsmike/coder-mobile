@@ -93,9 +93,9 @@ import Testing
 
     @Test func preferencesAndThePromptRoundTrip() async throws {
         var update = UpdateUserPreferenceSettingsRequest()
-        update.collapseAssistantSteps = true
+        update.thinkingDisplayMode = .preview
         let updated = try await client.send(API.updateUserPreferenceSettings(request: update))
-        #expect(updated.collapseAssistantSteps == true)
+        #expect(updated.thinkingDisplayMode == .preview)
         #expect(updated.agentChatSendShortcut == .enter)
         #expect(try await client.send(API.getUserPreferenceSettings()) == updated)
 

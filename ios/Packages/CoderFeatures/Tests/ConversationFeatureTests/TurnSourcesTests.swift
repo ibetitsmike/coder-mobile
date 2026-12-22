@@ -8,7 +8,7 @@ import Testing
 @Suite("Turn sources")
 struct TurnSourcesTests {
     let fx = WorkingFixture()
-    private let options = TurnPillOptions(hidesAttachmentRows: true)
+    private let options = TurnPillOptions()
     private let goPage = SourceLink(url: "https://go.example.com", title: "Go")
 
     private func search(_ id: String, url: String = "https://go.example.com", title: String = "Go") -> [ChatMessagePart] {

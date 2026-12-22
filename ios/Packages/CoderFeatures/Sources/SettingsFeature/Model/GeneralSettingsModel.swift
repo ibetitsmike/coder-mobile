@@ -11,7 +11,7 @@ import QueryCache
 @Observable
 public final class GeneralSettingsModel {
     public enum Field: Hashable, Sendable, CaseIterable {
-        case thinkingDisplay, shellDisplay, codeDiffDisplay, collapseSteps, sendShortcut
+        case thinkingDisplay, shellDisplay, codeDiffDisplay, sendShortcut
     }
 
     public let cache: QueryCache
@@ -51,9 +51,6 @@ public final class GeneralSettingsModel {
     public var thinkingDisplay: ThinkingDisplayMode { pending.thinkingDisplayMode ?? saved?.thinkingDisplayMode ?? .auto }
     public var shellDisplay: AgentDisplayMode { pending.shellToolDisplayMode ?? saved?.shellToolDisplayMode ?? .auto }
     public var codeDiffDisplay: AgentDisplayMode { pending.codeDiffDisplayMode ?? saved?.codeDiffDisplayMode ?? .auto }
-    /// Newer servers always collapse steps and have no such setting.
-    public var offersCollapseSteps: Bool { saved?.collapseAssistantSteps != nil }
-    public var collapseSteps: Bool { pending.collapseAssistantSteps ?? saved?.collapseAssistantSteps ?? false }
     public var requiresModifierToSend: Bool {
         (pending.agentChatSendShortcut ?? saved?.agentChatSendShortcut ?? .enter) == .modifierEnter
     }
@@ -75,10 +72,6 @@ public final class GeneralSettingsModel {
 
     public func setCodeDiffDisplay(_ value: AgentDisplayMode) {
         save(.codeDiffDisplay, UpdateUserPreferenceSettingsRequest(codeDiffDisplayMode: value))
-    }
-
-    public func setCollapseSteps(_ value: Bool) {
-        save(.collapseSteps, UpdateUserPreferenceSettingsRequest(collapseAssistantSteps: value))
     }
 
     public func setRequiresModifierToSend(_ value: Bool) {
@@ -111,7 +104,6 @@ public final class GeneralSettingsModel {
         case .thinkingDisplay: L10n.string("general.thinking.failed")
         case .shellDisplay: L10n.string("general.shell.failed")
         case .codeDiffDisplay: L10n.string("general.codeDiff.failed")
-        case .collapseSteps: L10n.string("general.collapse.failed")
         case .sendShortcut: L10n.string("general.shortcut.failed")
         }
     }
@@ -196,7 +188,6 @@ extension UpdateUserPreferenceSettingsRequest {
         if let value = other.thinkingDisplayMode { thinkingDisplayMode = value }
         if let value = other.shellToolDisplayMode { shellToolDisplayMode = value }
         if let value = other.codeDiffDisplayMode { codeDiffDisplayMode = value }
-        if let value = other.collapseAssistantSteps { collapseAssistantSteps = value }
         if let value = other.agentChatSendShortcut { agentChatSendShortcut = value }
     }
 
@@ -205,7 +196,6 @@ extension UpdateUserPreferenceSettingsRequest {
         case .thinkingDisplay: thinkingDisplayMode = nil
         case .shellDisplay: shellToolDisplayMode = nil
         case .codeDiffDisplay: codeDiffDisplayMode = nil
-        case .collapseSteps: collapseAssistantSteps = nil
         case .sendShortcut: agentChatSendShortcut = nil
         }
     }

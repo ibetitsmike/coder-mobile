@@ -41,7 +41,6 @@ struct SettingsRequestTests {
                     thinkingDisplayMode: .auto,
                     shellToolDisplayMode: .alwaysExpanded,
                     codeDiffDisplayMode: .alwaysCollapsed,
-                    collapseAssistantSteps: true,
                     agentChatSendShortcut: .modifierEnter,
                     chatOverviewSectionOrder: ["subagents", "repositories"],
                     favoriteModelIDs: []
@@ -49,7 +48,7 @@ struct SettingsRequestTests {
             ),
             method: "PUT",
             url: "\(base)/api/v2/users/me/preferences",
-            body: #"{"agent_chat_send_shortcut":"modifier_enter","chat_overview_section_order":["subagents","repositories"],"code_diff_display_mode":"always_collapsed","collapse_assistant_steps":true,"favorite_model_ids":[],"shell_tool_display_mode":"always_expanded","thinking_display_mode":"auto"}"#
+            body: #"{"agent_chat_send_shortcut":"modifier_enter","chat_overview_section_order":["subagents","repositories"],"code_diff_display_mode":"always_collapsed","favorite_model_ids":[],"shell_tool_display_mode":"always_expanded","thinking_display_mode":"auto"}"#
         )
     }
 

@@ -195,7 +195,7 @@ struct ComposerKeyActionTests {
         #expect(fixture.server.calls.isEmpty)
         let preferences = UserPreferenceSettings(
             thinkingDisplayMode: .auto, shellToolDisplayMode: .auto, codeDiffDisplayMode: .auto,
-            collapseAssistantSteps: false, agentChatSendShortcut: .enter
+            agentChatSendShortcut: .enter
         )
         fixture.cache.setData(.preferenceSettings, as: UserPreferenceSettings.self) { _ in preferences }
         #expect(press(fixture, .returnKey))

@@ -48,7 +48,7 @@ enum ToolDiffNumbersHarness {
         cache.setData(.preferenceSettings, as: UserPreferenceSettings.self) { _ in
             UserPreferenceSettings(
                 thinkingDisplayMode: .auto, shellToolDisplayMode: .auto, codeDiffDisplayMode: .alwaysExpanded,
-                collapseAssistantSteps: false, agentChatSendShortcut: .enter
+                agentChatSendShortcut: .enter
             )
         }
         return AnyView(HarnessConversation(model: ConversationModel(chatID: chat.id, service: service, cache: cache, registry: ChatStoreRegistry())))

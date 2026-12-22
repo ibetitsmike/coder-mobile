@@ -11,7 +11,7 @@ struct GeneralSettingsTests {
     func preferences(thinking: String = "auto", shortcut: String = "enter") throws -> UserPreferenceSettings {
         try decodeJSON(UserPreferenceSettings.self, [
             "thinking_display_mode": thinking, "shell_tool_display_mode": "auto", "code_diff_display_mode": "auto",
-            "collapse_assistant_steps": false, "agent_chat_send_shortcut": shortcut,
+            "agent_chat_send_shortcut": shortcut,
         ])
     }
 
@@ -40,22 +40,6 @@ struct GeneralSettingsTests {
         await until { model.saving.isEmpty }
         #expect(log.calls == ["thinking=always_collapsed shell=nil"])
         #expect(model.saved?.thinkingDisplayMode == .alwaysCollapsed)
-    }
-
-    @Test("The collapse switch shows only when the server has the setting")
-    func offersCollapseSteps() async throws {
-        for hasSetting in [true, false] {
-            var saved = try preferences()
-            if !hasSetting { saved.collapseAssistantSteps = nil }
-            let model = GeneralSettingsModel(cache: QueryCache(sleep: { _ in }), service: makeService { [saved] in
-                $0.preferences = { saved }
-                $0.customPrompt = { UserChatCustomPrompt(customPrompt: "") }
-            })
-            #expect(!model.offersCollapseSteps)
-            model.start()
-            await until { model.saved != nil }
-            #expect(model.offersCollapseSteps == hasSetting)
-        }
     }
 
     @Test("A failed write reverts the control and shows the web's failure message")

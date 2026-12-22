@@ -53,16 +53,11 @@ struct TranscriptCacheTests {
         return model.transcriptDerivations - before
     }
 
-    private func preferences(collapsesSteps: Bool?) -> UserPreferenceSettings {
+    private var preferences: UserPreferenceSettings {
         UserPreferenceSettings(
             thinkingDisplayMode: .auto, shellToolDisplayMode: .alwaysCollapsed, codeDiffDisplayMode: .auto,
-            collapseAssistantSteps: collapsesSteps, agentChatSendShortcut: .enter
+            agentChatSendShortcut: .enter
         )
-    }
-
-    private func collapseSteps(_ model: ConversationModel, _ cache: QueryCache) throws -> TranscriptBlock {
-        cache.setData(.preferenceSettings, as: UserPreferenceSettings.self) { _ in preferences(collapsesSteps: true) }
-        return try #require(firstBlock(model))
     }
 
     private func firstBlock(_ model: ConversationModel) -> TranscriptBlock? {
@@ -118,18 +113,10 @@ struct TranscriptCacheTests {
     @Test func displayPreferencesRederive() async throws {
         let (model, cache, run) = try await loaded()
         defer { run.cancel() }
-        #expect(firstBlock(model) == nil)
         #expect(derivations(model) {
-            cache.setData(.preferenceSettings, as: UserPreferenceSettings.self) { _ in preferences(collapsesSteps: true) }
+            cache.setData(.preferenceSettings, as: UserPreferenceSettings.self) { _ in preferences }
         } == 1)
-        #expect(firstBlock(model) != nil)
-    }
-
-    @Test func aServerWithoutTheSettingCollapsesSteps() async throws {
-        let (model, cache, run) = try await loaded()
-        defer { run.cancel() }
-        cache.setData(.preferenceSettings, as: UserPreferenceSettings.self) { _ in preferences(collapsesSteps: nil) }
-        #expect(firstBlock(model) != nil)
+        #expect(model.transcript?.displayPreferences?.shellToolDisplayMode == .alwaysCollapsed)
     }
 
     @Test func aSpawnModelRederives() async throws {
@@ -147,9 +134,9 @@ struct TranscriptCacheTests {
     }
 
     @Test func keepingABlockRederives() async throws {
-        let (model, cache, run) = try await loaded()
+        let (model, _, run) = try await loaded()
         defer { run.cancel() }
-        var block = try collapseSteps(model, cache)
+        var block = try #require(firstBlock(model))
         // No expansion keys, so only the kept keys change.
         block.expansionKeys = []
         #expect(derivations(model) { model.setBlockExpanded(block, true) } == 1)
@@ -157,9 +144,9 @@ struct TranscriptCacheTests {
     }
 
     @Test func expandingABlockRederives() async throws {
-        let (model, cache, run) = try await loaded()
+        let (model, _, run) = try await loaded()
         defer { run.cancel() }
-        let block = try collapseSteps(model, cache)
+        let block = try #require(firstBlock(model))
         #expect(!block.isExpanded)
         #expect(derivations(model) { model.setBlockExpanded(block, true) } == 1)
         #expect(firstBlock(model)?.isExpanded == true)
@@ -276,16 +263,15 @@ struct TranscriptCacheTests {
             }
         } == 0)
         #expect(durableBuilds(model) {
-            cache.setData(.preferenceSettings, as: UserPreferenceSettings.self) { _ in preferences(collapsesSteps: true) }
+            cache.setData(.preferenceSettings, as: UserPreferenceSettings.self) { _ in preferences }
         } == 0)
         try expectMatchesFreshDerivation(model)
     }
 
     #if DEBUG
     @Test func theHarnessFlagRederives() async throws {
-        let (model, cache, run) = try await loaded()
+        let (model, _, run) = try await loaded()
         defer { run.cancel() }
-        _ = try collapseSteps(model, cache)
         #expect(derivations(model) { model.harnessExpandsBlocks = true } == 1)
         #expect(firstBlock(model)?.isExpanded == true)
     }

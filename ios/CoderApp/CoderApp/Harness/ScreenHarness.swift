@@ -428,7 +428,7 @@ enum ScreenHarness {
         Route(ids: ["Agents-Conversation-Steps"]) { _ in
             // `-CoderIdle`: the same chat with its turn finished.
             let idle = ProcessInfo.processInfo.arguments.contains("-CoderIdle")
-            return AnyView(HarnessConversation(model: ConversationHarness.model(queued: !idle, idle: idle, collapsesSteps: true)))
+            return AnyView(HarnessConversation(model: ConversationHarness.model(queued: !idle, idle: idle)))
         },
         Route(ids: ["Agents-NeedsInput-Steps"]) { _ in
             AnyView(NeedsInputHarness.view(expandsSteps: true))

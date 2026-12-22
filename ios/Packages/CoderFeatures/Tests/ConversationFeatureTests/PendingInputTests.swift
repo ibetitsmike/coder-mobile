@@ -76,7 +76,7 @@ private let question = #"{"questions":[{"header":"Store","question":"Which datab
         var state = ChatStoreState()
         state.applyServerChatStatus(.running)
         func pinned() -> QuestionForm? {
-            let transcript = ConversationTranscript(state: state, view: state.view, chat: nil, cachedErrorReason: nil, collapsesSteps: true)
+            let transcript = ConversationTranscript(state: state, view: state.view, chat: nil, cachedErrorReason: nil)
             guard case .question(let form) = transcript.pendingQuestion?.interaction else { return nil }
             return form
         }

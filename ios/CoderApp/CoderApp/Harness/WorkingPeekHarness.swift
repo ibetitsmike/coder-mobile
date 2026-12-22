@@ -3,6 +3,7 @@ import CoderModels
 import CoderRealtime
 import ConversationFeature
 import Foundation
+import QueryCache
 
 /// `Debug-WorkingPeek`: a running turn whose steps stream in every second or
 /// two with collapsed steps on, so the block's newest steps slide. It ends
@@ -70,7 +71,7 @@ extension ConversationHarness {
                 continuation.onTermination = { _ in task.cancel() }
             }
         })
-        return ConversationModel(chatID: chatID, service: service, cache: collapsedStepsCache(), registry: ChatStoreRegistry())
+        return ConversationModel(chatID: chatID, service: service, cache: QueryCache(), registry: ChatStoreRegistry())
     }
 }
 #endif

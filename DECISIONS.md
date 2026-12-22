@@ -381,15 +381,17 @@ because `pin_order` counts every pinned chat. The web drags rows directly and
 sends the position in the list it shows. Android and pinned projects are
 unchanged.
 
-### O15 iOS working blocks preview their newest steps (2026-12-22)
+### O15 iOS always collapses assistant steps and previews the newest (2026-12-22)
 
-With "Collapse assistant steps" on, a closed working block lists its newest
-three steps, finished or running, while the agent works on them (product
-owner, 2026-12-22). This follows coder/coder#32550, which is newer than the
-pinned commit. A reply, a question or a plan hides them, and the finished
-block keeps the iOS summary. Consecutive reads share a row. The setting stays
-off by default, as on the web. Newer servers dropped the setting and the web
-always collapses there, so without it the app does too and hides the switch.
+The app folds the agent's work between a prompt and its reply into a working
+block, on every server, and has no setting or other rendering for it (product
+owner, 2026-12-22). It ignores `collapse_assistant_steps` from older servers;
+the web dropped the setting in coder/coder#33939.
+
+While the agent works, a closed block lists its newest three steps, finished
+or running, as in coder/coder#32550. A reply, a question or a plan hides them,
+and the finished block keeps the iOS summary. Consecutive reads share a row.
+Both web changes are newer than the pinned commit.
 
 ### O16 The iPhone chat header names the status quietly (2026-12-22)
 

@@ -598,7 +598,7 @@ final class TranscriptViewController: UIViewController, UICollectionViewDelegate
         hasher.combine(slice.slice.pieceRange)
         hasher.combine(rowHashes.hash(slice.row))
         hasher.combine(transcript.userNeighbors[slice.row.id])
-        hasher.combine(transcript.collapsesSteps)
+        hasher.combine(transcript.inlineAttachmentRows.contains(slice.row.id))
         hasher.combine(transcript.displayPreferences)
         if case .live = slice.row {
             hasher.combine(transcript.liveStream)
