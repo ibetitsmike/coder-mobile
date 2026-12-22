@@ -391,6 +391,14 @@ block keeps the iOS summary. Consecutive reads share a row. The setting stays
 off by default, as on the web. Newer servers dropped the setting and the web
 always collapses there, so without it the app does too and hides the switch.
 
+### O16 The iPhone chat header names the status quietly (2026-12-22)
+
+Under the title, a chat that is working, stopped or failed shows its status
+glyph and label in sentence case and the body font, then the workspace
+(product owner, 2026-12-22, over an icon alone or the current step). "Working"
+is gray; the other statuses keep their color. The handoff drew the label in
+monospaced capitals. The iPad header keeps its glyph beside the title.
+
 ## Parity choices
 
 Calls made to match the web where the product owner may want something
