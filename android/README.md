@@ -100,6 +100,13 @@ Use **Settings > Secrets (API keys)** to store a personal API key per
 provider. The field is masked, the saved key is never shown again, and a
 model unlocked by your key can be picked without a restart.
 
+Use **Settings > Agents** to pick a personal model for all new chats, with
+separate overrides for the project and explore phases. Each picker lists the
+deployment defaults and every available model; where the model supports it,
+choose a reasoning effort beside the list. Saving applies to chats you start
+afterwards without a restart. The row only appears when an administrator
+has not disabled personal overrides.
+
 Settings rows with an external arrow open the dashboard in a browser tab.
 
 Tap a notification to open its chat. Android 16 can promote an ongoing turn
