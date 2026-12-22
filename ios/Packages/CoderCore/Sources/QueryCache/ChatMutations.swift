@@ -362,17 +362,20 @@ extension QueryCache {
         return nil
     }
 
-    /// The loaded, unarchived pins of the chat's owner, in the server's order.
+    /// The unarchived pins of the chat's owner in the lists on screen, in
+    /// the server's order. Lists left behind by earlier filters and scopes
+    /// can still hold chats unpinned since. Where two lists differ, the
+    /// unscoped one counts.
     func loadedPins(sharingOwnerWith chatID: String) -> [Chat] {
         guard let ownerID = findChatInListCaches(chatID)?.ownerID else { return [] }
         var byID: [String: Chat] = [:]
-        for key in keys(matching: .chatListsAndProjectLists) {
+        for key in keys(matching: .chatLists) + keys(matching: .chatProjectLists) where isObserved(key) {
             for chat in (data(key, as: ChatPages.self)?.pages ?? []).joined()
-            where chat.pinOrder > 0 && !chat.archived && chat.ownerID == ownerID {
+            where chat.ownerID == ownerID && byID[chat.id] == nil {
                 byID[chat.id] = chat
             }
         }
-        return byID.values.sorted { ($0.pinOrder, $0.id) < ($1.pinOrder, $1.id) }
+        return byID.values.filter { $0.pinOrder > 0 && !$0.archived }.sorted { ($0.pinOrder, $0.id) < ($1.pinOrder, $1.id) }
     }
 
     /// `setListedChatPinOrder`.

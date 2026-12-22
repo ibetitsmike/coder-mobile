@@ -181,9 +181,13 @@ struct ChatActionsModelTests {
         let pins = (1...3).map { n in
             decodeFixture(Chat.self, chatObject(id: "c\(n)", updatedAt: "2026-06-15T12:00:00Z", extra: ["pin_order": n]))
         }
-        actions.cache.setData(.chatList(ChatListParams(sources: [.createdByMe])), as: ChatPages.self) { _ in
-            ChatPages(pages: [pins], pageParams: [0])
-        }
+        actions.cache.observe(InfiniteQueryDefinition<[Chat]>(
+            key: .chatList(ChatListParams(sources: [.createdByMe])),
+            initialPageParam: 0,
+            nextPageParam: { _, _ in nil },
+            fetchPage: { _ in pins }
+        ))
+        await waitFor { actions.cache.findChatInListCaches("c1") != nil }
         actions.movePinned(pins[2], to: "c1")
         await waitFor { recorder.updates.count == 1 }
         #expect(recorder.updates.map(\.pinOrder) == [1])

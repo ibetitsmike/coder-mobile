@@ -46,6 +46,20 @@ struct ChatMutationsTests {
         return (ChatMutations(cache: cache, service: service), recorder)
     }
 
+    /// Puts a list on screen; its refetches never answer.
+    func observe(_ key: QueryKey, in cache: QueryCache) {
+        cache.observe(InfiniteQueryDefinition<[Chat]>(
+            key: key,
+            options: QueryOptions(staleTime: .seconds(86_400)),
+            initialPageParam: 0,
+            nextPageParam: { _, _ in nil },
+            fetchPage: { _ in
+                try await Task.sleep(for: .seconds(86_400))
+                return []
+            }
+        ))
+    }
+
     func row(_ mutations: ChatMutations, _ id: String) -> Chat? {
         mutations.cache.data(listKey, as: ChatPages.self)?.pages.joined().first { $0.id == id }
     }
@@ -93,6 +107,7 @@ struct ChatMutationsTests {
     func reorder() async throws {
         let chats = try chats()
         let (mutations, recorder) = setUp(chats)
+        observe(listKey, in: mutations.cache)
         try await mutations.reorderPinned(chats[1].id, to: chats[0].id)
         #expect(recorder.requests.map(\.request) == [UpdateChatRequest(pinOrder: 1)])
         #expect(row(mutations, chats[1].id)?.pinOrder == 1)
@@ -112,6 +127,14 @@ struct ChatMutationsTests {
         let (mutations, recorder) = setUp(chats + [shared])
         let projectKey = QueryKey.chatProjectList(projectID: "project", params: ChatListParams(sources: [.createdByMe]))
         mutations.cache.setData(projectKey, as: ChatPages.self) { _ in ChatPages(pages: [[chats[1], chats[3]]], pageParams: [0]) }
+        observe(listKey, in: mutations.cache)
+        observe(projectKey, in: mutations.cache)
+        // A list from an earlier filter still has a chat unpinned since.
+        var unpinned = chats[0]
+        unpinned.id = "unpinned"
+        mutations.cache.setData(.chatList(ChatListParams(sources: [])), as: ChatPages.self) { _ in
+            ChatPages(pages: [[unpinned]], pageParams: [0])
+        }
 
         try await mutations.reorderPinned(chats[1].id, to: chats[3].id)
         #expect(recorder.requests.map(\.request) == [UpdateChatRequest(pinOrder: 4)])
@@ -127,6 +150,7 @@ struct ChatMutationsTests {
         var chats = try chats()
         for index in chats.indices { chats[index].pinOrder = Int32(index + 1) }
         let (mutations, recorder) = setUp(chats)
+        observe(listKey, in: mutations.cache)
         let first = Task { try await mutations.reorderPinned(chats[0].id, to: chats[3].id) }
         let second = Task { try await mutations.reorderPinned(chats[1].id, to: chats[0].id) }
         try await first.value
