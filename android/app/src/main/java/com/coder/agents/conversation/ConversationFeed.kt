@@ -1,5 +1,6 @@
 package com.coder.agents.conversation
 
+import androidx.compose.runtime.Immutable
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.auth.Session
 import com.coder.agents.auth.SessionExpired
@@ -91,6 +92,7 @@ internal fun String?.isActiveTurn() = this == "running" || this == "requires_act
 // A 400 with validations means the version needs parameters first.
 internal class StartError(val message: String?, val parameters: Boolean = false)
 
+@Immutable
 internal data class ConversationView(
     val history: ConversationState? = null,
     val record: ChatRecord? = null,

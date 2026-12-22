@@ -235,6 +235,8 @@ private fun BoxScope.ConversationThread(view: ConversationView, history: Convers
     val tools = remember(transcript, live.results) { transcript.tools(live.results) }
     val rows = remember(transcript, live) { transcript.rows(live, tools) }
     val working = rows.any { it.working }
+    val quietView = remember(view) { view.forRows(live = false) }
+    val liveView = remember(view) { view.forRows(live = true) }
     val scope = rememberCoroutineScope()
     var follow by rememberSaveable { mutableStateOf(true) }
     var lastScroll by rememberSaveable { mutableIntStateOf(0) }
@@ -310,10 +312,9 @@ private fun BoxScope.ConversationThread(view: ConversationView, history: Convers
                 .focusProperties { canFocus = false }.clearAndSetSemantics {} else Modifier
             Box(modifier) {
                 val expanded = row.expansionKeys.asReversed().firstNotNullOfOrNull { expandedWork[it] } == true
-                fun keep() {
-                    if (row.key !in keptWork) keptWork = keptWork + row.key
-                }
-                ConversationRow(row, view, transcript, tools, feed, receipts, expanded, ::keep) {
+                val keep = { if (row.key !in keptWork) keptWork = keptWork + row.key }
+                ConversationRow(row, if (row.readsLive) liveView else quietView, transcript, transcript.toolsFor(row, tools),
+                    feed, receipts, expanded, keep) {
                     if (!expanded) follow = false
                     keep()
                     expandedWork = expandedWork + row.expansionKeys.associateWith { !expanded }
