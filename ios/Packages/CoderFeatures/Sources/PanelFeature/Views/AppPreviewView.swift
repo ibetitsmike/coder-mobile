@@ -140,7 +140,11 @@ struct AppPreviewWebView: UIViewRepresentable {
     static func makeWebView(dataStore: WKWebsiteDataStore, coordinator: Coordinator) -> WKWebView {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = dataStore
+        // Without it, iPhone refuses the muted inline autoplay that desktop
+        // browsers allow and plays every other video full screen.
+        configuration.allowsInlineMediaPlayback = true
         configuration.userContentController.addUserScript(listenerScript)
+        configuration.userContentController.addUserScript(mediaRetryScript)
         configuration.userContentController.add(
             WeakMessageHandler(coordinator), contentWorld: .defaultClient, name: messageName
         )
@@ -205,6 +209,42 @@ struct AppPreviewWebView: UIViewRepresentable {
         """,
         injectionTime: .atDocumentStart,
         forMainFrameOnly: true,
+        in: .defaultClient
+    )
+
+    /// Dev servers often send an MP4 as `application/octet-stream`, or
+    /// without a length. Chromium plays both; WebKit gives up on them with
+    /// its crossed-out play glyph. This loads such a file again as a blob
+    /// with the type its first bytes show, which the preview host's CSP
+    /// allows (`previewhost.go`).
+    static let mediaRetryScript = WKUserScript(
+        source: """
+        (() => {
+          const tried = new WeakMap();
+          addEventListener("error", async (event) => {
+            const media = event.target instanceof HTMLSourceElement ? event.target.parentNode : event.target;
+            if (!(media instanceof HTMLMediaElement) || media.networkState !== HTMLMediaElement.NETWORK_NO_SOURCE) return;
+            const address = event.target.src;
+            if (!address || new URL(address).origin !== location.origin || tried.get(media) === address) return;
+            tried.set(media, address);
+            const plays = !media.paused;
+            try {
+              const response = await fetch(address);
+              if (!response.ok) return;
+              const body = await response.blob();
+              const head = new Uint8Array(await body.slice(0, 8).arrayBuffer());
+              const isMP4 = String.fromCharCode(...head.slice(4)) === "ftyp";
+              const isWebM = [0x1a, 0x45, 0xdf, 0xa3].every((byte, index) => head[index] === byte);
+              if (!isMP4 && !isWebM) return;
+              if (tried.get(media) !== address || !media.isConnected) return;
+              media.src = URL.createObjectURL(body.slice(0, body.size, isMP4 ? "video/mp4" : "video/webm"));
+              if (plays) media.play().catch(() => {});
+            } catch {}
+          }, true);
+        })();
+        """,
+        injectionTime: .atDocumentStart,
+        forMainFrameOnly: false,
         in: .defaultClient
     )
 

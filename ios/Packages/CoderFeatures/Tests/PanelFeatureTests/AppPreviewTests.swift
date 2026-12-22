@@ -184,6 +184,16 @@ struct AppPreviewTests {
         #expect(!html.contains("<script"))
     }
 
+    // The retry itself needs WebKit's media process, which does not finish
+    // a load in a test bundle without an app.
+    @Test("The web view plays media inline and retries it in the preview's frame")
+    func mediaConfiguration() {
+        let webView = AppPreviewWebView.makeWebView(dataStore: .nonPersistent(), coordinator: AppPreviewWebView.Coordinator())
+        #expect(webView.configuration.allowsInlineMediaPlayback)
+        let script = webView.configuration.userContentController.userScripts.first { $0.source == AppPreviewWebView.mediaRetryScript.source }
+        #expect(script?.isForMainFrameOnly == false)
+    }
+
     @Test("Each account has its own preview storage")
     func dataStoreIdentifier() {
         let first = AppPreviewDataStore.identifier(deployment: "https://coder.example.com", userID: "u1")
