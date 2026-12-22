@@ -7,10 +7,15 @@ import com.coder.agents.chats.projectsUrl
 import com.coder.agents.alerts.InboxRequests
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.auth.Session
+import com.coder.agents.chats.ChatAcl
 import com.coder.agents.chats.ChatEdit
 import com.coder.agents.chats.ChatQuery
 import com.coder.agents.chats.DeploymentChats
+import com.coder.agents.chats.ShareOption
 import com.coder.agents.chats.change
+import com.coder.agents.chats.changeAcl
+import com.coder.agents.chats.chatAcl
+import com.coder.agents.chats.shareDirectory
 import com.coder.agents.conversation.*
 import com.coder.agents.workspaces.WorkspaceAction
 import com.coder.agents.workspaces.WorkspaceBuilds
@@ -170,6 +175,19 @@ class DemoServerTest {
                 val refused = runCatching { session.request(empty) }.exceptionOrNull()
                 assertEquals(404, (refused as HttpFailure).status)
             }
+        }
+    }
+
+    @Test fun `a chat created in the demo can be shared and unshared`() = runBlocking {
+        demo { session ->
+            val body = """{"content":[{"type":"text","text":"hello"}]}""".toRequestBody("application/json".toMediaType())
+            val id = JSONObject(session.request(Request.Builder().url(origin.resolve("/api/v2/chats")!!).post(body).build())).getString("id")
+            assertEquals(ChatAcl(), session.chatAcl(id))
+            val member = session.shareDirectory(decodeProjects(session.get(projectsUrl(origin))).first().organization!!).members.last()
+            session.changeAcl(id, ShareOption.User(member), read = true)
+            assertEquals(listOf(member.id), session.chatAcl(id).users.map { it.id })
+            session.changeAcl(id, ShareOption.User(member), read = false)
+            assertEquals(ChatAcl(), session.chatAcl(id))
         }
     }
 

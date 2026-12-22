@@ -174,7 +174,8 @@ internal class ChatSharingModel(
     val groups: List<ShareGroup> get() = acl?.groups.orEmpty()
     val users: List<ShareMember> get() = (acl?.users.orEmpty()).filter { it.id != source.userId }
     val isEmpty: Boolean get() = groups.isEmpty() && users.isEmpty()
-    val canAdd: Boolean get() = selection != null && !mutating
+    // A change waits for the list, so an older load cannot replace a newer one.
+    val canAdd: Boolean get() = selection != null && !mutating && acl != null
     val pending: Boolean get() = acl == null && failure == null
 
     fun retry() {
@@ -185,7 +186,7 @@ internal class ChatSharingModel(
     suspend fun load() {
         try {
             acl = source.chatAcl(chat.id)
-            if (!mutating) failure = null
+            failure = null
         } catch (e: CancellationException) {
             throw e
         } catch (e: SessionExpired) {
@@ -234,7 +235,7 @@ internal class ChatSharingModel(
     // follows a successful change (ChatSharingPopover.tsx:232-245). Closing the
     // sheet does not stop a change that was already sent.
     fun change(target: ShareOption, read: Boolean, scope: CoroutineScope, done: () -> Unit) {
-        if (mutating) return
+        if (mutating || acl == null) return
         mutating = true
         failure = null
         scope.launch(start = CoroutineStart.UNDISPATCHED) {

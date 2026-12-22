@@ -265,4 +265,17 @@ class ChatSharingTest {
         assertNull(model.failure)
         assertFalse(model.mutating)
     }
+
+    @Test fun `a change waits for the first list so an old answer cannot replace a newer one`() = runBlocking {
+        val source = FakeSource()
+        val model = ChatSharingModel(chat, source) {}
+        model.selection = user("u")
+        assertFalse(model.canAdd)
+        model.change(user("u"), true, CoroutineScope(coroutineContext)) {}
+        assertTrue(source.changes.isEmpty())
+        model.load()
+        assertTrue(model.canAdd)
+        model.change(user("u"), true, CoroutineScope(coroutineContext)) {}
+        assertEquals(listOf("u"), model.users.map { it.id })
+    }
 }

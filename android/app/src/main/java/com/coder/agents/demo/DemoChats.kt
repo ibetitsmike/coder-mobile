@@ -45,7 +45,7 @@ internal class DemoChats(
                 (acl.optJSONArray("users") ?: JSONArray()).rows().toMutableList(),
                 (acl.optJSONArray("groups") ?: JSONArray()).rows().toMutableList(),
             )
-        }.onEach { (id, acl) -> chats.getValue(id).row.put("shared", acl.first.isNotEmpty() || acl.second.isNotEmpty()) }
+        }.toMutableMap().onEach { (id, acl) -> chats.getValue(id).row.put("shared", acl.first.isNotEmpty() || acl.second.isNotEmpty()) }
     }
 
     fun handle(method: String, url: HttpUrl, body: JSONObject): String? {
@@ -194,12 +194,12 @@ internal class DemoChats(
     // removes (ChatSharingPopover.tsx:244-309). The row's shared flag tracks
     // the entries, as Shared in the Chat record (typesGenerated.ts:2210-2213).
     private fun Chat.acl(): String {
-        val (users, groups) = acls.getValue(id)
+        val (users, groups) = acls.getOrPut(id) { Pair(mutableListOf(), mutableListOf()) }
         return JSONObject().put("users", JSONArray(users)).put("groups", JSONArray(groups)).toString()
     }
 
     private fun Chat.changeAcl(body: JSONObject): String {
-        val (people, circles) = acls.getValue(id)
+        val (people, circles) = acls.getOrPut(id) { Pair(mutableListOf(), mutableListOf()) }
         val members = (JSONObject(fixture("members")).optJSONArray("members") ?: JSONArray()).rows()
         val directory = JSONArray(fixture("groups")).rows()
         fun apply(rows: MutableList<JSONObject>, roles: JSONObject, fill: (String) -> JSONObject) {
