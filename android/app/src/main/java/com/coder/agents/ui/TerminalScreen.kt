@@ -228,7 +228,7 @@ private fun TerminalAlertRow(alert: TerminalAlert, maxHeight: Dp, large: Boolean
     val restart = alert is TerminalAlert.Exited
     val actionLabel = stringResource(if (restart) R.string.terminal_restart else R.string.terminal_refresh)
     val action = @Composable {
-        Surface(onClick = if (restart) host::restart else host::refresh, shape = CircleShape, color = colors.surfaceSecondary,
+        Surface(onClick = { if (restart) host.restart() else host.refresh() }, shape = CircleShape, color = colors.surfaceSecondary,
             border = BorderStroke(1.dp, colors.borderSecondary)) {
             Row(Modifier.heightIn(min = 32.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)) {

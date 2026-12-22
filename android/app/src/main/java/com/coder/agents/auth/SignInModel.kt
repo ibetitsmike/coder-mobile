@@ -108,10 +108,20 @@ internal class SignedIn(
     private val feeds = object : LruCache<String, ConversationFeed>(4) {
         override fun create(key: String) = ConversationFeed(session, key, drafts = drafts, preference = read,
             save = save, proxy = proxy, skillDirectory = skills, savedDrafts = savedDrafts, writes = writes,
-            costVisible = chats::showsCost, chatCost = chats::chatCost)
+            costVisible = chats::showsCost, chatCost = chats::chatCost,
+            terminalFor = if (session.demo != null) null else { title, target -> TerminalHost(title, target, session, scope) })
+
+        override fun entryRemoved(evicted: Boolean, key: String, oldValue: ConversationFeed, newValue: ConversationFeed?) {
+            if (evicted) oldValue.close()
+        }
     }
 
     fun conversation(id: String): ConversationFeed = feeds.get(id)
+
+    fun closeFeeds() {
+        feeds.snapshot().values.forEach { it.close() }
+        feeds.evictAll()
+    }
 }
 
 internal class SignInModel(application: Application) : AndroidViewModel(application) {
@@ -180,6 +190,7 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
         signedIn?.alerts?.close()
         signedIn?.workspaces?.cancel()
         signedIn?.writes?.cancel()
+        signedIn?.closeFeeds()
         signedIn = null
     }
 

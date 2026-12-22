@@ -11,6 +11,9 @@ import com.coder.agents.chats.ChatWatch
 import com.coder.agents.chats.toChatSummary
 import com.coder.agents.chats.optional
 import com.coder.agents.git.GitFeed
+import com.coder.agents.git.GitPanel
+import com.coder.agents.terminal.TerminalHost
+import com.coder.agents.terminal.TerminalTarget
 import com.coder.agents.workspaces.validWorkspaceId
 import java.io.IOException
 import java.io.OutputStream
@@ -129,6 +132,8 @@ internal class ConversationFeed(
     internal val writes: ProviderKeyWrites = ProviderKeyWrites(),
     costVisible: suspend () -> Boolean = { false },
     chatCost: suspend (String) -> ChatCost? = { null },
+    // Null where no terminal can be reached, as in the demo.
+    private val terminalFor: ((title: String, TerminalTarget) -> TerminalHost)? = null,
 ) {
     val mcpConnections = session.account.origin.mcpConnections
     @Volatile private var visitMcp: List<String>? = null
@@ -139,13 +144,30 @@ internal class ConversationFeed(
     // The panel tab this chat showed last (iOS ChatPanelModel).
     var savedPanelTab: PanelTab
         get() = savedTab(preference("agents.last-active-tab.$id"))
-        set(value) = save("agents.last-active-tab.$id", when (value) {
-            PanelTab.Git -> "git"
-            PanelTab.Terminal -> "terminal"
-            PanelTab.Summary -> "summary"
-        })
+        set(value) {
+            // An archived chat writes nothing (ChatPanelModel.persist).
+            if (state.value.record?.archived == true) return
+            save("agents.last-active-tab.$id", when (value) {
+                PanelTab.Git -> "git"
+                PanelTab.Terminal -> terminals?.activeTabValue() ?: "terminal"
+                PanelTab.Summary -> "summary"
+            })
+        }
     private val state = MutableStateFlow(ConversationView())
     val view = state.asStateFlow()
+    // The panel's terminal tabs (iOS ChatPanelModel). Null where no terminal
+    // can be reached, as in the demo.
+    internal val terminals = terminalFor?.let {
+        PanelTerminals(id, view, it, preference, save) { tab ->
+            git.panel.update { panel -> (panel ?: GitPanel()).copy(tab = tab) }
+        }
+    }
+
+    // Ends the terminal sockets when the feed leaves the cache or the session
+    // ends (ChatPanelModel hosts).
+    fun close() {
+        terminals?.close()
+    }
     private val visit = Mutex()
     private var cached: ConversationState? = null
     private var recentPrompts: CachedPrompts? = null

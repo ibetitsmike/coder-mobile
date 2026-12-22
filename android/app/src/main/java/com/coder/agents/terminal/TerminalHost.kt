@@ -44,12 +44,16 @@ internal fun newTerminalToken() = UUID.randomUUID().toString()
 // session and its output, which stay in memory only.
 internal class TerminalHost(
     val title: String,
-    private var target: TerminalTarget,
+    var target: TerminalTarget,
     private val session: Session,
     private val scope: CoroutineScope,
     private val sockets: WebSocket.Factory = terminalSockets,
 ) {
-    private class Screen(val emulator: TerminalEmulator, val pty: PtySession)
+    // The emulator arrives with the first render or output, not with the
+    // host, so a hidden terminal holds no screen state.
+    private class Screen(val pty: PtySession, makeEmulator: () -> TerminalEmulator) {
+        val emulator by lazy(makeEmulator)
+    }
 
     val agentId get() = target.agentId
     private val sessionId = newSessionId()
@@ -62,6 +66,8 @@ internal class TerminalHost(
     var expired by mutableStateOf(false)
         private set
     var onCopy: (String) -> Unit = {}
+    // Runs once when the shell exits by itself, not when the host is closed.
+    var onExit: (() -> Unit)? = null
     private var connection: Job? = null
     private var detaching: Job? = null
 
@@ -74,21 +80,22 @@ internal class TerminalHost(
 
     private fun newScreen(): Screen {
         lateinit var screen: Screen
-        val emulator = TerminalEmulatorFactory.create(
-            initialRows = size?.rows ?: 24,
-            initialCols = size?.columns ?: 80,
-            onKeyboardInput = { screen.pty.send(it.decodeToString()) },
-            onResize = {
-                size = TerminalSize(it.rows, it.columns).also(screen.pty::resize)
-            },
-            // OSC 52 (WorkspaceTerminal.tsx:104-124).
-            onClipboardCopy = { onCopy(it) },
-            autoDetectUrls = true,
-        )
         val pty = PtySession(session, target, sessionId, sockets, size) { bytes ->
-            withContext(Dispatchers.Default) { emulator.writeInput(bytes) }
+            withContext(Dispatchers.Default) { screen.emulator.writeInput(bytes) }
         }
-        screen = Screen(emulator, pty)
+        screen = Screen(pty) {
+            TerminalEmulatorFactory.create(
+                initialRows = size?.rows ?: 24,
+                initialCols = size?.columns ?: 80,
+                onKeyboardInput = { screen.pty.send(it.decodeToString()) },
+                onResize = {
+                    size = TerminalSize(it.rows, it.columns).also(screen.pty::resize)
+                },
+                // OSC 52 (WorkspaceTerminal.tsx:104-124).
+                onClipboardCopy = { onCopy(it) },
+                autoDetectUrls = true,
+            )
+        }
         return screen
     }
 
@@ -103,6 +110,7 @@ internal class TerminalHost(
                 detaching?.cancel()
                 detaching = null
                 connection = null
+                onExit?.invoke()
             } catch (_: SessionExpired) {
                 expired = true
             }
@@ -141,8 +149,8 @@ internal class TerminalHost(
 
     // The agent keeps an exited session for a while, so the old token would
     // only exit again (TerminalPage.tsx restartSession).
-    fun restart() {
-        target = target.copy(token = newTerminalToken())
+    fun restart(token: String = newTerminalToken()) {
+        target = target.copy(token = token)
         refresh()
     }
 
