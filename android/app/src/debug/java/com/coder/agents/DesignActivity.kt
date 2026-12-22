@@ -112,6 +112,7 @@ import com.coder.agents.ui.ChatOverview
 import com.coder.agents.ui.ChatOverviewView
 import com.coder.agents.ui.OverviewAttachments
 import com.coder.agents.conversation.OverviewCostState
+import com.coder.agents.conversation.PanelTab
 import com.coder.agents.ui.PanelTabs
 import com.coder.agents.conversation.ProviderKeyRow
 import com.coder.agents.conversation.decodeProviderKeys
@@ -607,7 +608,7 @@ private fun SampleOverview(full: Boolean) {
     val (chat, workspace) = remember(full) { sampleOverview(full) }
     val overview = remember(chat) { ChatOverview(chat, WorkingTree(if (full) sampleOverviewRepos() else emptyMap())) }
     Column(Modifier.fillMaxSize().background(CoderTheme.colors.surfacePrimary).safeDrawingPadding()) {
-        PanelTabs(pane = true, overview = true) {}
+        PanelTabs(pane = true, tab = PanelTab.Summary) {}
         ChatOverviewView(overview, chat, workspace, workspace?.agents?.values?.firstOrNull(), workspaceFailed = false,
             cost = if (full) OverviewCostState.Value(ChatCost(1_284_500, 2)) else OverviewCostState.Hidden,
             attachments = OverviewAttachments(if (full) sampleOverviewAttachments() else emptyList(), complete = !full, failed = full),
@@ -777,7 +778,7 @@ private fun SampleGit(composer: SampleComposer, pane: Boolean = false, expanded:
     val prompt = stringResource(R.string.git_prompt)
     var panel by retain { mutableStateOf(GitPanel(working, repo.files.first().path.takeIf { expanded })) }
     GitPanelView(views, panel.selected, panel, Result.success(repo.files), waiting = false, editable = true,
-        pane = pane, pending = composer.draft.comments, tabs = { PanelTabs(pane, overview = false) {} }, onNavigate = { if (it == null) dismiss() else panel = it },
+        pane = pane, pending = composer.draft.comments, tabs = { PanelTabs(pane, tab = PanelTab.Git) {} }, onNavigate = { if (it == null) dismiss() else panel = it },
         onRefresh = {}, onCommit = { composer.commit(prompt); dismiss() }, onAdd = {
             composer.add(it)
             if (pane) panel = panel.copy(comment = null) else dismiss()

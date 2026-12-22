@@ -137,9 +137,13 @@ internal class ConversationFeed(
     val earlierAttachments = EarlierAttachments { before -> session.get(requests.attachments(before)) }
     val cost = OverviewCost(costVisible, chatCost)
     // The panel tab this chat showed last (iOS ChatPanelModel).
-    var panelOverview: Boolean
-        get() = preference("agents.last-active-tab.$id") != "git"
-        set(value) = save("agents.last-active-tab.$id", if (value) "summary" else "git")
+    var savedPanelTab: PanelTab
+        get() = savedTab(preference("agents.last-active-tab.$id"))
+        set(value) = save("agents.last-active-tab.$id", when (value) {
+            PanelTab.Git -> "git"
+            PanelTab.Terminal -> "terminal"
+            PanelTab.Summary -> "summary"
+        })
     private val state = MutableStateFlow(ConversationView())
     val view = state.asStateFlow()
     private val visit = Mutex()

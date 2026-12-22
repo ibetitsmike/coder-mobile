@@ -78,7 +78,7 @@ internal fun ConversationRoute(feed: ConversationFeed, onExpired: () -> Unit, on
     }
     fun togglePanel() {
         focus.clearFocus()
-        feed.git.panel.update { if (it == null) GitPanel(overview = feed.panelOverview) else null }
+        feed.git.panel.update { if (it == null) GitPanel(tab = feed.savedPanelTab) else null }
     }
     val fade = remember { Animatable(if (width >= railThreshold) 0f else 1f) }
     LaunchedEffect(feed) { fade.animateTo(1f, tween(150)) }
