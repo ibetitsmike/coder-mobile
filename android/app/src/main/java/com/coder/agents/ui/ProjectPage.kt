@@ -65,6 +65,8 @@ internal fun ProjectPage(
     feed: ChatFeed?,
     onChat: (String) -> Unit,
     onNewChat: (ChatProject) -> Unit,
+    onEdit: (ChatProject) -> Unit,
+    onDelete: (ChatProject) -> Unit,
     onExpired: () -> Unit,
     onBack: () -> Unit,
 ) {
@@ -92,34 +94,61 @@ internal fun ProjectPage(
             }
             Text(project?.name.orEmpty(), Modifier.weight(1f), style = type.barTitle,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (project != null && pins?.canPin == true) {
-                IconButton(onClick = { menu = true }) {
-                    Icon(painterResource(R.drawable.ic_more), stringResource(R.string.projects_actions))
-                }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    val pinned = pins.isPinned(project.id)
-                    val failureText = stringResource(
-                        if (pinned) R.string.projects_unpin_failed else R.string.projects_pin_failed)
-                    DropdownMenuItem(
-                        text = { Text(stringResource(if (pinned) R.string.projects_unpin else R.string.projects_pin), style = type.body) },
-                        leadingIcon = {
-                            Icon(painterResource(if (pinned) R.drawable.ic_action_unpin else R.drawable.ic_action_pin),
-                                null, Modifier.size(20.dp))
-                        },
-                        onClick = {
-                            menu = false
-                            scope.launch {
-                                try {
-                                    if (pinned) pins.unpin(project) else pins.pin(project)
-                                } catch (e: CancellationException) {
-                                    throw e
-                                } catch (_: SessionExpired) {
-                                    onExpired()
-                                } catch (_: Exception) {
-                                    snackbar.showSnackbar(failureText)
-                                }
-                            }
-                        })
+            if (project != null && (project.update || project.delete || pins?.canPin == true)) {
+                Box {
+                    IconButton(onClick = { menu = true }) {
+                        Icon(painterResource(R.drawable.ic_more), stringResource(R.string.projects_actions))
+                    }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        if (project.update) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.projects_edit), style = type.body) },
+                                leadingIcon = { Icon(painterResource(R.drawable.ic_queue_edit), null, Modifier.size(20.dp)) },
+                                onClick = {
+                                    menu = false
+                                    onEdit(project)
+                                })
+                        }
+                        val pinState = pins?.takeIf { it.canPin }
+                        if (pinState != null) {
+                            val pinned = pinState.isPinned(project.id)
+                            val failureText = stringResource(
+                                if (pinned) R.string.projects_unpin_failed else R.string.projects_pin_failed)
+                            DropdownMenuItem(
+                                text = { Text(stringResource(if (pinned) R.string.projects_unpin else R.string.projects_pin), style = type.body) },
+                                leadingIcon = {
+                                    Icon(painterResource(if (pinned) R.drawable.ic_action_unpin else R.drawable.ic_action_pin),
+                                        null, Modifier.size(20.dp))
+                                },
+                                onClick = {
+                                    menu = false
+                                    scope.launch {
+                                        try {
+                                            if (pinned) pinState.unpin(project) else pinState.pin(project)
+                                        } catch (e: CancellationException) {
+                                            throw e
+                                        } catch (_: SessionExpired) {
+                                            onExpired()
+                                        } catch (_: Exception) {
+                                            snackbar.showSnackbar(failureText)
+                                        }
+                                    }
+                                })
+                        }
+                        if (project.delete) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.projects_delete), style = type.body,
+                                    color = colors.contentDestructive) },
+                                leadingIcon = {
+                                    Icon(painterResource(R.drawable.ic_trash), null, Modifier.size(20.dp),
+                                        tint = colors.contentDestructive)
+                                },
+                                onClick = {
+                                    menu = false
+                                    onDelete(project)
+                                })
+                        }
+                    }
                 }
             }
         }

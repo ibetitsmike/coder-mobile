@@ -15,6 +15,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -40,8 +41,10 @@ import com.coder.agents.auth.SignedIn
 import com.coder.agents.auth.SessionExpired
 import com.coder.agents.auth.deploymentUnreachable
 import com.coder.agents.chats.*
+import com.coder.agents.auth.HttpFailure
 import com.coder.agents.conversation.ConversationFeed
 import com.coder.agents.conversation.NewChat
+import com.coder.agents.conversation.Organization
 import com.coder.agents.conversation.validResourceId
 import com.coder.agents.ui.theme.CoderTheme
 import java.time.Duration
@@ -103,6 +106,9 @@ internal fun AgentsHome(signedIn: SignedIn, selection: ChatSelection, avatarAppr
             settings = { SettingsScreen(signedIn, it, onExpired, onSwitch, onSignOut) })
     }
 }
+
+// The project form's target when it creates one.
+private const val FORM_CREATE = "create"
 
 internal class ChatSelection {
     var section by mutableStateOf(HomeSection.Agents)
@@ -217,6 +223,20 @@ internal fun AgentsScreen(
     var projectError by remember { mutableStateOf(false) }
     var revision by remember { mutableIntStateOf(0) }
     var now by remember { mutableStateOf(Instant.now()) }
+    // New project stays hidden until the organizations load (ChatsSidebar.tsx:108-121).
+    var projectOrgs by retain(source) { mutableStateOf<List<Organization>?>(null) }
+    // The open project form: FORM_CREATE, or the edited project's id.
+    var projectForm by rememberSaveable { mutableStateOf<String?>(null) }
+    // The project whose delete confirmation shows.
+    var projectDelete by rememberSaveable { mutableStateOf<String?>(null) }
+    var deletingProject by remember { mutableStateOf(false) }
+    val deleteScope = rememberCoroutineScope()
+    val canCreateProject = projectOrgs != null
+    fun refreshProjects() {
+        revision++
+        feed.refresh()
+        pins?.invalidate()
+    }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     // The project page's own chat feed (q=archived:false with project_id).
     // Hoisted so watch events and opens reach it while the page shows.
@@ -270,6 +290,24 @@ internal fun AgentsScreen(
             }
         }
     }
+    LaunchedEffect(lifecycle, source) {
+        lifecycle.repeatOnStart(onExpired) {
+            try {
+                projectOrgs = source.organizations()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Without the organizations the create form stays closed.
+            }
+        }
+    }
+    // Close a form or confirmation whose project is gone. After a restore the
+    // projects load first.
+    LaunchedEffect(loadedProjects, projectForm, projectDelete) {
+        val ids = loadedProjects?.map { it.id } ?: return@LaunchedEffect
+        if (projectForm != FORM_CREATE && projectForm !in ids) projectForm = null
+        if (projectDelete !in ids) projectDelete = null
+    }
     if (initialActions != null && feed.rows != null) LaunchedEffect(initialActions) { actions.show(initialActions, fromList = true) }
     ChatActionHost(actions, feed, pageFeed, pins, expansion, conversation, loadedProjects, projectError, { revision++ }, onExpired)
     val listState = key(query) { rememberLazyListState() }
@@ -302,7 +340,8 @@ internal fun AgentsScreen(
                     conversation?.endVisit()
                     selection.manageProjects()
                 }
-            })
+            },
+            canCreateProject, { if (!preview) projectForm = FORM_CREATE })
     }
     @Composable
     fun emptySelection(width: Dp, preview: Boolean) {
@@ -336,15 +375,62 @@ internal fun AgentsScreen(
                         onChat = onChat, onNewChat = { project ->
                             selection.creatingProjectId = project.id
                             selection.creating = true
-                        }, onExpired = onExpired, onBack = ::back)
+                        }, onEdit = { project -> projectForm = project.id },
+                        onDelete = { project -> projectDelete = project.id },
+                        onExpired = onExpired, onBack = ::back)
                 }
                 selection.managingProjects -> ProjectsScreen(source, pins, loadedProjects, projectError,
                     feed, { revision++ }, onOpen = { selection.projectPage = it.id },
+                    canCreate = canCreateProject, onCreate = { projectForm = FORM_CREATE },
+                    onEdit = { project -> projectForm = project.id },
+                    onDelete = { project -> projectDelete = project.id },
                     onExpired = onExpired, onBack = ::back)
                 detail != null -> detail(width, list)
                 else -> emptySelection(width, preview = false)
             }
             SnackbarHost(actions.snackbar, Modifier.align(Alignment.BottomCenter).safeDrawingPadding())
+        }
+        val editing = loadedProjects?.firstOrNull { it.id == projectForm }
+        val organizations = projectOrgs
+        projectForm?.takeIf { editing != null || it == FORM_CREATE && organizations != null }?.let { target ->
+            val orgs = organizations.orEmpty()
+            val model = rememberSaveable(source, target, saver = ProjectForm.saver(source, editing, orgs)) {
+                ProjectForm(source, editing, orgs)
+            }
+            ProjectFormSheet(model, onSaved = { saved ->
+                refreshProjects()
+                if (model.isCreate) {
+                    if (selection.managingProjects) selection.projectPage = saved.id
+                    else selection.projectId = saved.id
+                }
+            }, onExpired = onExpired, onDismiss = { projectForm = null })
+        }
+        loadedProjects?.firstOrNull { it.id == projectDelete }?.let { project ->
+            val deleted = stringResource(R.string.projects_deleted)
+            val failed = stringResource(R.string.projects_delete_failed)
+            var error by remember(project.id) { mutableStateOf<String?>(null) }
+            DeleteProjectDialog(project, deletingProject, error, dismiss = { projectDelete = null }) {
+                deletingProject = true
+                deleteScope.launch {
+                    try {
+                        source.deleteProject(project)
+                        projectDelete = null
+                        // Its chats move back to their owners' lists.
+                        if (selection.projectId == project.id) selection.projectId = null
+                        if (selection.projectPage == project.id) selection.projectPage = null
+                        launch { actions.snackbar.showSnackbar(deleted) }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: SessionExpired) {
+                        onExpired()
+                    } catch (e: Exception) {
+                        error = (e as? HttpFailure)?.apiMessage ?: failed
+                    } finally {
+                        deletingProject = false
+                        refreshProjects()
+                    }
+                }
+            }
         }
     }
 }
@@ -372,6 +458,8 @@ private fun ChatList(
     preview: Boolean,
     refreshProjects: () -> Unit,
     onManageProjects: () -> Unit,
+    canCreateProject: Boolean,
+    onNewProject: () -> Unit,
 ) {
     val scroll = if (preview) listState.previewCopy() else listState
     val pending = actions.pending.toMap()
@@ -389,7 +477,7 @@ private fun ChatList(
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets(top = 44.dp)))) {
         AgentToolbar(account, inbox, input, onInput, selection.filters, { selection.filters = it },
             projects, counts, selection.projectId, { selection.projectId = it },
-            onManageProjects, preview, pane)
+            onManageProjects, canCreateProject, onNewProject, preview, pane)
         QuickFilters(ChatFilter.presetOf(selection.filters), feed.rows.orEmpty().any { it.unread }) {
             selection.filters = it.apply(selection.filters)
         }

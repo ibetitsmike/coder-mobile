@@ -119,6 +119,11 @@ with a Retry when a page fails, a long press opens the chat's action sheet, and
 where the deployment prices chats each row shows its cost while it is on
 screen.
 
+**New project** in the same menu, or the plus button under **Manage projects**,
+creates a project with a name, description, organization and icon. Pick the
+icon from emoji and the deployment's icons. With permission, edit or delete a
+project from its menu. Deleting asks for its name and keeps its chats.
+
 The filter sheet picks the pull request and chat statuses, the source, unread
 chats and the archive view, and can group the list by date or chat status.
 Quick filter chips below the toolbar apply the unread, open pull request and

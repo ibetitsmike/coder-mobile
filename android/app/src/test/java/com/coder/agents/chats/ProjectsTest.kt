@@ -11,6 +11,7 @@ import kotlinx.coroutines.yield
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
+import okio.Buffer
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.json.JSONArray
 import org.json.JSONObject
@@ -22,6 +23,38 @@ import org.junit.Test
 
 class ProjectsTest {
     private val origin = "https://coder.example.com".toHttpUrl()
+
+    @Test fun `the create request posts the name, description and icon`() {
+        val request = origin.projectCreate("org-a", "Name", "Desc", "/emojis/1f44b.png")
+        assertEquals("POST", request.method)
+        assertEquals("/api/experimental/organizations/org-a/chats/projects", request.url.encodedPath)
+        val body = JSONObject(Buffer().apply { request.body!!.writeTo(this) }.readUtf8())
+        assertEquals("Name", body.getString("name"))
+        assertEquals("Desc", body.getString("description"))
+        assertEquals("/emojis/1f44b.png", body.getString("icon"))
+    }
+
+    @Test fun `the update request patches all three values including the unchanged ones`() {
+        val request = origin.projectUpdate("org-a", "p-1", "Name", "", "/icon/aider.svg")
+        assertEquals("PATCH", request.method)
+        assertEquals("/api/experimental/organizations/org-a/chats/projects/p-1", request.url.encodedPath)
+        val body = JSONObject(Buffer().apply { request.body!!.writeTo(this) }.readUtf8())
+        assertEquals("Name", body.getString("name"))
+        assertEquals("", body.getString("description"))
+        assertEquals("/icon/aider.svg", body.getString("icon"))
+    }
+
+    @Test fun `the delete request targets the project and sends no body`() {
+        val request = origin.projectDelete("org-a", "p-1")
+        assertEquals("DELETE", request.method)
+        assertEquals("/api/experimental/organizations/org-a/chats/projects/p-1", request.url.encodedPath)
+        assertTrue(request.body == null || request.body!!.contentLength() == 0L)
+    }
+
+    @Test fun `write requests reject a broken resource id`() {
+        assertThrows(IllegalArgumentException::class.java) { origin.projectCreate("a/b", "Name", "", "") }
+        assertThrows(IllegalArgumentException::class.java) { origin.projectDelete("org-a", "../etc") }
+    }
 
     @Test fun `decodeProjects reads every field and fills what a server omits`() {
         val projects = decodeProjects(

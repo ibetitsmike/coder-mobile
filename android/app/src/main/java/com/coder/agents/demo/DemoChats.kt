@@ -36,6 +36,9 @@ internal class DemoChats(
     private val org = JSONArray(fixture("organizations")).getJSONObject(0).getString("id")
     private val projectPins = JSONArray(fixture("project-pins")).rows()
         .associate { it.getString("project_id") to it.getInt("pin_order") }.toMutableMap()
+    // The projects the demo deployment serves, mutated by the create, edit
+    // and delete routes below.
+    private val projectRows = JSONArray(fixture("projects")).rows().toMutableList()
     // GET and PATCH /api/v2/chats/{chat}/acl, the sheet's source of the
     // shared flag on the chat rows.
     private val acls = JSONObject(fixture("chat-acls")).let { all ->
@@ -50,7 +53,7 @@ internal class DemoChats(
 
     fun handle(method: String, url: HttpUrl, body: JSONObject): String? {
         val path = url.encodedPath
-        if (path == "/api/experimental/chats/projects") return fixture("projects")
+        if (path == "/api/experimental/chats/projects") return JSONArray(projectRows).toString()
         if (path == "/api/experimental/chats/projects/summaries") return projectSummaries()
         if (path == "/api/experimental/chats/projects/pins/order") {
             if (method != "PUT") return null
@@ -62,6 +65,21 @@ internal class DemoChats(
             segments[4] == "chats" && segments[5] == "projects" && segments[7] == "pin") {
             setProjectPin(segments[6], method == "PUT")
             return ""
+        }
+        if (segments.size == 6 && segments[2] == "organizations" &&
+            segments[4] == "chats" && segments[5] == "projects") {
+            if (method == "POST") return createProject(segments[3], body)
+            return null
+        }
+        if (segments.size == 7 && segments[2] == "organizations" &&
+            segments[4] == "chats" && segments[5] == "projects") {
+            val project = projectRows.firstOrNull { it.getString("id") == segments[6] } ?: throw HttpFailure(404)
+            if (method == "PATCH") return updateProject(project, body)
+            if (method == "DELETE") {
+                deleteProject(project)
+                return ""
+            }
+            return null
         }
         if (path == root) return if (method == "POST") create(body) else list(url)
         if (path == "$root/by-workspace") {
@@ -234,7 +252,7 @@ internal class DemoChats(
     // the activity marks follow loadedActivity's precedence.
     private fun projectSummaries(): String {
         val rows = JSONArray()
-        for (project in JSONArray(fixture("projects")).rows()) {
+        for (project in projectRows) {
             val id = project.getString("id")
             val own = chats.values.filter { chat ->
                 !chat.archived && chat.row.optString("owner_id") == userId && chat.row.optString("project_id") == id
@@ -253,6 +271,45 @@ internal class DemoChats(
             rows.put(summary)
         }
         return rows.toString()
+    }
+
+    // POST .../organizations/{org}/chats/projects answers with the project
+    // the web's create dialog then opens.
+    private fun createProject(organization: String, body: JSONObject): String {
+        val row = JSONObject()
+            .put("id", UUID.randomUUID().toString())
+            .put("organization_id", organization)
+            .put("owner_id", userId)
+            .put("name", body.optString("name"))
+            .put("description", body.optString("description"))
+            .put("icon", body.optString("icon"))
+            .put("limit_templates", false).put("templates", JSONArray())
+            .put("hidden_template_count", 0)
+            .put("created_at", now()).put("updated_at", now())
+            .put("permissions", JSONObject().put("update", true).put("delete", true).put("share", false))
+        projectRows.add(0, row)
+        return row.toString()
+    }
+
+    private fun updateProject(project: JSONObject, body: JSONObject): String =
+        project.put("name", body.optString("name"))
+            .put("description", body.optString("description"))
+            .put("icon", body.optString("icon"))
+            .put("updated_at", now()).toString()
+
+    // Deleting a project removes it and clears project_id on its chats, whose
+    // owners then see the chats back in their own lists
+    // (Q/chatProjects.ts:66-85).
+    private fun deleteProject(project: JSONObject) {
+        val id = project.getString("id")
+        projectRows.remove(project)
+        projectPins.remove(id)
+        for (chat in chats.values.toList()) {
+            if (chat.row.optString("project_id") == id) {
+                chat.row.remove("project_id")
+                chat.watch("project_change")
+            }
+        }
     }
 
     private fun setProjectPin(project: String, pinned: Boolean) {
