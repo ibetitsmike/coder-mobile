@@ -368,6 +368,12 @@ updates while it is open. Desktop apps are listed but do not open on a phone.
 Each agent has a **Startup logs** row that shows running and failed scripts.
 It opens the logs with a tab per source, search, copy and share, and follows
 new lines until you scroll up.
+
+**Parameters** edits the template's parameters and starts or restarts the
+workspace with them. An update that needs new values opens the same form.
+Values stay in memory. Without permission to update the workspace you see the
+latest build's values and a dashboard link.
+
 Active builds stream their output here. Use **History** for past builds, or
 long press a list row for quick actions. Favorite a workspace you own with the
 star on its page or from the quick actions. Favorites come first in the list.
@@ -471,6 +477,9 @@ adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es C
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 22-workspace-schedule
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 22-workspace-schedule-limit
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 23-agent-logs
+adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 24-workspace-notices
+adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 25-workspace-parameters
+adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 25-workspace-parameters-viewer
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 13-expanded-chats
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 14-expanded-panel
 adb shell cmd uimode night no
