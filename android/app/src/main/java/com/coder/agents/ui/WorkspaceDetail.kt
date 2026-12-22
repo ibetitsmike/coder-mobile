@@ -60,6 +60,7 @@ internal fun WorkspaceDetail(
     schedule: @Composable () -> Unit,
     links: @Composable () -> Unit,
     initialLogs: String? = null,
+    initialPorts: String? = null,
 ) {
     val colors = CoderTheme.colors
     val type = CoderTheme.type
@@ -95,6 +96,7 @@ internal fun WorkspaceDetail(
             }
         }
     }
+    var portsAgent by rememberSaveable(row.id) { mutableStateOf(initialPorts) }
     val wide = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() >= railThreshold }
     val logsAgent = row.agents.firstOrNull { it.id == agentLogs }
     if (logsAgent != null) {
@@ -146,7 +148,7 @@ internal fun WorkspaceDetail(
                     onStartupLogs = { agentLogs = agent.id },
                     onTerminal = if (!controller.hasTerminal) null else { app ->
                         controller.openTerminal(row, agent, app.name ?: app.slug, app.command)
-                    })
+                    }, onPorts = { portsAgent = it.id })
                 row.chatId?.let { chat ->
                     DetailSection(stringResource(R.string.ws_chats)) {
                         DetailLink(stringResource(R.string.ws_open_chat), onClick = { onChat(chat) },
@@ -167,6 +169,11 @@ internal fun WorkspaceDetail(
                 links()
             }
         }
+    }
+    val portsRow = row.agents.firstOrNull { it.id == portsAgent }
+    if (portsRow != null) {
+        val model = remember(portsRow.id, detail, row.id) { detail.ports(row, portsRow) }
+        PortsSheet(model, onExpired) { portsAgent = null }
     }
     if (history) BuildHistorySheet(controller.builds, row, now, onExpired) { history = false }
 }

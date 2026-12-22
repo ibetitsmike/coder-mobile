@@ -52,6 +52,9 @@
     <string name="ws_detail_last_used">Last used</string>
     <string name="ws_ssh_copy">Copy SSH command</string>
     <string name="ws_apps">Open</string>
+    <string name="ws_port">Port %1$s</string>
+    <string name="ws_ports">Open ports</string>
+    <string name="ws_ports_count">Open ports, %1$d listening</string>
     <string name="ws_agent_named">Agent %1$s</string>
     <string name="ws_open_chat">Open chat</string>
     <string name="ws_activate">Activate</string>

@@ -189,6 +189,8 @@ internal class PortsModel(
         private set
     var sharesFailed by mutableStateOf(false)
         private set
+    var sharesError by mutableStateOf<Exception?>(null)
+        private set
     var templateLoaded by mutableStateOf(false)
         private set
     var maxLevel by mutableStateOf<String?>(null)
@@ -217,6 +219,8 @@ internal class PortsModel(
         private set
 
     val listening get() = listeningPorts()
+
+    val listeningReady: Boolean get() = listeningLoaded()
 
     fun retryShares() {
         sharesFailed = false
@@ -268,12 +272,14 @@ internal class PortsModel(
                 decodePortShares(session.get(requests.shares(workspace.id)))
             }.filter { it.agentName == agent.name }
             sharesFailed = false
+            sharesError = null
         } catch (e: CancellationException) {
             throw e
         } catch (e: SessionExpired) {
             throw e
         } catch (e: Exception) {
             sharesFailed = true
+            sharesError = e
         }
     }
 
@@ -416,6 +422,12 @@ internal class PortsModel(
 
     val changeFailed get() = changeError != null
 }
+
+// The levels the web's ShareLevelOptions lists in order (PortForwardButton.tsx:171-205).
+internal val shareLevels = listOf("organization", "authenticated", "public")
+
+// The listening and share protocols (WorkspaceAgentPortShareProtocol).
+internal val portProtocols = listOf("http", "https")
 
 internal fun levelLabel(level: String) = when (level) {
     "organization" -> "Organization"
