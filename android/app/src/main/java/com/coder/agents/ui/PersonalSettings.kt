@@ -216,7 +216,7 @@ private fun SaveFailed(message: Int) {
 @Composable
 private fun DisplayModeGroup(title: Int, help: Int, enabled: Boolean, options: List<String>, mode: String, onSelect: (String) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        ChoiceField(stringResource(title), options, mode, { modeLabel(it) }, Modifier.weight(1f), enabled, onSelect)
+        ChoiceField(stringResource(title), options, mode, { modeLabel(it) }, Modifier.weight(1f), enabled, onSelect = onSelect)
         SettingsHelp(title, help)
     }
 }

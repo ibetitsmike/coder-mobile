@@ -56,6 +56,7 @@ internal fun WorkspaceDetail(
     controls: @Composable () -> Unit,
     available: List<WorkspaceAction>,
     onNotice: (WorkspaceAction) -> Unit,
+    dashboard: (String?) -> Unit,
     schedule: @Composable () -> Unit,
     links: @Composable () -> Unit,
     initialLogs: String? = null,
@@ -94,15 +95,19 @@ internal fun WorkspaceDetail(
             }
         }
     }
+    val wide = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() >= railThreshold }
     val logsAgent = row.agents.firstOrNull { it.id == agentLogs }
     if (logsAgent != null) {
         val model = remember(logsAgent.id, detail) { detail.startupLogs(logsAgent.id, onExpired) }
-        val wide = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() >= railThreshold }
         if (wide) AgentLogsSheet(logsAgent, model, onBack = { agentLogs = null })
         else {
             AgentLogsScreen(logsAgent, model, onBack = { agentLogs = null })
             return
         }
+    }
+    controller.form?.takeIf { it.row.id == row.id }?.let { form ->
+        WorkspaceParametersPage(controller, form, row, wide, onExpired, dashboard)
+        if (!wide) return
     }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -20,7 +20,9 @@ import com.coder.agents.conversation.*
 import com.coder.agents.conversation.UsageFeed
 import com.coder.agents.conversation.quotaSection
 import com.coder.agents.workspaces.BuildRequests
+import com.coder.agents.workspaces.EphemeralParameters
 import com.coder.agents.workspaces.NoticeKind
+import com.coder.agents.workspaces.ParametersRequired
 import com.coder.agents.workspaces.WorkspaceAction
 import com.coder.agents.workspaces.loadNotices
 import com.coder.agents.workspaces.WorkspaceBuilds
@@ -154,6 +156,24 @@ class DemoServerTest {
                 while (rows().any { it.id == failed.id }) delay(100)
                 assertEquals(before.map { it.id } - failed.id, rows().map { it.id })
             }
+        }
+    }
+
+    @Test fun `the demo's parameters ask block and refuse like the server`() = runBlocking {
+        demo { session ->
+            val builds = WorkspaceBuilds(origin, session::request)
+            suspend fun row(name: String) =
+                decodeWorkspacePage(session.get(WorkspaceRequests(origin).page("owner:me", 0))).rows.first { it.name == name }
+            suspend fun evaluate(name: String) = row(name).let { builds.evaluate(it, it.activeVersion!!, builds.parameters(it.build.id)) }
+            assertTrue(evaluate("storefront-api").parameters.none { it.diagnostics.isNotEmpty() })
+            assertEquals(listOf("region", "workers", "project"),
+                evaluate("docs-site").parameters.filter { it.diagnostics.isNotEmpty() }.map { it.name })
+            assertTrue(evaluate("data-pipeline").parameters.any { !it.mutable && it.diagnostics.isNotEmpty() })
+            val refused = try { builds.run(row("data-pipeline"), WorkspaceAction.Update) {}; null } catch (e: ParametersRequired) { e }
+            assertTrue(refused!!.update)
+            assertEquals(setOf("project", "flavor"), refused.refusal.fields.keys)
+            val asked = try { builds.run(row("mobile-app"), WorkspaceAction.Restart) {}; null } catch (e: EphemeralParameters) { e }
+            assertEquals(listOf("Clear build cache"), asked!!.parameters.map { it.title })
         }
     }
 

@@ -1,0 +1,57 @@
+<resources>
+    <string name="parameters_title">Parameters</string>
+    <string name="parameters_header">These are the settings used by your template. Immutable parameters cannot be modified once the workspace is created.</string>
+    <string name="parameters_empty">This workspace has no parameters</string>
+    <string name="parameters_updating_to">Updating to template version %1$s.</string>
+    <string name="parameters_evaluate_failed">Couldn&#8217;t check the parameters.</string>
+    <string name="parameters_left_stopped">The workspace was stopped and is still stopped.</string>
+    <string name="parameters_edit_dashboard">Edit in dashboard</string>
+    <string name="parameters_required">Required</string>
+    <string name="parameters_immutable">Immutable</string>
+    <string name="parameters_immutable_help">This value cannot be modified after the workspace has been created.</string>
+    <string name="parameters_ephemeral">Ephemeral</string>
+    <string name="parameters_ephemeral_help">This parameter is ephemeral and will reset to the template default on workspace restart.</string>
+    <string name="parameters_badge_help">%1$s: %2$s</string>
+    <string name="parameters_no_value">No value</string>
+    <string name="parameters_hidden_value">Value hidden</string>
+    <string name="parameters_show_value">Show value</string>
+    <string name="parameters_hide_value">Hide value</string>
+    <string name="parameters_select">Select option</string>
+    <string name="parameters_search">Search options</string>
+    <string name="parameters_no_results">No results found</string>
+    <string name="parameters_remove">Remove %1$s</string>
+    <string name="parameters_tags_hint">Type \",\" to separate the values</string>
+    <string name="parameters_submit_start">Update and start</string>
+    <string name="parameters_submit_restart">Update and restart</string>
+    <string name="parameters_submit_starting">Starting workspace</string>
+    <string name="parameters_submit_stopping">Stopping workspace</string>
+    <string name="parameters_restart_title">Restart your workspace?</string>
+    <string name="parameters_restart_message">Restarting your workspace will stop all running processes and delete non-persistent data.</string>
+    <string name="parameters_discard_title">Discard changes?</string>
+    <string name="parameters_discard_message">Your changes to the parameters are not saved.</string>
+    <string name="parameters_discard">Discard</string>
+    <string name="parameters_keep">Keep editing</string>
+    <string name="parameters_blocked_title">Workspace update blocked</string>
+    <string name="parameters_blocked_cause">The new template version includes parameter changes that are incompatible with this workspace&#8217;s existing parameter values. This may be caused by:</string>
+    <string name="parameters_blocked_required">&#8226; New &lt;b&gt;required&lt;/b&gt; parameters that cannot be provided after workspace creation</string>
+    <string name="parameters_blocked_options">&#8226; Changes to &lt;b&gt;valid options or validations&lt;/b&gt; for existing parameters</string>
+    <string name="parameters_blocked_logic">&#8226; Logic changes that conflict with previously selected values</string>
+    <string name="parameters_blocked_contact">Please contact the &lt;b&gt;template administrator&lt;/b&gt; to review the changes and ensure compatibility for existing workspaces.</string>
+    <string name="parameters_blocked_defaults">Consider supplying defaults for new parameters or validating conditional logic against prior workspace states.</string>
+    <string name="parameters_open">Go to workspace parameters</string>
+    <string name="parameters_question">Would you like to go to the workspace parameters page to review and update these parameters before continuing?</string>
+    <string name="parameters_update_title">Update workspace parameters</string>
+    <plurals name="parameters_update_message">
+        <item quantity="one">This workspace has %1$d parameter that must be configured to complete the update.</item>
+        <item quantity="other">This workspace has %1$d parameters that must be configured to complete the update.</item>
+    </plurals>
+    <string name="parameters_error_title">Error building workspace</string>
+    <string name="parameters_error_fallback">Failed to build workspace.</string>
+    <string name="parameters_error_review">Review workspace settings</string>
+    <string name="parameters_ephemeral_title">Ephemeral parameters detected</string>
+    <plurals name="parameters_ephemeral_message">
+        <item quantity="one">This workspace template has %1$d ephemeral parameter that will be reset to its default value</item>
+        <item quantity="other">This workspace template has %1$d ephemeral parameters that will be reset to their default values</item>
+    </plurals>
+    <string name="parameters_ephemeral_continue">Continue</string>
+</resources>

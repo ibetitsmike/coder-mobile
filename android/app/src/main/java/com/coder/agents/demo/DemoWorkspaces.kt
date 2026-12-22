@@ -18,6 +18,7 @@ internal class DemoWorkspaces(fixture: (String) -> String) {
     private val buildLogs = JSONObject(fixture("build-logs"))
     private val agentLogs = JSONObject(fixture("agent-logs"))
     private val agents = JSONObject(fixture("stopped-agents"))
+    private val parameters = DemoParameters(fixture)
 
     private fun page(url: HttpUrl, rows: List<JSONObject>): JSONArray {
         val limit = url.queryParameter("limit")?.toIntOrNull() ?: 0
@@ -34,9 +35,11 @@ internal class DemoWorkspaces(fixture: (String) -> String) {
         return when (segments[2]) {
             "templates" -> templates[id]?.toString()
             "templateversions" -> if (segments.last() == "evaluate") {
-                JSONObject().put("id", body.getInt("id")).put("parameters", JSONArray()).toString()
+                JSONObject().put("id", body.getInt("id")).put("parameters", parameters.evaluate(id, body.getJSONObject("inputs"))).toString()
             } else versions.optJSONObject(id)?.toString()
             "workspacebuilds" -> when (segments.last()) {
+                "parameters" -> workspaces.values.firstOrNull { it.getJSONObject("latest_build").getString("id") == id }
+                    ?.let { parameters.values(it.getString("name")).toString() }
                 "logs" -> {
                     val after = url.queryParameter("after")?.toLongOrNull() ?: 0
                     JSONArray(buildLogs.getJSONArray(id).rows().filter { it.getLong("id") > after }).toString()
@@ -61,7 +64,8 @@ internal class DemoWorkspaces(fixture: (String) -> String) {
                 }
                 row == null -> null
                 segments.last() == "resolve-autostart" ->
-                    JSONObject().put("parameter_mismatch", row.getString("name") == "docs-site").toString()
+                    JSONObject().put("parameter_mismatch",
+                        parameters.mismatch(row.getString("name"), row.getString("template_active_version_id"))).toString()
                 segments.size == 4 -> row.toString()
                 segments.last() == "favorite" -> { row.put("favorite", method == "PUT"); "" }
                 segments.last() == "dormant" -> { row.remove("dormant_at"); "" }
@@ -146,6 +150,8 @@ internal class DemoWorkspaces(fixture: (String) -> String) {
             else -> throw HttpFailure(403)
         }
         val start = transition == "start"
+        if (start) parameters.start(workspace.getString("name"), input.getString("template_version_id"),
+            input.optJSONArray("rich_parameter_values") ?: JSONArray())
         val old = workspace.getJSONObject("latest_build")
         val history = histories.getJSONArray(id).rows()
         val buildId = UUID.randomUUID().toString()

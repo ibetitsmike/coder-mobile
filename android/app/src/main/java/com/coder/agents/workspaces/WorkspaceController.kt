@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.coder.agents.R
+import com.coder.agents.auth.SessionExpired
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -51,9 +52,46 @@ internal class WorkspaceController(
         it.id == id && (action != WorkspaceAction.Cancel || it.action == WorkspaceAction.Cancel)
     }
 
-    fun submit(row: Workspace, action: WorkspaceAction): Job? {
+    fun submit(row: Workspace, action: WorkspaceAction, asked: Boolean = false): Job? {
         if (busy(row.id, action)) return null
-        return write(row, action, R.string.ws_action_failed) { builds.run(row, action) { feed.refresh() } }
+        return write(row, action, R.string.ws_action_failed) { builds.run(row, action, asked) { feed.refresh() } }
+    }
+
+    // Kept here, not in saved state, so rotation keeps the values and the disk
+    // never sees them.
+    var form by mutableStateOf<ParametersForm?>(null)
+        private set
+
+    fun openParameters(row: Workspace, version: String? = null) {
+        form?.close()
+        form = ParametersForm(row, version, builds, scope).also { it.load() }
+    }
+
+    fun closeParameters() {
+        form?.close()
+        form = null
+    }
+
+    // The build goes on when the form closes; its failure then shows like any
+    // other action's.
+    fun submitParameters(form: ParametersForm, restart: Boolean): Job? {
+        val row = form.row
+        val version = form.version
+        if (busy(row.id) || version == null || !form.canSubmit) return null
+        val action = if (restart) WorkspaceAction.Restart else WorkspaceAction.Start
+        val values = form.submit(action)
+        return write(row, action, R.string.ws_action_failed) {
+            var stopped = false
+            try {
+                builds.start(row, version, values, restart) { stopped = true; feed.refresh() }
+                if (this.form === form) closeParameters()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (this.form !== form || e is SessionExpired) throw e
+                form.failed(e, stopped)
+            }
+        }
     }
 
     // The returned build shows at once, so the row and its page follow the

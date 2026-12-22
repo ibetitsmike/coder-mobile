@@ -174,15 +174,22 @@ class WorkspaceBuildsTest {
         mutations.last().assertBody("""{"transition":"start","template_version_id":"v2","rich_parameter_values":[]}""")
     }
 
-    @Test fun `ephemeral parameters hand off before stopping and validation errors hand off after a rejected start`() {
-        evaluated = """{"parameters":[{}, {"ephemeral":true}]}"""
-        assertEquals("v1", assertThrows(ParametersRequired::class.java) { run(WorkspaceAction.Restart) }.version)
+    @Test fun `one-time parameters ask before stopping and validation errors hand off after a rejected start`() {
+        evaluated = """{"parameters":[{"name":"cpu"},{"name":"cache","ephemeral":true}]}"""
+        val prompt = assertThrows(EphemeralParameters::class.java) { run(WorkspaceAction.Restart) }
+        assertEquals(WorkspaceAction.Restart, prompt.action)
+        assertEquals(listOf("cache"), prompt.parameters.map { it.name })
         assertTrue(mutations.isEmpty())
+        runBlocking { builds.run(decodeWorkspace(workspace), WorkspaceAction.Restart, asked = true) {} }
+        assertEquals(2, mutations.size)
+        mutations.clear()
         latest.put("status", "stopped").put("transition", "stop")
         workspace.put("outdated", true)
         evaluationError = HttpFailure(404)
         startError = HttpFailure(400, validations = 1)
-        assertEquals("v2", assertThrows(ParametersRequired::class.java) { run(WorkspaceAction.Update) }.version)
+        val refused = assertThrows(ParametersRequired::class.java) { run(WorkspaceAction.Update) }
+        assertEquals("v2" to true, refused.version to refused.update)
+        assertSame(startError, refused.refusal)
         startError = HttpFailure(400)
         assertSame(startError, assertThrows(HttpFailure::class.java) { run(WorkspaceAction.Start) })
         evaluationError = SessionExpired()

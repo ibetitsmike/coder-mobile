@@ -51,7 +51,8 @@ internal fun WorkspaceActions(
     icon: ImageBitmap?,
     onExpired: () -> Unit,
     onChat: (String) -> Unit,
-    dashboard: () -> Unit,
+    // Opens the workspace, or its parameters page on a version.
+    dashboard: (String?) -> Unit,
     dismiss: () -> Unit,
     asPage: Boolean = false,
     initialDelete: Boolean = false,
@@ -131,7 +132,10 @@ internal fun WorkspaceActions(
     val links: @Composable () -> Unit = {
         if (asPage) {
             SettingsGroup {
-                DetailLink(stringResource(R.string.ws_open_dashboard), dashboard, icon = { DetailIcon(R.drawable.ic_external) }) {}
+                DetailLink(stringResource(R.string.parameters_title), { controller.openParameters(row) },
+                    icon = { DetailIcon(R.drawable.ic_settings) }) { Chevron(false) }
+                HorizontalDivider(color = colors.borderDefault)
+                DetailLink(stringResource(R.string.ws_open_dashboard), { dashboard(null) }, icon = { DetailIcon(R.drawable.ic_external) }) {}
             }
             if (canDelete) SettingsGroup {
                 DetailLink(stringResource(R.string.ws_delete), { deleting = true }, color = colors.contentDestructive,
@@ -144,7 +148,7 @@ internal fun WorkspaceActions(
             HorizontalDivider(color = colors.borderDefault)
             ActionRow(R.drawable.ic_external, R.string.ws_open_dashboard, R.string.ws_dashboard_detail) {
                 dismiss()
-                dashboard()
+                dashboard(null)
             }
             if (canDelete) {
                 HorizontalDivider(color = colors.borderDefault)
@@ -162,7 +166,7 @@ internal fun WorkspaceActions(
     if (asPage) {
         check(detail != null)
         WorkspaceDetail(controller, detail, row, now, onExpired, dismiss, onChat, controls,
-            available, ::choose, schedule, links,
+            available, ::choose, dashboard, schedule, links,
             initialLogs = initialLogs)
     } else if (log) {
         key(row.build.id) { BuildLog(builds, row, now, onExpired) { log = false } }
