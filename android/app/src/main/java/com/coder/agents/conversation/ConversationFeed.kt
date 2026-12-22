@@ -625,7 +625,14 @@ internal class ConversationFeed(
             val licenses = optionalRequest { JSONObject(session.request(origin.licensePermission())).optBoolean(viewLicenses) } ?: false
             while (true) {
                 val notice = optionalRequest {
-                    CapacityNotice.decode(JSONObject(session.get(NewChatRequests(origin).entitlements)), licenses)
+                    val entitlements = try {
+                        session.get(NewChatRequests(origin).entitlements)
+                    } catch (e: HttpFailure) {
+                        // A Community build has no entitlements route (getEntitlements, api.ts).
+                        if (e.status != 404) throw e
+                        "{}"
+                    }
+                    CapacityNotice.decode(JSONObject(entitlements), licenses)
                 }
                 if (notice != null) {
                     state.update { it.copy(capacity = notice) }
