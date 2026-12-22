@@ -202,6 +202,7 @@ internal class ConversationFeed(
     private val permissions = Channel<Unit>(Channel.CONFLATED)
     private val catalogs = Channel<Unit>(Channel.CONFLATED)
     private val workspaceMenus = Channel<Unit>(Channel.CONFLATED)
+    private val workspaceRetries = Channel<Unit>(Channel.CONFLATED)
     private val skillMenus = Channel<Unit>(Channel.CONFLATED)
     @Volatile private var visitScope: CoroutineScope? = null
 
@@ -294,6 +295,8 @@ internal class ConversationFeed(
     }
 
     fun reloadWorkspaces() { workspaceMenus.trySend(Unit) }
+
+    fun retryWorkspace() { workspaceRetries.trySend(Unit) }
 
     fun reloadSkills() { skillMenus.trySend(Unit) }
 
@@ -456,7 +459,7 @@ internal class ConversationFeed(
         launch { queuePermissions() }
         launch { fetchPages() }
         launch { refreshRecord() }
-        launch { state.watchWorkspace(session, requests, sockets, ::refresh) }
+        launch { state.watchWorkspace(session, requests, sockets, workspaceRetries, ::refresh) }
         launch {
             state.first { it.portForwardAgent != null }
             val wildcard = proxy.wildcard() ?: return@launch

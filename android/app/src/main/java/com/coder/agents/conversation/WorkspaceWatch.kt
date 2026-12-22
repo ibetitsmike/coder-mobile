@@ -8,6 +8,7 @@ import com.coder.agents.workspaces.decodeAgentApps
 import com.coder.agents.workspaces.strings
 import com.coder.agents.workspaces.validWorkspaceId
 import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -126,6 +127,7 @@ internal suspend fun MutableStateFlow<ConversationView>.watchWorkspace(
     session: Session,
     requests: ConversationRequests,
     sockets: WebSocket.Factory,
+    retries: ReceiveChannel<Unit>,
     refresh: () -> Unit,
 ) = coroutineScope {
     launch {
@@ -157,6 +159,12 @@ internal suspend fun MutableStateFlow<ConversationView>.watchWorkspace(
         }
         coroutineScope {
             val initial = async { fetch() }
+            launch {
+                for (retry in retries) {
+                    update { it.copy(workspaceFailed = false) }
+                    fetch()
+                }
+            }
             session.watch({ watch }, sockets, onOpen = {
                 if (initial.isCompleted || initial.await() == null) fetch()
             }) { frame ->

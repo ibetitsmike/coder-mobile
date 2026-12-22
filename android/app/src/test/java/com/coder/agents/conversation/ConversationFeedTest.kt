@@ -13,6 +13,7 @@ import java.time.Instant
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
@@ -635,6 +636,30 @@ class ConversationFeedTest {
             feed.view.first { it.parentTitle == "Other" }
             assertNull(opened.tryReceive().getOrNull())
             assertFalse(socket.cancelled.isCompleted)
+            job.cancelAndJoin()
+        }
+    }
+
+    @Test fun `a retry fetches the workspace again while its watch stays quiet`() = runBlocking {
+        val asked = AtomicInteger()
+        val feed = feed(loadRecord = {
+            200 to """{"id":"c","title":"Chat","status":"waiting","workspace_id":"lab","agent_id":"a1"}"""
+        }) { url ->
+            when {
+                url.encodedPath != "/api/v2/workspaces/lab" -> 200 to newest
+                asked.incrementAndGet() > 2 -> 200 to """{"id":"lab","name":"lab","owner_name":"owner","latest_build":{"status":"stopped","resources":[]}}"""
+                else -> 500 to "{}"
+            }
+        }
+        withTimeout(6000) {
+            val job = launch { feed.run() }
+            // The first load and the one after the watch opens both fail.
+            while (asked.get() < 2) delay(10)
+            feed.view.first { it.workspaceFailed }
+            delay(100)
+            assertNull(feed.view.value.workspace)
+            feed.retryWorkspace()
+            assertFalse(feed.view.first { it.workspace != null }.workspaceFailed)
             job.cancelAndJoin()
         }
     }

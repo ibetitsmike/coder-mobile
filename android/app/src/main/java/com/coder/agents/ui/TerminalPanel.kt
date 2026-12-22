@@ -124,7 +124,7 @@ private fun TerminalCapsule(label: String, active: Boolean, onSelect: () -> Unit
 private fun WorkspaceState(feed: ConversationFeed, view: ConversationView) {
     val workspace = view.workspace
     if (workspace == null) {
-        if (view.workspaceFailed) Box(Modifier.padding(horizontal = 16.dp)) { SettingsLoadError(feed::refresh) } else PanelProgress(null)
+        if (view.workspaceFailed) Box(Modifier.padding(horizontal = 16.dp)) { SettingsLoadError(feed::retryWorkspace) } else PanelProgress(null)
         return
     }
     val action = workspace.startAction()
