@@ -7,10 +7,12 @@ import com.coder.agents.auth.SessionExpired
 import com.coder.agents.auth.Tokens
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
@@ -130,6 +132,25 @@ class WorkspaceDetailFeedTest {
         // The initial fetch and the socket open both refresh, frames never do.
         assertEquals(2, workspaceGets.get())
         job.cancelAndJoin()
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test fun `following an unlisted workspace survives errors and ends when it is deleted`() = runTest {
+        val answers = ArrayDeque(listOf(200 to "stopping", 500 to "", 200 to "stopped", 410 to ""))
+        val times = mutableListOf<Long>()
+        val shown = mutableListOf<String?>()
+        val client = okhttp {
+            times += testScheduler.currentTime
+            val (code, status) = answers.removeFirst()
+            body(code, if (code == 200) workspaceJson(status).toString() else "{}")
+        }
+        WorkspaceDetailFeed(session(client), BuildRequests(origin), frames(emptyMap())).follow("w") { shown += it?.build?.status }
+        assertEquals(listOf("stopping", "stopped", null), shown)
+        assertEquals(listOf(0L, 5_000L, 35_000L, 65_000L), times)
+        answers += 200 to "deleted"
+        WorkspaceDetailFeed(session(client), BuildRequests(origin), frames(emptyMap())).follow("w") { shown += it?.build?.status }
+        assertNull(shown.last())
+        assertEquals(4, shown.size)
     }
 
     @Test fun `connected agents open metadata sockets and fill the map`() = runBlocking {

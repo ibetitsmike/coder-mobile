@@ -1,6 +1,7 @@
 package com.coder.agents.demo
 
 import com.coder.agents.auth.HttpFailure
+import com.coder.agents.chats.optional
 import java.time.Instant
 import java.util.UUID
 import okhttp3.HttpUrl
@@ -20,6 +21,26 @@ internal class DemoWorkspaces(fixture: (String) -> String) {
     private val agents = JSONObject(fixture("stopped-agents"))
     private val parameters = DemoParameters(fixture)
 
+    // The web's filter tokens (filterQuery.ts FILTER_TOKEN_RE), then bare terms.
+    private val filterTerm = Regex("""([\w-]+):"([^"]+)"|([\w-]+):(\S+)|\S+""")
+
+    // An unknown key fails like on the server.
+    private fun matches(workspace: JSONObject, term: MatchResult): Boolean {
+        val (quotedKey, quoted, bareKey, bare) = term.destructured
+        val value = quoted + bare
+        return when (quotedKey + bareKey) {
+            "" -> workspace.getString("name").contains(term.value, ignoreCase = true)
+            "owner", "user" -> value == "me" ||
+                workspace.optString("owner_name").equals(value, ignoreCase = true)
+            "status" -> workspace.getJSONObject("latest_build").getString("status").equals(value, ignoreCase = true)
+            "template" -> workspace.optString("template_name").equals(value, ignoreCase = true)
+            "organization" -> workspace.optString("organization_name").equals(value, ignoreCase = true)
+            "outdated" -> value == "true" && workspace.optBoolean("outdated")
+            "dormant" -> value == "true" && workspace.optional("dormant_at") != null
+            else -> throw HttpFailure(400, "Invalid workspace search query.")
+        }
+    }
+
     private fun page(url: HttpUrl, rows: List<JSONObject>): JSONArray {
         val limit = url.queryParameter("limit")?.toIntOrNull() ?: 0
         val offset = url.queryParameter("offset")?.toIntOrNull() ?: 0
@@ -33,7 +54,11 @@ internal class DemoWorkspaces(fixture: (String) -> String) {
         val id = segments.getOrNull(3) ?: ""
         val row = workspaces[id]
         return when (segments[2]) {
-            "templates" -> templates[id]?.toString()
+            "templates" -> if (id.isEmpty()) {
+                // The server omits deprecated templates from the list by
+                // default (coderd/templates.go), unlike the single template.
+                JSONArray(templates.values.filter { !it.optBoolean("deprecated") }).toString()
+            } else templates[id]?.toString()
             "templateversions" -> if (segments.last() == "evaluate") {
                 JSONObject().put("id", body.getInt("id")).put("parameters", parameters.evaluate(id, body.getJSONObject("inputs"))).toString()
             } else versions.optJSONObject(id)?.toString()
@@ -50,15 +75,9 @@ internal class DemoWorkspaces(fixture: (String) -> String) {
             }
             "workspaces" -> when {
                 id.isEmpty() -> {
-                    val terms = url.queryParameter("q").orEmpty().split(' ')
+                    val terms = filterTerm.findAll(url.queryParameter("q").orEmpty()).toList()
                     val rows = workspaces.values.filter { workspace ->
-                        terms.all { term -> when {
-                            term == "user:me" || term == "owner:me" -> true
-                            term == "outdated:true" -> workspace.optBoolean("outdated")
-                            term.startsWith("organization:") -> workspace.optString("organization_name")
-                                .equals(term.substringAfter(':'), ignoreCase = true)
-                            else -> workspace.getString("name").contains(term, ignoreCase = true)
-                        } }
+                        terms.all { term -> matches(workspace, term) }
                     }.sortedByDescending { it.optBoolean("favorite") }
                     JSONObject().put("workspaces", page(url, rows)).put("count", rows.size).toString()
                 }

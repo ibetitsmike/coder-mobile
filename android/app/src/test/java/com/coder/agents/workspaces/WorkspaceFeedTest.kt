@@ -20,12 +20,6 @@ class WorkspaceFeedTest {
     private val failed = row.copy(id = "2", build = row.build.copy(status = "failed"))
     private val starting = row.copy(id = "3", build = row.build.copy(status = "starting"))
 
-    @Test fun `query keeps default scope unless including shared workspaces`() {
-        assertEquals("owner:me", WorkspaceQuery().value)
-        assertEquals("owner:me build", WorkspaceQuery(" build ").value)
-        assertEquals("user:me outdated:true template:dev", WorkspaceQuery("template:dev", shared = true, outdated = true).value)
-    }
-
     @Test fun `count and poll speed reflect the loaded snapshot, not just the filtered rows`() = runBlocking {
         val feed = WorkspaceFeed { offset ->
             if (offset == 0) WorkspacePage(listOf(row, failed), 3) else WorkspacePage(listOf(starting), 3)
@@ -34,15 +28,10 @@ class WorkspaceFeedTest {
         val job = launch { feed.run() }
         yield()
         assertEquals(30_000L, feed.pollMillis)
-        assertEquals(3, WorkspaceFilter.All.count(feed.page!!))
-        assertNull(WorkspaceFilter.Running.count(feed.page!!))
         assertEquals(2, feed.nextOffset)
         feed.more()
         yield()
-        val page = feed.page!!
         assertEquals(5_000L, feed.pollMillis)
-        assertEquals(listOf(3, 1, 0, 1), WorkspaceFilter.entries.map { it.count(page) })
-        assertEquals(listOf(failed), page.rows.filter(WorkspaceFilter.Failed::matches))
         assertNull(feed.nextOffset)
         job.cancelAndJoin()
     }

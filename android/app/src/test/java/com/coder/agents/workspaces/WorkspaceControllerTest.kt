@@ -4,6 +4,7 @@ import com.coder.agents.R
 import com.coder.agents.auth.HttpFailure
 import java.time.Instant
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
@@ -42,17 +43,17 @@ class WorkspaceControllerTest {
             }
         }
         val queries = mutableListOf<WorkspaceQuery>()
-        val controller = WorkspaceController("u", builds, this) { query ->
+        val controller = WorkspaceController("u", builds, this, feedFor = { query ->
             WorkspaceFeed {
                 queries.add(query)
                 WorkspacePage(listOf(row), 1)
             }
-        }
+        })
         val request = requireNotNull(controller.submit(row, WorkspaceAction.Stop))
         assertNull(controller.submit(row, WorkspaceAction.Stop))
         assertTrue(controller.busy(row.id))
         assertFalse(controller.busy(row.id, WorkspaceAction.Cancel))
-        val query = WorkspaceQuery("linux")
+        val query = WorkspaceQuery(search = "linux")
         controller.apply(query)
         val feed = controller.feed
         controller.apply(query)
@@ -82,7 +83,7 @@ class WorkspaceControllerTest {
         }
         var source = row
         val feed = WorkspaceFeed { WorkspacePage(listOf(source), 1) }
-        val controller = WorkspaceController("u", builds, this) { feed }
+        val controller = WorkspaceController("u", builds, this, feedFor = { feed })
         val polling = launch { feed.run() }
         yield()
         val failed = requireNotNull(controller.submitFavorite(row))
@@ -114,7 +115,7 @@ class WorkspaceControllerTest {
             answer()
             ""
         }
-        val controller = WorkspaceController("u", builds, scope) { feed }
+        val controller = WorkspaceController("u", builds, scope, feedFor = { feed })
         val polling = scope.launch { feed.run() }
         fun shown(index: Int = 0) = controller.withPendingDeadline(feed.page!!.rows[index]).build.deadline
     }
@@ -195,7 +196,7 @@ class WorkspaceControllerTest {
             if (refuse) throw HttpFailure(409, "Busy")
             answer.await()
         }
-        val controller = WorkspaceController("u", builds, this) { WorkspaceFeed { WorkspacePage(listOf(row), 1) } }
+        val controller = WorkspaceController("u", builds, this, feedFor = { WorkspaceFeed { WorkspacePage(listOf(row), 1) } })
         val list = launch { controller.feed.run() }
         yield()
         fun shown() = controller.feed.page!!.rows.single().build
@@ -226,7 +227,7 @@ class WorkspaceControllerTest {
             waiting.complete(Unit)
             kotlinx.coroutines.awaitCancellation()
         }
-        val controller = WorkspaceController("u", builds, this) { WorkspaceFeed { error("not visible") } }
+        val controller = WorkspaceController("u", builds, this, feedFor = { WorkspaceFeed { error("not visible") } })
         val request = requireNotNull(controller.submit(row, WorkspaceAction.Stop))
         waiting.await()
         controller.cancel()
@@ -234,5 +235,115 @@ class WorkspaceControllerTest {
         assertEquals(1, calls)
         assertNull(controller.failure)
         assertFalse(controller.busy(row.id))
+    }
+
+    private fun countController(scope: CoroutineScope, page: WorkspacePage) =
+        WorkspaceController("u", WorkspaceBuilds(origin) { "" }, scope, feedFor = { WorkspaceFeed { page } })
+
+    private suspend fun CoroutineScope.start(controller: WorkspaceController): Job {
+        val polling = launch { controller.feed.run() }
+        yield()
+        return polling
+    }
+
+    @Test fun `chips count from a full unfiltered page or the response count`() = runBlocking {
+        val running = row
+        val stopped = row.copy(id = "x", build = row.build.copy(status = "stopped"))
+        val pending = row.copy(id = "y", build = row.build.copy(status = "pending"))
+        val controller = countController(this, WorkspacePage(listOf(running, stopped, pending), 4))
+        val polling = start(controller)
+        controller.recordTally(controller.feed.page)
+        // A partial page must not serve per status counts, only the response's total.
+        assertEquals(4, controller.chipCount(WorkspaceFilter.All))
+        assertNull(controller.chipCount(WorkspaceFilter.Running))
+        val full = WorkspacePage(listOf(running, running, stopped, pending), 4)
+        controller.recordTally(full)
+        assertEquals(4, controller.chipCount(WorkspaceFilter.All))
+        assertEquals(2, controller.chipCount(WorkspaceFilter.Running))
+        assertEquals(1, controller.chipCount(WorkspaceFilter.Stopped))
+        // A complete list counts zero for a status no row has.
+        assertEquals(0, controller.chipCount(WorkspaceFilter.Failed))
+        polling.cancelAndJoin()
+    }
+
+    @Test fun `a status chip counts the status query itself and drops stale tallies`() = runBlocking {
+        val controller = countController(this, WorkspacePage(listOf(row), 4))
+        val polling = start(controller)
+        controller.recordTally(controller.feed.page)
+        controller.apply(WorkspaceQuery(status = "running"))
+        val statusPolling = start(controller)
+        // The running chip shows what the running query returned, the rest wait
+        // for an unfiltered load of the same scope.
+        assertEquals(4, controller.chipCount(WorkspaceFilter.Running))
+        assertEquals(4, controller.chipCount(WorkspaceFilter.All))
+        controller.apply(WorkspaceQuery(search = "dev"))
+        assertNull(controller.chipCount(WorkspaceFilter.All))
+        // A page of the status query never feeds the chips: recordTally skips it.
+        controller.recordTally(controller.feed.page)
+        assertNull(controller.tally?.byStatus)
+        polling.cancelAndJoin()
+        statusPolling.cancelAndJoin()
+    }
+
+    @Test fun `a changed status count hides the counts it proves stale`() = runBlocking {
+        var total = 1
+        val controller = WorkspaceController("u", WorkspaceBuilds(origin) { "" }, this) {
+            WorkspaceFeed { WorkspacePage(List(total) { row.copy(id = "w$it") }, total) }
+        }
+        controller.recordTally(WorkspacePage(listOf(row, row.copy(id = "x", build = row.build.copy(status = "stopped"))), 2))
+        controller.apply(WorkspaceQuery(status = "running"))
+        val polling = start(controller)
+        assertEquals(listOf(2, 1, 1, 0), WorkspaceFilter.entries.map(controller::chipCount))
+        total = 0
+        controller.feed.refresh()
+        yield()
+        yield()
+        assertEquals(listOf(null, 0, null, null), WorkspaceFilter.entries.map(controller::chipCount))
+        polling.cancelAndJoin()
+    }
+
+    @Test fun `an action under a status filter drops the other counts`() = runBlocking {
+        val controller = countController(this, WorkspacePage(listOf(row), 1))
+        controller.recordTally(WorkspacePage(listOf(row), 1))
+        controller.apply(WorkspaceQuery(status = "stopped"))
+        assertEquals(1, controller.chipCount(WorkspaceFilter.Running))
+        controller.submit(row, WorkspaceAction.Stop)!!.join()
+        assertNull(controller.chipCount(WorkspaceFilter.Running))
+    }
+
+    @Test fun `a late answer of a replaced query does not leak into the list or the counts`() = runBlocking {
+        val gates = mutableMapOf<String, CompletableDeferred<WorkspacePage>>()
+        val controller = WorkspaceController("u", WorkspaceBuilds(origin) { "" }, this, feedFor = { query ->
+            WorkspaceFeed { gates.getOrPut(query.value) { CompletableDeferred() }.await() }
+        })
+        val stale = controller.feed
+        val stalePolling = launch { stale.run() }
+        yield()
+        controller.apply(WorkspaceQuery(status = "running"))
+        assertNotSame(stale, controller.feed)
+        val freshPolling = launch { controller.feed.run() }
+        yield()
+        gates.getValue(WorkspaceQuery().value).complete(WorkspacePage(listOf(row), 1))
+        yield()
+        assertNull(controller.feed.page)
+        // The stale tally does not serve the new query either.
+        assertNull(controller.chipCount(WorkspaceFilter.All))
+        stalePolling.cancelAndJoin()
+        freshPolling.cancelAndJoin()
+    }
+
+    @Test fun `loaded choices stay and only a missing one is asked for again`() = runBlocking {
+        val template = WorkspaceFilterTemplate("go", "Go", "acme", "Acme")
+        val answers = ArrayDeque(listOf(
+            WorkspaceFilterChoices(templates = listOf(template), everyone = true),
+            WorkspaceFilterChoices(dormant = true, everyone = false)))
+        val controller = WorkspaceController("u", WorkspaceBuilds(origin) { "" }, this,
+            choicesFor = { answers.removeFirst() }) { WorkspaceFeed { WorkspacePage(emptyList(), 0) } }
+        controller.loadChoices()
+        assertEquals(WorkspaceFilterChoices(listOf(template), null, true), controller.choices)
+        controller.loadChoices()
+        assertEquals(WorkspaceFilterChoices(listOf(template), true, false), controller.choices)
+        controller.loadChoices()
+        assertTrue(answers.isEmpty())
     }
 }

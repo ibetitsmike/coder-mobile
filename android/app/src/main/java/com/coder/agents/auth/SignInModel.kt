@@ -111,7 +111,7 @@ internal class SignedIn(
             }
         }) { target -> previewModel(session, scope, target, expired) }
     val workspaces = WorkspaceController(session.account.id, WorkspaceBuilds(session.account.origin, session::request), scope,
-        terminalFor) { query ->
+        terminalFor, { pages.choices(session::request) }) { query ->
         pages.feed(query, session::request)
     }
     val workspaceLogs = WorkspaceToolLogs(session, workspaces.builds, expired)

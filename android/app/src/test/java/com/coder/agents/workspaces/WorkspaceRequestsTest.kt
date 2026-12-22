@@ -1,10 +1,14 @@
 package com.coder.agents.workspaces
 
+import com.coder.agents.auth.HttpFailure
 import com.coder.agents.conversation.nilUuid
+import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.json.JSONException
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WorkspaceRequestsTest {
@@ -41,5 +45,60 @@ class WorkspaceRequestsTest {
         assertEquals(emptyMap<String, String>(), decodeWorkspaceChats("{}", ids))
         assertThrows(JSONException::class.java) { decodeWorkspaceChats("[]", ids) }
         assertThrows(JSONException::class.java) { decodeWorkspaceChats("not json", ids) }
+    }
+
+    @Test fun `choices read templates, the dormant flag and the everyone permission`() {
+        val body = """[{"id":"t1","name":"docker-go","organization_name":"acme"}]"""
+        val answers = mapOf(
+            "/api/v2/templates" to body,
+            "/api/v2/entitlements" to """{"features":{"advanced_template_scheduling":{"enabled":true}}}""",
+            "/api/v2/authcheck" to """{"viewDeploymentConfig":true}""",
+        )
+        val choices = runBlocking {
+            requests.choices { request -> answers.getValue(request.url.encodedPath) }
+        }
+        assertEquals(listOf(WorkspaceFilterTemplate("docker-go", "docker-go", "acme", "acme")), choices.templates)
+        assertEquals(true, choices.dormant)
+        assertEquals(true, choices.everyone)
+        assertTrue(choices.complete)
+    }
+
+    @Test fun `a failed choice request only marks that choice missing`() {
+        val requests = WorkspaceRequests(host.toHttpUrl())
+        val choices = runBlocking {
+            requests.choices { request ->
+                when (request.url.encodedPath) {
+                    "/api/v2/templates" -> throw HttpFailure(500)
+                    "/api/v2/entitlements" -> """{"features":{"advanced_template_scheduling":{"enabled":true}}}"""
+                    else -> """{"viewDeploymentConfig":false}"""
+                }
+            }
+        }
+        assertEquals(null, choices.templates)
+        assertEquals(true, choices.dormant)
+        assertEquals(false, choices.everyone)
+        assertFalse(choices.complete)
+    }
+
+    @Test fun `template choices decode names and labels and skip blank names`() {
+        val body = """[{"id":"t1","name":"docker-go","display_name":"Docker Go","organization_name":"acme","organization_display_name":"Acme"},
+            {"id":"t2","name":"node","organization_name":"acme"},
+            {"id":"t3","name":"  ","organization_name":"acme"}]"""
+        assertEquals(listOf(
+            WorkspaceFilterTemplate("docker-go", "Docker Go", "acme", "Acme"),
+            WorkspaceFilterTemplate("node", "node", "acme", "acme")), decodeWorkspaceTemplates(body))
+        assertThrows(JSONException::class.java) { decodeWorkspaceTemplates("""[{"id":"t"}]""") }
+    }
+
+    @Test fun `dormant follows the feature flag alone`() {
+        assertEquals(false, dormantFilterVisible("{}"))
+        assertEquals(true, dormantFilterVisible("""{"features":{"advanced_template_scheduling":{"enabled":true,"visible":false}}}"""))
+        assertEquals(false, dormantFilterVisible("""{"features":{"advanced_template_scheduling":{"enabled":false}}}"""))
+        assertEquals(false, dormantFilterVisible("""{"features":{"other":{"enabled":true}}}"""))
+        assertThrows(JSONException::class.java) { dormantFilterVisible("[]") }
+        // The demo deployment carries the flag the sheet reads.
+        javaClass.getResourceAsStream("/demo/entitlements.json")!!.let { source ->
+            assertEquals(true, dormantFilterVisible(source.bufferedReader().use { it.readText() }))
+        }
     }
 }

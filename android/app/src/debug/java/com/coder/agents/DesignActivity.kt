@@ -138,7 +138,10 @@ import com.coder.agents.workspaces.WorkspaceBuild
 import com.coder.agents.workspaces.WorkspaceBuilds
 import com.coder.agents.workspaces.WorkspaceController
 import com.coder.agents.workspaces.WorkspaceFeed
+import com.coder.agents.workspaces.WorkspaceFilterChoices
+import com.coder.agents.workspaces.WorkspaceFilterTemplate
 import com.coder.agents.workspaces.WorkspacePage
+import com.coder.agents.workspaces.WorkspaceQuery
 import java.io.IOException
 import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
@@ -193,6 +196,7 @@ class DesignActivity : ComponentActivity() {
                         "23-agent-logs", "24-workspace-notices", "25-workspace-parameters", "25-workspace-parameters-viewer",
                         "26-workspace-terminal", "26-workspace-terminal-exited", "26-workspace-terminal-offline", "26-workspace-terminal-starting", "26-workspace-terminal-error",
                         "27-workspace-ports", "27-workspace-ports-share", "27-workspace-ports-viewer",
+                        "29-workspace-filter", "29-workspace-filter-limited",
                         "13-expanded-chats", "14-expanded-panel" -> {
                             val panel = screen == "14-expanded-panel"
                             val expanded = screen == "13-expanded-chats" || panel
@@ -201,7 +205,8 @@ class DesignActivity : ComponentActivity() {
                                     if (expanded) chatId = "2"
                                     if (screen in setOf("09-workspaces", "10-workspace-actions", "10-workspace-delete",
                                             "22-workspace-schedule", "22-workspace-schedule-limit", "23-agent-logs",
-                                            "24-workspace-notices", "25-workspace-parameters", "25-workspace-parameters-viewer") || screen.orEmpty().let { it.startsWith("26-") || it.startsWith("27-") }) section = HomeSection.Workspaces
+                                            "24-workspace-notices", "25-workspace-parameters", "25-workspace-parameters-viewer") ||
+                                        screen.orEmpty().let { it.startsWith("26-") || it.startsWith("27-") || it.startsWith("29-") }) section = HomeSection.Workspaces
                                 }
                             }
                             SampleSource.secondPin = screen == "05-chat-actions-pinned"
@@ -250,7 +255,8 @@ class DesignActivity : ComponentActivity() {
                                             else -> null
                                         },
                                         initialLogs = if (screen == "23-agent-logs") "agent" else null,
-                                        initialPorts = if (screen == "27-workspace-ports-share" || screen == "27-workspace-ports-viewer") "agent" else null)
+                                        initialPorts = if (screen == "27-workspace-ports-share" || screen == "27-workspace-ports-viewer") "agent" else null,
+                                        initialFiltering = screen.orEmpty().startsWith("29-"))
                                 },
                                 settings = {
                                     NotificationsScreen(choices, canLock = true, onChange = { choices = it },
@@ -1056,6 +1062,11 @@ private fun sampleDetailFeed(workspaces: WorkspaceController, screen: String): W
         wildcard = { if (ports) "*.coder.example.com" else null })
 }
 
+private fun Workspace.matches(query: WorkspaceQuery) = (query.status == null || build.status == query.status) &&
+    (query.template == null || template == query.template) &&
+    (!query.outdated || outdated) && (!query.dormant || dormant) &&
+    name.contains(query.search.trim(), ignoreCase = true)
+
 private fun sampleWorkspaces(scope: CoroutineScope, screen: String,
     fixture: (String) -> String): WorkspaceController {
     val parameters = com.coder.agents.demo.DemoParameters(fixture)
@@ -1086,7 +1097,10 @@ private fun sampleWorkspaces(scope: CoroutineScope, screen: String,
         row("gpu-sandbox", "ML GPU", "stopped", 259_200),
         row("legacy-auth", "Coder dev", "failed", 18_000),
         row("scratch", "Ubuntu", "stopped", 604_800),
-    ) + if (screen == "24-workspace-notices") listOf(
+    ) + (if (screen.startsWith("29-")) listOf(
+        row("docs-archive", "Docs", "stopped", 30L * 86_400)
+            .copy(dormant = true, dormantAt = now.minusSeconds(30L * 86_400)),
+    ) else emptyList()) + if (screen == "24-workspace-notices") listOf(
         // One workspace per notice: agents needing attention, dormant under a
         // deprecated template, a queued build and an autostart the required
         // update blocks.
@@ -1115,10 +1129,14 @@ private fun sampleWorkspaces(scope: CoroutineScope, screen: String,
             else -> throw java.io.IOException()
         }
     }
+    val names = listOf("Coder dev" to "Acme", "Docs" to "Acme", "ML GPU" to "Research", "Ubuntu" to "Research")
+    val all = names.map { (name, organization) -> WorkspaceFilterTemplate(name, name, organization.lowercase(), organization) }
+    val limited = screen == "29-workspace-filter-limited"
+    val choices = WorkspaceFilterChoices(if (limited) all.take(1) else all, dormant = !limited, everyone = !limited)
     return WorkspaceController("sample", builds, scope, terminalFor = { title, target ->
         sampleTerminalHost(title, target, scope, screen)
-    }) { query ->
-        val matches = rows.filter { (!query.outdated || it.outdated) && it.name.contains(query.search.trim(), ignoreCase = true) }
+    }, choicesFor = { choices }) { query ->
+        val matches = rows.filter { it.matches(query) }
         WorkspaceFeed { WorkspacePage(matches, matches.size) }
     }.also {
         if (screen.startsWith("25-")) it.openParameters(rows.first())
