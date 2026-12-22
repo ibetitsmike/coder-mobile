@@ -40,7 +40,7 @@ private val composerRoom = 124.dp
 internal class QuestionDraft(val id: String, val questions: List<ToolQuestion>, previous: QuestionDraft? = null) {
     var collapsed by mutableStateOf(false)
     var index: Int by mutableIntStateOf(previous?.index?.takeIf { previous.questions.getOrNull(it) == questions.getOrNull(it) } ?: 0)
-    // A queued answer adds no user message yet, so the transcript alone cannot hide the card.
+    // A queued answer is no user message yet, so the card hides until the queue sends or drops it.
     var submitted by mutableStateOf(false)
     val answers: SnapshotStateList<QuestionAnswer> = questions.map { question ->
         previous?.answers?.getOrNull(previous.questions.indexOf(question))
@@ -65,7 +65,8 @@ internal fun PinnedQuestions(view: ConversationView, submit: (ToolReply) -> Unit
         slot.value = draft
         if (replying) draft.submitted = true else if (failure != null) draft.submitted = false
     }
-    if (!view.editable || replying || draft.submitted && failure == null) return
+    val queued = draft.submitted && failure == null && history.shownQueue.isNotEmpty()
+    if (!view.editable || replying || queued) return
 
     val headers = asked.questions.mapIndexed { i, question -> questionHeader(question, i) }
     val texts = asked.questions.mapIndexed { i, question ->
