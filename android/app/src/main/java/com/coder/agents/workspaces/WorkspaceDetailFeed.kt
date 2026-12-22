@@ -10,6 +10,7 @@ import com.coder.agents.auth.coderHttp
 import com.coder.agents.auth.watch
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -27,6 +28,8 @@ internal class WorkspaceDetailFeed(
     private val requests: BuildRequests,
     private val sockets: WebSocket.Factory = coderHttp,
     private val wildcard: suspend () -> String? = { null },
+    // The listening ports' protocol per workspace; the demo passes none.
+    private val protocol: PortProtocolPreference = PortProtocolPreference({ null }, { _, _ -> }),
 ) {
     fun startupLogs(agentId: String, expired: () -> Unit) = AgentLogsModel(agentId, session, requests, sockets, expired)
 
@@ -45,6 +48,21 @@ internal class WorkspaceDetailFeed(
     private var watching by mutableStateOf(false)
     var appHost by mutableStateOf<String?>(null)
         private set
+    private val portRequests = PortsRequests(session.account.origin)
+
+    // One listening ports poll per connected agent (docs/08 section 4.8).
+    val ports = mutableStateMapOf<String, List<ListeningPort>>()
+
+    val portProtocol get() = protocol
+
+    // A listening port's URL with the workspace's listening protocol.
+    fun portUrl(row: Workspace, agent: WorkspaceAgent, port: Int) = portForwardUrl(
+        origin, appHost, port, agent.name, row.name, row.ownerName, protocol.value(row.id))
+
+    fun ports(row: Workspace, agent: WorkspaceAgent) = PortsModel(
+        session, portRequests, row, agent, host = appHost, origin = origin, protocol = protocol,
+        listeningPorts = { ports[agent.id].orEmpty() },
+        listeningLoaded = { ports.containsKey(agent.id) })
 
     // The list keeps polling, so it wins while the watch is down and right
     // after an action starts a build. Only the list knows the chat.
@@ -64,15 +82,16 @@ internal class WorkspaceDetailFeed(
             workspace = null
             failure = null
             metadata.clear()
+            ports.clear()
         }
         watching = false
-        val connectedAgents = MutableStateFlow<List<String>>(emptyList())
+        val connectedAgents = MutableStateFlow<List<WorkspaceAgent>>(emptyList())
         val url = requests.workspace(id)
         fun apply(row: JSONObject) {
             if (row.id("id") != id) throw JSONException("Mismatched workspace")
             workspace = decodeWorkspace(row)
             connectedAgents.value = workspace?.agents.orEmpty()
-                .filter { it.status == "connected" }.map { it.id }
+                .filter { it.status == "connected" }
         }
         suspend fun fetch() {
             loading = true
@@ -106,7 +125,8 @@ internal class WorkspaceDetailFeed(
         launch {
             connectedAgents.collectLatest { agents ->
                 coroutineScope {
-                    for (agentId in agents) launch { watchMetadata(agentId) }
+                    for (agent in agents) launch { watchMetadata(agent.id) }
+                    for (agent in agents) launch { pollPorts(agent) }
                 }
             }
         }
@@ -126,6 +146,29 @@ internal class WorkspaceDetailFeed(
             }
         } finally {
             metadata.remove(agentId)
+        }
+    }
+
+    // The listening ports reload every 5 seconds while the agent is
+    // connected (docs/08 section 4.8). A failed poll keeps the last answer,
+    // like the web, and an expired session still reaches the caller.
+    private suspend fun pollPorts(agent: WorkspaceAgent) {
+        try {
+            while (true) {
+                if (portsAvailable(agent, appHost)) {
+                    try {
+                        ports[agent.id] = decodeListeningPorts(
+                            session.get(portRequests.listeningPorts(agent.id)))
+                    } catch (e: SessionExpired) {
+                        throw e
+                    } catch (_: Exception) {
+                        // Keep the previous answer and poll again.
+                    }
+                }
+                delay(5000)
+            }
+        } finally {
+            ports.remove(agent.id)
         }
     }
 

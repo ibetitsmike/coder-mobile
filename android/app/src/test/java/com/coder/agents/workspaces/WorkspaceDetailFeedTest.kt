@@ -8,6 +8,7 @@ import com.coder.agents.auth.Tokens
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -29,14 +30,15 @@ class WorkspaceDetailFeedTest {
     private val account = Account(origin, "client", origin.resolve("token")!!, origin.resolve("revoke")!!,
         "user", "tester", Tokens("first", "refresh"))
 
-    private fun workspaceJson(status: String = "running") = JSONObject()
+    private fun workspaceJson(status: String = "running", ports: Boolean = false, connected: Boolean = true) = JSONObject()
         .put("id", "w").put("owner_id", "me").put("owner_name", "demo").put("name", "dev")
         .put("template_id", "t").put("template_name", "linux").put("outdated", false)
         .put("latest_build", JSONObject()
             .put("workspace_id", "w").put("id", "b").put("status", status).put("transition", "start")
             .put("resources", JSONArray().put(JSONObject().put("agents", JSONArray().put(JSONObject()
-                .put("id", "a1").put("name", "main").put("status", "connected")
-                .put("lifecycle_state", "ready"))))))
+                .put("id", "a1").put("name", "main").put("status", if (connected) "connected" else "connecting")
+                .put("lifecycle_state", "ready")
+                .apply { if (ports) put("display_apps", JSONArray().put("port_forwarding_helper")) })))))
 
     private fun metadataJson() = JSONArray().put(JSONObject()
         .put("result", JSONObject().put("value", "8").put("age", 1)
@@ -274,4 +276,110 @@ class WorkspaceDetailFeedTest {
         withTimeout(3000) { while (feed.metadata.isNotEmpty()) kotlinx.coroutines.delay(10) }
         job.cancelAndJoin()
     }
+    @Test fun `listening ports poll while the agent offers port forwarding`() = runBlocking {
+        val gets = AtomicInteger()
+        val client = okhttp { request ->
+            when (request.url.encodedPath) {
+                "/api/v2/workspaces/w" -> body(200, workspaceJson(ports = true).toString())
+                "/api/v2/deployment/ssh" -> body(200, "{}")
+                "/api/v2/workspaceagents/a1/listening-ports" -> {
+                    gets.incrementAndGet()
+                    body(200, """{"ports":[{"process_name":"storefront","network":"tcp","port":8080}]}""")
+                }
+                else -> body(404, "{}")
+            }
+        }
+        val feed = WorkspaceDetailFeed(session(client), BuildRequests(origin), frames(mapOf(
+            "/api/v2/workspaces/w/watch-ws" to { listener -> open(listener) },
+            "/api/v2/workspaceagents/a1/watch-metadata-ws" to { listener -> open(listener) })),
+            wildcard = { "*.apps.example.com" })
+        val job = launch { feed.run("w") }
+        withTimeout(5000) { while (feed.ports["a1"].orEmpty().isEmpty()) delay(10) }
+        val row = feed.workspace!!
+        val agent = row.agents.single()
+        assertEquals(listOf(ListeningPort("storefront", "tcp", 8080)), feed.ports.getValue("a1"))
+        assertTrue(portsAvailable(agent, feed.appHost))
+        assertEquals("https://8080--main--dev--demo.apps.example.com/",
+            feed.portUrl(row, agent, 8080).toString())
+        // The answer keeps polling every 5 seconds.
+        val first = gets.get()
+        withTimeout(15000) { while (gets.get() <= first) delay(50) }
+        job.cancelAndJoin()
+    }
+
+    @Test fun `ports stay unpolled without the forwarding app or a wildcard host`() = runBlocking {
+        val unpolled = AtomicInteger()
+        val client = okhttp { request ->
+            when (request.url.encodedPath) {
+                "/api/v2/workspaces/w" -> body(200, workspaceJson().toString())
+                "/api/v2/deployment/ssh" -> body(200, "{}")
+                "/api/v2/workspaceagents/a1/listening-ports" -> {
+                    unpolled.incrementAndGet()
+                    body(200, """{"ports":[]}""")
+                }
+                else -> body(404, "{}")
+            }
+        }
+        // No display app on the agent.
+        val feed = WorkspaceDetailFeed(session(client), BuildRequests(origin), frames(mapOf(
+            "/api/v2/workspaces/w/watch-ws" to { listener -> open(listener) },
+            "/api/v2/workspaceagents/a1/watch-metadata-ws" to { listener -> open(listener) })),
+            wildcard = { "*.apps.example.com" })
+        val job = launch { feed.run("w") }
+        withTimeout(7000) { while (feed.workspace == null || feed.appHost == null) delay(10) }
+        delay(6000)
+        assertEquals(0, unpolled.get())
+        job.cancelAndJoin()
+    }
+
+    @Test fun `ports clear when the agent disconnects`() = runBlocking {
+        val client = okhttp { request ->
+            when (request.url.encodedPath) {
+                "/api/v2/workspaces/w" -> body(200, workspaceJson(ports = true).toString())
+                "/api/v2/deployment/ssh" -> body(200, "{}")
+                "/api/v2/workspaceagents/a1/listening-ports" -> body(200,
+                    """{"ports":[{"process_name":"storefront","network":"tcp","port":8080}]}""")
+                else -> body(404, "{}")
+            }
+        }
+        val frame = JSONObject().put("type", "data")
+            .put("data", workspaceJson(ports = true, connected = false)).toString()
+        var watch: WebSocketListener? = null
+        val feed = WorkspaceDetailFeed(session(client), BuildRequests(origin), frames(mapOf(
+            "/api/v2/workspaces/w/watch-ws" to { listener -> watch = listener; open(listener) },
+            "/api/v2/workspaceagents/a1/watch-metadata-ws" to { listener -> open(listener) })),
+            wildcard = { "*.apps.example.com" })
+        val job = launch { feed.run("w") }
+        withTimeout(5000) { while (feed.ports["a1"].orEmpty().isEmpty()) delay(10) }
+        // The watch reports the agent no longer connected, so the poll stops
+        // and its answer goes away.
+        watch!!.onMessage(TestSocket(Request.Builder().url(origin).build()), frame)
+        withTimeout(5000) { while (feed.ports.isNotEmpty()) delay(10) }
+        job.cancelAndJoin()
+    }
+
+    @Test fun `ports clear when another workspace opens`() = runBlocking {
+        val client = okhttp { request ->
+            when (request.url.encodedPath) {
+                "/api/v2/workspaces/w" -> body(200, workspaceJson(ports = true).toString())
+                "/api/v2/workspaces/x" -> throw IOException()
+                "/api/v2/workspaceagents/a1/listening-ports" -> body(200,
+                    """{"ports":[{"process_name":"storefront","network":"tcp","port":8080}]}""")
+                else -> body(404, "{}")
+            }
+        }
+        val feed = WorkspaceDetailFeed(session(client), BuildRequests(origin), frames(mapOf(
+            "/api/v2/workspaces/w/watch-ws" to { listener -> open(listener) },
+            "/api/v2/workspaces/x/watch-ws" to { listener -> open(listener) },
+            "/api/v2/workspaceagents/a1/watch-metadata-ws" to { listener -> open(listener) })),
+            wildcard = { "*.apps.example.com" })
+        val job = launch { feed.run("w") }
+        withTimeout(5000) { while (feed.ports["a1"].orEmpty().isEmpty()) delay(10) }
+        val other = launch { feed.run("x") }
+        withTimeout(3000) { while (feed.failure == null) delay(10) }
+        assertTrue(feed.ports.isEmpty())
+        other.cancelAndJoin()
+        job.cancelAndJoin()
+    }
+
 }

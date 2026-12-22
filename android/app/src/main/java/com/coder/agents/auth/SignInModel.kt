@@ -32,6 +32,7 @@ import com.coder.agents.terminal.TerminalHost
 import com.coder.agents.workspaces.WorkspaceBuilds
 import com.coder.agents.workspaces.WorkspaceController
 import com.coder.agents.workspaces.WorkspaceRequests
+import com.coder.agents.workspaces.PortProtocolPreference
 import com.coder.agents.workspaces.WorkspaceDetailFeed
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
@@ -102,7 +103,8 @@ internal class SignedIn(
     val pins = ProjectPins(session)
     private val drafts = ConcurrentHashMap<String, Composer>()
     private val proxy = WorkspaceProxy(session)
-    val workspaceDetail = WorkspaceDetailFeed(session, workspaces.builds.requests, wildcard = proxy::wildcard)
+    val workspaceDetail = WorkspaceDetailFeed(session, workspaces.builds.requests, wildcard = proxy::wildcard,
+        protocol = PortProtocolPreference(read) { key, value -> save(key, value) })
     private val feeds = object : LruCache<String, ConversationFeed>(4) {
         override fun create(key: String) = ConversationFeed(session, key, drafts = drafts, preference = read,
             save = save, proxy = proxy, skillDirectory = skills, savedDrafts = savedDrafts, writes = writes)
