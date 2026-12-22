@@ -86,7 +86,7 @@ internal fun PinnedQuestions(view: ConversationView, submit: (ToolReply) -> Unit
         // Fixed buttons would leave the question no room.
         val tight = limit < 200.dp
         Column(Modifier.fillMaxWidth().heightIn(max = limit.coerceAtLeast(48.dp)).questionCard()) {
-            PinnedHeader(draft, headers)
+            if (!typing || limit > 112.dp) PinnedHeader(draft, headers)
             if (draft.collapsed) return@Column
             key(draft.index) {
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
