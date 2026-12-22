@@ -162,7 +162,7 @@ class DesignActivity : ComponentActivity() {
                         )
                         "04-chats", "05-chat-actions", "05-chat-actions-pinned", "09-workspaces",
                         "10-workspace-actions", "10-workspace-delete", "22-workspace-schedule", "22-workspace-schedule-limit",
-                        "13-expanded-chats", "14-expanded-panel" -> {
+                        "23-agent-logs", "13-expanded-chats", "14-expanded-panel" -> {
                             val panel = screen == "14-expanded-panel"
                             val expanded = screen == "13-expanded-chats" || panel
                             val selection = remember {
@@ -207,8 +207,10 @@ class DesignActivity : ComponentActivity() {
                                         initialDetail = when (screen) {
                                             "22-workspace-schedule" -> "coder-dev-demo"
                                             "22-workspace-schedule-limit" -> "quota-api"
+                                            "23-agent-logs" -> "coder-dev-demo"
                                             else -> null
-                                        })
+                                        },
+                                        initialLogs = if (screen == "23-agent-logs") "agent" else null)
                                 },
                                 settings = {
                                     NotificationsScreen(choices, canLock = true, onChange = { choices = it },
@@ -697,10 +699,13 @@ private fun sampleDetailFeed(workspaces: WorkspaceController): WorkspaceDetailFe
         val row = workspaces.feed.page?.rows.orEmpty().first { it.id == id }
         val running = row.build.status == "running"
         val agents = if (!running) "" else """{"id":"agent","name":"main","status":"connected","lifecycle_state":"ready",
-            "health":{"healthy":true},"apps":[
+            "health":{"healthy":true},"logs_overflowed":false,"apps":[
             {"id":"code","slug":"code-server","display_name":"code-server","health":"healthy"},
             {"id":"jupyter","slug":"jupyter","display_name":"Jupyter Notebook","health":"disabled"},
-            {"id":"ide","slug":"ide","display_name":"Desktop IDE","external":true,"url":"vscode://open","health":"disabled"}]}"""
+            {"id":"ide","slug":"ide","display_name":"Desktop IDE","external":true,"url":"vscode://open","health":"disabled"}],
+            "log_sources":[{"id":"startup","display_name":"Startup Script"},{"id":"agent","display_name":"Agent"}],
+            "scripts":[{"log_source_id":"startup","run_on_start":true,"exit_code":0,"status":"ok"},
+            {"log_source_id":"agent","run_on_start":false,"exit_code":1,"status":"exit"}]}"""
         val build = row.build
         val updated = build.updated ?: build.created ?: Instant.now()
         val max = updated.plusSeconds(24L * 3600)
@@ -732,7 +737,21 @@ private fun sampleDetailFeed(workspaces: WorkspaceController): WorkspaceDetailFe
             override fun cancel() = Unit
         }
         listener.onOpen(socket, response(request, ""))
-        if (request.url.encodedPath.endsWith("watch-metadata-ws")) {
+        if (request.url.pathSegments.getOrNull(2) == "workspaceagents" && request.url.pathSegments.last() == "logs") {
+            // The startup logs socket stays open and answers the after cursor,
+            // so a reconnect after the last line sees no duplicates.
+            val after = request.url.queryParameter("after")?.toLongOrNull() ?: 0
+            val stamp = Instant.now().toString()
+            val startup = listOf(
+                """{"id":1,"created_at":"$stamp","level":"info","source_id":"startup","output":"+ set -e"}""",
+                """{"id":2,"created_at":"$stamp","level":"info","source_id":"startup","output":"+ git -C /home/coder pull --ff-only"}""",
+                """{"id":3,"created_at":"$stamp","level":"info","source_id":"startup","output":"Already up to date."}""")
+            val agent = listOf(
+                """{"id":4,"created_at":"$stamp","level":"info","source_id":"agent","output":"Starting agent process"}""",
+                """{"id":5,"created_at":"$stamp","level":"error","source_id":"agent","output":"\u001B[31magent exited with code 1\u001B[0m"}""")
+            (startup + agent).filter { org.json.JSONObject(it).getLong("id") > after }
+                .forEach { listener.onMessage(socket, it) }
+        } else if (request.url.encodedPath.endsWith("watch-metadata-ws")) {
             fun item(key: String, label: String, value: String) = """{"description":{"key":"$key","display_name":"$label","interval":10,
                 "timeout":1},"result":{"value":"$value","age":1,"error":"","collected_at":"${Instant.now()}"}}"""
             listener.onMessage(socket, """{"type":"data","data":[${item("cpu", "CPU usage", "34%")},

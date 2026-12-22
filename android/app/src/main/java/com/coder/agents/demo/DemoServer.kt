@@ -98,7 +98,10 @@ internal class DemoServer(read: (String) -> String) : WebSocket.Factory {
         val frames = chats.frames(url) ?: workspaces.frames(url).orEmpty()
         sockets.add(socket)
         frames.forEach(socket::offer)
-        if (url.pathSegments.last() == "logs") socket.messages.close()
+        // Only build log sockets end; agent log sockets stay open while followed.
+        if (url.pathSegments.getOrNull(2) == "workspacebuilds" && url.pathSegments.last() == "logs") {
+            socket.messages.close()
+        }
         scope.launch {
             listener.onOpen(socket, response(request, ""))
             for (frame in socket.messages) listener.onMessage(socket, frame)
