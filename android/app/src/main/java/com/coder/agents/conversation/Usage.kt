@@ -188,13 +188,16 @@ internal fun humanDurationShort(seconds: Long): String {
     var counts = doubleArrayOf(3600.0, 60.0, 1.0)
     var remaining = seconds.coerceAtLeast(0).toDouble()
     for (index in counts.indices) {
-        if (counts[index] <= 1) continue
-        val count = kotlin.math.floor(remaining / counts[index])
-        remaining -= count * counts[index]
-        counts[index] = count
+        if (counts[index] > 1) {
+            val count = kotlin.math.floor(remaining / counts[index])
+            remaining -= count * counts[index]
+            counts[index] = count
+        } else {
+            counts[index] = remaining
+        }
     }
     val firstOccupied = counts.indexOfFirst { it != 0.0 }.takeIf { it >= 0 } ?: 0
-    for (index in counts.indices.reversed().drop(1)) {
+    for (index in counts.size - 1 downTo 1) {
         counts[index] = kotlin.math.round(counts[index])
         if (counts[index] % 60.0 == 0.0 || index - firstOccupied > 1) {
             counts[index - 1] += counts[index] / 60.0
@@ -203,7 +206,7 @@ internal fun humanDurationShort(seconds: Long): String {
     }
     counts[0] = kotlin.math.round(counts[0])
     val names = listOf("h", "m", "s")
-    val pieces = counts.zip(names).filter { it.first != 0.0 }.take(2).map { "${'$'}{it.first.toInt()}${'$'}{it.second}" }
+    val pieces = counts.zip(names).filter { it.first != 0.0 }.take(2).map { "%d%s".format(it.first.toInt(), it.second) }
     return pieces.ifEmpty { listOf("0s") }.joinToString(" ")
 }
 

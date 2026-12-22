@@ -59,6 +59,8 @@ internal data class ChatDiff(
     val files: Int = 0,
     val commits: Int? = null,
     val draft: Boolean = false,
+    val changesRequested: Boolean = false,
+    val approved: Boolean? = null,
 )
 
 internal data class ChatPage(val rows: List<ChatSummary>, val rawCount: Int)
@@ -125,6 +127,7 @@ internal fun JSONObject.toDiff() = ChatDiff(
     optional("pull_request_title")?.ifBlank { null }, optional("base_branch")?.ifBlank { null },
     optional("head_branch")?.ifBlank { null }, optInt("changed_files"),
     if (isNull("commits")) null else optInt("commits"), optBoolean("pull_request_draft"),
+    optBoolean("changes_requested"), if (isNull("approved")) null else optBoolean("approved"),
 )
 
 internal fun JSONObject.optional(key: String): String? = if (isNull(key)) null else optString(key)
