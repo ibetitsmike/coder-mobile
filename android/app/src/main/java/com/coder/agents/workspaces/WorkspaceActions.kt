@@ -192,26 +192,32 @@ internal class BuildRequests(private val origin: HttpUrl) {
         return Request.Builder().url(url).post(data.jsonBody()).build()
     }
 
-    private fun build(row: Workspace) = Request.Builder().url(api("workspaces", row.id).addPathSegment("builds").build())
+    private fun build(id: String) = Request.Builder().url(api("workspaces", id).addPathSegment("builds").build())
 
-    fun stop(row: Workspace): Request = build(row).post(JSONObject().put("transition", "stop").jsonBody()).build()
+    fun stop(row: Workspace): Request = build(row.id).post(JSONObject().put("transition", "stop").jsonBody()).build()
 
     fun delete(row: Workspace, orphan: Boolean): Request =
-        build(row).post(JSONObject().put("transition", "delete").put("orphan", orphan).jsonBody()).build()
+        build(row.id).post(JSONObject().put("transition", "delete").put("orphan", orphan).jsonBody()).build()
 
-    fun start(row: Workspace, version: String, update: Boolean): Request {
+    fun start(row: Workspace, version: String, update: Boolean) = start(row.id, version, update)
+
+    fun start(row: Workspace, version: String, values: Map<String, String>) = start(row.id, version, values)
+
+    // The panel's plain start and update-and-start (api.ts startWorkspace and
+    // changeWorkspaceVersion).
+    fun start(id: String, version: String, update: Boolean): Request {
         require(validWorkspaceId(version))
         val body = JSONObject().put("transition", "start").put("template_version_id", version)
         if (update) body.put("rich_parameter_values", JSONArray()) else body.put("reason", "dashboard")
-        return build(row).post(body.jsonBody()).build()
+        return build(id).post(body.jsonBody()).build()
     }
 
     // WorkspaceParametersPage.tsx:200-233.
-    fun start(row: Workspace, version: String, values: Map<String, String>): Request {
+    fun start(id: String, version: String, values: Map<String, String>): Request {
         require(validWorkspaceId(version))
         val rows = JSONArray()
         for ((name, value) in values) rows.put(JSONObject().put("name", name).put("value", value))
-        return build(row).post(JSONObject().put("transition", "start").put("template_version_id", version)
+        return build(id).post(JSONObject().put("transition", "start").put("template_version_id", version)
             .put("rich_parameter_values", rows).put("reason", "dashboard").jsonBody()).build()
     }
 

@@ -32,7 +32,7 @@ internal class WorkspaceDetailFeed(
     private val requests: BuildRequests,
     private val sockets: WebSocket.Factory = coderHttp,
     private val wildcard: suspend () -> String? = { null },
-    private val protocol: PortProtocolPreference = PortProtocolPreference({ null }, { _, _ -> }),
+    internal val protocol: PortProtocolPreference = PortProtocolPreference({ null }, { _, _ -> }),
 ) {
     fun startupLogs(agentId: String, expired: () -> Unit) = AgentLogsModel(agentId, session, requests, sockets, expired)
 

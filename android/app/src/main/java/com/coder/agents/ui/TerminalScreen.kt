@@ -61,6 +61,7 @@ import com.coder.agents.terminal.terminalLink
 import com.coder.agents.ui.theme.CoderTheme
 import com.coder.agents.ui.theme.largeTextScale
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import org.connectbot.terminal.SelectionController
 import org.connectbot.terminal.Terminal
 
@@ -78,14 +79,30 @@ private const val largestFontSize = 22f
 private const val alertShare = 0.45f
 private const val largeTextAlertShare = 0.6f
 private val alertTextWidth = 200.dp
+private const val keyboardSettle = 400L
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun TerminalPage(host: TerminalHost, lifecycle: String?, forward: PortForwardHost?, onClose: () -> Unit,
     onExpired: () -> Unit) {
+    BackHandler(onBack = onClose)
+    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onClose) {
+                Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back))
+            }
+            Text(host.title, Modifier.weight(1f), style = CoderTheme.type.listTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        TerminalScreenBody(host, lifecycle, forward, onExpired, Modifier.weight(1f)) { host.restart() }
+    }
+}
+
+// The caller applies the window insets.
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun TerminalScreenBody(host: TerminalHost, lifecycle: String?, forward: PortForwardHost?,
+    onExpired: () -> Unit, modifier: Modifier, onRestart: () -> Unit) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current.lifecycle
-    BackHandler(onBack = onClose)
     if (host.expired) LaunchedEffect(host) { onExpired() }
     LaunchedEffect(host, owner) {
         owner.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -101,23 +118,22 @@ internal fun TerminalPage(host: TerminalHost, lifecycle: String?, forward: PortF
         host.onCopy = context::copyTerminalText
         onDispose { host.onCopy = {} }
     }
-    var keyboard by remember(host) { mutableStateOf(false) }
     val imeVisible = WindowInsets.isImeVisible
+    var keyboard by remember(host) { mutableStateOf(imeVisible) }
     // Back hides the keyboard, and a large screen shows it, without asking
-    // this page.
-    LaunchedEffect(imeVisible) { keyboard = imeVisible }
-    BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+    // this page. A terminal that leaves also hides it while the next one
+    // shows it, so wait for the last change or the two never stop.
+    LaunchedEffect(imeVisible) {
+        delay(keyboardSettle)
+        keyboard = imeVisible
+    }
+    BoxWithConstraints(modifier) {
         val large = LocalDensity.current.fontScale >= largeTextScale
         val alertHeight = maxHeight * if (large) largeTextAlertShare else alertShare
         Column {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onClose) {
-                    Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back))
-                }
-                Text(host.title, Modifier.weight(1f), style = CoderTheme.type.listTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            TerminalSurface(host, forward, keyboard, { keyboard = true }, Modifier.weight(1f).padding(horizontal = 12.dp))
-            TerminalAlerts(host, lifecycle, alertHeight, large)
+            TerminalSurface(host, forward, keyboard, { keyboard = true },
+                Modifier.weight(1f).background(CoderTheme.colors.surfacePrimary).padding(horizontal = 12.dp))
+            TerminalAlerts(host, lifecycle, alertHeight, large, onRestart)
             TerminalKeys(host, imeVisible) { keyboard = !imeVisible }
         }
     }
@@ -183,7 +199,7 @@ private fun Context.clipboardText(): String? {
 }
 
 @Composable
-private fun TerminalAlerts(host: TerminalHost, lifecycle: String?, maxHeight: Dp, large: Boolean) {
+private fun TerminalAlerts(host: TerminalHost, lifecycle: String?, maxHeight: Dp, large: Boolean, onRestart: () -> Unit) {
     // The web's refresh reloads the page, which brings a dismissed alert back.
     var dismissed by remember(host.emulator) { mutableStateOf<TerminalAlert?>(null) }
     var previous by remember(host.emulator) { mutableStateOf(lifecycle) }
@@ -194,14 +210,14 @@ private fun TerminalAlerts(host: TerminalHost, lifecycle: String?, maxHeight: Dp
         previous = lifecycle
     }
     val alert = terminalAlert(host.status, lifecycle, loaded)?.takeIf { it != dismissed } ?: return
-    key(alert) { TerminalAlertRow(alert, maxHeight, large, host) { dismissed = alert } }
+    key(alert) { TerminalAlertRow(alert, maxHeight, large, if (alert is TerminalAlert.Exited) onRestart else host::refresh) { dismissed = alert } }
 }
 
 // Where a message that wraps would get too little width beside the action, the
 // action goes under the text. With large text the icon goes above it too
 // (DECISIONS P30).
 @Composable
-private fun TerminalAlertRow(alert: TerminalAlert, maxHeight: Dp, large: Boolean, host: TerminalHost, onDismiss: () -> Unit) {
+private fun TerminalAlertRow(alert: TerminalAlert, maxHeight: Dp, large: Boolean, onAction: () -> Unit, onDismiss: () -> Unit) {
     val colors = CoderTheme.colors
     val style = CoderTheme.type.bodySmall
     val (icon, tint) = when (alert) {
@@ -228,7 +244,7 @@ private fun TerminalAlertRow(alert: TerminalAlert, maxHeight: Dp, large: Boolean
     val restart = alert is TerminalAlert.Exited
     val actionLabel = stringResource(if (restart) R.string.terminal_restart else R.string.terminal_refresh)
     val action = @Composable {
-        Surface(onClick = if (restart) host::restart else host::refresh, shape = CircleShape, color = colors.surfaceSecondary,
+        Surface(onClick = onAction, shape = CircleShape, color = colors.surfaceSecondary,
             border = BorderStroke(1.dp, colors.borderSecondary)) {
             Row(Modifier.heightIn(min = 32.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)) {

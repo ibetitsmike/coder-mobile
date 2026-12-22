@@ -17,6 +17,8 @@ import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -118,5 +120,31 @@ class WorkspaceProxyTest {
             assertNull(incomplete.portForwardAgent)
             assertNull(incomplete.copy(proxyWildcard = "*.apps.example.com").portForwardHost)
         }
+    }
+
+    @Test fun `ports need a wildcard host and the agent's forwarding app`() {
+        val row = JSONObject("""{"name":"lab","owner_name":"owner","status":"running","latest_build":{"resources":[{"agents":[
+            {"id":"b","name":"bound","status":"connected","display_apps":["port_forwarding_helper"]},
+            {"id":"c","name":"plain","status":"connected","display_apps":["web_terminal"]}]}]}}""")
+        val view = ConversationView(workspace = BoundWorkspace.decode(row), proxyWildcard = "*.apps.example.com",
+            record = ChatRecord("chat", "waiting", false, "work", null, agent = "b"))
+        assertTrue(view.offersPorts)
+        assertFalse(view.copy(proxyWildcard = null).offersPorts)
+        assertFalse(view.copy(record = view.record!!.copy(agent = "c")).offersPorts)
+        assertFalse(view.copy(record = view.record!!.copy(agent = "missing")).offersPorts)
+    }
+
+    @Test fun `a stopped workspace starts, or updates when the template requires it`() {
+        fun action(status: String, transition: String, outdated: Boolean = false, required: Boolean = false) =
+            BoundWorkspace.decode(JSONObject("""{"outdated":$outdated,"template_require_active_version":$required,
+                "latest_build":{"status":"$status","transition":"$transition","resources":[]}}""")).startAction()
+        assertEquals(StartAction.Start, action("stopped", "stop"))
+        assertEquals(StartAction.Start, action("canceled", "start"))
+        assertEquals(StartAction.Start, action("stopped", "stop", outdated = true))
+        assertEquals(StartAction.Update, action("stopped", "stop", outdated = true, required = true))
+        assertEquals(StartAction.Start, action("failed", "start"))
+        assertNull(action("failed", "stop"))
+        assertNull(action("running", "start"))
+        assertNull(action("deleted", "delete"))
     }
 }

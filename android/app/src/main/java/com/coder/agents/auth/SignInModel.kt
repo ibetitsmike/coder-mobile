@@ -29,6 +29,7 @@ import com.coder.agents.conversation.ProviderKeyWrites
 import com.coder.agents.conversation.SkillDirectory
 import com.coder.agents.demo.DemoServer
 import com.coder.agents.terminal.TerminalHost
+import com.coder.agents.terminal.TerminalTarget
 import com.coder.agents.workspaces.WorkspaceBuilds
 import com.coder.agents.workspaces.WorkspaceController
 import com.coder.agents.workspaces.WorkspaceRequests
@@ -93,8 +94,10 @@ internal class SignedIn(
     val skills = SkillDirectory(session)
     val newChat = NewChat(session, read, skills, writes, save)
     private val pages = WorkspaceRequests(session.account.origin)
+    private val terminalFor: ((String, TerminalTarget) -> TerminalHost)? =
+        if (session.demo != null) null else { title, target -> TerminalHost(title, target, session, scope) }
     val workspaces = WorkspaceController(session.account.id, WorkspaceBuilds(session.account.origin, session::request), scope,
-        terminalFor = if (session.demo != null) null else { title, target -> TerminalHost(title, target, session, scope) }) { query ->
+        terminalFor) { query ->
         pages.feed(query, session::request)
     }
     val workspaceLogs = WorkspaceToolLogs(session, workspaces.builds, expired)
@@ -108,10 +111,17 @@ internal class SignedIn(
     private val feeds = object : LruCache<String, ConversationFeed>(4) {
         override fun create(key: String) = ConversationFeed(session, key, drafts = drafts, preference = read,
             save = save, proxy = proxy, skillDirectory = skills, savedDrafts = savedDrafts, writes = writes,
-            costVisible = chats::showsCost, chatCost = chats::chatCost)
+            costVisible = chats::showsCost, chatCost = chats::chatCost,
+            terminalFor = terminalFor, portProtocol = workspaceDetail.protocol)
+
+        override fun entryRemoved(evicted: Boolean, key: String, oldValue: ConversationFeed, newValue: ConversationFeed?) {
+            oldValue.terminals?.disconnect()
+        }
     }
 
     fun conversation(id: String): ConversationFeed = feeds.get(id)
+
+    fun closeConversations() = feeds.evictAll()
 }
 
 internal class SignInModel(application: Application) : AndroidViewModel(application) {
@@ -180,6 +190,7 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
         signedIn?.alerts?.close()
         signedIn?.workspaces?.cancel()
         signedIn?.writes?.cancel()
+        signedIn?.closeConversations()
         signedIn = null
     }
 

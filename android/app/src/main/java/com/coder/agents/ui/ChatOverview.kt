@@ -60,19 +60,6 @@ import kotlinx.coroutines.delay
 
 private const val collapsedRows = 3
 
-@Composable
-internal fun PanelTabs(pane: Boolean, overview: Boolean, onSelect: (overview: Boolean) -> Unit) {
-    val labels = listOf(if (pane) R.string.overview_title else R.string.overview_summary, R.string.git_title)
-    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = if (pane) 12.dp else 0.dp)) {
-        labels.forEachIndexed { index, label ->
-            SegmentedButton(selected = overview == (index == 0), onClick = { onSelect(index == 0) },
-                shape = SegmentedButtonDefaults.itemShape(index, labels.size), modifier = Modifier.heightIn(min = 48.dp)) {
-                Text(stringResource(label), style = CoderTheme.type.listTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
-    }
-}
-
 internal class OverviewAttachments(
     val files: List<ChatAttachment>,
     val complete: Boolean,

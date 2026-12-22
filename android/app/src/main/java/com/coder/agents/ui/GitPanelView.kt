@@ -32,6 +32,7 @@ import com.coder.agents.chats.ChatDiff
 import com.coder.agents.chats.pullNumber
 import com.coder.agents.chats.pullRequest
 import com.coder.agents.conversation.LineComment
+import com.coder.agents.conversation.PanelTab
 import com.coder.agents.git.*
 import com.coder.agents.ui.theme.CoderTheme
 import kotlin.math.abs
@@ -46,9 +47,10 @@ internal fun GitPanelView(
     editable: Boolean,
     pane: Boolean,
     pending: List<LineComment>,
+    tab: PanelTab,
     tabs: @Composable () -> Unit,
-    // Replaces the file list while the Overview tab is selected.
-    overview: (@Composable () -> Unit)? = null,
+    // Replaces the file list while another tab is selected.
+    content: (@Composable () -> Unit)? = null,
     onNavigate: (GitPanel?) -> Unit,
     onRefresh: () -> Unit,
     onCommit: () -> Unit,
@@ -56,7 +58,11 @@ internal fun GitPanelView(
     onViewPr: (ChatDiff) -> Unit,
 ) {
     val colors = CoderTheme.colors
-    val title = stringResource(if (overview == null) R.string.git_title else R.string.overview_title)
+    val title = stringResource(when (tab) {
+        PanelTab.Summary -> R.string.overview_title
+        PanelTab.Git -> R.string.git_title
+        PanelTab.Terminal -> R.string.panel_terminal
+    })
     val list = key(selected) { rememberLazyListState() }
     val files = result?.getOrNull()
     val file = files?.firstOrNull { it.path == panel.path && selected == panel.selected }
@@ -80,7 +86,7 @@ internal fun GitPanelView(
     // The full-screen dialog reveals the existing sheet. A pane previews its own list.
     if (!pane) AgentSheet(onDismissRequest = { onNavigate(null) }, modifier = namedPane) {
         tabs()
-        if (overview != null) Box(Modifier.fillMaxHeight(height)) { overview() } else fileList(Modifier, list)
+        if (content != null) Box(Modifier.fillMaxHeight(height)) { content() } else fileList(Modifier, list)
     } else if (file == null) {
         val progress = rememberBackProgress(selected, back)
         Column(namedPane.fillMaxSize().graphicsLayer {
@@ -94,7 +100,7 @@ internal fun GitPanelView(
             }
         }) {
             tabs()
-            if (overview != null) Box(Modifier.fillMaxHeight(height)) { overview() } else fileList(Modifier, list)
+            if (content != null) Box(Modifier.fillMaxHeight(height)) { content() } else fileList(Modifier, list)
         }
     }
     if (file != null) {

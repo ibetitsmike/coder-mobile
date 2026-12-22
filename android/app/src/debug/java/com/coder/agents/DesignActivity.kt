@@ -10,11 +10,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -112,12 +115,19 @@ import com.coder.agents.ui.ChatOverview
 import com.coder.agents.ui.ChatOverviewView
 import com.coder.agents.ui.OverviewAttachments
 import com.coder.agents.conversation.OverviewCostState
+import com.coder.agents.conversation.PanelTab
+import com.coder.agents.ui.AddPanelMenu
+import com.coder.agents.ui.AgentSheet
+import com.coder.agents.ui.PanelTabBar
 import com.coder.agents.ui.PanelTabs
+import com.coder.agents.ui.TerminalPanel
 import com.coder.agents.conversation.ProviderKeyRow
 import com.coder.agents.conversation.decodeProviderKeys
 import com.coder.agents.ui.theme.CoderTheme
+import com.coder.agents.workspaces.ListeningPort
 import com.coder.agents.workspaces.BuildRequests
 import com.coder.agents.terminal.TerminalHost
+import com.coder.agents.terminal.TerminalTarget
 import com.coder.agents.workspaces.Workspace
 import com.coder.agents.workspaces.WorkspaceAgent
 import com.coder.agents.workspaces.WorkspaceDetailFeed
@@ -129,6 +139,8 @@ import com.coder.agents.workspaces.WorkspacePage
 import java.io.IOException
 import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.first
+import org.json.JSONObject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
@@ -305,6 +317,8 @@ class DesignActivity : ComponentActivity() {
                             SampleThread(composer, { screen = "04-chats" }) { screen = "07-panel-git" }
                             if (screen == "07-panel-git") SampleGit(composer) { screen = "06-conversation" }
                         }
+                        "07-panel-terminal", "07-panel-terminal-stopped", "07-panel-add-panel" ->
+                            SamplePanelTerminal(screen.orEmpty())
                         "28-chat-overview", "28-chat-overview-empty" -> SampleOverview(screen == "28-chat-overview")
                         "chat-sharing", "chat-sharing-picker" -> {
                             val chat = remember { sampleChats().first { it.id == "3" } }
@@ -607,7 +621,7 @@ private fun SampleOverview(full: Boolean) {
     val (chat, workspace) = remember(full) { sampleOverview(full) }
     val overview = remember(chat) { ChatOverview(chat, WorkingTree(if (full) sampleOverviewRepos() else emptyMap())) }
     Column(Modifier.fillMaxSize().background(CoderTheme.colors.surfacePrimary).safeDrawingPadding()) {
-        PanelTabs(pane = true, overview = true) {}
+        PanelTabs(pane = true, tab = PanelTab.Summary, terminal = false) {}
         ChatOverviewView(overview, chat, workspace, workspace?.agents?.values?.firstOrNull(), workspaceFailed = false,
             cost = if (full) OverviewCostState.Value(ChatCost(1_284_500, 2)) else OverviewCostState.Hidden,
             attachments = OverviewAttachments(if (full) sampleOverviewAttachments() else emptyList(), complete = !full, failed = full),
@@ -732,6 +746,65 @@ private fun sampleSteps(): ConversationView {
     )
 }
 
+// A demo session would send the terminal's socket to the demo server.
+private fun sampleTerminalHost(title: String, target: TerminalTarget, scope: CoroutineScope, screen: String): TerminalHost {
+    val origin = "https://coder.example.com/".toHttpUrl()
+    val client = OkHttpClient.Builder().addInterceptor { throw java.io.IOException() }.build()
+    val session = Session(Account(origin, "client", origin, origin, "sample", "demo", Tokens("sample", "sample")), OAuth(client)) {}
+    return TerminalHost(title, target, session, scope, SampleTerminal(screen))
+}
+
+// Runs against the demo server with a terminal that only prints a sample.
+@Composable
+private fun SamplePanelTerminal(screen: String) {
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val feed = remember(screen) {
+        val session = DemoServer { name -> context.assets.open("demo/$name.json").bufferedReader().use { it.readText() } }.session()
+        val chat = if (screen == "07-panel-terminal-stopped") "63ac7357-c372-539c-bf82-a5cceccd8488"
+        else "c27b3f26-8151-5236-863e-3db86343f3d1"
+        ConversationFeed(session, chat, terminalFor = { title, target ->
+            sampleTerminalHost(title, target, scope, screen)
+        })
+    }
+    val terminals = feed.terminals ?: return
+    LaunchedEffect(feed) { feed.run() }
+    LaunchedEffect(feed) {
+        feed.view.first { terminals.canCreate }
+        terminals.create()
+        terminals.select(PanelTerminalTab.builtInId)
+    }
+    val view by feed.view.collectAsState()
+    AgentSheet(onDismissRequest = {}) {
+        if (screen == "07-panel-add-panel") {
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp)) {
+                PanelTabs(false, PanelTab.Terminal, terminal = true, modifier = Modifier.weight(1f)) {}
+                AddPanelMenu(remember { samplePanelMenuView() }, terminals, pane = false, feed.origin, { "http" },
+                    { listOf(ListeningPort("storefront-server", 8080), ListeningPort("metrics", 9090)) }, {}, initiallyOpen = true)
+            }
+        } else PanelTabBar(feed, view, pane = false, tab = PanelTab.Terminal, onExpired = {}) {}
+        Box(Modifier.fillMaxHeight(0.86f)) { TerminalPanel(feed, view, pane = false, onExpired = {}) }
+    }
+}
+
+private fun samplePanelMenuView(): ConversationView {
+    val row = JSONObject("""{"id":"58214e84-4735-5358-88ef-730918b8fb6a","name":"storefront-api",
+        "owner_name":"sample","status":"running","latest_build":{"id":"b","status":"running","transition":"start",
+        "template_version_id":"648a38e9-b5da-5a49-8202-06caf067725c","resources":[{"agents":[
+        {"id":"a3d1f8ca-04cb-562d-9f6b-3bc3702b6979","name":"main","status":"connected",
+        "display_apps":["port_forwarding_helper"],"apps":[
+        {"id":"app-browser","slug":"agent-browser","display_name":"Browser","url":"","health":"healthy"},
+        {"id":"app-shell","slug":"dev-shell","display_name":"Dev shell","command":"bash","health":"healthy"},
+        {"id":"app-ide","slug":"ide","display_name":"IDE","external":true,
+        "url":"vscode://coder.coder-remote/open?token=${'$'}SESSION_TOKEN","health":"healthy"},
+        {"id":"app-status","slug":"status","display_name":"Status page","external":true,
+        "url":"https://status.example.com/","health":"healthy"}]}]}]}}""")
+    val workspace = BoundWorkspace.decode(row)
+    val record = ChatRecord("Add rate limiting to the checkout API", "waiting", false,
+        "58214e84-4735-5358-88ef-730918b8fb6a", null, agent = "a3d1f8ca-04cb-562d-9f6b-3bc3702b6979")
+    return ConversationView(record = record, workspace = workspace, proxyWildcard = "*.apps.example.com")
+}
+
 @Composable
 private fun SampleGit(composer: SampleComposer, pane: Boolean = false, expanded: Boolean = false, dismiss: () -> Unit) {
     val repo = remember {
@@ -777,7 +850,7 @@ private fun SampleGit(composer: SampleComposer, pane: Boolean = false, expanded:
     val prompt = stringResource(R.string.git_prompt)
     var panel by retain { mutableStateOf(GitPanel(working, repo.files.first().path.takeIf { expanded })) }
     GitPanelView(views, panel.selected, panel, Result.success(repo.files), waiting = false, editable = true,
-        pane = pane, pending = composer.draft.comments, tabs = { PanelTabs(pane, overview = false) {} }, onNavigate = { if (it == null) dismiss() else panel = it },
+        pane = pane, pending = composer.draft.comments, tab = PanelTab.Git, tabs = { PanelTabs(pane, tab = PanelTab.Git, terminal = false) {} }, onNavigate = { if (it == null) dismiss() else panel = it },
         onRefresh = {}, onCommit = { composer.commit(prompt); dismiss() }, onAdd = {
             composer.add(it)
             if (pane) panel = panel.copy(comment = null) else dismiss()
@@ -974,10 +1047,7 @@ private fun sampleWorkspaces(scope: CoroutineScope, screen: String,
         }
     }
     return WorkspaceController("sample", builds, scope, terminalFor = { title, target ->
-        val origin = "https://coder.example.com/".toHttpUrl()
-        val client = OkHttpClient.Builder().addInterceptor { throw java.io.IOException() }.build()
-        val session = Session(Account(origin, "client", origin, origin, "sample", "demo", Tokens("sample", "sample")), OAuth(client)) {}
-        TerminalHost(title, target, session, scope, SampleTerminal(screen))
+        sampleTerminalHost(title, target, scope, screen)
     }) { query ->
         val matches = rows.filter { (!query.outdated || it.outdated) && it.name.contains(query.search.trim(), ignoreCase = true) }
         WorkspaceFeed { WorkspacePage(matches, matches.size) }

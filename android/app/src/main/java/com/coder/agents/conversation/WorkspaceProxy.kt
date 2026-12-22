@@ -35,10 +35,14 @@ internal class WorkspaceProxy(private val session: Session, private val clock: T
 internal val ConversationView.portForwardAgent: BoundAgent?
     get() {
         val bound = workspace ?: return null
-        val agent = bound.agents[record?.agent] ?: return null
+        val agent = boundAgent ?: return null
         if (agent.name.isBlank() || bound.name.isBlank() || bound.owner.isBlank()) return null
         return agent
     }
+
+// canShowPortForwarding (usePortsData.ts).
+internal val ConversationView.offersPorts get() =
+    portForwardHost != null && boundAgent?.displayApps?.contains("port_forwarding_helper") == true
 
 internal val ConversationView.portForwardHost: PortForwardHost?
     get() {

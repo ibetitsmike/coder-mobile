@@ -3,8 +3,12 @@ package com.coder.agents.conversation
 import com.coder.agents.auth.Session
 import com.coder.agents.auth.watch
 import com.coder.agents.chats.optional
+import com.coder.agents.workspaces.AgentApp
+import com.coder.agents.workspaces.decodeAgentApps
+import com.coder.agents.workspaces.strings
 import com.coder.agents.workspaces.validWorkspaceId
 import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,6 +30,8 @@ internal data class BoundAgent(
     val logsOverflowed: Boolean,
     val status: String? = null,
     val lifecycle: String? = null,
+    val apps: List<AgentApp> = emptyList(),
+    val displayApps: List<String> = emptyList(),
 )
 
 internal data class BoundWorkspace(
@@ -42,6 +48,11 @@ internal data class BoundWorkspace(
     val maxDeadline: Instant? = null,
     val queuePosition: Int? = null,
     val queueSize: Int? = null,
+    val outdated: Boolean = false,
+    val requiresActiveVersion: Boolean = false,
+    val activeVersion: String? = null,
+    val templateVersion: String? = null,
+    val transition: String? = null,
 ) {
     fun uploads(agent: String?) = agents[agent]?.connected ?: connectedRoot
     fun unresolved(agent: String?) = status == "running" && agents.isNotEmpty() && agent !in agents
@@ -63,6 +74,8 @@ internal data class BoundWorkspace(
                     id to BoundAgent(
                         id, row.string("name"), row.optional("status") == "connected", row.opt("logs_overflowed") == true,
                         row.optional("status"), row.optional("lifecycle_state"),
+                        apps = decodeAgentApps(row.optJSONArray("apps")),
+                        displayApps = row.optJSONArray("display_apps").strings(),
                     )
                 },
                 connectedRoot = agents.any { it.optional("parent_id").isNullOrEmpty() && it.optional("status") == "connected" },
@@ -73,6 +86,11 @@ internal data class BoundWorkspace(
                 maxDeadline = build?.timestamp("max_deadline"),
                 queuePosition = job?.optNumber("queue_position"),
                 queueSize = job?.optNumber("queue_size"),
+                outdated = workspace.optBoolean("outdated"),
+                requiresActiveVersion = workspace.optBoolean("template_require_active_version"),
+                activeVersion = workspace.string("template_active_version_id").takeIf(::validWorkspaceId),
+                templateVersion = build?.string("template_version_id")?.takeIf(::validWorkspaceId),
+                transition = build?.optional("transition"),
             )
         }
 
@@ -88,12 +106,28 @@ internal data class BoundWorkspace(
     }
 }
 
+// getDesktopStartAction (DesktopWorkspaceState.tsx).
+internal enum class StartAction { Start, Update }
+
+internal fun BoundWorkspace.startAction(): StartAction? {
+    val status = status ?: return null
+    if (status !in stoppedStatuses) return null
+    if (outdated && requiresActiveVersion) return StartAction.Update
+    if (status == "failed" && transition != "start") return null
+    return StartAction.Start
+}
+
+internal val stoppedStatuses = setOf("stopped", "failed", "canceled")
+
+internal val ConversationView.boundAgent get() = workspace?.agents?.get(record?.agent)
+
 private val ConversationView.watchedWorkspace get() = record?.workspaceId.takeUnless { composer.pending is WorkspaceChange }
 
 internal suspend fun MutableStateFlow<ConversationView>.watchWorkspace(
     session: Session,
     requests: ConversationRequests,
     sockets: WebSocket.Factory,
+    retries: ReceiveChannel<Unit>,
     refresh: () -> Unit,
 ) = coroutineScope {
     launch {
@@ -125,6 +159,12 @@ internal suspend fun MutableStateFlow<ConversationView>.watchWorkspace(
         }
         coroutineScope {
             val initial = async { fetch() }
+            launch {
+                for (retry in retries) {
+                    update { it.copy(workspaceFailed = false) }
+                    fetch()
+                }
+            }
             session.watch({ watch }, sockets, onOpen = {
                 if (initial.isCompleted || initial.await() == null) fetch()
             }) { frame ->

@@ -3,14 +3,15 @@ package com.coder.agents.git
 import com.coder.agents.conversation.ComposerDraft
 import com.coder.agents.conversation.FileReference
 import com.coder.agents.conversation.LineComment
+import com.coder.agents.conversation.PanelTab
 
 internal data class GitPanel(
     val selected: GitView? = null,
     val path: String? = null,
     val target: String? = null,
     val comment: LineComment? = null,
-    // The Overview tab covers the Git tab.
-    val overview: Boolean = false,
+    // The other tabs cover the Git tab.
+    val tab: PanelTab = PanelTab.Git,
 ) {
     fun back(): GitPanel? = when {
         comment != null -> copy(comment = null)

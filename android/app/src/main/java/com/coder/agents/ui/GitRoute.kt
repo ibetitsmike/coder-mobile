@@ -14,6 +14,7 @@ import com.coder.agents.chats.ChatSummary
 import com.coder.agents.chats.pullRequest
 import com.coder.agents.conversation.ConversationFeed
 import com.coder.agents.conversation.ConversationView
+import com.coder.agents.conversation.PanelTab
 import com.coder.agents.conversation.editable
 import com.coder.agents.git.*
 import kotlinx.coroutines.CancellationException
@@ -24,6 +25,8 @@ import kotlinx.coroutines.withContext
 internal fun gitPanelContent(feed: ConversationFeed, view: ConversationView, chat: ChatSummary, panel: GitPanel,
     onExpired: () -> Unit, onOpenWorkspace: (String) -> Unit, focus: () -> Unit): @Composable (Boolean) -> Unit {
     val git = feed.git
+    // A chat without a workspace has no terminal, but keeps the saved tab.
+    val tab = if (panel.tab == PanelTab.Terminal && !feed.showsTerminal(view)) PanelTab.Summary else panel.tab
     val workspace = view.record?.workspaceId.takeIf { view.workspaceConnected }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     if (workspace != null) LaunchedEffect(workspace, lifecycle) {
@@ -49,7 +52,7 @@ internal fun gitPanelContent(feed: ConversationFeed, view: ConversationView, cha
     var revision by remember { mutableIntStateOf(0) }
     val result = when {
         local != null -> Result.success(local.files)
-        remote != null && !panel.overview && !(waiting && panel.target != null) -> remoteFiles(git, remote, revision, onExpired)
+        remote != null && tab == PanelTab.Git && !(waiting && panel.target != null) -> remoteFiles(git, remote, revision, onExpired)
         else -> null
     }
     val files = result?.getOrNull()
@@ -74,18 +77,23 @@ internal fun gitPanelContent(feed: ConversationFeed, view: ConversationView, cha
                 }
             }
             selected != panel.selected || (panel.path != null && files != null && files.none { it.path == panel.path }) ->
-                navigate(GitPanel(selected, overview = panel.overview))
+                navigate(GitPanel(selected, tab = panel.tab))
         }
     }
-    LaunchedEffect(panel.overview) { feed.panelOverview = panel.overview }
+    LaunchedEffect(panel.tab) { feed.panelTab = panel.tab }
     return { pane ->
         GitPanelView(views, selected, panel, result, waiting, editable, pane, view.composer.draft.comments,
-            tabs = { PanelTabs(pane, panel.overview) { navigate(panel.copy(overview = it)) } },
-            overview = if (panel.overview) ({
-                ChatOverviewTab(feed, view, chat, if (workspace == null) WorkingTree() else tree, onExpired, onOpenWorkspace) {
-                    navigate(GitPanel(it))
-                }
-            }) else null,
+            tab = tab,
+            tabs = { PanelTabBar(feed, view, pane, tab, onExpired) { navigate(panel.copy(tab = it)) } },
+            content = when (tab) {
+                PanelTab.Git -> null
+                PanelTab.Summary -> ({
+                    ChatOverviewTab(feed, view, chat, if (workspace == null) WorkingTree() else tree, onExpired, onOpenWorkspace) {
+                        navigate(GitPanel(it))
+                    }
+                })
+                PanelTab.Terminal -> ({ TerminalPanel(feed, view, pane, onExpired) })
+            },
             onNavigate = ::navigate, onRefresh = ::refresh, onCommit = {
                 feed.edit { it.appendCommit(prompt) }
                 navigate(null)
