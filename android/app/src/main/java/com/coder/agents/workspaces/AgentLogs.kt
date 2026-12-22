@@ -7,6 +7,7 @@ import com.coder.agents.auth.Session
 import com.coder.agents.auth.SessionExpired
 import com.coder.agents.auth.coderHttp
 import com.coder.agents.auth.readSocket
+import okhttp3.WebSocket
 import com.coder.agents.conversation.partTime
 import java.io.IOException
 import java.time.Instant
@@ -123,10 +124,11 @@ internal fun agentLogTabs(agent: WorkspaceAgent, entries: List<AgentLogEntry>, a
             val failed = agent.scripts.firstOrNull { it.logSourceId == source.id }
             AgentLogTab(source.id, source.displayName, isScriptFailed(failed), source.displayName == startupScriptName)
         }
+        // localeCompare's order: case does not separate the names.
         .sortedWith(
             compareByDescending<AgentLogTab> { it.failed }
                 .thenByDescending { it.startup }
-                .thenBy { it.title },
+                .thenBy { it.title.lowercase() },
         )
     return listOf(AgentLogTab.All.copy(title = allTitle)) + sources
 }
@@ -138,14 +140,37 @@ internal fun selectedAgentLogTab(tabs: List<AgentLogTab>, chosen: String?): Agen
     return tabs.firstOrNull { it.failed } ?: AgentLogTab.All
 }
 
-// determineScriptDisplayColor (AgentLogs.tsx:346-351): JavaScript's 32-bit
-// shift over the UTF-16 units, so a source keeps the web's dot color.
+// determineScriptDisplayColor (AgentLogs.tsx:346-351): JavaScript's shift
+// wraps at 32 bits but its addition keeps growing, over the UTF-16 units, so
+// a source keeps the web's dot color.
 internal fun agentLogColorIndex(displayName: String): Int {
-    var hash = 0
+    var hash = 0L
     for (unit in displayName) {
-        hash = (hash shl 5) + hash + unit.code
+        hash = (hash.toInt() shl 5).toLong() + hash + unit.code
     }
-    return kotlin.math.abs(hash) % 10
+    return kotlin.math.abs(hash % 10).toInt()
+}
+
+// The selected tab's lines matching the search, in any case and without ANSI
+// codes (AgentLogsModel.swift lines(_:)).
+internal fun agentLogMatches(entries: List<AgentLogEntry>, tab: AgentLogTab, search: String): List<AgentLogEntry> {
+    val query = search.trim()
+    return entries.filter { entry ->
+        (tab.id == AgentLogTab.All.id || entry.sourceId == tab.id) &&
+            (query.isEmpty() || entry.plain.contains(query, ignoreCase = true))
+    }
+}
+
+// The source drawn on the first line of its run in All logs
+// (AgentLogs.tsx:383-399), nil on the other lines and outside All logs.
+internal fun agentLogMarkers(lines: List<AgentLogEntry>, all: Boolean,
+    sources: List<AgentLogSource>): List<String?> {
+    var previous: String? = null
+    return lines.map { entry ->
+        val startsRun = previous != entry.sourceId
+        previous = entry.sourceId
+        if (all && startsRun) sources.firstOrNull { it.id == entry.sourceId }?.displayName ?: "Logs" else null
+    }
 }
 
 // The shown lines, plain text without ANSI codes.
@@ -209,11 +234,11 @@ internal class AgentLogsModel(
 
     private var lastId = 0L
 
-    suspend fun watch() {
+    suspend fun watch(sockets: WebSocket.Factory = coderHttp) {
         failed = false
         loading = entries.isEmpty()
         try {
-            session.readSocket(requests.agentLogs(agentId, lastId), coderHttp) { frame ->
+            session.readSocket(requests.agentLogs(agentId, lastId), sockets) { frame ->
                 merge(frame)
             }
         } catch (e: CancellationException) {

@@ -107,9 +107,8 @@ internal class BuildRequests(private val origin: HttpUrl) {
     // resumes after the last line.
     fun agentLogs(id: String, after: Long = 0): HttpUrl {
         require(after >= 0)
-        val url = api("workspaceagents", id).addPathSegment("logs").addQueryParameter("follow", "true")
-        if (after > 0) url.addQueryParameter("after", after.toString())
-        return url.build()
+        return api("workspaceagents", id).addPathSegment("logs")
+            .addQueryParameter("follow", "true").addQueryParameter("after", after.toString()).build()
     }
 
     fun followAgentLogs(id: String): HttpUrl = agentLogs(id)
