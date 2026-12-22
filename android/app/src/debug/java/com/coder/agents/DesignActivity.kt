@@ -6,6 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,6 +30,8 @@ import com.coder.agents.chats.ChatProject
 import com.coder.agents.chats.ChatQuery
 import com.coder.agents.chats.ChatSource
 import com.coder.agents.chats.ChatWatch
+import com.coder.agents.chats.ChatCost
+import com.coder.agents.chats.ProjectPins
 import com.coder.agents.chats.matches
 import com.coder.agents.chats.ChatSummary
 import com.coder.agents.chats.DiffRef
@@ -79,6 +82,8 @@ class DesignActivity : ComponentActivity() {
         setContent {
             var screen by retain { mutableStateOf(intent.getStringExtra("CoderScreen")) }
             var choices by remember { mutableStateOf(NotificationChoices(lock = true)) }
+            SampleSource.sharedProjects = false
+            SampleSource.pageSample = false
             val composer = retain(screen == "08-composer-model-picker", screen == "06-conversation" || screen == "07-panel-git") {
                 SampleComposer(screen)
             }
@@ -151,6 +156,21 @@ class DesignActivity : ComponentActivity() {
                                         onAllow = { selection.section = HomeSection.Agents }, onSkip = ::finish)
                                 })
                         }
+                        "projects-list", "project-page" -> {
+                            SampleSource.sharedProjects = true
+                            SampleSource.pageSample = screen == "project-page"
+                            val selection = remember {
+                                ChatSelection().apply {
+                                    if (screen == "project-page") projectPage = "p" else managingProjects = true
+                                }
+                            }
+                            val pins = samplePins()
+                            LaunchedEffect(pins) { pins.load() }
+                            AgentsScreen("coder.example.com", SampleSource, selection, pins = pins,
+                                account = { AccountButton("coder.example.com", "JL", onAccount = ::finish) },
+                                onExpired = ::finish, onChat = { screen = "04-chats" },
+                                onCreate = { screen = "08-composer-model-picker" })
+                        }
                         "06-conversation", "07-panel-git" -> {
                             SampleThread(composer, { screen = "04-chats" }) { screen = "07-panel-git" }
                             if (screen == "07-panel-git") SampleGit(composer) { screen = "06-conversation" }
@@ -169,24 +189,81 @@ private object SampleSource : ChatSource {
     // The pinned reorder example adds a second pin so the sheet of the last
     // pinned chat shows both Move up and Move down.
     var secondPin = false
+    // The projects screens add the shared Docs project; the project page also
+    // adds an older Platform API chat and prices its chats.
+    var sharedProjects = false
+    var pageSample = false
     override val userId = "sample"
     override val writes = ChatWrites { _, _ -> }
     override suspend fun propose(id: String) = "Add workspace quota endpoint"
     override suspend fun workspaceName(chat: ChatSummary) = if (chat.id == "3") "quota-api" else null
 
     override suspend fun projects() = listOf(
-        ChatProject("p", "Platform API", "org"), ChatProject("d", "Dashboard", "org"), ChatProject("r", "Reliability", "org"),
-    )
+        ChatProject("p", "Platform API", "org", owner = userId, description = "coderd endpoints and database.", memberCount = 3, groupCount = 1),
+        ChatProject("d", "Dashboard", "org", owner = userId, description = "Frontend work under site/", memberCount = 3, groupCount = 1),
+        ChatProject("r", "Reliability", "org", owner = userId, description = "Flaky tests and CI", memberCount = 3, groupCount = 1),
+    ) + if (sharedProjects) listOf(
+        ChatProject("s", "Docs", "example-corp", owner = "priya", description = "Guides and release notes", memberCount = 5)
+    ) else emptyList()
 
     override suspend fun page(query: ChatQuery, offset: Int): ChatPage {
-        val rows = sampleChats(secondPin).filter { query.matches(it) && it.title.contains(query.search.trim(), ignoreCase = true) }
+        val rows = sampleChats(secondPin, pageSample)
+            .filter { query.matches(it) && it.title.contains(query.search.trim(), ignoreCase = true) }
         return ChatPage(rows, rows.size)
     }
+
+    override suspend fun showsCost() = pageSample
+
+    override suspend fun chatCost(root: String) = if (pageSample) ChatCost(1_284_000, 2) else null
 
     override suspend fun watch(onOpen: () -> Unit, onUpdate: (ChatWatch) -> Unit) = Unit
 }
 
-private fun sampleChats(secondPin: Boolean = false): List<ChatSummary> {
+// A stand-in for the account session's ProjectPins, keeping pin orders in
+// memory so the pin menu and the move actions work in the harness.
+@Composable
+private fun samplePins(): ProjectPins {
+    val orders = remember { java.util.concurrent.ConcurrentHashMap(mutableMapOf("p" to 1)) }
+    return remember {
+        ProjectPins(ProjectPins.Service(
+            summaries = { sampleSummaries(orders) },
+            pin = { _, project -> orders[project] = (orders.values.maxOrNull() ?: 0) + 1 },
+            unpin = { _, project -> orders.remove(project) },
+            reorder = { ids ->
+                val next = LinkedHashMap<String, Int>()
+                ids.forEachIndexed { index, id -> next[id] = index + 1 }
+                orders.entries.sortedBy { it.value }.map { it.key }
+                    .filter { it !in next }
+                    .forEachIndexed { index, id -> next[id] = ids.size + index + 1 }
+                orders.clear()
+                orders.putAll(next)
+            },
+        ))
+    }
+}
+
+private fun sampleSummaries(pinned: Map<String, Int>): String {
+    val own = sampleChats().filter { !it.archived && it.parentId == null && it.ownerId == SampleSource.userId && it.projectId != null }
+        .groupBy { it.projectId!! }
+    val rows = org.json.JSONArray()
+    for (id in listOf("p", "d", "r", "s")) {
+        val chats = own[id].orEmpty()
+        val statuses = chats.map { it.status }
+        val row = org.json.JSONObject()
+            .put("project_id", id)
+            .put("pinned", pinned.containsKey(id))
+            .put("pin_order", pinned[id] ?: 0)
+            .put("own_chat_count", chats.size)
+            .put("own_unread_count", chats.count { it.unread })
+            .put("own_running", statuses.any { it == "running" || it == "interrupting" })
+            .put("own_needs_attention", statuses.any { it == "requires_action" || it == "error" || it == "paused" })
+        chats.maxOfOrNull { it.updatedAt }?.let { row.put("last_activity_at", it.toString()) }
+        rows.put(row)
+    }
+    return rows.toString()
+}
+
+private fun sampleChats(secondPin: Boolean = false, pageSample: Boolean = false): List<ChatSummary> {
     val now = Instant.now()
     val rows = listOf(
         ChatSummary("1", "Migrate auth callbacks to OIDC", "requires_action", now.minusSeconds(120),
@@ -201,7 +278,10 @@ private fun sampleChats(secondPin: Boolean = false): List<ChatSummary> {
     )
     val pinned = ChatSummary("6", "Onboard the analytics agent", "waiting", now.minusSeconds(600),
         pinOrder = 2, lastTurn = "Shared the first-run checklist")
-    return (if (secondPin) rows + pinned else rows).map { it.copy(ownerId = "sample", organizationId = "org") }
+    val audit = ChatSummary("7", "Paginate audit log queries", "waiting", now.minusSeconds(86_400),
+        projectId = "p", lastTurn = "Merged yesterday")
+    return ((if (secondPin) rows + pinned else rows) + if (pageSample) listOf(audit) else emptyList())
+        .map { it.copy(ownerId = "sample", organizationId = "org") }
 }
 
 @Composable

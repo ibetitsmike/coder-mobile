@@ -215,6 +215,69 @@ class NewChatTest {
         assertNull(form.state.project)
     }
 
+    @Test fun `entering a project loads its organization once, selects it and ends with the form`() = runBlocking {
+        val form = form()
+        val project = ChatProject("project-b", "B", "b")
+        form.enter(project)
+        form.load()
+        assertEquals("b", form.state.options!!.organization)
+        assertEquals("project-b", form.state.project)
+        assertFalse(prefs.containsKey("agents.selected-organization-id"))
+        // A choice made in the form survives the screen entering again after a rotation, and a reload.
+        form.chooseProject(null)
+        form.enter(project)
+        assertFalse(form.state.loading)
+        form.load()
+        assertNull(form.state.project)
+        form.clear()
+        form.load()
+        assertEquals("a", form.state.organization)
+        assertNull(form.state.project)
+        // The same from a form that already loaded, also within one organization.
+        form.enter(project)
+        assertTrue(form.state.loading)
+        form.load()
+        assertEquals("project-b", form.state.project)
+        form.clear()
+        assertEquals("a", form.state.organization)
+        form.enter(ChatProject("project-a", "A", "a"))
+        form.load()
+        assertEquals("project-a", form.state.project)
+    }
+
+    @Test fun `leaving a project's form drops what belongs to its organization and keeps the text`() = runBlocking {
+        val uploaded = DraftFile(null, FileInfo("photo.png", "image/png"), UploadedFile.Chat("photo"))
+        val form = form()
+        form.load()
+        form.enter(ChatProject("project-b", "B", "b"))
+        form.load()
+        form.edit { it.changed("request").copy(files = listOf(uploaded), model = "second", effort = "high") }
+        form.clear()
+        assertEquals("a", form.state.organization)
+        assertEquals("request", form.state.draft.text)
+        assertTrue(form.state.draft.files.isEmpty())
+        assertNull(form.state.draft.model)
+        // Without a change of organization the attachment stays.
+        form.load()
+        form.edit { it.copy(files = listOf(uploaded)) }
+        form.clear()
+        assertEquals(listOf(uploaded), form.state.draft.files)
+    }
+
+    @Test fun `a project in an organization without permission is refused, not moved elsewhere`() = runBlocking {
+        val form = form()
+        form.load()
+        form.enter(ChatProject("project-c", "C", "c"))
+        form.load()
+        assertTrue(form.state.denied)
+        assertFalse(form.state.enabled)
+        assertNull(form.state.project)
+        form.clear()
+        form.load()
+        assertEquals("a", form.state.organization)
+        assertTrue(form.state.enabled)
+    }
+
     @Test fun `workspace choice works without a model but generation and planning stay disabled`() = runBlocking {
         val form = form()
         form.load()

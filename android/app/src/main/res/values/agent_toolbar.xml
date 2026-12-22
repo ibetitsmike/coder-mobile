@@ -5,6 +5,7 @@
     <string name="toolbar_all_chats">All chats</string>
     <string name="toolbar_all_projects" tools:ignore="PluralsCandidate">All %1$d projects</string>
     <string name="toolbar_scope_hint">Switch project</string>
+    <string name="scope_manage_projects">Manage projects</string>
     <string name="toolbar_filter_all">All</string>
     <string name="toolbar_filter_open_pr">Open PR</string>
 </resources>

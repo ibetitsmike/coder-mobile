@@ -72,7 +72,8 @@ internal fun HomeSections(
         val rail = if (width >= railThreshold) {
             railLayout(width, with(LocalDensity.current) { CoderTheme.type.label.fontSize.toDp() })
         } else null
-        val detail = current == HomeSection.Agents && (selection.creating || selection.chatId != null)
+        val detail = current == HomeSection.Agents &&
+            (selection.creating || selection.chatId != null || selection.managingProjects || selection.projectPage != null)
         val insets = if (rail != null) WindowInsets.safeDrawing.union(WindowInsets(top = 28.dp, bottom = 16.dp))
             else WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)
         val bottomBar: @Composable () -> Unit = {
@@ -112,7 +113,8 @@ internal fun HomeSections(
             }
             Column(Modifier.weight(1f).padding(end = rail?.endInset ?: 0.dp)) {
                 val body = if (rail != null) Modifier.consumeWindowInsets(WindowInsets(top = 44.dp)) else Modifier
-                BackReveal(Triple(selection.section, selection.chatId, selection.creating), back,
+                BackReveal(listOf(selection.section, selection.chatId, selection.creating,
+                    selection.managingProjects, selection.projectPage), back,
                     animate = selection.backToChats && (rail == null || !detail),
                     modifier = Modifier.weight(1f).then(body).clipToBounds(), destination = {
                         Column(Modifier.fillMaxSize()) {

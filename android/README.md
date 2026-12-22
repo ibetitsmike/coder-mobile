@@ -111,6 +111,14 @@ counts appear once the unfiltered list has loaded completely. Search uses the
 deployment's search endpoint and shows up to 50 matches, including chats
 outside the current page. Search is not limited to active chats you created.
 
+Choose **Manage projects** in the same menu to browse projects. Each row shows
+your own activity in the project and opens its page with the project's chats;
+you can pin favorites to the top of the list and start a new chat that keeps
+the project and its organization locked. On the page, chats load page by page
+with a Retry when a page fails, a long press opens the chat's action sheet, and
+where the deployment prices chats each row shows its cost while it is on
+screen.
+
 The filter sheet picks the pull request and chat statuses, the source, unread
 chats and the archive view, and can group the list by date or chat status.
 Quick filter chips below the toolbar apply the unread, open pull request and

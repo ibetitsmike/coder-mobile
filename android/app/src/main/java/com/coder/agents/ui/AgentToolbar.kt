@@ -70,6 +70,7 @@ internal fun AgentToolbar(
     counts: Map<String?, Int>?,
     scope: String?,
     onScope: (String?) -> Unit,
+    onManageProjects: () -> Unit,
     preview: Boolean,
     pane: Boolean,
 ) {
@@ -96,7 +97,7 @@ internal fun AgentToolbar(
         } else {
             if (!pane) account()
             Box(Modifier.weight(1f).padding(start = 8.dp)) {
-                ScopeHeading(projects, counts, scope, onScope, loadIcons = !preview)
+                ScopeHeading(projects, counts, scope, onScope, onManageProjects, loadIcons = !preview)
             }
             IconButton(onClick = { searching = true }) {
                 Icon(painterResource(R.drawable.ic_search), search)
@@ -127,6 +128,7 @@ private fun ScopeHeading(
     counts: Map<String?, Int>?,
     scope: String?,
     onScope: (String?) -> Unit,
+    onManageProjects: () -> Unit,
     loadIcons: Boolean,
 ) {
     val colors = CoderTheme.colors
@@ -183,6 +185,11 @@ private fun ScopeHeading(
             if (projects.size > visible.size) DropdownMenuItem(
                 text = { Text(stringResource(R.string.toolbar_all_projects, projects.size), style = type.body) },
                 onClick = { menuOpen = false; showAll = true },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.scope_manage_projects), style = type.body) },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_folder), null) },
+                onClick = { menuOpen = false; onManageProjects() },
             )
         }
     }

@@ -10,6 +10,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -64,6 +65,7 @@ internal fun NewChatScreen(
     onCreated: (String) -> Unit,
     onExpired: () -> Unit,
     onBack: () -> Unit,
+    entry: ChatProject? = null,
 ) {
     val state = form.state
     val type = CoderTheme.type
@@ -74,8 +76,9 @@ internal fun NewChatScreen(
     var revision by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
     BackHandler(enabled = state.submitting) {}
-    LaunchedEffect(form, revision) {
+    LaunchedEffect(form, revision, entry?.id) {
         try {
+            entry?.let(form::enter)
             if (form.state.loading || revision > 0) form.load()
             form.loadSetup()
         } catch (_: SessionExpired) {
@@ -153,7 +156,8 @@ internal fun NewChatScreen(
         val projectAction = remember(state.skillScope) { mutableStateOf<SkillOption?>(null) }
         if (org != null) NewChatPickers(state.organizations, org, available, state.project,
             enabled = !state.submitting && !state.loading, removesAttachments = state.draft.files.any { !it.staged },
-            onOrganization = { form.chooseOrganization(it); revision++ }, onProject = if (typing) form::chooseProject else null)
+            onOrganization = if (entry == null) ({ id -> form.chooseOrganization(id); revision++ }) else null,
+            onProject = if (typing) form::chooseProject else null)
         ComposerSurface(state.model == null, typing, form::edit, scrollContent = false, content = {
             ComposerAttachments(state.draft.files, creating = true, enabled = typing, edit = form::edit)
             SkillEditor(voice.preview ?: state.draft, menu, false, typing, focus, state.modifierEnter,

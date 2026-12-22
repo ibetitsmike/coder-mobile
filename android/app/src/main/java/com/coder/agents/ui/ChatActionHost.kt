@@ -20,6 +20,9 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.CoroutineScope
 import com.coder.agents.R
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.auth.SessionExpired
@@ -33,6 +36,16 @@ import com.coder.agents.ui.theme.CoderTheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import okhttp3.HttpUrl
+
+// One lifecycle-bound load: it restarts when the screen returns and a
+// SessionExpired sends the account gate back instead of failing the screen.
+internal suspend fun Lifecycle.repeatOnStart(onExpired: () -> Unit, load: suspend CoroutineScope.() -> Unit) {
+    try {
+        repeatOnLifecycle(Lifecycle.State.STARTED) { load() }
+    } catch (_: SessionExpired) {
+        onExpired()
+    }
+}
 
 internal fun Context.openWebLink(url: HttpUrl?, onFailure: () -> Unit = {
     Toast.makeText(this, R.string.browser_required, Toast.LENGTH_SHORT).show()
@@ -83,6 +96,8 @@ internal class ChatActionState(val source: ChatSource, retainedRename: MutableSt
 internal fun ChatActionHost(
     state: ChatActionState,
     feed: ChatFeed,
+    pageFeed: ChatFeed?,
+    pins: ProjectPins?,
     expansion: SubagentExpansion,
     conversation: ConversationFeed?,
     projects: List<ChatProject>?,
@@ -94,6 +109,7 @@ internal fun ChatActionHost(
     val context = LocalContext.current
     val resources = LocalResources.current
     val currentFeed by rememberUpdatedState(feed)
+    val page by rememberUpdatedState(pageFeed)
     val active by rememberUpdatedState(conversation)
     val source = state.source
     for ((id, write) in state.pending) key(write) {
@@ -104,12 +120,15 @@ internal fun ChatActionHost(
             when (failure) {
                 null -> {
                     currentFeed.committed(id, write.edit)
+                    page?.committed(id, write.edit)
+                    if (write.edit is ChatEdit.Read) pins?.invalidate()
                     active?.takeIf { it.id == id }?.refresh()
                     if (rename != null) state.dismiss()
                 }
                 is SessionExpired -> onExpired()
                 else -> {
                     currentFeed.refresh()
+                    page?.refresh()
                     val message = (failure as? HttpFailure)?.apiMessage ?: resources.getString(write.edit.failure())
                     if (rename != null) rename.error = message
                     else scope.launch { state.snackbar.showSnackbar(message) }
@@ -119,7 +138,8 @@ internal fun ChatActionHost(
     }
     val target = state.target ?: return
     val id = target.id
-    val row = feed.rows?.chat(id)
+    // A page row can be a chat the main list has not loaded.
+    val row = feed.rows?.chat(id) ?: page?.rows?.chat(id)
     val current = conversation?.takeIf { it.id == id }
     val view = current?.view?.collectAsState()?.value
     val action = target.action
