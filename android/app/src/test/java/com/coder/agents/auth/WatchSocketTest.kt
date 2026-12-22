@@ -2,6 +2,10 @@ package com.coder.agents.auth
 
 import com.coder.agents.chats.DeploymentChats
 import java.io.IOException
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
@@ -17,6 +21,7 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import okio.ByteString
+import okio.ByteString.Companion.encodeUtf8
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
@@ -50,7 +55,7 @@ class WatchSocketTest {
                 assertEquals("Bearer first", request.header("Authorization"))
                 val socket = TestSocket(request) { cancelled = true }
                 listener.onOpen(socket, Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(101).message("").build())
-                kotlin.concurrent.thread {
+                thread {
                     repeat(512) { listener.onMessage(socket, it.toString()) }
                     listener.onClosing(socket, 1000, "")
                 }
@@ -95,6 +100,31 @@ class WatchSocketTest {
         assertEquals(listOf("7"), cancelled)
         job.cancelAndJoin()
         assertEquals(listOf("7", "11"), seen)
+    }
+
+    @Test fun `a server that goes silent ends the socket`() {
+        ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { server ->
+            thread {
+                val connection = server.accept()
+                val key = connection.getInputStream().bufferedReader().lineSequence().takeWhile { it.isNotEmpty() }
+                    .first { it.startsWith("Sec-WebSocket-Key:", ignoreCase = true) }.substringAfter(':').trim()
+                val accept = (key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").encodeUtf8().sha1().base64()
+                connection.getOutputStream().write(("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\n" +
+                    "Connection: Upgrade\r\nSec-WebSocket-Accept: $accept\r\n\r\n").toByteArray())
+            }
+            // The app's own interval, a hundred times faster. Without one the socket would stay open.
+            val client = coderHttp.newBuilder()
+                .pingInterval(coderHttp.pingIntervalMillis / 100L, TimeUnit.MILLISECONDS).build()
+            val sockets = object : WebSocket.Factory {
+                override fun newWebSocket(request: Request, listener: WebSocketListener) =
+                    client.newWebSocket(request.newBuilder().url("http://127.0.0.1:${server.localPort}/").build(), listener)
+            }
+            var opened = false
+            assertThrows(IOException::class.java) {
+                runBlocking { withTimeout(5000) { session.readSocket(origin, sockets, onOpen = { opened = true }) {} } }
+            }
+            assertEquals(true, opened)
+        }
     }
 
     @Test fun `socket rejects other deployments before opening`() {
