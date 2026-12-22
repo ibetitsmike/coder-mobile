@@ -52,6 +52,7 @@ internal fun WorkspaceScreen(
     initialActions: String? = null,
     initialDetail: String? = null,
     initialDelete: Boolean = false,
+    initialLogs: String? = null,
 ) {
     val origin = LocalImageOrigin.current
     val icons = remember(origin) { DeploymentIcons(origin) }
@@ -131,7 +132,7 @@ internal fun WorkspaceScreen(
     if (row != null) {
         Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             WorkspaceActions(controller, detail, detail.current(row), now, icons.image(row.templateIcon), onExpired, onChat,
-                dashboard = { dashboard(row) }, dismiss = { detailId = null }, asPage = true)
+                dashboard = { dashboard(row) }, dismiss = { detailId = null }, asPage = true, initialLogs = initialLogs)
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
         }
         return

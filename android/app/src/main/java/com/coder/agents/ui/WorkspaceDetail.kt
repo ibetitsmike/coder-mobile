@@ -27,6 +27,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.coder.agents.auth.SessionExpired
+import com.coder.agents.workspaces.AgentLogsModel
 import com.coder.agents.workspaces.Workspace
 import com.coder.agents.workspaces.Autostop
 import com.coder.agents.workspaces.WorkspaceController
@@ -52,13 +53,25 @@ internal fun WorkspaceDetail(
     controls: @Composable () -> Unit,
     schedule: @Composable () -> Unit,
     links: @Composable () -> Unit,
+    initialLogs: String? = null,
 ) {
     val colors = CoderTheme.colors
     val type = CoderTheme.type
     val feed = controller.feed
     val logs = LocalWorkspaceLogs.current
     var history by rememberSaveable(row.id) { mutableStateOf(false) }
+    var agentLogs by rememberSaveable(row.id) { mutableStateOf(initialLogs) }
     BackHandler(onBack = onBack)
+    if (agentLogs != null && logs != null) {
+        val agent = row.agents.firstOrNull { it.id == agentLogs }
+        if (agent == null) LaunchedEffect(agentLogs) { agentLogs = null }
+        else {
+            val model = remember(agentLogs) { AgentLogsModel(agentLogs!!, logs.session, logs.requests, onExpired) }
+            if (wideWindow()) AgentLogsSheet(agent, model, onBack = { agentLogs = null })
+            else AgentLogsScreen(agent, model, onBack = { agentLogs = null })
+            return
+        }
+    }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var attempt by remember(row.id) { mutableIntStateOf(0) }
     LaunchedEffect(lifecycle, row.id, attempt) {
@@ -103,7 +116,8 @@ internal fun WorkspaceDetail(
             }
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 schedule()
-                for (agent in row.agents) AgentSections(detail, row, agent)
+                for (agent in row.agents) AgentSections(detail, row, agent,
+                    onStartupLogs = logs?.let { { id -> agentLogs = id } })
                 row.chatId?.let { chat ->
                     DetailSection(stringResource(R.string.ws_chats)) {
                         DetailLink(stringResource(R.string.ws_open_chat), onClick = { onChat(chat) },

@@ -55,6 +55,7 @@ internal fun WorkspaceActions(
     dismiss: () -> Unit,
     asPage: Boolean = false,
     initialDelete: Boolean = false,
+    initialLogs: String? = null,
 ) {
     val colors = CoderTheme.colors
     val title = stringResource(R.string.ws_actions)
@@ -160,7 +161,8 @@ internal fun WorkspaceActions(
     }
     if (asPage) {
         check(detail != null)
-        WorkspaceDetail(controller, detail, row, now, onExpired, dismiss, onChat, controls, schedule, links)
+        WorkspaceDetail(controller, detail, row, now, onExpired, dismiss, onChat, controls, schedule, links,
+            initialLogs = initialLogs)
     } else if (log) {
         key(row.build.id) { BuildLog(builds, row, now, onExpired) { log = false } }
     } else {
