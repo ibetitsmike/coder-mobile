@@ -95,7 +95,7 @@ class PanelTerminalsTest {
     private fun terminals(store: Store, state: MutableStateFlow<ConversationView>, pty: Pty = Pty(),
         panel: MutableStateFlow<GitPanel?> = MutableStateFlow(GitPanel(tab = PanelTab.Terminal)), scope: TestScope = TestScope()) =
         PanelTerminals(chatId, state, panel, { title, target -> TerminalHost(title, target, session(), scope, pty) },
-            store.read, store.write)
+            PanelTabs(chatId, state, store.read, store.write), store.read, store.write)
 
     private fun savedTabs(store: Store) = store.values["agents.right-panel-tabs.$chatId"]?.let { JSONArray(it) }
 
@@ -109,8 +109,9 @@ class PanelTerminalsTest {
             {"id":"preview-1","kind":"preview","label":"Web","workspaceId":"w"},
             {"id":"terminal-x","kind":"terminal"},
             {"kind":"port","port":8080}]"""
-        val (terminals, others) = decodePanelTabs(saved)
+        val (terminals, previews, others) = decodePanelTabs(saved)
         assertEquals(listOf("terminal-abc"), terminals.map { it.id })
+        assertEquals(emptyList<PanelPreviewTab>(), previews)
         assertEquals(listOf("preview", "terminal", "port"), others.map { it.optString("kind") })
         assertEquals(emptyList<PanelTerminalTab>(), decodePanelTabs("not json").first)
         assertEquals(emptyList<PanelTerminalTab>(), decodePanelTabs(null).first)

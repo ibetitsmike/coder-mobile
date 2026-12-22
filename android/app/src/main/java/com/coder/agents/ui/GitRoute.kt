@@ -25,8 +25,14 @@ import kotlinx.coroutines.withContext
 internal fun gitPanelContent(feed: ConversationFeed, view: ConversationView, chat: ChatSummary, panel: GitPanel,
     onExpired: () -> Unit, onOpenWorkspace: (String) -> Unit, focus: () -> Unit): @Composable (Boolean) -> Unit {
     val git = feed.git
-    // A chat without a workspace has no terminal, but keeps the saved tab.
-    val tab = if (panel.tab == PanelTab.Terminal && !feed.showsTerminal(view)) PanelTab.Summary else panel.tab
+    // A chat without a workspace has no terminal, and without the
+    // experiment or a preview tab there is nothing to show, but the saved
+    // tab stays saved.
+    val tab = when {
+        panel.tab == PanelTab.Terminal && !feed.showsTerminal(view) -> PanelTab.Summary
+        panel.tab == PanelTab.Preview && !feed.showsPreviews(view) -> PanelTab.Summary
+        else -> panel.tab
+    }
     val workspace = view.record?.workspaceId.takeIf { view.workspaceConnected }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     if (workspace != null) LaunchedEffect(workspace, lifecycle) {
@@ -93,6 +99,7 @@ internal fun gitPanelContent(feed: ConversationFeed, view: ConversationView, cha
                     }
                 })
                 PanelTab.Terminal -> ({ TerminalPanel(feed, view, pane, onExpired) })
+                PanelTab.Preview -> ({ PreviewPanel(feed, view, pane, onExpired) })
             },
             onNavigate = ::navigate, onRefresh = ::refresh, onCommit = {
                 feed.edit { it.appendCommit(prompt) }

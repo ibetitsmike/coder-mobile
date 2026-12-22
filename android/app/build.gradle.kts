@@ -91,6 +91,7 @@ dependencies {
     implementation("androidx.window:window:1.5.0")
     implementation("androidx.work:work-runtime:2.11.2")
     implementation("androidx.browser:browser:1.9.0")
+    implementation("androidx.webkit:webkit:1.14.0")
     implementation("net.openid:appauth:0.11.1")
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.10.0")
     implementation("androidx.navigation:navigation-compose:2.9.6")

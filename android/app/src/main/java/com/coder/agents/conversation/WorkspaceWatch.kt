@@ -36,6 +36,7 @@ internal data class BoundAgent(
 
 internal data class BoundWorkspace(
     val name: String,
+    val ownerId: String = "",
     val build: String? = null,
     val status: String? = null,
     val agents: Map<String, BoundAgent> = emptyMap(),
@@ -66,6 +67,7 @@ internal data class BoundWorkspace(
             val job = build?.optJSONObject("job")
             return BoundWorkspace(
                 name = workspace.string("name"),
+                ownerId = workspace.optional("owner_id").orEmpty(),
                 owner = workspace.string("owner_name"),
                 build = build.string("id").takeIf(::validWorkspaceId),
                 status = build?.optional("status"),

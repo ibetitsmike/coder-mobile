@@ -12,7 +12,7 @@ internal sealed interface MessageBlock {
     data class Tool(val id: String, val name: String, val args: Payload?, val rewritten: Boolean,
         val providerExecuted: Boolean = false, val pages: List<SourceLink> = emptyList(),
         val commandSummary: String = "", val startedAt: Instant? = null, val live: Boolean = false,
-        val workspaceAlias: String? = null) : MessageBlock
+        val workspaceAlias: String? = null, val mcpServerConfigId: String? = null) : MessageBlock
     data class Reference(val type: String, val label: String, val attachment: ChatAttachment? = null) : MessageBlock
 }
 
@@ -137,7 +137,8 @@ internal data class MessageContent(
             val startedAt = if (part.isNull("created_at")) old?.startedAt else part.partTime("created_at")
             val tool = MessageBlock.Tool(id, name ?: old?.name ?: "Tool", part.payload("args", old?.args),
                 part.optBoolean("hook_rewritten", old?.rewritten ?: false),
-                part.optBoolean("provider_executed", old?.providerExecuted ?: false), old?.pages.orEmpty(), summary, startedAt, live = streaming, workspaceAlias = alias)
+                part.optBoolean("provider_executed", old?.providerExecuted ?: false), old?.pages.orEmpty(), summary, startedAt, live = streaming, workspaceAlias = alias,
+                mcpServerConfigId = part.optional("mcp_server_config_id") ?: old?.mcpServerConfigId)
             return copy(blocks = if (position < 0) blocks + tool else blocks.toMutableList().apply { set(position, tool) })
         }
         if (part.optBoolean("result_reset")) return copy(results = results - id)

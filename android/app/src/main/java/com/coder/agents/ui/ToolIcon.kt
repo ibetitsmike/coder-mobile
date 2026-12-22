@@ -17,6 +17,7 @@ internal fun toolIcon(name: String): Int = when (name) {
     "edit_files", "write_file" -> R.drawable.ic_queue_edit
     "read_file", "read_skill", "read_skill_file" -> R.drawable.ic_receipt_file_text
     "web_search" -> R.drawable.ic_receipt_globe
+    "open_preview" -> R.drawable.ic_receipt_network
     "computer" -> R.drawable.ic_receipt_monitor
     "attach_file" -> R.drawable.ic_receipt_paperclip
     "advisor" -> R.drawable.ic_receipt_compass

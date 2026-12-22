@@ -93,7 +93,7 @@ private fun TerminalTabs(terminals: PanelTerminals, items: List<PanelTerminalIte
 }
 
 @Composable
-private fun TerminalCapsule(label: String, active: Boolean, onSelect: () -> Unit, onClose: () -> Unit) {
+internal fun TerminalCapsule(label: String, active: Boolean, onSelect: () -> Unit, onClose: () -> Unit) {
     val colors = CoderTheme.colors
     val close = stringResource(R.string.panel_close_tab, label)
     var menu by remember { mutableStateOf(false) }
