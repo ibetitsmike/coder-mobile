@@ -1,4 +1,4 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="share_title">Chat sharing</string>
     <string name="share_copy_link">Copy link</string>
     <string name="share_copied">Copied</string>
@@ -19,6 +19,6 @@
     <string name="share_removed_group">Group removed from chat.</string>
     <string name="share_group_everyone">All users</string>
     <string name="share_group_one_member">1 member</string>
-    <string name="share_group_members">%1$d members</string>
+    <string name="share_group_members" tools:ignore="PluralsCandidate">%1$d members</string>
     <string name="share_failed">Something went wrong.</string>
 </resources>
