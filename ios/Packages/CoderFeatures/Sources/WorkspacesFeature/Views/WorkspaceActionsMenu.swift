@@ -59,6 +59,13 @@ public struct WorkspaceActionsMenuContent: View {
             }
             .disabled(actions.downloadingLogs.contains(workspace.id))
         }
+        if actions.canDelete(workspace) {
+            Section {
+                Button(role: .destructive) { actions.perform(.delete, on: workspace, surface: surface) } label: {
+                    Label(L10n.string("batch.action.delete"), systemImage: WorkspaceCommand.delete.systemImage)
+                }
+            }
+        }
         if showsDeploymentLinks {
             Section {
                 Button { openURL(actions.dashboardURL(workspace)) } label: {
@@ -81,7 +88,7 @@ extension WorkspaceCommand {
         case .cancel: "xmark.circle"
         case .retry: "arrow.counterclockwise"
         case .activate: "sun.max"
-        case .batchDelete: "trash"
+        case .delete: "trash"
         }
     }
 }
@@ -118,7 +125,7 @@ extension WorkspaceActionItem {
         case .cancel: L10n.string("swipe.cancel")
         case .retry: L10n.string("swipe.retry")
         case .activate: L10n.string("swipe.activate")
-        case .batchDelete, nil: label
+        case .delete, nil: label
         }
     }
 }

@@ -93,7 +93,7 @@ final class Fleet: @unchecked Sendable {
                 return workspace.latestBuild
             }
         }
-        service.delete = { [self] id in
+        service.delete = { [self] id, _ in
             try await request("delete \(id)", id) { workspace in
                 workspace.latestBuild = build(from: workspace, number: workspace.latestBuild.buildNumber + 1, transition: .delete)
                 workspace.latestBuild.status = .deleting

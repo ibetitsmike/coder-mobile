@@ -3,13 +3,20 @@ import CoderModels
 import Foundation
 
 /// The workspace routes (docs/08): the list, a workspace with its builds,
-/// logs and templates, and the writes a member has. A start or a stop plays
-/// a short build on the workspace's watch socket.
+/// logs and templates, and the writes a member has. A start, a stop or a
+/// delete plays a short build on the workspace's watch socket.
 extension DemoServer {
     func workspaceRoutes(_ request: DemoRequest) -> DemoResponse? {
         if request.match("GET", "/api/v2/workspaces") != nil { return workspaceList(request) }
         if let path = request.match("GET", "/api/v2/workspaces/*") {
-            return workspace { $0["id"]?.stringValue == path[0] }
+            let found = workspace { $0["id"]?.stringValue == path[0] }
+            // `coderd/workspaces.go:95-100`; the lookup by name asks for
+            // deleted workspaces.
+            guard state.value.isDeleted(path[0]), request.query["include_deleted"] != "true" else { return found }
+            return .error(
+                410,
+                "Workspace \"\(path[0])\" was deleted, you can view this workspace by specifying '?include_deleted=true' and trying again."
+            )
         }
         if let path = request.match("GET", "/api/v2/users/*/workspace/*") {
             return workspace { [self] in owns(path[0]) && $0["name"]?.stringValue == path[1] }
@@ -154,15 +161,14 @@ extension DemoServer {
         }
     }
 
-    /// `POST /api/v2/workspaces/{workspace}/builds`: a start or a stop
-    /// begins a build that ends by itself. A start the version's parameters
-    /// reject is refused as `wsbuilder` refuses it. The demo keeps its
-    /// workspaces, so a delete is refused.
+    /// `POST /api/v2/workspaces/{workspace}/builds`: a start, a stop
+    /// or a delete begins a build that ends by itself. A start the version's
+    /// parameters reject is refused as `wsbuilder` refuses it.
     private func createBuild(_ id: String, _ request: DemoRequest) -> DemoResponse {
         guard let transition = request.json?["transition"]?.stringValue else { return .invalidBody }
         let now = now()
         return withWorkspace(id) { state, index in
-            guard transition == "start" || transition == "stop" else { return .forbidden }
+            guard ["start", "stop", "delete"].contains(transition), !state.isDeleted(id) else { return .forbidden }
             guard state.runningBuilds[id] == nil else { return .error(409, "A workspace build is already active.") }
             let latest = state.workspaces[index]["latest_build"]
             let previous = state.buildParameters[latest?["id"]?.stringValue ?? ""] ?? []
@@ -198,6 +204,10 @@ extension DemoState {
     /// A workspace's builds, newest first.
     func builds(of workspaceID: String) -> [JSONValue] {
         json["workspace-builds"]?[workspaceID]?.arrayValue ?? []
+    }
+
+    func isDeleted(_ workspaceID: String) -> Bool {
+        workspaceIndex(workspaceID).map { workspaces[$0]["latest_build"]?["status"]?.stringValue == "deleted" } ?? false
     }
 
     func build(_ id: String) -> JSONValue? {
@@ -245,7 +255,7 @@ extension DemoState {
         build.set("id", .string(buildID))
         build.set("build_number", .number((build["build_number"]?.doubleValue ?? 0) + 1))
         build.set("transition", .string(transition))
-        build.set("status", .string(transition == "start" ? "starting" : "stopping"))
+        build.set("status", .string(["start": "starting", "delete": "deleting"][transition] ?? "stopping"))
         build.set("reason", .string("initiator"))
         if let versionID, let version = json["template-versions"]?[versionID] {
             build.set("template_version_id", .string(versionID))
@@ -266,16 +276,17 @@ extension DemoState {
         return build
     }
 
-    /// The build is over: a stopped workspace has no agent, and a started
-    /// one has the agent it had before, connected again.
+    /// The build is over: a stopped workspace has no agent, a deleted one
+    /// has no resources and leaves the list, and a started one has the agent it had before, connected again.
     mutating func finishBuild(workspaceID: String, buildID: String, now: Date) {
         runningBuilds[workspaceID] = nil
         guard let index = workspaceIndex(workspaceID), var build = workspaces[index]["latest_build"],
               build["id"]?.stringValue == buildID
         else { return }
         let stamp = JSONValue.string(Timestamp(date: now).rawValue)
-        let starting = build["transition"]?.stringValue == "start"
-        build.set("status", .string(starting ? "running" : "stopped"))
+        let transition = build["transition"]?.stringValue
+        let starting = transition == "start"
+        build.set("status", .string(starting ? "running" : transition == "delete" ? "deleted" : "stopped"))
         build.set("updated_at", stamp)
         var job = build["job"] ?? .object([:])
         job.set("status", .string("succeeded"))
@@ -299,7 +310,7 @@ extension DemoState {
                 resources[position].set("agents", .array([]))
             }
         }
-        build.set("resources", .array(resources))
+        build.set("resources", .array(transition == "delete" ? [] : resources))
         setLatestBuild(index, build)
         // The workspace's chats follow it to its new build and agent.
         for chat in chats.indices where chats[chat].chat.workspaceID == workspaceID {

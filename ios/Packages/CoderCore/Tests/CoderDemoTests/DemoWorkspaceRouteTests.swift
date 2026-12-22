@@ -367,11 +367,27 @@ import Testing
         let deadline = Date(timeIntervalSince1970: 1_900_000_000)
         _ = try await client.send(API.putWorkspaceExtension(workspaceID: workspace.id, deadline: deadline))
         #expect(try await client.send(API.getWorkspace(workspaceID: workspace.id)).latestBuild.deadline?.date == deadline)
+    }
 
-        // The demo keeps its workspaces.
-        await #expect(throws: APIError.http(status: 403, response: APIErrorResponse(message: "Forbidden."), body: nil)) {
-            try await client.send(API.deleteWorkspace(workspaceID: workspace.id))
+    @Test func aDeletedWorkspaceLeavesTheListAndStaysReadableByName() async throws {
+        let workspace = try #require(try await workspaces().first)
+        let frames = try await watch(workspace.id, until: .deleted) {
+            let build = try await client.send(API.deleteWorkspace(workspaceID: workspace.id, orphan: false))
+            #expect(build.transition == .delete)
+            #expect(build.status == .deleting)
         }
-        #expect(try await workspaces().count == 5)
+        #expect(frames.last?.latestBuild.resources.isEmpty == true)
+        #expect(try await workspaces().count == 4)
+        let named = try await client.send(API.getWorkspaceByOwnerAndName(username: "me", workspaceName: workspace.name))
+        #expect(named.latestBuild.status == .deleted)
+        do {
+            _ = try await client.send(API.getWorkspace(workspaceID: workspace.id))
+            Issue.record("a deleted workspace is gone by ID")
+        } catch let error as APIError {
+            #expect(error.status == 410)
+        }
+        await #expect(throws: APIError.self) { try await client.send(API.deleteWorkspace(workspaceID: workspace.id)) }
+        #expect(try await DemoServer().makeClient().send(API.getWorkspaces(q: "owner:me", limit: 0, offset: 0)).count == 5)
+        #expect(server.unservedRoutes.isEmpty)
     }
 }

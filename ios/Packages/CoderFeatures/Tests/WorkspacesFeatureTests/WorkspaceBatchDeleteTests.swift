@@ -19,25 +19,6 @@ struct WorkspaceBatchDeleteTests {
         return resources
     }
 
-    @Test("A row menu can only review that workspace and rechecks eligibility after refresh")
-    func rowMenu() async throws {
-        let first = try batchWorkspace("a", .running)
-        let second = try batchWorkspace("b", .stopped)
-        let fleet = Fleet([first, second])
-        let batch = await makeBatch(fleet)
-        fleet.change("a") { $0.latestBuild.status = .pending }
-        await batch.list.refresh()
-        batch.reviewDelete(first)
-        #expect(!batch.isSelecting)
-        #expect(batch.deleteReview == nil)
-
-        batch.reviewDelete(second)
-        let review = try #require(batch.deleteReview)
-        #expect(review.step == .consequences)
-        #expect(review.targets.map(\.id) == ["b"])
-        #expect(!fleet.log.calls.contains { $0.hasPrefix("delete") })
-    }
-
     @Test("Review every checked owner, latest use and resource (including hidden); only the current final tap sends")
     func review() async throws {
         let fleet = Fleet([

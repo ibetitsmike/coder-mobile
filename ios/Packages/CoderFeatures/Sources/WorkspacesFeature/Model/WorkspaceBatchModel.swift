@@ -235,18 +235,6 @@ public final class WorkspaceBatchModel {
         }
     }
 
-    func canReviewDelete(_ workspace: Workspace) -> Bool {
-        allowsDelete && !isSelecting && !WorkspaceBatchEligibility.eligible(
-            .delete, in: [workspace], isOwner: actions.isOwner, currentUserID: actions.currentUserID, busy: busy
-        ).isEmpty
-    }
-
-    func reviewDelete(_ workspace: Workspace) {
-        guard let current = list.workspaces?.first(where: { $0.id == workspace.id }), canReviewDelete(current) else { return }
-        begin(selecting: current.id)
-        perform(.delete)
-    }
-
     private func reviewDeletion(of targets: [Workspace]) {
         guard isSelecting, deleteReview == nil, !targets.isEmpty else { return }
         deleteReview = WorkspaceBatchDeleteReview(targets: targets, selection: selection, query: list.query)

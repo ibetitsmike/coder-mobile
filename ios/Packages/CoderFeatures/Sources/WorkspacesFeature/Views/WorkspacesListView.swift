@@ -534,11 +534,6 @@ public struct WorkspacesListView: View {
                 actions: actions,
                 onAttachToChat: onAttachToChat.map { attach in { attach(workspace) } }
             )
-            if layout == .regular, let batch, batch.canReviewDelete(workspace) {
-                Button(role: .destructive) { batch.reviewDelete(workspace) } label: {
-                    Label(L10n.string("batch.action.delete"), systemImage: WorkspaceBatchAction.delete.systemImage)
-                }
-            }
         } preview: {
             WorkspaceRowView(workspace: workspace, hasChat: model.chatsByWorkspace[workspace.id] != nil, isBusy: false, now: now)
                 .padding(.horizontal, CoderMetrics.listMargin)
