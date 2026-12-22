@@ -2,6 +2,7 @@ package com.coder.agents.chats
 
 import com.coder.agents.conversation.jsonBody
 import com.coder.agents.conversation.organization
+import com.coder.agents.conversation.validResourceId
 import java.time.Instant
 import okhttp3.HttpUrl
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -82,6 +83,28 @@ internal fun formatCost(micros: Long): String {
 }
 
 internal fun HttpUrl.projectSummaries(): HttpUrl = resolve("/api/experimental/chats/projects/summaries")!!
+
+// These use /api/experimental/organizations (api.ts:3318-3339), not the /api/v2
+// organization() builder of the pin routes.
+private fun HttpUrl.projectRoute(organization: String, project: String? = null): Request.Builder {
+    require(validResourceId(organization) && (project == null || validResourceId(project)))
+    val url = resolve("/api/experimental/organizations")!!.newBuilder().addPathSegment(organization).addPathSegments("chats/projects")
+    if (project != null) url.addPathSegment(project)
+    return Request.Builder().url(url.build())
+}
+
+private fun fields(name: String, description: String, icon: String) =
+    JSONObject().put("name", name).put("description", description).put("icon", icon).jsonBody()
+
+internal fun HttpUrl.projectCreate(organization: String, name: String, description: String, icon: String): Request =
+    projectRoute(organization).post(fields(name, description, icon)).build()
+
+// The web sends all three values, also the unchanged ones.
+internal fun HttpUrl.projectUpdate(organization: String, project: String, name: String, description: String, icon: String): Request =
+    projectRoute(organization, project).patch(fields(name, description, icon)).build()
+
+internal fun HttpUrl.projectDelete(organization: String, project: String): Request =
+    projectRoute(organization, project).delete(empty()).build()
 
 internal fun HttpUrl.projectPin(organization: String, project: String): Request =
     put(organization(organization).addPathSegments("chats/projects").addPathSegment(project).addPathSegment("pin").build())

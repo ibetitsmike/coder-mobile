@@ -29,6 +29,9 @@ struct HarnessWorkspaces: View {
         /// A running workspace's page that confirms Restart once loaded; its
         /// stop stays in progress, and the template allows Cancel.
         case restarting(String)
+        /// The page of a workspace a template admin may orphan; a delete is
+        /// refused with a 400.
+        case deleteRefused(String)
     }
 
     let variant: Variant
@@ -99,6 +102,12 @@ struct HarnessWorkspaces: View {
                 return page
             }
         }
+        if case .deleteRefused = variant {
+            service.permissions = { _ in ["updateWorkspace": true, "deleteFailedWorkspace": true] }
+            service.delete = { _, _ in
+                throw APIError.http(status: 400, response: APIErrorResponse(message: "The template version is no longer available."), body: nil)
+            }
+        }
         if case .restarting(let name) = variant {
             let lookup = service.workspace
             let stopSent = LockedValue(false)
@@ -142,7 +151,7 @@ struct HarnessWorkspaces: View {
         _actions = State(initialValue: actions)
         _batchModel = State(initialValue: batch.map { _ in WorkspaceBatchModel(list: list, actions: actions) })
         switch variant {
-        case .detail(let name), .terminal(let name, _), .start(let name, _), .edited(let name, _), .restarting(let name):
+        case .detail(let name), .terminal(let name, _), .start(let name, _), .edited(let name, _), .restarting(let name), .deleteRefused(let name):
             _path = State(initialValue: [name])
         default: _path = State(initialValue: [])
         }

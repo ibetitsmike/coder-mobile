@@ -46,16 +46,22 @@ import com.coder.agents.chats.ShareOption
 import com.coder.agents.chats.ShareGroup
 import com.coder.agents.chats.ShareMember
 import com.coder.agents.chats.ChatCost
+import com.coder.agents.chats.EmojiPickerModel
+import com.coder.agents.chats.ProjectForm
 import com.coder.agents.chats.ProjectPins
+import com.coder.agents.chats.SkinTone
+import com.coder.agents.chats.decodeEmojiData
 import com.coder.agents.chats.matches
 import com.coder.agents.chats.ChatSummary
 import com.coder.agents.chats.DiffRef
 import com.coder.agents.conversation.*
 import com.coder.agents.git.*
 import com.coder.agents.ui.AccountButton
+import android.graphics.Paint
 import com.coder.agents.ui.UsageRings
 import com.coder.agents.ui.UsageSettings
 import com.coder.agents.ui.ChatActions
+import com.coder.agents.ui.EmojiPickerSheet
 import com.coder.agents.ui.ChatSharingSheet
 import com.coder.agents.ui.ShareTargetPicker
 import com.coder.agents.ui.RenameChatDialog
@@ -69,6 +75,8 @@ import com.coder.agents.ui.ConversationScreen
 import com.coder.agents.ui.ChatSelection
 import com.coder.agents.ui.DeploymentScreen
 import com.coder.agents.ui.HomeSection
+import com.coder.agents.ui.DeleteProjectDialog
+import com.coder.agents.ui.ProjectFormSheet
 import com.coder.agents.ui.NotificationChoices
 import com.coder.agents.ui.NotificationsScreen
 import com.coder.agents.ui.NotificationSettings
@@ -88,6 +96,8 @@ import com.coder.agents.workspaces.WorkspacePage
 import java.io.IOException
 import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -200,6 +210,32 @@ class DesignActivity : ComponentActivity() {
                                 onExpired = ::finish, onChat = { screen = "04-chats" },
                                 onCreate = { screen = "08-composer-model-picker" })
                         }
+                        "project-form" -> {
+                            var model by remember { mutableStateOf<ProjectForm?>(null) }
+                            LaunchedEffect(Unit) {
+                                model = ProjectForm(SampleSource, null, SampleSource.organizations())
+                            }
+                            model?.let {
+                                ProjectFormSheet(it, onSaved = {}, onExpired = ::finish, onDismiss = ::finish)
+                            }
+                        }
+                        "emoji-picker" -> {
+                            val context = LocalContext.current
+                            var picker by remember { mutableStateOf<EmojiPickerModel?>(null) }
+                            LaunchedEffect(Unit) {
+                                picker = withContext(Dispatchers.Default) {
+                                    val body = context.assets.open("EmojiPickerData.json").use { bytes ->
+                                        bytes.readBytes().toString(Charsets.UTF_8)
+                                    }
+                                    EmojiPickerModel(decodeEmojiData(body).drawable { Paint().hasGlyph(it) },
+                                        SkinTone.None) {}
+                                }
+                            }
+                            picker?.let { EmojiPickerSheet(it, onPick = {}, onDismiss = ::finish) }
+                        }
+                        "project-delete" -> DeleteProjectDialog(
+                            ChatProject("p", "Platform API", "org", update = true, delete = true),
+                            deleting = false, error = null, dismiss = ::finish) {}
                         "06-conversation", "07-panel-git" -> {
                             SampleThread(composer, { screen = "04-chats" }) { screen = "07-panel-git" }
                             if (screen == "07-panel-git") SampleGit(composer) { screen = "06-conversation" }
@@ -280,12 +316,33 @@ private object SampleSource : ChatSource {
     override suspend fun workspaceName(chat: ChatSummary) = if (chat.id == "3") "quota-api" else null
 
     override suspend fun projects() = listOf(
-        ChatProject("p", "Platform API", "org", owner = userId, description = "coderd endpoints and database.", memberCount = 3, groupCount = 1),
-        ChatProject("d", "Dashboard", "org", owner = userId, description = "Frontend work under site/", memberCount = 3, groupCount = 1),
+        ChatProject("p", "Platform API", "org", owner = userId, description = "coderd endpoints and database.", memberCount = 3, groupCount = 1,
+            update = true, delete = true),
+        ChatProject("d", "Dashboard", "org", owner = userId, description = "Frontend work under site/", memberCount = 3, groupCount = 1,
+            update = true, delete = true),
         ChatProject("r", "Reliability", "org", owner = userId, description = "Flaky tests and CI", memberCount = 3, groupCount = 1),
     ) + if (sharedProjects) listOf(
-        ChatProject("s", "Docs", "example-corp", owner = "priya", description = "Guides and release notes", memberCount = 5)
+        ChatProject("s", "Docs", "example-corp", owner = "priya", description = "Guides and release notes", memberCount = 5,
+            update = true, delete = true, share = true)
     ) else emptyList()
+
+    // The form and the picker read these; the sample has one organization.
+    override suspend fun organizations() = listOf(Organization("org", "Coder", default = true))
+
+    // The sample form keeps its edits in memory until the harness resets.
+    private var edits = mutableMapOf<String, Triple<String, String, String>>()
+    override suspend fun createProject(organization: String, name: String, description: String, icon: String) =
+        ChatProject("p", name, organization, icon = icon.ifBlank { null }, owner = userId, description = description,
+            memberCount = 1, update = true, delete = true)
+
+    override suspend fun updateProject(project: ChatProject, name: String, description: String, icon: String): ChatProject {
+        edits[project.id] = Triple(name, description, icon)
+        return project.copy(name = name, description = description, icon = icon.ifBlank { null })
+    }
+
+    override suspend fun deleteProject(project: ChatProject) {
+        edits.remove(project.id)
+    }
 
     override suspend fun page(query: ChatQuery, offset: Int): ChatPage {
         val rows = sampleChats(secondPin, pageSample)

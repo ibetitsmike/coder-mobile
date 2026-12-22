@@ -2509,6 +2509,116 @@
         }
       }
     },
+    "delete.confirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete"
+          }
+        }
+      }
+    },
+    "delete.created": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Created %@"
+          }
+        }
+      }
+    },
+    "delete.field": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Workspace name"
+          }
+        }
+      }
+    },
+    "delete.irreversible": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deleting this workspace is irreversible!"
+          }
+        }
+      }
+    },
+    "delete.mismatch": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” does not match the name of this workspace"
+          }
+        }
+      }
+    },
+    "delete.orphan": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Orphan resources"
+          }
+        }
+      }
+    },
+    "delete.orphan.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As a Template Admin, you may skip resource cleanup to delete a failed workspace. Resources such as volumes and virtual machines will not be destroyed."
+          }
+        }
+      }
+    },
+    "delete.orphan.docs": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Learn more"
+          }
+        }
+      }
+    },
+    "delete.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete workspace"
+          }
+        }
+      }
+    },
+    "delete.typeToConfirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Type “%@” below to confirm:"
+          }
+        }
+      }
+    },
     "detail.actions": {
       "extractionState": "manual",
       "localizations": {
@@ -2890,6 +3000,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cleanup stop was canceled"
+          }
+        }
+      }
+    },
+    "error.delete": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Failed to delete workspace \"%@\"."
+          }
+        }
+      }
+    },
+    "error.dialog.deleteTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Error deleting workspace"
           }
         }
       }
@@ -3582,7 +3714,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Settings, change version, duplicate, delete"
+            "value": "Settings, change version, duplicate"
           }
         }
       }

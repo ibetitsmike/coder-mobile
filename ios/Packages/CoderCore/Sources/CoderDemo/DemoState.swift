@@ -196,7 +196,7 @@ struct DemoState: Sendable {
     /// `GET /api/v2/workspaces`: the `owner:` term and the bare name words
     /// of `q`. Other terms are ignored.
     func workspaceList(q: String, offset: Int, limit: Int) -> [JSONValue] {
-        var matches = workspaces
+        var matches = workspaces.filter { $0["latest_build"]?["status"]?.stringValue != "deleted" }
         for term in q.split(separator: " ") {
             if let colon = term.firstIndex(of: ":") {
                 let key = term[..<colon], value = term[term.index(after: colon)...]

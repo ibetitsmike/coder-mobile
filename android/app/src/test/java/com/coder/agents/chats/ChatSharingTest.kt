@@ -1,5 +1,6 @@
 package com.coder.agents.chats
 
+import com.coder.agents.conversation.Organization
 import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.runBlocking
@@ -35,6 +36,12 @@ class ChatSharingTest {
         override suspend fun workspaceName(chat: ChatSummary): String? = null
         override suspend fun page(query: ChatQuery, offset: Int) = ChatPage(emptyList(), 0)
         override suspend fun projects(): List<ChatProject> = emptyList()
+        override suspend fun organizations(): List<Organization> = emptyList()
+        override suspend fun createProject(organization: String, name: String, description: String, icon: String) =
+            error("not called")
+        override suspend fun updateProject(project: ChatProject, name: String, description: String, icon: String) =
+            error("not called")
+        override suspend fun deleteProject(project: ChatProject) = error("not called")
         override suspend fun showsCost() = false
         override suspend fun chatCost(root: String): ChatCost? = null
         override suspend fun chatAcl(chatId: String): ChatAcl {

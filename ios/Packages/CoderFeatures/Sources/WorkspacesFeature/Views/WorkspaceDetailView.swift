@@ -14,6 +14,8 @@ public struct WorkspaceDetailView: View {
     let onOpenChat: (Chat) -> Void
     /// "Debug with Coder Agents"; nil hides it.
     let onDebugBuild: ((WorkspaceBuild) -> Void)?
+    /// Closes the page once its workspace is gone (DECISIONS O13).
+    let onDeleted: () -> Void
 
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openURL) private var openURL
@@ -36,12 +38,14 @@ public struct WorkspaceDetailView: View {
         model: WorkspaceDetailModel,
         onAttachToChat: ((Workspace) -> Void)?,
         onOpenChat: @escaping (Chat) -> Void,
-        onDebugBuild: ((WorkspaceBuild) -> Void)? = nil
+        onDebugBuild: ((WorkspaceBuild) -> Void)? = nil,
+        onDeleted: @escaping () -> Void = {}
     ) {
         self.model = model
         self.onAttachToChat = onAttachToChat
         self.onOpenChat = onOpenChat
         self.onDebugBuild = onDebugBuild
+        self.onDeleted = onDeleted
     }
 
     private var actions: WorkspaceActionsModel { model.actions }
@@ -172,6 +176,11 @@ public struct WorkspaceDetailView: View {
         }
         .onChange(of: model.actions.parametersRequest, initial: true) { model.takeParametersRequest() }
         .onChange(of: model.workspace?.id) { model.takeParametersRequest() }
+        // Only a delete seen from here: a page opened on a deleted
+        // workspace stays.
+        .onChange(of: model.workspace?.latestBuild.status) { old, new in
+            if let old, old != .deleted, new == .deleted { onDeleted() }
+        }
     }
 
     /// The bar's large title keeps one line, which at accessibility sizes

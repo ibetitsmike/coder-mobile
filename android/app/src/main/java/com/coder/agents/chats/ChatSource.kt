@@ -6,6 +6,8 @@ import com.coder.agents.auth.coderHttp
 import com.coder.agents.auth.watch
 import com.coder.agents.conversation.ConversationRequests
 import com.coder.agents.conversation.NewChatRequests
+import com.coder.agents.conversation.Organization
+import com.coder.agents.conversation.decodeOrganizations
 import com.coder.agents.conversation.featureVisible
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -23,6 +25,11 @@ internal interface ChatSource {
     suspend fun workspaceName(chat: ChatSummary): String?
     suspend fun page(query: ChatQuery, offset: Int): ChatPage
     suspend fun projects(): List<ChatProject>
+    // The organizations the create project form offers (GET /api/v2/organizations).
+    suspend fun organizations(): List<Organization>
+    suspend fun createProject(organization: String, name: String, description: String, icon: String): ChatProject
+    suspend fun updateProject(project: ChatProject, name: String, description: String, icon: String): ChatProject
+    suspend fun deleteProject(project: ChatProject)
     // The deployment prices its chats (useFeatureVisibility().aibridge).
     suspend fun showsCost(): Boolean
     suspend fun chatCost(root: String): ChatCost?
@@ -74,6 +81,25 @@ internal class DeploymentChats(
     override suspend fun projects(): List<ChatProject> {
         val body = session.get(projectsUrl(origin))
         return withContext(Dispatchers.Default) { decodeProjects(body) }
+    }
+
+    override suspend fun organizations(): List<Organization> {
+        val body = session.get(NewChatRequests(origin).organizations)
+        return withContext(Dispatchers.Default) { decodeOrganizations(body) }
+    }
+
+    override suspend fun createProject(organization: String, name: String, description: String, icon: String): ChatProject {
+        val body = session.request(origin.projectCreate(organization, name, description, icon))
+        return withContext(Dispatchers.Default) { decodeProject(JSONObject(body)) }
+    }
+
+    override suspend fun updateProject(project: ChatProject, name: String, description: String, icon: String): ChatProject {
+        val body = session.request(origin.projectUpdate(requireNotNull(project.organization), project.id, name, description, icon))
+        return withContext(Dispatchers.Default) { decodeProject(JSONObject(body)) }
+    }
+
+    override suspend fun deleteProject(project: ChatProject) {
+        session.request(origin.projectDelete(requireNotNull(project.organization), project.id))
     }
 
     override suspend fun showsCost(): Boolean = try {

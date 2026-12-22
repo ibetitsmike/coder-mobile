@@ -28,6 +28,8 @@ internal class HttpFailure(
     val apiMessage: String? = null,
     val detail: String? = null,
     val validations: Int = 0,
+    // {field: detail} of the response's validations, for form field errors.
+    val fields: Map<String, String> = emptyMap(),
 ) : IOException()
 
 // SocketTimeoutException and OkHttp's call timeout extend InterruptedIOException;
@@ -47,7 +49,15 @@ private fun Response.failure(): HttpFailure {
         return HttpFailure(code)
     }
     fun field(name: String) = (data.opt(name) as? String)?.trim()?.takeIf { it.isNotEmpty() }
-    return HttpFailure(code, field("message"), field("detail"), data.optJSONArray("validations")?.length() ?: 0)
+    val rows = data.optJSONArray("validations")
+    val fields = buildMap {
+        for (index in 0 until (rows?.length() ?: 0)) {
+            val validation = rows!!.optJSONObject(index) ?: continue
+            val name = validation.optString("field")
+            if (name.isNotEmpty()) put(name, validation.optString("detail"))
+        }
+    }
+    return HttpFailure(code, field("message"), field("detail"), rows?.length() ?: 0, fields)
 }
 
 internal class ResponseTooLarge : IOException()
