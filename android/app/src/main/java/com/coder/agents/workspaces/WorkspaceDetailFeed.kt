@@ -30,6 +30,9 @@ internal class WorkspaceDetailFeed(
 ) {
     fun startupLogs(agentId: String, expired: () -> Unit) = AgentLogsModel(agentId, session, requests, sockets, expired)
 
+    // The extra reads the page's notice cards need (DECISIONS P26).
+    fun notices(expired: () -> Unit) = WorkspaceNoticesLoader(session, requests, expired)
+
     val origin get() = session.account.origin
     var workspace by mutableStateOf<Workspace?>(null)
         private set
