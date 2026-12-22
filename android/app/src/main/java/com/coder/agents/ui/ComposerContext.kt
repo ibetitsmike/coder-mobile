@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -153,7 +154,8 @@ internal fun rememberComposerContext(
     val description = if (percent == null || used == null || limit == null) {
         stringResource(R.string.ring_unknown_description)
     } else {
-        val numbers = remember(Locale.getDefault()) { NumberFormat.getIntegerInstance() }
+        val locale = LocalConfiguration.current.locales[0]
+        val numbers = remember(locale) { NumberFormat.getIntegerInstance(locale) }
         stringResource(if (usage.estimated) R.string.ring_description_estimated else R.string.ring_description,
             percentLabel, numbers.format(used), numbers.format(limit))
     }
