@@ -18,6 +18,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.retain.retain
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.ui.Alignment
@@ -67,6 +69,8 @@ internal fun ProjectPage(
     onNewChat: (ChatProject) -> Unit,
     onEdit: (ChatProject) -> Unit,
     onDelete: (ChatProject) -> Unit,
+    // Invalidates the shared skill directory after any skills change.
+    onSkillsChanged: () -> Unit = {},
     onExpired: () -> Unit,
     onBack: () -> Unit,
 ) {
@@ -165,7 +169,8 @@ internal fun ProjectPage(
                 }
                 project == null -> Text(stringResource(R.string.projects_page_not_found),
                     Modifier.fillMaxSize().wrapContentSize(Alignment.Center), style = type.listTitle)
-                else -> Page(host, project, source, actions, feed, now, snackbar, onChat, onNewChat, onExpired)
+                else -> Page(host, project, source, actions, feed, now, snackbar, onChat, onNewChat,
+                onSkillsChanged, onExpired)
             }
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).safeDrawingPadding())
         }
@@ -183,6 +188,7 @@ private fun Page(
     snackbar: SnackbarHostState,
     onChat: (String) -> Unit,
     onNewChat: (ChatProject) -> Unit,
+    onSkillsChanged: () -> Unit,
     onExpired: () -> Unit,
 ) {
     val colors = CoderTheme.colors
@@ -209,6 +215,14 @@ private fun Page(
         }
     }
     val costs = remember { ChatCosts(source::chatCost) }
+    // One model per project; the screen pushes over the list.
+    val skills = retain(project.id) { ProjectSkillsModel(source, project, onExpired, onSkillsChanged) }
+    LaunchedEffect(skills) { skills.load() }
+    var skillsOpen by rememberSaveable { mutableStateOf(false) }
+    if (skillsOpen) {
+        ProjectSkillsScreen(skills, onExpired) { skillsOpen = false }
+        return
+    }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
         item(key = "header") {
             Column(Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -236,6 +250,7 @@ private fun Page(
                 }
             }
         }
+        item(key = "skills-setup") { SkillsSetupCard(skills) { skillsOpen = true } }
         if (pinned.isNotEmpty()) {
             item(key = "pinned-label") { CardLabel(stringResource(R.string.projects_pinned)) }
             chatItems(pinned, now, showsCost == true, costs, actions, onChat, onExpired)

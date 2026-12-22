@@ -30,6 +30,12 @@ internal interface ChatSource {
     suspend fun createProject(organization: String, name: String, description: String, icon: String): ChatProject
     suspend fun updateProject(project: ChatProject, name: String, description: String, icon: String): ChatProject
     suspend fun deleteProject(project: ChatProject)
+    // Project skills (issue 13): the list includes disabled skills, a save
+    // with a null name creates, delete removes by name.
+    suspend fun projectSkills(project: ChatProject): List<ProjectSkill>
+    suspend fun projectSkill(project: ChatProject, name: String): ProjectSkillDetail
+    suspend fun saveProjectSkill(project: ChatProject, name: String?, edit: ProjectSkillEdit)
+    suspend fun deleteProjectSkill(project: ChatProject, name: String)
     // The deployment prices its chats (useFeatureVisibility().aibridge).
     suspend fun showsCost(): Boolean
     suspend fun chatCost(root: String): ChatCost?
@@ -100,6 +106,26 @@ internal class DeploymentChats(
 
     override suspend fun deleteProject(project: ChatProject) {
         session.request(origin.projectDelete(requireNotNull(project.organization), project.id))
+    }
+
+    override suspend fun projectSkills(project: ChatProject): List<ProjectSkill> {
+        val body = session.get(ProjectSkillRequests(origin, requireNotNull(project.organization), project.id).list)
+        return withContext(Dispatchers.Default) { decodeProjectSkills(body) }
+    }
+
+    override suspend fun projectSkill(project: ChatProject, name: String): ProjectSkillDetail {
+        val body = session.get(ProjectSkillRequests(origin, requireNotNull(project.organization), project.id).detail(name))
+        return withContext(Dispatchers.Default) { decodeProjectSkillDetail(body) }
+    }
+
+    override suspend fun saveProjectSkill(project: ChatProject, name: String?, edit: ProjectSkillEdit) {
+        val requests = ProjectSkillRequests(origin, requireNotNull(project.organization), project.id)
+        val request = if (name == null) requests.create(edit) else requests.update(name, edit)
+        session.request(request)
+    }
+
+    override suspend fun deleteProjectSkill(project: ChatProject, name: String) {
+        session.request(ProjectSkillRequests(origin, requireNotNull(project.organization), project.id).delete(name))
     }
 
     override suspend fun showsCost(): Boolean = try {

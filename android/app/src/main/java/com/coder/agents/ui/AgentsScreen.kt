@@ -74,6 +74,7 @@ internal fun AgentsHome(signedIn: SignedIn, selection: ChatSelection, avatarAppr
     }
     val conversation = selection.chatId?.let(signedIn::conversation)
     val visible = selection.visible(conversation)
+    val scope = rememberCoroutineScope()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(visible, lifecycle) {
         if (visible != null) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { signedIn.alerts?.follow(visible) }
@@ -91,6 +92,7 @@ internal fun AgentsHome(signedIn: SignedIn, selection: ChatSelection, avatarAppr
         LocalMarkdownEngine provides rememberMarkdownEngine(),
     ) {
         AgentsScreen(host, signedIn.chats, selection, pins = signedIn.pins,
+            onSkillsChanged = { scope.launch { signedIn.skills.invalidate() } },
             account = {
                 if (session.demo != null) DemoAccountButton(host, session.demo.displayName, onSwitch)
                 else AccountButton(host, account.username.take(2).uppercase(), picture, onSwitch)
@@ -190,6 +192,8 @@ internal fun AgentsScreen(
     source: ChatSource,
     selection: ChatSelection,
     pins: ProjectPins? = null,
+    // Invalidates the shared skill directory after a project skills change.
+    onSkillsChanged: () -> Unit = {},
     account: @Composable () -> Unit,
     usage: @Composable () -> Unit = {},
     onExpired: () -> Unit,
@@ -213,7 +217,11 @@ internal fun AgentsScreen(
     val feed = retain(query, source) { ChatFeed(query) { offset -> source.page(query, offset) } }
     val expansion = retain(source) { SubagentExpansion() }
     val tree = feed.rows.takeIf { query.search.isBlank() }
-    LaunchedEffect(expansion, selection.chatId, tree) { expansion.select(selection.chatId, tree) }
+    LaunchedEffect(expansion, selection.chatId, tree) {
+        expansion.select(selection.chatId, tree)
+        // A project skills change lands in an open chat's composer on reopen.
+        conversation?.reloadSkills()
+    }
     val currentFeed by rememberUpdatedState(feed)
     val visible = selection.visible(conversation)
     val active by rememberUpdatedState(visible)
@@ -379,6 +387,7 @@ internal fun AgentsScreen(
                             selection.creating = true
                         }, onEdit = { project -> projectForm = project.id },
                         onDelete = { project -> projectDelete = project.id },
+                        onSkillsChanged = onSkillsChanged,
                         onExpired = onExpired, onBack = ::back)
                 }
                 selection.managingProjects -> ProjectsScreen(source, pins, loadedProjects, projectError,

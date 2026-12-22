@@ -28,6 +28,7 @@ import com.coder.agents.auth.Account
 import com.coder.agents.auth.Discovery
 import com.coder.agents.auth.Endpoints
 import com.coder.agents.auth.OAuth
+import com.coder.agents.auth.HttpFailure
 import com.coder.agents.auth.Session
 import com.coder.agents.auth.Tokens
 import com.coder.agents.chats.ChatAction
@@ -46,6 +47,13 @@ import com.coder.agents.chats.ShareOption
 import com.coder.agents.chats.ShareGroup
 import com.coder.agents.chats.ShareMember
 import com.coder.agents.chats.ChatCost
+import com.coder.agents.chats.ProjectSkill
+import com.coder.agents.chats.SkillMarkdownException
+import com.coder.agents.chats.decodeProjectSkill
+import com.coder.agents.chats.decodeProjectSkillDetail
+import com.coder.agents.chats.parseSkillMarkdown
+import com.coder.agents.chats.ProjectSkillDetail
+import com.coder.agents.chats.ProjectSkillEdit
 import com.coder.agents.chats.EmojiPickerModel
 import com.coder.agents.chats.ProjectForm
 import com.coder.agents.chats.ProjectPins
@@ -63,6 +71,8 @@ import com.coder.agents.ui.UsageSettings
 import com.coder.agents.ui.ChatActions
 import com.coder.agents.ui.EmojiPickerSheet
 import com.coder.agents.ui.ChatSharingSheet
+import com.coder.agents.ui.ProjectSkillsModel
+import com.coder.agents.ui.ProjectSkillsScreen
 import com.coder.agents.ui.ShareTargetPicker
 import com.coder.agents.ui.RenameChatDialog
 import com.coder.agents.ui.RenameDraft
@@ -223,6 +233,15 @@ class DesignActivity : ComponentActivity() {
                                 ProjectFormSheet(it, onSaved = {}, onExpired = ::finish, onDismiss = ::finish)
                             }
                         }
+                        "project-skills" -> {
+                            val model = remember {
+                                ProjectSkillsModel(SampleSource, ChatProject("p", "Platform API", "org",
+                                    owner = SampleSource.userId, description = "coderd endpoints and database.",
+                                    memberCount = 3, update = true, delete = true), onExpired = ::finish)
+                            }
+                            LaunchedEffect(model) { model.load() }
+                            ProjectSkillsScreen(model, onExpired = ::finish, onBack = ::finish)
+                        }
                         "emoji-picker" -> {
                             val context = LocalContext.current
                             var picker by remember { mutableStateOf<EmojiPickerModel?>(null) }
@@ -354,6 +373,47 @@ private object SampleSource : ChatSource {
 
     override suspend fun deleteProject(project: ChatProject) {
         edits.remove(project.id)
+    }
+
+    // The skills screen edits this store in memory until the harness resets.
+    private var skillRows = demoSkills().associateBy { it.getString("name") }.toMutableMap()
+    override suspend fun projectSkills(project: ChatProject): List<ProjectSkill> =
+        skillRows.values.map { decodeProjectSkill(it) }
+    override suspend fun projectSkill(project: ChatProject, name: String): ProjectSkillDetail {
+        val row = skillRows[name] ?: throw HttpFailure(404)
+        return decodeProjectSkillDetail(row.toString())
+    }
+    override suspend fun saveProjectSkill(project: ChatProject, name: String?, edit: ProjectSkillEdit) {
+        if (name == null) {
+            val content = requireNotNull(edit.content)
+            val parsed = try {
+                parseSkillMarkdown(content)
+            } catch (_: SkillMarkdownException) {
+                throw HttpFailure(400)
+            }
+            if (parsed.name in skillRows) throw HttpFailure(409)
+            skillRows[parsed.name] = skillRow(parsed.name, parsed.description, content,
+                action = edit.action ?: false, displayName = edit.displayName.orEmpty(),
+                modelInvocable = edit.modelInvocable ?: true)
+            return
+        }
+        val row = skillRows[name] ?: throw HttpFailure(404)
+        edit.enabled?.let { row.put("enabled", it) }
+        edit.action?.let { row.put("action", it) }
+        edit.modelInvocable?.let { row.put("model_invocable", it) }
+        edit.content?.let { content ->
+            val parsed = try {
+                parseSkillMarkdown(content)
+            } catch (_: SkillMarkdownException) {
+                throw HttpFailure(400)
+            }
+            row.put("name", parsed.name).put("description", parsed.description).put("content", content)
+        }
+        if (row.optBoolean("action")) row.put("display_name", edit.displayName ?: row.optString("display_name"))
+        row.put("updated_at", Instant.now().toString())
+    }
+    override suspend fun deleteProjectSkill(project: ChatProject, name: String) {
+        skillRows.remove(name) ?: throw HttpFailure(404)
     }
 
     override suspend fun page(query: ChatQuery, offset: Int): ChatPage {
@@ -774,3 +834,28 @@ private fun sampleSecretsSession(empty: Boolean): Session {
     val account = Account(origin, "client", origin, origin, "sample", "demo", Tokens("sample", "sample"))
     return Session(account, OAuth(client)) {}
 }
+// Two seeded skill rows for the project-skills screen, one shown as an
+// action. The store's rows carry the whole SkillMetadata plus content, so
+// the screen's decode paths and editor all read them.
+private fun demoSkills(): List<org.json.JSONObject> = listOf(
+    skillRow("review-database-query", "How to inspect and query the review database safely.",
+        "Use when a task mentions the review database.\n\n1. Connect read-only before exploring.\n2. Confirm the schema with a limited SELECT first.",
+        updated = Instant.now().minusSeconds(3 * 3600)),
+    skillRow("release-notes", "Drafts release notes from merged pull requests.",
+        "Call this when someone asks for release notes.\n\nGroup merged pull requests by feature area and keep each note to one line.",
+        action = true, displayName = "Release notes", updated = Instant.now().minusSeconds(26 * 3600)),
+)
+
+private fun skillRow(name: String, description: String, body: String, action: Boolean = false,
+    displayName: String = "", modelInvocable: Boolean = true, updated: Instant = Instant.now()): org.json.JSONObject =
+    org.json.JSONObject()
+        .put("id", java.util.UUID.randomUUID().toString())
+        .put("name", name)
+        .put("description", description)
+        .put("enabled", true)
+        .put("display_name", displayName)
+        .put("action", action)
+        .put("model_invocable", modelInvocable)
+        .put("created_at", Instant.now().toString())
+        .put("updated_at", updated.toString())
+        .put("content", "---\nname: $name\ndescription: \"$description\"\n---\n$body\n")
