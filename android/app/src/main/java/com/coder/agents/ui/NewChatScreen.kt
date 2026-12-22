@@ -76,9 +76,9 @@ internal fun NewChatScreen(
     var revision by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
     BackHandler(enabled = state.submitting) {}
-    LaunchedEffect(form, revision, entry?.organization) {
+    LaunchedEffect(form, revision, entry?.id) {
         try {
-            entry?.organization?.let(form::lockOrganization)
+            entry?.let(form::enter)
             if (form.state.loading || revision > 0) form.load()
             form.loadSetup()
         } catch (_: SessionExpired) {
@@ -107,13 +107,6 @@ internal fun NewChatScreen(
         }
     }
     val menu = remember(state.skills, state.skillScope) { state.skills?.takeIf { it.scope == state.skillScope }?.menu(null) }
-    var appliedEntry by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(entry, state.enabled, state.organization) {
-        if (entry != null && !appliedEntry && state.enabled && state.organization == entry.organization) {
-            form.chooseProject(entry.id)
-            appliedEntry = true
-        }
-    }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var skillsRevision by remember(form, state.skillScope) { mutableIntStateOf(0) }
     LaunchedEffect(lifecycle, form, state.skillScope, state.loading, skillsRevision) {

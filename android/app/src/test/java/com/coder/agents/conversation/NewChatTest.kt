@@ -215,24 +215,34 @@ class NewChatTest {
         assertNull(form.state.project)
     }
 
-    @Test fun `a project's organization loads at once, stays unsaved and ends with the form`() = runBlocking {
+    @Test fun `entering a project loads its organization once, selects it and ends with the form`() = runBlocking {
         val form = form()
-        form.lockOrganization("b")
+        val project = ChatProject("project-b", "B", "b")
+        form.enter(project)
         form.load()
-        assertEquals("b", form.state.organization)
         assertEquals("b", form.state.options!!.organization)
-        assertTrue(form.state.enabled)
+        assertEquals("project-b", form.state.project)
         assertFalse(prefs.containsKey("agents.selected-organization-id"))
+        // A choice made in the form survives the screen entering again after a rotation, and a reload.
+        form.chooseProject(null)
+        form.enter(project)
+        assertFalse(form.state.loading)
+        form.load()
+        assertNull(form.state.project)
         form.clear()
         form.load()
         assertEquals("a", form.state.organization)
-        // The same from a form that already loaded another organization.
-        form.lockOrganization("b")
+        assertNull(form.state.project)
+        // The same from a form that already loaded, also within one organization.
+        form.enter(project)
         assertTrue(form.state.loading)
         form.load()
-        assertEquals("b", form.state.options!!.organization)
+        assertEquals("project-b", form.state.project)
         form.clear()
         assertEquals("a", form.state.organization)
+        form.enter(ChatProject("project-a", "A", "a"))
+        form.load()
+        assertEquals("project-a", form.state.project)
     }
 
     @Test fun `workspace choice works without a model but generation and planning stay disabled`() = runBlocking {

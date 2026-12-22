@@ -97,8 +97,9 @@ internal class NewChat(
         NewChatOptions(org, models.await(), personal.await(), mcp)
     }
 
-    private var locked = false
-    private var beforeLock: String? = null
+    private var entry: ChatProject? = null
+    private var beforeEntry: String? = null
+    private var entryApplied = false
 
     suspend fun load() {
         if (state.submitting || state.created != null) return
@@ -126,6 +127,10 @@ internal class NewChat(
                 text = loaded.draft.text, files = loaded.draft.files.filter { it.staged })
             state = loaded.copy(draft = draft.copy(effort = draft.effort ?: stored),
                 pickedMcp = loaded.pickedMcp.takeIf { loaded.organization == state.organization })
+            entry?.takeIf { !entryApplied && it.organization == state.organization }?.let {
+                state = state.copy(project = it.id, skills = null)
+                entryApplied = true
+            }
         } catch (e: SessionExpired) {
             throw e
         } catch (e: IOException) {
@@ -161,12 +166,15 @@ internal class NewChat(
 
     // A New Chat opened from a project page uses the project's organization
     // until the form closes, without touching the saved preferences
-    // (AgentCreateForm.tsx:300-310). The next load fills its options.
-    fun lockOrganization(id: String) {
-        if (state.submitting || state.organization == id) return
-        if (!locked) beforeLock = state.organization
-        locked = true
-        switchOrganization(id)
+    // (AgentCreateForm.tsx:300-310). The next load fills the options and then
+    // selects the project once, so a later choice in the form stands.
+    fun enter(project: ChatProject) {
+        val organization = project.organization ?: return
+        if (state.submitting || entry?.id == project.id) return
+        if (entry == null) beforeEntry = state.organization
+        entry = project
+        entryApplied = false
+        if (state.organization == organization) state = state.copy(loading = true) else switchOrganization(organization)
     }
 
     private fun switchOrganization(id: String) {
@@ -308,7 +316,7 @@ internal class NewChat(
     fun clear() {
         if (state.submitting) return
         val draft = state.draft.interruptedUploads().dropSkills(setOf(SkillSource.Project))
-        state = NewChatState(draft = draft, organization = if (locked) beforeLock else state.organization)
-        locked = false
+        state = NewChatState(draft = draft, organization = if (entry != null) beforeEntry else state.organization)
+        entry = null
     }
 }

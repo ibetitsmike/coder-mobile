@@ -248,6 +248,8 @@ internal fun AgentsScreen(
         if (showsProjects) lifecycle.repeatOnStart(onExpired) { pins?.run() }
     }
     LaunchedEffect(currentPageFeed, selection.chatId) { currentPageFeed?.viewing(selection.chatId) }
+    // Opening and leaving a chat reads it, which no watch event reports.
+    LaunchedEffect(selection.chatId) { pins?.invalidate() }
     LaunchedEffect(lifecycle, source, revision) {
         lifecycle.repeatOnStart(onExpired) {
             try {
@@ -261,7 +263,7 @@ internal fun AgentsScreen(
         }
     }
     if (initialActions != null && feed.rows != null) LaunchedEffect(initialActions) { actions.show(initialActions, fromList = true) }
-    ChatActionHost(actions, feed, pageFeed, expansion, conversation, loadedProjects, projectError, { revision++ }, onExpired)
+    ChatActionHost(actions, feed, pageFeed, pins, expansion, conversation, loadedProjects, projectError, { revision++ }, onExpired)
     val listState = key(query) { rememberLazyListState() }
     val workspaceList = rememberLazyListState()
     val settingsScroll = rememberScrollState()
