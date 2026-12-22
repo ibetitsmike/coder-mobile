@@ -3,6 +3,9 @@ package com.coder.agents.conversation
 import com.coder.agents.R
 import com.coder.agents.auth.Session
 import com.coder.agents.chats.optional
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -10,6 +13,13 @@ import okhttp3.HttpUrl
 import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
+
+/** Runs key writes that outlive the page that started them. [version] counts the successful ones. */
+internal class ProviderKeyWrites(
+    scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+) : CoroutineScope by scope {
+    @Volatile var version = 0
+}
 
 internal enum class ProviderKeyStatus { Disabled, Saved, Shared, None }
 

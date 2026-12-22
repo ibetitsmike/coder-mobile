@@ -274,7 +274,7 @@ class DesignActivity : ComponentActivity() {
                         "08-composer-model-picker", "new-chat-organization" -> composer.NewChat { screen = "04-chats" }
                         "secrets", "secrets-remove", "secrets-empty" -> {
                             val session = remember { sampleSecretsSession(screen == "secrets-empty") }
-                            SecretsPage(session, rememberCoroutineScope(), onExpired = null, onBack = ::finish, onChanged = null)
+                            SecretsPage(session, remember { ProviderKeyWrites() }, onExpired = null, onBack = ::finish, onChanged = null)
                             if (screen == "secrets-remove") {
                                 val row = remember { decodeProviderKeys(sampleSecretsRows(false)).first { it.hasUserKey } }
                                 SecretsRemoveDialog(row, busy = false, onConfirm = {}, onDismiss = {})

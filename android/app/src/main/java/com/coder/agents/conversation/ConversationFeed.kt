@@ -16,7 +16,6 @@ import java.io.OutputStream
 import java.time.Instant
 import java.time.format.DateTimeParseException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -125,8 +124,7 @@ internal class ConversationFeed(
     private val proxy: WorkspaceProxy = WorkspaceProxy(session),
     private val skillDirectory: SkillDirectory = SkillDirectory(session),
     private val savedDrafts: ChatDraftStore? = null,
-    // Provider key writes started from the composer dialog outlive it.
-    internal val writes: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+    internal val writes: ProviderKeyWrites = ProviderKeyWrites(),
 ) {
     val mcpConnections = session.account.origin.mcpConnections
     @Volatile private var visitMcp: List<String>? = null

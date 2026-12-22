@@ -25,6 +25,7 @@ import com.coder.agents.conversation.WorkspaceProxy
 import com.coder.agents.conversation.UsageFeed
 import com.coder.agents.conversation.WorkspaceToolLogs
 import com.coder.agents.conversation.NewChat
+import com.coder.agents.conversation.ProviderKeyWrites
 import com.coder.agents.conversation.SkillDirectory
 import com.coder.agents.demo.DemoServer
 import com.coder.agents.workspaces.WorkspaceBuilds
@@ -33,7 +34,6 @@ import com.coder.agents.workspaces.WorkspaceRequests
 import com.coder.agents.workspaces.WorkspaceDetailFeed
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -62,9 +62,7 @@ internal class SignedIn(
     val savedDrafts: ChatDraftStore,
     expired: () -> Unit,
 ) {
-    // Writes that must outlive the page that started them, such as a provider
-    // key save that finishes after the secrets screen closes.
-    val writes = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    val writes = ProviderKeyWrites()
     var appearance by mutableStateOf(Appearance.entries.firstOrNull { it.name == prefs.getString("theme", null) } ?: Appearance.System)
         private set
 

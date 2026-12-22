@@ -58,6 +58,7 @@ import com.coder.agents.conversation.ModelCatalog
 import com.coder.agents.conversation.Organization
 import com.coder.agents.conversation.ProviderKeyRow
 import com.coder.agents.conversation.ProviderKeyStatus
+import com.coder.agents.conversation.ProviderKeyWrites
 import com.coder.agents.conversation.decodeProviderKeys
 import com.coder.agents.conversation.memberOrganizations
 import com.coder.agents.conversation.optionalRequest
@@ -68,9 +69,6 @@ import com.coder.agents.conversation.saveProviderKey
 import com.coder.agents.ui.theme.CoderTheme
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicInteger
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -81,7 +79,7 @@ import org.json.JSONException
 // (AgentSettingsAPIKeysPageView.tsx:89-149).
 internal class SecretsState(
     private val session: Session,
-    private val writes: CoroutineScope,
+    private val writes: ProviderKeyWrites,
     private val text: (Int) -> String,
     private val onChanged: (() -> Unit)? = null,
     private val onExpired: (() -> Unit)? = null,
@@ -201,6 +199,7 @@ internal class SecretsState(
         drafts.remove(providerId)
         errors[providerId] = null
         toast = message
+        writes.version++
         refresh()
         onChanged?.invoke()
     }
@@ -223,13 +222,13 @@ internal class SecretsState(
 
 @Composable
 internal fun SecretsSettings(account: SignedIn, onExpired: () -> Unit, onBack: () -> Unit) {
-    SecretsPage(account.session, account.writes, { onExpired() }, onBack, onChanged = { account.newChat.stale = true })
+    SecretsPage(account.session, account.writes, { onExpired() }, onBack, onChanged = null)
 }
 
 @Composable
 internal fun SecretsPage(
     session: Session,
-    writes: CoroutineScope,
+    writes: ProviderKeyWrites,
     onExpired: (() -> Unit)?,
     onBack: () -> Unit,
     onChanged: (() -> Unit)?,
@@ -280,7 +279,7 @@ internal fun SecretsPage(
 @Composable
 internal fun SecretsDialog(
     session: Session,
-    writes: CoroutineScope,
+    writes: ProviderKeyWrites,
     onBack: () -> Unit,
     onChanged: (() -> Unit)? = null,
 ) {

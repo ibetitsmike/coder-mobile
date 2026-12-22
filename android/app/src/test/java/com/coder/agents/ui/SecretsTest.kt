@@ -6,6 +6,7 @@ import com.coder.agents.auth.OAuth
 import com.coder.agents.auth.Session
 import com.coder.agents.auth.Tokens
 import com.coder.agents.conversation.ProviderKeyStatus
+import com.coder.agents.conversation.ProviderKeyWrites
 import com.coder.agents.conversation.assertBody
 import com.coder.agents.conversation.decodeProviderKeys
 import com.coder.agents.conversation.providerKey
@@ -112,7 +113,7 @@ class SecretsTest {
         requireNotNull(javaClass.getResourceAsStream("/demo/$name.json")).bufferedReader().use { it.readText() }
 
     private fun state(server: Server, scope: CoroutineScope, onChanged: (() -> Unit)? = null) =
-        SecretsState(server.session(), scope, text = { id -> "res:$id" }, onChanged = onChanged)
+        SecretsState(server.session(), ProviderKeyWrites(scope), text = { id -> "res:$id" }, onChanged = onChanged)
 
     // Writes and chips need the decoded rows, so load before acting.
     private suspend fun CoroutineScope.load(state: SecretsState) {
@@ -234,6 +235,21 @@ class SecretsTest {
         assertEquals("DELETE", server.writes.single().method)
         // Refresh after the write shows the key is gone.
         assertFalse(state.keys.orEmpty().find { it.providerId == personal }!!.hasUserKey)
+    }
+
+    @Test fun `only a successful write counts as a key change`() = runTest {
+        val writes = ProviderKeyWrites(this)
+        suspend fun save(server: Server) {
+            val state = SecretsState(server.session(), writes, text = { "" })
+            load(state)
+            state.drafts[personal] = "sk-key"
+            state.save(personal)
+            while (state.busy(personal)) delay(1)
+        }
+        save(Server(userKey = false, keyStatus = 400))
+        assertEquals(0, writes.version)
+        save(Server(userKey = false))
+        assertEquals(1, writes.version)
     }
 
     @Test fun `clearing secrets drops drafts and notes`() = runTest {
