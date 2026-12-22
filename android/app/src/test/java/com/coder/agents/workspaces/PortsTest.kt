@@ -42,6 +42,7 @@ class PortsTest {
     private var templateFails = false
     private var entitlementsFail = false
     private var refusal: String? = null
+    private var sharesFail = false
     private val shares = mutableListOf(JSONObject("""{"agent_name":"main","port":8080,"share_level":"authenticated","protocol":"http"}"""),
         JSONObject("""{"agent_name":"other","port":3000,"share_level":"public","protocol":"http"}"""))
     private val changes = mutableListOf<Pair<String, String>>()
@@ -66,7 +67,7 @@ class PortsTest {
                         val change = JSONObject(body)
                         shares.removeAll { it.getInt("port") == change.getInt("port") }
                         if (request.method == "POST") shares.add(change)
-                    }
+                    } else if (sharesFail) throw IOException()
                     JSONObject().put("shares", JSONArray(shares)).toString()
                 }
                 else -> throw IOException(path)
@@ -194,6 +195,23 @@ class PortsTest {
         assertEquals(listOf("POST", "POST", "POST", "DELETE"), changes.map { it.first })
         assertEquals(setOf("agent_name", "port"), JSONObject(changes.last().second).keys().asSequence().toSet())
         assertNull(model.pendingPort)
+    }
+
+    @Test fun `a change shows at once and a failed reload blocks the next one`() = runBlocking {
+        val model = model()
+        model.load()
+        assertTrue(model.setLevel(model.shares!!.single(), "public"))
+        sharesFail = true
+        assertTrue(model.setLevel(model.shares!!.single(), "authenticated"))
+        assertEquals("authenticated", model.shares!!.single().level)
+        assertTrue(model.failure is IOException)
+        assertFalse(model.setProtocol(model.shares!!.single(), "https"))
+        assertEquals(2, changes.size)
+        sharesFail = false
+        model.load()
+        assertNull(model.failure)
+        assertTrue(model.setProtocol(model.shares!!.single(), "https"))
+        assertEquals(PortShare("main", 8080, "authenticated", "https"), model.shares!!.single())
     }
 
     @Test fun `a refused form keeps its values`() = runBlocking {

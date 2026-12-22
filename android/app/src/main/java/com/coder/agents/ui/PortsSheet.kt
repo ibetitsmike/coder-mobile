@@ -137,7 +137,7 @@ private fun ListeningPorts(model: PortsModel, change: (suspend PortsModel.() -> 
                 HorizontalDivider(color = CoderTheme.colors.borderDefault)
                 PortRow(R.drawable.ic_receipt_globe, port.port, port.processName, model.host.url(port.port, model.listeningProtocol),
                     model.pendingPort == port.port) {
-                    if (model.controls) IconButton(onClick = { change { share(port) } }, enabled = model.pendingPort == null) {
+                    if (model.controls) IconButton(onClick = { change { share(port) } }, enabled = model.canChange) {
                         Icon(painterResource(R.drawable.ic_action_share), stringResource(R.string.ports_share_port, port.port.toString()),
                             Modifier.size(20.dp))
                     }
@@ -168,6 +168,7 @@ private fun SharedPorts(model: PortsModel, change: (suspend PortsModel.() -> Uni
     val failure = model.failure
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         DetailSection(stringResource(R.string.ports_shared)) {
+            if (failure != null) WorkspaceError(failure, retry = retry)
             when {
                 model.sharesLoaded && !model.canShare -> Text(stringResource(R.string.ports_shared_disabled),
                     Modifier.padding(vertical = 12.dp), style = CoderTheme.type.bodySmall, color = CoderTheme.colors.contentSecondary)
@@ -175,12 +176,11 @@ private fun SharedPorts(model: PortsModel, change: (suspend PortsModel.() -> Uni
                     if (index > 0) HorizontalDivider(color = CoderTheme.colors.borderDefault)
                     SharedPort(model, share, change)
                 }
-                failure != null -> WorkspaceError(failure, retry = retry)
-                else -> Waiting()
+                failure == null -> Waiting()
             }
             if (model.controls) {
                 if (!model.shares.isNullOrEmpty()) HorizontalDivider(color = CoderTheme.colors.borderDefault)
-                DetailLink(stringResource(R.string.ports_share), onForm.takeIf { model.pendingPort == null },
+                DetailLink(stringResource(R.string.ports_share), onForm.takeIf { model.canChange },
                     icon = { DetailIcon(R.drawable.ic_plus) }) { Chevron(false) }
             } else if (model.sharesLoaded && model.canShare && model.shares.isNullOrEmpty()) {
                 Text(stringResource(R.string.ports_shared_none), Modifier.padding(vertical = 12.dp), style = CoderTheme.type.bodySmall,
@@ -214,13 +214,13 @@ private fun SharedPort(model: PortsModel, share: PortShare, change: (suspend Por
     FlowRow(Modifier.fillMaxWidth(), itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(Modifier.weight(1f).widthIn(min = 112.dp)) { PortRow(levelIcon(share.level), share.port, null, url, saving) {} }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ValueMenu(protocol, stringResource(R.string.ports_protocol_for, port, protocol), model.pendingPort == null) { close ->
+            ValueMenu(protocol, stringResource(R.string.ports_protocol_for, port, protocol), model.canChange) { close ->
                 for (option in portProtocols) Option(option.uppercase(), option == share.protocol) {
                     close()
                     if (option != share.protocol) change { setProtocol(share, option) }
                 }
             }
-            ValueMenu(level, stringResource(R.string.ports_level_for, port, level), model.pendingPort == null) { close ->
+            ValueMenu(level, stringResource(R.string.ports_level_for, port, level), model.canChange) { close ->
                 for (option in shareLevels) Option(levelLabel(option), option == share.level, levelIcon(option), model.allows(option)) {
                     close()
                     if (option != share.level) change { setLevel(share, option) }
