@@ -14,6 +14,7 @@
     <string name="agent_logs_problem">Startup problem</string>
     <string name="agent_logs_overflowed">Logs overflowed</string>
     <string name="agent_logs_overflowed_detail">Startup logs exceeded the max size of 1MB, and will not continue to be written to the database. Logs will continue to be written to the /tmp/coder-startup-script.log file in the workspace.</string>
+    <string name="agent_logs_follow">Follow</string>
     <string name="agent_logs_watch_failed">Unable to watch \"%1$s\" agent logs.</string>
     <plurals name="agent_logs_running">
         <item quantity="one">%1$d script running</item>
