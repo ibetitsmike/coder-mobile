@@ -14,6 +14,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -67,7 +69,10 @@ internal fun WorkspaceDetail(
         if (agent == null) LaunchedEffect(agentLogs) { agentLogs = null }
         else {
             val model = remember(agentLogs) { AgentLogsModel(agentLogs!!, logs.session, logs.requests, onExpired) }
-            if (wideWindow()) AgentLogsSheet(agent, model, onBack = { agentLogs = null })
+            val wide = with(LocalDensity.current) {
+                LocalWindowInfo.current.containerSize.width.toDp() >= railThreshold
+            }
+            if (wide) AgentLogsSheet(agent, model, onBack = { agentLogs = null })
             else AgentLogsScreen(agent, model, onBack = { agentLogs = null })
             return
         }

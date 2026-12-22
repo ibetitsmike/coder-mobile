@@ -30,7 +30,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -58,11 +57,6 @@ import kotlinx.coroutines.launch
 private val scriptDotColors = listOf(
     0x85A3B2, 0xA37EB2, 0xC29FDE, 0x90B3D7, 0x829AC7, 0x728B8E, 0x506080, 0x5654B0, 0x6B56D6, 0x7847CC,
 ).map { Color((0xFF000000L or it.toLong()).toInt()) }
-
-@Composable
-internal fun wideWindow() = with(LocalDensity.current) {
-    LocalWindowInfo.current.containerSize.width.toDp() >= railThreshold
-}
 
 @Composable
 internal fun AgentLogsScreen(agent: WorkspaceAgent, logs: AgentLogsModel, onBack: () -> Unit) {
@@ -138,12 +132,7 @@ internal fun agentLogsView(agent: WorkspaceAgent, entries: List<AgentLogEntry>, 
     chosen: String?): AgentLogsView {
     val tabs = agentLogTabs(agent, entries, stringResource(R.string.agent_logs_all))
     val selected = selectedAgentLogTab(tabs, chosen)
-    val query = search.trim()
-    val lines = entries.filter { entry ->
-        (selected.id == AgentLogTab.All.id || entry.sourceId == selected.id) &&
-            (query.isEmpty() || entry.plain.contains(query, ignoreCase = true))
-    }
-    return AgentLogsView(agent, tabs, selected, lines)
+    return AgentLogsView(agent, tabs, selected, agentLogMatches(entries, selected, search))
 }
 
 @Composable
@@ -240,13 +229,12 @@ private fun AgentLogLines(view: AgentLogsView, modifier: Modifier) {
         }
     }
     Box(modifier) {
+        val markers = remember(view) {
+            agentLogMarkers(view.lines, view.selected.id == AgentLogTab.All.id, view.agent.logSources)
+        }
         LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(vertical = 12.dp)) {
             itemsIndexed(view.lines, key = { _, entry -> entry.id }) { index, entry ->
-                val marker = if (view.selected.id == AgentLogTab.All.id &&
-                    (index == 0 || view.lines[index - 1].sourceId != entry.sourceId))
-                    view.agent.logSources.firstOrNull { it.id == entry.sourceId }?.displayName ?: "Logs"
-                else null
-                AgentLogLineRow(entry, marker, showsSource = view.selected.id == AgentLogTab.All.id)
+                AgentLogLineRow(entry, markers[index], showsSource = view.selected.id == AgentLogTab.All.id)
             }
         }
         if (!following) {
@@ -350,7 +338,7 @@ internal fun StartupLogsBadge(agent: WorkspaceAgent) {
         AgentLogsBadge.Warning -> Icon(painterResource(R.drawable.ic_error),
             stringResource(R.string.agent_logs_problem), Modifier.size(16.dp), tint = colors.contentWarning)
         AgentLogsBadge.Running -> {
-            val count = agent.scripts.count { it.runOnStart && it.status == null }
+            val count = runningStartupScripts(agent)
             val label = pluralStringResource(R.plurals.agent_logs_running, count, count)
             Row(Modifier.semantics(mergeDescendants = true) { contentDescription = label },
                 horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -62,6 +62,10 @@ internal fun decodeAgentScripts(row: JSONObject): List<AgentScript> = buildList 
 internal fun isScriptFailed(script: AgentScript?) = script != null &&
     ((script.exitCode ?: 0) != 0 || script.status?.let { it != "ok" } == true)
 
+// The scripts still running while the agent starts (AgentRow.tsx:163-165).
+internal fun runningStartupScripts(agent: WorkspaceAgent) =
+    agent.scripts.count { it.runOnStart && it.status == null }
+
 // The badge on an agent's Startup logs row (AgentRow.tsx:165-166 and
 // DECISIONS P21): scripts still running while the agent starts, or a warning
 // when it failed or timed out starting or a script failed.
@@ -70,8 +74,7 @@ internal enum class AgentLogsBadge { None, Running, Warning }
 internal fun agentLogsBadge(agent: WorkspaceAgent): AgentLogsBadge = when {
     agent.lifecycle == "start_error" || agent.lifecycle == "start_timeout" ||
         agent.scripts.any(::isScriptFailed) -> AgentLogsBadge.Warning
-    agent.lifecycle == "starting" && agent.scripts.any { it.runOnStart && it.status == null } ->
-        AgentLogsBadge.Running
+    agent.lifecycle == "starting" && runningStartupScripts(agent) > 0 -> AgentLogsBadge.Running
     else -> AgentLogsBadge.None
 }
 
