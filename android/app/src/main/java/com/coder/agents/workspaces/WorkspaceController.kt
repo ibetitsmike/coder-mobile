@@ -77,7 +77,13 @@ internal class WorkspaceController(
     fun chipCount(filter: WorkspaceFilter): Int? = when (filter.status) {
         query.status -> feed.page?.total
         else -> tally?.takeIf { it.base == query.withoutStatus().value }?.let {
-            filter.status?.let { status -> it.byStatus?.get(status) } ?: it.all
+            // A partial page counts nothing per status; a full page counts
+            // every status, with zero for one no row has.
+            when {
+                filter.status == null -> it.all
+                it.byStatus == null -> null
+                else -> it.byStatus[filter.status] ?: 0
+            }
         }
     }
 
