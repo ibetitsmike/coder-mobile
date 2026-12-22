@@ -18,6 +18,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -32,6 +33,8 @@ import androidx.compose.ui.unit.dp
 import com.coder.agents.R
 import com.coder.agents.conversation.*
 import com.coder.agents.ui.theme.CoderTheme
+
+private val composerRoom = 124.dp
 
 /** Keeps the answers of [previous] to the questions that are still open. */
 internal class QuestionDraft(val id: String, val questions: List<ToolQuestion>, previous: QuestionDraft? = null) {
@@ -72,9 +75,15 @@ internal fun PinnedQuestions(view: ConversationView, submit: (ToolReply) -> Unit
     }
     val ready = state.connected && state.pending == null && history.live.blocks.isEmpty()
     val short = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } < 480.dp
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 8.dp)) {
-        val limit = (maxHeight * if (short) 0.72f else 0.55f).coerceAtMost(460.dp)
-        // With the keyboard open on a short screen, fixed buttons would leave the question no room.
+    var typing by remember { mutableStateOf(false) }
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 8.dp).onFocusChanged { typing = it.hasFocus }) {
+        val limit = when {
+            !short -> (maxHeight * 0.55f).coerceAtMost(460.dp)
+            // In landscape the keyboard leaves room for one text field, so the one in use gets it.
+            typing -> maxHeight
+            else -> maxHeight - composerRoom
+        }
+        // Fixed buttons would leave the question no room.
         val tight = limit < 200.dp
         Column(Modifier.fillMaxWidth().heightIn(max = limit.coerceAtLeast(48.dp)).questionCard()) {
             PinnedHeader(draft, headers)
