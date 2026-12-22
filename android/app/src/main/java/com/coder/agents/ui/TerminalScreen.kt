@@ -131,7 +131,8 @@ internal fun TerminalScreenBody(host: TerminalHost, lifecycle: String?, forward:
         val large = LocalDensity.current.fontScale >= largeTextScale
         val alertHeight = maxHeight * if (large) largeTextAlertShare else alertShare
         Column {
-            TerminalSurface(host, forward, keyboard, { keyboard = true }, Modifier.weight(1f).padding(horizontal = 12.dp))
+            TerminalSurface(host, forward, keyboard, { keyboard = true },
+                Modifier.weight(1f).background(CoderTheme.colors.surfacePrimary).padding(horizontal = 12.dp))
             TerminalAlerts(host, lifecycle, alertHeight, large, onRestart)
             TerminalKeys(host, imeVisible) { keyboard = !imeVisible }
         }

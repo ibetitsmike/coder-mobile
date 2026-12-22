@@ -245,11 +245,11 @@ or hold and drag across lines to comment. **Add to chat** puts the selection
 and note in your draft. **Commit** adds a request for the agent to commit and
 push. Neither action sends a message. Review the draft before tapping Send.
 
-The **Terminal** tab runs the workspace's built-in terminal. Each chat
-keeps its own terminal tabs and reopens the active one. **New terminal**
-opens another, and a stopped workspace can be started from the tab.
-**Add panel** offers a web browser, a new terminal, the agent's apps and
-its listening ports, all opening outside the app.
+The **Terminal** tab opens shells in the chat's workspace. Each chat keeps its
+own terminal tabs. Hold a tab to close it. A stopped workspace can be started
+there. **Add panel** (the plus button on a phone) opens a new terminal, the
+workspace's apps and its listening ports. Apps and ports open in the browser,
+and an app that runs a command opens in a terminal tab.
 
 In a chat you own, type a message and tap Send. The software keyboard’s Return
 key adds a line. While the agent works, tap Send to steer the current turn or

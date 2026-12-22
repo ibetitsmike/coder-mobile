@@ -2,6 +2,7 @@ package com.coder.agents.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -20,6 +21,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.coder.agents.R
 import com.coder.agents.conversation.ConversationFeed
@@ -80,8 +82,11 @@ internal fun PanelTabs(pane: Boolean, tab: PanelTab, terminal: Boolean, modifier
             // Three labels need the width of the check mark.
             SegmentedButton(selected = tab == value, onClick = { onSelect(value) }, icon = {},
                 shape = SegmentedButtonDefaults.itemShape(index, tabs.size), modifier = Modifier.heightIn(min = 48.dp),
-                contentPadding = PaddingValues(horizontal = 8.dp)) {
-                Text(stringResource(label), style = CoderTheme.type.listTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                contentPadding = PaddingValues(horizontal = 6.dp)) {
+                val style = CoderTheme.type.listTitle
+                // Large text on a small phone shrinks to fit.
+                Text(stringResource(label), style = style, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = style.fontSize))
             }
         }
     }
