@@ -79,14 +79,14 @@ internal fun terminalPanelContent(feed: ConversationFeed, view: ConversationView
     return { pane ->
         if (!pane) {
             AgentSheet(onDismissRequest = close) {
-                PanelTabBar(feed, view, pane, panel.tab, terminal = true) { navigate(it) }
+                PanelTabBar(feed, view, pane, panel.tab, terminal = true, onExpired) { navigate(it) }
                 Box(Modifier.fillMaxWidth().fillMaxHeight(0.86f).imePadding()) {
                     if (terminals != null) TerminalPanelView(feed, terminals, view, pane, onExpired, Modifier.fillMaxSize())
                 }
             }
         } else {
             Column(Modifier.fillMaxSize()) {
-                PanelTabBar(feed, view, pane, panel.tab, terminal = true) { navigate(it) }
+                PanelTabBar(feed, view, pane, panel.tab, terminal = true, onExpired) { navigate(it) }
                 if (terminals != null) TerminalPanelView(feed, terminals, view, pane, onExpired, Modifier.weight(1f))
             }
         }

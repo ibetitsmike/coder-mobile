@@ -15,6 +15,7 @@ import com.coder.agents.git.GitPanel
 import com.coder.agents.terminal.TerminalHost
 import com.coder.agents.terminal.TerminalTarget
 import com.coder.agents.workspaces.BuildRequests
+import com.coder.agents.workspaces.decodeListeningPorts
 import com.coder.agents.workspaces.ListeningPort
 import com.coder.agents.workspaces.PortProtocolPreference
 import com.coder.agents.workspaces.validWorkspaceId
@@ -209,6 +210,24 @@ internal class ConversationFeed(
             } finally {
                 state.update { if (it.starting) it.copy(starting = false) else it }
             }
+        }
+    }
+
+    // The panel polls the listening ports while its menu can show them
+    // (ChatWorkspaceWatch.pollPorts, usePortsData.ts:43-52). A failed poll
+    // keeps the last answer.
+    suspend fun pollPorts() {
+        while (true) {
+            val agent = view.value.portsAgentID ?: return
+            try {
+                val ports = decodeListeningPorts(session.get(builds.listeningPorts(agent)))
+                state.update { if (it.portsAgentID != agent) it else it.copy(ports = ports) }
+            } catch (e: SessionExpired) {
+                throw e
+            } catch (_: IOException) {
+                // The next poll retries.
+            }
+            delay(5_000)
         }
     }
 
@@ -484,6 +503,11 @@ internal class ConversationFeed(
             state.first { it.portForwardAgent != null }
             val wildcard = proxy.wildcard() ?: return@launch
             state.update { it.copy(proxyWildcard = wildcard) }
+        }
+        launch {
+            view.map { it.portsAgentID }.distinctUntilChanged().collectLatest { agent ->
+                if (agent == null) state.update { if (it.ports == null) it else it.copy(ports = null) }
+            }
         }
         session.watch(
             requestUrl = { requests.stream(state.value.history!!.version) },

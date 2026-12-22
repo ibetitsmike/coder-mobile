@@ -82,7 +82,7 @@ internal fun gitPanelContent(feed: ConversationFeed, view: ConversationView, cha
         GitPanelView(views, selected, panel, result, waiting, editable, pane, view.composer.draft.comments,
             tabs = {
                 PanelTabBar(feed, view, pane, panel.tab,
-                    terminal = feed.terminals != null && view.record?.workspaceId != null) {
+                    terminal = feed.terminals != null && view.record?.workspaceId != null, onExpired) {
                     navigate(panel.copy(tab = it))
                 }
             },

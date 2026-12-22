@@ -4,6 +4,7 @@ import com.coder.agents.auth.Account
 import com.coder.agents.auth.OAuth
 import com.coder.agents.auth.Session
 import com.coder.agents.auth.Tokens
+import com.coder.agents.workspaces.AgentApp
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TestTimeSource
 import kotlinx.coroutines.async
@@ -118,5 +119,47 @@ class WorkspaceProxyTest {
             assertNull(incomplete.portForwardAgent)
             assertNull(incomplete.copy(proxyWildcard = "*.apps.example.com").portForwardHost)
         }
+    }
+
+    @Test fun `the panel ports agent needs the forwarding app a wildcard and a connected agent`() {
+        val row = JSONObject("""{"name":"lab","owner_name":"owner","status":"running","latest_build":{"resources":[{"agents":[
+            {"id":"b","name":"bound","status":"connected","display_apps":["port_forwarding_helper"]}]}]}}""")
+        val workspace = BoundWorkspace.decode(row)
+        val record = ChatRecord("chat", "waiting", false, "work", null, agent = "b")
+        val view = ConversationView(workspace = workspace, record = record, proxyWildcard = "*.apps.example.com")
+        assertEquals("b", view.portsAgentID)
+        assertNull(view.copy(proxyWildcard = null).portsAgentID)
+        assertNull(view.copy(proxyWildcard = "  ").portsAgentID)
+        assertNull(view.copy(workspace = workspace.copy(agents = workspace.agents.mapValues { (_, agent) ->
+            agent.copy(displayApps = emptyList()) })).portsAgentID)
+        assertNull(view.copy(workspace = workspace.copy(agents = workspace.agents.mapValues { (_, agent) ->
+            agent.copy(connected = false) })).portsAgentID)
+        assertNull(view.copy(record = record.copy(agent = "missing")).portsAgentID)
+        assertNull(view.copy(record = record.copy(agent = null)).portsAgentID)
+    }
+
+    @Test fun `panel app links follow the web rules and block session token links`() {
+        val row = JSONObject("""{"name":"lab","owner_name":"owner","latest_build":{"resources":[{"agents":[
+            {"id":"b","name":"bound"}]}]}}""")
+        val workspace = BoundWorkspace.decode(row)
+        val agent = workspace.agents.getValue("b")
+        fun url(app: AgentApp, wildcard: String? = "*.apps.example.com") =
+            panelAppUrl(app, workspace, agent, origin, wildcard)
+        assertEquals("https://status.example.com/status",
+            url(AgentApp("a", "status", external = true, url = "https://status.example.com/status")).toString())
+        // An http link never carries the token (apps.ts needsSessionToken).
+        assertEquals("https://ide.example.com/?token=$sessionTokenPlaceholder",
+            url(AgentApp("a", "ide", external = true, url = "https://ide.example.com/?token=$sessionTokenPlaceholder")).toString())
+        // A non-http link that wants the session token stays blocked.
+        assertNull(url(AgentApp("a", "ide", external = true, url = "vscode://x/open?token=$sessionTokenPlaceholder")))
+        assertNull(url(AgentApp("a", "ide", external = true, url = "not a url")))
+        assertNull(url(AgentApp("a", "ide", external = true)))
+        assertNull(url(AgentApp("a", "run", command = "top")))
+        assertEquals("https://code.apps.example.com/",
+            url(AgentApp("a", "code", subdomain = true, subdomainName = "code")).toString())
+        assertEquals("${origin}@owner/lab.bound/apps/code/",
+            url(AgentApp("a", "code", subdomain = true, subdomainName = "code"), wildcard = null).toString())
+        assertEquals("${origin}@owner/lab.bound/apps/code/",
+            url(AgentApp("a", "code")).toString())
     }
 }

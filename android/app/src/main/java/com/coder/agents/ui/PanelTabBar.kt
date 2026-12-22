@@ -18,12 +18,16 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -35,6 +39,7 @@ import com.coder.agents.R
 import com.coder.agents.conversation.BoundAgent
 import com.coder.agents.conversation.BoundWorkspace
 import com.coder.agents.conversation.ConversationFeed
+import com.coder.agents.auth.SessionExpired
 import com.coder.agents.conversation.ConversationView
 import com.coder.agents.conversation.PanelTab
 import com.coder.agents.conversation.PortForwardHost
@@ -52,12 +57,12 @@ import okhttp3.HttpUrl
 // (docs/10 screen 14: version 1).
 @Composable
 internal fun PanelTabBar(feed: ConversationFeed, view: ConversationView, pane: Boolean, tab: PanelTab,
-    terminal: Boolean, onTab: (PanelTab) -> Unit) {
+    terminal: Boolean, onExpired: () -> Unit, onTab: (PanelTab) -> Unit) {
     if (!pane) {
         Column {
             PanelTabs(pane, tab, terminal, onSelect = onTab)
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 8.dp)) {
-                AddPanelMenu(feed, view, pane)
+                AddPanelMenu(feed, view, pane, onExpired)
             }
             HorizontalDivider(color = CoderTheme.colors.borderDefault)
         }
@@ -65,7 +70,7 @@ internal fun PanelTabBar(feed: ConversationFeed, view: ConversationView, pane: B
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 12.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.weight(1f)) { PanelTabs(pane, tab, terminal, Modifier, onSelect = onTab) }
-            AddPanelMenu(feed, view, pane)
+            AddPanelMenu(feed, view, pane, onExpired)
         }
     }
 }
@@ -74,11 +79,22 @@ internal fun PanelTabBar(feed: ConversationFeed, view: ConversationView, pane: B
 // browser, a new terminal, the agent's apps and the agent's ports, all
 // opening outside the app.
 @Composable
-internal fun AddPanelMenu(feed: ConversationFeed, view: ConversationView, pane: Boolean) {
+internal fun AddPanelMenu(feed: ConversationFeed, view: ConversationView, pane: Boolean, onExpired: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val colors = CoderTheme.colors
     val label = stringResource(R.string.panel_add_panel)
+    // The ports section polls while the menu shows it and the screen is
+    // started (ChatPanelView + usePortsData.ts).
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(open, lifecycle) {
+        if (!open) return@LaunchedEffect
+        try {
+            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { feed.pollPorts() }
+        } catch (_: SessionExpired) {
+            onExpired()
+        }
+    }
     Box {
         if (pane) {
             Surface(onClick = { open = true }, shape = CircleShape, color = colors.surfaceSecondary,
