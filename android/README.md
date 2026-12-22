@@ -458,8 +458,8 @@ adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es C
 adb shell cmd uimode night no
 ```
 
-Geist, Geist Mono, the Lucide icon paths and autolink-java ship with their
-respective licenses in `app/src/main/assets/licenses/`.
+Geist, Geist Mono, the Lucide icon paths, autolink-java and SnakeYAML Engine
+ship with their respective licenses in `app/src/main/assets/licenses/`.
 
 Gradle packages Shiki and Mermaid directly from `shared/rendering/assets/`. No Swift or Node build is required.
 The Mermaid and DOMPurify notices ship in `mermaid/NOTICE`.
