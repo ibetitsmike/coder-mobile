@@ -22,6 +22,15 @@ val releaseStorePassword = signingValue("ANDROID_KEYSTORE_PASSWORD", "storePassw
 val releaseKeyAlias = signingValue("ANDROID_KEY_ALIAS", "keyAlias")
 val releaseKeyPassword = signingValue("ANDROID_KEY_PASSWORD", "keyPassword")
 
+// The icon picker reads the iOS picker's EmojiPickerData.json, copied at
+// build time so the repo keeps one copy (DECISIONS P27).
+val emojiDataDir = layout.buildDirectory.dir("emojiData")
+val copyEmojiPickerData = tasks.register<Copy>("copyEmojiPickerData") {
+    from(rootProject.file("../ios/Packages/CoderFeatures/Sources/ProjectsFeature/Resources/EmojiPickerData.json"))
+    into(emojiDataDir)
+}
+tasks.named("preBuild") { dependsOn(copyEmojiPickerData) }
+
 android {
     namespace = "com.coder.agents"
     compileSdk = 36
@@ -54,9 +63,11 @@ android {
         buildTypes.getByName("release").signingConfig = releaseSigning
     }
 
-    sourceSets.getByName("main").assets.srcDirs("../../shared/rendering/assets", "../../shared/demo/assets")
+    sourceSets.getByName("main").assets.srcDirs(
+        "../../shared/rendering/assets", "../../shared/demo/assets", emojiDataDir,
+    )
     sourceSets.getByName("test").resources.srcDirs(
-        "../../shared/fixtures", "../../shared/goldens", "../../shared/demo/assets", "src/main/assets",
+        "../../shared/fixtures", "../../shared/goldens", "../../shared/demo/assets", "src/main/assets", emojiDataDir,
     )
     buildFeatures { compose = true }
     compileOptions {

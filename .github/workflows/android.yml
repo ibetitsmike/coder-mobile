@@ -5,6 +5,7 @@ on:
     paths:
       - android/**
       - shared/**
+      - ios/Packages/CoderFeatures/Sources/ProjectsFeature/Resources/EmojiPickerData.json
       - .github/workflows/android.yml
 
 permissions:

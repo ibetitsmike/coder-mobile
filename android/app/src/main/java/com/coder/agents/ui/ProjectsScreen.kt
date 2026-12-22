@@ -75,6 +75,10 @@ internal fun ProjectsScreen(
     feed: ChatFeed?,
     refreshProjects: () -> Unit,
     onOpen: (ChatProject) -> Unit,
+    canCreate: Boolean,
+    onCreate: () -> Unit,
+    onEdit: (ChatProject) -> Unit,
+    onDelete: (ChatProject) -> Unit,
     onExpired: () -> Unit,
     onBack: () -> Unit,
 ) {
@@ -104,6 +108,9 @@ internal fun ProjectsScreen(
                 Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back))
             }
             Text(stringResource(R.string.projects_title), Modifier.weight(1f).semantics { heading() }, style = type.heading)
+            IconButton(onClick = onCreate, enabled = canCreate) {
+                Icon(painterResource(R.drawable.ic_plus), stringResource(R.string.projects_new))
+            }
         }
         Text(stringResource(R.string.projects_intro), Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
             style = type.bodySmall, color = colors.contentSecondary)
@@ -144,6 +151,12 @@ internal fun ProjectsScreen(
                             Text(stringResource(if (yours) R.string.projects_empty_yours_description
                                 else R.string.projects_empty_shared_description),
                                 style = type.bodySmall, color = colors.contentSecondary)
+                            if (yours && canCreate) {
+                                TextButton(onClick = onCreate, Modifier.padding(top = 8.dp)) {
+                                    Icon(painterResource(R.drawable.ic_plus), null, Modifier.size(18.dp))
+                                    Text(stringResource(R.string.projects_new), Modifier.padding(start = 8.dp))
+                                }
+                            }
                         }
                     }
                     else -> {
@@ -163,7 +176,8 @@ internal fun ProjectsScreen(
                                     if (index > 0) HorizontalDivider(
                                         Modifier.padding(start = 52.dp, end = 16.dp),
                                         thickness = Dp.Hairline, color = colors.borderDefault)
-                                    ProjectItem(row, section.rows, now, pins, snackbar, onOpen, onExpired)
+                                    ProjectItem(row, section.rows, now, pins, snackbar, onOpen,
+                                        onEdit, onDelete, onExpired)
                                 }
                             }
                         }
@@ -183,6 +197,8 @@ private fun ProjectItem(
     pins: ProjectPins?,
     snackbar: SnackbarHostState,
     onOpen: (ChatProject) -> Unit,
+    onEdit: (ChatProject) -> Unit,
+    onDelete: (ChatProject) -> Unit,
     onExpired: () -> Unit,
 ) {
     val colors = CoderTheme.colors
@@ -199,6 +215,8 @@ private fun ProjectItem(
                 if (index < rows.size - 1) add(ProjectMenuAction.MoveDown)
             }
         }
+        if (row.project.update) add(ProjectMenuAction.Edit)
+        if (row.project.delete) add(ProjectMenuAction.Delete)
     }
     val summary = listOfNotNull(
         row.project.name,
@@ -245,7 +263,9 @@ private fun ProjectItem(
                     leadingIcon = { Icon(painterResource(action.icon), null, Modifier.size(20.dp)) },
                     onClick = {
                         menu = false
-                        scope.launch { action.run(pins, row, rows.map { it.project.id }, message, snackbar, onExpired) }
+                        if (action == ProjectMenuAction.Edit) onEdit(row.project)
+                        else if (action == ProjectMenuAction.Delete) onDelete(row.project)
+                        else scope.launch { action.run(pins, row, rows.map { it.project.id }, message, snackbar, onExpired) }
                     })
             }
         }
@@ -254,7 +274,8 @@ private fun ProjectItem(
 
 private enum class ProjectMenuAction(val icon: Int) {
     Pin(R.drawable.ic_action_pin), Unpin(R.drawable.ic_action_unpin),
-    MoveUp(R.drawable.ic_up), MoveDown(R.drawable.ic_down);
+    MoveUp(R.drawable.ic_up), MoveDown(R.drawable.ic_down),
+    Edit(R.drawable.ic_queue_edit), Delete(R.drawable.ic_trash);
 
     @Composable
     fun label(): String = when (this) {
@@ -262,6 +283,8 @@ private enum class ProjectMenuAction(val icon: Int) {
         Unpin -> stringResource(R.string.projects_unpin)
         MoveUp -> stringResource(R.string.projects_move_up)
         MoveDown -> stringResource(R.string.projects_move_down)
+        Edit -> stringResource(R.string.projects_edit)
+        Delete -> stringResource(R.string.projects_delete)
     }
 
     suspend fun run(
@@ -279,6 +302,7 @@ private enum class ProjectMenuAction(val icon: Int) {
                 Unpin -> pins.unpin(row.project)
                 MoveUp -> pins.movePinned(row.project.id, shown, by = -1)
                 MoveDown -> pins.movePinned(row.project.id, shown, by = 1)
+                Edit, Delete -> {}
             }
         } catch (e: CancellationException) {
             throw e
@@ -294,7 +318,8 @@ private enum class ProjectMenuAction(val icon: Int) {
 private fun snackbarMessage(action: ProjectMenuAction): String = when (action) {
     ProjectMenuAction.Pin -> stringResource(R.string.projects_pin_failed)
     ProjectMenuAction.Unpin -> stringResource(R.string.projects_unpin_failed)
-    else -> stringResource(R.string.projects_reorder_failed)
+    ProjectMenuAction.MoveUp, ProjectMenuAction.MoveDown -> stringResource(R.string.projects_reorder_failed)
+    ProjectMenuAction.Edit, ProjectMenuAction.Delete -> ""
 }
 
 @Composable

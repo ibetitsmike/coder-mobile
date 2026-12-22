@@ -2,6 +2,7 @@ package com.coder.agents.chats
 
 import okhttp3.HttpUrl
 import org.json.JSONArray
+import org.json.JSONObject
 
 internal const val pageLimit = 50
 private const val searchLimit = 50
@@ -84,6 +85,9 @@ internal data class ChatProject(
     val memberCount: Int = 0,
     val groupCount: Int = 0,
     val sharedWithEveryone: Boolean = false,
+    val update: Boolean = false,
+    val delete: Boolean = false,
+    val share: Boolean = false,
 ) {
     // isOwnerOnly (ProjectCard.tsx): the owner with no other members or groups.
     val ownerOnly: Boolean get() = memberCount == 1 && groupCount == 0
@@ -91,18 +95,23 @@ internal data class ChatProject(
 
 internal fun decodeProjects(body: String): List<ChatProject> {
     val rows = JSONArray(body)
-    return List(rows.length()) { index ->
-        val project = rows.getJSONObject(index)
-        ChatProject(
-            project.getString("id"),
-            project.getString("name"),
-            project.optional("organization_id"),
-            icon = (project.opt("icon") as? String)?.takeIf { it.isNotBlank() },
-            owner = project.optional("owner_id"),
-            description = project.optional("description").orEmpty(),
-            memberCount = project.optInt("member_count"),
-            groupCount = project.optInt("group_count"),
-            sharedWithEveryone = project.optBoolean("shared_with_everyone"),
-        )
-    }
+    return List(rows.length()) { index -> decodeProject(rows.getJSONObject(index)) }
+}
+
+internal fun decodeProject(row: JSONObject): ChatProject {
+    val permissions = row.optJSONObject("permissions")
+    return ChatProject(
+        row.getString("id"),
+        row.getString("name"),
+        row.optional("organization_id"),
+        icon = (row.opt("icon") as? String)?.takeIf { it.isNotBlank() },
+        owner = row.optional("owner_id"),
+        description = row.optional("description").orEmpty(),
+        memberCount = row.optInt("member_count"),
+        groupCount = row.optInt("group_count"),
+        sharedWithEveryone = row.optBoolean("shared_with_everyone"),
+        update = permissions?.optBoolean("update") == true,
+        delete = permissions?.optBoolean("delete") == true,
+        share = permissions?.optBoolean("share") == true,
+    )
 }

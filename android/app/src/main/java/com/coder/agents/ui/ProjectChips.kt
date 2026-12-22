@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.coder.agents.R
 import com.coder.agents.chats.ChatProject
+import com.coder.agents.chats.emojiFromIconPath
 import com.coder.agents.ui.theme.CoderTheme
 
 internal val LocalProjectIcons = staticCompositionLocalOf<DeploymentIcons?> { null }
@@ -117,20 +119,28 @@ internal fun ProjectTile(project: ChatProject, loadIcon: Boolean = true) {
 
 @Composable
 internal fun IconTile(name: String, source: String?, loadIcon: Boolean = true, size: Dp = 20.dp) {
-    val icon = LocalProjectIcons.current?.image(source, loadIcon)
+    // A stored emoji path draws locally from its value (DECISIONS P27);
+    // anything else loads through the deployment's icon store.
+    val emoji = remember(source) { source?.let(::emojiFromIconPath) }
+    val icon = if (emoji == null) LocalProjectIcons.current?.image(source, loadIcon) else null
     val colors = CoderTheme.colors
     Box(
         Modifier.clearAndSetSemantics {}.size(size).background(colors.surfaceSecondary, RoundedCornerShape(size / 5))
             .border(1.dp, colors.borderDefault, RoundedCornerShape(size / 5)),
         contentAlignment = Alignment.Center,
     ) {
-        if (icon != null) Image(icon, null, Modifier.size(size * 0.8f))
-        else Text(
-            if (name.isEmpty()) "" else String(Character.toChars(name.codePointAt(0))).uppercase(),
-            style = CoderTheme.type.label,
-            fontSize = (size.value * 0.5f).sp,
-            maxLines = 1,
-            color = colors.contentSecondary,
-        )
+        if (emoji != null) {
+            Text(emoji, fontSize = (size.value * 0.55f).sp, maxLines = 1)
+        } else if (icon != null) {
+            Image(icon, null, Modifier.size(size * 0.8f))
+        } else {
+            Text(
+                if (name.isEmpty()) "" else String(Character.toChars(name.codePointAt(0))).uppercase(),
+                style = CoderTheme.type.label,
+                fontSize = (size.value * 0.5f).sp,
+                maxLines = 1,
+                color = colors.contentSecondary,
+            )
+        }
     }
 }
