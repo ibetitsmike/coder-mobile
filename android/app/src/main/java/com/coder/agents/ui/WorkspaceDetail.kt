@@ -64,19 +64,6 @@ internal fun WorkspaceDetail(
     var history by rememberSaveable(row.id) { mutableStateOf(false) }
     var agentLogs by rememberSaveable(row.id) { mutableStateOf(initialLogs) }
     BackHandler(onBack = onBack)
-    if (agentLogs != null && logs != null) {
-        val agent = row.agents.firstOrNull { it.id == agentLogs }
-        if (agent == null) LaunchedEffect(agentLogs) { agentLogs = null }
-        else {
-            val model = remember(agentLogs) { AgentLogsModel(agentLogs!!, logs.session, logs.requests, onExpired) }
-            val wide = with(LocalDensity.current) {
-                LocalWindowInfo.current.containerSize.width.toDp() >= railThreshold
-            }
-            if (wide) AgentLogsSheet(agent, model, onBack = { agentLogs = null })
-            else AgentLogsScreen(agent, model, onBack = { agentLogs = null })
-            return
-        }
-    }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var attempt by remember(row.id) { mutableIntStateOf(0) }
     LaunchedEffect(lifecycle, row.id, attempt) {
@@ -88,6 +75,16 @@ internal fun WorkspaceDetail(
             } catch (_: SessionExpired) {
                 onExpired()
             }
+        }
+    }
+    val logsAgent = row.agents.firstOrNull { it.id == agentLogs }
+    if (logsAgent != null && logs != null) {
+        val model = remember(logsAgent.id, logs) { AgentLogsModel(logsAgent.id, logs.session, logs.requests, onExpired) }
+        val wide = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() >= railThreshold }
+        if (wide) AgentLogsSheet(logsAgent, model, onBack = { agentLogs = null })
+        else {
+            AgentLogsScreen(logsAgent, model, onBack = { agentLogs = null })
+            return
         }
     }
     Column(Modifier.fillMaxSize()) {

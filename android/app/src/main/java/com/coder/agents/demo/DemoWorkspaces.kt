@@ -81,7 +81,6 @@ internal class DemoWorkspaces(fixture: (String) -> String) {
                 listOf(JSONObject().put("type", "data").put("data", JSONArray()).toString())
             } else agentLogs.optJSONArray(id)?.rows()
                 ?.filter { it.getLong("id") > (url.queryParameter("after")?.toLongOrNull() ?: 0) }
-                ?.takeIf { it.isNotEmpty() }
                 ?.let { listOf(JSONArray(it).toString()) }
             else -> null
         }

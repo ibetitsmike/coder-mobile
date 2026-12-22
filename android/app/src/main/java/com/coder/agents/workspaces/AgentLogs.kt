@@ -88,16 +88,7 @@ internal data class AgentLogEntry(
     val output: String,
     val plain: String,
     val created: Instant?,
-) {
-    constructor(log: BuildLogLine) : this(
-        id = log.id,
-        sourceId = "",
-        level = log.level,
-        output = log.output.substringAfterLast('\r'),
-        plain = plainLog(log.output.substringAfterLast('\r')),
-        created = log.created,
-    )
-}
+)
 
 private val ansiCode = Regex("\u001B\\[[0-9;]*m")
 
@@ -243,6 +234,8 @@ internal class AgentLogsModel(
         try {
             session.readSocket(requests.agentLogs(agentId, lastId), sockets) { frame ->
                 merge(frame)
+                // The server's first frame is empty when the agent has no logs.
+                loading = false
             }
         } catch (e: CancellationException) {
             throw e
@@ -264,7 +257,6 @@ internal class AgentLogsModel(
         if (unseen.isEmpty()) return false
         lastId = maxOf(lastId, unseen.maxOf { it.id })
         entries = (entries + unseen).sortedWith(compareBy({ it.sortKey().first }, { it.sortKey().second })).takeLast(maxAgentLogEntries)
-        loading = false
         return true
     }
 }

@@ -185,7 +185,7 @@ class AgentLogsTest {
                 val lines = listOf(
                     line(1, script, "a"), line(2, script, "b"), line(3, dotfiles, "c", second = 0))
                     .map { JSONObject(it) }.filter { it.getLong("id") > after }
-                if (lines.isNotEmpty()) listener.onMessage(socket, JSONArray(lines).toString())
+                listener.onMessage(socket, JSONArray(lines).toString())
                 listener.onClosing(socket, 1000, "")
                 return socket
             }

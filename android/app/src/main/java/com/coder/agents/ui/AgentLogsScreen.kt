@@ -1,6 +1,7 @@
 package com.coder.agents.ui
 
-import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.Context
 import android.content.Intent
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -41,16 +42,21 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.FileProvider
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.coder.agents.R
 import com.coder.agents.ui.theme.CoderTheme
 import com.coder.agents.workspaces.*
+import java.io.File
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 // determineScriptDisplayColor (AgentLogs.tsx:385-396), so a source keeps the
 // web's dot color.
@@ -115,34 +121,48 @@ internal fun AgentLogsSheet(agent: WorkspaceAgent, logs: AgentLogsModel, onBack:
     }
 }
 
-// The shown lines with their tabs and file name, shared by the screen and the
-// sheet so Copy and Share hand over exactly what is on display.
+// The shown lines with their tabs, shared by the screen and the sheet so Copy
+// and Share hand over exactly what is on display.
 internal class AgentLogsView(
     val agent: WorkspaceAgent,
     val tabs: List<AgentLogTab>,
     val selected: AgentLogTab,
     val lines: List<AgentLogEntry>,
-) {
-    val text = agentLogsText(lines)
-    val fileName = agentLogsFileName(agent.name, selected)
-}
+)
 
 @Composable
 internal fun agentLogsView(agent: WorkspaceAgent, entries: List<AgentLogEntry>, search: String,
     chosen: String?): AgentLogsView {
-    val tabs = agentLogTabs(agent, entries, stringResource(R.string.agent_logs_all))
-    val selected = selectedAgentLogTab(tabs, chosen)
-    return AgentLogsView(agent, tabs, selected, agentLogMatches(entries, selected, search))
+    val all = stringResource(R.string.agent_logs_all)
+    return remember(agent, entries, search, chosen, all) {
+        val tabs = agentLogTabs(agent, entries, all)
+        val selected = selectedAgentLogTab(tabs, chosen)
+        AgentLogsView(agent, tabs, selected, agentLogMatches(entries, selected, search))
+    }
+}
+
+// A file, because a long log does not fit in an intent. Only the last one stays.
+private suspend fun Context.shareText(name: String, text: String, title: String) {
+    val uri = withContext(Dispatchers.IO) {
+        val directory = File(cacheDir, "logs").apply { deleteRecursively(); mkdirs() }
+        val file = File(directory, name.replace('/', '-')).apply { writeText(text) }
+        FileProvider.getUriForFile(this@shareText, "$packageName.camera", file)
+    }
+    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_STREAM, uri)
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    send.clipData = ClipData.newRawUri(name, uri)
+    startActivity(Intent.createChooser(send, title))
 }
 
 @Composable
 private fun LogsActions(view: AgentLogsView, onCopied: () -> Unit) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val copy = stringResource(R.string.agent_logs_copy)
     val share = stringResource(R.string.agent_logs_share)
     IconButton(enabled = view.lines.isNotEmpty(), onClick = {
         try {
-            context.copySensitive(copy, view.text)
+            context.copySensitive(copy, agentLogsText(view.lines))
             onCopied()
         } catch (_: RuntimeException) {
             Toast.makeText(context, R.string.action_copy_failed, Toast.LENGTH_SHORT).show()
@@ -152,14 +172,14 @@ private fun LogsActions(view: AgentLogsView, onCopied: () -> Unit) {
             tint = CoderTheme.colors.contentSecondary)
     }
     IconButton(enabled = view.lines.isNotEmpty(), onClick = {
-        val send = Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(Intent.EXTRA_TEXT, view.text)
-        }
-        try {
-            context.startActivity(Intent.createChooser(send, share))
-        } catch (_: ActivityNotFoundException) {
-            Toast.makeText(context, R.string.action_copy_failed, Toast.LENGTH_SHORT).show()
+        scope.launch {
+            try {
+                context.shareText(agentLogsFileName(view.agent.name, view.selected), agentLogsText(view.lines), share)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                Toast.makeText(context, R.string.agent_logs_share_failed, Toast.LENGTH_SHORT).show()
+            }
         }
     }) {
         Icon(painterResource(R.drawable.ic_action_share), share, Modifier.size(20.dp),
@@ -172,7 +192,7 @@ private fun AgentLogsBody(agent: WorkspaceAgent, logs: AgentLogsModel, view: Age
     modifier: Modifier, onSelect: (String) -> Unit) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var attempt by remember(logs.agentId) { mutableIntStateOf(0) }
-    LaunchedEffect(lifecycle, attempt) {
+    LaunchedEffect(lifecycle, logs, attempt) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { logs.watch() }
     }
     Column(modifier) {
@@ -219,7 +239,6 @@ private fun AgentLogsBody(agent: WorkspaceAgent, logs: AgentLogsModel, view: Age
 private fun AgentLogLines(view: AgentLogsView, modifier: Modifier) {
     val list = rememberLazyListState()
     var following by remember { mutableStateOf(true) }
-    val scope = rememberCoroutineScope()
     LaunchedEffect(list) {
         snapshotFlow { list.isScrollInProgress to list.layoutInfo }.collect { (scrolling, layout) ->
             if (layout.totalItemsCount == 0) return@collect
@@ -240,8 +259,10 @@ private fun AgentLogLines(view: AgentLogsView, modifier: Modifier) {
         if (!following) {
             IconButton(onClick = {
                 following = true
-                scope.launch { list.requestScrollToItem(view.lines.lastIndex) }
-            }, modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)) {
+                list.requestScrollToItem(view.lines.lastIndex)
+            }, modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)
+                .background(CoderTheme.colors.surfaceRaised, CircleShape)
+                .border(1.dp, CoderTheme.colors.borderDefault, CircleShape)) {
                 Icon(painterResource(R.drawable.ic_down), stringResource(R.string.agent_logs_follow),
                     tint = CoderTheme.colors.contentPrimary)
             }
@@ -294,7 +315,7 @@ private fun SourceIcon(displayName: String) {
 private fun LogTabChip(tab: AgentLogTab, selected: Boolean, onSelect: (String) -> Unit) {
     val colors = CoderTheme.colors
     val failed = stringResource(R.string.agent_logs_failed_tab)
-    Row(Modifier.heightIn(min = 44.dp)
+    Row(Modifier.heightIn(min = 48.dp)
         .background(if (selected) colors.surfaceTertiary else colors.surfaceSecondary, RoundedCornerShape(6.dp))
         .border(1.dp, if (selected) colors.borderSecondary else colors.borderDefault, RoundedCornerShape(6.dp))
         .selectable(selected, role = Role.Tab, onClick = { onSelect(tab.id) })

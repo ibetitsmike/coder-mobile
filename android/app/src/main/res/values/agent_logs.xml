@@ -7,6 +7,7 @@
     <string name="agent_logs_copy">Copy</string>
     <string name="agent_logs_copied">Copied</string>
     <string name="agent_logs_share">Share</string>
+    <string name="agent_logs_share_failed">Could not share the logs.</string>
     <string name="agent_logs_empty">This agent has no startup logs.</string>
     <string name="agent_logs_empty_starting">No startup logs yet.</string>
     <string name="agent_logs_no_matches">No matching lines</string>

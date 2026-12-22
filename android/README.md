@@ -358,10 +358,9 @@ Tap a workspace to open its detail page. It shows each agent's state and
 live metadata, the apps you can open in a browser, the linked chat, and
 details such as the template version and a copyable SSH command. The page
 updates while it is open. Desktop apps are listed but do not open on a phone.
-Each agent also has a **Startup logs** row with a running or failed badge. It
-opens the logs as a screen on a phone and a sheet on a wide window, with the
-web's tabs, search, Copy and Share, and a live stream that resumes after the
-last line when the app returns to the foreground.
+Each agent has a **Startup logs** row that shows running and failed scripts.
+It opens the logs with a tab per source, search, copy and share, and follows
+new lines until you scroll up.
 Active builds stream their output here. Use **History** for past builds, or
 long press a list row for quick actions. Favorite a workspace you own with the
 star on its page or from the quick actions. Favorites come first in the list.
