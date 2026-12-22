@@ -12,6 +12,7 @@ import okhttp3.Request
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
+import okio.ByteString
 
 internal suspend fun Session.watch(
     requestUrl: () -> HttpUrl,
@@ -46,33 +47,47 @@ internal suspend fun Session.readSocket(
     sockets: WebSocket.Factory,
     onOpen: suspend (WebSocket) -> Unit = {},
     onText: suspend (String) -> Unit,
-) = authorized(url) { access ->
-    val request = Request.Builder().url(url).header("Authorization", "Bearer $access").build()
-    (demo ?: sockets).frames(request).collect { frame ->
-        when (frame) {
-            is Frame.Open -> onOpen(frame.socket)
-            is Frame.Text -> onText(frame.value)
-        }
+) = readFrames(url, sockets) { frame ->
+    when (frame) {
+        is SocketFrame.Open -> onOpen(frame.socket)
+        is SocketFrame.Text -> onText(frame.value)
+        is SocketFrame.Bytes, is SocketFrame.Closing -> {}
     }
 }
 
-private sealed interface Frame {
-    class Open(val socket: WebSocket) : Frame
-    class Text(val value: String) : Frame
+internal suspend fun Session.readFrames(
+    url: HttpUrl,
+    sockets: WebSocket.Factory,
+    onFrame: suspend (SocketFrame) -> Unit,
+) = authorized(url) { access ->
+    val request = Request.Builder().url(url).header("Authorization", "Bearer $access").build()
+    (demo ?: sockets).frames(request).collect(onFrame)
 }
 
-private fun WebSocket.Factory.frames(request: Request) = callbackFlow<Frame> {
+internal sealed interface SocketFrame {
+    class Open(val socket: WebSocket) : SocketFrame
+    class Text(val value: String) : SocketFrame
+    class Bytes(val value: ByteString) : SocketFrame
+    class Closing(val code: Int, val reason: String) : SocketFrame
+}
+
+private fun WebSocket.Factory.frames(request: Request) = callbackFlow<SocketFrame> {
     val socket = newWebSocket(request, object : WebSocketListener() {
         override fun onOpen(webSocket: WebSocket, response: Response) {
-            trySend(Frame.Open(webSocket))
+            trySend(SocketFrame.Open(webSocket))
         }
 
         override fun onMessage(webSocket: WebSocket, text: String) {
             // Backpressure the OkHttp reader. A full channel must not truncate a finite log stream.
-            trySendBlocking(Frame.Text(text))
+            trySendBlocking(SocketFrame.Text(text))
+        }
+
+        override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
+            trySendBlocking(SocketFrame.Bytes(bytes))
         }
 
         override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+            trySendBlocking(SocketFrame.Closing(code, reason))
             close()
         }
 

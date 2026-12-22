@@ -105,6 +105,7 @@ internal fun AgentsHome(signedIn: SignedIn, selection: ChatSelection, avatarAppr
                     context.openWebLink(it)
                 })
             },
+            workspacesHideTabs = signedIn.workspaces.terminal != null,
             settings = { SettingsScreen(signedIn, it, onExpired, onSwitch, onSignOut) })
     }
 }
@@ -203,6 +204,8 @@ internal fun AgentsScreen(
     inbox: @Composable () -> Unit = {},
     initialActions: String? = null,
     workspaces: (@Composable (LazyListState) -> Unit)? = null,
+    // An open terminal takes the whole phone screen.
+    workspacesHideTabs: Boolean = false,
     settings: (@Composable (ScrollState) -> Unit)? = null,
     detail: (@Composable (Dp, @Composable (Boolean) -> Unit) -> Unit)? = null,
 ) {
@@ -360,6 +363,7 @@ internal fun AgentsScreen(
     HomeSections(selection, listState, workspaceList, settingsScroll, workspaces, settings,
         onCreate = onCreate,
         onDetailBack = if (form != null || conversation != null || selection.projectPage != null || selection.managingProjects) ::back else null,
+        hidesTabs = workspacesHideTabs,
         previewChats = { emptySelection(it, preview = true) },
         account = account, usage = usage) { width ->
         val list: @Composable (Boolean) -> Unit = { pane -> chats(pane, preview = false) }

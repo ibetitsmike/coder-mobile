@@ -7,4 +7,24 @@
     <string name="sign_out">Sign out and revoke token</string>
     <string name="unlock">Unlock</string>
     <string name="browser_required">Open in browser</string>
+    <string name="ws_terminal">Terminal</string>
+    <string name="ws_open_terminal">Open terminal</string>
+    <string name="terminal_key_escape">Escape</string>
+    <string name="terminal_key_tab">Tab</string>
+    <string name="terminal_key_control">Control</string>
+    <string name="terminal_key_up">Up arrow</string>
+    <string name="terminal_key_down">Down arrow</string>
+    <string name="terminal_key_left">Left arrow</string>
+    <string name="terminal_key_right">Right arrow</string>
+    <string name="terminal_keyboard_show">Show keyboard</string>
+    <string name="terminal_keyboard_hide">Hide keyboard</string>
+    <string name="terminal_exited">The process exited.</string>
+    <string name="terminal_exited_code">The process exited with code %1$d.</string>
+    <string name="terminal_disconnected">Trying to connect...</string>
+    <string name="terminal_start_error"><![CDATA[The workspace <a href="https://coder.com/docs/templates/troubleshooting#startup-script-exited-with-an-error">startup script has exited with an error</a>, we recommend reloading this session and <a href="https://coder.com/docs/templates/troubleshooting#startup-script-issues">debugging the startup script</a> because <a href="https://coder.com/docs/templates/troubleshooting#your-workspace-may-be-incomplete">your workspace may be incomplete.</a>]]></string>
+    <string name="terminal_starting"><![CDATA[Startup scripts are still running. You can continue using this terminal, but <a href="https://coder.com/docs/templates/troubleshooting#your-workspace-may-be-incomplete">your workspace may be incomplete.</a>]]></string>
+    <string name="terminal_loaded">Startup scripts finished. Refresh to load the updated environment.</string>
+    <string name="terminal_refresh">Refresh session</string>
+    <string name="terminal_dismiss">Dismiss</string>
+    <string name="terminal_restart">Restart</string>
 </resources>

@@ -95,6 +95,11 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.10.0")
     implementation("androidx.navigation:navigation-compose:2.9.6")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("org.connectbot:termlib:0.2.0") {
+        // Declared by the library but not used in its code.
+        exclude(group = "androidx.appcompat", module = "appcompat")
+        exclude(group = "com.google.android.material", module = "material")
+    }
     implementation("org.commonmark:commonmark:0.33.0")
     implementation("org.nibor.autolink:autolink:0.12.0")
     implementation("org.commonmark:commonmark-ext-footnotes:0.33.0")

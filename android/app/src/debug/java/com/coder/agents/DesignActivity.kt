@@ -109,7 +109,9 @@ import com.coder.agents.conversation.ProviderKeyRow
 import com.coder.agents.conversation.decodeProviderKeys
 import com.coder.agents.ui.theme.CoderTheme
 import com.coder.agents.workspaces.BuildRequests
+import com.coder.agents.terminal.TerminalHost
 import com.coder.agents.workspaces.Workspace
+import com.coder.agents.workspaces.WorkspaceAgent
 import com.coder.agents.workspaces.WorkspaceDetailFeed
 import com.coder.agents.workspaces.WorkspaceBuild
 import com.coder.agents.workspaces.WorkspaceBuilds
@@ -165,6 +167,7 @@ class DesignActivity : ComponentActivity() {
                         "04-chats", "05-chat-actions", "05-chat-actions-pinned", "09-workspaces",
                         "10-workspace-actions", "10-workspace-delete", "22-workspace-schedule", "22-workspace-schedule-limit",
                         "23-agent-logs", "24-workspace-notices", "25-workspace-parameters", "25-workspace-parameters-viewer",
+                        "26-workspace-terminal", "26-workspace-terminal-exited", "26-workspace-terminal-offline", "26-workspace-terminal-starting", "26-workspace-terminal-error",
                         "13-expanded-chats", "14-expanded-panel" -> {
                             val panel = screen == "14-expanded-panel"
                             val expanded = screen == "13-expanded-chats" || panel
@@ -173,7 +176,7 @@ class DesignActivity : ComponentActivity() {
                                     if (expanded) chatId = "2"
                                     if (screen in setOf("09-workspaces", "10-workspace-actions", "10-workspace-delete",
                                             "22-workspace-schedule", "22-workspace-schedule-limit", "23-agent-logs",
-                                            "24-workspace-notices", "25-workspace-parameters", "25-workspace-parameters-viewer")) section = HomeSection.Workspaces
+                                            "24-workspace-notices", "25-workspace-parameters", "25-workspace-parameters-viewer") || screen.orEmpty().startsWith("26-")) section = HomeSection.Workspaces
                                 }
                             }
                             SampleSource.secondPin = screen == "05-chat-actions-pinned"
@@ -202,6 +205,7 @@ class DesignActivity : ComponentActivity() {
                                         SampleGit(composer, pane, expanded = true) { screen = "13-expanded-chats" }
                                     })
                                 },
+                                workspacesHideTabs = workspaces.terminal != null,
                                 workspaces = { list ->
                                     WorkspaceScreen(workspaces, remember { sampleDetailFeed(workspaces) }, list, host, ::finish,
                                         chat, openDashboard = { finish() },
@@ -713,7 +717,8 @@ private fun sampleDetailFeed(workspaces: WorkspaceController): WorkspaceDetailFe
     fun workspace(id: String): String {
         val row = workspaces.feed.page?.rows.orEmpty().first { it.id == id }
         val running = row.build.status == "running"
-        val apps = """"apps":[
+        val apps = """"display_apps":["web_terminal"],"apps":[
+            {"id":"htop","slug":"htop","display_name":"htop","command":"htop","health":"disabled"},
             {"id":"code","slug":"code-server","display_name":"code-server","health":"healthy"},
             {"id":"jupyter","slug":"jupyter","display_name":"Jupyter Notebook","health":"disabled"},
             {"id":"ide","slug":"ide","display_name":"Desktop IDE","external":true,"url":"vscode://open","health":"disabled"}],
@@ -820,7 +825,12 @@ private fun sampleWorkspaces(scope: CoroutineScope, screen: String,
     }
     val rows = listOf(
         row("coder-dev-demo", "Coder dev", "running", 0, "2").let {
-            it.copy(build = it.build.copy(deadline = now.plusSeconds(4L * 3600), updated = now))
+            it.copy(build = it.build.copy(deadline = now.plusSeconds(4L * 3600), updated = now), agents = listOf(
+                WorkspaceAgent("sample-agent", "main", "connected", when (screen) {
+                    "26-workspace-terminal-starting" -> "starting"
+                    "26-workspace-terminal-error" -> "start_error"
+                    else -> "ready"
+                }, displayApps = listOf("web_terminal"))).takeIf { screen.startsWith("26-") }.orEmpty())
         },
         row("quota-api", "Coder dev", "running", 3_600, "3").let {
             val updated = it.build.created
@@ -859,10 +869,18 @@ private fun sampleWorkspaces(scope: CoroutineScope, screen: String,
             else -> throw java.io.IOException()
         }
     }
-    return WorkspaceController("sample", builds, scope) { query ->
+    return WorkspaceController("sample", builds, scope, terminalFor = { title, target ->
+        val origin = "https://coder.example.com/".toHttpUrl()
+        val client = OkHttpClient.Builder().addInterceptor { throw java.io.IOException() }.build()
+        val session = Session(Account(origin, "client", origin, origin, "sample", "demo", Tokens("sample", "sample")), OAuth(client)) {}
+        TerminalHost(title, target, session, scope, SampleTerminal(screen))
+    }) { query ->
         val matches = rows.filter { (!query.outdated || it.outdated) && it.name.contains(query.search.trim(), ignoreCase = true) }
         WorkspaceFeed { WorkspacePage(matches, matches.size) }
-    }.also { if (screen.startsWith("25-")) it.openParameters(rows.first()) }
+    }.also {
+        if (screen.startsWith("25-")) it.openParameters(rows.first())
+        if (screen.startsWith("26-")) it.openTerminal(rows.first(), rows.first().agents.first(), "Terminal")
+    }
 }
 
 private fun sampleUsage(spend: Long, organizations: Boolean): UsageFeed {

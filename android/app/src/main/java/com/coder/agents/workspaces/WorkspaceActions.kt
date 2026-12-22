@@ -3,6 +3,8 @@ package com.coder.agents.workspaces
 import com.coder.agents.conversation.authCheck
 import com.coder.agents.conversation.jsonBody
 import com.coder.agents.conversation.validResourceId
+import com.coder.agents.terminal.TerminalSize
+import com.coder.agents.terminal.TerminalTarget
 import java.time.Instant
 import okhttp3.HttpUrl
 import okhttp3.Request
@@ -88,6 +90,17 @@ internal class BuildRequests(private val origin: HttpUrl) {
     fun workspace(id: String) = api("workspaces", id).build()
     fun watch(id: String) = api("workspaces", id).addPathSegment("watch-ws").build()
     fun agentMetadata(id: String) = api("workspaceagents", id).addPathSegment("watch-metadata-ws").build()
+    fun usage(id: String) = api("workspaces", id).addPathSegment("usage").build()
+
+    // terminalWebsocketUrl (site/src/utils/terminal.ts:3-54).
+    fun terminal(target: TerminalTarget, sessionId: String, size: TerminalSize): HttpUrl =
+        api("workspaceagents", target.agentId).addPathSegment("pty")
+            .addQueryParameter("reconnect", target.token)
+            .addQueryParameter("client_session_id", sessionId)
+            .addQueryParameter("height", size.rows.toString())
+            .addQueryParameter("width", size.columns.toString())
+            .apply { target.command?.let { addQueryParameter("command", it) } }
+            .build()
     val sshConfig = origin.resolve("/api/v2/deployment/ssh")!!
     fun template(row: Workspace) = api("templates", row.templateId).build()
     fun version(id: String) = api("templateversions", id).build()

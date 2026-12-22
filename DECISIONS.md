@@ -1201,3 +1201,25 @@ web and iOS keep only the newest call interactive
 - Any user message ends them, as it does for the newest call on the web.
 - A question that arrives later keeps the answers already given and opens a
   collapsed card again.
+
+### P38 The Android terminal uses ConnectBot's termlib (2026-12-22)
+
+iOS uses SwiftTerm, which has no Android version. Android uses
+`org.connectbot:termlib` 0.2.0, a Compose terminal around libvterm.
+
+| Option | License | Size | Upkeep and fit |
+|---|---|---|---|
+| termlib | Apache-2.0, libvterm MIT | About 3 MB of native code per ABI | Active, made for ConnectBot's SSH client. Has selection, IME input and TalkBack support |
+| xterm.js in a WebView | MIT | Small, uses the system WebView | The web's own emulator, but typing and touch selection go through the WebView |
+| Termux terminal-view | Apache-2.0 modules in a GPLv3 repository | Small | Not on Maven Central, tied to a local process |
+
+- 0.2.0 is the newest version that builds against SDK 36. Later versions need
+  SDK 37 and a newer Kotlin. It raises Compose from 1.10 to 1.11.
+- Its `appcompat` and `material` dependencies are left out, as its code uses
+  neither.
+- The socket stays in app code with the bearer token, so no cookie is needed.
+  The terminal follows the same protocol, backoff, 30 s detach and alerts as
+  iOS, and P30 applies.
+- The app never writes terminal output to a log or to storage.
+- Like iOS, the demo has no terminal. Until the app can pick a workspace proxy,
+  the terminal connects through the deployment itself.
