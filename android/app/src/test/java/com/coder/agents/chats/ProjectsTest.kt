@@ -341,7 +341,7 @@ class ProjectsTest {
         val job = launch { pins.run(interval = 50) }
         withTimeout(3000) {
             while (loads < 1) delay(5)
-            repeat(5) { pins.invalidate(); delay(5) }
+            repeat(5) { pins.invalidate(); yield() }
             while (loads < 2) delay(5)
             delay(120)
         }
