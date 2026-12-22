@@ -35,7 +35,8 @@ internal data class ConversationState(
     val shownMessages get() = pending.messages(messages)
     val shownQueue by lazy(LazyThreadSafetyMode.PUBLICATION) { pending.queue(queue) }
 
-    fun nextVisit() = reopened().copy(status = null, error = null, subagentStatus = emptyMap(), turnCompleted = false)
+    // The live part stays until the stream is open again and repeats it.
+    fun nextVisit() = copy(status = null, error = null, subagentStatus = emptyMap(), turnCompleted = false)
 
     fun reopened() = copy(live = MessageContent(), retry = null)
 

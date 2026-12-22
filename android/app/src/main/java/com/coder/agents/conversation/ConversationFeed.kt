@@ -21,6 +21,8 @@ import java.io.IOException
 import java.io.OutputStream
 import java.time.Instant
 import java.time.format.DateTimeParseException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -197,7 +199,6 @@ internal class ConversationFeed(
     suspend fun listeningPorts(agentId: String) = decodeListeningPorts(session.get(builds.listeningPorts(agentId)))
 
     private val visit = Mutex()
-    private var cached: ConversationState? = null
     private var recentPrompts: CachedPrompts? = null
     private val refreshes = Channel<Unit>(Channel.CONFLATED)
     private val pages = Channel<Long>(Channel.CONFLATED)
@@ -207,6 +208,8 @@ internal class ConversationFeed(
     private val workspaceRetries = Channel<Unit>(Channel.CONFLATED)
     private val skillMenus = Channel<Unit>(Channel.CONFLATED)
     @Volatile private var visitScope: CoroutineScope? = null
+    // Loads the transcript asks for once. One cut off by the end of a visit runs again in the next.
+    private val loads = Channel<suspend () -> Unit>(Channel.UNLIMITED)
 
     tailrec fun refreshContext() {
         val scope = visitScope?.takeIf { it.isActive } ?: return
@@ -238,27 +241,22 @@ internal class ConversationFeed(
         session.downloadTo(requests.file(id), 100L * 1024 * 1024, target)
 
     tailrec fun loadSpawnModel(organization: String, model: String) {
-        val scope = visitScope ?: return
         val key = organization to model
         val before = state.value
         if (before.record?.settings?.organization != organization || key in before.spawnModels ||
             !validResourceId(organization) || !validResourceId(model)) return
         val marked = before.copy(spawnModels = before.spawnModels + (key to null))
         if (!state.compareAndSet(before, marked)) return loadSpawnModel(organization, model)
-        scope.launch {
+        loads.trySend {
             val url = session.account.origin.spawnModel(organization, model)
             val value = optionalRequest { SpawnModel.decode(session.get(url), model) }
-            if (value == null) {
-                state.update { it.copy(spawnModels = it.spawnModels - key) }
-                return@launch
-            }
-            state.update { it.copy(spawnModels = it.spawnModels + (key to value)) }
+            state.update { it.copy(spawnModels = if (value == null) it.spawnModels - key else it.spawnModels + (key to value)) }
         }
     }
 
     fun loadPlan(file: String) {
         if (!validResourceId(file)) return
-        visitScope?.launch {
+        loads.trySend {
             val text = optionalRequest { session.get(requests.file(file)) }
             state.update { it.copy(plans = it.plans + (file to text)) }
         }
@@ -402,11 +400,9 @@ internal class ConversationFeed(
         } finally {
             visitScope = null
             if (state.value.failure == LoadFailure.Missing) {
-                cached = null
                 recentPrompts = null
             }
             state.value.history?.let {
-                if (state.value.failure == null) cached = it.nextVisit()
                 val composer = state.value.composer
                 if (state.value.owned && savedDrafts != null) withContext(NonCancellable + Dispatchers.Default) {
                     savedDrafts.save(id, composer.editing?.previous ?: composer.draft)
@@ -415,17 +411,32 @@ internal class ConversationFeed(
                 else drafts[id] = Composer(draft = composer.draft.parked(), error = composer.error,
                     editing = composer.editing?.let { it.copy(previous = it.previous.parked()) })
             }
-            state.value = ConversationView(failure = state.value.failure)
+            state.update { if (it.failure == null && it.history != null) it.left(it.history) else ConversationView(failure = it.failure) }
         }
     }
 
+    // What a visit leaves on screen for the next one.
+    private fun ConversationView.left(history: ConversationState) = copy(history = history.nextVisit(), paging = Paging.Ready,
+        notice = null, contextRefresh = ContextRefresh.Idle, startError = null,
+        composer = composer.copy(draft = composer.draft.withoutUploadedBytes(), connected = false, pending = null,
+            sendingDraft = null, stopRequested = false,
+            editing = composer.editing?.let { it.copy(previous = it.previous.withoutUploadedBytes()) }))
+
     private suspend fun observe() = coroutineScope {
-        state.value = ConversationView()
         refreshes.tryReceive()
-        try {
+        // Completes once the record is current.
+        val fresh = CompletableDeferred<Unit>()
+        val returning = state.value.history != null
+        if (returning) {
+            state.update { it.copy(composer = it.composer.copy(pickedMcp = visitMcp)).followQueue() }
+            visitScope = this
+            refresh()
+        } else try {
+            state.value = ConversationView()
             val initial = load().followQueue()
             visitScope = this
             state.value = initial
+            fresh.complete(Unit)
         } catch (e: SessionExpired) {
             throw e
         } catch (e: IOException) {
@@ -447,11 +458,16 @@ internal class ConversationFeed(
                 }
             }
         }
-        launch { loadParent() }
-        launch { loadCatalog() }
-        launch { loadContextSettings() }
-        launch { loadSkills() }
-        launch { loadPrompts() }
+        launch {
+            for (load in loads) launch(start = CoroutineStart.UNDISPATCHED) {
+                try {
+                    load()
+                } catch (e: CancellationException) {
+                    loads.trySend(load)
+                    throw e
+                }
+            }
+        }
         launch {
             for (menu in workspaceMenus) {
                 state.update { it.copy(workspaceListFailed = false) }
@@ -459,12 +475,23 @@ internal class ConversationFeed(
                 state.update { it.copy(workspaces = rows, workspaceListFailed = rows == null) }
             }
         }
-        launch { queuePermissions() }
         launch { fetchPages() }
-        launch { refreshRecord() }
-        launch { previews?.load() }
+        launch { refreshRecord(fresh) }
         launch { state.watchWorkspace(session, requests, sockets, workspaceRetries, ::refresh) }
+        // Each of these asks once, so without a network they would replace what the last visit loaded.
         launch {
+            fresh.await()
+            launch { loadParent() }
+            launch { loadCatalog() }
+            launch { loadContextSettings() }
+            launch { loadSkills() }
+            launch { loadPrompts() }
+            launch { queuePermissions() }
+            launch { previews?.load() }
+            if (returning) launch {
+                val preferences = preferences() ?: return@launch
+                state.update { it.copy(preferences = preferences) }
+            }
             state.first { it.portForwardAgent != null }
             val wildcard = proxy.wildcard() ?: return@launch
             state.update { it.copy(proxyWildcard = wildcard) }
@@ -476,13 +503,10 @@ internal class ConversationFeed(
                 state.update { it.copy(history = it.history!!.reopened(), notice = null, composer = it.composer.copy(connected = true)) }
             },
             onDisconnect = {
-                state.update { current ->
-                    val view = current.copy(composer = current.composer.copy(connected = false))
+                state.update { view ->
                     val history = view.history!!
-                    if (view.notice != null || history.error != null || view.status == "error") view
-                    else if (view.active || history.retry != null || history.live.blocks.isNotEmpty()) {
-                        view.copy(notice = StreamNotice.Reconnecting)
-                    } else view
+                    val unsettled = view.active || history.retry != null || history.live.blocks.isNotEmpty() || !fresh.isCompleted
+                    view.copy(composer = view.composer.copy(connected = false)).let { if (unsettled) it.reconnecting() else it }
                 }
             },
         ) { frame ->
@@ -513,19 +537,21 @@ internal class ConversationFeed(
 
     private suspend fun load() = coroutineScope {
         val record = async { record() }
-        val prefs = async {
-            optionalRequest {
-                parsePreferences(JSONObject(session.get(requests.preferences)), defaultShell = DisplayPreferences().shell)
-            } ?: DisplayPreferences()
-        }
-        val history = cached
-            ?: ConversationState.seed(id, requests.page(fetch = session::get))
+        val prefs = async { preferences() ?: DisplayPreferences() }
+        val history = ConversationState.seed(id, requests.page(fetch = session::get))
         if (history.version <= 0) throw IOException()
         val current = record.await()
         val restored = if (current.owned) drafts[id] ?: savedDrafts?.load(id)?.let { Composer(draft = it) } else null
         ConversationView(history, preferences = prefs.await(), composer = (restored ?: Composer()).copy(pickedMcp = visitMcp))
             .withWorkspace(current, null)
     }
+
+    private suspend fun preferences() = optionalRequest {
+        parsePreferences(JSONObject(session.get(requests.preferences)), defaultShell = DisplayPreferences().shell)
+    }
+
+    private fun ConversationView.reconnecting() =
+        if (notice != null || history?.error != null || status == "error") this else copy(notice = StreamNotice.Reconnecting)
 
     private suspend fun record(): ChatRecord {
         val chat = JSONObject(session.get(requests.chat))
@@ -552,7 +578,6 @@ internal class ConversationFeed(
 
     private suspend fun loadParent() {
         state.map { it.record?.summary?.parentId }.distinctUntilChanged().collectLatest { parent ->
-            state.update { it.copy(parentTitle = null) }
             if (parent == null || parent == id || !validResourceId(parent)) return@collectLatest
             val url = ConversationRequests(session.account.origin, parent).chat
             val chat = optionalRequest { JSONObject(session.get(url)) } ?: return@collectLatest
@@ -656,18 +681,28 @@ internal class ConversationFeed(
     private fun ConversationView.afterStop(): ConversationView =
         if (composer.stopRequested && !working) copy(composer = composer.copy(stopRequested = false)) else this
 
-    private suspend fun refreshRecord() {
+    private suspend fun refreshRecord(fresh: CompletableDeferred<Unit>) {
         while (true) {
             val record = state.value.record!!
-            if (record.status == "running" && !record.archived) withTimeoutOrNull(5000) { refreshes.receive() }
+            if (!fresh.isCompleted || record.status == "running" && !record.archived) withTimeoutOrNull(5000) { refreshes.receive() }
             else refreshes.receive()
             if (state.value.composer.pending is WorkspaceChange) continue
             val before = state.value.record
-            val updated = optionalRequest(allowMissing = false) { record() } ?: continue
-            state.update { view ->
-                if (view.record !== before || view.composer.pending is WorkspaceChange) view
-                else view.withWorkspace(updated, view.workspace.takeIf { before?.workspaceId == updated.workspaceId }).afterStop()
+            val updated = optionalRequest(allowMissing = false) { record() }
+            if (updated == null) {
+                if (!fresh.isCompleted) state.update { it.reconnecting() }
+                continue
             }
+            var applied = false
+            state.update { view ->
+                applied = view.record === before && view.composer.pending !is WorkspaceChange
+                if (!applied) return@update view
+                val next = view.withWorkspace(updated, view.workspace.takeIf { before?.workspaceId == updated.workspaceId }).afterStop()
+                // The stream can be back before the record.
+                if (!fresh.isCompleted && next.composer.connected && next.notice == StreamNotice.Reconnecting) next.copy(notice = null)
+                else next
+            }
+            if (applied) fresh.complete(Unit)
         }
     }
 

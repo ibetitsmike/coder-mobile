@@ -33,6 +33,7 @@ import okhttp3.WebSocketListener
 import okio.ByteString
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -43,6 +44,7 @@ class ConversationFeedTest {
     private val newest = """{"messages":[{"id":30,"role":"user"}],"snapshot_version":4,"has_more":true}"""
     private val workspaces = Channel<Socket>(Channel.UNLIMITED)
     private val opened = Channel<Socket>(Channel.UNLIMITED)
+    @Volatile private var offline = false
 
     private class Socket(private val request: Request, val listener: WebSocketListener) : WebSocket {
         val cancelled = CompletableDeferred<Unit>()
@@ -66,6 +68,7 @@ class ConversationFeedTest {
     ): ConversationFeed {
         val oauth = OAuth(OkHttpClient.Builder().addInterceptor { chain ->
             val request = chain.request()
+            if (offline) throw IOException()
             val (code, value) = if (request.url.encodedPath == "/api/v2/authcheck") 200 to """{"editDeploymentConfig":false}"""
             else if (request.method != "GET") write(request) else when (request.url.encodedPath) {
                 "/api/v2/users/me/preferences" -> 200 to """{"thinking_display_mode":"always_expanded","agent_chat_send_shortcut":"modifier_enter"}"""
@@ -87,6 +90,7 @@ class ConversationFeedTest {
         return ConversationFeed(Session(account, oauth) {}, "c", object : WebSocket.Factory {
             override fun newWebSocket(request: Request, listener: WebSocketListener): WebSocket {
                 val socket = Socket(request, listener)
+                if (offline) return socket.also { listener.onFailure(it, IOException(), null) }
                 listener.onOpen(socket, Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(101).message("").build())
                 if (request.url.encodedPath == "/api/v2/workspaces/work/watch-ws") workspaces.trySend(socket)
                 else opened.trySend(socket)
@@ -405,12 +409,114 @@ class ConversationFeedTest {
             assertEquals(listOf(10L, 30L, 31L), loaded.history!!.messages.map { it.id })
             job.cancelAndJoin()
             first.cancelled.await()
-            assertNull(feed.view.value.history)
+            assertEquals(loaded.history.messages, feed.view.value.history?.messages)
+            assertFalse(feed.view.value.composer.connected)
             val next = launch { feed.run() }
             val second = opened.receive()
             assertEquals("snapshot_version=9", second.request().url.query)
             assertEquals(1, loads.get())
             assertEquals(2, earlier.get())
+            next.cancelAndJoin()
+        }
+    }
+
+    private fun titled(title: String) =
+        """{"id":"c","title":"$title","status":"waiting","owner_id":"user","organization_id":"o"}"""
+
+    @Test fun `a return shows the last view while the record is slow and keeps what is typed meanwhile`() = runBlocking {
+        val reads = AtomicInteger()
+        val release = CountDownLatch(1)
+        val feed = feed(loadRecord = {
+            if (reads.incrementAndGet() == 1) 200 to titled("Before")
+            else {
+                release.await(5, TimeUnit.SECONDS)
+                200 to titled("After")
+            }
+        }) { 200 to newest }
+        withTimeout(6000) {
+            val job = launch { feed.run() }
+            opened.receive()
+            feed.view.first { it.editable && it.composer.connected }
+            feed.edit { it.copy(text = "typed") }
+            job.cancelAndJoin()
+            val between = feed.view.value
+            assertEquals(listOf(30L), between.history?.messages?.map { it.id })
+            assertEquals("Before", between.record?.title)
+            assertFalse(between.canSend)
+            val next = launch { feed.run() }
+            opened.receive()
+            feed.view.first { it.canSend }
+            assertEquals("Before", feed.view.value.record?.title)
+            feed.edit { it.copy(text = it.text + " more") }
+            release.countDown()
+            val current = feed.view.first { it.record?.title == "After" }
+            assertEquals("typed more", current.composer.draft.text)
+            assertNull(current.notice)
+            next.cancelAndJoin()
+        }
+    }
+
+    @Test fun `a return without a network keeps the chat and its models and recovers`() = runBlocking {
+        val reads = AtomicInteger()
+        val feed = feed(loadRecord = { 200 to titled(if (reads.incrementAndGet() == 1) "Before" else "After") }) { 200 to newest }
+        withTimeout(8000) {
+            val job = launch { feed.run() }
+            opened.receive()
+            feed.view.first { it.editable && it.contextSettings != null }
+            feed.edit { it.copy(text = "typed") }
+            job.cancelAndJoin()
+            offline = true
+            val next = launch { feed.run() }
+            val lost = feed.view.first { it.notice == StreamNotice.Reconnecting }
+            assertNull(lost.failure)
+            assertEquals(listOf(30L), lost.history?.messages?.map { it.id })
+            assertEquals("typed", lost.composer.draft.text)
+            assertTrue(lost.editable)
+            assertFalse(lost.composer.catalogFailed)
+            offline = false
+            opened.receive()
+            feed.refresh()
+            val back = feed.view.first { it.record?.title == "After" && it.composer.connected && it.notice == null }
+            assertEquals("typed", back.composer.draft.text)
+            next.cancelAndJoin()
+        }
+    }
+
+    @Test fun `a return to a deleted chat reports it missing`() = runBlocking {
+        val reads = AtomicInteger()
+        val feed = feed(loadRecord = { if (reads.incrementAndGet() == 1) 200 to titled("Before") else 404 to "" }) { 200 to newest }
+        withTimeout(5000) {
+            val job = launch { feed.run() }
+            opened.receive()
+            job.cancelAndJoin()
+            assertNotNull(feed.view.value.history)
+            feed.run()
+            assertEquals(LoadFailure.Missing, feed.view.value.failure)
+            assertNull(feed.view.value.history)
+        }
+    }
+
+    @Test fun `a plan asked for between visits or cut off by leaving loads in the next one`() = runBlocking {
+        val plan = "11111111-1111-4111-8111-111111111111"
+        val asked = Channel<Unit>(Channel.UNLIMITED)
+        val release = CountDownLatch(1)
+        val feed = feed { url ->
+            if (url.encodedPath.endsWith(plan)) {
+                asked.trySend(Unit)
+                release.await(5, TimeUnit.SECONDS)
+                200 to "# Plan"
+            } else 200 to newest
+        }
+        withTimeout(6000) {
+            feed.loadPlan(plan)
+            val job = launch { feed.run() }
+            asked.receive()
+            job.cancelAndJoin()
+            assertFalse(plan in feed.view.value.plans)
+            val next = launch { feed.run() }
+            asked.receive()
+            release.countDown()
+            assertEquals("# Plan", feed.view.first { plan in it.plans }.plans[plan])
             next.cancelAndJoin()
         }
     }

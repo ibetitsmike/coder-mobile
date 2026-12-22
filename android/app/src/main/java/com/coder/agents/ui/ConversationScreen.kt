@@ -86,7 +86,7 @@ internal fun ConversationRoute(feed: ConversationFeed, onExpired: () -> Unit, on
     val evicted = remember(view.history?.messages, linked) {
         if (linked.isNullOrEmpty()) emptySet() else evictedChatFiles(view.history?.messages.orEmpty().flatMap { it.fileIds }, linked)
     }
-    // A stream restart temporarily removes the transcript, even when the same chat stays open.
+    // Outlives a rotation and a failed first load.
     val questionDraft = retain(feed) { mutableStateOf<QuestionDraft?>(null) }
     val imageConsent = retain(feed) { mutableStateSetOf<MarkdownImageConsent>() }
     ChatAttachments(feed, evicted, onExpired) {
