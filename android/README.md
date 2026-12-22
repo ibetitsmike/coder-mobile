@@ -96,6 +96,10 @@ workspace quota. The row appears only while there is something to show. People
 in more than one organization choose whose spend to see. On wide screens the
 same values show as rings above the account button. Tap them for details.
 
+Use **Settings > Secrets (API keys)** to store a personal API key per
+provider. The field is masked, the saved key is never shown again, and a
+model unlocked by your key can be picked without a restart.
+
 Settings rows with an external arrow open the dashboard in a browser tab.
 
 Tap a notification to open its chat. Android 16 can promote an ongoing turn

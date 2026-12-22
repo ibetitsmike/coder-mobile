@@ -8,7 +8,9 @@ import com.coder.agents.auth.Session
 import com.coder.agents.auth.SessionExpired
 import com.coder.agents.chats.ChatProject
 import java.io.IOException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -61,14 +63,15 @@ internal data class NewChatState(
 }
 
 internal class NewChat(
-    private val session: Session,
+    internal val session: Session,
     private val preference: (String) -> String?,
     private val skillDirectory: SkillDirectory = SkillDirectory(session),
+    // Provider key writes started from the new chat dialog outlive it.
+    internal val writes: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
     private val save: (String, String?) -> Unit,
 ) {
     private val origin = session.account.origin
     val mcpConnections = origin.mcpConnections
-    val apiKeys = origin.apiKeys
     private val requests = NewChatRequests(origin)
     var state by mutableStateOf(NewChatState())
         private set
@@ -101,7 +104,11 @@ internal class NewChat(
     private var beforeEntry: String? = null
     private var entryApplied = false
 
+    /** A provider key change can add or remove models while the form keeps its draft. */
+    @Volatile var stale = false
+
     suspend fun load() {
+        stale = false
         if (state.submitting || state.created != null) return
         state = state.copy(loading = true, setup = null, failed = false, denied = false, error = null)
         try {

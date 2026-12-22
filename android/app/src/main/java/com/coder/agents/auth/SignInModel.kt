@@ -33,10 +33,12 @@ import com.coder.agents.workspaces.WorkspaceRequests
 import com.coder.agents.workspaces.WorkspaceDetailFeed
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import net.openid.appauth.AuthorizationRequest
 import net.openid.appauth.AuthorizationResponse
@@ -60,6 +62,9 @@ internal class SignedIn(
     val savedDrafts: ChatDraftStore,
     expired: () -> Unit,
 ) {
+    // Writes that must outlive the page that started them, such as a provider
+    // key save that finishes after the secrets screen closes.
+    val writes = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     var appearance by mutableStateOf(Appearance.entries.firstOrNull { it.name == prefs.getString("theme", null) } ?: Appearance.System)
         private set
 
@@ -86,7 +91,7 @@ internal class SignedIn(
     }
     val usage = UsageFeed(session)
     val skills = SkillDirectory(session)
-    val newChat = NewChat(session, read, skills, save)
+    val newChat = NewChat(session, read, skills, writes, save)
     private val pages = WorkspaceRequests(session.account.origin)
     val workspaces = WorkspaceController(session.account.id, WorkspaceBuilds(session.account.origin, session::request), scope) { query ->
         pages.feed(query, session::request)
@@ -100,7 +105,7 @@ internal class SignedIn(
     val workspaceDetail = WorkspaceDetailFeed(session, workspaces.builds.requests, wildcard = proxy::wildcard)
     private val feeds = object : LruCache<String, ConversationFeed>(4) {
         override fun create(key: String) = ConversationFeed(session, key, drafts = drafts, preference = read,
-            save = save, proxy = proxy, skillDirectory = skills, savedDrafts = savedDrafts)
+            save = save, proxy = proxy, skillDirectory = skills, savedDrafts = savedDrafts, writes = writes)
     }
 
     fun conversation(id: String): ConversationFeed = feeds.get(id)
@@ -171,6 +176,7 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
         signedIn?.savedDrafts?.let { drafts -> viewModelScope.launch { runCatching { drafts.clear() } } }
         signedIn?.alerts?.close()
         signedIn?.workspaces?.cancel()
+        signedIn?.writes?.cancel()
         signedIn = null
     }
 
@@ -325,6 +331,7 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
 
     fun exitDemo() {
         demo?.workspaces?.cancel()
+        demo?.writes?.cancel()
         demo?.session?.demo?.close()
         demo = null
     }
@@ -332,6 +339,7 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
     override fun onCleared() {
         exitDemo()
         signedIn?.alerts?.close()
+        signedIn?.writes?.cancel()
     }
 
     fun signOut() {

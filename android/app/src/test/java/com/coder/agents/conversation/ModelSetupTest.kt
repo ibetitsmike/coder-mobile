@@ -66,7 +66,6 @@ class ModelSetupTest {
         assertEquals("$host/api/v2/ai/providers", requests[1].url.toString())
         assertEquals("$host/ai/settings/providers", result.providers.toString())
         assertEquals("$host/ai/settings/models?org=team", result.models.toString())
-        assertEquals("$host/agents/settings/api-keys", origin.apiKeys.toString())
     }
 
     @Test fun `reuse a known organization and fall back to the models page when no name resolves`() = runBlocking {
