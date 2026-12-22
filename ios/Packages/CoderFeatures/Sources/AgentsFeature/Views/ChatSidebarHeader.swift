@@ -9,47 +9,76 @@ struct ChatSidebarHeader: View {
     let search: ChatSearchModel
     let searchFocus: FocusState<Bool>.Binding
     let titleFocus: AccessibilityFocusState<Bool>.Binding
+    /// Set while "Change order" is on, which only this can end.
+    let onDoneReordering: (() -> Void)?
     let focusFirstRow: () -> Void
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: CoderMetrics.space8) {
-            HStack {
-                ScopeTitleButton(menu: menu, style: .sidebar, showsProjectSettingsInMenu: true, actions: actions)
-                    .accessibilityFocused(titleFocus)
-                    .hoverEffectDisabled()
-                Spacer(minLength: 0)
-                Button(action: onNewChat) {
-                    Label(L10n.string("empty.new_chat"), systemImage: "square.and.pencil")
-                        .labelStyle(.iconOnly)
-                        .font(.system(size: 18, weight: .medium))
+            if let onDoneReordering {
+                HStack {
+                    Text(L10n.string("actions.changeOrder"))
+                        .coderTextStyle(.rowTitle)
                         .foregroundStyle(CoderColor.contentPrimary)
-                        .frame(width: CoderMetrics.touchTarget, height: CoderMetrics.touchTarget)
-                        .contentShape(Circle())
+                        .accessibilityAddTraits(.isHeader)
+                    Spacer(minLength: 0)
+                    Button(role: .confirm, action: onDoneReordering) {
+                        // The prominent style draws the role's own check
+                        // white on the app's white tint.
+                        Label(L10n.string("actions.changeOrder.done"), systemImage: "checkmark")
+                            .labelStyle(.iconOnly)
+                            .foregroundStyle(CoderColor.contentInvert)
+                    }
+                        .buttonStyle(.glassProminent)
+                        .buttonBorderShape(.circle)
                 }
-                .buttonStyle(.plain)
-                .hoverEffect(.highlight)
-                .help(L10n.string("empty.new_chat"))
-                .accessibilityShowsLargeContentViewer()
+                .frame(minHeight: CoderMetrics.touchTarget)
+            } else {
+                titleRow
             }
-            if let project = model.scopedProject, !project.description.isEmpty {
-                Text(verbatim: project.description)
-                    .coderTextStyle(.caption)
-                    .foregroundStyle(CoderColor.contentSecondary)
-                    .lineLimit(1, atAccessibilitySizes: 3)
+            Group {
+                if let project = model.scopedProject, !project.description.isEmpty {
+                    Text(verbatim: project.description)
+                        .coderTextStyle(.caption)
+                        .foregroundStyle(CoderColor.contentSecondary)
+                        .lineLimit(1, atAccessibilitySizes: 3)
+                }
+                HStack(spacing: CoderMetrics.space8) {
+                    searchField
+                    filterButton
+                }
+                QuickFilterBar(
+                    selection: model.quickFilter,
+                    hasUnread: (model.chats ?? []).contains(where: \.hasUnread),
+                    onSelect: model.selectQuickFilter
+                )
             }
-            HStack(spacing: CoderMetrics.space8) {
-                searchField
-                filterButton
-            }
-            QuickFilterBar(
-                selection: model.quickFilter,
-                hasUnread: (model.chats ?? []).contains(where: \.hasUnread),
-                onSelect: model.selectQuickFilter
-            )
+            .modifier(ReorderDimmed(isOn: onDoneReordering != nil))
         }
         .padding(.horizontal, CoderMetrics.space12)
         .padding(.top, CoderMetrics.space4)
+    }
+
+    private var titleRow: some View {
+        HStack {
+            ScopeTitleButton(menu: menu, style: .sidebar, showsProjectSettingsInMenu: true, actions: actions)
+                .accessibilityFocused(titleFocus)
+                .hoverEffectDisabled()
+            Spacer(minLength: 0)
+            Button(action: onNewChat) {
+                Label(L10n.string("empty.new_chat"), systemImage: "square.and.pencil")
+                    .labelStyle(.iconOnly)
+                    .font(.system(size: 18, weight: .medium))
+                    .foregroundStyle(CoderColor.contentPrimary)
+                    .frame(width: CoderMetrics.touchTarget, height: CoderMetrics.touchTarget)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .hoverEffect(.highlight)
+            .help(L10n.string("empty.new_chat"))
+            .accessibilityShowsLargeContentViewer()
+        }
     }
 
     private var searchField: some View {

@@ -38,6 +38,8 @@ public final class ChatMutations {
     private var archiving: [String: Int] = [:]
     /// Pending mutations under `chatReadStateMutationKey(chatId)`.
     private var readUpdates: [String: Int] = [:]
+    @ObservationIgnored private var pendingReorders = 0
+    @ObservationIgnored private var lastReorder: Task<Void, any Error>?
 
     public init(cache: QueryCache, service: Service) {
         self.cache = cache
@@ -73,30 +75,45 @@ public final class ChatMutations {
         try await settlePinChange(chatID, context: context, request: UpdateChatRequest(pinOrder: 0))
     }
 
-    /// `reorderPinnedChat`: `pinOrder` is the 1-based position in Pinned.
-    /// The web has no rollback; the settle refetch restores the order.
-    public func reorderPinned(_ chatID: String, pinOrder: Int) async throws {
+    /// `reorderPinnedChat`: gives a pinned chat the place `targetID` has.
+    /// `pin_order` counts all of the owner's pins, so the place comes from
+    /// every loaded pin and not from the list on screen, which a project
+    /// scope narrows. Orders can have gaps (archiving leaves them), and the
+    /// server ranks before it moves (`UpdateChatPinOrder`).
+    ///
+    /// Moves are sent one at a time, as each place assumes the moves before
+    /// it. The web has no rollback; the refetch after the last one restores
+    /// the order.
+    public func reorderPinned(_ chatID: String, to targetID: String) async throws {
+        var pinned = cache.loadedPins(sharingOwnerWith: chatID)
+        guard let from = pinned.firstIndex(where: { $0.id == chatID }),
+              let to = pinned.firstIndex(where: { $0.id == targetID }), from != to
+        else { return }
         cache.cancelChatListQueries()
         cache.cancelChatEntity(chatID)
-        var pinned = (cache.readInfiniteChatsCache() ?? []).filter { $0.pinOrder > 0 }.sorted { $0.pinOrder < $1.pinOrder }
-        if let oldIndex = pinned.firstIndex(where: { $0.id == chatID }) {
-            let moved = pinned.remove(at: oldIndex)
-            pinned.insert(moved, at: min(max(pinOrder - 1, 0), pinned.count))
-            let orders = Dictionary(uniqueKeysWithValues: pinned.enumerated().map { ($1.id, Int32($0 + 1)) })
-            cache.updateInfiniteChatsCache { chats in
-                chats.map { chat in
-                    guard let order = orders[chat.id] else { return chat }
-                    var chat = chat
-                    chat.pinOrder = order
-                    return chat
-                }
+        pinned.insert(pinned.remove(at: from), at: to)
+        let orders = Dictionary(uniqueKeysWithValues: pinned.enumerated().map { ($1.id, Int32($0 + 1)) })
+        cache.updateInfiniteChatsCache { chats in
+            chats.map { chat in
+                guard let order = orders[chat.id] else { return chat }
+                var chat = chat
+                chat.pinOrder = order
+                return chat
             }
         }
+        pendingReorders += 1
+        let previous = lastReorder
+        let request = Task { [service] in
+            _ = await previous?.result
+            try await service.updateChat(chatID, UpdateChatRequest(pinOrder: to + 1))
+        }
+        lastReorder = request
         defer {
-            cache.invalidateChatListQueries()
+            pendingReorders -= 1
+            if pendingReorders == 0 { cache.invalidateChatListQueries() }
             cache.invalidateChatEntity(chatID)
         }
-        try await service.updateChat(chatID, UpdateChatRequest(pinOrder: pinOrder))
+        try await request.value
     }
 
     private struct PinChangeContext {
@@ -343,6 +360,19 @@ extension QueryCache {
             if let data = data(key, as: ChatPages.self) { return data.pages.flatMap { $0 } }
         }
         return nil
+    }
+
+    /// The loaded, unarchived pins of the chat's owner, in the server's order.
+    func loadedPins(sharingOwnerWith chatID: String) -> [Chat] {
+        guard let ownerID = findChatInListCaches(chatID)?.ownerID else { return [] }
+        var byID: [String: Chat] = [:]
+        for key in keys(matching: .chatListsAndProjectLists) {
+            for chat in (data(key, as: ChatPages.self)?.pages ?? []).joined()
+            where chat.pinOrder > 0 && !chat.archived && chat.ownerID == ownerID {
+                byID[chat.id] = chat
+            }
+        }
+        return byID.values.sorted { ($0.pinOrder, $0.id) < ($1.pinOrder, $1.id) }
     }
 
     /// `setListedChatPinOrder`.

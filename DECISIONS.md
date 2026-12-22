@@ -370,6 +370,17 @@ Deleting several workspaces at once on Android can come later.
 - The page follows the delete build and closes when the workspace leaves the
   list. The web keeps a deleted workspace's page and shows a banner.
 
+### O14 iOS pinned chats reorder in a mode (2026-12-22)
+
+"Change order" in a pinned chat's context menu shows the system drag handles on
+the pinned rows, with a Done check that stays at the top (product owner,
+2026-12-22). It replaces Move up, Move down and the long press drag, which
+competed with the context menu. VoiceOver keeps the Move up and Move down
+actions. A move in a project's list is placed among all of the owner's pins,
+because `pin_order` counts every pinned chat. The web drags rows directly and
+sends the position in the list it shows. Android and pinned projects are
+unchanged.
+
 ## Parity choices
 
 Calls made to match the web where the product owner may want something
