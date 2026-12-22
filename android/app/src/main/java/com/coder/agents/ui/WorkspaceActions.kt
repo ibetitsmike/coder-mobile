@@ -137,9 +137,16 @@ internal fun WorkspaceActions(
             }
         }
     }
+    val schedule: @Composable () -> Unit = {
+        if (asPage) {
+            ScheduleSection(controller.withPendingDeadline(row), now, canUpdate = access?.update == true) { hours ->
+                controller.submitExtend(row, hours, detail)
+            }
+        }
+    }
     if (asPage) {
         check(detail != null)
-        WorkspaceDetail(controller, detail, row, now, onExpired, dismiss, onChat, controls, links)
+        WorkspaceDetail(controller, detail, row, now, onExpired, dismiss, onChat, controls, schedule, links)
     } else if (log) {
         key(row.build.id) { BuildLog(builds, row, now, onExpired) { log = false } }
     } else {

@@ -2,6 +2,7 @@ package com.coder.agents.workspaces
 
 import com.coder.agents.conversation.assertBody
 import com.coder.agents.workspaces.WorkspaceAction.*
+import java.time.Instant
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Assert.*
 import org.junit.Test
@@ -89,6 +90,13 @@ class WorkspaceActionsTest {
         val target = """{"resource_type":"workspace","resource_id":"w","owner_id":"u"}"""
         permission.assertBody("""{"checks":{"start":{"object":$target,"action":"start"},
             "stop":{"object":$target,"action":"stop"},"update":{"object":$target,"action":"update"}}}""")
+    }
+
+    @Test fun `extend puts the iso deadline on the workspace extend path`() {
+        val request = requests.extend("w", Instant.parse("2026-01-01T19:00:00Z"))
+        assertEquals("PUT", request.method)
+        assertEquals("/api/v2/workspaces/w/extend", request.url.encodedPath)
+        request.assertBody("""{"deadline":"2026-01-01T19:00:00Z"}""")
     }
 
     @Test fun `favorite sends an empty put or delete on the workspace favorite path`() {

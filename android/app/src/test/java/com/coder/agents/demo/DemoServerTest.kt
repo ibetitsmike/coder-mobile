@@ -18,6 +18,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
@@ -121,6 +124,26 @@ class DemoServerTest {
                 assertEquals(listOf(first.id, second.id), pins().map { it.id })
                 change(first.id, ChatEdit.Pin(false))
                 assertEquals(listOf(second.id), pins().map { it.id })
+            }
+        }
+    }
+
+    @Test fun `an extend moves the demo deadline and a body without one is refused`() = runBlocking {
+        demo { session ->
+            withTimeout(10_000) {
+                val builds = WorkspaceBuilds(origin, session::request)
+                suspend fun rows() = decodeWorkspacePage(session.get(WorkspaceRequests(origin).page("owner:me", 0))).rows
+                val row = rows().first { it.build.status == "running" && it.build.deadline != null }
+                val next = requireNotNull(row.build.deadline).plusSeconds(3600)
+                builds.extend(row.id, next)
+                val after = rows().first { it.id == row.id }
+                assertEquals(next, after.build.deadline)
+                // The server also moves the build's updated_at, so the 24 hour cap follows.
+                assertTrue(requireNotNull(after.build.updated) > requireNotNull(row.build.updated))
+                val empty = Request.Builder().url(origin.resolve("/api/v2/workspaces/${row.id}/extend")!!)
+                    .put("{}".toRequestBody("application/json".toMediaType())).build()
+                val refused = runCatching { session.request(empty) }.exceptionOrNull()
+                assertEquals(404, (refused as HttpFailure).status)
             }
         }
     }

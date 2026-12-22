@@ -5,15 +5,20 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.coder.agents.R
+import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private data class WorkspaceWrite(val id: String, val action: WorkspaceAction)
 
-internal class WorkspaceFailure(val row: Workspace, val error: Exception)
+internal class WorkspaceFailure(val row: Workspace, val error: Exception, val message: Int = R.string.ws_action_failed)
+
+private class Extend(val buildId: String, val deadline: Instant, val job: Job)
 
 internal class WorkspaceController(
     val userId: String,
@@ -30,8 +35,10 @@ internal class WorkspaceController(
         private set
     private val writes = mutableStateMapOf<WorkspaceWrite, Job>()
     private val favorites = mutableMapOf<String, Job>()
+    private val extends = mutableStateMapOf<String, Extend>()
     private val errors = mutableStateListOf<WorkspaceFailure>()
     val failure get() = errors.firstOrNull()
+    var extended by mutableStateOf<Workspace?>(null)
 
     fun apply(query: WorkspaceQuery) {
         if (this.query == query) return
@@ -70,7 +77,7 @@ internal class WorkspaceController(
         if (row.id in favorites) return null
         fun show(on: Boolean) {
             feed.patch(row.id) { it.copy(favorite = on) }
-            detail?.patchFavorite(row.id, on)
+            detail?.patch(row.id) { it.copy(favorite = on) }
         }
         show(!row.favorite)
         val job = scope.launch(start = CoroutineStart.LAZY) {
@@ -95,10 +102,49 @@ internal class WorkspaceController(
         errors.remove(error)
     }
 
+    // The row with the deadline the user chose, until the server confirms or
+    // refuses it. The feeds keep the server's own value underneath.
+    fun withPendingDeadline(row: Workspace): Workspace =
+        extends[row.id]?.takeIf { it.buildId == row.build.id }?.let { row.withDeadline(it.deadline) } ?: row
+
+    // WorkspaceScheduleControls.tsx:147-176. Each press moves the shown deadline
+    // and restarts the wait, so quick presses send one request. The job does not
+    // belong to the page, so leaving it loses no press.
+    fun submitExtend(row: Workspace, hours: Long, detail: WorkspaceDetailFeed? = null): Job? {
+        val next = WorkspaceSchedule.deadline(withPendingDeadline(row))?.plusSeconds(hours * 3600) ?: return null
+        extends[row.id]?.job?.cancel()
+        val job = scope.launch(start = CoroutineStart.LAZY) {
+            try {
+                delay(500)
+                builds.extend(row.id, next)
+                val confirm = { it: Workspace -> if (it.build.id == row.build.id) it.withDeadline(next) else it }
+                feed.patch(row.id, confirm)
+                detail?.patch(row.id, confirm)
+                extended = row
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                errors.add(WorkspaceFailure(row, e, R.string.ws_extend_failed))
+            } finally {
+                // A newer press may have replaced this one.
+                if (extends[row.id]?.job === coroutineContext[Job]) {
+                    extends.remove(row.id)
+                    feed.refresh()
+                }
+            }
+        }
+        extends[row.id] = Extend(row.build.id, next, job)
+        job.start()
+        return job
+    }
+
     fun cancel() {
         writes.values.toList().forEach { it.cancel() }
         writes.clear()
         favorites.values.toList().forEach { it.cancel() }
         favorites.clear()
+        val waiting = extends.values.map { it.job }
+        extends.clear()
+        waiting.forEach { it.cancel() }
     }
 }

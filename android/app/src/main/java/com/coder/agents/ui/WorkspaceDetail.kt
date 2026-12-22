@@ -7,6 +7,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
@@ -17,6 +18,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.coder.agents.R
 import com.coder.agents.conversation.Overflow
@@ -26,9 +28,16 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.coder.agents.auth.SessionExpired
 import com.coder.agents.workspaces.Workspace
+import com.coder.agents.workspaces.Autostop
 import com.coder.agents.workspaces.WorkspaceController
 import com.coder.agents.workspaces.WorkspaceDetailFeed
+import com.coder.agents.workspaces.WorkspaceSchedule
+import com.coder.agents.workspaces.autostop
+import com.coder.agents.workspaces.timeLeft
 import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import kotlinx.coroutines.CancellationException
 
 @Composable
@@ -41,6 +50,7 @@ internal fun WorkspaceDetail(
     onBack: () -> Unit,
     onChat: (String) -> Unit,
     controls: @Composable () -> Unit,
+    schedule: @Composable () -> Unit,
     links: @Composable () -> Unit,
 ) {
     val colors = CoderTheme.colors
@@ -67,7 +77,8 @@ internal fun WorkspaceDetail(
             IconButton(onClick = onBack) {
                 Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back))
             }
-            Text(stringResource(R.string.workspaces_title), Modifier.weight(1f), style = type.listTitle)
+            Text(stringResource(R.string.workspaces_title), Modifier.weight(1f), style = type.listTitle,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (row.ownerId == controller.userId) IconButton(onClick = { controller.submitFavorite(row, detail) }) {
                 Icon(painterResource(if (row.favorite) R.drawable.ic_star_filled else R.drawable.ic_star),
                     stringResource(if (row.favorite) R.string.ws_unfavorite else R.string.ws_favorite))
@@ -91,6 +102,7 @@ internal fun WorkspaceDetail(
                 controls()
             }
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                schedule()
                 for (agent in row.agents) AgentSections(detail, row, agent)
                 row.chatId?.let { chat ->
                     DetailSection(stringResource(R.string.ws_chats)) {
@@ -114,4 +126,42 @@ internal fun WorkspaceDetail(
         }
     }
     if (history) BuildHistorySheet(controller.builds, row, now, onExpired) { history = false }
+}
+
+// Shown only while the workspace is on and has a deadline
+// (WorkspaceScheduleControls.tsx:292-308).
+@Composable
+internal fun ScheduleSection(row: Workspace, now: Instant, canUpdate: Boolean, onExtend: (Long) -> Unit) {
+    val deadline = WorkspaceSchedule.deadline(row) ?: return
+    val colors = CoderTheme.colors
+    val stop = autostop(row, deadline, now)
+    val left = timeLeft(now, deadline)
+    SettingsGroup {
+        FlowRow(Modifier.fillMaxWidth().padding(vertical = 8.dp), itemVerticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(Modifier.weight(1f).widthIn(min = 160.dp).heightIn(min = 48.dp).semantics(mergeDescendants = true) {},
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                DetailIcon(R.drawable.ic_clock)
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(stringResource(R.string.ws_schedule_stops_at, DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
+                        .format(deadline.atZone(ZoneId.systemDefault()))), style = CoderTheme.type.listTitle)
+                    Text(when (stop) {
+                        Autostop.RequiredSoon -> stringResource(R.string.ws_schedule_required_soon)
+                        Autostop.ShuttingDown -> stringResource(R.string.ws_schedule_shutting_down)
+                        Autostop.StopSoon, Autostop.Stop -> stringResource(left.text, left.count)
+                    }, style = CoderTheme.type.caption, color =
+                        if (stop == Autostop.RequiredSoon || stop == Autostop.StopSoon) colors.contentDestructive else colors.contentSecondary)
+                }
+            }
+            if (canUpdate) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { onExtend(-1) }, Modifier.width(48.dp), contentPadding = PaddingValues(0.dp),
+                    enabled = WorkspaceSchedule.canSubtractHour(deadline, now)) {
+                    Icon(painterResource(R.drawable.ic_minus), stringResource(R.string.ws_schedule_subtract_hour), Modifier.size(20.dp))
+                }
+                OutlinedButton(onClick = { onExtend(1) }, enabled = WorkspaceSchedule.canAddHour(deadline, row)) {
+                    Text(stringResource(R.string.ws_schedule_add_hour), style = CoderTheme.type.button)
+                }
+            }
+        }
+    }
 }

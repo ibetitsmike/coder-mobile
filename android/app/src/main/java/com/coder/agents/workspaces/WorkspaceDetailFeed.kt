@@ -51,8 +51,8 @@ internal class WorkspaceDetailFeed(
         return live.copy(chatId = row.chatId)
     }
 
-    fun patchFavorite(id: String, on: Boolean) {
-        workspace = workspace?.let { if (it.id == id) it.copy(favorite = on) else it }
+    fun patch(id: String, update: (Workspace) -> Workspace) {
+        workspace = workspace?.let { if (it.id == id) update(it) else it }
     }
 
     suspend fun run(id: String) = coroutineScope {

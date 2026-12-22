@@ -20,6 +20,8 @@ internal data class WorkspaceBuild(
     val logsOverflowed: Boolean = false,
     val versionName: String? = null,
     val deadline: Instant? = null,
+    val maxDeadline: Instant? = null,
+    val updated: Instant? = null,
 ) {
     val active get() = status.isActiveBuild()
 }
@@ -77,6 +79,8 @@ internal fun decodeWorkspaceBuild(row: JSONObject, workspaceId: String): Workspa
         logsOverflowed = job?.opt("logs_overflowed") == true,
         versionName = row.string("template_version_name"),
         deadline = row.time("deadline"),
+        maxDeadline = row.time("max_deadline"),
+        updated = row.time("updated_at"),
     )
 }
 
@@ -118,3 +122,5 @@ internal fun JSONObject.time(key: String): Instant? = try {
 } catch (_: DateTimeParseException) {
     null
 }
+
+internal fun Workspace.withDeadline(deadline: Instant) = copy(build = build.copy(deadline = deadline))

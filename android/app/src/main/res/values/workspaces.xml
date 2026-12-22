@@ -26,6 +26,25 @@
     <string name="ws_no_logs">No logs available</string>
     <string name="ws_chats">Agent chats</string>
     <string name="ws_unhealthy">Unhealthy</string>
+    <string name="ws_schedule_stops_at">Stops at %1$s</string>
+    <string name="ws_schedule_required_soon">Required to stop soon</string>
+    <string name="ws_schedule_shutting_down">Workspace is shutting down</string>
+    <string name="ws_schedule_add_hour">+1 hour</string>
+    <string name="ws_schedule_subtract_hour">Subtract 1 hour from deadline</string>
+    <string name="ws_schedule_extended">Shutdown time for &quot;%1$s&quot; updated successfully.</string>
+    <string name="ws_extend_failed">Failed to update shutdown time for &quot;%1$s&quot;. Please try again.</string>
+    <!-- The counted forms start at 2, as in dayjs. -->
+    <string name="ws_stop_in_seconds">Stop in a few seconds</string>
+    <string name="ws_stop_in_minute">Stop in a minute</string>
+    <string name="ws_stop_in_minutes" tools:ignore="PluralsCandidate">Stop in %1$d minutes</string>
+    <string name="ws_stop_in_hour">Stop in an hour</string>
+    <string name="ws_stop_in_hours" tools:ignore="PluralsCandidate">Stop in %1$d hours</string>
+    <string name="ws_stop_in_day">Stop in a day</string>
+    <string name="ws_stop_in_days" tools:ignore="PluralsCandidate">Stop in %1$d days</string>
+    <string name="ws_stop_in_month">Stop in a month</string>
+    <string name="ws_stop_in_months" tools:ignore="PluralsCandidate">Stop in %1$d months</string>
+    <string name="ws_stop_in_year">Stop in a year</string>
+    <string name="ws_stop_in_years" tools:ignore="PluralsCandidate">Stop in %1$d years</string>
     <string name="ws_details">Details</string>
     <string name="ws_detail_owner">Owner</string>
     <string name="ws_detail_template">Template</string>
