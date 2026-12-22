@@ -6,10 +6,10 @@ import java.time.Instant
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ChatCostsTest {
@@ -18,7 +18,7 @@ class ChatCostsTest {
 
     @Test fun `a failed cost request leaves nothing instead of a fake zero`() = runBlocking {
         var failing = true
-        val costs = ChatCosts(FakeCosts { if (failing) throw IOException("down") else ChatCost(5_000) })
+        val costs = ChatCosts({ if (failing) throw IOException("down") else ChatCost(5_000) })
         val entry = costs.entry("r")
         entry.load()
         assertNull(entry.cost)
@@ -30,7 +30,7 @@ class ChatCostsTest {
 
     @Test fun `a fresh cost is not fetched again until its turn ends`() = runBlocking {
         val calls = AtomicInteger()
-        val costs = ChatCosts(FakeCosts { calls.incrementAndGet(); ChatCost(1_284_000) })
+        val costs = ChatCosts({ calls.incrementAndGet(); ChatCost(1_284_000) })
         val entry = costs.entry("r")
         entry.load()
         entry.load()
@@ -43,20 +43,20 @@ class ChatCostsTest {
     @Test fun `loads cap the parallel requests`() = runBlocking {
         val gate = AtomicInteger()
         val peak = AtomicInteger()
-        val costs = ChatCosts(FakeCosts {
+        val costs = ChatCosts({
             val now = gate.incrementAndGet()
             peak.accumulateAndGet(now, ::maxOf)
-            Thread.sleep(20)
+            delay(20)
             gate.decrementAndGet()
             ChatCost(1)
         })
         val entries = (1..12).map { costs.entry("r$it") }
         entries.map { async { it.load() } }.awaitAll()
-        assertTrue(peak.get() <= 4)
+        assertEquals(4, peak.get())
     }
 
     @Test fun `a turn end reports the root once and again only after it works`() {
-        val costs = ChatCosts(FakeCosts { ChatCost() })
+        val costs = ChatCosts({ ChatCost() })
         costs.turnEnds(listOf(chat("r", status = "running")))
         assertEquals(emptyList<String>(), costs.turnEnds(listOf(chat("r", status = "running"))))
         assertEquals(listOf("r"), costs.turnEnds(listOf(chat("r", status = "waiting"))))
@@ -66,28 +66,16 @@ class ChatCostsTest {
     }
 
     @Test fun `the turn end of a subagent counts for its root`() {
-        val costs = ChatCosts(FakeCosts { ChatCost() })
+        val costs = ChatCosts({ ChatCost() })
         val root = ChatSummary("r", "t", "waiting", Instant.now(), children = listOf(chat("c1")))
         costs.turnEnds(listOf(ChatSummary("r", "t", "running", Instant.now(), children = listOf(chat("c1")))))
         assertEquals(listOf("r"), costs.turnEnds(listOf(root)))
     }
 
     @Test fun `a root that leaves the rows forgets its working state`() {
-        val costs = ChatCosts(FakeCosts { ChatCost() })
+        val costs = ChatCosts({ ChatCost() })
         costs.turnEnds(listOf(chat("r", status = "running")))
         costs.turnEnds(emptyList())
         assertEquals(emptyList<String>(), costs.turnEnds(listOf(chat("r"))))
     }
-}
-
-private class FakeCosts(private val fetch: suspend (String) -> ChatCost?) : ChatSource {
-    override val userId = "me"
-    override val writes = ChatWrites { _, _ -> error("not called") }
-    override suspend fun propose(id: String) = error("not called")
-    override suspend fun workspaceName(chat: ChatSummary) = error("not called")
-    override suspend fun page(query: ChatQuery, offset: Int) = error("not called")
-    override suspend fun projects() = error("not called")
-    override suspend fun showsCost() = error("not called")
-    override suspend fun chatCost(root: String) = fetch(root)
-    override suspend fun watch(onOpen: () -> Unit, onUpdate: (ChatWatch) -> Unit) = error("not called")
 }

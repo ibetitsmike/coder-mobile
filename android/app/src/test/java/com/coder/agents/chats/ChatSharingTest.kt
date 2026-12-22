@@ -16,13 +16,17 @@ class ChatSharingTest {
     private val chat = ChatSummary("chat", "Title", "waiting", Instant.EPOCH,
         ownerId = "me", organizationId = "org")
 
+    private fun user(id: String) = ShareOption.User(ShareMember(id, id, null, null))
+    private fun group(id: String) = ShareOption.Group(ShareGroup(id, id, "", 1, "org"))
+
     private class FakeSource(
         private val acls: MutableMap<String, ChatAcl> = mutableMapOf(),
         var aclFailure: Exception? = null,
+        var changeFailure: Exception? = null,
         var directoryFailure: Exception? = null,
         var allowed: Boolean = true,
     ) : ChatSource {
-        val changes = mutableListOf<Pair<String, AclChange>>()
+        val changes = mutableListOf<Triple<String, String, Boolean>>()
         var refetches = 0
         override val userId = "me"
         override val origin = "https://coder.example.com".toHttpUrl()
@@ -38,22 +42,13 @@ class ChatSharingTest {
             aclFailure?.let { throw it }
             return acls[chatId] ?: ChatAcl()
         }
-        override suspend fun changeAcl(chatId: String, edit: AclChange) {
-            changes.add(chatId to edit)
-            aclFailure?.let { throw it }
+        override suspend fun changeAcl(chatId: String, target: ShareOption, read: Boolean) {
+            changes.add(Triple(chatId, target.id, read))
+            changeFailure?.let { throw it }
             val current = acls[chatId] ?: ChatAcl()
-            acls[chatId] = when (edit) {
-                is AclChange.User -> if (edit.read) {
-                    current.copy(users = current.users + ChatAclUser(edit.id, edit.id, null, "read"))
-                } else {
-                    current.copy(users = current.users.filter { it.id != edit.id })
-                }
-                is AclChange.Group -> if (edit.read) {
-                    current.copy(groups = current.groups +
-                        ChatAclGroup(edit.id, edit.id, edit.id, 1, "org", "read"))
-                } else {
-                    current.copy(groups = current.groups.filter { it.id != edit.id })
-                }
+            acls[chatId] = when (target) {
+                is ShareOption.User -> current.copy(users = current.users.filter { it.id != target.id } + listOfNotNull(target.member.takeIf { read }))
+                is ShareOption.Group -> current.copy(groups = current.groups.filter { it.id != target.id } + listOfNotNull(target.group.takeIf { read }))
             }
         }
         override suspend fun shareDirectory(organization: String): ShareDirectory {
@@ -82,14 +77,12 @@ class ChatSharingTest {
                         "total_member_count":4,"organization_id":"org","role":"read"}]}
         """.trimIndent())
         assertEquals(listOf("u", "u2"), acl.users.map { it.id })
-        assertEquals("admin", acl.users[1].role)
         assertEquals("Release managers", acl.groups.single().displayName)
         assertEquals(4, acl.groups.single().totalMemberCount)
         assertEquals("org", acl.groups.single().organizationId)
         assertEquals(ChatAcl(), decodeChatAcl("{}"))
         val sparse = decodeChatAcl("""{"users":[{"id":"u","username":"sam"}],"groups":[{"id":"g","name":"g"}]}""")
         assertNull(sparse.users.single().name)
-        assertEquals("", sparse.users.single().role)
         assertEquals(0, sparse.groups.single().totalMemberCount)
     }
 
@@ -119,8 +112,8 @@ class ChatSharingTest {
             ),
         )
         val acl = ChatAcl(
-            users = listOf(ChatAclUser("u", "sam", "Sam Ortiz", "read")),
-            groups = listOf(ChatAclGroup("g2", "platform", "Platform team", 7, "org", "read")),
+            users = listOf(ShareMember("u", "sam", "Sam Ortiz", null)),
+            groups = listOf(ShareGroup("g2", "platform", "Platform team", 7, "org")),
         )
         assertEquals(listOf("g", "u2"), shareOptions(directory, acl, "me", "").map { it.id })
         // Users match on name, username or email; groups on display or group name.
@@ -144,14 +137,14 @@ class ChatSharingTest {
         assertEquals("0", membersUrl.queryParameter("limit"))
         assertEquals("/api/v2/organizations/org/groups", requests.groups("org").encodedPath)
         fun body(request: okhttp3.Request) = Buffer().also { request.body!!.writeTo(it) }.readUtf8()
-        val add = requests.change("chat", AclChange.User("u", true))
+        val add = requests.change("chat", user("u"), true)
         assertEquals("PATCH", add.method)
         assertEquals("/api/v2/chats/chat/acl", add.url.encodedPath)
         assertEquals("""{"user_roles":{"u":"read"}}""", body(add))
-        assertEquals("""{"user_roles":{"u":""}}""", body(requests.change("chat", AclChange.User("u", false))))
-        assertEquals("""{"group_roles":{"g":"read"}}""", body(requests.change("chat", AclChange.Group("g", true))))
-        assertEquals("""{"group_roles":{"g":""}}""", body(requests.change("chat", AclChange.Group("g", false))))
-        val permissions = requests.permissions("chat", "me", "org")
+        assertEquals("""{"user_roles":{"u":""}}""", body(requests.change("chat", user("u"), false)))
+        assertEquals("""{"group_roles":{"g":"read"}}""", body(requests.change("chat", group("g"), true)))
+        assertEquals("""{"group_roles":{"g":""}}""", body(requests.change("chat", group("g"), false)))
+        val permissions = requests.permissions("me", "org")
         assertEquals("POST", permissions.method)
         assertEquals("/api/v2/authcheck", permissions.url.encodedPath)
         assertEquals(
@@ -185,9 +178,9 @@ class ChatSharingTest {
 
     @Test fun `a fresh model loads one chat's acl and keeps failures retryable`() = runBlocking {
         val source = FakeSource(mutableMapOf("chat" to ChatAcl(
-            users = listOf(ChatAclUser("u", "sam", "Sam Ortiz", "read")),
-            groups = listOf(ChatAclGroup("g", "release", "Release managers", 4, "org", "read")),
-        ), "other" to ChatAcl(users = listOf(ChatAclUser("u2", "lena", null, "read")))))
+            users = listOf(ShareMember("u", "sam", "Sam Ortiz", null)),
+            groups = listOf(ShareGroup("g", "release", "Release managers", 4, "org")),
+        ), "other" to ChatAcl(users = listOf(ShareMember("u2", "lena", null, null)))))
         val model = ChatSharingModel(chat, source) {}
         assertTrue(model.pending)
         model.load()
@@ -223,22 +216,22 @@ class ChatSharingTest {
         var done = 0
         // UNDISPATCHED runs the change on this thread, so a second change
         // while it is saving is refused (ChatSharingPopover.tsx:232).
-        model.change(AclChange.User("u", true), CoroutineScope(coroutineContext)) { done++ }
+        model.change(user("u"), true, CoroutineScope(coroutineContext)) { done++ }
         assertFalse(model.mutating)
         assertEquals(1, done)
-        assertEquals(listOf("chat" to AclChange.User("u", true)), source.changes)
+        assertEquals(listOf(Triple("chat", "u", true)), source.changes)
         assertEquals(2, source.refetches)
         assertEquals(listOf("u"), model.users.map { it.id })
         assertNull(model.failure)
         model.selection = ShareOption.User(ShareMember("u2", "lena", null, "lena@example.com"))
-        model.change(AclChange.User("u2", true), CoroutineScope(coroutineContext)) { done++ }
+        model.change(user("u2"), true, CoroutineScope(coroutineContext)) { done++ }
         assertEquals(2, done)
         assertNull(model.selection)
         assertEquals(listOf("u", "u2"), model.users.map { it.id })
     }
 
     @Test fun `a failed change reports the server message and keeps the previous list`() = runBlocking {
-        val acl = ChatAcl(users = listOf(ChatAclUser("u", "sam", "Sam Ortiz", "read")))
+        val acl = ChatAcl(users = listOf(ShareMember("u", "sam", "Sam Ortiz", null)))
         val source = FakeSource(mutableMapOf("chat" to acl))
         source.aclFailure = com.coder.agents.auth.HttpFailure(403, "not allowed")
         val model = ChatSharingModel(chat, source) {}
@@ -249,9 +242,27 @@ class ChatSharingTest {
         model.retry()
         model.load()
         assertEquals(listOf("u"), model.users.map { it.id })
-        source.aclFailure = com.coder.agents.auth.HttpFailure(403, "not allowed")
-        model.change(AclChange.Group("g", true), CoroutineScope(coroutineContext)) {}
+        source.changeFailure = com.coder.agents.auth.HttpFailure(403, "not allowed")
+        model.change(group("g"), true, CoroutineScope(coroutineContext)) {}
         assertEquals("not allowed", (model.failure as com.coder.agents.auth.HttpFailure).apiMessage)
         assertEquals(listOf("u"), model.users.map { it.id })
+    }
+
+    @Test fun `a saved change with a failed refetch drops the outdated list and offers Retry`() = runBlocking {
+        val source = FakeSource(mutableMapOf("chat" to ChatAcl(users = listOf(ShareMember("u", "sam", null, null)))))
+        val model = ChatSharingModel(chat, source) {}
+        model.load()
+        source.aclFailure = java.io.IOException("down")
+        var done = 0
+        model.change(user("u"), false, CoroutineScope(coroutineContext)) { done++ }
+        assertEquals(1, done)
+        assertNull(model.acl)
+        assertEquals("down", model.failure?.message)
+        source.aclFailure = null
+        model.retry()
+        model.load()
+        assertTrue(model.isEmpty)
+        assertNull(model.failure)
+        assertFalse(model.mutating)
     }
 }

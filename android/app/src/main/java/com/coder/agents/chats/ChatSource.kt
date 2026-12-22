@@ -29,7 +29,7 @@ internal interface ChatSource {
     // Chat sharing (issue 14): the chat's ACL, its changes, the picker
     // directory and the share authorization asked when the menu opens.
     suspend fun chatAcl(chatId: String): ChatAcl
-    suspend fun changeAcl(chatId: String, edit: AclChange)
+    suspend fun changeAcl(chatId: String, target: ShareOption, read: Boolean)
     suspend fun shareDirectory(organization: String): ShareDirectory
     suspend fun shareAllowed(chat: ChatSummary): Boolean
     suspend fun watch(onOpen: () -> Unit, onUpdate: (ChatWatch) -> Unit)
@@ -94,7 +94,7 @@ internal class DeploymentChats(
 
     override suspend fun chatAcl(chatId: String): ChatAcl = session.chatAcl(chatId)
 
-    override suspend fun changeAcl(chatId: String, edit: AclChange) = session.changeAcl(chatId, edit)
+    override suspend fun changeAcl(chatId: String, target: ShareOption, read: Boolean) = session.changeAcl(chatId, target, read)
 
     override suspend fun shareDirectory(organization: String): ShareDirectory = session.shareDirectory(organization)
 

@@ -182,7 +182,7 @@ private fun Page(
         }
     }
     // Costs load per row while it is on screen and refetch when its turn ends.
-    val costs = remember { ChatCosts(source) }
+    val costs = remember { ChatCosts(source::chatCost) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle, costs) {
         lifecycle.repeatOnStart(onExpired) {

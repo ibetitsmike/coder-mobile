@@ -45,7 +45,7 @@ internal class DemoChats(
                 (acl.optJSONArray("users") ?: JSONArray()).rows().toMutableList(),
                 (acl.optJSONArray("groups") ?: JSONArray()).rows().toMutableList(),
             )
-        }.toMutableMap()
+        }.onEach { (id, acl) -> chats.getValue(id).row.put("shared", acl.first.isNotEmpty() || acl.second.isNotEmpty()) }
     }
 
     fun handle(method: String, url: HttpUrl, body: JSONObject): String? {

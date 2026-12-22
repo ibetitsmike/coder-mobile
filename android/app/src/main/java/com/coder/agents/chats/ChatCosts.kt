@@ -12,7 +12,7 @@ import com.coder.agents.auth.SessionExpired
 // (ProjectPageModel.observeCost). A small gate caps the parallel requests.
 // A request without data, failed or unpriced, leaves the badge empty
 // (ProjectChatCost): nothing, never a fake $0.00.
-internal class ChatCosts(private val source: ChatSource, parallel: Int = 4) {
+internal class ChatCosts(private val fetch: suspend (root: String) -> ChatCost?, parallel: Int = 4) {
     inner class Entry internal constructor(private val root: String) {
         var cost by mutableStateOf<ChatCost?>(null)
             private set
@@ -29,7 +29,7 @@ internal class ChatCosts(private val source: ChatSource, parallel: Int = 4) {
             gate.acquire()
             try {
                 cost = try {
-                    source.chatCost(root)
+                    fetch(root)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: SessionExpired) {

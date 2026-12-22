@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -18,8 +19,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedTextField
@@ -30,6 +34,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,9 +58,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.coder.agents.R
 import com.coder.agents.auth.HttpFailure
-import com.coder.agents.chats.AclChange
-import com.coder.agents.chats.ChatAclGroup
 import com.coder.agents.chats.ChatSharingModel
+import com.coder.agents.chats.ShareGroup
 import com.coder.agents.chats.ShareOption
 import com.coder.agents.ui.theme.CoderTheme
 import kotlinx.coroutines.launch
@@ -73,6 +77,17 @@ internal fun ChatSharingSheet(
     val context = LocalContext.current
     val title = stringResource(R.string.share_title)
     LaunchedEffect(model.attempt) { model.load() }
+    fun change(target: ShareOption, read: Boolean) {
+        model.resetCopied()
+        val group = target is ShareOption.Group
+        model.change(target, read, scope) {
+            onChanged()
+            notify(when {
+                read -> if (group) R.string.share_added_group else R.string.share_added_member
+                else -> if (group) R.string.share_removed_group else R.string.share_removed_member
+            })
+        }
+    }
     AgentSheet(onDismissRequest = onDismiss, skipPartiallyExpanded = false,
         modifier = Modifier.semantics { paneTitle = title }) {
         var picker by remember { mutableStateOf(false) }
@@ -88,7 +103,7 @@ internal fun ChatSharingSheet(
                         .setPrimaryClip(ClipData.newPlainText(title, link))
                     model.markCopied()
                 }) {
-                    Icon(painterResource(if (model.copied) R.drawable.ic_check else R.drawable.ic_external),
+                    Icon(painterResource(if (model.copied) R.drawable.ic_check else R.drawable.ic_link),
                         null, Modifier.size(16.dp), tint = CoderTheme.colors.contentSecondary)
                     Spacer(Modifier.width(6.dp))
                     Text(stringResource(if (model.copied) R.string.share_copied else R.string.share_copy_link))
@@ -123,18 +138,7 @@ internal fun ChatSharingSheet(
                     )
                 }
                 TextButton(onClick = {
-                    val edit = when (selection) {
-                        null -> return@TextButton
-                        is ShareOption.Group -> AclChange.Group(selection.id, read = true)
-                        is ShareOption.User -> AclChange.User(selection.id, read = true)
-                    }
-                    model.resetCopied()
-                    val message = if (edit is AclChange.Group) R.string.share_added_group else R.string.share_added_member
-                    model.change(edit, scope) {
-                        model.selection = null
-                        onChanged()
-                        notify(message)
-                    }
+                    selection?.let { change(it, read = true) }
                 }, enabled = model.canAdd) {
                     Text(stringResource(R.string.share_add))
                     if (model.mutating) {
@@ -163,24 +167,13 @@ internal fun ChatSharingSheet(
                         Text(stringResource(R.string.share_column_role), style = CoderTheme.type.bodySmall,
                             color = CoderTheme.colors.contentSecondary)
                     }
-                    model.groups.forEach { group ->
-                        ShareEntry(groupTitle(group), groupSubtitle(group), groupIcon = true, enabled = !model.mutating) {
-                            model.resetCopied()
-                            val message = R.string.share_removed_group
-                            model.change(AclChange.Group(group.id, read = false), scope) {
-                                onChanged()
-                                notify(message)
-                            }
+                    (model.groups.map { ShareOption.Group(it) } + model.users.map { ShareOption.User(it) }).forEach { entry ->
+                        val subtitle = when (entry) {
+                            is ShareOption.Group -> groupSubtitle(entry.group)
+                            is ShareOption.User -> entry.member.name
                         }
-                    }
-                    model.users.forEach { user ->
-                        ShareEntry(user.username, user.name, groupIcon = false, enabled = !model.mutating) {
-                            model.resetCopied()
-                            val message = R.string.share_removed_member
-                            model.change(AclChange.User(user.id, read = false), scope) {
-                                onChanged()
-                                notify(message)
-                            }
+                        key(entry.id) {
+                            ShareEntry(entry.title, subtitle, entry is ShareOption.Group, !model.mutating) { change(entry, read = false) }
                         }
                     }
                 }
@@ -190,12 +183,9 @@ internal fun ChatSharingSheet(
     }
 }
 
-// A group row shows display_name or name, with the member count or the
-// everyone subtitle (ChatSharingPopover.tsx:130-157).
-internal fun groupTitle(group: ChatAclGroup) = group.displayName.ifBlank { group.name }
-
+// ChatSharingPopover.tsx:130-157.
 @Composable
-private fun groupSubtitle(group: ChatAclGroup): String = when {
+private fun groupSubtitle(group: ShareGroup): String = when {
     group.id == group.organizationId -> stringResource(R.string.share_group_everyone)
     group.totalMemberCount == 1 -> stringResource(R.string.share_group_one_member)
     else -> stringResource(R.string.share_group_members, group.totalMemberCount)
@@ -203,20 +193,13 @@ private fun groupSubtitle(group: ChatAclGroup): String = when {
 
 @Composable
 private fun shareSubtitle(option: ShareOption): String? = when (option) {
-    is ShareOption.Group -> pickerSubtitle(option.group)
+    is ShareOption.Group -> groupSubtitle(option.group)
     is ShareOption.User -> option.member.email
 }
 
 @Composable
-private fun pickerSubtitle(group: com.coder.agents.chats.ShareGroup): String = when {
-    group.id == group.organizationId -> stringResource(R.string.share_group_everyone)
-    group.totalMemberCount == 1 -> stringResource(R.string.share_group_one_member)
-    else -> stringResource(R.string.share_group_members, group.totalMemberCount)
-}
-
-@Composable
 private fun ShareEntry(title: String, subtitle: String?, groupIcon: Boolean, enabled: Boolean, remove: () -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 24.dp),
+    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(start = 24.dp, end = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(painterResource(if (groupIcon) R.drawable.ic_shared else R.drawable.ic_person), null,
             Modifier.size(24.dp), tint = CoderTheme.colors.contentSecondary)
@@ -229,12 +212,16 @@ private fun ShareEntry(title: String, subtitle: String?, groupIcon: Boolean, ena
             Text(stringResource(R.string.share_role_read), Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                 style = CoderTheme.type.caption, color = CoderTheme.colors.contentSecondary)
         }
-        // The row's only menu item is Remove (:70-94).
-        val menuLabel = stringResource(R.string.share_open_menu)
-        TextButton(onClick = remove, enabled = enabled,
-            modifier = Modifier.semantics { contentDescription = menuLabel }.clearAndSetSemantics {}) {
-            Icon(painterResource(R.drawable.ic_more), null, Modifier.size(20.dp),
-                tint = CoderTheme.colors.contentSecondary)
+        var menu by remember { mutableStateOf(false) }
+        Box {
+            IconButton(onClick = { menu = true }, enabled = enabled) {
+                Icon(painterResource(R.drawable.ic_more), stringResource(R.string.share_open_menu), Modifier.size(20.dp),
+                    tint = CoderTheme.colors.contentSecondary)
+            }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(text = { Text(stringResource(R.string.share_remove), color = CoderTheme.colors.contentDestructive) },
+                    onClick = { menu = false; remove() })
+            }
         }
     }
 }

@@ -30,12 +30,10 @@ import com.coder.agents.chats.ChatProject
 import com.coder.agents.chats.ChatQuery
 import com.coder.agents.chats.ChatSource
 import com.coder.agents.chats.ChatWatch
-import com.coder.agents.chats.AclChange
 import com.coder.agents.chats.ChatSharingModel
 import com.coder.agents.chats.ChatAcl
-import com.coder.agents.chats.ChatAclGroup
-import com.coder.agents.chats.ChatAclUser
 import com.coder.agents.chats.ShareDirectory
+import com.coder.agents.chats.ShareOption
 import com.coder.agents.chats.ShareGroup
 import com.coder.agents.chats.ShareMember
 import com.coder.agents.chats.ChatCost
@@ -212,8 +210,8 @@ private object SampleSource : ChatSource {
     var secondPin = false
     // The sharing sheets share one ACL and directory so remove and add work.
     private var sharedAcl = ChatAcl(
-        groups = listOf(ChatAclGroup("g", "release", "Release managers", 4, "org", "read")),
-        users = listOf(ChatAclUser("u", "priya", "Priya Sharma", "read")),
+        groups = listOf(ShareGroup("g", "release", "Release managers", 4, "org")),
+        users = listOf(ShareMember("u", "priya", "Priya Sharma", null)),
     )
     private val directory = ShareDirectory(
         members = listOf(
@@ -233,23 +231,13 @@ private object SampleSource : ChatSource {
     override val origin = "https://coder.example.com".toHttpUrl()
     override val writes = ChatWrites { _, _ -> }
     override suspend fun chatAcl(chatId: String): ChatAcl = sharedAcl
-    override suspend fun changeAcl(chatId: String, edit: AclChange) {
-        if (!edit.read) {
-            sharedAcl = when (edit) {
-                is AclChange.User -> sharedAcl.copy(users = sharedAcl.users.filter { it.id != edit.id })
-                is AclChange.Group -> sharedAcl.copy(groups = sharedAcl.groups.filter { it.id != edit.id })
-            }
-            return
-        }
-        when (edit) {
-            is AclChange.User -> if (sharedAcl.users.none { it.id == edit.id }) {
-                sharedAcl = sharedAcl.copy(users = sharedAcl.users + ChatAclUser(edit.id, edit.id, null, "read"))
-            }
-            is AclChange.Group -> if (sharedAcl.groups.none { it.id == edit.id }) {
-                sharedAcl = sharedAcl.copy(groups = sharedAcl.groups + ChatAclGroup(edit.id, edit.id, edit.id, 1, "org", "read"))
-            }
+    override suspend fun changeAcl(chatId: String, target: ShareOption, read: Boolean) {
+        sharedAcl = when (target) {
+            is ShareOption.User -> sharedAcl.copy(users = sharedAcl.users.filter { it.id != target.id } + listOfNotNull(target.member.takeIf { read }))
+            is ShareOption.Group -> sharedAcl.copy(groups = sharedAcl.groups.filter { it.id != target.id } + listOfNotNull(target.group.takeIf { read }))
         }
     }
+
     override suspend fun shareDirectory(organization: String) = directory
     override suspend fun shareAllowed(chat: ChatSummary) = chat.id != "5"
     override suspend fun propose(id: String) = "Add workspace quota endpoint"

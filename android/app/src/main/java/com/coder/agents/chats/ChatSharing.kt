@@ -24,48 +24,26 @@ import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
 
-// GET /api/v2/chats/{chat}/acl: who the chat is shared with and in what role
-// (ChatSharingPopover.tsx:213-216). The sheet manages one role, Read, so the
-// sheet never edits a role; the wire value is kept only for tests.
-internal data class ChatAclUser(
-    val id: String,
-    val username: String,
-    val name: String?,
-    val role: String,
-)
-
-internal data class ChatAclGroup(
-    val id: String,
-    val name: String,
-    val displayName: String,
-    val totalMemberCount: Int,
-    val organizationId: String,
-    val role: String,
-)
-
+// GET /api/v2/chats/{chat}/acl: who the chat is shared with
+// (ChatSharingPopover.tsx:213-216). Read is the only role.
 internal data class ChatAcl(
-    val users: List<ChatAclUser> = emptyList(),
-    val groups: List<ChatAclGroup> = emptyList(),
+    val users: List<ShareMember> = emptyList(),
+    val groups: List<ShareGroup> = emptyList(),
 )
 
 internal fun decodeChatAcl(body: String): ChatAcl {
     val acl = JSONObject(body)
-    val users = acl.optJSONArray("users")
-    val groups = acl.optJSONArray("groups")
     return ChatAcl(
-        users = List(users?.length() ?: 0) { users!!.getJSONObject(it).toAclUser() },
-        groups = List(groups?.length() ?: 0) { groups!!.getJSONObject(it).toAclGroup() },
+        users = acl.optJSONArray("users").rows { ShareMember(it.getString("id"), it.getString("username"), it.optional("name"), null) },
+        groups = acl.optJSONArray("groups").rows { it.toShareGroup() },
     )
 }
 
-private fun JSONObject.toAclUser() = ChatAclUser(
-    getString("id"), getString("username"), optional("name"), optional("role").orEmpty(),
-)
+private fun <T> JSONArray?.rows(decode: (JSONObject) -> T): List<T> =
+    if (this == null) emptyList() else List(length()) { decode(getJSONObject(it)) }
 
-private fun JSONObject.toAclGroup() = ChatAclGroup(
-    getString("id"), getString("name"), optional("display_name").orEmpty(),
-    optInt("total_member_count"), optional("organization_id").orEmpty(), optional("role").orEmpty(),
-)
+private fun JSONObject.toShareGroup() = ShareGroup(getString("id"), getString("name"),
+    optional("display_name").orEmpty(), optInt("total_member_count"), optional("organization_id").orEmpty())
 
 // The picker's directory (UserOrGroupAutocomplete.tsx:65-78): the
 // organization's members with user data and its groups.
@@ -89,22 +67,12 @@ internal data class ShareDirectory(
     val groups: List<ShareGroup>,
 )
 
-internal fun decodeShareDirectory(members: String, groups: String): ShareDirectory {
-    val rows = JSONObject(members).getJSONArray("members")
-    val people = List(rows.length()) { index ->
-        val row = rows.getJSONObject(index)
-        ShareMember(row.getString("user_id"), row.getString("username"), row.optional("name"), row.optional("email"))
-    }
-    val circles = JSONArray(groups)
-    return ShareDirectory(
-        members = people,
-        groups = List(circles.length()) { index ->
-            val row = circles.getJSONObject(index)
-            ShareGroup(row.getString("id"), row.getString("name"), row.optional("display_name").orEmpty(),
-                row.optInt("total_member_count"), row.optional("organization_id").orEmpty())
-        },
-    )
-}
+internal fun decodeShareDirectory(members: String, groups: String) = ShareDirectory(
+    members = JSONObject(members).getJSONArray("members").rows {
+        ShareMember(it.getString("user_id"), it.getString("username"), it.optional("name"), it.optional("email"))
+    },
+    groups = JSONArray(groups).rows { it.toShareGroup() },
+)
 
 internal sealed interface ShareOption {
     val id: String
@@ -141,13 +109,6 @@ internal fun shareOptions(
         directory.members.filter { it.matches() }.map { ShareOption.User(it) }).filter { it.id !in excluded }
 }
 
-internal sealed interface AclChange {
-    val id: String
-    val read: Boolean
-    data class User(override val id: String, override val read: Boolean) : AclChange
-    data class Group(override val id: String, override val read: Boolean) : AclChange
-}
-
 internal class ChatSharingRequests(private val origin: HttpUrl) {
     fun acl(chatId: String): HttpUrl {
         require(validResourceId(chatId))
@@ -162,8 +123,7 @@ internal class ChatSharingRequests(private val origin: HttpUrl) {
 
     // canShareChat (ChatTopBar.tsx:133-147): only the owner asks, so the
     // owner in the object is the current user.
-    fun permissions(chatId: String, owner: String, organization: String): Request {
-        require(validResourceId(chatId))
+    fun permissions(owner: String, organization: String): Request {
         val resource = JSONObject().put("resource_type", "chat").put("owner_id", owner).put("organization_id", organization)
         val checks = JSONObject().put("canShareChat", JSONObject().put("object", resource).put("action", "share"))
         return origin.authCheck(checks)
@@ -171,13 +131,10 @@ internal class ChatSharingRequests(private val origin: HttpUrl) {
 
     // PATCH /api/v2/chats/{chat}/acl with one principal; an empty role
     // removes access (ChatSharingPopover.tsx:244-309).
-    fun change(chatId: String, change: AclChange): Request {
-        require(validResourceId(chatId) && validResourceId(change.id))
-        val roles = JSONObject().put(change.id, if (change.read) "read" else "")
-        val body = when (change) {
-            is AclChange.User -> JSONObject().put("user_roles", roles)
-            is AclChange.Group -> JSONObject().put("group_roles", roles)
-        }
+    fun change(chatId: String, target: ShareOption, read: Boolean): Request {
+        require(validResourceId(target.id))
+        val key = if (target is ShareOption.Group) "group_roles" else "user_roles"
+        val body = JSONObject().put(key, JSONObject().put(target.id, if (read) "read" else ""))
         return Request.Builder().url(acl(chatId)).patch(body.jsonBody()).build()
     }
 }
@@ -186,7 +143,7 @@ internal class ChatSharingRequests(private val origin: HttpUrl) {
 // link that opens the chat in a browser.
 internal fun HttpUrl.shareLink(chatId: String): HttpUrl {
     require(validResourceId(chatId))
-    return resolve("agents")!!.newBuilder().addPathSegment(chatId).build()
+    return resolve("/agents")!!.newBuilder().addPathSegment(chatId).build()
 }
 
 // One sheet instance per open chat. A fresh model every open means stale
@@ -198,8 +155,6 @@ internal class ChatSharingModel(
     private val expired: () -> Unit,
 ) {
     var acl by mutableStateOf<ChatAcl?>(null)
-        private set
-    var loading by mutableStateOf(true)
         private set
     // The ACL load error or the last change's error. Only a load offers Retry.
     var failure by mutableStateOf<Exception?>(null)
@@ -216,15 +171,13 @@ internal class ChatSharingModel(
     var attempt by mutableIntStateOf(0)
 
     // Groups first, then the users without the current user (:239-241).
-    val groups: List<ChatAclGroup> get() = acl?.groups.orEmpty()
-    val users: List<ChatAclUser> get() = (acl?.users.orEmpty()).filter { it.id != source.userId }
+    val groups: List<ShareGroup> get() = acl?.groups.orEmpty()
+    val users: List<ShareMember> get() = (acl?.users.orEmpty()).filter { it.id != source.userId }
     val isEmpty: Boolean get() = groups.isEmpty() && users.isEmpty()
     val canAdd: Boolean get() = selection != null && !mutating
-    // The retryable state: the first ACL load has not answered yet.
-    val pending: Boolean get() = loading && acl == null && failure == null
+    val pending: Boolean get() = acl == null && failure == null
 
     fun retry() {
-        loading = true
         failure = null
         attempt++
     }
@@ -241,7 +194,6 @@ internal class ChatSharingModel(
         } catch (e: Exception) {
             failure = e
         }
-        loading = false
     }
 
     fun markCopied() {
@@ -279,27 +231,29 @@ internal class ChatSharingModel(
     }
 
     // One change at a time; the list changes only after the refetch that
-    // follows a successful change (ChatSharingPopover.tsx:232-245).
-    fun change(edit: AclChange, scope: CoroutineScope, done: () -> Unit) {
+    // follows a successful change (ChatSharingPopover.tsx:232-245). Closing the
+    // sheet does not stop a change that was already sent.
+    fun change(target: ShareOption, read: Boolean, scope: CoroutineScope, done: () -> Unit) {
         if (mutating) return
         mutating = true
         failure = null
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             withContext(NonCancellable) {
                 try {
-                    source.changeAcl(chat.id, edit)
-                    acl = source.chatAcl(chat.id)
-                    mutating = false
+                    source.changeAcl(chat.id, target, read)
                     selection = null
                     done()
-                } catch (e: SessionExpired) {
-                    mutating = false
+                    // The old list is wrong now, so a failed refetch drops it
+                    // and leaves the sheet to Retry.
+                    val fresh = runCatching { source.chatAcl(chat.id) }
+                    acl = fresh.getOrNull()
+                    fresh.getOrThrow()
+                } catch (_: SessionExpired) {
                     expired()
-                } catch (e: CancellationException) {
-                    mutating = false
                 } catch (e: Exception) {
-                    mutating = false
                     failure = e
+                } finally {
+                    mutating = false
                 }
             }
         }
@@ -310,8 +264,8 @@ internal suspend fun Session.chatAcl(chatId: String): ChatAcl = withContext(Disp
     decodeChatAcl(get(ChatSharingRequests(account.origin).acl(chatId)))
 }
 
-internal suspend fun Session.changeAcl(chatId: String, change: AclChange) {
-    request(ChatSharingRequests(account.origin).change(chatId, change))
+internal suspend fun Session.changeAcl(chatId: String, target: ShareOption, read: Boolean) {
+    request(ChatSharingRequests(account.origin).change(chatId, target, read))
 }
 
 internal suspend fun Session.shareDirectory(organization: String): ShareDirectory {
@@ -326,6 +280,6 @@ internal suspend fun Session.shareDirectory(organization: String): ShareDirector
 internal suspend fun Session.shareAllowed(chat: ChatSummary): Boolean {
     val requests = ChatSharingRequests(account.origin)
     val organization = requireNotNull(chat.organizationId)
-    return JSONObject(request(requests.permissions(chat.id, account.id, organization)))
+    return JSONObject(request(requests.permissions(account.id, organization)))
         .optBoolean("canShareChat")
 }

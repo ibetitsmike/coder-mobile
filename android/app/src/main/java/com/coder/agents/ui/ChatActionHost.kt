@@ -148,11 +148,12 @@ internal fun ChatActionHost(
     // Move up and Move down act on the pinned order from the list row only,
     // as the web reorders pins by drag in its sidebar (ChatMenuSurface.list).
     val moves = if (target.fromList) state.pinMoves(feed.rows.orEmpty(), id, feed.query) else PinMoves.none
-    // The share authorization is asked when the menu opens, once per open,
-    // and stays hidden while it is unknown (docs/06 section 6.1).
-    var shareAllowed by remember(target) { mutableStateOf<Boolean?>(null) }
-    LaunchedEffect(target) {
-        val summary = row ?: return@LaunchedEffect
+    // Asked once per opening of the menu and hidden while unknown (docs/06
+    // section 6.1). Keyed by the chat, not the target: choosing Share changes
+    // the target and must keep the answer.
+    var shareAllowed by remember(id) { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(id, chat != null) {
+        val summary = chat ?: return@LaunchedEffect
         if (!summary.canActAsOwner(source.userId) || summary.parentId != null) return@LaunchedEffect
         shareAllowed = try {
             if (summary.organizationId == null) false else source.shareAllowed(summary)
@@ -235,7 +236,10 @@ internal fun ChatActionHost(
             // change (docs/06 section 6.2).
             ChatSharingSheet(model, onDismiss = state::dismiss, notify = { message ->
                 scope.launch { state.snackbar.showSnackbar(resources.getString(message)) }
-            }, onChanged = { currentFeed.refresh() })
+            }, onChanged = {
+                currentFeed.refresh()
+                page?.refresh()
+            })
         }
         ChatAction.Pin, ChatAction.Unpin -> LaunchedEffect(target) { write(ChatEdit.Pin(action == ChatAction.Pin)) }
         ChatAction.MoveUp, ChatAction.MoveDown -> {
