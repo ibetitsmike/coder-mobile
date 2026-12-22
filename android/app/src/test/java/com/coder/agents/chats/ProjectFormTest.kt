@@ -17,7 +17,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ProjectFormTest {
-    private class FakeSource : ChatSource {
+    private class FakeSource : FakeChatSource() {
         var createFailure: Exception? = null
         var created: List<String>? = null
         var updated: List<String>? = null

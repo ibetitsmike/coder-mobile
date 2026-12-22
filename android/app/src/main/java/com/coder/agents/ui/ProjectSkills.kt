@@ -22,11 +22,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
@@ -303,24 +301,22 @@ private fun SkillEditorSheet(model: ProjectSkillsModel, name: String?, onClose: 
             }
         }
     }
-    if (confirmDiscard) {
-        AlertDialog(
-            onDismissRequest = { confirmDiscard = false },
-            title = { Text(stringResource(R.string.project_skills_discard_title), style = type.heading) },
-            text = { Text(stringResource(R.string.project_skills_discard_message), style = type.body) },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmDiscard = false
-                    onClose()
-                }) { Text(stringResource(R.string.project_skills_discard_discard), color = colors.contentDestructive) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmDiscard = false }) {
-                    Text(stringResource(R.string.project_skills_discard_keep))
-                }
-            },
-        )
-    }
+    if (confirmDiscard) DiscardDialog(onDiscard = onClose) { confirmDiscard = false }
+}
+
+@Composable
+internal fun DiscardDialog(onDiscard: () -> Unit, onKeep: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onKeep,
+        title = { Text(stringResource(R.string.project_skills_discard_title), style = CoderTheme.type.heading) },
+        text = { Text(stringResource(R.string.project_skills_discard_message), style = CoderTheme.type.body) },
+        confirmButton = {
+            TextButton(onDiscard) {
+                Text(stringResource(R.string.project_skills_discard_discard), color = CoderTheme.colors.contentDestructive)
+            }
+        },
+        dismissButton = { TextButton(onKeep) { Text(stringResource(R.string.project_skills_discard_keep)) } },
+    )
 }
 
 @Composable
@@ -467,7 +463,7 @@ private fun Imported(detail: Int) = MessageLines(stringResource(R.string.project
     stringResource(detail), CoderTheme.colors.contentSuccess)
 
 @Composable
-private fun ErrorLines(title: String, detail: String?) = MessageLines(title, detail, CoderTheme.colors.contentDestructive)
+internal fun ErrorLines(title: String, detail: String?) = MessageLines(title, detail, CoderTheme.colors.contentDestructive)
 
 @Composable
 private fun MessageLines(title: String, detail: String?, color: Color) {
@@ -525,41 +521,4 @@ private fun BoxScope.NoticeSnackbar(notice: ProjectSkillsModel.Notice, onDone: (
         onDone()
     }
     SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).safeDrawingPadding())
-}
-
-// The Skills row's summary (iOS ProjectPageView): "None", or the count and how
-// many are disabled. Null while the list loads.
-@Composable
-private fun projectSkillsSummary(model: ProjectSkillsModel): String? {
-    val skills = model.skills ?: return if (model.failed) stringResource(R.string.project_skills_unknown) else null
-    if (skills.isEmpty()) return stringResource(R.string.project_skills_summary_none)
-    val count = pluralStringResource(R.plurals.project_skills_summary, skills.size, skills.size)
-    val disabled = skills.count { !it.enabled }
-    return if (disabled > 0) stringResource(R.string.project_skills_summary_disabled, count, disabled) else count
-}
-
-// The project page's setup row: opens the skills screen.
-@Composable
-internal fun SkillsSetupCard(model: ProjectSkillsModel, onOpen: () -> Unit) {
-    val colors = CoderTheme.colors
-    val type = CoderTheme.type
-    Column(Modifier.fillMaxWidth()) {
-        Text(stringResource(R.string.project_skills_setup_title).uppercase(),
-            style = type.mono, color = colors.contentSecondary,
-            modifier = Modifier.padding(start = 12.dp, top = 18.dp, bottom = 8.dp).semantics { heading() })
-        SettingsGroup {
-            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onOpen),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                Icon(painterResource(R.drawable.ic_sparkle), null, Modifier.size(20.dp), tint = colors.contentSecondary)
-                Text(stringResource(R.string.project_skills_title), Modifier.weight(1f),
-                    style = type.listTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                projectSkillsSummary(model)?.let {
-                    Text(it, style = type.bodySmall, color = colors.contentSecondary)
-                }
-                Icon(painterResource(R.drawable.ic_conversation_chevron), null, Modifier.size(20.dp),
-                    tint = colors.contentSecondary)
-            }
-        }
-    }
 }

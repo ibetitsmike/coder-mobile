@@ -93,6 +93,9 @@ private fun HttpUrl.projectRoute(organization: String, project: String? = null):
     return Request.Builder().url(url.build())
 }
 
+internal fun HttpUrl.projectUrl(project: ChatProject): HttpUrl =
+    projectRoute(requireNotNull(project.organization), project.id).build().url
+
 private fun fields(name: String, description: String, icon: String) =
     JSONObject().put("name", name).put("description", description).put("icon", icon).jsonBody()
 

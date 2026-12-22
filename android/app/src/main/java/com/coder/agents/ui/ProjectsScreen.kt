@@ -344,11 +344,18 @@ private fun activityLabel(activity: ProjectActivity, spoken: Boolean = false): S
 internal fun membersText(project: ChatProject): String? {
     if (project.memberCount <= 0) return null
     if (project.ownerOnly) return stringResource(R.string.projects_only_you)
+    return membersText(project.memberCount, project.groupCount, project.sharedWithEveryone)
+}
+
+// formatProjectMembers (projectAccess.ts): the Everyone group is named instead
+// of counted, because it reaches the whole organization.
+@Composable
+internal fun membersText(members: Int, groupCount: Int, everyone: Boolean): String {
     val parts = mutableListOf<String>()
-    if (project.sharedWithEveryone) parts.add(stringResource(R.string.projects_everyone))
-    parts.add(if (project.memberCount == 1) stringResource(R.string.projects_member_one)
-        else stringResource(R.string.projects_member_many, project.memberCount))
-    val groups = if (project.sharedWithEveryone) project.groupCount - 1 else project.groupCount
+    if (everyone) parts.add(stringResource(R.string.projects_everyone))
+    parts.add(if (members == 1) stringResource(R.string.projects_member_one)
+        else stringResource(R.string.projects_member_many, members))
+    val groups = if (everyone) groupCount - 1 else groupCount
     if (groups > 0) parts.add(if (groups == 1) stringResource(R.string.projects_group_one)
         else stringResource(R.string.projects_group_many, groups))
     return parts.joinToString(", ")

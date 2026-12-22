@@ -22,6 +22,8 @@ import com.coder.agents.chats.isValidSkillName
 import com.coder.agents.chats.parseSkillMarkdown
 import com.coder.agents.chats.skillContentBytes
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 
 // The project's skills (docs/06 section 7.7), as iOS's SkillsListModel and
 // the web's ProjectSkillsDialog.tsx.
@@ -86,9 +88,12 @@ internal class ProjectSkillsModel(
         if (skill.name in pending) return
         pending[skill.name] = enabled
         try {
-            source.saveProjectSkill(project, skill.name, ProjectSkillEdit(enabled = enabled))
-            skills = skills?.map { if (it.name == skill.name) it.copy(enabled = enabled) else it }
-            onChanged()
+            // Leaving the page does not stop a change that was sent.
+            withContext(NonCancellable) {
+                source.saveProjectSkill(project, skill.name, ProjectSkillEdit(enabled = enabled))
+                skills = skills?.map { if (it.name == skill.name) it.copy(enabled = enabled) else it }
+                onChanged()
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (_: SessionExpired) {

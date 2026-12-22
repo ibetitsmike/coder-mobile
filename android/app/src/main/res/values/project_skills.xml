@@ -8,8 +8,6 @@
     <string name="project_skills_empty_editor">Add reusable guides for specific tasks, like reviewing PRs, writing release notes, or drafting updates.</string>
     <string name="project_skills_empty_readonly">No skills added yet</string>
     <string name="project_skills_load_failed">Failed to load skill.</string>
-    <string name="project_skills_unknown">Unknown</string>
-    <string name="project_skills_setup_title">Setup</string>
     <string name="project_skills_row_action">Action</string>
     <string name="project_skills_row_manual_only">Manual only</string>
     <string name="project_skills_row_no_description">No description</string>

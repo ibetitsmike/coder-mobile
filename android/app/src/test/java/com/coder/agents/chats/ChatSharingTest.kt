@@ -26,7 +26,7 @@ class ChatSharingTest {
         var changeFailure: Exception? = null,
         var directoryFailure: Exception? = null,
         var allowed: Boolean = true,
-    ) : ChatSource {
+    ) : FakeChatSource() {
         val changes = mutableListOf<Triple<String, String, Boolean>>()
         var refetches = 0
         override val userId = "me"

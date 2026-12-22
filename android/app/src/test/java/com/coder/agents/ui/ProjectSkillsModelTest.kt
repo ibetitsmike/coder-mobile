@@ -8,7 +8,7 @@ import com.coder.agents.chats.ChatCost
 import com.coder.agents.chats.ChatPage
 import com.coder.agents.chats.ChatProject
 import com.coder.agents.chats.ChatQuery
-import com.coder.agents.chats.ChatSource
+import com.coder.agents.chats.FakeChatSource
 import com.coder.agents.chats.ChatSummary
 import com.coder.agents.chats.ChatWatch
 import com.coder.agents.chats.ChatWrites
@@ -38,7 +38,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ProjectSkillsModelTest {
-    internal class FakeSource : ChatSource {
+    internal class FakeSource : FakeChatSource() {
         // name -> (metadata row, content), stored per project id.
         val skills = mutableMapOf<String, MutableMap<String, Pair<JSONObject, String>>>()
         // Optional per-project gate: a project id with a gate waits until the

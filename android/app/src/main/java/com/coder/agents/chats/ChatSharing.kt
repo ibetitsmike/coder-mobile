@@ -39,10 +39,10 @@ internal fun decodeChatAcl(body: String): ChatAcl {
     )
 }
 
-private fun <T> JSONArray?.rows(decode: (JSONObject) -> T): List<T> =
+internal fun <T> JSONArray?.rows(decode: (JSONObject) -> T): List<T> =
     if (this == null) emptyList() else List(length()) { decode(getJSONObject(it)) }
 
-private fun JSONObject.toShareGroup() = ShareGroup(getString("id"), getString("name"),
+internal fun JSONObject.toShareGroup() = ShareGroup(getString("id"), getString("name"),
     optional("display_name").orEmpty(), optInt("total_member_count"), optional("organization_id").orEmpty())
 
 // The picker's directory (UserOrGroupAutocomplete.tsx:65-78): the
@@ -146,6 +146,15 @@ internal fun HttpUrl.shareLink(chatId: String): HttpUrl {
     return resolve("/agents")!!.newBuilder().addPathSegment(chatId).build()
 }
 
+// What the user-or-group picker reads and writes.
+internal interface SharePicker {
+    var selection: ShareOption?
+    val directory: ShareDirectory?
+    val directoryFailure: Exception?
+    suspend fun loadOptions()
+    fun options(query: String): List<ShareOption>
+}
+
 // One sheet instance per open chat. A fresh model every open means stale
 // selections and errors never carry over (ChatSharingPopover.tsx:84-93),
 // and keying by the chat id keeps another chat's entries from showing.
@@ -153,7 +162,7 @@ internal class ChatSharingModel(
     val chat: ChatSummary,
     private val source: ChatSource,
     private val expired: () -> Unit,
-) {
+) : SharePicker {
     var acl by mutableStateOf<ChatAcl?>(null)
         private set
     // The ACL load error or the last change's error. Only a load offers Retry.
@@ -161,12 +170,12 @@ internal class ChatSharingModel(
         private set
     var mutating by mutableStateOf(false)
         private set
-    var selection by mutableStateOf<ShareOption?>(null)
+    override var selection by mutableStateOf<ShareOption?>(null)
     var copied by mutableStateOf(false)
         private set
-    var directory by mutableStateOf<ShareDirectory?>(null)
+    override var directory by mutableStateOf<ShareDirectory?>(null)
         private set
-    var directoryFailure by mutableStateOf<Exception?>(null)
+    override var directoryFailure by mutableStateOf<Exception?>(null)
         private set
     var attempt by mutableIntStateOf(0)
 
@@ -210,7 +219,7 @@ internal class ChatSharingModel(
 
     // Members and groups load when the picker opens
     // (UserOrGroupAutocomplete.tsx:73-78); reopening after a failure retries.
-    suspend fun loadOptions() {
+    override suspend fun loadOptions() {
         val organization = chat.organizationId ?: return
         if (directory != null) return
         directoryFailure = null
@@ -226,7 +235,7 @@ internal class ChatSharingModel(
         }
     }
 
-    fun options(query: String): List<ShareOption> {
+    override fun options(query: String): List<ShareOption> {
         val current = directory ?: return emptyList()
         return shareOptions(current, acl ?: ChatAcl(), source.userId, query)
     }

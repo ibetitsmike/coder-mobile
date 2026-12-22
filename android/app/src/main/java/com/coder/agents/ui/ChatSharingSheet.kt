@@ -61,6 +61,7 @@ import com.coder.agents.auth.HttpFailure
 import com.coder.agents.chats.ChatSharingModel
 import com.coder.agents.chats.ShareGroup
 import com.coder.agents.chats.ShareOption
+import com.coder.agents.chats.SharePicker
 import com.coder.agents.ui.theme.CoderTheme
 import kotlinx.coroutines.launch
 
@@ -116,26 +117,9 @@ internal fun ChatSharingSheet(
                 horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 // The add row: the picker opens on the selection row, and Add
                 // member waits for a selection while a change saves (:103-124, :334-346).
-                OutlinedButton(onClick = {
+                ShareTargetButton(selection, enabled = !model.mutating, Modifier.weight(1f, fill = false)) {
                     model.resetCopied()
                     picker = true
-                }, enabled = !model.mutating,
-                    modifier = Modifier.weight(1f, fill = false),
-                    shape = RoundedCornerShape(20.dp),
-                    border = BorderStroke(1.dp, CoderTheme.colors.borderDefault),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = CoderTheme.colors.surfaceSecondary,
-                        contentColor = CoderTheme.colors.contentPrimary),
-                    contentPadding = PaddingValues(start = 10.dp, end = 12.dp, top = 6.dp, bottom = 6.dp)) {
-                    Icon(painterResource(R.drawable.ic_person), null, Modifier.size(18.dp),
-                        tint = CoderTheme.colors.contentSecondary)
-                    Spacer(Modifier.width(6.dp))
-                    val selectionLabel = selection?.title ?: stringResource(R.string.share_placeholder)
-                    Text(selectionLabel,
-                        Modifier.clearAndSetSemantics { contentDescription = selectionLabel },
-                        style = CoderTheme.type.listSupporting,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
                 }
                 TextButton(onClick = {
                     selection?.let { change(it, read = true) }
@@ -183,9 +167,26 @@ internal fun ChatSharingSheet(
     }
 }
 
+@Composable
+internal fun ShareTargetButton(selection: ShareOption?, enabled: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val colors = CoderTheme.colors
+    OutlinedButton(onClick, modifier, enabled = enabled,
+        shape = RoundedCornerShape(20.dp),
+        border = BorderStroke(1.dp, colors.borderDefault),
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = colors.surfaceSecondary, contentColor = colors.contentPrimary),
+        contentPadding = PaddingValues(start = 10.dp, end = 12.dp, top = 6.dp, bottom = 6.dp)) {
+        Icon(painterResource(R.drawable.ic_person), null, Modifier.size(18.dp), tint = colors.contentSecondary)
+        Spacer(Modifier.width(6.dp))
+        val label = selection?.title ?: stringResource(R.string.share_placeholder)
+        Text(label, Modifier.clearAndSetSemantics { contentDescription = label },
+            style = CoderTheme.type.listSupporting, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
 // ChatSharingPopover.tsx:130-157.
 @Composable
-private fun groupSubtitle(group: ShareGroup): String = when {
+internal fun groupSubtitle(group: ShareGroup): String = when {
     group.id == group.organizationId -> stringResource(R.string.share_group_everyone)
     group.totalMemberCount == 1 -> stringResource(R.string.share_group_one_member)
     else -> stringResource(R.string.share_group_members, group.totalMemberCount)
@@ -246,7 +247,7 @@ private fun FailureRow(failure: Exception, retryable: Boolean, retry: () -> Unit
 // docs/06 section 6.3). It loads the directory on open and leaves out the
 // ACL entries and the current user; a failed load retries on reopen.
 @Composable
-internal fun ShareTargetPicker(model: ChatSharingModel, onDismiss: () -> Unit) {
+internal fun ShareTargetPicker(model: SharePicker, onDismiss: () -> Unit) {
     val title = stringResource(R.string.share_add)
     var attempt by remember { mutableIntStateOf(0) }
     LaunchedEffect(attempt) { model.loadOptions() }

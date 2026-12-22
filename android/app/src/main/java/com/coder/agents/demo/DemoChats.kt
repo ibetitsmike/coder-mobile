@@ -3,6 +3,7 @@ package com.coder.agents.demo
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.chats.SkillMarkdownException
 import com.coder.agents.chats.parseSkillMarkdown
+import com.coder.agents.chats.sanitizePrompt
 import com.coder.agents.conversation.nilUuid
 import java.time.Instant
 import java.util.UUID
@@ -40,10 +41,19 @@ internal class DemoChats(
         .associate { it.getString("project_id") to it.getInt("pin_order") }.toMutableMap()
     // The projects the demo deployment serves, mutated by the create, edit
     // and delete routes below.
-    private val projectRows = JSONArray(fixture("projects")).rows().toMutableList()
+    private val projectRows = JSONArray(fixture("projects")).rows().toMutableList().onEach {
+        it.getJSONObject("permissions").put("share", it.getString("owner_id") == userId)
+    }
     // The projects' skills, keyed by name. Two seeded samples show the
     // action badge; the routes below mutate them like the server does.
     private val projectSkills = projectRows.associate { it.getString("id") to demoSkills().toMutableMap() }.toMutableMap()
+    private val instructions = JSONObject(fixture("project-instructions")).let { all ->
+        all.keys().asSequence().associateWith { all.getJSONObject(it).getString("instructions") }.toMutableMap()
+    }
+    private val projectAcls = JSONObject(fixture("project-acls")).let { all ->
+        all.keys().asSequence().associateWith { all.getJSONObject(it) }.toMutableMap()
+    }
+
     // GET and PATCH /api/v2/chats/{chat}/acl, the sheet's source of the
     // shared flag on the chat rows.
     private val acls = JSONObject(fixture("chat-acls")).let { all ->
@@ -85,6 +95,11 @@ internal class DemoChats(
                 return ""
             }
             return null
+        }
+        if (segments.size == 8 && segments[2] == "organizations" && segments[4] == "chats" &&
+            segments[5] == "projects" && segments[7] in setOf("instructions", "acl")) {
+            val project = projectRows.firstOrNull { it.getString("id") == segments[6] } ?: throw HttpFailure(404)
+            return if (segments[7] == "acl") projectAcl(project, method, body) else projectInstructions(segments[6], method, body)
         }
         if (segments.size == 8 && segments[2] == "organizations" && segments[4] == "chats" &&
             segments[5] == "projects" && segments[7] == "skills") {
@@ -244,6 +259,12 @@ internal class DemoChats(
 
     private fun Chat.changeAcl(body: JSONObject): String {
         val (people, circles) = acls.getOrPut(id) { Pair(mutableListOf(), mutableListOf()) }
+        changeRoles(people, circles, body)
+        row.put("shared", people.isNotEmpty() || circles.isNotEmpty())
+        return ""
+    }
+
+    private fun changeRoles(people: MutableList<JSONObject>, circles: MutableList<JSONObject>, body: JSONObject) {
         val members = (JSONObject(fixture("members")).optJSONArray("members") ?: JSONArray()).rows()
         val directory = JSONArray(fixture("groups")).rows()
         fun apply(rows: MutableList<JSONObject>, roles: JSONObject, fill: (String) -> JSONObject) {
@@ -269,8 +290,6 @@ internal class DemoChats(
                 .put("total_member_count", group?.optInt("total_member_count") ?: 1)
                 .put("organization_id", org).put("role", roles.getString(key))
         } }
-        row.put("shared", people.isNotEmpty() || circles.isNotEmpty())
-        return ""
     }
 
     // Project summaries and pin mutations. Pins are per user and the counts
@@ -312,10 +331,42 @@ internal class DemoChats(
             .put("limit_templates", false).put("templates", JSONArray())
             .put("hidden_template_count", 0)
             .put("created_at", now()).put("updated_at", now())
-            .put("permissions", JSONObject().put("update", true).put("delete", true).put("share", false))
+            .put("permissions", JSONObject().put("update", true).put("delete", true).put("share", true))
         projectRows.add(0, row)
         projectSkills[row.getString("id")] = mutableMapOf()
         return row.toString()
+    }
+
+    private fun projectInstructions(id: String, method: String, body: JSONObject): String? {
+        when (method) {
+            "GET" -> Unit
+            "PUT" -> instructions[id] = sanitizePrompt(body.getString("instructions"))
+            "DELETE" -> {
+                instructions.remove(id)
+                return ""
+            }
+            else -> return null
+        }
+        return JSONObject().put("project_id", id).put("instructions", instructions[id].orEmpty()).toString()
+    }
+
+    // The ACL of a project without a fixture lists only its owner.
+    private fun projectAcl(project: JSONObject, method: String, body: JSONObject): String? {
+        val acl = projectAcls.getOrPut(project.getString("id")) {
+            val user = JSONObject(fixture("user"))
+            JSONObject().put("owner", JSONObject().put("id", userId).put("username", user.getString("username"))
+                .put("name", user.optString("name"))).put("users", JSONArray()).put("groups", JSONArray())
+        }
+        if (method == "GET") return acl.toString()
+        if (method != "PATCH") return null
+        val users = acl.getJSONArray("users").rows().toMutableList()
+        val groups = acl.getJSONArray("groups").rows().toMutableList()
+        changeRoles(users, groups, body)
+        acl.put("users", JSONArray(users)).put("groups", JSONArray(groups))
+        val organization = project.getString("organization_id")
+        project.put("member_count", users.size + 1).put("group_count", groups.size)
+            .put("shared_with_everyone", groups.any { it.getString("id") == organization })
+        return ""
     }
 
     private fun updateProject(project: JSONObject, body: JSONObject): String =

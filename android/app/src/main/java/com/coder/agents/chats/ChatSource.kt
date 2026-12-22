@@ -45,6 +45,13 @@ internal interface ChatSource {
     suspend fun changeAcl(chatId: String, target: ShareOption, read: Boolean)
     suspend fun shareDirectory(organization: String): ShareDirectory
     suspend fun shareAllowed(chat: ChatSummary): Boolean
+    suspend fun projectInstructions(project: ChatProject): String
+    // Returns the text as stored.
+    suspend fun saveProjectInstructions(project: ChatProject, instructions: String): String
+    suspend fun deleteProjectInstructions(project: ChatProject)
+    suspend fun projectAccess(project: ChatProject): List<ProjectAccessEntry>
+    // The empty role removes access.
+    suspend fun changeProjectAccess(project: ChatProject, id: String, group: Boolean, role: String)
     suspend fun watch(onOpen: () -> Unit, onUpdate: (ChatWatch) -> Unit)
 }
 
@@ -151,6 +158,25 @@ internal class DeploymentChats(
     override suspend fun shareDirectory(organization: String): ShareDirectory = session.shareDirectory(organization)
 
     override suspend fun shareAllowed(chat: ChatSummary): Boolean = session.shareAllowed(chat)
+
+    override suspend fun projectInstructions(project: ChatProject): String =
+        decodeProjectInstructions(session.get(ProjectInstructionsRequests(origin, project).url))
+
+    override suspend fun saveProjectInstructions(project: ChatProject, instructions: String): String =
+        decodeProjectInstructions(session.request(ProjectInstructionsRequests(origin, project).save(instructions)))
+
+    override suspend fun deleteProjectInstructions(project: ChatProject) {
+        session.request(ProjectInstructionsRequests(origin, project).delete())
+    }
+
+    override suspend fun projectAccess(project: ChatProject): List<ProjectAccessEntry> {
+        val body = session.get(ProjectAccessRequests(origin, project).url)
+        return withContext(Dispatchers.Default) { decodeProjectAccess(body) }
+    }
+
+    override suspend fun changeProjectAccess(project: ChatProject, id: String, group: Boolean, role: String) {
+        session.request(ProjectAccessRequests(origin, project).change(id, group, role))
+    }
 
     override suspend fun watch(onOpen: () -> Unit, onUpdate: (ChatWatch) -> Unit) {
         session.watch({ origin.resolve("/api/v2/chats/watch")!! }, sockets, onOpen = {

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Project instructions and access, docs/06 sections 7.6 and 7.9. -->
+<resources>
+    <string name="project_setup">Setup</string>
+    <string name="project_setup_unknown">Unknown</string>
+    <string name="project_instructions">Instructions</string>
+    <string name="project_instructions_create">Create instructions</string>
+    <string name="project_instructions_edit">Edit instructions</string>
+    <string name="project_instructions_empty_editor">Set preferences for every chat, like project background, audience, or goals.</string>
+    <string name="project_instructions_empty_reader">No instructions</string>
+    <string name="project_instructions_description">Instructions are added to every chat in this project, for all users.</string>
+    <string name="project_instructions_placeholder">Conventions, context, and preferences for every chat in this project</string>
+    <string name="project_instructions_conflict">Someone else changed these instructions while you were editing. Load the latest version, or keep your draft to replace it.</string>
+    <string name="project_instructions_keep_draft">Keep my draft</string>
+    <string name="project_instructions_load_latest">Load latest</string>
+    <string name="project_instructions_save_failed">Failed to save instructions.</string>
+    <string name="project_instructions_delete_failed">Failed to delete instructions.</string>
+    <string name="project_instructions_delete_title">Delete instructions?</string>
+    <string name="project_instructions_delete_message">Chats in this project will no longer receive these instructions, for all users. This action cannot be undone.</string>
+    <string name="project_instructions_delete_confirm">Delete instructions</string>
+    <plurals name="project_instructions_invisible">
+        <item quantity="one">This text contains %1$d invisible Unicode character that could hide content. These will be stripped on save.</item>
+        <item quantity="other">This text contains %1$d invisible Unicode characters that could hide content. These will be stripped on save.</item>
+    </plurals>
+    <string name="project_access_manage">Manage access</string>
+    <string name="project_access_view">View access</string>
+    <string name="project_access_add">Add</string>
+    <string name="project_access_owner">Owner</string>
+    <string name="project_access_admin">Admin</string>
+    <string name="project_access_member">Member</string>
+    <string name="project_access_admin_description">Can edit the project, its instructions and skills, and manage access.</string>
+    <string name="project_access_member_description">Can view the project and start chats in it.</string>
+    <string name="project_access_menu">Open menu for %1$s</string>
+    <string name="project_access_footer">Chats in this project start private. Their creators can still share them individually.</string>
+    <string name="project_access_change_failed">Failed to change access.</string>
+    <string name="project_access_forbidden">You don\'t have permission to change access to this project.</string>
+</resources>
