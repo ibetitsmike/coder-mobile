@@ -91,6 +91,11 @@ provides. **Connect** opens the provider sign-in in a browser tab. Return to
 the app to check the status. **Disconnect** removes your credentials for
 that server from Coder after confirmation.
 
+**Settings > Usage** shows your AI spend for the current period and your
+workspace quota. The row appears only while there is something to show. People
+in more than one organization choose whose spend to see. On wide screens the
+same values show as rings above the account button. Tap them for details.
+
 Settings rows with an external arrow open the dashboard in a browser tab.
 
 Tap a notification to open its chat. Android 16 can promote an ongoing turn

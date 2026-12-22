@@ -17,6 +17,8 @@ import com.coder.agents.chats.changeAcl
 import com.coder.agents.chats.chatAcl
 import com.coder.agents.chats.shareDirectory
 import com.coder.agents.conversation.*
+import com.coder.agents.conversation.UsageFeed
+import com.coder.agents.conversation.quotaSection
 import com.coder.agents.workspaces.WorkspaceAction
 import com.coder.agents.workspaces.WorkspaceBuilds
 import com.coder.agents.workspaces.WorkspaceRequests
@@ -147,6 +149,15 @@ class DemoServerTest {
                 while (rows().any { it.id == failed.id }) delay(100)
                 assertEquals(before.map { it.id } - failed.id, rows().map { it.id })
             }
+        }
+    }
+
+    @Test fun `the demo shows both spend and quota`() = runBlocking {
+        demo { session ->
+            val usage = UsageFeed(session)
+            usage.load()
+            assertNotNull(usage.menuSpend?.spend?.spendLimit)
+            assertEquals(5, quotaSection(usage.quota, usage.workspaceCount)?.second)
         }
     }
 
