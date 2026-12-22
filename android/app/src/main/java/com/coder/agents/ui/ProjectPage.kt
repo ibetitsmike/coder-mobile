@@ -89,13 +89,10 @@ internal fun ProjectPage(
             }
         }
     }
-    val skills = project?.let {
-        remember(source, it.id, it.organization, it.update) { ProjectSkillsModel(source, it, onExpired, onSkillsChanged) }
-    }
-    LaunchedEffect(skills) { skills?.load() }
-    var skillsOpen by rememberSaveable(feed?.query?.projectId) { mutableStateOf(false) }
-    if (skillsOpen && skills != null) {
-        ProjectSkillsScreen(skills) { skillsOpen = false }
+    val setup = project?.let { rememberProjectSetup(source, it, onSkillsChanged, refreshProjects, onExpired) }
+    var setupScreen by rememberSaveable(feed?.query?.projectId) { mutableStateOf<SetupScreen?>(null) }
+    setupScreen?.takeIf { setup != null }?.let { screen ->
+        ProjectSetupScreen(screen, setup!!) { setupScreen = null }
         return
     }
     BackHandler(onBack = onBack)
@@ -175,10 +172,10 @@ internal fun ProjectPage(
                     CoderSpinner()
                     Text(stringResource(R.string.projects_page_loading), Modifier.padding(top = 12.dp), style = type.body)
                 }
-                project == null || skills == null -> Text(stringResource(R.string.projects_page_not_found),
+                project == null || setup == null -> Text(stringResource(R.string.projects_page_not_found),
                     Modifier.fillMaxSize().wrapContentSize(Alignment.Center), style = type.listTitle)
-                else -> Page(host, project, source, actions, feed, now, snackbar, onChat, onNewChat, skills,
-                    onSkills = { skillsOpen = true }, onExpired)
+                else -> Page(host, project, source, actions, feed, now, snackbar, onChat, onNewChat, setup,
+                    onSetup = { setupScreen = it }, onExpired)
             }
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).safeDrawingPadding())
         }
@@ -196,8 +193,8 @@ private fun Page(
     snackbar: SnackbarHostState,
     onChat: (String) -> Unit,
     onNewChat: (ChatProject) -> Unit,
-    skills: ProjectSkillsModel,
-    onSkills: () -> Unit,
+    setup: ProjectSetupModels,
+    onSetup: (SetupScreen) -> Unit,
     onExpired: () -> Unit,
 ) {
     val colors = CoderTheme.colors
@@ -251,7 +248,12 @@ private fun Page(
                 }
             }
         }
-        item(key = "skills-setup") { SkillsSetupCard(skills, onSkills) }
+        item(key = "setup") {
+            Column {
+                CardLabel(stringResource(R.string.project_setup))
+                ProjectSetupCard(setup, onSetup)
+            }
+        }
         if (pinned.isNotEmpty()) {
             item(key = "pinned-label") { CardLabel(stringResource(R.string.projects_pinned)) }
             chatItems(pinned, now, showsCost == true, costs, actions, onChat, onExpired)

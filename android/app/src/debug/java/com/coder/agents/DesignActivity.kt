@@ -48,6 +48,9 @@ import com.coder.agents.chats.ShareOption
 import com.coder.agents.chats.ShareGroup
 import com.coder.agents.chats.ShareMember
 import com.coder.agents.chats.ChatCost
+import com.coder.agents.chats.ProjectAccessEntry
+import com.coder.agents.chats.ProjectAccessModel
+import com.coder.agents.chats.ProjectInstructionsModel
 import com.coder.agents.chats.ProjectSkill
 import com.coder.agents.chats.SkillMarkdownException
 import com.coder.agents.chats.decodeProjectSkill
@@ -77,6 +80,8 @@ import com.coder.agents.ui.ProjectSkillsScreen
 import com.coder.agents.ui.ShareTargetPicker
 import com.coder.agents.ui.RenameChatDialog
 import com.coder.agents.ui.LocalAttachmentDownload
+import com.coder.agents.ui.ProjectAccessScreen
+import com.coder.agents.ui.ProjectInstructionsScreen
 import com.coder.agents.ui.RenameDraft
 import com.coder.agents.ui.chatStatus
 import com.coder.agents.ui.copyChatValue
@@ -235,6 +240,14 @@ class DesignActivity : ComponentActivity() {
                                 ProjectFormSheet(it, onSaved = {}, onExpired = ::finish, onDismiss = ::finish)
                             }
                         }
+                        "project-instructions", "project-access" -> {
+                            val project = ChatProject("p", "Platform API", "org", update = true, share = true)
+                            if (screen == "project-access") {
+                                ProjectAccessScreen(remember { ProjectAccessModel(SampleSource, project, ::finish) }, ::finish)
+                            } else {
+                                ProjectInstructionsScreen(remember { ProjectInstructionsModel(SampleSource, project, ::finish) }, ::finish)
+                            }
+                        }
                         "project-skills" -> {
                             val model = remember {
                                 ProjectSkillsModel(SampleSource, ChatProject("p", "Platform API", "org",
@@ -376,6 +389,24 @@ private object SampleSource : ChatSource {
 
     override suspend fun deleteProject(project: ChatProject) {
         edits.remove(project.id)
+    }
+
+    private var instructions = "Run `go test ./...` before opening a pull request.\nMoney is integer cents, never a float."
+    override suspend fun projectInstructions(project: ChatProject) = instructions
+    override suspend fun saveProjectInstructions(project: ChatProject, instructions: String): String {
+        this.instructions = instructions
+        return instructions
+    }
+    override suspend fun deleteProjectInstructions(project: ChatProject) { instructions = "" }
+
+    private var access = listOf(
+        ProjectAccessEntry("sample", "Demo User", "demo"),
+        ProjectAccessEntry("u", "Priya Sharma", "priya", role = "admin"),
+        ProjectAccessEntry("g", "Release managers", group = ShareGroup("g", "release", "Release managers", 4, "org"), role = "use"),
+    )
+    override suspend fun projectAccess(project: ChatProject) = access
+    override suspend fun changeProjectAccess(project: ChatProject, id: String, group: Boolean, role: String) {
+        access = access.filter { it.id != id || role.isNotEmpty() }.map { if (it.id == id) it.copy(role = role) else it }
     }
 
     // The skills screen edits this store in memory until the harness resets.

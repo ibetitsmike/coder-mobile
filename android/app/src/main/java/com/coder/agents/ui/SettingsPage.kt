@@ -22,7 +22,8 @@ import com.coder.agents.conversation.optionalRequest
 import com.coder.agents.ui.theme.CoderTheme
 
 @Composable
-internal fun SettingsPage(title: Int, onBack: () -> Unit, help: Int? = null, content: @Composable ColumnScope.() -> Unit) {
+internal fun SettingsPage(title: Int, onBack: () -> Unit, help: Int? = null, actions: @Composable RowScope.() -> Unit = {},
+    content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
@@ -30,6 +31,7 @@ internal fun SettingsPage(title: Int, onBack: () -> Unit, help: Int? = null, con
             }
             Text(stringResource(title), Modifier.weight(1f).semantics { heading() }, style = CoderTheme.type.heading)
             if (help != null) SettingsHelp(title, help)
+            actions()
         }
         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
