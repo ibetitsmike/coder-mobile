@@ -92,7 +92,8 @@ internal class PortsModel(
     private var controlsSharing by mutableStateOf(false)
     private var canUpdate by mutableStateOf(false)
 
-    // Why the shared ports are missing. Loaded ones stay after a failed reload.
+    // Why the shared ports are missing or may be old. Loaded ones stay after a
+    // failed reload.
     var failure by mutableStateOf<Exception?>(null)
         private set
     private var latest = 0
@@ -181,7 +182,11 @@ internal class PortsModel(
     private val defaultLevel get() = if (maxLevel == "organization") "organization" else "authenticated"
     val formLevel get() = chosenLevel ?: defaultLevel
     val controls get() = canUpdate && maxLevel != null && canShare
-    val canSubmitForm get() = controls && pendingPort == null && parsePort(formPort) != null && allows(formLevel)
+
+    // A change sends the share's other values back, so old ones could undo
+    // someone's change, such as making a port public again.
+    val canChange get() = controls && pendingPort == null && failure == null
+    val canSubmitForm get() = canChange && parsePort(formPort) != null && allows(formLevel)
 
     suspend fun share(port: ListeningPort) = upsert(port.port, defaultLevel, listeningProtocol)
 
@@ -189,7 +194,7 @@ internal class PortsModel(
 
     suspend fun setLevel(share: PortShare, value: String) = upsert(share.port, value, share.protocol)
 
-    suspend fun remove(share: PortShare) = change(share.port, requests.removePortShare(workspace.id, agent.name, share.port))
+    suspend fun remove(share: PortShare) = change(share.port, requests.removePortShare(workspace.id, agent.name, share.port), null)
 
     // The form keeps its values when the change fails.
     suspend fun submitForm(): Boolean {
@@ -201,17 +206,21 @@ internal class PortsModel(
         return true
     }
 
-    private suspend fun upsert(port: Int, level: String, protocol: String) =
-        change(port, requests.sharePort(workspace.id, PortShare(agent.name, port, level, protocol)))
+    private suspend fun upsert(port: Int, level: String, protocol: String): Boolean {
+        val share = PortShare(agent.name, port, level, protocol)
+        return change(port, requests.sharePort(workspace.id, share), share)
+    }
 
     // One change at a time. Leaving the sheet does not stop one that was sent.
-    private suspend fun change(port: Int, request: Request): Boolean {
-        if (!controls || pendingPort != null) return false
+    private suspend fun change(port: Int, request: Request, result: PortShare?): Boolean {
+        if (!canChange) return false
         pendingPort = port
         changeError = null
         try {
             withContext(NonCancellable) {
                 session.request(request)
+                latest++
+                shares = shares.orEmpty().filter { it.port != port } + listOfNotNull(result)
                 loadShares()
             }
             return true
