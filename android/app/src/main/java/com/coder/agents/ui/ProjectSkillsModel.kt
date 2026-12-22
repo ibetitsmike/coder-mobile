@@ -200,6 +200,9 @@ internal class ProjectSkillEditor(
     var submitError by mutableStateOf<Exception?>(null)
         private set
 
+    // A save sends what it started with, so nothing changes until it ends.
+    val canEdit get() = !isReadOnly && !saving
+
     // The values the editor opened with; null until an existing skill loads.
     private var opened by mutableStateOf(if (isCreate) Values() else null)
     val hasOpened get() = opened != null
@@ -245,6 +248,7 @@ internal class ProjectSkillEditor(
 
     // "Upload file": the same import as a paste. Null: the file is too large.
     fun importFile(data: ByteArray?) {
+        if (!canEdit) return
         importStatus = null
         if (data == null) {
             importStatus = ImportStatus.TooLarge
@@ -293,7 +297,7 @@ internal class ProjectSkillEditor(
     fun problem(field: Field): Problem? = if (field in touched) errors[field] else null
 
     val dirty get() = opened.let { it != null && it != values }
-    val canSave get() = !isReadOnly && !saving && dirty && errors.isEmpty()
+    val canSave get() = canEdit && dirty && errors.isEmpty()
 
     suspend fun load() {
         if (editing == null || opened != null) return

@@ -47,6 +47,7 @@ class ProjectSkillsModelTest {
         var listing = false
         var listFailure: Exception? = null
         var saveFailure: Exception? = null
+        var saveGate: CompletableDeferred<Unit>? = null
         val saved = mutableListOf<Pair<String?, ProjectSkillEdit>>()
         var deleteFailure: Exception? = null
 
@@ -85,6 +86,7 @@ class ProjectSkillsModelTest {
         }
         override suspend fun saveProjectSkill(project: ChatProject, name: String?, edit: ProjectSkillEdit) {
             saveFailure?.let { throw it }
+            saveGate?.await()
             saved += name to edit
             val store = skills.getValue(project.id)
             if (name == null) {
@@ -199,6 +201,22 @@ class ProjectSkillsModelTest {
             content = buildSkillMarkdown("new-one", "", "Body."), action = false, modelInvocable = true,
             displayName = null), source.saved.single())
         assertEquals(ProjectSkillsModel.Kind.Created, skills.notice?.kind)
+    }
+
+    @Test fun `the editor is locked while a save runs`() = runBlocking {
+        val source = FakeSource()
+        val editor = editor(source)
+        editor.edit { copy(name = "lint", body = "Body.") }
+        val gate = CompletableDeferred<Unit>()
+        source.saveGate = gate
+        val save = launch { assertTrue(editor.submit()) }
+        withTimeout(5000) { while (!editor.saving) delay(10) }
+        assertFalse(editor.canEdit)
+        editor.importFile("---\nname: other\n---\nOther.\n".toByteArray())
+        assertEquals("lint", editor.values.name)
+        gate.complete(Unit)
+        save.join()
+        assertTrue(editor.canEdit)
     }
 
     @Test fun `a failed save surfaces the server message`() = runBlocking {

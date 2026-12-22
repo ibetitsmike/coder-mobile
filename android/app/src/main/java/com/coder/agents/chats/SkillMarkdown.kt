@@ -101,13 +101,14 @@ private val yamlNumber = Regex("[-+]?(?:[0-9][0-9_]*(?:\\.[0-9]*)?|\\.[0-9]+)(?:
     "[-+]?\\.(?:inf|Inf|INF)|\\.(?:nan|NaN|NAN)")
 
 private fun frontmatterValue(first: String, more: List<String>): Any? {
-    val joined = (listOf(first) + more.map { it.trim() }.filter { it.isNotEmpty() }).joinToString(" ")
+    val lines = (listOf(first) + more.map { it.trim() }).filter { it.isNotEmpty() }
+    val joined = lines.joinToString(" ")
     return when (first.firstOrNull()) {
         null, '[', '{', '&', '*', '!' -> null
         '"' -> doubleQuoted(joined)
         '\'' -> singleQuoted.find(joined)?.groupValues?.get(1)?.replace("''", "'") ?: joined.drop(1)
         '|', '>' -> blockScalar(more, folded = first[0] == '>')
-        else -> when (val plain = if (more.isEmpty()) first.substringBefore(" #").trim() else joined) {
+        else -> when (val plain = lines.filterNot { it.startsWith("#") }.joinToString(" ") { it.substringBefore(" #").trim() }) {
             "true", "True", "TRUE" -> true
             "false", "False", "FALSE" -> false
             "~", "null", "Null", "NULL" -> null

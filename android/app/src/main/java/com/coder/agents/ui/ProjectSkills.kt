@@ -253,16 +253,18 @@ private fun SkillEditorSheet(model: ProjectSkillsModel, name: String?, onClose: 
     val editor = rememberSaveable(model, name, saver = ProjectSkillEditor.saver(model, name)) { ProjectSkillEditor(model, name) }
     LaunchedEffect(editor) { editor.load() }
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
-    fun requestClose() {
-        if (editor.saving) return
-        if (editor.dirty && !editor.isReadOnly) confirmDiscard = true else onClose()
+    // Unsaved edits keep the sheet open behind the confirmation.
+    fun canClose(): Boolean {
+        if (editor.saving) return false
+        if (editor.dirty && !editor.isReadOnly) confirmDiscard = true
+        return !confirmDiscard
     }
-    AgentSheet(onDismissRequest = ::requestClose) {
+    AgentSheet(onDismissRequest = onClose, canHide = ::canClose) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TextButton(::requestClose, enabled = !editor.saving) {
+            TextButton(onClick = { if (canClose()) onClose() }, enabled = !editor.saving) {
                 Text(stringResource(
                     if (editor.isReadOnly) R.string.project_skills_editor_close else R.string.project_skills_editor_cancel))
             }
@@ -337,7 +339,7 @@ private fun SkillEditorFields(editor: ProjectSkillEditor) {
         textStyle = type.code,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
         isError = editor.problem(Field.Name) != null,
-        readOnly = !editor.isCreate || editor.isReadOnly,
+        readOnly = !editor.isCreate || !editor.canEdit,
     )
     OutlinedTextField(
         values.description,
@@ -348,10 +350,10 @@ private fun SkillEditorFields(editor: ProjectSkillEditor) {
         supportingText = editor.problem(Field.Description)?.let { { FieldNote(editor, Field.Description, null) } },
         maxLines = 4,
         isError = editor.problem(Field.Description) != null,
-        readOnly = editor.isReadOnly,
+        readOnly = !editor.canEdit,
     )
     SkillSwitch(R.string.project_skills_editor_action, R.string.project_skills_editor_action_help,
-        values.action, !editor.isReadOnly) { editor.edit { copy(action = it) } }
+        values.action, editor.canEdit) { editor.edit { copy(action = it) } }
     if (values.action) {
         OutlinedTextField(
             values.displayName,
@@ -363,11 +365,11 @@ private fun SkillEditorFields(editor: ProjectSkillEditor) {
             },
             supportingText = { FieldNote(editor, Field.DisplayName, stringResource(R.string.project_skills_editor_display_name_help)) },
             isError = editor.problem(Field.DisplayName) != null,
-            readOnly = editor.isReadOnly,
+            readOnly = !editor.canEdit,
         )
     }
     SkillSwitch(R.string.project_skills_editor_invocable, R.string.project_skills_editor_invocable_help,
-        values.modelInvocable, !editor.isReadOnly) { editor.edit { copy(modelInvocable = it) } }
+        values.modelInvocable, editor.canEdit) { editor.edit { copy(modelInvocable = it) } }
     val meter = stringResource(R.string.project_skills_editor_meter,
         formatKiB(editor.contentSizeBytes), formatKiB(SKILL_MAX_SIZE_BYTES)).takeUnless { editor.isReadOnly }
     OutlinedTextField(
@@ -381,7 +383,7 @@ private fun SkillEditorFields(editor: ProjectSkillEditor) {
         minLines = 6,
         maxLines = 16,
         isError = editor.problem(Field.Body) != null,
-        readOnly = editor.isReadOnly,
+        readOnly = !editor.canEdit,
     )
 }
 
@@ -422,6 +424,7 @@ private fun SkillImport(editor: ProjectSkillEditor) {
     OutlinedTextField(
         editor.importText,
         onValueChange = editor::editImport,
+        readOnly = !editor.canEdit,
         modifier = Modifier.fillMaxWidth(),
         label = { Text(stringResource(R.string.project_skills_editor_import)) },
         supportingText = { Text(stringResource(R.string.project_skills_editor_import_help), style = type.caption) },
@@ -430,17 +433,17 @@ private fun SkillImport(editor: ProjectSkillEditor) {
         maxLines = 6,
     )
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(editor::importMarkdown, enabled = editor.importText.isNotBlank()) {
+        OutlinedButton(editor::importMarkdown, enabled = editor.canEdit && editor.importText.isNotBlank()) {
             Text(stringResource(R.string.project_skills_editor_import_action))
         }
-        TextButton(onClick = {
+        TextButton(enabled = editor.canEdit, onClick = {
             try {
                 picker.launch(arrayOf("text/*", "application/octet-stream"))
             } catch (_: ActivityNotFoundException) {
                 editor.importFailed()
             }
         }) { Text(stringResource(R.string.project_skills_editor_import_upload)) }
-        if (editor.importText.isNotEmpty()) TextButton(onClick = { editor.editImport("") }) {
+        if (editor.importText.isNotEmpty()) TextButton(onClick = { editor.editImport("") }, enabled = editor.canEdit) {
             Text(stringResource(R.string.project_skills_editor_import_clear))
         }
     }

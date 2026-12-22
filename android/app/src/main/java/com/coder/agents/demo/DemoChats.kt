@@ -43,7 +43,7 @@ internal class DemoChats(
     private val projectRows = JSONArray(fixture("projects")).rows().toMutableList()
     // The projects' skills, keyed by name. Two seeded samples show the
     // action badge; the routes below mutate them like the server does.
-    private val projectSkills = projectRows.associate { it.getString("id") to demoSkills().toMutableMap() }
+    private val projectSkills = projectRows.associate { it.getString("id") to demoSkills().toMutableMap() }.toMutableMap()
     // GET and PATCH /api/v2/chats/{chat}/acl, the sheet's source of the
     // shared flag on the chat rows.
     private val acls = JSONObject(fixture("chat-acls")).let { all ->
@@ -314,6 +314,7 @@ internal class DemoChats(
             .put("created_at", now()).put("updated_at", now())
             .put("permissions", JSONObject().put("update", true).put("delete", true).put("share", false))
         projectRows.add(0, row)
+        projectSkills[row.getString("id")] = mutableMapOf()
         return row.toString()
     }
 

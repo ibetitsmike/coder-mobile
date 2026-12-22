@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -75,6 +76,7 @@ import com.coder.agents.ui.ProjectSkillsModel
 import com.coder.agents.ui.ProjectSkillsScreen
 import com.coder.agents.ui.ShareTargetPicker
 import com.coder.agents.ui.RenameChatDialog
+import com.coder.agents.ui.LocalAttachmentDownload
 import com.coder.agents.ui.RenameDraft
 import com.coder.agents.ui.chatStatus
 import com.coder.agents.ui.copyChatValue
@@ -239,7 +241,9 @@ class DesignActivity : ComponentActivity() {
                                     owner = SampleSource.userId, description = "coderd endpoints and database.",
                                     memberCount = 3, update = true, delete = true), onExpired = ::finish)
                             }
-                            ProjectSkillsScreen(model, onBack = ::finish)
+                            CompositionLocalProvider(LocalAttachmentDownload provides null) {
+                                ProjectSkillsScreen(model, onBack = ::finish)
+                            }
                         }
                         "emoji-picker" -> {
                             val context = LocalContext.current
