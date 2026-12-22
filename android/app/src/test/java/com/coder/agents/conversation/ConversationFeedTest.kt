@@ -581,6 +581,17 @@ class ConversationFeedTest {
         }
     }
 
+    @Test fun `a deployment without entitlements names the Community limit`() = runBlocking {
+        val feed = feed(loadRecord = {
+            200 to """{"id":"c","title":"Chat","status":"running","queued_for_capacity":true}"""
+        }) { url -> if (url.encodedPath == "/api/v2/entitlements") 404 to "" else 200 to newest }
+        withTimeout(4000) {
+            val job = launch { feed.run() }
+            assertEquals(CapacityLimit.Community, feed.view.first { it.capacity != null }.capacity?.limit)
+            job.cancelAndJoin()
+        }
+    }
+
     @Test fun `Git refresh targets only the active socket and a new binding forgets previous local files`() = runBlocking {
         val git = feed { 200 to newest }.git
         withTimeout(4000) {
