@@ -119,28 +119,35 @@ private fun frontmatterValue(first: String, more: List<String>): Any? {
 
 private val singleQuoted = Regex("^'((?:[^']|'')*)'")
 
+// YAML's single-character escapes.
+private val yamlEscapes = mapOf('0' to "\u0000", 'a' to "\u0007", 'b' to "\b", 't' to "\t", '\t' to "\t", 'n' to "\n",
+    'v' to "\u000B", 'f' to "\u000C", 'r' to "\r", 'e' to "\u001B", ' ' to " ", '"' to "\"", '/' to "/", '\\' to "\\",
+    'N' to "\u0085", '_' to "\u00A0", 'L' to "\u2028", 'P' to "\u2029")
+private val yamlHexLengths = mapOf('x' to 2, 'u' to 4, 'U' to 8)
+
 private fun doubleQuoted(raw: String): String = buildString {
     var index = 1
     while (index < raw.length && raw[index] != '"') {
-        if (raw[index] != '\\' || index + 1 == raw.length) {
+        if (raw[index] != '\\') {
             append(raw[index++])
             continue
         }
-        val escaped = raw[index + 1]
+        val escaped = raw.getOrNull(index + 1)
         index += 2
-        when (escaped) {
-            'n' -> append('\n')
-            't' -> append('\t')
-            'r' -> append('\r')
-            'u' -> {
-                val hex = raw.drop(index).take(4)
-                hex.toIntOrNull(16)?.let { append(it.toChar()) }
-                index += hex.length
-            }
-            else -> append(escaped)
+        val length = yamlHexLengths[escaped]
+        if (length == null) {
+            append(yamlEscapes[escaped] ?: throw invalidEscape())
+        } else {
+            val hex = raw.drop(index).take(length)
+            val code = hex.takeIf { it.length == length && it.all { digit -> digit.digitToIntOrNull(16) != null } }?.toLong(16)
+            if (code == null || code > Character.MAX_CODE_POINT) throw invalidEscape()
+            appendCodePoint(code.toInt())
+            index += length
         }
     }
 }
+
+private fun invalidEscape() = SkillMarkdownException("Invalid frontmatter: unknown escape sequence.")
 
 private fun blockScalar(lines: List<String>, folded: Boolean): String {
     val indent = lines.firstOrNull { it.isNotBlank() }?.indexOfFirst { !it.isWhitespace() } ?: 0

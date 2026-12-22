@@ -161,6 +161,10 @@ class ProjectSkillsTest {
         for (more in listOf("", "  # why")) {
             assertEquals(false, parse("name: a", "disable-model-invocation: true # manual only", more).modelInvocable)
         }
+        assertEquals("A \uD83D\uDE00 é\tz", parse("name: a", """description: "\x41 \U0001F600 \u00e9\tz"""").description)
+        for (escape in listOf("""\q""", """\x4""", """\xZZ""", """\UFFFFFFFF""", """\u-001""")) {
+            assertThrows(SkillMarkdownException::class.java) { parse("name: a", "description: \"$escape\"") }
+        }
         for (name in listOf("12", "true", "", "[a]")) {
             val error = assertThrows(SkillMarkdownException::class.java) { parse("name: $name") }
             assertEquals("Skill name must be a string.", error.message)
