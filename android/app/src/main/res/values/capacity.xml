@@ -1,0 +1,14 @@
+<resources>
+    <string name="capacity_warning">Warning</string>
+    <string name="capacity_limit_community">Your team has reached the Community license limit for active agents.</string>
+    <string name="capacity_limit_license">Your team has reached your license’s limit for active agents.</string>
+    <string name="capacity_limit_hours">Your team has reached the %1$s-hour Agent Hours hard limit.</string>
+    <string name="capacity_queued">This agent is queued and will start automatically when capacity is available.</string>
+    <string name="capacity_learn_more">%1$s.</string>
+    <string name="capacity_learn_more_link">Learn more</string>
+    <string name="capacity_start_trial">%1$s or %2$s.</string>
+    <string name="capacity_start_trial_link">Start an unlimited trial</string>
+    <string name="capacity_start_trial_docs">learn more</string>
+    <string name="capacity_contact_sales">Contact your Coder account team or %1$s to upgrade to unlimited concurrent agents.</string>
+    <string name="capacity_sales_address" translatable="false">sales@coder.com</string>
+</resources>

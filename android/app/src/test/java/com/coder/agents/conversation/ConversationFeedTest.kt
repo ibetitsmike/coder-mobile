@@ -548,6 +548,39 @@ class ConversationFeedTest {
         }
     }
 
+    @Test fun `a chat held for capacity says why until the record or the stream moves on`() = runBlocking {
+        var queued = false
+        val entitlements = AtomicInteger()
+        val feed = feed(loadRecord = {
+            200 to """{"id":"c","title":"Chat","status":"running","queued_for_capacity":$queued}"""
+        }) { url ->
+            if (url.encodedPath == "/api/v2/entitlements") {
+                entitlements.incrementAndGet()
+                200 to """{"has_license":true}"""
+            } else 200 to newest
+        }
+        withTimeout(5000) {
+            val job = launch { feed.run() }
+            val socket = opened.receive()
+            assertFalse(feed.view.value.queuedForCapacity)
+            assertEquals(0, entitlements.get())
+            queued = true
+            feed.refresh()
+            val held = feed.view.first { it.capacity != null }
+            assertTrue(held.queuedForCapacity)
+            assertEquals(CapacityNotice(CapacityLimit.License, CapacityAction.LearnMore), held.capacity)
+            queued = false
+            feed.refresh()
+            feed.view.first { !it.queuedForCapacity }
+            queued = true
+            feed.refresh()
+            feed.view.first { it.queuedForCapacity }
+            socket.listener.onMessage(socket, """[{"type":"status","status":{"status":"waiting"}}]""")
+            feed.view.first { !it.queuedForCapacity }
+            job.cancelAndJoin()
+        }
+    }
+
     @Test fun `Git refresh targets only the active socket and a new binding forgets previous local files`() = runBlocking {
         val git = feed { 200 to newest }.git
         withTimeout(4000) {
