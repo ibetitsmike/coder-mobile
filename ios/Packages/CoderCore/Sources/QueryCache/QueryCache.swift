@@ -199,6 +199,10 @@ public final class QueryCache {
         return entries[key]?.value != nil
     }
 
+    /// Whether something observes the key. The cache refetches only those,
+    /// so an entry without an observer can be out of date.
+    func isObserved(_ key: QueryKey) -> Bool { (entries[key]?.observers ?? 0) > 0 }
+
     public func state(_ key: QueryKey) -> QueryState {
         access(keyPath: \.[observed: .value(key)])
         access(keyPath: \.[observed: .state(key)])

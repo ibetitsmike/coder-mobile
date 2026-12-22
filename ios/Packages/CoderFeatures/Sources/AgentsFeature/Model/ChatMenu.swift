@@ -31,25 +31,25 @@ public enum ChatMenuSurface: Sendable, Equatable {
     case topBar
 }
 
-/// Where Move up and Move down send a pinned row, as 1-based `pin_order`
-/// values (`SortableChatTreeNode.tsx`, `ChatsPanel.tsx` `movePinnedChat`).
+/// The pinned chats whose places Move up and Move down take
+/// (`SortableChatTreeNode.tsx`, `ChatsPanel.tsx` `movePinnedChat`).
 public struct PinMoves: Equatable, Sendable {
-    public var up: Int?
-    public var down: Int?
+    public var up: String?
+    public var down: String?
 
     public static let none = PinMoves()
 
-    public init(up: Int? = nil, down: Int? = nil) {
+    public init(up: String? = nil, down: String? = nil) {
         self.up = up
         self.down = down
     }
 
-    /// The row at `index` of `count` pinned chats. The web hides both while
+    /// A row among the pinned chats on screen. The web hides both while
     /// result filters narrow the list (`disablePinnedReordering`), and each
     /// at its limit rather than disabling it.
-    public static func pinned(index: Int, count: Int, hasResultFilters: Bool) -> PinMoves {
-        guard !hasResultFilters, index >= 0, index < count else { return .none }
-        return PinMoves(up: index > 0 ? index : nil, down: index < count - 1 ? index + 2 : nil)
+    public static func pinned(_ id: String, in ids: [String], hasResultFilters: Bool) -> PinMoves {
+        guard !hasResultFilters, let index = ids.firstIndex(of: id) else { return .none }
+        return PinMoves(up: index > 0 ? ids[index - 1] : nil, down: index < ids.count - 1 ? ids[index + 1] : nil)
     }
 }
 
@@ -80,9 +80,7 @@ public struct ChatMenu: Equatable, Sendable {
     public var readToggle: ReadToggle?
     public var readToggleDisabled = false
     public var pinToggle: PinToggle?
-    /// The `pin_order` Move up and Move down send.
-    public var moveUpPosition: Int?
-    public var moveDownPosition: Int?
+    public var pinMoves = PinMoves.none
     public var showsRename = false
     public var showsMove = false
     public var moveBlocked = false
@@ -129,8 +127,7 @@ public struct ChatMenu: Equatable, Sendable {
         }
         if !archived, !isChild { pinToggle = chat.pinOrder > 0 ? .unpin : .pin }
         if case .list(_, _, _, let moves) = surface, !archived, !isChild, chat.pinOrder > 0 {
-            moveUpPosition = moves.up
-            moveDownPosition = moves.down
+            pinMoves = moves
         }
         showsRename = !archived
         showsShare = canShare && !isChild

@@ -9,13 +9,15 @@ public struct ChatActionsMenuContent: View {
     let menu: ChatMenu
     let actions: ChatActionsModel
     var onToggleSubagents: () -> Void = {}
+    var onChangeOrder: () -> Void = {}
 
     @Environment(\.showsDeploymentLinks) private var showsDeploymentLinks
 
-    public init(chat: Chat, surface: ChatMenuSurface, actions: ChatActionsModel, liveStatus: ChatStatus? = nil, onToggleSubagents: @escaping () -> Void = {}) {
+    public init(chat: Chat, surface: ChatMenuSurface, actions: ChatActionsModel, liveStatus: ChatStatus? = nil, onToggleSubagents: @escaping () -> Void = {}, onChangeOrder: @escaping () -> Void = {}) {
         self.chat = chat
         self.actions = actions
         self.onToggleSubagents = onToggleSubagents
+        self.onChangeOrder = onChangeOrder
         menu = actions.menu(for: chat, surface: surface, liveStatus: liveStatus)
     }
 
@@ -40,14 +42,9 @@ public struct ChatActionsMenuContent: View {
                         : Label(L10n.string("actions.unpin"), systemImage: "pin.slash")
                 }
             }
-            if let position = menu.moveUpPosition {
-                Button { actions.movePinned(chat, toPosition: position) } label: {
-                    Label(L10n.string("actions.moveUp"), systemImage: "arrow.up")
-                }
-            }
-            if let position = menu.moveDownPosition {
-                Button { actions.movePinned(chat, toPosition: position) } label: {
-                    Label(L10n.string("actions.moveDown"), systemImage: "arrow.down")
+            if menu.pinMoves != .none {
+                Button(action: onChangeOrder) {
+                    Label(L10n.string("actions.changeOrder"), systemImage: "arrow.up.arrow.down")
                 }
             }
             if menu.showsUnarchive {
