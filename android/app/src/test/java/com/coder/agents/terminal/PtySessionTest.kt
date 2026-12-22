@@ -1,9 +1,6 @@
 package com.coder.agents.terminal
 
-import com.coder.agents.auth.Account
-import com.coder.agents.auth.OAuth
-import com.coder.agents.auth.Session
-import com.coder.agents.auth.Tokens
+import com.coder.agents.testSession
 import java.io.IOException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -12,7 +9,6 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
@@ -60,11 +56,8 @@ class PtySessionTest {
     private val pty = Pty()
     private val output = StringBuilder()
 
-    private fun session(size: TerminalSize?): PtySession {
-        val client = OkHttpClient.Builder().addInterceptor { throw IOException() }.build()
-        val account = Account(origin, "client", origin, origin, "user", "demo", Tokens("access", "refresh"))
-        return PtySession(Session(account, OAuth(client)) {}, target, "visit", pty, size) { output.append(it.decodeToString()) }
-    }
+    private fun session(size: TerminalSize?): PtySession =
+        PtySession(testSession { throw IOException() }, target, "visit", pty, size) { output.append(it.decodeToString()) }
 
     private fun sizes() = pty.sent.filter { it.has("height") }.map { it.getInt("height") to it.getInt("width") }
     private fun inputs() = pty.sent.mapNotNull { it.opt("data") }

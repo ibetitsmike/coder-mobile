@@ -5,6 +5,7 @@ import com.coder.agents.conversation.optionalRequest
 import com.coder.agents.conversation.partTime
 import java.io.IOException
 import java.time.Instant
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -43,12 +44,16 @@ internal data class HistoricalBuild(
     val url: HttpUrl,
 )
 
-internal class WorkspaceBuilds(origin: HttpUrl, private val send: suspend (Request) -> String) {
+internal class WorkspaceBuilds(
+    origin: HttpUrl,
+    private val decoding: CoroutineDispatcher = Dispatchers.Default,
+    private val send: suspend (Request) -> String,
+) {
     val requests = BuildRequests(origin)
 
     private suspend fun get(url: HttpUrl) = send(Request.Builder().url(url).build())
 
-    suspend fun logs(id: String, after: Long = 0): List<BuildLogLine> = withContext(Dispatchers.Default) {
+    suspend fun logs(id: String, after: Long = 0): List<BuildLogLine> = withContext(decoding) {
         val logs = JSONArray(get(requests.logs(id, after)))
         buildList {
             for (index in 0 until logs.length()) {
@@ -63,13 +68,13 @@ internal class WorkspaceBuilds(origin: HttpUrl, private val send: suspend (Reque
 
     suspend fun logs(build: WorkspaceBuild, after: Long = 0): List<BuildLogLine> = logs(build.id, after)
 
-    suspend fun buildById(id: String): WorkspaceBuild = withContext(Dispatchers.Default) {
+    suspend fun buildById(id: String): WorkspaceBuild = withContext(decoding) {
         val row = JSONObject(get(requests.buildById(id)))
         if ((row.opt("id") as? String) != id) throw JSONException("Mismatched workspace build id")
         decodeWorkspaceBuild(row, row.getString("workspace_id"))
     }
 
-    suspend fun alertedBuild(id: String, buildId: String, owner: String): Workspace? = withContext(Dispatchers.Default) {
+    suspend fun alertedBuild(id: String, buildId: String, owner: String): Workspace? = withContext(decoding) {
         val row = decodeWorkspace(JSONObject(get(requests.workspace(id))))
         if (row.id != id || row.ownerId != owner) return@withContext null
         if (row.build.id == buildId) return@withContext row
@@ -77,7 +82,7 @@ internal class WorkspaceBuilds(origin: HttpUrl, private val send: suspend (Reque
         if (build.id == buildId) row.copy(build = build) else null
     }
 
-    suspend fun history(workspaceId: String, offset: Int): List<HistoricalBuild> = withContext(Dispatchers.Default) {
+    suspend fun history(workspaceId: String, offset: Int): List<HistoricalBuild> = withContext(decoding) {
         val rows = JSONArray(get(requests.history(workspaceId, offset)))
         List(rows.length()) { index ->
             val row = rows.getJSONObject(index)
@@ -105,7 +110,7 @@ internal class WorkspaceBuilds(origin: HttpUrl, private val send: suspend (Reque
         send(requests.favorite(row, on))
     }
 
-    suspend fun delete(row: Workspace, orphan: Boolean): WorkspaceBuild = withContext(Dispatchers.Default) {
+    suspend fun delete(row: Workspace, orphan: Boolean): WorkspaceBuild = withContext(decoding) {
         val build = JSONObject(send(requests.delete(row, orphan)))
         check(build.getString("workspace_id") == row.id && build.getString("transition") == "delete")
         decodeWorkspaceBuild(build, row.id)
@@ -130,17 +135,17 @@ internal class WorkspaceBuilds(origin: HttpUrl, private val send: suspend (Reque
         return version.optString("message")
     }
 
-    private suspend fun current(row: Workspace): Workspace = withContext(Dispatchers.Default) {
+    private suspend fun current(row: Workspace): Workspace = withContext(decoding) {
         val fresh = decodeWorkspace(JSONObject(get(requests.workspace(row))))
         check(fresh.id == row.id && fresh.ownerId == row.ownerId && fresh.name == row.name && fresh.templateId == row.templateId)
         fresh
     }
 
     suspend fun parameters(buildId: String): Map<String, String> =
-        withContext(Dispatchers.Default) { decodeBuildParameters(get(requests.buildParameters(buildId))) }
+        withContext(decoding) { decodeBuildParameters(get(requests.buildParameters(buildId))) }
 
     suspend fun evaluate(row: Workspace, version: String, inputs: Map<String, String>): ParametersAnswer =
-        withContext(Dispatchers.Default) { decodeParametersAnswer(JSONObject(send(requests.evaluate(row, version, inputs)))) }
+        withContext(decoding) { decodeParametersAnswer(JSONObject(send(requests.evaluate(row, version, inputs)))) }
 
     suspend fun versionName(id: String): String? = JSONObject(get(requests.version(id))).string("name")
 

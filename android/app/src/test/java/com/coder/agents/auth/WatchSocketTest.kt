@@ -1,6 +1,9 @@
 package com.coder.agents.auth
 
+import com.coder.agents.TestSocket
+import com.coder.agents.answer
 import com.coder.agents.chats.DeploymentChats
+import com.coder.agents.testSession
 import java.io.IOException
 import java.net.InetAddress
 import java.net.ServerSocket
@@ -11,13 +14,12 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
-import okhttp3.ResponseBody.Companion.toResponseBody
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import okio.ByteString
@@ -29,20 +31,8 @@ import org.junit.Test
 
 class WatchSocketTest {
     private val origin = "https://coder.example.com/".toHttpUrl()
-    private val account = Account(origin, "client", origin.resolve("token")!!, origin.resolve("revoke")!!,
-        "user", "tester", Tokens("first", "refresh"))
-    private val session = Session(account, OAuth(OkHttpClient.Builder().addInterceptor { chain ->
-        Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("")
-            .body("""{"access_token":"next","refresh_token":"rotated","token_type":"Bearer"}""".toResponseBody()).build()
-    }.build())) {}
-
-    private class TestSocket(private val request: Request, private val onCancel: () -> Unit = {}) : WebSocket {
-        override fun request() = request
-        override fun cancel() = onCancel()
-        override fun queueSize() = 0L
-        override fun send(text: String) = error("read only")
-        override fun send(bytes: ByteString) = error("read only")
-        override fun close(code: Int, reason: String?) = true
+    private val session = testSession { request ->
+        answer(request, 200, """{"access_token":"next","refresh_token":"rotated","token_type":"Bearer"}""")
     }
 
     @Test fun `a finite log socket drains its messages on normal close without reconnecting`() = runBlocking {
@@ -54,7 +44,8 @@ class WatchSocketTest {
                 connections++
                 assertEquals("Bearer first", request.header("Authorization"))
                 val socket = TestSocket(request) { cancelled = true }
-                listener.onOpen(socket, Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(101).message("").build())
+                listener.onOpen(socket, answer(request, 101, ""))
+                // From another thread, because a full channel blocks the one that delivers.
                 thread {
                     repeat(512) { listener.onMessage(socket, it.toString()) }
                     listener.onClosing(socket, 1000, "")
@@ -73,7 +64,7 @@ class WatchSocketTest {
         assertEquals(true, cancelled)
     }
 
-    @Test fun `a bad frame closes the old socket and resumes at the last applied version`() = runBlocking {
+    @Test fun `a bad frame closes the old socket and resumes at the last applied version`() = runTest {
         var version = 7L
         val seen = mutableListOf<String?>()
         val cancelled = mutableListOf<String?>()

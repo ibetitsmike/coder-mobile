@@ -1,10 +1,9 @@
 package com.coder.agents.workspaces
 
-import com.coder.agents.auth.Account
+import com.coder.agents.answer
 import com.coder.agents.auth.HttpFailure
-import com.coder.agents.auth.OAuth
+import com.coder.agents.testSession
 import com.coder.agents.auth.Session
-import com.coder.agents.auth.Tokens
 import com.coder.agents.conversation.PortForwardHost
 import com.coder.agents.terminal.terminalLink
 import java.io.IOException
@@ -15,10 +14,6 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.OkHttpClient
-import okhttp3.Protocol
-import okhttp3.Response
-import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.Buffer
 import org.json.JSONArray
 import org.json.JSONObject
@@ -51,15 +46,13 @@ class PortsTest {
     private var listening: List<ListeningPort>? = listOf(ListeningPort("storefront", 8080), ListeningPort("vite", 5173))
     private var onChange = {}
 
-    private fun session(): Session {
-        val client = OkHttpClient.Builder().addInterceptor { chain ->
-            val request = chain.request()
-            val path = request.url.encodedPath
-            val data = when {
-                path.endsWith("/authcheck") -> """{"update":$update}"""
+    private fun session(): Session = testSession { request ->
+        val path = request.url.encodedPath
+        val data = when {
+            path.endsWith("/authcheck") -> """{"update":$update}"""
                 path.endsWith("/entitlements") && !entitlementsFail -> """{"features":{"control_shared_ports":{"enabled":$controlled}}}"""
                 path == "/api/v2/templates/t" && !templateFails -> JSONObject().put("max_port_share_level", level ?: JSONObject.NULL).toString()
-                path == "/api/v2/workspaces/w/port-share" -> {
+            path == "/api/v2/workspaces/w/port-share" -> {
                     if (request.method != "GET") {
                         val body = Buffer().also { request.body!!.writeTo(it) }.readUtf8()
                         changes.add(request.method to body)
@@ -74,11 +67,9 @@ class PortsTest {
                     }
                     JSONObject().put("shares", JSONArray(shares)).toString()
                 }
-                else -> throw IOException(path)
-            }
-            Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("").body(data.toResponseBody()).build()
-        }.build()
-        return Session(Account(origin, "client", origin, origin, "me", "demo", Tokens("t", "r")), OAuth(client)) {}
+            else -> throw IOException(path)
+        }
+        answer(request, 200, data)
     }
 
     private fun model() =

@@ -8,7 +8,7 @@ import okhttp3.HttpUrl
 import org.json.JSONArray
 import org.json.JSONObject
 
-internal class DemoWorkspaces(fixture: (String) -> String) {
+internal class DemoWorkspaces(fixture: (String) -> String, private val now: () -> Instant = Instant::now) {
     private val workspaces = JSONArray(fixture("workspaces")).rows()
         .associateByTo(LinkedHashMap()) { it.getString("id") }.apply { schedule(); noticeStates() }
     private val gone = mutableMapOf<String, Instant>()
@@ -50,7 +50,7 @@ internal class DemoWorkspaces(fixture: (String) -> String) {
     fun handle(method: String, url: HttpUrl, body: JSONObject): String? {
         val segments = url.pathSegments
         if (segments.size < 3) return null
-        gone.filterValues { it <= Instant.now() }.keys.forEach { workspaces.remove(it); gone.remove(it) }
+        gone.filterValues { it <= now() }.keys.forEach { workspaces.remove(it); gone.remove(it) }
         val id = segments.getOrNull(3) ?: ""
         val row = workspaces[id]
         return when (segments[2]) {
@@ -198,7 +198,7 @@ internal class DemoWorkspaces(fixture: (String) -> String) {
         workspace.put("latest_build", build).put("updated_at", stamp)
         if (transition == "delete") {
             build.getJSONObject("job").put("status", "running").remove("completed_at")
-            gone[id] = Instant.now().plusSeconds(4)
+            gone[id] = now().plusSeconds(4)
         }
         return build
     }

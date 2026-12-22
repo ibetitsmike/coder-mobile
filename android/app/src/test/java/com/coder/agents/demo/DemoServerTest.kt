@@ -48,8 +48,8 @@ import org.junit.Test
 class DemoServerTest {
     private val origin = DemoServer.origin
 
-    private suspend fun demo(test: suspend (Session) -> Unit) {
-        val server = DemoServer { name ->
+    private suspend fun demo(now: () -> Instant = Instant::now, test: suspend (Session) -> Unit) {
+        val server = DemoServer(now) { name ->
             requireNotNull(javaClass.getResourceAsStream("/demo/$name.json")).bufferedReader().use { it.readText() }
         }
         try { test(server.session()) } finally { server.close() }
@@ -111,7 +111,7 @@ class DemoServerTest {
     @Test fun `workspace stop and restart agree with history and preserve prior logs`() = runBlocking {
         demo { session ->
             val api = WorkspaceRequests(origin)
-            val builds = WorkspaceBuilds(origin, session::request)
+            val builds = WorkspaceBuilds(origin, send = session::request)
             suspend fun rows() = decodeWorkspacePage(session.get(api.page("owner:me", 0))).rows
             val running = rows().first { it.build.status == "running" }
             val before = builds.logs(running.build)
@@ -130,7 +130,7 @@ class DemoServerTest {
     @Test fun `a favorite workspace moves to the front of the demo list and back`() = runBlocking {
         demo { session ->
             withTimeout(10_000) {
-                val builds = WorkspaceBuilds(origin, session::request)
+                val builds = WorkspaceBuilds(origin, send = session::request)
                 suspend fun rows() = decodeWorkspacePage(session.get(WorkspaceRequests(origin).page("owner:me", 0))).rows
                 val before = rows()
                 builds.setFavorite(before.last(), true)
@@ -143,9 +143,10 @@ class DemoServerTest {
     }
 
     @Test fun `a deleted demo workspace shows its running build and then leaves the list in place`() = runBlocking {
-        demo { session ->
+        var clock = Instant.now()
+        demo(now = { clock }) { session ->
             withTimeout(10_000) {
-                val builds = WorkspaceBuilds(origin, session::request)
+                val builds = WorkspaceBuilds(origin, send = session::request)
                 suspend fun rows() = decodeWorkspacePage(session.get(WorkspaceRequests(origin).page("owner:me", 0))).rows
                 val before = rows()
                 val failed = before.first { it.build.status == "failed" }
@@ -153,7 +154,11 @@ class DemoServerTest {
                 val build = builds.delete(failed, true)
                 assertEquals("deleting", build.status)
                 assertEquals(build, rows().first { it.id == failed.id }.build)
-                while (rows().any { it.id == failed.id }) delay(100)
+                // The demo removes a deleted workspace four server seconds later; step the clock.
+                while (rows().any { it.id == failed.id }) {
+                    clock = clock.plusSeconds(1)
+                    delay(10)
+                }
                 assertEquals(before.map { it.id } - failed.id, rows().map { it.id })
             }
         }
@@ -161,7 +166,7 @@ class DemoServerTest {
 
     @Test fun `the demo's parameters ask block and refuse like the server`() = runBlocking {
         demo { session ->
-            val builds = WorkspaceBuilds(origin, session::request)
+            val builds = WorkspaceBuilds(origin, send = session::request)
             suspend fun row(name: String) =
                 decodeWorkspacePage(session.get(WorkspaceRequests(origin).page("owner:me", 0))).rows.first { it.name == name }
             suspend fun evaluate(name: String) = row(name).let { builds.evaluate(it, it.activeVersion!!, builds.parameters(it.build.id)) }
@@ -231,7 +236,7 @@ class DemoServerTest {
     @Test fun `an extend moves the demo deadline and a body without one is refused`() = runBlocking {
         demo { session ->
             withTimeout(10_000) {
-                val builds = WorkspaceBuilds(origin, session::request)
+                val builds = WorkspaceBuilds(origin, send = session::request)
                 suspend fun rows() = decodeWorkspacePage(session.get(WorkspaceRequests(origin).page("owner:me", 0))).rows
                 val row = rows().first { it.build.status == "running" && it.build.deadline != null }
                 val next = requireNotNull(row.build.deadline).plusSeconds(3600)

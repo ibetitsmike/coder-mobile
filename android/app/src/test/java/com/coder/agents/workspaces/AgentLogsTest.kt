@@ -1,15 +1,14 @@
 package com.coder.agents.workspaces
 
-import com.coder.agents.auth.Account
-import com.coder.agents.auth.OAuth
-import com.coder.agents.auth.Session
-import com.coder.agents.auth.Tokens
+import com.coder.agents.TestSocket
+import com.coder.agents.answer
+import com.coder.agents.auth.coderHttp
+import com.coder.agents.testSession
+import java.io.IOException
 import java.time.Instant
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.OkHttpClient
-import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
 import okhttp3.WebSocket
@@ -24,9 +23,7 @@ import org.junit.Test
 
 class AgentLogsTest {
     private val origin = "https://coder.example.com/".toHttpUrl()
-    private val account = Account(origin, "client", origin.resolve("token")!!, origin.resolve("revoke")!!,
-        "user", "tester", Tokens("first", "refresh"))
-    private val session = Session(account, OAuth(OkHttpClient())) {}
+    private val session = testSession { throw IOException() }
 
     private val script = "src-script"
     private val dotfiles = "src-dotfiles"
@@ -64,7 +61,7 @@ class AgentLogsTest {
     private fun frame(vararg lines: String) = "[" + lines.joinToString(",") + "]"
 
     private fun model(vararg frames: String): AgentLogsModel {
-        val model = AgentLogsModel("agent-1", session, BuildRequests(origin), OkHttpClient(), expired = {})
+        val model = AgentLogsModel("agent-1", session, BuildRequests(origin), coderHttp, expired = {})
         runBlocking { frames.forEach { model.merge(it) } }
         return model
     }
@@ -204,15 +201,5 @@ class AgentLogsTest {
         assertEquals("3", requests[1].url.queryParameter("after"))
     }
 
-    private fun response(request: Request) = Response.Builder().request(request)
-        .protocol(Protocol.HTTP_1_1).code(101).message("").build()
-
-    private class TestSocket(private val request: Request) : WebSocket {
-        override fun request() = request
-        override fun cancel() {}
-        override fun queueSize() = 0L
-        override fun send(text: String) = error("read only")
-        override fun send(bytes: okio.ByteString) = error("read only")
-        override fun close(code: Int, reason: String?) = true
-    }
+    private fun response(request: Request) = answer(request, 101, "")
 }

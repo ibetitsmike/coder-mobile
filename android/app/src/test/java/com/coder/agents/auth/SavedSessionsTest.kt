@@ -1,33 +1,28 @@
 package com.coder.agents.auth
 
+import com.coder.agents.answer
+import com.coder.agents.testAccount
+import com.coder.agents.testClient
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.OkHttpClient
-import okhttp3.Protocol
-import okhttp3.Response
-import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.*
 import org.junit.Test
 
 class SavedSessionsTest {
     private fun account(host: String): Account {
         val origin = "https://$host.example.com/".toHttpUrl()
-        return Account(origin, "client", origin.resolve("token")!!, origin.resolve("revoke")!!,
-            "same-user", "me", Tokens("first", "refresh"))
+        return testAccount(origin, id = "same-user", username = "me")
     }
 
     private var disk = Deployments(account("active"), listOf(account("other"))).encode()
     private val removed = mutableListOf<Account>()
-    private val saved = SavedSessions(OAuth(OkHttpClient.Builder().addInterceptor { chain ->
-        val request = chain.request()
+    private val saved = SavedSessions(OAuth(testClient { request ->
         val refresh = request.url.encodedPath == "/token"
         val body = if (refresh) """{"access_token":"new","refresh_token":"newer","token_type":"Bearer"}""" else "{}"
-        val status = if (request.header("Authorization") == "Bearer first") 401 else 200
-        Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(status).message("")
-            .body(body.toResponseBody()).build()
-    }.build()), { disk }, { disk = it }, { removed.add(it) })
+        answer(request, if (request.header("Authorization") == "Bearer first") 401 else 200, body)
+    }), { disk }, { disk = it }, { removed.add(it) })
 
     @Test fun `worker rotates only its own credentials and shares the next UI session`() = runBlocking {
         val accounts = saved.load()

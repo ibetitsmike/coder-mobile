@@ -1,10 +1,9 @@
 package com.coder.agents.workspaces
 
 import com.coder.agents.R
-import com.coder.agents.auth.Account
-import com.coder.agents.auth.OAuth
 import com.coder.agents.auth.Session
-import com.coder.agents.auth.Tokens
+import com.coder.agents.answer
+import com.coder.agents.testSession
 import java.io.IOException
 import java.time.Instant
 import java.time.ZoneId
@@ -12,11 +11,8 @@ import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.OkHttpClient
-import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
-import okhttp3.ResponseBody.Companion.toResponseBody
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -336,30 +332,18 @@ class WorkspaceNoticesTest {
         version: String? = null,
         mismatch: Boolean = false,
         entitlements: String = "{}",
-    ): (Request) -> Response {
-        val origin = "https://coder.example.com/".toHttpUrl()
-        fun body(code: Int, text: String) = Response.Builder()
-            .request(Request.Builder().url(origin).build()).protocol(Protocol.HTTP_1_1).code(code).message("")
-            .body(text.toResponseBody()).build()
-        return { request ->
-            val path = request.url.encodedPath
-            when {
-                path == "/api/v2/templates/t" && template != null -> body(200, template)
-                path == "/api/v2/templateversions/v2" && version != null -> body(200, version)
-                path == "/api/v2/workspaces/w/resolve-autostart" -> body(200, """{"parameter_mismatch":$mismatch}""")
-                path == "/api/v2/entitlements" -> body(200, entitlements)
-                else -> body(404, "{}")
-            }
+    ): (Request) -> Response = { request ->
+        val path = request.url.encodedPath
+        when {
+            path == "/api/v2/templates/t" && template != null -> answer(request, 200, template)
+            path == "/api/v2/templateversions/v2" && version != null -> answer(request, 200, version)
+            path == "/api/v2/workspaces/w/resolve-autostart" -> answer(request, 200, """{"parameter_mismatch":$mismatch}""")
+            path == "/api/v2/entitlements" -> answer(request, 200, entitlements)
+            else -> answer(request, 404, "{}")
         }
     }
 
-    private fun session(routing: (Request) -> Response): Session {
-        val origin = "https://coder.example.com/".toHttpUrl()
-        val account = Account(origin, "client", origin.resolve("token")!!, origin.resolve("revoke")!!,
-            "user", "tester", Tokens("first", "refresh"))
-        val client = OkHttpClient.Builder().addInterceptor { chain -> routing(chain.request()) }.build()
-        return Session(account, OAuth(client)) {}
-    }
+    private fun session(routing: (Request) -> Response): Session = testSession(routing = routing)
 
     private val requests = BuildRequests("https://coder.example.com/".toHttpUrl())
 

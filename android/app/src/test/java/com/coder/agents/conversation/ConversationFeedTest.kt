@@ -1,10 +1,9 @@
 package com.coder.agents.conversation
 
-import com.coder.agents.auth.Account
-import com.coder.agents.auth.OAuth
-import com.coder.agents.auth.Session
-import com.coder.agents.auth.Tokens
+import com.coder.agents.answer
 import com.coder.agents.chats.ChatSummary
+import com.coder.agents.testAccount
+import com.coder.agents.testSession
 import com.coder.agents.chats.ChatWatch
 import com.coder.agents.chats.DiffRef
 import com.coder.agents.chats.decodeWatch
@@ -23,11 +22,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.OkHttpClient
-import okhttp3.Protocol
 import okhttp3.Request
-import okhttp3.Response
-import okhttp3.ResponseBody.Companion.toResponseBody
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import okio.ByteString
@@ -66,8 +61,7 @@ class ConversationFeedTest {
         prompts: () -> Pair<Int, String> = { 404 to "" },
         history: (HttpUrl) -> Pair<Int, String>,
     ): ConversationFeed {
-        val oauth = OAuth(OkHttpClient.Builder().addInterceptor { chain ->
-            val request = chain.request()
+        val session = testSession(testAccount(access = "auth")) { request ->
             if (offline) throw IOException()
             val (code, value) = if (request.url.encodedPath == "/api/v2/authcheck") 200 to """{"editDeploymentConfig":false}"""
             else if (request.method != "GET") write(request) else when (request.url.encodedPath) {
@@ -83,15 +77,13 @@ class ConversationFeedTest {
                 "/api/v2/organizations/o/mcp-servers" -> mcp()
                 else -> history(request.url)
             }
-            Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(code)
-                .message("").body(value.toResponseBody()).build()
-        }.build())
-        val account = Account(origin, "client", origin, origin, "user", "tester", Tokens("auth", "refresh"))
-        return ConversationFeed(Session(account, oauth) {}, "c", object : WebSocket.Factory {
+            answer(request, code, value)
+        }
+        return ConversationFeed(session, "c", object : WebSocket.Factory {
             override fun newWebSocket(request: Request, listener: WebSocketListener): WebSocket {
                 val socket = Socket(request, listener)
                 if (offline) return socket.also { listener.onFailure(it, IOException(), null) }
-                listener.onOpen(socket, Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(101).message("").build())
+                listener.onOpen(socket, answer(request, 101, ""))
                 if (request.url.encodedPath == "/api/v2/workspaces/work/watch-ws") workspaces.trySend(socket)
                 else opened.trySend(socket)
                 return socket
