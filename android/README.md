@@ -138,6 +138,9 @@ Search can find archived chats to unarchive. To request a suggested title,
 choose **Rename**, then **Generate**. Nothing changes until you tap **Save**.
 Copy the chat ID or branch and open linked pull requests from the same sheet.
 Use **More actions** in an open conversation to manage it without leaving.
+Owners can also **Share** a chat with people or groups in its organization.
+The share sheet lists who already has access, adds or removes readers, and
+copies a browser link; a shared chat shows a people icon in the list.
 
 Tap a chat or subagent to read the conversation. Opening a conversation
 marks it read on the deployment. Scroll up to load earlier messages, expand
