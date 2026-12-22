@@ -42,6 +42,11 @@ class ChatSharingTest {
         override suspend fun updateProject(project: ChatProject, name: String, description: String, icon: String) =
             error("not called")
         override suspend fun deleteProject(project: ChatProject) = error("not called")
+    override suspend fun projectSkills(project: ChatProject): List<ProjectSkill> = emptyList()
+    override suspend fun projectSkill(project: ChatProject, name: String): ProjectSkillDetail =
+        error("not called")
+    override suspend fun saveProjectSkill(project: ChatProject, name: String?, edit: ProjectSkillEdit) = Unit
+    override suspend fun deleteProjectSkill(project: ChatProject, name: String) = Unit
         override suspend fun showsCost() = false
         override suspend fun chatCost(root: String): ChatCost? = null
         override suspend fun chatAcl(chatId: String): ChatAcl {

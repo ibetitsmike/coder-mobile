@@ -7,8 +7,11 @@ import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -20,13 +23,18 @@ internal fun AgentSheet(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
     skipPartiallyExpanded: Boolean = true,
+    // False keeps the sheet open on a swipe, a scrim tap or Back.
+    canHide: () -> Boolean = { true },
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = CoderTheme.colors
+    val currentCanHide by rememberUpdatedState(canHide)
     ModalBottomSheet(
-        onDismissRequest = onDismissRequest,
+        // Back reports a dismissal even when the state refused to hide.
+        onDismissRequest = { if (currentCanHide()) onDismissRequest() },
         modifier = modifier,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = skipPartiallyExpanded),
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = skipPartiallyExpanded,
+            confirmValueChange = { it != SheetValue.Hidden || currentCanHide() }),
         containerColor = colors.surfaceRaised,
         tonalElevation = 0.dp,
         scrimColor = colors.overlay,

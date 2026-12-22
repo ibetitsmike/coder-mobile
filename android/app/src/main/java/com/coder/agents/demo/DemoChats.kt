@@ -1,6 +1,8 @@
 package com.coder.agents.demo
 
 import com.coder.agents.auth.HttpFailure
+import com.coder.agents.chats.SkillMarkdownException
+import com.coder.agents.chats.parseSkillMarkdown
 import com.coder.agents.conversation.nilUuid
 import java.time.Instant
 import java.util.UUID
@@ -39,6 +41,9 @@ internal class DemoChats(
     // The projects the demo deployment serves, mutated by the create, edit
     // and delete routes below.
     private val projectRows = JSONArray(fixture("projects")).rows().toMutableList()
+    // The projects' skills, keyed by name. Two seeded samples show the
+    // action badge; the routes below mutate them like the server does.
+    private val projectSkills = projectRows.associate { it.getString("id") to demoSkills().toMutableMap() }.toMutableMap()
     // GET and PATCH /api/v2/chats/{chat}/acl, the sheet's source of the
     // shared flag on the chat rows.
     private val acls = JSONObject(fixture("chat-acls")).let { all ->
@@ -78,6 +83,27 @@ internal class DemoChats(
             if (method == "DELETE") {
                 deleteProject(project)
                 return ""
+            }
+            return null
+        }
+        if (segments.size == 8 && segments[2] == "organizations" && segments[4] == "chats" &&
+            segments[5] == "projects" && segments[7] == "skills") {
+            val skills = projectSkills[segments[6]] ?: throw HttpFailure(404)
+            if (method == "GET") return JSONArray(skills.values).toString()
+            if (method == "POST") return createProjectSkill(skills, body)
+            return null
+        }
+        if (segments.size == 9 && segments[2] == "organizations" && segments[4] == "chats" &&
+            segments[5] == "projects" && segments[7] == "skills") {
+            val skills = projectSkills[segments[6]] ?: throw HttpFailure(404)
+            val skill = skills[segments[8]] ?: throw HttpFailure(404)
+            when (method) {
+                "GET" -> return skill.toString()
+                "PATCH" -> return updateProjectSkill(skill, body)
+                "DELETE" -> {
+                    skills.remove(skill.getString("name"))
+                    return ""
+                }
             }
             return null
         }
@@ -288,6 +314,7 @@ internal class DemoChats(
             .put("created_at", now()).put("updated_at", now())
             .put("permissions", JSONObject().put("update", true).put("delete", true).put("share", false))
         projectRows.add(0, row)
+        projectSkills[row.getString("id")] = mutableMapOf()
         return row.toString()
     }
 
@@ -492,3 +519,91 @@ internal class DemoChats(
         }
     }
 }
+
+// The demo's project skills: the store keeps whole rows so the GET routes
+// echo what the create and update routes wrote (server SkillMetadata/Skill).
+private fun demoSkills(): Map<String, JSONObject> {
+    val guides = demoSkill(
+        "review-database-query",
+        "How to inspect and query the review database safely.",
+        body = """
+            |Use when a task mentions the review database.
+            |
+            |1. Connect read-only before exploring.
+            |2. Confirm the schema with a limited SELECT first.
+        """.trimMargin(),
+    )
+    val release = demoSkill(
+        "release-notes",
+        "Drafts release notes from merged pull requests.",
+        action = true,
+        displayName = "Release notes",
+        body = """
+            |Call this when someone asks for release notes.
+            |
+            |Group merged pull requests by feature area and keep each note to one line.
+        """.trimMargin(),
+    )
+    return mapOf(guides.getString("name") to guides, release.getString("name") to release)
+}
+
+private fun demoSkill(name: String, description: String, body: String,
+    action: Boolean = false, displayName: String = "", modelInvocable: Boolean = true): JSONObject {
+    val content = "---\nname: $name\ndescription: \"$description\"\n---\n$body\n"
+    val stamp = now()
+    return JSONObject()
+        .put("id", UUID.randomUUID().toString())
+        .put("name", name)
+        .put("description", description)
+        .put("enabled", true)
+        .put("display_name", displayName)
+        .put("action", action)
+        .put("model_invocable", modelInvocable)
+        .put("created_at", stamp)
+        .put("updated_at", stamp)
+        .put("content", content)
+}
+
+// POST .../projects/{id}/skills: the name and description travel inside the
+// SKILL.md content's frontmatter, like the server parses them.
+private fun createProjectSkill(skills: MutableMap<String, JSONObject>, body: JSONObject): String {
+    val parsed = try {
+        parseSkillMarkdown(body.getString("content"))
+    } catch (_: SkillMarkdownException) {
+        throw HttpFailure(400)
+    }
+    if (parsed.name in skills) throw HttpFailure(409)
+    val row = JSONObject()
+        .put("id", UUID.randomUUID().toString())
+        .put("name", parsed.name)
+        .put("description", parsed.description)
+        .put("enabled", true)
+        .put("display_name", body.optString("display_name"))
+        .put("action", body.optBoolean("action"))
+        .put("model_invocable", body.optBoolean("model_invocable", true))
+        .put("created_at", now())
+        .put("updated_at", now())
+        .put("content", body.getString("content"))
+    skills[row.getString("name")] = row
+    return row.toString()
+}
+
+private fun updateProjectSkill(skill: JSONObject, body: JSONObject): String {
+    val content = body.optStringOrNull("content")
+    if (content != null) {
+        val parsed = try {
+            parseSkillMarkdown(content)
+        } catch (_: SkillMarkdownException) {
+            throw HttpFailure(400)
+        }
+        skill.put("name", parsed.name).put("description", parsed.description).put("content", content)
+    }
+    if (body.has("enabled")) skill.put("enabled", body.getBoolean("enabled"))
+    if (body.has("action")) skill.put("action", body.getBoolean("action"))
+    if (body.has("model_invocable")) skill.put("model_invocable", body.getBoolean("model_invocable"))
+    if (skill.optBoolean("action")) skill.put("display_name", body.optStringOrNull("display_name") ?: skill.optString("display_name"))
+    skill.put("updated_at", now())
+    return skill.toString()
+}
+
+private fun JSONObject.optStringOrNull(key: String): String? = opt(key) as? String

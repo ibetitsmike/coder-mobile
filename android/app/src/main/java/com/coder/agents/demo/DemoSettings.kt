@@ -68,7 +68,7 @@ internal class DemoSettings(private val fixture: (String) -> String) {
             limits -> JSONObject().put("thresholds", JSONArray(thresholds.values)).toString()
             personal -> JSONArray(skills.values).toString()
             "$personal/$last" -> skills[last]?.toString()
-            else -> if (path.startsWith("/api/experimental/organizations/$org/chats/projects/") && last == "skills") "[]" else null
+            else -> null
         }
         return when {
             path == "/api/v2/authcheck" -> {

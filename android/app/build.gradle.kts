@@ -100,6 +100,7 @@ dependencies {
     implementation("org.commonmark:commonmark-ext-footnotes:0.33.0")
     implementation("org.commonmark:commonmark-ext-gfm-strikethrough:0.33.0")
     implementation("org.commonmark:commonmark-ext-gfm-tables:0.33.0")
+    implementation("org.snakeyaml:snakeyaml-engine:2.10")
     androidTestImplementation("androidx.test:runner:1.7.0")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
     testImplementation("junit:junit:4.13.2")

@@ -15,7 +15,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.HorizontalDivider
@@ -24,7 +23,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -72,13 +70,7 @@ internal fun ChatFilterSheet(filters: ChatFilters, onFilters: (ChatFilters) -> U
                     .toggleable(filters.unread, role = Role.Switch, onValueChange = { onFilters(filters.selectUnread(it)) }),
                     verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.filter_unread), Modifier.weight(1f), style = CoderTheme.type.listTitle)
-                    Switch(filters.unread, onCheckedChange = null, colors = SwitchDefaults.colors(
-                        checkedTrackColor = colors.surfaceInvert,
-                        checkedThumbColor = colors.surfacePrimary,
-                        uncheckedTrackColor = Color.Transparent,
-                        uncheckedBorderColor = colors.borderControl,
-                        uncheckedThumbColor = colors.borderControl,
-                    ))
+                    Switch(filters.unread, onCheckedChange = null, colors = coderSwitchColors())
                 }
                 HorizontalDivider(color = colors.borderDefault)
                 Text(stringResource(R.string.filter_archive_status), Modifier.padding(top = 12.dp), style = CoderTheme.type.label,

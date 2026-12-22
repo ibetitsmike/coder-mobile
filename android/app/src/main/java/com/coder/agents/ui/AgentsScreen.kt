@@ -91,6 +91,7 @@ internal fun AgentsHome(signedIn: SignedIn, selection: ChatSelection, avatarAppr
         LocalMarkdownEngine provides rememberMarkdownEngine(),
     ) {
         AgentsScreen(host, signedIn.chats, selection, pins = signedIn.pins,
+            onSkillsChanged = signedIn.skills::invalidate,
             account = {
                 if (session.demo != null) DemoAccountButton(host, session.demo.displayName, onSwitch)
                 else AccountButton(host, account.username.take(2).uppercase(), picture, onSwitch)
@@ -190,6 +191,8 @@ internal fun AgentsScreen(
     source: ChatSource,
     selection: ChatSelection,
     pins: ProjectPins? = null,
+    // Invalidates the shared skill directory after a project skills change.
+    onSkillsChanged: suspend () -> Unit = {},
     account: @Composable () -> Unit,
     usage: @Composable () -> Unit = {},
     onExpired: () -> Unit,
@@ -379,6 +382,7 @@ internal fun AgentsScreen(
                             selection.creating = true
                         }, onEdit = { project -> projectForm = project.id },
                         onDelete = { project -> projectDelete = project.id },
+                        onSkillsChanged = onSkillsChanged,
                         onExpired = onExpired, onBack = ::back)
                 }
                 selection.managingProjects -> ProjectsScreen(source, pins, loadedProjects, projectError,

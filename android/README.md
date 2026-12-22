@@ -133,6 +133,11 @@ creates a project with a name, description, organization and icon. Pick the
 icon from emoji and the deployment's icons. With permission, edit or delete a
 project from its menu. Deleting asks for its name and keeps its chats.
 
+On a project page, **Project skills** lists the project's skills. With
+permission, add a skill by hand or from a `SKILL.md` file, edit it, delete it,
+or turn it on and off. A skill can also show as an action in the composer menu
+of the project's chats. Unsaved edits survive rotation and a killed process.
+
 The filter sheet picks the pull request and chat statuses, the source, unread
 chats and the archive view, and can group the list by date or chat status.
 Quick filter chips below the toolbar apply the unread, open pull request and
@@ -453,8 +458,8 @@ adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es C
 adb shell cmd uimode night no
 ```
 
-Geist, Geist Mono, the Lucide icon paths and autolink-java ship with their
-respective licenses in `app/src/main/assets/licenses/`.
+Geist, Geist Mono, the Lucide icon paths, autolink-java and SnakeYAML Engine
+ship with their respective licenses in `app/src/main/assets/licenses/`.
 
 Gradle packages Shiki and Mermaid directly from `shared/rendering/assets/`. No Swift or Node build is required.
 The Mermaid and DOMPurify notices ship in `mermaid/NOTICE`.
