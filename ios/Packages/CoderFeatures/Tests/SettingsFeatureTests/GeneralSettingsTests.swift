@@ -42,6 +42,22 @@ struct GeneralSettingsTests {
         #expect(model.saved?.thinkingDisplayMode == .alwaysCollapsed)
     }
 
+    @Test("The collapse switch shows only when the server has the setting")
+    func offersCollapseSteps() async throws {
+        for hasSetting in [true, false] {
+            var saved = try preferences()
+            if !hasSetting { saved.collapseAssistantSteps = nil }
+            let model = GeneralSettingsModel(cache: QueryCache(sleep: { _ in }), service: makeService { [saved] in
+                $0.preferences = { saved }
+                $0.customPrompt = { UserChatCustomPrompt(customPrompt: "") }
+            })
+            #expect(!model.offersCollapseSteps)
+            model.start()
+            await until { model.saved != nil }
+            #expect(model.offersCollapseSteps == hasSetting)
+        }
+    }
+
     @Test("A failed write reverts the control and shows the web's failure message")
     func failureReverts() async throws {
         let saved = try preferences()

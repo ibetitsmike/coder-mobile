@@ -106,7 +106,8 @@ public struct UserPreferenceSettings: Codable, Hashable, Sendable {
     public var thinkingDisplayMode: ThinkingDisplayMode
     public var shellToolDisplayMode: AgentDisplayMode
     public var codeDiffDisplayMode: AgentDisplayMode
-    public var collapseAssistantSteps: Bool
+    /// Nil from servers that dropped the setting and always collapse steps.
+    public var collapseAssistantSteps: Bool?
     public var agentChatSendShortcut: AgentChatSendShortcut
     public var chatOverviewSectionOrder: [String]?
     public var favoriteModelIDs: [String]?
@@ -115,7 +116,7 @@ public struct UserPreferenceSettings: Codable, Hashable, Sendable {
         thinkingDisplayMode: ThinkingDisplayMode,
         shellToolDisplayMode: AgentDisplayMode,
         codeDiffDisplayMode: AgentDisplayMode,
-        collapseAssistantSteps: Bool,
+        collapseAssistantSteps: Bool?,
         agentChatSendShortcut: AgentChatSendShortcut,
         chatOverviewSectionOrder: [String]? = nil,
         favoriteModelIDs: [String]? = nil

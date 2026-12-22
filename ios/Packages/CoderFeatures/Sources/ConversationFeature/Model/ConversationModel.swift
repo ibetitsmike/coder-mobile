@@ -446,7 +446,7 @@ public final class ConversationModel {
     }
 
     private var collapsesSteps: Bool {
-        displayPreferences?.collapseAssistantSteps ?? false
+        displayPreferences.map { $0.collapseAssistantSteps ?? true } ?? false
     }
 
     /// Records the reader's toggle under every key the block may carry

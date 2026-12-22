@@ -128,12 +128,14 @@ struct GeneralSettingsView: View {
                 label: \.label
             )
             .disabled(model.isDisabled(.codeDiffDisplay))
-            SettingsToggleRow(
-                title: L10n.string("general.collapse.title"),
-                help: L10n.string("general.collapse.help"),
-                isOn: Binding(get: { model.collapseSteps }, set: model.setCollapseSteps)
-            )
-            .disabled(model.isDisabled(.collapseSteps))
+            if model.offersCollapseSteps {
+                SettingsToggleRow(
+                    title: L10n.string("general.collapse.title"),
+                    help: L10n.string("general.collapse.help"),
+                    isOn: Binding(get: { model.collapseSteps }, set: model.setCollapseSteps)
+                )
+                .disabled(model.isDisabled(.collapseSteps))
+            }
         } header: {
             SectionLabel(L10n.string("general.display")).padding(.horizontal, -16)
         }
