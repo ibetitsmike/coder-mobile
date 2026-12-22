@@ -1,4 +1,4 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="overview_title">Overview</string>
     <string name="panel_tab_summary">Summary</string>
     <string name="overview_workspace">Workspace</string>
@@ -9,7 +9,6 @@
     <string name="overview_stops_in">Stops in %1$s</string>
     <string name="overview_preparing">Preparing</string>
     <string name="overview_repositories">Repositories</string>
-    <string name="overview_branches">Branches</string>
     <string name="overview_no_branch">No branch</string>
     <string name="overview_pull_request">Pull request</string>
     <string name="overview_branch_no_pr">No PR</string>
@@ -20,24 +19,24 @@
     <string name="overview_branch_unknown">Unknown</string>
     <string name="overview_branch_unknown_repo">Unknown repository</string>
     <string name="overview_branch_one">1 branch</string>
-    <string name="overview_branch_many">%1$d branches</string>
-    <string name="overview_branch_repos">%1$s in %2$d repos</string>
-    <string name="overview_summary_approved">%1$d approved</string>
+    <string name="overview_branch_many" tools:ignore="PluralsCandidate">%1$d branches</string>
+    <string name="overview_branch_repos" tools:ignore="PluralsCandidate">%1$s in %2$d repos</string>
+    <string name="overview_summary_approved" tools:ignore="PluralsCandidate">%1$d approved</string>
     <string name="overview_summary_review">%1$d in review</string>
     <string name="overview_summary_draft">1 draft</string>
-    <string name="overview_summary_drafts">%1$d drafts</string>
+    <string name="overview_summary_drafts" tools:ignore="PluralsCandidate">%1$d drafts</string>
     <string name="overview_summary_unknown">Status unknown</string>
     <string name="overview_summary_none">No open PRs</string>
     <string name="overview_subagents_idle">Subagents &#183; Idle</string>
-    <string name="overview_subagents_all_idle">Subagents &#183; All %1$d idle</string>
-    <string name="overview_subagents_title">Subagents &#183; %1$d of %2$d active</string>
+    <string name="overview_subagents_all_idle" tools:ignore="PluralsCandidate">Subagents &#183; All %1$d idle</string>
+    <string name="overview_subagents_title" tools:ignore="PluralsCandidate">Subagents &#183; %1$d of %2$d active</string>
     <string name="overview_untitled_subagent">Untitled subagent</string>
     <string name="overview_attachments">Attachments</string>
     <string name="overview_attachment_one">1 attachment</string>
-    <string name="overview_attachment_many">%1$d attachments</string>
+    <string name="overview_attachment_many" tools:ignore="PluralsCandidate">%1$d attachments</string>
     <string name="overview_attachments_load_failed">Failed to get attachments</string>
     <string name="overview_show_fewer">Show fewer</string>
-    <string name="overview_show_more">Show %1$d more</string>
+    <string name="overview_show_more" tools:ignore="PluralsCandidate">Show %1$d more</string>
     <string name="overview_state_merged">Merged</string>
     <string name="overview_state_closed">Closed</string>
     <string name="overview_state_draft">Draft</string>
