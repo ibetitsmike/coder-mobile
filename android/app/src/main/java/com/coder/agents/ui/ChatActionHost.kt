@@ -97,6 +97,7 @@ internal fun ChatActionHost(
     state: ChatActionState,
     feed: ChatFeed,
     pageFeed: ChatFeed?,
+    pins: ProjectPins?,
     expansion: SubagentExpansion,
     conversation: ConversationFeed?,
     projects: List<ChatProject>?,
@@ -120,6 +121,7 @@ internal fun ChatActionHost(
                 null -> {
                     currentFeed.committed(id, write.edit)
                     page?.committed(id, write.edit)
+                    if (write.edit is ChatEdit.Read) pins?.invalidate()
                     active?.takeIf { it.id == id }?.refresh()
                     if (rename != null) state.dismiss()
                 }

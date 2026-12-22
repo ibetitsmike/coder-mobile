@@ -125,7 +125,7 @@ internal fun ProjectPage(
         }
         Box(Modifier.weight(1f)) {
             when {
-                projectError -> Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                projectError && projects == null -> Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(stringResource(R.string.projects_page_failed), style = type.body)
                     TextButton(onClick = refreshProjects) { Text(stringResource(R.string.chat_retry)) }
                 }

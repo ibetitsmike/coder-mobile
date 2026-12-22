@@ -124,7 +124,8 @@ internal fun ProjectsScreen(
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(
                 start = 16.dp, end = 16.dp, top = 4.dp, bottom = 32.dp)) {
                 when {
-                    projectError || failure != null -> item {
+                    // A failed refresh keeps the rows that are already loaded.
+                    projectError && projects == null || failure != null && summaries == null -> item {
                         Column(Modifier.padding(vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text(stringResource(R.string.action_projects_failed), style = type.body)
                             TextButton(onClick = ::reload) { Text(stringResource(R.string.chat_retry)) }
