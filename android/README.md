@@ -362,6 +362,9 @@ Tap a workspace to open its detail page. It shows each agent's state and
 live metadata, the apps you can open in a browser, the linked chat, and
 details such as the template version and a copyable SSH command. The page
 updates while it is open. Desktop apps are listed but do not open on a phone.
+Each agent has a **Startup logs** row that shows running and failed scripts.
+It opens the logs with a tab per source, search, copy and share, and follows
+new lines until you scroll up.
 Active builds stream their output here. Use **History** for past builds, or
 long press a list row for quick actions. Favorite a workspace you own with the
 star on its page or from the quick actions. Favorites come first in the list.
@@ -464,6 +467,7 @@ adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es C
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 10-workspace-delete
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 22-workspace-schedule
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 22-workspace-schedule-limit
+adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 23-agent-logs
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 13-expanded-chats
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 14-expanded-panel
 adb shell cmd uimode night no

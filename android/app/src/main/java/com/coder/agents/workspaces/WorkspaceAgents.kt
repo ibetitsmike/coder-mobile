@@ -37,6 +37,9 @@ internal data class WorkspaceAgent(
     val displayApps: List<String> = emptyList(),
     val troubleshooting: String? = null,
     val parentId: String? = null,
+    val logSources: List<AgentLogSource> = emptyList(),
+    val scripts: List<AgentScript> = emptyList(),
+    val logsOverflowed: Boolean = false,
 )
 
 // One reported metadata entry. The status follows the web's AgentMetadata
@@ -117,6 +120,9 @@ private fun decodeWorkspaceAgent(row: JSONObject): WorkspaceAgent {
         displayApps = row.optJSONArray("display_apps").strings(),
         troubleshooting = row.string("troubleshooting_url"),
         parentId = row.string("parent_id"),
+        logSources = decodeAgentLogSources(row),
+        scripts = decodeAgentScripts(row),
+        logsOverflowed = row.optBoolean("logs_overflowed"),
     )
 }
 

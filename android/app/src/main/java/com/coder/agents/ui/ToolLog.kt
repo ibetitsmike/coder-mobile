@@ -94,7 +94,7 @@ internal fun ToolLog(label: String, stages: List<LogStage>, agent: String? = nul
 private val ansiStyle = Regex("\u001B\\[([0-9;]*)m")
 
 @Composable
-private fun startupOutput(output: String) = with(CoderTheme.colors) {
+internal fun startupOutput(output: String) = with(CoderTheme.colors) {
     val text = output.substringAfterLast('\r')
     buildAnnotatedString {
         var start = 0

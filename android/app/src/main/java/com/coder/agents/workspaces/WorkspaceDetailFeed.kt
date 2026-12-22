@@ -28,6 +28,8 @@ internal class WorkspaceDetailFeed(
     private val sockets: WebSocket.Factory = coderHttp,
     private val wildcard: suspend () -> String? = { null },
 ) {
+    fun startupLogs(agentId: String, expired: () -> Unit) = AgentLogsModel(agentId, session, requests, sockets, expired)
+
     val origin get() = session.account.origin
     var workspace by mutableStateOf<Workspace?>(null)
         private set

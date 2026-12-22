@@ -79,7 +79,9 @@ internal class DemoWorkspaces(fixture: (String) -> String) {
             "workspacebuilds" -> buildLogs.optJSONArray(id)?.rows()?.map { it.toString() }
             "workspaceagents" -> if (url.pathSegments.last() == "watch-metadata-ws") {
                 listOf(JSONObject().put("type", "data").put("data", JSONArray()).toString())
-            } else agentLogs.optJSONArray(id)?.let { listOf(it.toString()) }
+            } else agentLogs.optJSONArray(id)?.rows()
+                ?.filter { it.getLong("id") > (url.queryParameter("after")?.toLongOrNull() ?: 0) }
+                ?.let { listOf(JSONArray(it).toString()) }
             else -> null
         }
     }
