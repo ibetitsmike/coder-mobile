@@ -49,7 +49,7 @@ extension ConversationHarness {
         }
         step("read_file", ["path": "cart/total_test.go"], ["content": "package cart"])
         step("read_file", ["path": "cart/total.go"], ["content": "package cart"])
-        thought("**The rounding order** Each line rounds before the sum.")
+        thought("**The rounding order**\n\nEach line rounds before the sum.")
         step("execute", ["command": "go test ./cart -count=20"], ["exit_code": 1, "output": "FAIL"], runs: 2_600)
         step("edit_files", ["files": [["path": "cart/total.go", "edits": [["search": "old\n", "replace": "new\nnew\n"]]]]], ["ok": true])
         step("execute", ["command": "gofmt -l ."], ["exit_code": 0, "output": ""])

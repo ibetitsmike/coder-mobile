@@ -381,6 +381,15 @@ because `pin_order` counts every pinned chat. The web drags rows directly and
 sends the position in the list it shows. Android and pinned projects are
 unchanged.
 
+### O15 iOS working blocks preview their newest steps (2026-12-22)
+
+With "Collapse assistant steps" on, a closed working block lists its newest
+three steps, finished or running, while the agent works on them (product
+owner, 2026-12-22). This follows coder/coder#32550, which is newer than the
+pinned commit. A reply, a question or a plan hides them, and the finished
+block keeps the iOS summary. Consecutive reads share a row. The setting stays
+off by default, as on the web.
+
 ## Parity choices
 
 Calls made to match the web where the product owner may want something
