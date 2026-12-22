@@ -164,19 +164,20 @@ class DesignActivity : ComponentActivity() {
                         )
                         "04-chats", "05-chat-actions", "05-chat-actions-pinned", "09-workspaces",
                         "10-workspace-actions", "10-workspace-delete", "22-workspace-schedule", "22-workspace-schedule-limit",
-                        "23-agent-logs", "13-expanded-chats", "14-expanded-panel" -> {
+                        "23-agent-logs", "24-workspace-notices", "13-expanded-chats", "14-expanded-panel" -> {
                             val panel = screen == "14-expanded-panel"
                             val expanded = screen == "13-expanded-chats" || panel
                             val selection = remember {
                                 ChatSelection().apply {
                                     if (expanded) chatId = "2"
                                     if (screen in setOf("09-workspaces", "10-workspace-actions", "10-workspace-delete",
-                                            "22-workspace-schedule", "22-workspace-schedule-limit", "23-agent-logs")) section = HomeSection.Workspaces
+                                            "22-workspace-schedule", "22-workspace-schedule-limit", "23-agent-logs",
+                                            "24-workspace-notices")) section = HomeSection.Workspaces
                                 }
                             }
                             SampleSource.secondPin = screen == "05-chat-actions-pinned"
                             val scope = rememberCoroutineScope()
-                            val workspaces = remember { sampleWorkspaces(scope) }
+                            val workspaces = remember { sampleWorkspaces(scope, screen == "24-workspace-notices") }
                             val chat: (String) -> Unit = { screen = "06-conversation" }
                             val host = "coder.example.com"
                             AgentsScreen(host, SampleSource, selection,
@@ -211,6 +212,7 @@ class DesignActivity : ComponentActivity() {
                                             "22-workspace-schedule" -> "coder-dev-demo"
                                             "22-workspace-schedule-limit" -> "quota-api"
                                             "23-agent-logs" -> "coder-dev-demo"
+                                            "24-workspace-notices" -> "edge-runner"
                                             else -> null
                                         },
                                         initialLogs = if (screen == "23-agent-logs") "agent" else null)
@@ -707,31 +709,59 @@ private fun sampleDetailFeed(workspaces: WorkspaceController): WorkspaceDetailFe
     fun workspace(id: String): String {
         val row = workspaces.feed.page?.rows.orEmpty().first { it.id == id }
         val running = row.build.status == "running"
-        val agents = if (!running) "" else """{"id":"agent","name":"main","status":"connected","lifecycle_state":"ready",
-            "health":{"healthy":true},"logs_overflowed":false,"apps":[
+        val apps = """"apps":[
             {"id":"code","slug":"code-server","display_name":"code-server","health":"healthy"},
             {"id":"jupyter","slug":"jupyter","display_name":"Jupyter Notebook","health":"disabled"},
             {"id":"ide","slug":"ide","display_name":"Desktop IDE","external":true,"url":"vscode://open","health":"disabled"}],
             "log_sources":[{"id":"startup","display_name":"Startup Script"},{"id":"agent","display_name":"Agent"}],
             "scripts":[{"log_source_id":"startup","run_on_start":true,"exit_code":0,"status":"ok"},
-            {"log_source_id":"agent","run_on_start":false,"exit_code":1,"status":"exit"}]}"""
+            {"log_source_id":"agent","run_on_start":false,"exit_code":1,"status":"exit"}]"""
+        // An unhealthy workspace reports its failing agent so the notice cards
+        // and the agent rows agree.
+        val agent = when {
+            !running -> ""
+            !row.health.healthy -> """{"id":"agent","name":"main","status":"connected","lifecycle_state":"ready",
+            "health":{"healthy":false},"troubleshooting_url":"https://coder.example.com/troubleshooting",
+            $apps}"""
+            else -> """{"id":"agent","name":"main","status":"connected","lifecycle_state":"ready",
+            "health":{"healthy":true},$apps}"""
+        }
         val build = row.build
         val updated = build.updated ?: build.created ?: Instant.now()
         val max = updated.plusSeconds(24L * 3600)
         val deadline = build.deadline ?: if (running) updated.plusSeconds(4L * 3600) else null
+        val failing = row.health.failingAgents.joinToString(",", "[", "]") { "\"$it\"" }
         return """{"id":"$id","name":"${row.name}","owner_id":"${row.ownerId}","owner_name":"${row.ownerName}",
             "template_id":"${row.templateId}","template_name":"${row.template}","last_used_at":"${row.lastUsed ?: Instant.now()}",
-            "outdated":${row.outdated},"health":{"healthy":true},"latest_build":{"id":"${build.id}","workspace_id":"$id",
+            "outdated":${row.outdated},"template_active_version_id":${row.activeVersion?.let { "\"$it\"" }},
+            "template_require_active_version":${row.requiresUpdate},"automatic_updates":null,
+            "autostart_schedule":"${row.autostartSchedule ?: ""}","dormant_at":${row.dormantAt?.let { "\"$it\"" }},
+            "deleting_at":${row.deletingAt?.let { "\"$it\"" }},
+            "health":{"healthy":${row.health.healthy},"failing_agents":$failing},
+            "latest_build":{"id":"${build.id}","workspace_id":"$id",
             "status":"${build.status}","transition":"start","template_version_name":"brave_lamport4",
-            "deadline":"$deadline","max_deadline":"$max","updated_at":"$updated",
-            "job":{"status":"succeeded"},"resources":[{"agents":[$agents]}]}}"""
+            "template_version_id":"${build.version}","deadline":"$deadline","max_deadline":"$max","updated_at":"$updated",
+            "created_at":${build.created?.let { "\"$it\"" }},
+            "job":{"status":"${build.jobStatus}","queue_position":${build.queuePosition},"queue_size":${build.queueSize}},
+            "resources":[{"agents":[$agent]}]}}"""
     }
     val client = OkHttpClient.Builder().addInterceptor { chain ->
         val request = chain.request()
         val path = request.url.pathSegments
+        val id = path.last()
         when {
             path.last() == "ssh" -> response(request, """{"hostname_suffix":"coder"}""")
             path[path.lastIndex - 1] == "workspaces" -> response(request, workspace(path.last()))
+            path[path.lastIndex - 1] == "templates" -> response(request,
+                if (id == "legacy") """{"id":"legacy","deprecated":true,
+                "deprecation_message":"Use **docker-v2** instead. It ships Node 22, keeps your home directory and starts faster. Update the workspace's parameters first, then ask your template admin to move any saved snapshots before this template is removed."}"""
+                else """{"id":"$id","deprecated":false}""")
+            path[path.lastIndex - 1] == "templateversions" -> response(request,
+                """{"id":"$id","template_id":"template","message":"Adds **Node 22** and new sandbox sizes."}""")
+            path.last() == "resolve-autostart" -> response(request,
+                """{"parameter_mismatch":${path[path.lastIndex - 1] == "api-gateway"}}""")
+            path.last() == "entitlements" -> response(request,
+                """{"has_license":true,"features":{"advanced_template_scheduling":{"entitlement":"entitled","enabled":true}}}""")
             else -> throw IOException()
         }
     }.build()
@@ -771,7 +801,7 @@ private fun sampleDetailFeed(workspaces: WorkspaceController): WorkspaceDetailFe
     return WorkspaceDetailFeed(Session(account, OAuth(client)) {}, BuildRequests(origin), sockets)
 }
 
-private fun sampleWorkspaces(scope: CoroutineScope): WorkspaceController {
+private fun sampleWorkspaces(scope: CoroutineScope, notices: Boolean = false): WorkspaceController {
     val now = Instant.now()
     fun row(name: String, template: String, status: String, seconds: Long, chat: String? = null): Workspace {
         val build = WorkspaceBuild(name, status, if (status == "stopped") "stop" else "start", "version",
@@ -793,7 +823,21 @@ private fun sampleWorkspaces(scope: CoroutineScope): WorkspaceController {
         row("gpu-sandbox", "ML GPU", "stopped", 259_200),
         row("legacy-auth", "Coder dev", "failed", 18_000),
         row("scratch", "Ubuntu", "stopped", 604_800),
-    )
+    ) + if (notices) listOf(
+        // One workspace per notice: agents needing attention, dormant under a
+        // deprecated template, a queued build and an autostart the required
+        // update blocks.
+        row("edge-runner", "Coder dev", "running", 3_600)
+            .copy(health = com.coder.agents.workspaces.WorkspaceHealth(false, listOf("agent"))),
+        row("docs-archive", "Docs", "stopped", 30L * 86_400)
+            .copy(templateId = "legacy", lastUsed = now.minusSeconds(60L * 86_400),
+                dormantAt = now.minusSeconds(30L * 86_400)),
+        row("sandbox-pool", "ML GPU", "pending", 30)
+            .copy(build = WorkspaceBuild("sandbox-pool", "pending", "start", "version", "pending",
+                initiator = "sample", queuePosition = 2, queueSize = 3, created = now.minusSeconds(30))),
+        row("api-gateway", "Coder dev", "running", 7_200)
+            .copy(outdated = true, requiresUpdate = true, autostartSchedule = "CRON_TZ=UTC 30 9 * * 1-5"),
+    ) else emptyList()
     val builds = WorkspaceBuilds("https://coder.example.com".toHttpUrl()) { request ->
         when (request.url.pathSegments.last()) {
             "authcheck" -> """{"start":true,"stop":true,"update":true,"deleteFailedWorkspace":true}"""

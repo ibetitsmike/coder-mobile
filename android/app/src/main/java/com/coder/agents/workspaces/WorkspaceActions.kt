@@ -91,6 +91,10 @@ internal class BuildRequests(private val origin: HttpUrl) {
     val sshConfig = origin.resolve("/api/v2/deployment/ssh")!!
     fun template(row: Workspace) = api("templates", row.templateId).build()
     fun version(id: String) = api("templateversions", id).build()
+    // getWorkspaceResolveAutostart (api.ts:2800-2806): whether autostart can
+    // still apply the template's active version.
+    fun resolveAutostart(id: String) = api("workspaces", id).addPathSegment("resolve-autostart").build()
+    val entitlements = origin.resolve("/api/v2/entitlements")!!
     fun logs(id: String, after: Long = 0): HttpUrl {
         require(after >= 0)
         val url = api("workspacebuilds", id).addPathSegment("logs")

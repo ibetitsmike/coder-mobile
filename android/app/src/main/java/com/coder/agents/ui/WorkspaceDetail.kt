@@ -30,6 +30,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.coder.agents.auth.SessionExpired
 import com.coder.agents.workspaces.Workspace
+import com.coder.agents.workspaces.WorkspaceAction
+import com.coder.agents.workspaces.WorkspaceNoticeData
 import com.coder.agents.workspaces.Autostop
 import com.coder.agents.workspaces.WorkspaceController
 import com.coder.agents.workspaces.WorkspaceDetailFeed
@@ -52,6 +54,8 @@ internal fun WorkspaceDetail(
     onBack: () -> Unit,
     onChat: (String) -> Unit,
     controls: @Composable () -> Unit,
+    available: List<WorkspaceAction>,
+    onNotice: (WorkspaceAction) -> Unit,
     schedule: @Composable () -> Unit,
     links: @Composable () -> Unit,
     initialLogs: String? = null,
@@ -64,6 +68,20 @@ internal fun WorkspaceDetail(
     var agentLogs by rememberSaveable(row.id) { mutableStateOf(initialLogs) }
     BackHandler(onBack = onBack)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    var noticeData by remember(row.id, detail) { mutableStateOf(WorkspaceNoticeData()) }
+    // A build can change the parameters that resolve-autostart checks.
+    LaunchedEffect(lifecycle, detail, row.id, row.build.id, row.activeVersion, row.outdated, row.requiresUpdate,
+        row.autostartSchedule, row.dormant) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            try {
+                noticeData = detail.notices(row, noticeData)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: SessionExpired) {
+                onExpired()
+            }
+        }
+    }
     var attempt by remember(row.id) { mutableIntStateOf(0) }
     LaunchedEffect(lifecycle, row.id, attempt) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -105,12 +123,14 @@ internal fun WorkspaceDetail(
             Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(row.displayName(controller.userId), Modifier.semantics { heading() }, style = type.title)
                 Text(row.template, style = type.body, color = colors.contentSecondary)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                FlowRow(itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     WorkspaceStatusBadge(row.build.status)
                     if (!row.health.healthy) Text(stringResource(R.string.ws_unhealthy), style = type.label, color = colors.contentWarning)
                     if (row.dormant) Text(stringResource(R.string.ws_dormant), style = type.label, color = colors.contentWarning)
                     if (row.outdated) Text(stringResource(R.string.ws_filter_outdated), style = type.label, color = colors.contentLink)
                 }
+                WorkspaceNoticesView(row, noticeData, available, controller.busy(row.id), now, onNotice)
                 row.build.error?.let { Text(it, style = type.bodySmall, color = colors.contentDestructive) }
                 detail.failure?.let { WorkspaceError(it, retry = { attempt++ }) }
                 controls()
@@ -163,7 +183,7 @@ internal fun ScheduleSection(row: Workspace, now: Instant, canUpdate: Boolean, o
                     Text(when (stop) {
                         Autostop.RequiredSoon -> stringResource(R.string.ws_schedule_required_soon)
                         Autostop.ShuttingDown -> stringResource(R.string.ws_schedule_shutting_down)
-                        Autostop.StopSoon, Autostop.Stop -> stringResource(left.text, left.count)
+                        Autostop.StopSoon, Autostop.Stop -> stringResource(left.span.stopIn, left.count)
                     }, style = CoderTheme.type.caption, color =
                         if (stop == Autostop.RequiredSoon || stop == Autostop.StopSoon) colors.contentDestructive else colors.contentSecondary)
                 }

@@ -9,9 +9,10 @@ import org.json.JSONObject
 
 internal class DemoWorkspaces(fixture: (String) -> String) {
     private val workspaces = JSONArray(fixture("workspaces")).rows()
-        .associateByTo(LinkedHashMap()) { it.getString("id") }.apply { schedule() }
+        .associateByTo(LinkedHashMap()) { it.getString("id") }.apply { schedule(); noticeStates() }
     private val gone = mutableMapOf<String, Instant>()
     private val templates = JSONArray(fixture("templates")).rows().associateBy { it.getString("id") }
+        .apply { deprecated() }
     private val versions = JSONObject(fixture("template-versions"))
     private val histories = JSONObject(fixture("workspace-builds"))
     private val buildLogs = JSONObject(fixture("build-logs"))
@@ -59,6 +60,8 @@ internal class DemoWorkspaces(fixture: (String) -> String) {
                     JSONObject().put("workspaces", page(url, rows)).put("count", rows.size).toString()
                 }
                 row == null -> null
+                segments.last() == "resolve-autostart" ->
+                    JSONObject().put("parameter_mismatch", row.getString("name") == "docs-site").toString()
                 segments.size == 4 -> row.toString()
                 segments.last() == "favorite" -> { row.put("favorite", method == "PUT"); "" }
                 segments.last() == "dormant" -> { row.remove("dormant_at"); "" }
@@ -92,6 +95,30 @@ internal class DemoWorkspaces(fixture: (String) -> String) {
         val deadline = body.optString("deadline").takeIf { it.isNotEmpty() } ?: return null
         row.getJSONObject("latest_build").put("deadline", deadline).put("updated_at", Instant.now().toString())
         return JSONObject().put("message", "Deadline updated to $deadline.").toString()
+    }
+
+    // One built-in template is deprecated so the detail page shows the
+    // deprecation card with its message.
+    private fun Map<String, JSONObject>.deprecated() {
+        values.first { it.getString("name") == "docker-go" }
+            .put("deprecated", true)
+            .put("deprecation_message", "Use **docker-go-v2** instead. Update the workspace's parameters first.")
+    }
+
+    // Notice states that need no build action (DECISIONS P26): docs-site is
+    // dormant with an autostart schedule a required update blocks, and
+    // mobile-app runs with agents that need attention.
+    private fun Map<String, JSONObject>.noticeStates() {
+        val docs = values.first { it.getString("name") == "docs-site" }
+        docs.put("template_require_active_version", true)
+            .put("autostart_schedule", "CRON_TZ=UTC 30 9 * * 1-5")
+            .put("last_used_at", Instant.now().minusSeconds(60L * 86_400).toString())
+            .put("dormant_at", Instant.now().minusSeconds(30L * 86_400).toString())
+        val mobile = values.first { it.getString("name") == "mobile-app" }
+        val agent = mobile.getJSONObject("latest_build").getJSONArray("resources").getJSONObject(0)
+            .getJSONArray("agents").getJSONObject(0)
+        mobile.put("health", JSONObject().put("healthy", false)
+            .put("failing_agents", JSONArray().put(agent.getString("id"))))
     }
 
     // Two running workspaces carry schedule fields: one deadline hours away
@@ -134,6 +161,7 @@ internal class DemoWorkspaces(fixture: (String) -> String) {
             build.put("template_version_id", version)
             workspace.put("outdated", version != workspace.getString("template_active_version_id"))
             agents.optJSONArray(id)?.let { resource.put("agents", it) }
+            workspace.put("health", JSONObject().put("healthy", true).put("failing_agents", JSONArray()))
         } else {
             resource.optJSONArray("agents")?.takeIf { it.length() > 0 }?.let { agents.put(id, it) }
             resource.put("agents", JSONArray())

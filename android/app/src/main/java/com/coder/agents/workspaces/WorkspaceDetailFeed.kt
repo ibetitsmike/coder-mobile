@@ -30,6 +30,8 @@ internal class WorkspaceDetailFeed(
 ) {
     fun startupLogs(agentId: String, expired: () -> Unit) = AgentLogsModel(agentId, session, requests, sockets, expired)
 
+    suspend fun notices(row: Workspace, previous: WorkspaceNoticeData) = loadNotices(session, requests, row, previous)
+
     val origin get() = session.account.origin
     var workspace by mutableStateOf<Workspace?>(null)
         private set

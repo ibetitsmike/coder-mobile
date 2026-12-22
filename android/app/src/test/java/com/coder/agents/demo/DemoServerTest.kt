@@ -19,11 +19,16 @@ import com.coder.agents.chats.shareDirectory
 import com.coder.agents.conversation.*
 import com.coder.agents.conversation.UsageFeed
 import com.coder.agents.conversation.quotaSection
+import com.coder.agents.workspaces.BuildRequests
+import com.coder.agents.workspaces.NoticeKind
 import com.coder.agents.workspaces.WorkspaceAction
+import com.coder.agents.workspaces.loadNotices
 import com.coder.agents.workspaces.WorkspaceBuilds
+import com.coder.agents.workspaces.WorkspaceNotices
 import com.coder.agents.workspaces.WorkspaceRequests
 import com.coder.agents.workspaces.canOrphan
 import com.coder.agents.workspaces.decodeWorkspacePage
+import java.time.Instant
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -149,6 +154,21 @@ class DemoServerTest {
                 while (rows().any { it.id == failed.id }) delay(100)
                 assertEquals(before.map { it.id } - failed.id, rows().map { it.id })
             }
+        }
+    }
+
+    @Test fun `demo workspaces show every kind of notice`() = runBlocking {
+        demo { session ->
+            val rows = decodeWorkspacePage(session.get(WorkspaceRequests(origin).page("owner:me", 0))).rows
+            val shown = mutableMapOf<String, List<NoticeKind>>()
+            for (row in rows) {
+                val data = loadNotices(session, BuildRequests(origin), row)
+                shown[row.name] = WorkspaceNotices.notices(row, data, available = emptyList(), now = Instant.now(),
+                    format = { _, _ -> "" }).map { it.kind }
+            }
+            assertEquals(listOf(NoticeKind.AutostartDisabled, NoticeKind.Dormant), shown["docs-site"])
+            assertTrue(NoticeKind.Agents in shown.getValue("mobile-app"))
+            assertTrue(NoticeKind.Deprecated in shown.getValue("storefront-api"))
         }
     }
 

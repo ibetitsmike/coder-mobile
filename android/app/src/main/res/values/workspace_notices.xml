@@ -1,0 +1,31 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="notice_update_title">An update is available for your workspace</string>
+    <string name="notice_autostart_title">Autostart has been disabled for your workspace.</string>
+    <string name="notice_autostart_detail">Autostart is unable to automatically update your workspace. Manually update your workspace to reenable autostart.</string>
+    <string name="notice_startup_title">A startup script has failed</string>
+    <string name="notice_startup_detail">The workspace agent is running but a startup script exited with an error.</string>
+    <string name="notice_agents_title">One or more workspace agents need attention</string>
+    <string name="notice_agents_detail">Open an agent&#8217;s startup logs to view its health details.</string>
+    <string name="notice_dormant_title">Workspace is dormant</string>
+    <string name="notice_dormant_detail">This workspace has not been used for %1$s and was marked dormant on %2$s. It is not scheduled for auto-deletion but will become a candidate if auto-deletion is enabled on this template. To keep it you must activate the workspace.</string>
+    <string name="notice_dormant_deleting">This workspace has not been used for %1$s and was marked dormant on %2$s. It is scheduled to be deleted on %3$s. To keep it you must activate the workspace.</string>
+    <string name="notice_pending_title">Workspace build is pending</string>
+    <string name="notice_pending_detail">This workspace build job is waiting for a provisioner to become available. If you have been waiting for an extended period of time, please contact your administrator for assistance.</string>
+    <string name="notice_pending_position">Position in queue: %1$d</string>
+    <string name="notice_deprecated_title">This workspace uses a deprecated template</string>
+    <string name="notice_troubleshooting">Troubleshooting</string>
+    <string name="notice_more">More</string>
+    <string name="notice_less">Less</string>
+    <!-- The counted forms start at 2, as in dayjs fromNow. -->
+    <string name="notice_since_seconds">a few seconds</string>
+    <string name="notice_since_minute">a minute</string>
+    <string name="notice_since_minutes" tools:ignore="PluralsCandidate">%1$d minutes</string>
+    <string name="notice_since_hour">an hour</string>
+    <string name="notice_since_hours" tools:ignore="PluralsCandidate">%1$d hours</string>
+    <string name="notice_since_day">a day</string>
+    <string name="notice_since_days" tools:ignore="PluralsCandidate">%1$d days</string>
+    <string name="notice_since_month">a month</string>
+    <string name="notice_since_months" tools:ignore="PluralsCandidate">%1$d months</string>
+    <string name="notice_since_year">a year</string>
+    <string name="notice_since_years" tools:ignore="PluralsCandidate">%1$d years</string>
+</resources>

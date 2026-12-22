@@ -1,6 +1,5 @@
 package com.coder.agents.workspaces
 
-import com.coder.agents.R
 import java.time.Instant
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -96,15 +95,15 @@ class WorkspaceScheduleTest {
 
     @Test fun `the time left follows the dayjs thresholds`() {
         fun left(seconds: Long) = timeLeft(now, now.plusSeconds(seconds))
-        assertEquals(TimeLeft(R.string.ws_stop_in_seconds), left(44))
-        assertEquals(TimeLeft(R.string.ws_stop_in_minute), left(60))
-        assertEquals(TimeLeft(R.string.ws_stop_in_minutes, 30), left(30 * 60))
-        assertEquals(TimeLeft(R.string.ws_stop_in_hour), left(3600))
-        assertEquals(TimeLeft(R.string.ws_stop_in_hours, 3), left(3 * 3600 + 30))
-        assertEquals(TimeLeft(R.string.ws_stop_in_day), left(86_400))
-        assertEquals(TimeLeft(R.string.ws_stop_in_days, 3), left(3 * 86_400))
-        assertEquals(TimeLeft(R.string.ws_stop_in_month), left(35 * 86_400))
-        assertEquals(TimeLeft(R.string.ws_stop_in_year), left(400 * 86_400))
-        assertEquals(TimeLeft(R.string.ws_stop_in_years, 2), left(550 * 86_400))
+        assertEquals(TimeLeft(TimeSpan.Seconds), left(44))
+        assertEquals(TimeLeft(TimeSpan.Minute), left(60))
+        assertEquals(TimeLeft(TimeSpan.Minutes, 30), left(30 * 60))
+        assertEquals(TimeLeft(TimeSpan.Hour), left(3600))
+        assertEquals(TimeLeft(TimeSpan.Hours, 3), left(3 * 3600 + 30))
+        assertEquals(TimeLeft(TimeSpan.Day), left(86_400))
+        assertEquals(TimeLeft(TimeSpan.Days, 3), left(3 * 86_400))
+        assertEquals(TimeLeft(TimeSpan.Month), left(35 * 86_400))
+        assertEquals(TimeLeft(TimeSpan.Year), left(400 * 86_400))
+        assertEquals(TimeLeft(TimeSpan.Years, 2), left(550 * 86_400))
     }
 }
