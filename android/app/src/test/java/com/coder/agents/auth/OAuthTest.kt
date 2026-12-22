@@ -8,11 +8,13 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
+import com.coder.agents.answer
+import com.coder.agents.testAccount
+import com.coder.agents.testClient
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import okhttp3.FormBody
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
@@ -33,14 +35,12 @@ class OAuthTest {
     private val endpoints = Endpoints(origin, origin.resolve("authorize")!!, origin.resolve("tokens")!!,
         origin.resolve("revoke")!!, origin.resolve("register")!!)
     private val issued = """{"access_token":"second","refresh_token":"rotated","token_type":"Bearer"}"""
-    private val account = Account(origin, "client", endpoints.token, endpoints.revoke, "user", "tester", Tokens("first", "refresh"))
+    private val account = testAccount(origin, tokenUrl = endpoints.token, revokeUrl = endpoints.revoke)
 
-    private fun oauth(reply: (Request) -> Pair<Int, String>) = OAuth(OkHttpClient.Builder().addInterceptor { chain ->
-        val request = chain.request()
+    private fun oauth(reply: (Request) -> Pair<Int, String>) = OAuth(testClient { request ->
         val (code, body) = reply(request)
-        Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(code).message("")
-            .body(body.toResponseBody()).build()
-    }.build())
+        answer(request, code, body)
+    })
 
     private fun Request.form(): Map<String, String> {
         val form = body as FormBody
@@ -220,18 +220,18 @@ class OAuthTest {
         val url = origin.resolve("/api/v2/chats/files/report")!!
         val bytes = byteArrayOf(0, -1, -128, 13, 10)
         val calls = mutableListOf<String?>()
-        val client = OkHttpClient.Builder().addInterceptor { chain ->
-            val request = chain.request()
-            val builder = Response.Builder().request(request).protocol(Protocol.HTTP_1_1).message("")
-            if (request.url == endpoints.token) builder.code(200).body(issued.toResponseBody()).build()
+        val client = testClient { request ->
+            if (request.url == endpoints.token) answer(request, 200, issued)
             else {
                 assertEquals(url, request.url)
                 assertEquals("GET", request.method)
                 assertNull(request.header("Accept"))
                 calls += request.header("Authorization")
-                builder.code(if (calls.size == 1) 401 else 200).body(bytes.toResponseBody()).build()
+                val payload = bytes.toResponseBody()
+                Response.Builder().request(request).protocol(Protocol.HTTP_1_1).message("")
+                    .code(if (calls.size == 1) 401 else 200).body(payload).build()
             }
-        }.build()
+        }
         val session = Session(account, OAuth(client)) {}
         assertArrayEquals(bytes, session.download(url, bytes.size))
         for (other in listOf("https://elsewhere.example.com/", "http://coder.example.com/", "https://coder.example.com:8443/")) {
@@ -276,14 +276,14 @@ class OAuthTest {
 
     @Test fun `unknown content length cannot bypass the streaming cap`() {
         val url = origin.resolve("/api/v2/chats/files/video")!!
-        val client = OkHttpClient.Builder().addInterceptor { chain ->
+        val client = testClient { request ->
             val body = object : okhttp3.ResponseBody() {
                 override fun contentLength() = -1L
                 override fun contentType() = null
                 override fun source() = Buffer().write(ByteArray(70_000))
             }
-            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("").body(body).build()
-        }.build()
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("").body(body).build()
+        }
         val target = ByteArrayOutputStream()
         val session = Session(account, OAuth(client)) {}
         assertThrows(ResponseTooLarge::class.java) { runBlocking { session.downloadTo(url, 65_536, target) } }

@@ -6,6 +6,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okio.Buffer
@@ -108,7 +109,7 @@ class ParametersTest {
         assertTrue(text.copy(regex = "(").passes("anything"))
     }
 
-    @Test fun `the form starts from the build's values where they still apply`() = runBlocking {
+    @Test fun `the form starts from the build's values where they still apply`() = runTest {
         val form = controller().opened("v2")
         assertEquals("v12", form.versionName)
         assertEquals(listOf("cpu", "region", "cache", "memory", "tags", "image"), form.parameters.map { it.name })
@@ -119,14 +120,14 @@ class ParametersTest {
         assertTrue(form.canSubmit)
     }
 
-    @Test fun `a user held to the active version edits it whatever was asked for`() = runBlocking {
+    @Test fun `a user held to the active version edits it whatever was asked for`() = runTest {
         workspace.put("template_require_active_version", true)
         assertEquals("v2", controller().opened("v1").version)
         access = """{"update":true,"start":true,"stop":true,"deleteFailedWorkspace":true}"""
         assertEquals("v1", controller().opened("v1").version)
     }
 
-    @Test fun `without update permission nothing changes`() = runBlocking {
+    @Test fun `without update permission nothing changes`() = runTest {
         access = "{}"
         val controller = controller()
         val form = controller.opened()
@@ -135,7 +136,7 @@ class ParametersTest {
         assertNull(controller.submitParameters(form, restart = false))
     }
 
-    @Test fun `only the newest edit is evaluated and dependent values follow`() = runBlocking {
+    @Test fun `only the newest edit is evaluated and dependent values follow`() = runTest {
         val form = controller().opened()
         val before = evaluations().size
         form.set("cpu", "6")
@@ -147,7 +148,7 @@ class ParametersTest {
         assertTrue(form.edited)
     }
 
-    @Test fun `a late answer never replaces a newer edit`() = runBlocking {
+    @Test fun `a late answer never replaces a newer edit`() = runTest {
         val form = controller().opened()
         val gate = CompletableDeferred<Unit>()
         evaluate = { inputs -> if (inputs.getString("tags") == """["one"]""") gate.await(); echo(inputs) }
@@ -162,7 +163,7 @@ class ParametersTest {
         assertEquals("""["one","two"]""", form.parameters.first { it.name == "tags" }.value)
     }
 
-    @Test fun `a failed evaluation holds the submit until the next edit succeeds`() = runBlocking {
+    @Test fun `a failed evaluation holds the submit until the next edit succeeds`() = runTest {
         val form = controller().opened()
         evaluate = { throw IOException() }
         form.toggle("tags", "a")
@@ -174,7 +175,7 @@ class ParametersTest {
         assertNull(form.evaluationFailure)
     }
 
-    @Test fun `errors and failed validations hold the submit and an immutable one blocks it`() = runBlocking {
+    @Test fun `errors and failed validations hold the submit and an immutable one blocks it`() = runTest {
         val form = controller().opened()
         form.set("cpu", "9")
         until { form.parameters.first { it.name == "cpu" }.value == "9" }
@@ -186,7 +187,7 @@ class ParametersTest {
         assertFalse(blocked.canSubmit)
     }
 
-    @Test fun `tags split at commas without blanks or repeats`() = runBlocking {
+    @Test fun `tags split at commas without blanks or repeats`() = runTest {
         val form = controller().opened()
         form.draft("tags", "a, a,,b,c")
         assertEquals(listOf("a", "b"), form.list("tags"))
@@ -197,7 +198,7 @@ class ParametersTest {
         assertEquals("""["a","c"]""", form.value("tags"))
     }
 
-    @Test fun `a start sends the mutable values and closes the form`() = runBlocking {
+    @Test fun `a start sends the mutable values and closes the form`() = runTest {
         val controller = controller()
         val form = controller.opened("v2")
         form.draft("tags", "typing")
@@ -213,6 +214,9 @@ class ParametersTest {
 
     private fun transitions() = requests.filter { it.first == "workspaces/w/builds" }.map { JSONObject(it.second).getString("transition") }
 
+    // runBlocking: the restart polls through current(), which hops to
+    // Dispatchers.Default. Under virtual time the scheduler idles while that hop
+    // runs and races to awaitBuild's 300 s timeout.
     @Test fun `a restart stops first and a canceled stop starts nothing`() = runBlocking {
         workspace.getJSONObject("latest_build").put("transition", "start").put("status", "running")
         stopped = "canceled"
@@ -222,7 +226,7 @@ class ParametersTest {
         assertNull(controller.form)
     }
 
-    @Test fun `a tag still being typed is evaluated before anything stops`() = runBlocking {
+    @Test fun `a tag still being typed is evaluated before anything stops`() = runTest {
         workspace.getJSONObject("latest_build").put("transition", "start").put("status", "running")
         val controller = controller()
         val form = controller.opened()
@@ -250,7 +254,7 @@ class ParametersTest {
         assertNull(controller.failure)
     }
 
-    @Test fun `closing the form lets the build finish and reports its failure`() = runBlocking {
+    @Test fun `closing the form lets the build finish and reports its failure`() = runTest {
         val gate = CompletableDeferred<Unit>()
         start = { gate.await(); throw HttpFailure(500) }
         val controller = controller()

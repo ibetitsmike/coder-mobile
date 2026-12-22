@@ -3,9 +3,9 @@ package com.coder.agents.auth
 import com.coder.agents.auth.Discovery.Failed
 import com.coder.agents.auth.Discovery.Failure
 import java.io.IOException
+import com.coder.agents.answer
+import com.coder.agents.testClient
 import kotlinx.coroutines.runBlocking
-import okhttp3.OkHttpClient
-import okhttp3.Protocol
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.json.JSONObject
@@ -27,13 +27,11 @@ class DeploymentDiscoveryTest {
 
     private fun discover(vararg replies: Pair<Int, String>, enteredHost: String = host): Discovery = runBlocking {
         requests.clear()
-        val client = OkHttpClient.Builder().addInterceptor { chain ->
-            val request = chain.request()
+        val client = testClient { request ->
             requests.add("${request.method} ${request.url}")
             val (code, json) = replies.getOrNull(requests.lastIndex) ?: throw IOException()
-            Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(code).message("")
-                .body(json.toResponseBody()).build()
-        }.build()
+            answer(request, code, json)
+        }
         DeploymentDiscovery(client).check(" $enteredHost/agents?private=ignored#fragment ")
     }
 

@@ -1,16 +1,12 @@
 package com.coder.agents.conversation
 
-import com.coder.agents.auth.Account
-import com.coder.agents.auth.OAuth
+import com.coder.agents.answer
 import com.coder.agents.auth.Session
-import com.coder.agents.auth.Tokens
+import com.coder.agents.testAccount
+import com.coder.agents.testSession
 import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.OkHttpClient
-import okhttp3.Protocol
 import okhttp3.Request
-import okhttp3.Response
-import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -28,20 +24,15 @@ class ModelSetupTest {
         permission: String = """{"editDeploymentConfig":true}""",
         providers: String = "[]",
         organizations: String = "[]",
-    ): Session {
-        val oauth = OAuth(OkHttpClient.Builder().addInterceptor { chain ->
-            val request = chain.request()
-            requests.add(request)
-            val result = when (request.url.encodedPath) {
-                "/api/v2/authcheck" -> permission
-                "/api/v2/ai/providers" -> providers
-                "/api/v2/organizations" -> organizations
-                else -> error("Unexpected request")
-            }
-            Response.Builder().request(request).code(if (result.isEmpty()) 503 else 200).protocol(Protocol.HTTP_1_1)
-                .message("").body(result.toResponseBody()).build()
-        }.build())
-        return Session(Account(origin, "client", origin, origin, "user", "tester", Tokens("auth", "refresh")), oauth) {}
+    ): Session = testSession(testAccount(origin)) { request ->
+        requests.add(request)
+        val result = when (request.url.encodedPath) {
+            "/api/v2/authcheck" -> permission
+            "/api/v2/ai/providers" -> providers
+            "/api/v2/organizations" -> organizations
+            else -> error("Unexpected request")
+        }
+        answer(request, if (result.isEmpty()) 503 else 200, result)
     }
 
     @Test fun `provider requests require an explicit grant and member setup does not read admin state`() = runBlocking {

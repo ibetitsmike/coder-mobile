@@ -33,7 +33,7 @@ internal fun JSONArray.rows() = List(length()) { getJSONObject(it) }
 
 // The client still decodes normal HTTP responses and watch frames. Neither transport
 // has a network fallback, even for a route not represented in the sample deployment.
-internal class DemoServer(read: (String) -> String) : WebSocket.Factory {
+internal class DemoServer(now: () -> Instant = Instant::now, read: (String) -> String) : WebSocket.Factory {
     companion object {
         val origin = "https://demo.coder.invalid".toHttpUrl()
     }
@@ -47,7 +47,7 @@ internal class DemoServer(read: (String) -> String) : WebSocket.Factory {
     private val user = JSONObject(fixture("user"))
     val displayName = user.getString("name")
     private val settings = DemoSettings(fixture)
-    private val workspaces = DemoWorkspaces(fixture)
+    private val workspaces = DemoWorkspaces(fixture, now)
     private val chats = DemoChats(fixture, scope, this, ::publish)
     private val sockets = mutableSetOf<Subscription>()
 

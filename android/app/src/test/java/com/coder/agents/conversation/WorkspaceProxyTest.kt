@@ -1,20 +1,15 @@
 package com.coder.agents.conversation
 
-import com.coder.agents.auth.Account
-import com.coder.agents.auth.OAuth
-import com.coder.agents.auth.Session
-import com.coder.agents.auth.Tokens
+import com.coder.agents.answer
+import com.coder.agents.testAccount
+import com.coder.agents.testSession
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TestTimeSource
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.OkHttpClient
-import okhttp3.Protocol
 import okhttp3.Request
-import okhttp3.Response
-import okhttp3.ResponseBody.Companion.toResponseBody
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -29,9 +24,8 @@ class WorkspaceProxyTest {
     private var regions = """{"regions":[{"name":"other","wildcard_hostname":"*.other.example.com"},
         {"name":"primary","wildcard_hostname":"*.apps.example.com"}]}"""
 
-    private fun proxy(permission: String = "false", entitlement: String = "{}"): WorkspaceProxy {
-        val oauth = OAuth(OkHttpClient.Builder().addInterceptor { chain ->
-            val request = chain.request()
+    private fun proxy(permission: String = "false", entitlement: String = "{}"): WorkspaceProxy =
+        WorkspaceProxy(testSession(testAccount(origin)) { request ->
             calls.add(request)
             val response = when (request.url.encodedPath) {
                 "/api/v2/authcheck" -> """{"editWorkspaceProxies":$permission}"""
@@ -39,11 +33,8 @@ class WorkspaceProxyTest {
                 "/api/v2/workspaceproxies", "/api/v2/regions" -> regions
                 else -> error("unexpected request")
             }
-            Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(if (response.isEmpty()) 503 else 200)
-                .message("").body(response.toResponseBody()).build()
-        }.build())
-        return WorkspaceProxy(Session(Account(origin, "client", origin, origin, "user", "tester", Tokens("auth", "refresh")), oauth) {}, clock)
-    }
+            answer(request, if (response.isEmpty()) 503 else 200, response)
+        }, clock)
 
     @Test fun `member reads the primary region once across concurrent requests and short revisits`() = runBlocking {
         val proxy = proxy()

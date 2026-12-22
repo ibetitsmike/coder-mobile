@@ -48,8 +48,8 @@ import org.junit.Test
 class DemoServerTest {
     private val origin = DemoServer.origin
 
-    private suspend fun demo(test: suspend (Session) -> Unit) {
-        val server = DemoServer { name ->
+    private suspend fun demo(now: () -> Instant = Instant::now, test: suspend (Session) -> Unit) {
+        val server = DemoServer(now) { name ->
             requireNotNull(javaClass.getResourceAsStream("/demo/$name.json")).bufferedReader().use { it.readText() }
         }
         try { test(server.session()) } finally { server.close() }
@@ -143,7 +143,8 @@ class DemoServerTest {
     }
 
     @Test fun `a deleted demo workspace shows its running build and then leaves the list in place`() = runBlocking {
-        demo { session ->
+        var clock = Instant.now()
+        demo(now = { clock }) { session ->
             withTimeout(10_000) {
                 val builds = WorkspaceBuilds(origin, session::request)
                 suspend fun rows() = decodeWorkspacePage(session.get(WorkspaceRequests(origin).page("owner:me", 0))).rows
@@ -153,7 +154,11 @@ class DemoServerTest {
                 val build = builds.delete(failed, true)
                 assertEquals("deleting", build.status)
                 assertEquals(build, rows().first { it.id == failed.id }.build)
-                while (rows().any { it.id == failed.id }) delay(100)
+                // The demo removes a deleted workspace four server seconds later; step the clock.
+                while (rows().any { it.id == failed.id }) {
+                    clock = clock.plusSeconds(1)
+                    delay(10)
+                }
                 assertEquals(before.map { it.id } - failed.id, rows().map { it.id })
             }
         }

@@ -1,14 +1,12 @@
 package com.coder.agents.conversation
 
-import com.coder.agents.auth.Account
-import com.coder.agents.auth.OAuth
-import com.coder.agents.auth.Session
-import com.coder.agents.auth.Tokens
 import com.coder.agents.git.GitPanel
 import com.coder.agents.terminal.TerminalHost
 import com.coder.agents.terminal.TerminalStatus
 import com.coder.agents.terminal.TerminalTarget
 import com.coder.agents.terminal.newTerminalToken
+import com.coder.agents.testSession
+import java.io.IOException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
@@ -17,7 +15,6 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
@@ -88,9 +85,7 @@ class PanelTerminalsTest {
                 agents = mapOf(agentId to BoundAgent(agentId, "main", agentConnected, false,
                     if (agentConnected) "connected" else "connecting"))))
 
-    private fun session() = Session(Account("https://coder.example.com/".toHttpUrl(), "client",
-        "https://coder.example.com/".toHttpUrl(), "https://coder.example.com/".toHttpUrl(), "user", "demo",
-        Tokens("access", "refresh")), OAuth(OkHttpClient.Builder().addInterceptor { throw java.io.IOException() }.build())) {}
+    private fun session() = testSession { throw IOException() }
 
     private fun terminals(store: Store, state: MutableStateFlow<ConversationView>, pty: Pty = Pty(),
         panel: MutableStateFlow<GitPanel?> = MutableStateFlow(GitPanel(tab = PanelTab.Terminal)), scope: TestScope = TestScope()) =

@@ -13,6 +13,7 @@ import com.coder.agents.conversation.PortForwardHost
 import com.coder.agents.conversation.optionalRequest
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -35,6 +36,7 @@ internal class WorkspaceDetailFeed(
     private val sockets: WebSocket.Factory = coderHttp,
     private val wildcard: suspend () -> String? = { null },
     internal val protocol: PortProtocolPreference = PortProtocolPreference({ null }, { _, _ -> }),
+    private val decoding: CoroutineDispatcher = Dispatchers.Default,
 ) {
     fun startupLogs(agentId: String, expired: () -> Unit) = AgentLogsModel(agentId, session, requests, sockets, expired)
 
@@ -94,7 +96,7 @@ internal class WorkspaceDetailFeed(
 
     suspend fun find(id: String): Workspace {
         val body = session.get(requests.workspace(id))
-        return withContext(Dispatchers.Default) { decodeWorkspace(JSONObject(body)) }
+        return withContext(decoding) { decodeWorkspace(JSONObject(body)) }
     }
 
     // Polls a workspace the list does not hold, at the list's pace. Shows null
@@ -153,7 +155,7 @@ internal class WorkspaceDetailFeed(
             session.watch({ requests.watch(id) }, sockets, onOpen = { fetch(); watching = failure == null },
                 onDisconnect = { watching = false }) { frame ->
                 try {
-                    val row = withContext(Dispatchers.Default) {
+                    val row = withContext(decoding) {
                         JSONObject(frame).takeIf { it.optString("type") == "data" }?.let { decodeWorkspace(it.getJSONObject("data")) }
                     } ?: return@watch
                     // A frame is the whole workspace, so it makes up for a failed fetch.

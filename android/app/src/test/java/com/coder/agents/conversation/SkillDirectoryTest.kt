@@ -1,16 +1,12 @@
 package com.coder.agents.conversation
 
-import com.coder.agents.auth.Account
-import com.coder.agents.auth.OAuth
+import com.coder.agents.answer
 import com.coder.agents.auth.Session
-import com.coder.agents.auth.Tokens
+import com.coder.agents.testAccount
+import com.coder.agents.testSession
 import java.util.concurrent.ConcurrentLinkedQueue
 import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.OkHttpClient
-import okhttp3.Protocol
-import okhttp3.Response
-import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -31,25 +27,19 @@ class SkillDirectoryTest {
     @Volatile private var project = """[{"name":"review","enabled":true,"id":"r1","action":true}]"""
     @Volatile private var projectStatus = 200
 
-    private fun directory(): SkillDirectory {
-        val oauth = OAuth(OkHttpClient.Builder().addInterceptor { chain ->
-            val request = chain.request()
-            val path = request.url.encodedPath
-            requests.add(path)
-            val body = when (path) {
-                personalPath -> """[{"name":"deploy","enabled":true,"id":"p1"}]"""
-                organizationPath -> """[{"name":"build","enabled":true,"id":"o1"}]"""
-                preferencesPath -> """{"members_can_disable_skills":false}"""
-                membershipPath -> membership
-                projectPath -> project
-                else -> error("Unexpected request $path")
-            }
-            Response.Builder().request(request).code(if (path == projectPath) projectStatus else 200)
-                .protocol(Protocol.HTTP_1_1).message("").body(body.toResponseBody()).build()
-        }.build())
-        val account = Account(origin, "client", origin, origin, "user", "tester", Tokens("auth", "refresh"))
-        return SkillDirectory(Session(account, oauth) {})
-    }
+    private fun directory(): SkillDirectory = SkillDirectory(testSession(testAccount(origin)) { request ->
+        val path = request.url.encodedPath
+        requests.add(path)
+        val body = when (path) {
+            personalPath -> """[{"name":"deploy","enabled":true,"id":"p1"}]"""
+            organizationPath -> """[{"name":"build","enabled":true,"id":"o1"}]"""
+            preferencesPath -> """{"members_can_disable_skills":false}"""
+            membershipPath -> membership
+            projectPath -> project
+            else -> error("Unexpected request $path")
+        }
+        answer(request, if (path == projectPath) projectStatus else 200, body)
+    })
 
     @Test fun `fresh results are reused and a project refresh re-reads only membership and project skills`() = runBlocking {
         val directory = directory()

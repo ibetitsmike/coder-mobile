@@ -8,7 +8,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.yield
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.json.JSONObject
@@ -28,7 +29,7 @@ class WorkspaceControllerTest {
                 .put("deadline", deadline).put("updated_at", "2026-06-01T12:00:00Z")
         })
 
-    @Test fun `duplicate actions coalesce and late failures refresh the current query`() = runBlocking {
+    @Test fun `duplicate actions coalesce and late failures refresh the current query`() = runTest {
         val block = CompletableDeferred<Unit>()
         var writes = 0
         val builds = WorkspaceBuilds(origin) { request ->
@@ -73,7 +74,7 @@ class WorkspaceControllerTest {
         list.cancelAndJoin()
     }
 
-    @Test fun `favorite flips the row at once, rolls back on failure and ignores a second tap`() = runBlocking {
+    @Test fun `favorite flips the row at once, rolls back on failure and ignores a second tap`() = runTest {
         var gate = CompletableDeferred<Unit>()
         val sent = mutableListOf<String>()
         val builds = WorkspaceBuilds(origin) { request ->
@@ -120,7 +121,7 @@ class WorkspaceControllerTest {
         fun shown(index: Int = 0) = controller.withPendingDeadline(feed.page!!.rows[index]).build.deadline
     }
 
-    @Test fun `quick presses show at once and send one request with the last deadline`() = runBlocking {
+    @Test fun `quick presses show at once and send one request with the last deadline`() = runTest {
         val row = scheduled()
         val base = row.build.deadline!!
         val case = ExtendCase(this, listOf(row))
@@ -138,7 +139,7 @@ class WorkspaceControllerTest {
         case.polling.cancelAndJoin()
     }
 
-    @Test fun `an old server value cannot undo a press in either direction and later changes show`() = runBlocking {
+    @Test fun `an old server value cannot undo a press in either direction and later changes show`() = runTest {
         val row = scheduled()
         val base = row.build.deadline!!
         for (hours in listOf(1L, -1L)) {
@@ -146,7 +147,7 @@ class WorkspaceControllerTest {
             val case = ExtendCase(this, listOf(row)) { gate.await() }
             yield()
             val job = case.controller.submitExtend(row, hours)!!
-            while (case.sent.isEmpty()) yield()
+            while (case.sent.isEmpty()) delay(10)
             case.feed.refresh()
             yield()
             assertEquals(base, case.feed.page!!.rows.single().build.deadline)
@@ -161,7 +162,7 @@ class WorkspaceControllerTest {
         }
     }
 
-    @Test fun `a refused change shows the server's deadline again with its own message`() = runBlocking {
+    @Test fun `a refused change shows the server's deadline again with its own message`() = runTest {
         val row = scheduled()
         val case = ExtendCase(this, listOf(row)) { throw HttpFailure(500) }
         yield()
@@ -172,7 +173,7 @@ class WorkspaceControllerTest {
         case.polling.cancelAndJoin()
     }
 
-    @Test fun `changes to two workspaces stay apart and a new build drops a pending one`() = runBlocking {
+    @Test fun `changes to two workspaces stay apart and a new build drops a pending one`() = runTest {
         val first = scheduled()
         val second = scheduled(id = "x", buildId = "bx")
         val base = first.build.deadline!!
@@ -187,7 +188,7 @@ class WorkspaceControllerTest {
         case.polling.cancelAndJoin()
     }
 
-    @Test fun `delete shows its build at once and a refusal keeps the workspace with its own message`() = runBlocking {
+    @Test fun `delete shows its build at once and a refusal keeps the workspace with its own message`() = runTest {
         val answer = CompletableDeferred<String>()
         var refuse = false
         var sent = 0
@@ -219,7 +220,7 @@ class WorkspaceControllerTest {
         assertEquals(2, sent)
     }
 
-    @Test fun `cancelling the controller cancels in-flight preflight before any write`() = runBlocking {
+    @Test fun `cancelling the controller cancels in-flight preflight before any write`() = runTest {
         val waiting = CompletableDeferred<Unit>()
         var calls = 0
         val builds = WorkspaceBuilds(origin) {
@@ -246,7 +247,7 @@ class WorkspaceControllerTest {
         return polling
     }
 
-    @Test fun `chips count from a full unfiltered page or the response count`() = runBlocking {
+    @Test fun `chips count from a full unfiltered page or the response count`() = runTest {
         val running = row
         val stopped = row.copy(id = "x", build = row.build.copy(status = "stopped"))
         val pending = row.copy(id = "y", build = row.build.copy(status = "pending"))
@@ -266,7 +267,7 @@ class WorkspaceControllerTest {
         polling.cancelAndJoin()
     }
 
-    @Test fun `a status chip counts the status query itself and drops stale tallies`() = runBlocking {
+    @Test fun `a status chip counts the status query itself and drops stale tallies`() = runTest {
         val controller = countController(this, WorkspacePage(listOf(row), 4))
         val polling = start(controller)
         controller.recordTally(controller.feed.page)
@@ -285,7 +286,7 @@ class WorkspaceControllerTest {
         statusPolling.cancelAndJoin()
     }
 
-    @Test fun `a changed status count hides the counts it proves stale`() = runBlocking {
+    @Test fun `a changed status count hides the counts it proves stale`() = runTest {
         var total = 1
         val controller = WorkspaceController("u", WorkspaceBuilds(origin) { "" }, this) {
             WorkspaceFeed { WorkspacePage(List(total) { row.copy(id = "w$it") }, total) }
@@ -302,7 +303,7 @@ class WorkspaceControllerTest {
         polling.cancelAndJoin()
     }
 
-    @Test fun `an action under a status filter drops the other counts`() = runBlocking {
+    @Test fun `an action under a status filter drops the other counts`() = runTest {
         val controller = countController(this, WorkspacePage(listOf(row), 1))
         controller.recordTally(WorkspacePage(listOf(row), 1))
         controller.apply(WorkspaceQuery(status = "stopped"))
@@ -311,7 +312,7 @@ class WorkspaceControllerTest {
         assertNull(controller.chipCount(WorkspaceFilter.Running))
     }
 
-    @Test fun `a late answer of a replaced query does not leak into the list or the counts`() = runBlocking {
+    @Test fun `a late answer of a replaced query does not leak into the list or the counts`() = runTest {
         val gates = mutableMapOf<String, CompletableDeferred<WorkspacePage>>()
         val controller = WorkspaceController("u", WorkspaceBuilds(origin) { "" }, this, feedFor = { query ->
             WorkspaceFeed { gates.getOrPut(query.value) { CompletableDeferred() }.await() }
@@ -332,7 +333,7 @@ class WorkspaceControllerTest {
         freshPolling.cancelAndJoin()
     }
 
-    @Test fun `loaded choices stay and only a missing one is asked for again`() = runBlocking {
+    @Test fun `loaded choices stay and only a missing one is asked for again`() = runTest {
         val template = WorkspaceFilterTemplate("go", "Go", "acme", "Acme")
         val answers = ArrayDeque(listOf(
             WorkspaceFilterChoices(templates = listOf(template), everyone = true),

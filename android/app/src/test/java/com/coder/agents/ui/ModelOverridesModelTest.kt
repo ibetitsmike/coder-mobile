@@ -1,9 +1,7 @@
 package com.coder.agents.ui
 
-import com.coder.agents.auth.Account
-import com.coder.agents.auth.OAuth
-import com.coder.agents.auth.Session
-import com.coder.agents.auth.Tokens
+import com.coder.agents.answer
+import com.coder.agents.testSession
 import com.coder.agents.conversation.Organization
 import com.coder.agents.conversation.OverrideValues
 import com.coder.agents.conversation.overrideExplore
@@ -15,11 +13,7 @@ import com.coder.agents.conversation.overrideRoot
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.OkHttpClient
-import okhttp3.Protocol
 import okhttp3.Request
-import okhttp3.Response
-import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.Buffer
 import org.json.JSONArray
 import org.json.JSONObject
@@ -64,10 +58,7 @@ class ModelOverridesModelTest {
     }
 
     private fun model(drafts: Map<String, OverrideValues> = emptyMap()): ModelOverridesModel {
-        val origin = "https://coder.example.com".toHttpUrl()
-        val account = Account(origin, "client", origin, origin, "user", "tester", Tokens("auth", "refresh"))
-        val oauth = OAuth(OkHttpClient.Builder().addInterceptor { chain ->
-            val request = chain.request()
+        val session = testSession { request ->
             val path = request.url.encodedPath
             val (status, response) = when {
                 path.endsWith("/chats/models") -> 200 to modelsBody
@@ -91,10 +82,8 @@ class ModelOverridesModelTest {
                 request.method == "POST" -> refreshStatus to ""
                 else -> 404 to ""
             }
-            Response.Builder().request(request).code(status).protocol(Protocol.HTTP_1_1).message("")
-                .body(response.toResponseBody()).build()
-        }.build())
-        val session = Session(account, oauth) {}
+            answer(request, status, response)
+        }
         val organizations = listOf(Organization("a", "One", true), Organization("b", "Two", false))
         return ModelOverridesModel(session, organizations.first(), organizations, { expired.incrementAndGet() }, drafts) { saves++ }
     }
