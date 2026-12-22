@@ -828,7 +828,7 @@ private fun sampleWorkspaces(scope: CoroutineScope, notices: Boolean = false): W
         row("edge-runner", "Coder dev", "running", 3_600)
             .copy(health = com.coder.agents.workspaces.WorkspaceHealth(false, listOf("agent"))),
         row("docs-archive", "Docs", "stopped", 30L * 86_400)
-            .copy(templateId = "legacy", lastUsed = now.minusSeconds(10L * 86_400),
+            .copy(templateId = "legacy", lastUsed = now.minusSeconds(60L * 86_400),
                 dormantAt = now.minusSeconds(30L * 86_400)),
         row("sandbox-pool", "ML GPU", "pending", 30)
             .copy(build = WorkspaceBuild("sandbox-pool", "pending", "start", "version", "succeeded",

@@ -43,7 +43,21 @@ internal fun autostop(workspace: Workspace, deadline: Instant, now: Instant): Au
 
 // dayjs fromNow with its default thresholds, so the text reads like the web's.
 // The count fills the string's placeholder; the others have none.
-internal data class TimeLeft(val text: Int, val count: Int = 1)
+internal enum class TimeSpan(val stopIn: Int, val plain: Int) {
+    Seconds(R.string.ws_stop_in_seconds, R.string.notice_since_seconds),
+    Minute(R.string.ws_stop_in_minute, R.string.notice_since_minute),
+    Minutes(R.string.ws_stop_in_minutes, R.string.notice_since_minutes),
+    Hour(R.string.ws_stop_in_hour, R.string.notice_since_hour),
+    Hours(R.string.ws_stop_in_hours, R.string.notice_since_hours),
+    Day(R.string.ws_stop_in_day, R.string.notice_since_day),
+    Days(R.string.ws_stop_in_days, R.string.notice_since_days),
+    Month(R.string.ws_stop_in_month, R.string.notice_since_month),
+    Months(R.string.ws_stop_in_months, R.string.notice_since_months),
+    Year(R.string.ws_stop_in_year, R.string.notice_since_year),
+    Years(R.string.ws_stop_in_years, R.string.notice_since_years),
+}
+
+internal data class TimeLeft(val span: TimeSpan, val count: Int = 1)
 
 internal fun timeLeft(now: Instant, deadline: Instant): TimeLeft {
     val seconds = Duration.between(now, deadline).toMillis() / 1000.0
@@ -53,17 +67,17 @@ internal fun timeLeft(now: Instant, deadline: Instant): TimeLeft {
     val days = per(86_400.0)
     val months = per(2_629_746.0)
     return when {
-        seconds < 45 -> TimeLeft(R.string.ws_stop_in_seconds)
-        seconds < 90 -> TimeLeft(R.string.ws_stop_in_minute)
-        minutes < 45 -> TimeLeft(R.string.ws_stop_in_minutes, minutes)
-        minutes < 90 -> TimeLeft(R.string.ws_stop_in_hour)
-        hours < 22 -> TimeLeft(R.string.ws_stop_in_hours, hours)
-        hours < 36 -> TimeLeft(R.string.ws_stop_in_day)
-        days < 26 -> TimeLeft(R.string.ws_stop_in_days, days)
-        days < 46 -> TimeLeft(R.string.ws_stop_in_month)
-        months < 11 -> TimeLeft(R.string.ws_stop_in_months, months)
-        months < 18 -> TimeLeft(R.string.ws_stop_in_year)
-        else -> TimeLeft(R.string.ws_stop_in_years, per(31_556_952.0).coerceAtLeast(2))
+        seconds < 45 -> TimeLeft(TimeSpan.Seconds)
+        seconds < 90 -> TimeLeft(TimeSpan.Minute)
+        minutes < 45 -> TimeLeft(TimeSpan.Minutes, minutes)
+        minutes < 90 -> TimeLeft(TimeSpan.Hour)
+        hours < 22 -> TimeLeft(TimeSpan.Hours, hours)
+        hours < 36 -> TimeLeft(TimeSpan.Day)
+        days < 26 -> TimeLeft(TimeSpan.Days, days)
+        days < 46 -> TimeLeft(TimeSpan.Month)
+        months < 11 -> TimeLeft(TimeSpan.Months, months)
+        months < 18 -> TimeLeft(TimeSpan.Year)
+        else -> TimeLeft(TimeSpan.Years, per(31_556_952.0).coerceAtLeast(2))
     }
 }
 

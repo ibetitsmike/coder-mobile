@@ -112,6 +112,7 @@ internal class DemoWorkspaces(fixture: (String) -> String) {
         val docs = values.first { it.getString("name") == "docs-site" }
         docs.put("template_require_active_version", true)
             .put("autostart_schedule", "CRON_TZ=UTC 30 9 * * 1-5")
+            .put("last_used_at", Instant.now().minusSeconds(60L * 86_400).toString())
             .put("dormant_at", Instant.now().minusSeconds(30L * 86_400).toString())
         val mobile = values.first { it.getString("name") == "mobile-app" }
         val agent = mobile.getJSONObject("latest_build").getJSONArray("resources").getJSONObject(0)

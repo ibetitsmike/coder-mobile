@@ -20,12 +20,15 @@ import com.coder.agents.conversation.*
 import com.coder.agents.conversation.UsageFeed
 import com.coder.agents.conversation.quotaSection
 import com.coder.agents.workspaces.BuildRequests
+import com.coder.agents.workspaces.NoticeKind
 import com.coder.agents.workspaces.WorkspaceAction
-import com.coder.agents.workspaces.WorkspaceNoticesLoader
+import com.coder.agents.workspaces.loadNotices
 import com.coder.agents.workspaces.WorkspaceBuilds
+import com.coder.agents.workspaces.WorkspaceNotices
 import com.coder.agents.workspaces.WorkspaceRequests
 import com.coder.agents.workspaces.canOrphan
 import com.coder.agents.workspaces.decodeWorkspacePage
+import java.time.Instant
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -154,27 +157,18 @@ class DemoServerTest {
         }
     }
 
-    @Test fun `demo workspaces carry their notice reads`() = runBlocking {
+    @Test fun `demo workspaces show every kind of notice`() = runBlocking {
         demo { session ->
-            val loader = WorkspaceNoticesLoader(session, BuildRequests(origin))
-            suspend fun rows() = decodeWorkspacePage(session.get(WorkspaceRequests(origin).page("owner:me", 0))).rows
-            // docs-site is dormant with an autostart schedule the required
-            // update blocks, so the loader reads the mismatch and the
-            // scheduling entitlement beside the template.
-            val docs = rows().first { it.name == "docs-site" }
-            val docsData = loader.load(docs)
-            assertTrue(docs.dormant)
-            assertEquals(true, docsData.autostartMismatch)
-            assertTrue(docsData.advancedScheduling)
-            assertFalse(docsData.template?.deprecated == true)
-            // storefront-api runs the deprecated template.
-            val storefront = rows().first { it.name == "storefront-api" }
-            assertTrue(loader.load(storefront).template?.deprecated == true)
-            // mobile-app runs unhealthy without autostart, so no mismatch read.
-            val mobile = rows().first { it.name == "mobile-app" }
-            val mobileData = loader.load(mobile)
-            assertFalse(mobileData.autostartMismatch != null)
-            assertFalse(mobileData.advancedScheduling)
+            val rows = decodeWorkspacePage(session.get(WorkspaceRequests(origin).page("owner:me", 0))).rows
+            val shown = mutableMapOf<String, List<NoticeKind>>()
+            for (row in rows) {
+                val data = loadNotices(session, BuildRequests(origin), row)
+                shown[row.name] = WorkspaceNotices.notices(row, data, available = emptyList(), now = Instant.now(),
+                    format = { _, _ -> "" }).map { it.kind }
+            }
+            assertEquals(listOf(NoticeKind.AutostartDisabled, NoticeKind.Dormant), shown["docs-site"])
+            assertTrue(NoticeKind.Agents in shown.getValue("mobile-app"))
+            assertTrue(NoticeKind.Deprecated in shown.getValue("storefront-api"))
         }
     }
 

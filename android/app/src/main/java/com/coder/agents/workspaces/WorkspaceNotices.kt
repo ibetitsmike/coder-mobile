@@ -10,9 +10,8 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
-import kotlin.math.roundToInt
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -49,20 +48,23 @@ internal data class WorkspaceNotice(
 // Resolves a string resource with its placeholders. Composition resolves the
 // titles and details the same way the rest of the app does.
 internal fun interface NoticeFormat {
-    fun text(id: Int, args: List<Any>): String
+    fun text(id: Int, vararg args: Any): String
 }
 
 // The template fields the deprecated notice reads.
 internal data class WorkspaceTemplate(val deprecated: Boolean = false, val deprecationMessage: String = "")
 
+// The template's active version, whose message the update notice shows.
+internal data class WorkspaceVersion(val id: String, val message: String)
+
 internal fun decodeWorkspaceTemplate(row: JSONObject) =
-    WorkspaceTemplate(row.optBoolean("deprecated"), row.optString("deprecation_message"))
+    WorkspaceTemplate(row.optBoolean("deprecated"), row.string("deprecation_message").orEmpty())
 
 // The reads a notice needs beside the workspace row itself.
 internal data class WorkspaceNoticeData(
     val template: WorkspaceTemplate? = null,
-    val versionMessage: String? = null,
-    val autostartMismatch: Boolean? = null,
+    val version: WorkspaceVersion? = null,
+    val autostartMismatch: Boolean = false,
     val advancedScheduling: Boolean = false,
 )
 
@@ -71,31 +73,31 @@ internal object WorkspaceNotices {
     const val pendingDelaySeconds = 5L
 
     // The notices for a workspace, warnings first (DECISIONS P26), each group
-    // in the web's order.
+    // in the web's order. A button shows only for an action the page offers now.
     fun notices(
         workspace: Workspace,
         data: WorkspaceNoticeData = WorkspaceNoticeData(),
         showsPending: Boolean = false,
-        canUpdateWorkspace: Boolean = false,
+        available: List<WorkspaceAction>,
         now: Instant,
         locale: Locale = Locale.getDefault(),
         zone: ZoneId = ZoneId.systemDefault(),
         format: NoticeFormat,
     ): List<WorkspaceNotice> {
         val all = buildList {
-            if (workspace.outdated && data.versionMessage != null) add(update(workspace, data, format))
+            val version = data.version?.takeIf { it.id == workspace.activeVersion }
+            if (workspace.outdated && version != null) add(update(workspace, version, data.autostartMismatch, format))
             if (workspace.build.status == "running" && !workspace.health.healthy) {
-                add(unhealthy(workspace, canUpdateWorkspace, format))
+                add(unhealthy(workspace, format))
             }
             if (data.advancedScheduling && workspace.dormant) add(dormant(workspace, now, locale, zone, format))
             if (showsPending && isQueued(workspace)) {
                 add(WorkspaceNotice(
                     kind = NoticeKind.Pending,
                     severity = NoticeSeverity.Info,
-                    title = format.text(R.string.notice_pending_title, emptyList()),
-                    body = NoticeBody.Text(format.text(R.string.notice_pending_detail, emptyList())),
-                    footnote = format.text(R.string.notice_pending_position,
-                        listOf(workspace.build.queuePosition)),
+                    title = format.text(R.string.notice_pending_title),
+                    body = NoticeBody.Text(format.text(R.string.notice_pending_detail)),
+                    footnote = format.text(R.string.notice_pending_position, workspace.build.queuePosition),
                 ))
             }
             val template = data.template
@@ -103,12 +105,13 @@ internal object WorkspaceNotices {
                 add(WorkspaceNotice(
                     kind = NoticeKind.Deprecated,
                     severity = NoticeSeverity.Warning,
-                    title = format.text(R.string.notice_deprecated_title, emptyList()),
+                    title = format.text(R.string.notice_deprecated_title),
                     body = template.deprecationMessage.takeIf { it.isNotEmpty() }
                         ?.let { NoticeBody.Markdown(it) },
                 ))
             }
         }
+            .map { notice -> notice.copy(actions = notice.actions.filter { it !is NoticeAction.Command || it.action in available }) }
         return all.filter { it.severity == NoticeSeverity.Warning } + all.filter { it.severity == NoticeSeverity.Info }
     }
 
@@ -129,26 +132,26 @@ internal object WorkspaceNotices {
         return pendingDelaySeconds - Duration.between(created, now).toMillis() / 1000.0
     }
 
-    private fun update(workspace: Workspace, data: WorkspaceNoticeData, format: NoticeFormat): WorkspaceNotice {
-        if (needsResolveAutostart(workspace) && data.autostartMismatch == true) {
+    private fun update(workspace: Workspace, version: WorkspaceVersion, mismatch: Boolean, format: NoticeFormat): WorkspaceNotice {
+        if (needsResolveAutostart(workspace) && mismatch) {
             return WorkspaceNotice(
                 kind = NoticeKind.AutostartDisabled,
                 severity = NoticeSeverity.Warning,
-                title = format.text(R.string.notice_autostart_title, emptyList()),
-                body = NoticeBody.Text(format.text(R.string.notice_autostart_detail, emptyList())),
+                title = format.text(R.string.notice_autostart_title),
+                body = NoticeBody.Text(format.text(R.string.notice_autostart_detail)),
                 actions = listOf(NoticeAction.Command(WorkspaceAction.Update)),
             )
         }
         return WorkspaceNotice(
             kind = NoticeKind.Update,
             severity = NoticeSeverity.Info,
-            title = format.text(R.string.notice_update_title, emptyList()),
-            body = data.versionMessage?.takeIf { it.isNotEmpty() }?.let { NoticeBody.Markdown(it) },
+            title = format.text(R.string.notice_update_title),
+            body = version.message.takeIf { it.isNotEmpty() }?.let { NoticeBody.Markdown(it) },
             actions = listOf(NoticeAction.Command(WorkspaceAction.Update)),
         )
     }
 
-    private fun unhealthy(workspace: Workspace, canUpdateWorkspace: Boolean, format: NoticeFormat): WorkspaceNotice {
+    private fun unhealthy(workspace: Workspace, format: NoticeFormat): WorkspaceNotice {
         val troubleshooting = workspace.agents.firstOrNull { !it.troubleshooting.isNullOrEmpty() }
             ?.troubleshooting?.toHttpUrlOrNull()?.let { NoticeAction.Troubleshooting(it) }
         return if (isStartupScriptFailure(workspace)) {
@@ -167,7 +170,7 @@ internal object WorkspaceNotices {
                 title = format.text(R.string.notice_agents_title),
                 body = NoticeBody.Text(format.text(R.string.notice_agents_detail)),
                 actions = listOfNotNull(
-                    if (canUpdateWorkspace) NoticeAction.Command(WorkspaceAction.Restart) else null,
+                    NoticeAction.Command(WorkspaceAction.Restart),
                     troubleshooting,
                 ),
             )
@@ -177,7 +180,8 @@ internal object WorkspaceNotices {
     private fun dormant(
         workspace: Workspace, now: Instant, locale: Locale, zone: ZoneId, format: NoticeFormat,
     ): WorkspaceNotice {
-        val unused = unusedFor(workspace.lastUsed, now, locale, format)
+        val unused = timeLeft(workspace.lastUsed ?: Instant.EPOCH, now)
+            .let { format.text(it.span.plain, it.count) }
         val marked = workspace.dormantAt?.atZone(zone)
             ?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(locale)).orEmpty()
         val body = workspace.deletingAt?.let { deleting ->
@@ -186,8 +190,8 @@ internal object WorkspaceNotices {
             val at = deleting.atZone(zone)
             val day = DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(locale).format(at)
             val time = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale).format(at)
-            NoticeBody.Text(format.text(R.string.notice_dormant_deleting, listOf(unused, marked, "$day at $time")))
-        } ?: NoticeBody.Text(format.text(R.string.notice_dormant_detail, listOf(unused, marked)))
+            NoticeBody.Text(format.text(R.string.notice_dormant_deleting, unused, marked, "$day at $time"))
+        } ?: NoticeBody.Text(format.text(R.string.notice_dormant_detail, unused, marked))
         return WorkspaceNotice(
             kind = NoticeKind.Dormant,
             severity = NoticeSeverity.Warning,
@@ -203,77 +207,41 @@ internal object WorkspaceNotices {
         if (failing.isEmpty()) return false
         return workspace.agents.all { it.id !in failing || it.lifecycle == "start_error" }
     }
-
-    // dayjs fromNow(true): the unused time, as the dormant detail reads it.
-    private fun unusedFor(used: Instant?, now: Instant, locale: Locale, format: NoticeFormat): String {
-        val seconds = Duration.between(used ?: Instant.EPOCH, now).toMillis() / 1000.0
-        fun per(unit: Double) = (seconds / unit).roundToInt()
-        val minutes = per(60.0)
-        val hours = per(3_600.0)
-        val days = per(86_400.0)
-        val months = per(2_629_746.0)
-        val id = when {
-            seconds < 45 -> R.string.notice_since_seconds
-            seconds < 90 -> R.string.notice_since_minute
-            minutes < 45 -> R.string.notice_since_minutes
-            minutes < 90 -> R.string.notice_since_hour
-            hours < 22 -> R.string.notice_since_hours
-            hours < 36 -> R.string.notice_since_day
-            days < 26 -> R.string.notice_since_days
-            days < 46 -> R.string.notice_since_month
-            months < 11 -> R.string.notice_since_months
-            months < 18 -> R.string.notice_since_year
-            else -> R.string.notice_since_years
-        }
-        val count = when (id) {
-            R.string.notice_since_minutes -> minutes
-            R.string.notice_since_hours -> hours
-            R.string.notice_since_days -> days
-            R.string.notice_since_months -> months
-            R.string.notice_since_years -> per(31_556_952.0).coerceAtLeast(2)
-            else -> 1
-        }
-        return format.text(id, listOf(count))
-    }
 }
 
-// The extra reads one workspace detail page makes for its notices (DECISIONS
-// P26): the template for its deprecation, the active version's message only
-// while the workspace is outdated, resolve-autostart only when a mismatch
-// could disable autostart, and the scheduling entitlement only while the
-// workspace is dormant. A failed read leaves that notice out.
-internal class WorkspaceNoticesLoader(
-    private val session: Session,
-    private val requests: BuildRequests,
-) {
-    suspend fun load(workspace: Workspace): WorkspaceNoticeData =
-        withContext(Dispatchers.Default) { fetch(workspace) }
-
-    private suspend fun fetch(workspace: Workspace): WorkspaceNoticeData {
-        var data = WorkspaceNoticeData()
+// The extra reads a detail page makes for its notices (DECISIONS P26), each only
+// while its notice can show. A failed read keeps the previous answer.
+internal suspend fun loadNotices(
+    session: Session,
+    requests: BuildRequests,
+    workspace: Workspace,
+    previous: WorkspaceNoticeData = WorkspaceNoticeData(),
+): WorkspaceNoticeData = withContext(Dispatchers.Default) {
+    val template = async {
         optionalRequest { JSONObject(session.get(requests.template(workspace))) }
-            ?.takeIf { it.optString("id") == workspace.templateId }
-            ?.let { data = data.copy(template = decodeWorkspaceTemplate(it)) }
-        if (workspace.outdated) {
-            val version = workspace.activeVersion
-            if (version != null) {
-                optionalRequest { JSONObject(session.get(requests.version(version))) }
-                    ?.takeIf { it.optString("id") == version && it.optString("template_id") == workspace.templateId }
-                    ?.let { data = data.copy(versionMessage = it.optString("message")) }
-            }
-        }
-        if (WorkspaceNotices.needsResolveAutostart(workspace)) {
-            val mismatch = optionalRequest {
-                JSONObject(session.get(requests.resolveAutostart(workspace.id))).optBoolean("parameter_mismatch")
-            }
-            data = data.copy(autostartMismatch = mismatch)
-        }
-        if (workspace.dormant) {
-            val body = optionalRequest { session.get(requests.entitlements) }
-            data = data.copy(advancedScheduling = body != null && featureVisible(body, "advanced_template_scheduling"))
-        }
-        return data
+            ?.takeIf { it.optString("id") == workspace.templateId }?.let(::decodeWorkspaceTemplate)
     }
+    val version = async {
+        workspace.activeVersion?.takeIf { workspace.outdated }?.let { id ->
+            optionalRequest { JSONObject(session.get(requests.version(id))) }
+                ?.takeIf { it.optString("id") == id && it.optString("template_id") == workspace.templateId }
+                ?.let { WorkspaceVersion(id, it.string("message").orEmpty()) }
+        }
+    }
+    val mismatch = async {
+        if (!WorkspaceNotices.needsResolveAutostart(workspace)) null
+        else optionalRequest {
+            JSONObject(session.get(requests.resolveAutostart(workspace.id))).optBoolean("parameter_mismatch")
+        }
+    }
+    val scheduling = async {
+        if (!workspace.dormant) null
+        else optionalRequest { featureVisible(session.get(requests.entitlements), "advanced_template_scheduling") }
+    }
+    WorkspaceNoticeData(
+        template = template.await() ?: previous.template,
+        version = version.await() ?: previous.version,
+        autostartMismatch = mismatch.await() ?: previous.autostartMismatch,
+        advancedScheduling = scheduling.await() ?: previous.advancedScheduling,
+    )
 }
-
-private fun NoticeFormat.text(id: Int): String = text(id, emptyList())

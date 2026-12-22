@@ -43,7 +43,6 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.ensureActive
 
 @Composable
 internal fun WorkspaceDetail(
@@ -55,7 +54,7 @@ internal fun WorkspaceDetail(
     onBack: () -> Unit,
     onChat: (String) -> Unit,
     controls: @Composable () -> Unit,
-    canUpdate: Boolean,
+    available: List<WorkspaceAction>,
     onNotice: (WorkspaceAction) -> Unit,
     schedule: @Composable () -> Unit,
     links: @Composable () -> Unit,
@@ -68,21 +67,21 @@ internal fun WorkspaceDetail(
     var history by rememberSaveable(row.id) { mutableStateOf(false) }
     var agentLogs by rememberSaveable(row.id) { mutableStateOf(initialLogs) }
     BackHandler(onBack = onBack)
-    // The reads the notice cards need; a new workspace starts them over.
-    val noticeLoader = remember(row.id, detail) { detail.notices() }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     var noticeData by remember(row.id, detail) { mutableStateOf(WorkspaceNoticeData()) }
-    LaunchedEffect(row.id, row.outdated, row.activeVersion, row.autostartSchedule, row.dormant, detail) {
-        try {
-            val loaded = noticeLoader.load(row)
-            ensureActive()
-            noticeData = loaded
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: SessionExpired) {
-            onExpired()
+    // A build can change the parameters that resolve-autostart checks.
+    LaunchedEffect(lifecycle, detail, row.id, row.build.id, row.activeVersion, row.outdated, row.requiresUpdate,
+        row.autostartSchedule, row.dormant) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            try {
+                noticeData = detail.notices(row, noticeData)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: SessionExpired) {
+                onExpired()
+            }
         }
     }
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
     var attempt by remember(row.id) { mutableIntStateOf(0) }
     LaunchedEffect(lifecycle, row.id, attempt) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -130,7 +129,7 @@ internal fun WorkspaceDetail(
                     if (row.dormant) Text(stringResource(R.string.ws_dormant), style = type.label, color = colors.contentWarning)
                     if (row.outdated) Text(stringResource(R.string.ws_filter_outdated), style = type.label, color = colors.contentLink)
                 }
-                WorkspaceNoticesView(row, noticeData, canUpdate, controller.busy(row.id), now, onNotice)
+                WorkspaceNoticesView(row, noticeData, available, controller.busy(row.id), now, onNotice)
                 row.build.error?.let { Text(it, style = type.bodySmall, color = colors.contentDestructive) }
                 detail.failure?.let { WorkspaceError(it, retry = { attempt++ }) }
                 controls()
@@ -183,7 +182,7 @@ internal fun ScheduleSection(row: Workspace, now: Instant, canUpdate: Boolean, o
                     Text(when (stop) {
                         Autostop.RequiredSoon -> stringResource(R.string.ws_schedule_required_soon)
                         Autostop.ShuttingDown -> stringResource(R.string.ws_schedule_shutting_down)
-                        Autostop.StopSoon, Autostop.Stop -> stringResource(left.text, left.count)
+                        Autostop.StopSoon, Autostop.Stop -> stringResource(left.span.stopIn, left.count)
                     }, style = CoderTheme.type.caption, color =
                         if (stop == Autostop.RequiredSoon || stop == Autostop.StopSoon) colors.contentDestructive else colors.contentSecondary)
                 }

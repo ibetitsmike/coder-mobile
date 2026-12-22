@@ -162,7 +162,7 @@ internal fun WorkspaceActions(
     if (asPage) {
         check(detail != null)
         WorkspaceDetail(controller, detail, row, now, onExpired, dismiss, onChat, controls,
-            canUpdate = access?.update == true, onNotice = { action -> choose(action) }, schedule, links,
+            available, ::choose, schedule, links,
             initialLogs = initialLogs)
     } else if (log) {
         key(row.build.id) { BuildLog(builds, row, now, onExpired) { log = false } }

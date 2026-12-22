@@ -5,16 +5,12 @@ import com.coder.agents.auth.Account
 import com.coder.agents.auth.OAuth
 import com.coder.agents.auth.Session
 import com.coder.agents.auth.Tokens
+import java.io.IOException
 import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale
-import java.util.concurrent.CompletableFuture
-import java.util.concurrent.atomic.AtomicReference
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
@@ -72,7 +68,7 @@ class WorkspaceNoticesTest {
 
     private fun format(locale: Locale = Locale.US) = NoticeFormat { id, args ->
         val pattern = patterns.getValue(id)
-        if (args.isEmpty()) pattern else String.format(locale, pattern, *args.toTypedArray())
+        if (args.isEmpty()) pattern else String.format(locale, pattern, *args)
     }
 
     private fun workspace(
@@ -84,7 +80,7 @@ class WorkspaceNoticesTest {
         dormantAt: String? = null,
         deletingAt: String? = null,
         lastUsed: String? = null,
-        activeVersion: String? = null,
+        activeVersion: String? = "v2",
         created: String? = null,
         queuePosition: Int = 0,
         queueSize: Int = 0,
@@ -128,20 +124,20 @@ class WorkspaceNoticesTest {
         workspace: Workspace,
         template: JSONObject? = null,
         versionMessage: String? = null,
-        autostartMismatch: Boolean? = null,
+        autostartMismatch: Boolean = false,
         advanced: Boolean = false,
         showsPending: Boolean = false,
-        canUpdate: Boolean = true,
+        available: List<WorkspaceAction> = WorkspaceAction.entries,
     ) = WorkspaceNotices.notices(
         workspace,
         WorkspaceNoticeData(
             template = template?.let { decodeWorkspaceTemplate(it) },
-            versionMessage = versionMessage,
+            version = versionMessage?.let { WorkspaceVersion("v2", it) },
             autostartMismatch = autostartMismatch,
             advancedScheduling = advanced,
         ),
         showsPending = showsPending,
-        canUpdateWorkspace = canUpdate,
+        available = available,
         now = now,
         locale = Locale.US,
         zone = ZoneId.of("UTC"),
@@ -183,6 +179,8 @@ class WorkspaceNoticesTest {
     @Test fun `without the active version message there is no update notice`() {
         assertTrue(notices(workspace(outdated = true)).isEmpty())
         assertTrue(notices(workspace(), versionMessage = "v2").isEmpty())
+        // The message read for an older active version does not describe a newer one.
+        assertTrue(notices(workspace(outdated = true, activeVersion = "v3"), versionMessage = "v2").isEmpty())
     }
 
     @Test fun `unhealthy agents show only while the workspace runs`() {
@@ -204,14 +202,14 @@ class WorkspaceNoticesTest {
         assertTrue(notice.actions.isEmpty())
     }
 
-    @Test fun `agents that need attention restart only with update permission`() {
+    @Test fun `a button shows only for an action the page offers`() {
         val sick = workspace(healthy = false, failingAgents = JSONArray().put("a1"), agents = agents("ready"))
         val notice = notices(sick).single()
         assertEquals(NoticeKind.Agents, notice.kind)
         assertEquals("Open an agent\u2019s startup logs to view its health details.",
             (notice.body as NoticeBody.Text).text)
         assertEquals(listOf(NoticeAction.Command(WorkspaceAction.Restart)), notice.actions)
-        assertTrue(notices(sick, canUpdate = false).single().actions.isEmpty())
+        assertTrue(notices(sick, available = emptyList()).single().actions.isEmpty())
     }
 
     @Test fun `troubleshooting opens the first agent with a http url`() {
@@ -365,106 +363,45 @@ class WorkspaceNoticesTest {
 
     private val requests = BuildRequests("https://coder.example.com/".toHttpUrl())
 
-    private fun loader(routing: (Request) -> Response) = WorkspaceNoticesLoader(session(routing), requests)
+    private suspend fun load(row: Workspace, previous: WorkspaceNoticeData = WorkspaceNoticeData(),
+        routing: (Request) -> Response) = loadNotices(session(routing), requests, row, previous)
 
-    @Test fun `the loader reads each source only while its notice can show`() = runBlocking {
-        // A plain outdated workspace reads the template and the version only.
-        var read = mutableListOf<String>()
-        val routing = routes(
+    @Test fun `each source is read only while its notice can show`() = runBlocking {
+        val answer = routes(
             template = """{"id":"t","deprecated":false}""",
             version = """{"id":"v2","template_id":"t","message":"Adds **Node 22**."}""",
+            mismatch = true,
+            entitlements = """{"has_license":true,"features":{""" +
+                """"advanced_template_scheduling":{"entitlement":"entitled","enabled":true}}}""",
         )
-        val routing2 = { request: Request ->
-            read.add(request.url.encodedPath)
-            routing(request)
+        suspend fun reads(row: Workspace): Pair<WorkspaceNoticeData, Set<String>> {
+            val paths = ConcurrentHashMap.newKeySet<String>()
+            val data = load(row) { request -> paths.add(request.url.encodedPath.removePrefix("/api/v2/")); answer(request) }
+            return data to paths
         }
-        val plain = loader(routing2).load(workspace(outdated = true, activeVersion = "v2"))
-        assertEquals(
-            WorkspaceNoticeData(WorkspaceTemplate(false, ""), "Adds **Node 22**."),
-            plain)
-        assertTrue("/api/v2/workspaces/w/resolve-autostart" !in read)
-
-        // A workspace that requires an update with autostart set also reads resolve-autostart.
-        read = mutableListOf()
-        val required = loader { request ->
-            read.add(request.url.encodedPath)
-            routes(template = """{"id":"t"}""", mismatch = true)(request)
-        }.load(workspace(outdated = true, requireActiveVersion = true, autostart = "0 9 * * *", activeVersion = "v2"))
-        assertEquals(true, required.autostartMismatch)
-        assertTrue("/api/v2/workspaces/w/resolve-autostart" in read)
-
-        // A dormant workspace reads the entitlements.
-        read = mutableListOf()
-        val entitled = loader { request ->
-            read.add(request.url.encodedPath)
-            routes(entitlements = """{"has_license":true,"features":{""" +
-                """"advanced_template_scheduling":{"entitlement":"entitled","enabled":true}}}""")(request)
-        }.load(workspace(dormantAt = "2026-06-01T10:00:00Z"))
-        assertTrue(entitled.advancedScheduling)
-        assertTrue("/api/v2/entitlements" in read)
-
-        // A workspace that is neither dormant nor outdated reads none of that.
-        read = mutableListOf()
-        loader { request ->
-            read.add(request.url.encodedPath)
-            routes()(request)
-        }.load(workspace())
-        assertEquals(emptyList<String>(), read.filter { it != "/api/v2/templates/t" })
+        val template = WorkspaceTemplate()
+        val version = WorkspaceVersion("v2", "Adds **Node 22**.")
+        assertEquals(WorkspaceNoticeData(template) to setOf("templates/t"), reads(workspace()))
+        assertEquals(WorkspaceNoticeData(template, version) to setOf("templates/t", "templateversions/v2"),
+            reads(workspace(outdated = true)))
+        assertEquals(WorkspaceNoticeData(template, version, autostartMismatch = true) to
+            setOf("templates/t", "templateversions/v2", "workspaces/w/resolve-autostart"),
+            reads(workspace(outdated = true, requireActiveVersion = true, autostart = "0 9 * * *")))
+        assertEquals(WorkspaceNoticeData(template, advancedScheduling = true) to setOf("templates/t", "entitlements"),
+            reads(workspace(dormantAt = "2026-06-01T10:00:00Z")))
     }
 
-    @Test fun `a failed read leaves its notice out`() = runBlocking {
-        val noVersion = loader(routes(template = """{"id":"t"}""")).load(workspace(outdated = true, activeVersion = "v2"))
-        assertEquals(WorkspaceNoticeData(template = WorkspaceTemplate(false, "")), noVersion)
-        val noTemplate = loader(routes()).load(workspace())
-        assertEquals(WorkspaceNoticeData(), noTemplate)
+    @Test fun `a failed read leaves its notice out and keeps an earlier answer`() = runBlocking {
+        val row = workspace(outdated = true, dormantAt = "2026-06-01T10:00:00Z")
+        val failing: (Request) -> Response = { throw IOException() }
+        assertEquals(WorkspaceNoticeData(), load(row, routing = failing))
+        val earlier = WorkspaceNoticeData(WorkspaceTemplate(true, "Move"), WorkspaceVersion("v2", "New"), true, true)
+        assertEquals(earlier, load(row, earlier, failing))
     }
 
-    @Test fun `answers for another workspace are ignored`() = runBlocking {
-        val wrongTemplate = loader(routes(template = """{"id":"other"}""")).load(workspace())
-        assertEquals(WorkspaceNoticeData(), wrongTemplate)
-        val wrongVersion = loader(routes(version = """{"id":"v2","template_id":"elsewhere","message":"x"}"""))
-            .load(workspace(outdated = true, activeVersion = "v2"))
-        assertNull(wrongVersion.versionMessage)
-    }
-
-    @Test fun `a slower answer for a cancelled workspace does not poison the next load`() = runBlocking {
-        // The template read for workspace a is held at the server; a is cancelled,
-        // then b loads: b gets b's data and a ends cancelled, never a's template.
-        val gate = CompletableFuture<Unit>()
-        val held = AtomicReference<Thread?>()
-        val client = OkHttpClient.Builder().addInterceptor { chain ->
-            val request = chain.request()
-            if (request.url.encodedPath == "/api/v2/templates/a") {
-                held.set(Thread.currentThread())
-                gate.get()
-            }
-            Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK")
-                .body("""{"id":"a","deprecated":true}""".toResponseBody()).build()
-        }.build()
-        val origin = "https://coder.example.com/".toHttpUrl()
-        val account = Account(origin, "client", origin.resolve("token")!!, origin.resolve("revoke")!!,
-            "user", "tester", Tokens("first", "refresh"))
-        val loader = WorkspaceNoticesLoader(Session(account, OAuth(client)) {}, requests)
-        val a = decodeWorkspace(JSONObject("""{"id":"a","owner_id":"me","owner_name":"demo","name":"alpha",
-            "template_id":"a","template_name":"linux","latest_build":{"workspace_id":"a","id":"ba",
-            "status":"running","transition":"start","job":{"status":"succeeded"}}}"""))
-        val b = decodeWorkspace(JSONObject("""{"id":"b","owner_id":"me","owner_name":"demo","name":"beta",
-            "template_id":"b","template_name":"linux","latest_build":{"workspace_id":"b","id":"bb",
-            "status":"running","transition":"start","job":{"status":"succeeded"}}}"""))
-        val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default)
-        val job = scope.launch { loader.load(a) }
-        withTimeout(3000) {
-            while (held.get() == null) kotlinx.coroutines.delay(10)
-        }
-        job.cancel()
-        val bData = loader.load(b)
-        assertEquals(WorkspaceNoticeData(), bData)
-        gate.complete(Unit)
-        try {
-            withTimeout(3000) { job.join() }
-        } catch (_: CancellationException) {
-            // The cancelled load unwinds through its own scope.
-        }
-        scope.cancel()
+    @Test fun `answers for another template are ignored`() = runBlocking {
+        val data = load(workspace(outdated = true), routing = routes(template = """{"id":"other","deprecated":true}""",
+            version = """{"id":"v2","template_id":"elsewhere","message":"x"}"""))
+        assertEquals(WorkspaceNoticeData(), data)
     }
 }
