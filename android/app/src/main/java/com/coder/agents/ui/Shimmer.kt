@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.invalidateDraw
+import androidx.compose.ui.platform.InspectorInfo
 import com.coder.agents.ui.theme.CoderTheme
 import kotlinx.coroutines.launch
 
@@ -39,6 +40,10 @@ internal fun Modifier.shimmer(active: Boolean): Modifier {
 private data class ShimmerElement(val color: Color) : ModifierNodeElement<ShimmerNode>() {
     override fun create() = ShimmerNode(color)
     override fun update(node: ShimmerNode) = node.recolor(color)
+    override fun InspectorInfo.inspectableProperties() {
+        name = "shimmer"
+        properties["color"] = color
+    }
 }
 
 private class ShimmerNode(private var color: Color) : Modifier.Node(), DrawModifierNode {
