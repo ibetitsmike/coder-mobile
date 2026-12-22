@@ -318,6 +318,7 @@ internal class ModelOverridesModel(
         savedContext = null
         saveFailure = null
         var confirmed = false
+        var failed = false
         var failure: String? = null
         try {
             session.request(requests.update(organization.id, context, values))
@@ -327,6 +328,8 @@ internal class ModelOverridesModel(
         } catch (e: SessionExpired) {
             onExpired()
         } catch (e: IOException) {
+            // Even without a message the row shows its generic failed notice.
+            failed = true
             failure = (e as? HttpFailure)?.apiMessage
         } finally {
             saving = false
@@ -342,7 +345,7 @@ internal class ModelOverridesModel(
                 savedContext = context
                 fetchOverrides()
             }
-            failure != null -> saveFailure = context to failure
+            failed -> saveFailure = context to failure
         }
     }
 
