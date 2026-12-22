@@ -37,6 +37,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.coder.agents.R
@@ -53,6 +54,7 @@ import kotlinx.coroutines.launch
 
 internal val LocalOpenChat = compositionLocalOf<((String) -> Unit)?> { null }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ConversationRoute(feed: ConversationFeed, onExpired: () -> Unit, onBack: () -> Unit, actions: ChatActionState,
     width: Dp, list: @Composable (Boolean) -> Unit, unread: Int, onChat: (String) -> Unit,
@@ -73,6 +75,9 @@ internal fun ConversationRoute(feed: ConversationFeed, onExpired: () -> Unit, on
     val panel = feed.git.panel.collectAsState().value
     val chat = view.record?.summary
     val focus = LocalFocusManager.current
+    // A focused editor would open the keyboard again when the app returns.
+    val keyboard by rememberUpdatedState(WindowInsets.isImeVisible)
+    LifecycleResumeEffect(feed) { onPauseOrDispose { if (!keyboard) focus.clearFocus() } }
     val panelContent = if (panel == null || chat == null) null else {
         gitPanelContent(feed, view, chat, panel, onExpired, onOpenWorkspace) { focusAfterGit = true }
     }
