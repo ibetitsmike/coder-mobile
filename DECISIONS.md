@@ -1175,3 +1175,18 @@ dashboard" under the form is gone for every form type the web has.
   only typed fields wait 500 ms (`WorkspaceParametersPageView.tsx:78-100`).
 - The demo's docker-node v12 has an IDEs multi-select and a Labels
   tag-select; storefront-api's form is unchanged.
+
+### P37 Open questions are gathered above the composer (Android, 2026-12-22)
+
+Mike asked for the agent's questions to be gathered and held above the
+composer, with an option to collapse them. On Android the card therefore
+covers every `ask_user_question` call since the last user message, where the
+web and iOS keep only the newest call interactive
+(`handoff/docs/07-behavior-conversation.md` section 5.7).
+
+- The questions page with Back and Next, identical questions show once, and
+  one user message answers them all in the web's "1. Header: answer" format.
+  A single question still sends just its answer.
+- Any user message ends them, as it does for the newest call on the web.
+- A question that arrives later keeps the answers already given and opens a
+  collapsed card again.

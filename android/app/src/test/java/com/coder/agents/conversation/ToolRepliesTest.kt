@@ -45,10 +45,10 @@ class ToolRepliesTest {
         assertThrows(IllegalArgumentException::class.java) { formatAnswers(listOf("Topic"), listOf("")) }
     }
 
-    @Test fun `only latest unanswered question can submit and any user message answers it`() {
+    @Test fun `calls since the last user message can submit and any user message answers them`() {
         val timeline = QuestionHistory(messages)
         assertTrue(timeline.answered("2"))
-        assertFalse(timeline.answered("1"))
+        assertTrue(timeline.answered("1"))
         assertEquals("4", timeline.latest)
         assertFalse(view.accepts(ToolReply("1", "reply")))
         val reply = ToolReply("4", "reply")
@@ -57,6 +57,21 @@ class ToolRepliesTest {
         assertFalse(view.copy(history = history.copy(live = user.content)).accepts(reply))
         assertFalse(view.copy(history = history.copy(messages = messages + user.copy(id = 6))).accepts(reply))
         assertNull(QuestionHistory(messages + user.copy(id = 6)).latest)
+    }
+
+    @Test fun `open questions of several calls are gathered once each under the newest finished call`() {
+        fun ask(id: Long, vararg questions: String, failed: Boolean = false, streaming: Boolean = false): ChatMessage {
+            val args = JSONObject().put("questions", questions.map { JSONObject().put("question", it) })
+            return ChatMessage(id, "assistant", MessageContent(
+                listOf(MessageBlock.Tool("$id", "ask_user_question", Payload(args.toString(), false), false)),
+                mapOf("$id" to ToolResult(Payload("{}", false), failed, streaming, ""))))
+        }
+        fun open(vararg messages: ChatMessage) = history.copy(messages = messages.toList()).openQuestions()
+        val asked = open(ask(1, "Old"), user, ask(4, "A", "B"), ask(5, "B", "C"), ask(6, "D", failed = true), ask(7, "E", streaming = true))!!
+        assertEquals("5", asked.id)
+        assertEquals(listOf("A", "B", "C"), asked.questions.map { it.question })
+        assertNull(open(ask(1, "Old"), user))
+        assertNull(open(ask(4)))
     }
 
     @Test fun `implement clears planning on success only and neither tool consumes the draft`() {

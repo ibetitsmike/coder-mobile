@@ -80,6 +80,8 @@ import com.coder.agents.ui.ProjectFormSheet
 import com.coder.agents.ui.NotificationChoices
 import com.coder.agents.ui.NotificationsScreen
 import com.coder.agents.ui.NotificationSettings
+import com.coder.agents.ui.PinnedQuestions
+import com.coder.agents.ui.QuestionDraft
 import com.coder.agents.ui.WelcomeScreen
 import com.coder.agents.ui.WorkspaceScreen
 import com.coder.agents.ui.theme.CoderTheme
@@ -246,6 +248,15 @@ class DesignActivity : ComponentActivity() {
                                 ShareTargetPicker(model, onDismiss = { screen = "chat-sharing" })
                             } else {
                                 ChatSharingSheet(model, onDismiss = ::finish, notify = {})
+                            }
+                        }
+                        "markdown" -> ConversationScreen(remember { sampleMarkdown() }, onBack = ::finish, onRetry = {}, onOlder = {}) {}
+                        "questions" -> {
+                            val view = remember { sampleQuestions() }
+                            val draft = retain { mutableStateOf<QuestionDraft?>(null) }
+                            ConversationScreen(view, onBack = ::finish, onRetry = {}, onOlder = {}) {
+                                PinnedQuestions(view, {}, draft)
+                                composer.Controls(view)
                             }
                         }
                         "work-summary" -> ConversationScreen(remember { sampleSteps() }, onBack = ::finish, onRetry = {}, onOlder = {}) {}

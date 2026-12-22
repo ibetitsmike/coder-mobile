@@ -39,23 +39,42 @@ internal fun formatAnswers(headers: List<String>, answers: List<String>): String
 
 internal class QuestionHistory(messages: List<ChatMessage>) {
     private val answered = mutableSetOf<String>()
-    val latest: String?
+
+    /** Every call since the last user message. One message answers them all. */
+    val pending: List<String>
+    val latest get() = pending.lastOrNull()
 
     init {
-        var pending: String? = null
+        val open = mutableListOf<String>()
         for (message in messages) {
             for (block in message.content.blocks) {
-                if (block is MessageBlock.Tool && block.name == "ask_user_question") pending = block.id
+                if (block is MessageBlock.Tool && block.name == "ask_user_question") open.add(block.id)
             }
-            if (message.role == "user" && pending != null) {
-                answered.add(pending)
-                pending = null
+            if (message.role == "user") {
+                answered.addAll(open)
+                open.clear()
             }
         }
-        latest = pending
+        pending = open
     }
 
     fun answered(id: String) = id in answered
+}
+
+/** The questions of several calls, answered together. [id] is the newest call. */
+internal data class PendingQuestion(val id: String, val questions: List<ToolQuestion>) {
+    val choices = questions.singleOrNull()?.options.orEmpty().map { it.label }.filter { it.isNotBlank() }.distinct()
+}
+
+internal fun ConversationState.openQuestions(
+    pending: List<String> = QuestionHistory(shownMessages).pending,
+): PendingQuestion? {
+    var newest: String? = null
+    val questions = pending.flatMap { id ->
+        val (call, result) = completedTool(id, "ask_user_question") ?: return@flatMap emptyList()
+        toolQuestions(call.args.fields(), result.value.fields()).also { if (it.isNotEmpty()) newest = id }
+    }.distinct()
+    return newest?.let { PendingQuestion(it, questions) }
 }
 
 internal data class ToolReply(val toolId: String, val text: String, val implement: Boolean = false) : Submission
@@ -63,7 +82,7 @@ internal data class ToolReply(val toolId: String, val text: String, val implemen
 internal fun ConversationView.accepts(reply: ToolReply): Boolean {
     if (!editable || !composer.connected || composer.pending != null || reply.text.isBlank()) return false
     val history = history ?: return false
-    if (!reply.implement && (history.live.blocks.isNotEmpty() || QuestionHistory(history.shownMessages).latest != reply.toolId)) return false
+    if (!reply.implement && (history.live.blocks.isNotEmpty() || reply.toolId !in QuestionHistory(history.shownMessages).pending)) return false
     return history.completedTool(reply.toolId, if (reply.implement) "propose_plan" else "ask_user_question") != null
 }
 
