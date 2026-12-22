@@ -24,7 +24,7 @@ internal fun WorkingTree.findFile(target: String): GitPanel? {
     return repositories.values.mapNotNull { repo ->
         val path = relative.removePrefix(repo.root.trimEnd('/') + "/")
         repo.files.firstOrNull { it.path == path || it.oldPath == path }?.let {
-            GitPanel(GitView.Working(repo.root), it.path, overview = false)
+            GitPanel(GitView.Working(repo.root), it.path)
         }
     }.singleOrNull()
 }

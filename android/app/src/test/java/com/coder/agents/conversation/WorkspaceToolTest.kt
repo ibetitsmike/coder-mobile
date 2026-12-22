@@ -26,7 +26,7 @@ class WorkspaceToolTest {
     }
 
     @Test fun `startup follows only the exact bound agent of the running latest build and never a stop`() {
-        val expected = WorkspaceLogTarget("current", Overflow.Truncated, true, BoundAgent("bound", "worker", false, true))
+        val expected = WorkspaceLogTarget("current", Overflow.Truncated, true, BoundAgent("bound", "worker", false, true, "connecting"))
         for (name in listOf("create_workspace", "start_workspace")) {
             assertEquals(expected, view.logTarget(name, null, true))
             assertEquals(expected, view.logTarget(name, output.put("build_id", "current"), false))
