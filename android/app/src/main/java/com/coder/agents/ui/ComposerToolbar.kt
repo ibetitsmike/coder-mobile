@@ -14,10 +14,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.coder.agents.R
 import com.coder.agents.conversation.*
@@ -39,6 +43,7 @@ internal fun ComposerToolbar(
     interrupting: Boolean = false,
     editing: EditKind? = null,
     onStop: (() -> Unit)? = null,
+    mcp: McpPicker? = null,
 ) {
     val colors = CoderTheme.colors
     val action = draft.actionSlot(working, editing, sending, voice.preview != null, voice.start != null, interrupting)
@@ -54,7 +59,9 @@ internal fun ComposerToolbar(
             val controlsWidth = (if (showPlan) 180.dp else 110.dp) * LocalDensity.current.fontScale
             val compact = maxWidth < controlsWidth + 96.dp
             val stacked = showPlan && maxWidth < controlsWidth + 48.dp
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (mcp != null && !recording && !stacked && (mcp.active > 0 || maxWidth < wideComposer)) {
+                McpToolbarRow(model, { PlanningChip(showPlan, togglePlan) }, { McpChip(mcp) }) { ContextMeter(context, it || compact) }
+            } else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 if (stacked) {
                     Column(Modifier.weight(1f)) {
                         model()
@@ -85,6 +92,54 @@ internal fun ComposerToolbar(
         }
         ActionSlot(action, editing != null, interrupting, click,
             if (working && editing == null && action == ComposerAction.Send && canSend) onSend else null)
+    }
+}
+
+// A wide composer keeps inactive servers in the plus menu (DECISIONS P14).
+private val wideComposer = 560.dp
+
+// When the row is short the meter's percentage moves under its track first,
+// then the MCP chip leaves, then the model's name shortens (DECISIONS P14).
+@Composable
+private fun McpToolbarRow(model: @Composable () -> Unit, plan: @Composable () -> Unit, chip: @Composable () -> Unit,
+    meter: @Composable (compact: Boolean) -> Unit) {
+    Layout(listOf(model, plan, chip, { meter(false) }, { meter(true) }), Modifier.fillMaxWidth()) { slots, constraints ->
+        val (models, plans, chips, wide) = slots
+        fun List<Measurable>.width() = sumOf { it.maxIntrinsicWidth(Constraints.Infinity) }
+        val free = constraints.maxWidth - models.width() - plans.width()
+        val showChip = chips.width() + slots[4].width() <= free
+        val meters = if (wide.width() + (if (showChip) chips.width() else 0) <= free) wide else slots[4]
+        val loose = Constraints(maxWidth = constraints.maxWidth)
+        val end = meters.map { it.measure(loose) }
+        val middle = (if (showChip) plans + chips else plans).map { it.measure(loose) }
+        val left = (constraints.maxWidth - (end + middle).sumOf { it.width }).coerceAtLeast(0)
+        val start = models.map { it.measure(Constraints(maxWidth = left)) }
+        val all = start + middle + end
+        val height = all.maxOf { it.height }
+        layout(constraints.maxWidth, height) {
+            var x = 0
+            for (item in start + middle) {
+                item.placeRelative(x, (height - item.height) / 2)
+                x += item.width
+            }
+            x = constraints.maxWidth
+            for (item in end) {
+                x -= item.width
+                item.placeRelative(x, (height - item.height) / 2)
+            }
+        }
+    }
+}
+
+@Composable
+private fun McpChip(mcp: McpPicker) {
+    val colors = CoderTheme.colors
+    val label = if (mcp.active == 0) stringResource(R.string.composer_mcp_add)
+        else pluralStringResource(R.plurals.composer_mcp_count, mcp.active, mcp.active)
+    Row(Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClick = mcp.open).padding(horizontal = 6.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Icon(painterResource(R.drawable.ic_plug), null, Modifier.size(16.dp), tint = colors.contentSecondary)
+        Text(label, style = CoderTheme.type.listSupporting, color = colors.contentSecondary, maxLines = 1, softWrap = false)
     }
 }
 

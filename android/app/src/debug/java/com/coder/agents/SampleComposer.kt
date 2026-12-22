@@ -74,6 +74,10 @@ internal class SampleComposer(screen: String?) {
         val voice = rememberVoiceInput(draft, !running && !editing, ::edit)
         val context = rememberComposerContext(current ?: ConversationView())
         val toggle = { planning = !planning }
+        val servers = remember { sampleServers() }
+        var ids by remember { mutableStateOf(listOf("GitHub", "Linear")) }
+        val mcp = if (newChat) null else rememberMcpPicker(servers, ids, "https://example.invalid/".toHttpUrl(), null,
+            toggle = { servers.toggle(it, ids)?.let { next -> ids = next } }, open = {})
         ComposerSurface(false, true, ::edit, scrollContent = current != null, content = {
             if (view != null) EditAndQueue(view, { change(QueueChange.Edit(it.id, false)) }, ::change)
             draft.comments.forEachIndexed { index, comment ->
@@ -84,7 +88,7 @@ internal class SampleComposer(screen: String?) {
         }) {
             ComposerToolbar(draft, voice, context, planning, toggle, draft.sendable || action is QueueChange, sending = false,
                 onSend = { send() }, working = running, editing = editor.editing?.kind, onStop = { running = false },
-                menu = { ComposerMenu(true, null, null, null, null, planning, toggle) },
+                mcp = mcp, menu = { ComposerMenu(true, null, null, null, mcp, planning, toggle) },
                 model = {
                     ModelPicker(models, models.first { it.id == draft.model }, draft.effort, true,
                         onModel = { draft = draft.copy(model = it) }, onEffort = { draft = draft.copy(effort = it) },
@@ -119,9 +123,7 @@ internal class SampleComposer(screen: String?) {
                 }
             }
             Controls()
-            val servers = remember { McpServers(listOf("GitHub", "Linear").map {
-                McpServer(it, it, forced = false, defaultOn = false, oauth = false, connected = true, description = "")
-            }) }
+            val servers = remember { sampleServers() }
             var ids by remember(selected) { mutableStateOf(emptyList<String>()) }
             val mcp = rememberMcpPicker(servers, ids, "https://example.invalid/".toHttpUrl(), selected.id,
                 toggle = { servers.toggle(it, ids)?.let { next -> ids = next } }, open = {})
@@ -129,3 +131,7 @@ internal class SampleComposer(screen: String?) {
         }
     }
 }
+
+private fun sampleServers() = McpServers(listOf("GitHub", "Linear").map {
+    McpServer(it, it, forced = false, defaultOn = false, oauth = false, connected = true, description = "")
+})

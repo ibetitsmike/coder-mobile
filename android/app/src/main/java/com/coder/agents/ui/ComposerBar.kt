@@ -110,7 +110,7 @@ internal fun ComposerBar(view: ConversationView, feed: ConversationFeed, pick: A
             canSend = view.sendAction() != null && !draft.empty, sending = sending, onSend = send,
             working = !disabled && view.working, editing = state.editing?.kind,
             interrupting = view.interrupting,
-            onStop = if (view.canInterrupt) ({ feed.submit(Submission.Interrupt) }) else null,
+            onStop = if (view.canInterrupt) ({ feed.submit(Submission.Interrupt) }) else null, mcp = mcp,
             menu = {
                 ComposerMenu(configure, pick.takeIf { configure },
                     view.workspaceName ?: record.workspaceId, workspacePicker, mcp, planning, toggle) { dismiss ->

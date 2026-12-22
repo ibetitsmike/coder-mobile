@@ -46,4 +46,9 @@
     <string name="voice_cancel">Cancel voice input</string>
     <string name="voice_denied">Mic access denied</string>
     <string name="voice_failed">Voice input failed</string>
+    <string name="composer_mcp_add">Add MCPs</string>
+    <plurals name="composer_mcp_count">
+        <item quantity="one">%1$d MCP</item>
+        <item quantity="other">%1$d MCPs</item>
+    </plurals>
 </resources>
