@@ -24,7 +24,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -47,7 +49,7 @@ class PortsTest {
     private var listening: List<ListeningPort>? = listOf(ListeningPort("storefront", 8080), ListeningPort("vite", 5173))
     private var onChange = {}
 
-    private fun model(): PortsModel {
+    private fun session(): Session {
         val client = OkHttpClient.Builder().addInterceptor { chain ->
             val request = chain.request()
             val path = request.url.encodedPath
@@ -71,9 +73,11 @@ class PortsTest {
             }
             Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("").body(data.toResponseBody()).build()
         }.build()
-        val session = Session(Account(origin, "client", origin, origin, "me", "demo", Tokens("t", "r")), OAuth(client)) {}
-        return PortsModel(session, BuildRequests(origin), row, agent, host, PortProtocolPreference(saved::get, saved::set)) { listening }
+        return Session(Account(origin, "client", origin, origin, "me", "demo", Tokens("t", "r")), OAuth(client)) {}
     }
+
+    private fun model() =
+        PortsModel(session(), BuildRequests(origin), row, agent, host, PortProtocolPreference(saved::get, saved::set)) { listening }
 
     @Test fun `ports decode without malformed rows`() {
         assertEquals(listOf(ListeningPort("vite", 5173), ListeningPort("", 9090)),
@@ -209,19 +213,25 @@ class PortsTest {
         assertEquals(listOf("", "http", "authenticated"), listOf(model.formPort, model.formProtocol, model.formLevel))
     }
 
-    @Test fun `closing the sheet does not stop a change that was sent`() = runBlocking {
-        val model = model()
+    @Test fun `a sheet closed during a change shows the result when it opens again`() = runBlocking {
+        val feed = WorkspaceDetailFeed(session(), BuildRequests(origin))
+        val model = feed.openPorts(row, agent, host)
         model.load()
         val sent = CountDownLatch(1)
         val finish = CountDownLatch(1)
         onChange = { sent.countDown(); finish.await() }
         val sheet = launch { model.share(ListeningPort("vite", 5173)) }
         withTimeout(5_000) { while (sent.count > 0) yield() }
+        feed.closePorts(agent.id)
         val closing = launch { sheet.cancelAndJoin() }
         yield()
+        assertSame(model, feed.openPorts(row, agent, host))
+        assertEquals(5173, model.pendingPort)
         finish.countDown()
         closing.join()
         assertTrue(model.shares!!.any { it.port == 5173 })
         assertNull(model.pendingPort)
+        feed.closePorts(agent.id)
+        assertNotSame(model, feed.openPorts(row, agent, host))
     }
 }

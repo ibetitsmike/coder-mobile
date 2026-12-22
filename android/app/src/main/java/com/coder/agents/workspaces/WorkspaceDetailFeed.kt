@@ -61,16 +61,18 @@ internal class WorkspaceDetailFeed(
     fun portUrl(row: Workspace, agent: WorkspaceAgent, port: Int) =
         forwardHost(row, agent)?.url(port, protocol.value(row.id))
 
-    // The open Ports sheet. It lives here so rotation keeps the form.
-    private var portsModel: PortsModel? = null
+    // The Ports sheets by agent. They live here so rotation keeps the form.
+    private val portsModels = mutableMapOf<String, PortsModel>()
 
     fun openPorts(row: Workspace, agent: WorkspaceAgent, host: PortForwardHost): PortsModel {
-        portsModel?.let { if (it.agent.id == agent.id && it.host == host) return it }
-        return PortsModel(session, requests, row, agent, host, protocol) { ports[agent.id] }.also { portsModel = it }
+        portsModels[agent.id]?.let { if (it.host == host) return it }
+        return PortsModel(session, requests, row, agent, host, protocol) { ports[agent.id] }.also { portsModels[agent.id] = it }
     }
 
-    fun closePorts() {
-        portsModel = null
+    // A change still being saved keeps its sheet, so opening it again shows
+    // the result.
+    fun closePorts(agentId: String) {
+        if (portsModels[agentId]?.pendingPort == null) portsModels.remove(agentId)
     }
 
     // The list keeps polling, so it wins while the watch is down and right
