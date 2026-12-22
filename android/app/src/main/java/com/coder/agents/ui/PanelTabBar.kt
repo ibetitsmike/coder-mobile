@@ -79,8 +79,10 @@ internal fun PanelTabBar(feed: ConversationFeed, view: ConversationView, pane: B
 // browser, a new terminal, the agent's apps and the agent's ports, all
 // opening outside the app.
 @Composable
-internal fun AddPanelMenu(feed: ConversationFeed, view: ConversationView, pane: Boolean, onExpired: () -> Unit) {
-    var open by remember { mutableStateOf(false) }
+// The design harness opens the menu for its screen samples.
+internal fun AddPanelMenu(feed: ConversationFeed, view: ConversationView, pane: Boolean, onExpired: () -> Unit,
+    menuOpen: Boolean = false) {
+    var open by remember { mutableStateOf(menuOpen) }
     val context = LocalContext.current
     val colors = CoderTheme.colors
     val label = stringResource(R.string.panel_add_panel)

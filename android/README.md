@@ -245,6 +245,12 @@ or hold and drag across lines to comment. **Add to chat** puts the selection
 and note in your draft. **Commit** adds a request for the agent to commit and
 push. Neither action sends a message. Review the draft before tapping Send.
 
+The **Terminal** tab runs the workspace's built-in terminal. Each chat
+keeps its own terminal tabs and reopens the active one. **New terminal**
+opens another, and a stopped workspace can be started from the tab.
+**Add panel** offers a web browser, a new terminal, the agent's apps and
+its listening ports, all opening outside the app.
+
 In a chat you own, type a message and tap Send. The software keyboard’s Return
 key adds a line. While the agent works, tap Send to steer the current turn or
 hold it to choose **Send after turn**. With no draft, tap Stop to interrupt.
@@ -480,6 +486,9 @@ adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es C
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 05-chat-actions-pinned
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 06-conversation
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 07-panel-git
+adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 07-panel-terminal
+adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 07-panel-terminal-stopped
+adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 07-panel-add-panel
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen work-summary
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen questions
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen markdown

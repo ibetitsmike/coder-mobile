@@ -10,11 +10,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -113,7 +117,11 @@ import com.coder.agents.ui.ChatOverviewView
 import com.coder.agents.ui.OverviewAttachments
 import com.coder.agents.conversation.OverviewCostState
 import com.coder.agents.conversation.PanelTab
+import com.coder.agents.ui.AddPanelMenu
+import com.coder.agents.ui.AgentSheet
+import com.coder.agents.ui.PanelTabBar
 import com.coder.agents.ui.PanelTabs
+import com.coder.agents.ui.TerminalPanelView
 import com.coder.agents.conversation.ProviderKeyRow
 import com.coder.agents.conversation.decodeProviderKeys
 import com.coder.agents.ui.theme.CoderTheme
@@ -130,6 +138,7 @@ import com.coder.agents.workspaces.WorkspacePage
 import java.io.IOException
 import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
@@ -306,6 +315,8 @@ class DesignActivity : ComponentActivity() {
                             SampleThread(composer, { screen = "04-chats" }) { screen = "07-panel-git" }
                             if (screen == "07-panel-git") SampleGit(composer) { screen = "06-conversation" }
                         }
+                        "07-panel-terminal", "07-panel-terminal-stopped", "07-panel-add-panel" ->
+                            SamplePanelTerminal(screen.orEmpty())
                         "28-chat-overview", "28-chat-overview-empty" -> SampleOverview(screen == "28-chat-overview")
                         "chat-sharing", "chat-sharing-picker" -> {
                             val chat = remember { sampleChats().first { it.id == "3" } }
@@ -731,6 +742,76 @@ private fun sampleSteps(): ConversationView {
         record = ChatRecord("Fork maintainer", "running", false, "work", null, owned = true),
         workspace = BoundWorkspace("fork-maintainer"), preferences = DisplayPreferences(diff = "always_collapsed", collapseSteps = true),
     )
+}
+
+// The chat panel's Terminal tab and its "Add panel" menu, against the demo
+// server's storefront chat (docs/10 screen 14). The stopped example uses the
+// stopped docs-site chat and its start button really starts it.
+@Composable
+private fun SamplePanelTerminal(screen: String) {
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val session = remember {
+        DemoServer { name -> context.assets.open("demo/$name.json").bufferedReader().use { it.readText() } }.session()
+    }
+    val chatId = if (screen == "07-panel-terminal-stopped") "63ac7357-c372-539c-bf82-a5cceccd8488"
+    else "c27b3f26-8151-5236-863e-3db86343f3d1"
+    val feed = remember(chatId, screen) {
+        ConversationFeed(session, chatId, terminalFor = { title, target ->
+            TerminalHost(title, target, session, scope, SampleTerminal(screen))
+        })
+    }
+    LaunchedEffect(feed) { feed.run() }
+    DisposableEffect(feed) { onDispose { feed.close() } }
+    val live by feed.view.collectAsState()
+    // The running example shows two terminal capsules with the built-in one active.
+    LaunchedEffect(feed) {
+        feed.view.first { feed.terminals?.canCreateTerminal == true }
+        val terminals = feed.terminals ?: return@LaunchedEffect
+        if (terminals.tabs.size == 1) {
+            terminals.newTerminal()
+            terminals.select(PanelTerminalTab.builtInID)
+        }
+    }
+    // The menu sample decodes its own workspace so the ports section and the
+    // port links show without a wildcard in the demo deployment.
+    val view = if (screen == "07-panel-add-panel") remember { samplePanelMenuView() } else live
+    val terminals = feed.terminals ?: return
+    AgentSheet(onDismissRequest = {}) {
+        if (screen == "07-panel-add-panel") {
+            PanelTabs(false, PanelTab.Terminal, terminal = true, onSelect = {})
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 8.dp)) {
+                AddPanelMenu(feed, view, pane = false, onExpired = {}, menuOpen = true)
+            }
+            androidx.compose.material3.HorizontalDivider(color = CoderTheme.colors.borderDefault)
+        } else {
+            PanelTabBar(feed, view, pane = false, tab = PanelTab.Terminal, terminal = true, onExpired = {}) {}
+        }
+        Box(Modifier.fillMaxWidth().fillMaxHeight(0.86f)) {
+            TerminalPanelView(feed, terminals, view, pane = false, onExpired = {}, Modifier.fillMaxSize())
+        }
+    }
+}
+
+private fun samplePanelMenuView(): ConversationView {
+    val row = org.json.JSONObject("""{"id":"58214e84-4735-5358-88ef-730918b8fb6a","name":"storefront-api",
+        "owner_name":"sample","status":"running","latest_build":{"id":"b","status":"running","transition":"start",
+        "template_version_id":"648a38e9-b5da-5a49-8202-06caf067725c","resources":[{"agents":[
+        {"id":"a3d1f8ca-04cb-562d-9f6b-3bc3702b6979","name":"main","status":"connected",
+        "display_apps":["port_forwarding_helper"],"apps":[
+        {"id":"app-browser","slug":"agent-browser","display_name":"Browser","url":"","health":"healthy"},
+        {"id":"app-shell","slug":"dev-shell","display_name":"Dev shell","command":"bash","health":"healthy"},
+        {"id":"app-ide","slug":"ide","display_name":"IDE","external":true,
+        "url":"vscode://coder.coder-remote/open?token=${'$'}SESSION_TOKEN","health":"healthy"},
+        {"id":"app-status","slug":"status","display_name":"Status page","external":true,
+        "url":"https://status.example.com/","health":"healthy"}]}]}]}}""")
+    val workspace = BoundWorkspace.decode(row)
+    val record = ChatRecord("Add rate limiting to the checkout API", "waiting", false,
+        "58214e84-4735-5358-88ef-730918b8fb6a", null, agent = "a3d1f8ca-04cb-562d-9f6b-3bc3702b6979")
+    return ConversationView(record = record, workspace = workspace, proxyWildcard = "*.apps.example.com",
+        ports = listOf(
+            com.coder.agents.workspaces.ListeningPort("storefront-server", 8080),
+            com.coder.agents.workspaces.ListeningPort("metrics", 9090)))
 }
 
 @Composable
