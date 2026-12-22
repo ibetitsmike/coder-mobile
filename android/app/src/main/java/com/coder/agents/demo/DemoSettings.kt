@@ -36,6 +36,9 @@ internal class DemoSettings(private val fixture: (String) -> String) {
     )
     private val providerKeysPath = "/api/v2/users/me/ai-provider-keys"
     private val models = JSONObject(fixture("chat-models")).getJSONArray("models").rows().associateBy { it.getString("id") }
+    // Personal model overrides; the PUT routes below mutate them in place.
+    private val personalOverrides = JSONObject(fixture("personal-model-overrides"))
+    private val personalOverridesPath = "/api/v2/organizations/$org/members/me/chats/model-overrides"
 
     fun handle(method: String, url: HttpUrl, body: JSONObject): String? {
         val path = url.encodedPath
@@ -59,7 +62,7 @@ internal class DemoSettings(private val fixture: (String) -> String) {
             "/api/v2/organizations/$org/chats/model-overrides" -> fixture("model-overrides")
             "/api/v2/organizations/$org/paginated-members" -> fixture("members")
             "/api/v2/organizations/$org/groups" -> fixture("groups")
-            "/api/v2/organizations/$org/members/me/chats/model-overrides" -> fixture("personal-model-overrides")
+            personalOverridesPath -> personalOverrides.toString()
             "/api/v2/organizations/$org/mcp-servers", "/api/experimental/organizations/$org/skills" -> "[]"
             "/api/experimental/organizations/$org/members/me/skill-preferences" -> skillPreferences.toString()
             "/api/v2/users/me/preferences" -> preferences.toString()
@@ -104,6 +107,7 @@ internal class DemoSettings(private val fixture: (String) -> String) {
                 row.put("read_at", if (body.getBoolean("is_read")) Instant.now().toString() else JSONObject.NULL)
                 unread().put("notification", row).toString()
             }
+            path.startsWith("$personalOverridesPath/") && method == "PUT" -> putPersonalOverride(last, body)
             path == personal || path == "$personal/$last" -> editSkill(method, last, body)
             path.startsWith(providerKeysPath) && last != "ai-provider-keys" -> editProviderKey(method, last, body)
             else -> null
@@ -122,6 +126,37 @@ internal class DemoSettings(private val fixture: (String) -> String) {
         row.put("has_user_api_key", true)
         return row.toString()
     }
+
+    // putUserChatPersonalModelOverride (coderd/exp_chats.go): the same
+    // validations and a 204, so the screen's failures are reachable too.
+    private fun putPersonalOverride(context: String, body: JSONObject): String {
+        if (context !in setOf("root", "general", "explore")) throw HttpFailure(404)
+        val mode = body.optString("mode")
+        val modelConfigID = body.optString("model_config_id").trim()
+        val reasoningEffort = body.optString("reasoning_effort").trim().ifEmpty { null }
+        val model = mode == "model"
+        if (!model && modelConfigID.isNotEmpty()) throw HttpFailure(400, "model_config_id must be empty unless mode is model.")
+        if (!model && reasoningEffort != null) throw HttpFailure(400, "reasoning_effort requires mode model.")
+        if (mode == "deployment_default" && context == "root") {
+            throw HttpFailure(400, "deployment_default is not supported for root personal model overrides.")
+        }
+        if (model) {
+            val config = models[modelConfigID] ?: throw HttpFailure(400, "Invalid model_config_id.")
+            val efforts = config.optJSONArray("reasoning_efforts")?.strings().orEmpty()
+            if (reasoningEffort != null && reasoningEffort !in efforts) {
+                throw HttpFailure(400, "reasoning_effort is not available for this model.")
+            }
+        } else if (mode !in setOf("chat_default", "deployment_default")) {
+            throw HttpFailure(400, "Invalid personal model override mode.")
+        }
+        val row = personalOverrides.optJSONObject(context) ?: JSONObject().put("context", context)
+        row.put("mode", mode).put("model_config_id", if (model) modelConfigID else "")
+        if (model) row.put("reasoning_effort", reasoningEffort ?: JSONObject.NULL) else row.remove("reasoning_effort")
+        personalOverrides.put(context, row.put("is_set", true))
+        return ""
+    }
+
+    private fun JSONArray.strings() = List(length()) { getString(it) }
 
     private fun unread() = JSONObject().put("unread_count", inbox.count { it.isNull("read_at") })
 
