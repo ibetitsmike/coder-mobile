@@ -176,7 +176,7 @@ internal fun WorkspaceDetail(
     if (portsFor != null && portsHost != null) {
         PortsSheet(detail.openPorts(row, portsFor, portsHost), onExpired) {
             portsAgent = null
-            detail.closePorts()
+            detail.closePorts(portsFor.id)
         }
     }
     if (history) BuildHistorySheet(controller.builds, row, now, onExpired) { history = false }
