@@ -19,6 +19,7 @@ import com.coder.agents.chats.shareDirectory
 import com.coder.agents.conversation.*
 import com.coder.agents.conversation.UsageFeed
 import com.coder.agents.conversation.quotaSection
+import com.coder.agents.workspaces.BuildRequests
 import com.coder.agents.workspaces.WorkspaceAction
 import com.coder.agents.workspaces.WorkspaceBuilds
 import com.coder.agents.workspaces.WorkspaceRequests
@@ -149,6 +150,30 @@ class DemoServerTest {
                 while (rows().any { it.id == failed.id }) delay(100)
                 assertEquals(before.map { it.id } - failed.id, rows().map { it.id })
             }
+        }
+    }
+
+    @Test fun `demo workspaces carry their notice reads`() = runBlocking {
+        demo { session ->
+            val loader = com.coder.agents.workspaces.WorkspaceNoticesLoader(session, BuildRequests(origin))
+            suspend fun rows() = decodeWorkspacePage(session.get(WorkspaceRequests(origin).page("owner:me", 0))).rows
+            // docs-site is dormant with an autostart schedule the required
+            // update blocks, so the loader reads the mismatch and the
+            // scheduling entitlement beside the template.
+            val docs = rows().first { it.name == "docs-site" }
+            val docsData = loader.load(docs)
+            assertTrue(docs.dormant)
+            assertEquals(true, docsData.autostartMismatch)
+            assertTrue(docsData.advancedScheduling)
+            assertFalse(docsData.template?.deprecated == true)
+            // storefront-api runs the deprecated template.
+            val storefront = rows().first { it.name == "storefront-api" }
+            assertTrue(loader.load(storefront).template?.deprecated == true)
+            // mobile-app runs unhealthy without autostart, so no mismatch read.
+            val mobile = rows().first { it.name == "mobile-app" }
+            val mobileData = loader.load(mobile)
+            assertFalse(mobileData.autostartMismatch != null)
+            assertFalse(mobileData.advancedScheduling)
         }
     }
 
