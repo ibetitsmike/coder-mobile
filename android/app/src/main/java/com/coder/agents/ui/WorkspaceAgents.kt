@@ -63,7 +63,7 @@ internal fun DetailLink(title: String, onClick: (() -> Unit)?, icon: @Composable
 
 @Composable
 internal fun AgentSections(feed: WorkspaceDetailFeed, workspace: Workspace, agent: WorkspaceAgent,
-    onStartupLogs: ((String) -> Unit)? = null) {
+    onStartupLogs: () -> Unit) {
     val colors = CoderTheme.colors
     val type = CoderTheme.type
     val state = agent.state()
@@ -85,8 +85,7 @@ internal fun AgentSections(feed: WorkspaceDetailFeed, workspace: Workspace, agen
             }
         }
         HorizontalDivider(color = colors.borderDefault)
-        DetailLink(stringResource(R.string.agent_logs_title),
-            onClick = onStartupLogs?.let { select -> { select(agent.id) } },
+        DetailLink(stringResource(R.string.agent_logs_title), onStartupLogs,
             icon = { DetailIcon(R.drawable.ic_receipt_list) }) {
             StartupLogsBadge(agent)
             Chevron(false)

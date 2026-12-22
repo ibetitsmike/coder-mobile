@@ -168,7 +168,8 @@ class DesignActivity : ComponentActivity() {
                             val selection = remember {
                                 ChatSelection().apply {
                                     if (expanded) chatId = "2"
-                                    if (screen in setOf("09-workspaces", "10-workspace-actions", "10-workspace-delete")) section = HomeSection.Workspaces
+                                    if (screen in setOf("09-workspaces", "10-workspace-actions", "10-workspace-delete",
+                                            "22-workspace-schedule", "22-workspace-schedule-limit", "23-agent-logs")) section = HomeSection.Workspaces
                                 }
                             }
                             SampleSource.secondPin = screen == "05-chat-actions-pinned"
@@ -749,8 +750,8 @@ private fun sampleDetailFeed(workspaces: WorkspaceController): WorkspaceDetailFe
             val agent = listOf(
                 """{"id":4,"created_at":"$stamp","level":"info","source_id":"agent","output":"Starting agent process"}""",
                 """{"id":5,"created_at":"$stamp","level":"error","source_id":"agent","output":"\u001B[31magent exited with code 1\u001B[0m"}""")
-            (startup + agent).filter { org.json.JSONObject(it).getLong("id") > after }
-                .forEach { listener.onMessage(socket, it) }
+            val lines = (startup + agent).filter { org.json.JSONObject(it).getLong("id") > after }
+            listener.onMessage(socket, lines.joinToString(",", "[", "]"))
         } else if (request.url.encodedPath.endsWith("watch-metadata-ws")) {
             fun item(key: String, label: String, value: String) = """{"description":{"key":"$key","display_name":"$label","interval":10,
                 "timeout":1},"result":{"value":"$value","age":1,"error":"","collected_at":"${Instant.now()}"}}"""

@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -80,8 +81,11 @@ internal fun AgentLogsScreen(agent: WorkspaceAgent, logs: AgentLogsModel, onBack
                 IconButton(onClick = onBack) {
                     Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back))
                 }
-                Text(title, Modifier.weight(1f), style = CoderTheme.type.listTitle,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Column(Modifier.weight(1f)) {
+                    Text(title, style = CoderTheme.type.listTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(agent.name, style = CoderTheme.type.mono, color = CoderTheme.colors.contentSecondary,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
                 LogsActions(view) { scope.launch { snackbar.showSnackbar(copied) } }
             }
             SearchField(search, { search = it }, stringResource(R.string.agent_logs_search),
@@ -247,13 +251,16 @@ private fun AgentLogLines(view: AgentLogsView, modifier: Modifier) {
             else if (following) list.requestScrollToItem(layout.totalItemsCount - 1)
         }
     }
+    // Beside a large timestamp a narrow screen has no room for the output.
+    val stacked = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() / fontScale } < 300.dp
     Box(modifier) {
         val markers = remember(view) {
             agentLogMarkers(view.lines, view.selected.id == AgentLogTab.All.id, view.agent.logSources)
         }
         LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(vertical = 12.dp)) {
             itemsIndexed(view.lines, key = { _, entry -> entry.id }) { index, entry ->
-                AgentLogLineRow(entry, markers[index], showsSource = view.selected.id == AgentLogTab.All.id)
+                AgentLogLineRow(entry, markers[index], showsSource = view.selected.id == AgentLogTab.All.id,
+                    stacked = stacked)
             }
         }
         if (!following) {
@@ -273,7 +280,7 @@ private fun AgentLogLines(view: AgentLogsView, modifier: Modifier) {
 // One line: its source in All logs, the time, and the output in its level's
 // color with ANSI styles (AgentLogLine.tsx, LogLine.tsx:22-30).
 @Composable
-private fun AgentLogLineRow(entry: AgentLogEntry, marker: String?, showsSource: Boolean) {
+private fun AgentLogLineRow(entry: AgentLogEntry, marker: String?, showsSource: Boolean, stacked: Boolean) {
     val colors = CoderTheme.colors
     val style = CoderTheme.type.diff.copy(lineHeight = 20.sp)
     val rowHeight = with(LocalDensity.current) { style.lineHeight.toDp() }
@@ -284,15 +291,20 @@ private fun AgentLogLineRow(entry: AgentLogEntry, marker: String?, showsSource: 
         "debug" -> colors.badgeSkySurface to colors.badgeSkyContent
         else -> colors.surfacePrimary to colors.contentPrimary
     }
-    Row(Modifier.fillMaxWidth().background(surface).heightIn(min = rowHeight).padding(vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (showsSource) Box(Modifier.width(16.dp), contentAlignment = Alignment.Center) {
+    val time: @Composable () -> Unit = {
+        entry.created?.let { Text(clock.format(it), style = style, color = colors.contentSecondary, softWrap = false) }
+    }
+    val output: @Composable () -> Unit = {
+        SelectionContainer { Text(startupOutput(entry.output), style = style, color = tint) }
+    }
+    Row(Modifier.fillMaxWidth().background(surface).padding(horizontal = 16.dp, vertical = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (showsSource) Box(Modifier.size(14.dp, rowHeight), contentAlignment = Alignment.Center) {
             marker?.let { SourceIcon(it) }
         }
-        entry.created?.let { Text(clock.format(it), Modifier.padding(start = if (showsSource) 0.dp else 16.dp),
-            style = style, color = colors.contentSecondary, softWrap = false) }
-        SelectionContainer {
-            Text(startupOutput(entry.output), Modifier.weight(1f).padding(end = 16.dp), style = style, color = tint)
+        if (stacked) Column { time(); output() } else {
+            time()
+            output()
         }
     }
 }

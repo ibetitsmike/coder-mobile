@@ -5,7 +5,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.coder.agents.auth.Session
 import com.coder.agents.auth.SessionExpired
-import com.coder.agents.auth.coderHttp
 import com.coder.agents.auth.readSocket
 import okhttp3.WebSocket
 import com.coder.agents.conversation.partTime
@@ -216,6 +215,7 @@ internal class AgentLogsModel(
     val agentId: String,
     private val session: Session,
     private val requests: BuildRequests,
+    private val sockets: WebSocket.Factory,
     private val expired: () -> Unit,
 ) {
     var entries by mutableStateOf<List<AgentLogEntry>>(emptyList())
@@ -228,7 +228,7 @@ internal class AgentLogsModel(
 
     private var lastId = 0L
 
-    suspend fun watch(sockets: WebSocket.Factory = coderHttp) {
+    suspend fun watch() {
         failed = false
         loading = entries.isEmpty()
         try {

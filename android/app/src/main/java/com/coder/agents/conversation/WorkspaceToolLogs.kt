@@ -17,7 +17,7 @@ import org.json.JSONException
 import org.json.JSONObject
 
 internal class WorkspaceToolLogs(
-    val session: Session,
+    private val session: Session,
     private val builds: WorkspaceBuilds,
     val expired: () -> Unit,
 ) {

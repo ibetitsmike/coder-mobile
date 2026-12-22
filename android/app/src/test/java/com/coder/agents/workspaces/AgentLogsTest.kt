@@ -64,7 +64,7 @@ class AgentLogsTest {
     private fun frame(vararg lines: String) = "[" + lines.joinToString(",") + "]"
 
     private fun model(vararg frames: String): AgentLogsModel {
-        val model = AgentLogsModel("agent-1", session, BuildRequests(origin), expired = {})
+        val model = AgentLogsModel("agent-1", session, BuildRequests(origin), OkHttpClient(), expired = {})
         frames.forEach { model.merge(it) }
         return model
     }
@@ -190,8 +190,8 @@ class AgentLogsTest {
                 return socket
             }
         }
-        val logs = AgentLogsModel("agent-1", session, BuildRequests(origin), expired = {})
-        withTimeout(3000) { logs.watch(sockets) }
+        val logs = AgentLogsModel("agent-1", session, BuildRequests(origin), sockets, expired = {})
+        withTimeout(3000) { logs.watch() }
         assertTrue(logs.failed)
         assertFalse(logs.loading)
         assertEquals(listOf(3L, 1L, 2L), logs.entries.map { it.id })
@@ -199,7 +199,7 @@ class AgentLogsTest {
         assertEquals("true", requests[0].url.queryParameter("follow"))
         assertEquals("0", requests[0].url.queryParameter("after"))
         // The resume replays nothing: no duplicate or missing line.
-        withTimeout(3000) { logs.watch(sockets) }
+        withTimeout(3000) { logs.watch() }
         assertEquals(listOf(3L, 1L, 2L), logs.entries.map { it.id })
         assertEquals("3", requests[1].url.queryParameter("after"))
     }

@@ -29,7 +29,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.coder.agents.auth.SessionExpired
-import com.coder.agents.workspaces.AgentLogsModel
 import com.coder.agents.workspaces.Workspace
 import com.coder.agents.workspaces.Autostop
 import com.coder.agents.workspaces.WorkspaceController
@@ -78,8 +77,8 @@ internal fun WorkspaceDetail(
         }
     }
     val logsAgent = row.agents.firstOrNull { it.id == agentLogs }
-    if (logsAgent != null && logs != null) {
-        val model = remember(logsAgent.id, logs) { AgentLogsModel(logsAgent.id, logs.session, logs.requests, onExpired) }
+    if (logsAgent != null) {
+        val model = remember(logsAgent.id, detail) { detail.startupLogs(logsAgent.id, onExpired) }
         val wide = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() >= railThreshold }
         if (wide) AgentLogsSheet(logsAgent, model, onBack = { agentLogs = null })
         else {
@@ -119,7 +118,7 @@ internal fun WorkspaceDetail(
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 schedule()
                 for (agent in row.agents) AgentSections(detail, row, agent,
-                    onStartupLogs = logs?.let { { id -> agentLogs = id } })
+                    onStartupLogs = { agentLogs = agent.id })
                 row.chatId?.let { chat ->
                     DetailSection(stringResource(R.string.ws_chats)) {
                         DetailLink(stringResource(R.string.ws_open_chat), onClick = { onChat(chat) },
