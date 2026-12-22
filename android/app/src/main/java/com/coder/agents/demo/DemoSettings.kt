@@ -15,6 +15,7 @@ internal class DemoSettings(private val fixture: (String) -> String) {
     private val skills = JSONArray(fixture("skills")).rows().associateBy { it.getString("name") }.toMutableMap()
     private val skillPreferences = JSONObject(fixture("skill-preferences"))
     private val org = JSONArray(fixture("organizations")).getJSONObject(0).getString("id")
+    private val orgName = JSONArray(fixture("organizations")).getJSONObject(0).getString("name")
     private val user = JSONObject(fixture("user")).getString("id")
     private val username = JSONObject(fixture("user")).getString("username")
     private val models = JSONObject(fixture("chat-models")).getJSONArray("models").rows().associateBy { it.getString("id") }
@@ -29,7 +30,7 @@ internal class DemoSettings(private val fixture: (String) -> String) {
             "/api/v2/organizations" -> fixture("organizations")
             "/api/v2/users/me/ai/spend" -> fixture("ai-spend")
             "/api/v2/users/me/ai/spend/organizations" -> fixture("ai-spend-organizations")
-            "/api/v2/organizations/$org/members/$username/workspace-quota" -> fixture("workspace-quota")
+            "/api/v2/organizations/$orgName/members/$username/workspace-quota" -> fixture("workspace-quota")
             "/api/v2/regions" -> fixture("regions")
             "/api/v2/deployment/ssh" -> fixture("deployment-ssh")
             "/api/v2/entitlements" -> fixture("entitlements")

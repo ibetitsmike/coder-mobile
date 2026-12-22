@@ -65,9 +65,17 @@ class UsageFeedTest {
         assertEquals(3_000_000L, feed.menuSpend!!.spend!!.currentSpend)
         assertEquals("Down", feed.spendError!!.message)
         assertNull(feed.quota)
-        routes.remove("/api/v2/entitlements")
+    }
+
+    @Test fun `an outage before the spend requests still marks the last spend as stale`() = runBlocking {
+        feed.load()
+        val entitlements = routes.remove("/api/v2/entitlements")!!
         feed.load()
         assertEquals(3_000_000L, feed.menuSpend!!.spend!!.currentSpend)
+        assertEquals("Down", feed.spendError!!.message)
+        routes["/api/v2/entitlements"] = entitlements
+        feed.load()
+        assertNull(feed.spendError)
     }
 
     @Test fun `without the feature there is no spend and an unused quota asks for no count`() = runBlocking {

@@ -240,7 +240,11 @@ internal class UsageFeed(private val session: Session) {
 
     // A failed refresh keeps the last spend beside the error.
     private suspend fun loadSpend() {
-        val visible = fetch("/api/v2/entitlements") { featureVisible(it, "aibridge") }.getOrElse { return }
+        val visible = fetch("/api/v2/entitlements") { featureVisible(it, "aibridge") }.getOrElse {
+            siteError = usageError(it)
+            orgError = siteError
+            return
+        }
         if (!visible) {
             siteSpend = null
             orgSpend = null
