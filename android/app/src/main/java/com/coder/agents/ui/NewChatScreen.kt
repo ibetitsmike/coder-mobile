@@ -76,8 +76,9 @@ internal fun NewChatScreen(
     var revision by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
     BackHandler(enabled = state.submitting) {}
-    LaunchedEffect(form, revision) {
+    LaunchedEffect(form, revision, entry?.organization) {
         try {
+            entry?.organization?.let(form::lockOrganization)
             if (form.state.loading || revision > 0) form.load()
             form.loadSetup()
         } catch (_: SessionExpired) {
@@ -106,18 +107,9 @@ internal fun NewChatScreen(
         }
     }
     val menu = remember(state.skills, state.skillScope) { state.skills?.takeIf { it.scope == state.skillScope }?.menu(null) }
-    // A New Chat entered from a project page locks the form to the project's
-    // organization, then preselects the project once the form is ready. The
-    // lock never writes the saved preferences and lasts until the form closes.
     var appliedEntry by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(entry, state.organizations) {
-        val org = entry?.organization
-        if (org != null && !appliedEntry && state.organizations.any { it.id == org } && state.organization != org) {
-            form.lockOrganization(org)
-        }
-    }
-    LaunchedEffect(entry, state.enabled) {
-        if (entry != null && !appliedEntry && state.enabled) {
+    LaunchedEffect(entry, state.enabled, state.organization) {
+        if (entry != null && !appliedEntry && state.enabled && state.organization == entry.organization) {
             form.chooseProject(entry.id)
             appliedEntry = true
         }

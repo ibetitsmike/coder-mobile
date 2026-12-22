@@ -91,12 +91,9 @@ internal fun ProjectsScreen(
     }
     LaunchedEffect(pins) {
         lifecycle.repeatOnStart(onExpired) {
-            launch { pins?.load() }
-            launch {
-                while (true) {
-                    delay(30_000)
-                    now = Instant.now()
-                }
+            while (true) {
+                delay(30_000)
+                now = Instant.now()
             }
         }
     }

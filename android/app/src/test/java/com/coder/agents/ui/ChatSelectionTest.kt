@@ -78,6 +78,7 @@ class ChatSelectionTest {
         // A notification can open a chat while the list shows.
         selection.chatId = "chat"
         assertFalse(selection.backToChats)
+        assertTrue(selection.showsChat)
     }
 
     @Test fun `selection saves and restores every field across rotation`() {

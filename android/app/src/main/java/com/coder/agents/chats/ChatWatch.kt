@@ -13,6 +13,15 @@ internal data class ChatWatch(
 ) {
     val parentId = chat.parentId
 
+    // shouldInvalidateProjectSummaries (AgentsPageLayout.tsx:131-148): the
+    // summaries count top-level chats by status and project.
+    val changesProjectSummaries: Boolean
+        get() = parentId == null && when (kind) {
+            "project_change" -> true
+            "action_required", "created", "deleted", "status_change" -> chat.projectId != null
+            else -> false
+        }
+
     fun applyTo(rows: List<ChatSummary>, allowInsert: Boolean = true, activeChat: String? = null): List<ChatSummary> {
         if (parentId == null) return patch(rows, allowInsert, activeChat)
         return rows.map { parent ->

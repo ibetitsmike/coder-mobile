@@ -9,6 +9,9 @@ import com.coder.agents.auth.SessionExpired
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.json.JSONException
 
@@ -60,6 +63,23 @@ internal class ProjectPins(private val service: Service) {
 
     fun isPinned(projectID: String): Boolean =
         summaries?.firstOrNull { it.projectId == projectID }?.pinned == true
+
+    private val changes = Channel<Unit>(Channel.CONFLATED)
+
+    fun invalidate() {
+        changes.trySend(Unit)
+    }
+
+    // Loads the summaries and reloads them when chats change, at most once per
+    // interval. Unlike a debounce, a steady stream of events cannot postpone it.
+    suspend fun run(interval: Long = 1_000) {
+        load()
+        for (change in changes) {
+            delay(interval)
+            changes.tryReceive()
+            load()
+        }
+    }
 
     suspend fun load() {
         try {
@@ -147,37 +167,30 @@ internal class ProjectPins(private val service: Service) {
         reorder(order)
     }
 
-    // Runs a pin request. On failure it rolls back when no other pin change
-    // is pending; a 404 marks the routes missing and is not rethrown, so no
-    // toast shows. The last change to settle refetches the summaries.
-    private suspend fun run(refetchAfterFailure: Boolean = true, request: suspend () -> Unit, rollBack: () -> Unit) {
-        pending += 1
-        var failed = false
-        try {
+    // Runs a pin request to its end, also when the page that sent it closes.
+    // On failure it rolls back when no other pin change is pending; a 404
+    // marks the routes missing without an error. The last change to settle
+    // refetches the summaries.
+    private suspend fun run(refetchAfterFailure: Boolean = true, request: suspend () -> Unit, rollBack: () -> Unit) =
+        withContext(NonCancellable) {
+            pending += 1
             try {
-                request()
-            } catch (e: CancellationException) {
-                failed = true
-                if (pending <= 1) rollBack()
-                throw e
-            } catch (e: SessionExpired) {
-                failed = true
-                if (pending <= 1) rollBack()
-                throw e
-            } catch (e: Exception) {
-                failed = true
-                if (pending <= 1) rollBack()
-                if (e is HttpFailure && e.status == 404) {
+                try {
+                    request()
+                } catch (e: Exception) {
+                    if (pending == 1) rollBack()
+                    if (e !is HttpFailure || e.status != 404) {
+                        if (refetchAfterFailure && pending == 1 && e !is SessionExpired) load()
+                        throw e
+                    }
                     routesMissing = true
-                    return
+                    return@withContext
                 }
-                throw e
+                if (pending == 1) load()
+            } finally {
+                pending -= 1
             }
-        } finally {
-            if (pending <= 1 && (!failed || refetchAfterFailure)) load()
-            pending -= 1
         }
-    }
 
     private fun setPin(projectID: String, pinned: Boolean, order: Int) {
         summaries = summaries?.map { summary ->

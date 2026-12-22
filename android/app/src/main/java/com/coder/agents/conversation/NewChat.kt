@@ -97,6 +97,9 @@ internal class NewChat(
         NewChatOptions(org, models.await(), personal.await(), mcp)
     }
 
+    private var locked = false
+    private var beforeLock: String? = null
+
     suspend fun load() {
         if (state.submitting || state.created != null) return
         state = state.copy(loading = true, setup = null, failed = false, denied = false, error = null)
@@ -153,15 +156,20 @@ internal class NewChat(
         if (state.submitting || state.organization == id || state.organizations.none { it.id == id }) return
         save("agents.selected-organization-id", id)
         save("agents.selected-workspace-id", null)
-        state = state.copy(organization = id, workspace = null, project = null, options = null, setup = null, skills = null, pickedMcp = null,
-            draft = state.draft.dropSkills(setOf(SkillSource.Project, SkillSource.Organization, SkillSource.Workspace))
-                .copy(files = state.draft.files.filter { it.staged }, model = null, effort = null), loading = true)
+        switchOrganization(id)
     }
 
-    // A New Chat opened from a project page locks the organization without
-    // touching the saved preferences (AgentCreateForm.tsx:300-310).
+    // A New Chat opened from a project page uses the project's organization
+    // until the form closes, without touching the saved preferences
+    // (AgentCreateForm.tsx:300-310). The next load fills its options.
     fun lockOrganization(id: String) {
-        if (state.submitting || state.organization == id || state.organizations.none { it.id == id }) return
+        if (state.submitting || state.organization == id) return
+        if (!locked) beforeLock = state.organization
+        locked = true
+        switchOrganization(id)
+    }
+
+    private fun switchOrganization(id: String) {
         state = state.copy(organization = id, workspace = null, project = null, options = null, setup = null, skills = null, pickedMcp = null,
             draft = state.draft.dropSkills(setOf(SkillSource.Project, SkillSource.Organization, SkillSource.Workspace))
                 .copy(files = state.draft.files.filter { it.staged }, model = null, effort = null), loading = true)
@@ -300,6 +308,7 @@ internal class NewChat(
     fun clear() {
         if (state.submitting) return
         val draft = state.draft.interruptedUploads().dropSkills(setOf(SkillSource.Project))
-        state = NewChatState(draft = draft, organization = state.organization)
+        state = NewChatState(draft = draft, organization = if (locked) beforeLock else state.organization)
+        locked = false
     }
 }
