@@ -20,8 +20,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -49,6 +49,9 @@ import kotlinx.coroutines.withContext
 
 internal val LocalPortForwardHost = compositionLocalOf<PortForwardHost?> { null }
 
+// Longer messages parse in the background.
+private const val immediateLimit = 16 * 1024
+
 @Composable
 internal fun MessageMarkdown(
     text: String,
@@ -63,15 +66,18 @@ internal fun MessageMarkdown(
     val type = CoderTheme.type
     val host = LocalPortForwardHost.current
     val engine = if (streaming) LocalMarkdownEngine.current else null
-    val rendered by key(host) {
+    val code = SpanStyle(fontFamily = type.mono.fontFamily, background = colors.surfaceSecondary, fontSize = 0.9.em)
+    // Raw text first and the layout later would change the height while the list scrolls.
+    val rendered = if (!streaming && text.length <= immediateLimit) remember(text, code, colors, host, preserveBreaks) {
+        formatMarkdown(text, code, colors.contentLink, host, preserveBreaks = preserveBreaks)
+    } else key(host) {
         val initial = if (streaming) emptyList() else listOf(MarkdownBlock.Section(AnnotatedString(text)))
-        val code = SpanStyle(fontFamily = type.mono.fontFamily, background = colors.surfaceSecondary, fontSize = 0.9.em)
         rememberRenderedText(text, streaming, initial, colors, engine, preserveBreaks, smooth = smooth) { source ->
             val display = engine?.repair(source) ?: source
             withContext(Dispatchers.Default) {
                 formatMarkdown(display, code, colors.contentLink, host, streaming, preserveBreaks)
             }
-        }
+        }.value
     }
     SelectionContainer {
         MarkdownBlocks(rendered, style, if (secondary) colors.contentSecondary else colors.contentPrimary, modifier)

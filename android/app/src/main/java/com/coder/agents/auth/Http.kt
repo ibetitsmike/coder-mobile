@@ -10,6 +10,7 @@ import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.Call
 import okhttp3.Callback
+import okhttp3.Dispatcher
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -21,6 +22,10 @@ internal val coderHttp = OkHttpClient.Builder()
     .followRedirects(false)
     .retryOnConnectionFailure(false)
     .callTimeout(15, TimeUnit.SECONDS)
+    // Without pings a socket on a lost network would look connected for minutes.
+    .pingInterval(20, TimeUnit.SECONDS)
+    // Opening a chat sends more than the default five requests at once.
+    .dispatcher(Dispatcher().apply { maxRequestsPerHost = 20 })
     .build()
 
 internal class HttpFailure(

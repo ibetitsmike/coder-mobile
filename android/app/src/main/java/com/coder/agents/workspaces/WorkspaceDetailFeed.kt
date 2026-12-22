@@ -125,17 +125,16 @@ internal class WorkspaceDetailFeed(
         }
         watching = false
         val connectedAgents = MutableStateFlow<List<String>>(emptyList())
-        val url = requests.workspace(id)
-        fun apply(row: JSONObject) {
-            if (row.id("id") != id) throw JSONException("Mismatched workspace")
-            workspace = decodeWorkspace(row)
-            connectedAgents.value = workspace?.agents.orEmpty()
+        fun apply(row: Workspace) {
+            if (row.id != id) throw JSONException("Mismatched workspace")
+            workspace = row
+            connectedAgents.value = row.agents
                 .filter { it.status == "connected" }.map { it.id }
         }
         suspend fun fetch() {
             loading = true
             try {
-                apply(JSONObject(session.get(url)))
+                apply(find(id))
                 failure = null
             } catch (e: CancellationException) {
                 throw e
@@ -154,10 +153,11 @@ internal class WorkspaceDetailFeed(
             session.watch({ requests.watch(id) }, sockets, onOpen = { fetch(); watching = failure == null },
                 onDisconnect = { watching = false }) { frame ->
                 try {
-                    val event = JSONObject(frame)
-                    if (event.optString("type") != "data") return@watch
+                    val row = withContext(Dispatchers.Default) {
+                        JSONObject(frame).takeIf { it.optString("type") == "data" }?.let { decodeWorkspace(it.getJSONObject("data")) }
+                    } ?: return@watch
                     // A frame is the whole workspace, so it makes up for a failed fetch.
-                    apply(event.getJSONObject("data"))
+                    apply(row)
                     failure = null
                     watching = true
                 } catch (_: JSONException) {

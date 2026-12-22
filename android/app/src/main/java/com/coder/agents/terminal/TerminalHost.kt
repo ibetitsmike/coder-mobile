@@ -8,7 +8,6 @@ import com.coder.agents.auth.SessionExpired
 import com.coder.agents.auth.coderHttp
 import java.security.SecureRandom
 import java.util.UUID
-import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -29,9 +28,6 @@ internal enum class TerminalKey(val code: Int?, val arrow: Boolean = false) {
 // VTERM_MOD_CTRL
 private const val controlModifier = 4
 
-// Without pings a terminal on a lost network would look connected for minutes.
-private val terminalSockets by lazy { coderHttp.newBuilder().pingInterval(20, TimeUnit.SECONDS).build() }
-
 // TERMINAL_IDLE_DETACH_MS (AgentsPage/components/TerminalPanel.tsx:23-24).
 private const val idleDetach = 30_000L
 
@@ -47,7 +43,7 @@ internal class TerminalHost(
     target: TerminalTarget,
     private val session: Session,
     private val scope: CoroutineScope,
-    private val sockets: WebSocket.Factory = terminalSockets,
+    private val sockets: WebSocket.Factory = coderHttp,
 ) {
     // The emulator starts with the first render or output.
     private class Screen(val pty: PtySession, makeEmulator: () -> TerminalEmulator) {
