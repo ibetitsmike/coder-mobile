@@ -22,7 +22,6 @@ import java.io.IOException
 import java.io.OutputStream
 import java.time.Instant
 import java.time.format.DateTimeParseException
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -214,8 +213,9 @@ internal class ConversationFeed(
     private val workspaceRetries = Channel<Unit>(Channel.CONFLATED)
     private val skillMenus = Channel<Unit>(Channel.CONFLATED)
     @Volatile private var visitScope: CoroutineScope? = null
-    // Loads the transcript asks for once. One cut off by the end of a visit runs again in the next.
-    private val loads = Channel<suspend () -> Unit>(Channel.UNLIMITED)
+    // Loads the transcript asks for once. They stay here until they finish, so one that the end
+    // of a visit cuts off runs again in the next.
+    private val loads = MutableStateFlow(emptyList<suspend () -> Unit>())
 
     tailrec fun refreshContext() {
         val scope = visitScope?.takeIf { it.isActive } ?: return
@@ -253,16 +253,18 @@ internal class ConversationFeed(
             !validResourceId(organization) || !validResourceId(model)) return
         val marked = before.copy(spawnModels = before.spawnModels + (key to null))
         if (!state.compareAndSet(before, marked)) return loadSpawnModel(organization, model)
-        loads.trySend {
+        load {
             val url = session.account.origin.spawnModel(organization, model)
             val value = optionalRequest { SpawnModel.decode(session.get(url), model) }
             state.update { it.copy(spawnModels = if (value == null) it.spawnModels - key else it.spawnModels + (key to value)) }
         }
     }
 
+    private fun load(block: suspend () -> Unit) = loads.update { it + block }
+
     fun loadPlan(file: String) {
         if (!validResourceId(file)) return
-        loads.trySend {
+        load {
             val text = optionalRequest { session.get(requests.file(file)) }
             state.update { it.copy(plans = it.plans + (file to text)) }
         }
@@ -465,12 +467,11 @@ internal class ConversationFeed(
             }
         }
         launch {
-            for (load in loads) launch(start = CoroutineStart.UNDISPATCHED) {
-                try {
+            val started = mutableSetOf<suspend () -> Unit>()
+            loads.collect { wanted ->
+                for (load in wanted) if (started.add(load)) launch {
                     load()
-                } catch (e: CancellationException) {
-                    loads.trySend(load)
-                    throw e
+                    loads.update { it - load }
                 }
             }
         }
