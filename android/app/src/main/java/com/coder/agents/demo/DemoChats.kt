@@ -149,6 +149,14 @@ internal class DemoChats(
             "prompts" -> JSONObject().put("prompts", JSONArray(chat.prompts().reversed().map { JSONObject().put("text", it) })).toString()
             "diff" -> (JSONObject(fixture("chat-diffs")).optJSONObject(chat.id) ?: JSONObject().put("chat_id", chat.id)).toString()
             "cost" -> JSONObject(fixture("chat-costs")).optJSONObject(chat.id)?.toString()
+            "attachments" -> {
+                // One chat ships file parts; before_id pages the older rows.
+                val rows = JSONObject(fixture("chat-attachments")).optJSONArray(chat.id) ?: JSONArray()
+                val before = url.queryParameter("before_id")?.toLongOrNull()
+                val filtered = if (before == null) rows
+                else JSONArray(rows.rows().filter { it.getLong("message_id") < before })
+                JSONObject().put("attachments", filtered).toString()
+            }
             "acl" -> when (method) {
                 "GET" -> chat.acl()
                 "PATCH" -> chat.changeAcl(body)

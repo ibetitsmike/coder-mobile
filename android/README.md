@@ -236,7 +236,9 @@ the keyboard temporarily hides the other pane if less than 360 dp would
 remain for the conversation.
 
 Use **Open panel** in a chat to inspect tracked branches, pull requests and
-working changes from a connected workspace. Tap a file to read its diff or
+working changes from a connected workspace. The panel opens on **Overview**,
+which summarizes the chat, its workspace, repositories, branches, subagents
+and attachments; the **Git** tab shows the same views as before. Tap a file to read its diff or
 open it directly from a file edit card. In your own chat, tap a source line
 or hold and drag across lines to comment. **Add to chat** puts the selection
 and note in your draft. **Commit** adds a request for the agent to commit and

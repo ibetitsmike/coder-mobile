@@ -4,7 +4,9 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -105,6 +107,10 @@ import com.coder.agents.ui.PinnedQuestions
 import com.coder.agents.ui.QuestionDraft
 import com.coder.agents.ui.WelcomeScreen
 import com.coder.agents.ui.WorkspaceScreen
+import com.coder.agents.ui.ChatOverview
+import com.coder.agents.ui.ChatOverviewView
+import com.coder.agents.ui.OverviewCostState
+import com.coder.agents.ui.PanelTabs
 import com.coder.agents.conversation.ProviderKeyRow
 import com.coder.agents.conversation.decodeProviderKeys
 import com.coder.agents.ui.theme.CoderTheme
@@ -297,6 +303,7 @@ class DesignActivity : ComponentActivity() {
                             SampleThread(composer, { screen = "04-chats" }) { screen = "07-panel-git" }
                             if (screen == "07-panel-git") SampleGit(composer) { screen = "06-conversation" }
                         }
+                        "28-chat-overview", "28-chat-overview-empty" -> SampleOverview(screen == "28-chat-overview")
                         "chat-sharing", "chat-sharing-picker" -> {
                             val chat = remember { sampleChats().first { it.id == "3" } }
                             val model = remember { ChatSharingModel(chat, SampleSource, expired = {}) }
@@ -591,6 +598,81 @@ private fun SampleThread(composer: SampleComposer, back: (() -> Unit)?, panel: B
         onSave = { row = row.copy(title = it); rename = false }, onPropose = { SampleSource.propose(row.id) },
         onExpired = {}, onDismiss = { rename = false })
 }
+
+// The chat panel's overview tab with the design's sample content
+// (iOS OverviewHarness). The empty variant lists nothing and hides the cost.
+@Composable
+private fun SampleOverview(full: Boolean) {
+    val colors = CoderTheme.colors
+    val overview = remember(full) { sampleOverview(full) }
+    Column(Modifier.fillMaxSize().background(colors.surfacePrimary)) {
+        PanelTabs(pane = true, overview = true, onOverview = {}, onGit = {})
+        Box(Modifier.weight(1f)) {
+            ChatOverviewView(
+                overview = ChatOverview(overview.first, WorkingTree(sampleOverviewRepos())),
+                chat = overview.first,
+                workspace = overview.second,
+                agent = overview.second?.agents?.values?.firstOrNull(),
+                workspaceFailed = false,
+                cost = if (full) OverviewCostState.Value(formatCostMicros(1_284_500), 0) else OverviewCostState.Hidden,
+                attachments = if (full) sampleOverviewAttachments() else emptyList(),
+                attachmentsComplete = full,
+                attachmentsFailed = full,
+                attachmentsLoading = false,
+            )
+        }
+    }
+}
+
+private fun sampleOverview(full: Boolean): Pair<ChatSummary, BoundWorkspace?> {
+    val now = Instant.now()
+    val origin = "https://example.com/coder/coder.git"
+    val diffs = if (full) listOf(
+        ChatDiff(DiffRef(origin, "chore/bump-terraform"), "", null, 12, 12),
+        ChatDiff(DiffRef(origin, "main"), "merged", "https://example.com/coder/coder/pull/18402", 318, 24,
+            number = 18402, title = "Add workspace quota endpoint"),
+        ChatDiff(DiffRef(origin, "fix/provisioner-heartbeat-race"), "open",
+            "https://example.com/coder/coder/pull/18411", 42, 7, number = 18411, title = "Fix the provisioner heartbeat race",
+            baseBranch = "main", commits = 3, draft = true),
+    ) else emptyList()
+    val statuses = listOf("running", "requires_action", "error", "waiting", "paused", "running", "interrupting")
+    val children = if (full) statuses.mapIndexed { index, status ->
+        ChatSummary((10 + index).toString(), "Subagent ${index + 1}", status, now.minusSeconds((index + 1) * 60L))
+    } else emptyList()
+    val chat = ChatSummary("2", "Fix flaky provisioner test", "running", now,
+        summaryText = if (full) "Found the race: the test asserts on job status before the heartbeat goroutine has flushed.\n" +
+            "Replaced the sleep with a trap on the heartbeat ticker and reran the suite 200 times." else null,
+        createdAt = now.minusSeconds(7200), diffs = diffs, children = children,
+        primary = diffs.lastOrNull())
+    val workspace = if (full) BoundWorkspace("coder-dev-demo", status = "running",
+        agents = mapOf("agent" to BoundAgent("agent", "main", true, false)), healthy = true) else null
+    return chat to workspace
+}
+
+private fun sampleOverviewRepos(): Map<String, LocalRepository> {
+    fun diff(plus: Int, minus: Int) = buildString {
+        appendLine("--- a/file.go")
+        appendLine("+++ b/file.go")
+        appendLine("@@")
+        repeat(plus) { appendLine("+    tick()") }
+        repeat(minus) { appendLine("-    sleep()") }
+    }
+    val rows = listOf(
+        LocalRepository("/home/coder/provisionerd", "fix/provisioner-heartbeat-race",
+            "https://example.com/coder/coder.git", diff(42, 7)),
+        LocalRepository("/home/coder/site", "main", "", ""),
+        LocalRepository("/home/coder/terraform-provider-coder", "", "", ""),
+        LocalRepository("/home/coder/vscode-coder", "feat/remote-auth", "", diff(3, 1)),
+    )
+    return rows.associateBy { it.root }
+}
+
+private fun sampleOverviewAttachments() = listOf(
+    OverviewAttachmentRow(41032, 0, "user",
+        ChatAttachment("pipeline-notes.txt", "text/plain", null, "U3Bpa2Ugbm90ZXM=")),
+    OverviewAttachmentRow(41031, 0, "user",
+        ChatAttachment("coverage.csv", "text/csv", null, "aWQsY292ZXJhZ2UK"))
+)
 
 private fun sampleConversation(panel: Boolean = false): ConversationView {
     val prompt = MessageBlock.Text("TestProvisionerJob_Timeout fails about 1 in 20 runs on CI. Find the race and fix it.", false, false)
