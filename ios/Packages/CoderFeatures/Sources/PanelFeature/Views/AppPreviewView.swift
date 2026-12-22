@@ -222,12 +222,18 @@ struct AppPreviewWebView: UIViewRepresentable {
         (() => {
           const tried = new WeakMap();
           addEventListener("error", async (event) => {
-            const media = event.target instanceof HTMLSourceElement ? event.target.parentNode : event.target;
-            if (!(media instanceof HTMLMediaElement) || media.networkState !== HTMLMediaElement.NETWORK_NO_SOURCE) return;
-            const address = event.target.src;
-            if (!address || new URL(address).origin !== location.origin || tried.get(media) === address) return;
+            const source = event.target;
+            const media = source instanceof HTMLSourceElement ? source.parentNode : source;
+            if (!(media instanceof HTMLMediaElement) || !source.src) return;
+            const address = source.src;
+            // Its own blobs share the page's origin and must not be retried.
+            const { origin, protocol } = new URL(address);
+            if (origin !== location.origin || protocol === "blob:" || tried.get(media) === address) return;
+            // The page can choose another file while this one downloads.
+            const hasFailed = () => media.networkState === HTMLMediaElement.NETWORK_NO_SOURCE
+              && source.src === address && (source === media || (source.parentNode === media && !media.hasAttribute("src")));
+            if (!hasFailed()) return;
             tried.set(media, address);
-            const plays = !media.paused;
             try {
               const response = await fetch(address);
               if (!response.ok) return;
@@ -235,8 +241,8 @@ struct AppPreviewWebView: UIViewRepresentable {
               const head = new Uint8Array(await body.slice(0, 8).arrayBuffer());
               const isMP4 = String.fromCharCode(...head.slice(4)) === "ftyp";
               const isWebM = [0x1a, 0x45, 0xdf, 0xa3].every((byte, index) => head[index] === byte);
-              if (!isMP4 && !isWebM) return;
-              if (tried.get(media) !== address || !media.isConnected) return;
+              if ((!isMP4 && !isWebM) || !hasFailed()) return;
+              const plays = !media.paused;
               media.src = URL.createObjectURL(body.slice(0, body.size, isMP4 ? "video/mp4" : "video/webm"));
               if (plays) media.play().catch(() => {});
             } catch {}
