@@ -317,29 +317,28 @@ struct ChatMenuTests {
     // MARK: Pinned order
 
     @Test("Move up hides on the first pin and Move down on the last (SortableChatTreeNode.tsx)", arguments: [
-        (0, 3, nil, 2), (1, 3, 1, 3), (2, 3, 2, nil), (0, 1, nil, nil),
-    ] as [(Int, Int, Int?, Int?)])
-    func pinMoves(index: Int, count: Int, up: Int?, down: Int?) {
-        let moves = PinMoves.pinned(index: index, count: count, hasResultFilters: false)
+        ("a", ["a", "b", "c"], nil, "b"), ("b", ["a", "b", "c"], "a", "c"), ("c", ["a", "b", "c"], "b", nil), ("a", ["a"], nil, nil),
+    ] as [(String, [String], String?, String?)])
+    func pinMoves(id: String, ids: [String], up: String?, down: String?) {
+        let moves = PinMoves.pinned(id, in: ids, hasResultFilters: false)
         #expect(moves.up == up)
         #expect(moves.down == down)
     }
 
     @Test("Result filters hide both moves (ChatsPanel.tsx disablePinnedReordering)")
     func pinMovesFiltered() {
-        #expect(PinMoves.pinned(index: 1, count: 3, hasResultFilters: true) == .none)
+        #expect(PinMoves.pinned("b", in: ["a", "b", "c"], hasResultFilters: true) == .none)
     }
 
     @Test("Moves show on the list surface for the owner's pinned, unarchived, top-level chat")
     func moveItemsVisibility() {
-        let moves = PinMoves(up: 1, down: 3)
+        let moves = PinMoves(up: "a", down: "b")
         let pinned = makeChat(id: "c1", updatedAt: updated, extra: ["pin_order": 2])
         let listed = menu(chat: pinned, surface: .list(isActive: false, subagentCount: 0, isExpanded: true, pinMoves: moves))
-        #expect(listed.moveUpPosition == 1)
-        #expect(listed.moveDownPosition == 3)
+        #expect(listed.pinMoves == moves)
 
-        #expect(menu(chat: pinned).moveUpPosition == nil)
-        #expect(menu(chat: pinned, surface: .projectRow).moveDownPosition == nil)
+        #expect(menu(chat: pinned).pinMoves == .none)
+        #expect(menu(chat: pinned, surface: .projectRow).pinMoves == .none)
 
         let surface = ChatMenuSurface.list(isActive: false, subagentCount: 0, isExpanded: false, pinMoves: moves)
         let others = [
@@ -350,7 +349,7 @@ struct ChatMenuTests {
         ]
         for chat in others {
             let hidden = menu(chat: chat, surface: surface)
-            #expect(hidden.moveUpPosition == nil && hidden.moveDownPosition == nil, "\(chat.id)")
+            #expect(hidden.pinMoves == .none, "\(chat.id)")
         }
     }
 

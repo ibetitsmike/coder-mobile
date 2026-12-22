@@ -26,6 +26,9 @@ public struct AgentsListView: View {
     @Environment(\.openChatWindow) private var openChatWindow
     @Environment(\.showsDeploymentLinks) private var showsDeploymentLinks
     @State private var isTitleCollapsed = false
+    /// "Change order" is on: the pinned rows show drag handles and nothing
+    /// else in the list responds.
+    @State private var isReordering = false
     @AccessibilityFocusState private var isTitleFocused: Bool
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.shellLayout) private var layout
@@ -122,6 +125,8 @@ public struct AgentsListView: View {
         .onChange(of: scenePhase) { old, new in
             if old == .background, new != .background { model.enterForeground() }
         }
+        .onChange(of: model.listKey) { isReordering = false }
+        .onDisappear { isReordering = false }
     }
 
     /// docs/11: short screens start with the inline title to save height,
@@ -163,13 +168,31 @@ public struct AgentsListView: View {
         // The account and action buttons leave the bar little room, so the
         // title sits there only where the list's title row is not shown.
         ToolbarItem(placement: .principal) {
-            if showsInlineTitle {
+            if isReordering {
+                Text(L10n.string("actions.changeOrder"))
+                    .coderTextStyle(.rowTitle)
+                    .foregroundStyle(CoderColor.contentPrimary)
+                    .accessibilityAddTraits(.isHeader)
+            } else if showsInlineTitle {
                 ScopeTitleButton(menu: menu, style: .inline, showsProjectSettingsInMenu: usesInlineTitle, actions: menuActions)
                     .accessibilityFocused($isTitleFocused)
             } else {
                 Color.clear.frame(width: 1, height: 1).accessibilityHidden(true)
             }
         }
+        if isReordering {
+            ToolbarItem(placement: .confirmationAction) { doneReordering }
+        } else {
+            listToolbar
+        }
+    }
+
+    private var doneReordering: some View {
+        Button(role: .confirm) { withAnimation { isReordering = false } }
+    }
+
+    @ToolbarContentBuilder
+    private var listToolbar: some ToolbarContent {
         ToolbarItem(placement: .topBarLeading) {
             // Where the status bar shares this row (Duo closed), search and
             // filter fit only beside the avatar; beside more they fall into
@@ -225,7 +248,8 @@ public struct AgentsListView: View {
         let rows = content?.visibleRows(collapsed: model.collapsedSections, expanded: model.expandedChatIDs) ?? []
         return VStack(spacing: 0) {
             ChatSidebarHeader(model: model, menu: menu, actions: menuActions, onNewChat: onNewChat, search: search,
-                              searchFocus: $searchFocused, titleFocus: $isTitleFocused) {
+                              searchFocus: $searchFocused, titleFocus: $isTitleFocused,
+                              onDoneReordering: isReordering ? { withAnimation { isReordering = false } } : nil) {
                 cursor = rows.first?.id
                 listFocused = true
             }
@@ -247,7 +271,7 @@ public struct AgentsListView: View {
                     return .handled
                 }
                 .onKeyPress(.return) {
-                    guard let chat = rows.first(where: { $0.id == cursor }) else { return .ignored }
+                    guard !isReordering, let chat = rows.first(where: { $0.id == cursor }) else { return .ignored }
                     onOpenChat(chat)
                     return .handled
                 }
@@ -323,6 +347,7 @@ public struct AgentsListView: View {
                 }
             }
         }
+        .environment(\.editMode, .constant(isReordering ? .active : .inactive))
         .scrollTopFade()
     }
 
@@ -359,6 +384,7 @@ public struct AgentsListView: View {
                 )
             }
             .textCase(nil)
+            .modifier(ReorderDimmed(isOn: isReordering))
             .listRowInsets(EdgeInsets())
         }
         .listSectionSpacing(0)
@@ -421,11 +447,8 @@ public struct AgentsListView: View {
 
     private func chatSection(_ section: ChatListSection, content: ChatListContent, names: ChatModelNames, now: Date) -> some View {
         let isCollapsed = model.collapsedSections.contains(section.kind)
-        // Pinned chats reorder by drag (`ChatsPanel.tsx:244-308`), only
-        // while no filter narrows the list and no pinned row shows its
-        // sub-agents, so every list row is one pinned chat.
-        let reorderable = section.kind == .pinned && !model.hasResultFilters && !searching
-            && !section.chats.contains { model.expandedChatIDs.contains($0.id) }
+        // Pinned chats reorder by drag (`ChatsPanel.tsx:244-308`).
+        let reorderable = isReordering && section.kind == .pinned
         let separated = rowIDsWithSeparator(section.chats, content: content)
         return Section {
             if !isCollapsed {
@@ -441,7 +464,9 @@ public struct AgentsListView: View {
             let header = SectionHeaderButton(label: section.label, isCollapsed: isCollapsed) {
                 withAnimation { model.toggleSection(section.kind) }
             }
-            if layout == .regular, section.kind == .pinned {
+            if isReordering {
+                header.disabled(true)
+            } else if layout == .regular, section.kind == .pinned {
                 header.modifier(ChatPinDrop(list: dragListID) { pin($0, in: content) })
             } else {
                 header
@@ -455,23 +480,21 @@ public struct AgentsListView: View {
         actions.setPinned(chat, true)
     }
 
-    /// Move up and Move down act on the pinned order, not on list rows, so
-    /// unlike the drag they stay while a pinned row shows its sub-agents.
     private func pinMoves(_ chat: Chat, in section: ChatListSection) -> PinMoves {
-        guard section.kind == .pinned, let index = section.chats.firstIndex(where: { $0.id == chat.id }) else { return .none }
-        return .pinned(index: index, count: section.chats.count, hasResultFilters: model.hasResultFilters || searching)
+        guard section.kind == .pinned else { return .none }
+        return .pinned(chat.id, in: section.chats.map(\.id), hasResultFilters: model.hasResultFilters || searching)
     }
 
     private func movePinned(_ chats: [Chat], from source: IndexSet, to destination: Int) {
         guard let from = source.first, source.count == 1 else { return }
         let newIndex = destination > from ? destination - 1 : destination
         guard newIndex != from else { return }
-        actions.movePinned(chats[from], toPosition: newIndex + 1)
+        actions.movePinned(chats[from], to: chats[newIndex].id)
     }
 
     private func rowIDsWithSeparator(_ chats: [Chat], content: ChatListContent) -> Set<String> {
         let ids = chats.flatMap { chat in
-            [chat.id] + (model.expandedChatIDs.contains(chat.id) ? content.tree.children(of: chat.id).map(\.id) : [])
+            [chat.id] + (!isReordering && model.expandedChatIDs.contains(chat.id) ? content.tree.children(of: chat.id).map(\.id) : [])
         }
         return Self.separatedRowIDs(ids, active: activeChatID)
     }
@@ -488,7 +511,8 @@ public struct AgentsListView: View {
         _ chat: Chat, content: ChatListContent, names: ChatModelNames, now: Date, separated: Set<String>, pinMoves: PinMoves
     ) -> some View {
         let children = content.tree.children(of: chat.id)
-        let isExpanded = model.expandedChatIDs.contains(chat.id)
+        // While reordering, every row of Pinned is one pinned chat.
+        let isExpanded = !isReordering && model.expandedChatIDs.contains(chat.id)
         let root = row(chat, project: content.project(of: chat), names: names, now: now,
             isExpanded: children.isEmpty ? nil : isExpanded, childCount: children.count,
             showsSeparator: separated.contains(chat.id), pinMoves: pinMoves)
@@ -537,6 +561,8 @@ public struct AgentsListView: View {
         }
         .buttonStyle(.plain)
         .hoverEffect(.highlight)
+        .allowsHitTesting(!isReordering)
+        .opacity(isReordering && pinMoves == .none ? ReorderDimmed.opacity : 1)
         .frame(minHeight: layout == .regular ? CoderMetrics.touchTarget : CoderMetrics.rowMinHeight - 2 * verticalInset)
         .listRowInsets(EdgeInsets(top: verticalInset, leading: horizontalInset, bottom: verticalInset, trailing: horizontalInset))
         .listRowBackground(
@@ -568,36 +594,50 @@ public struct AgentsListView: View {
             }
         }
         .contextMenu {
-            if layout == .regular {
-                if let openChatWindow {
-                    Button(L10n.string("actions.openWindow"), systemImage: "macwindow.badge.plus") { openChatWindow(chat.id) }
+            // An empty menu does not open.
+            if !isReordering {
+                if layout == .regular {
+                    if let openChatWindow {
+                        Button(L10n.string("actions.openWindow"), systemImage: "macwindow.badge.plus") { openChatWindow(chat.id) }
+                    }
+                    if showsDeploymentLinks {
+                        Button(L10n.string("share.copyLink"), systemImage: "link") { actions.copyLink(chat) }
+                    }
                 }
-                if showsDeploymentLinks {
-                    Button(L10n.string("share.copyLink"), systemImage: "link") { actions.copyLink(chat) }
-                }
+                ChatActionsMenuContent(
+                    chat: chat,
+                    surface: surface,
+                    actions: actions,
+                    onToggleSubagents: { withAnimation { model.toggleExpanded(chat.id) } },
+                    onChangeOrder: { withAnimation { isReordering = true } }
+                )
             }
-            ChatActionsMenuContent(
-                chat: chat,
-                surface: surface,
-                actions: actions,
-                onToggleSubagents: { withAnimation { model.toggleExpanded(chat.id) } }
-            )
         }
         .modifier(ChatSwipeActions(chat: chat, menu: menu, actions: actions))
-        // WCAG 2.5.7: the drag has a single-pointer alternative.
+        // Moves a row without the drag, also outside "Change order".
         .accessibilityActions {
-            if let position = menu.moveUpPosition {
-                Button(L10n.string("actions.moveUp")) { actions.movePinned(chat, toPosition: position) }
+            if let target = menu.pinMoves.up {
+                Button(L10n.string("actions.moveUp")) { actions.movePinned(chat, to: target) }
             }
-            if let position = menu.moveDownPosition {
-                Button(L10n.string("actions.moveDown")) { actions.movePinned(chat, toPosition: position) }
+            if let target = menu.pinMoves.down {
+                Button(L10n.string("actions.moveDown")) { actions.movePinned(chat, to: target) }
             }
         }
-        if layout == .regular, menu.pinToggle == .pin {
+        if layout == .regular, menu.pinToggle == .pin, !isReordering {
             button.draggable(ChatPinDrag(id: chat.id, list: dragListID))
         } else {
             button
         }
+    }
+}
+
+/// What "Change order" turns off around the pinned rows.
+struct ReorderDimmed: ViewModifier {
+    static let opacity = 0.4
+    let isOn: Bool
+
+    func body(content: Content) -> some View {
+        content.disabled(isOn).opacity(isOn ? Self.opacity : 1)
     }
 }
 

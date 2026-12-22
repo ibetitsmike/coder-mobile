@@ -46,6 +46,20 @@ struct ChatMutationsTests {
         return (ChatMutations(cache: cache, service: service), recorder)
     }
 
+    /// Puts a list on screen; its refetches never answer.
+    func observe(_ key: QueryKey, in cache: QueryCache) {
+        cache.observe(InfiniteQueryDefinition<[Chat]>(
+            key: key,
+            options: QueryOptions(staleTime: .seconds(86_400)),
+            initialPageParam: 0,
+            nextPageParam: { _, _ in nil },
+            fetchPage: { _ in
+                try await Task.sleep(for: .seconds(86_400))
+                return []
+            }
+        ))
+    }
+
     func row(_ mutations: ChatMutations, _ id: String) -> Chat? {
         mutations.cache.data(listKey, as: ChatPages.self)?.pages.joined().first { $0.id == id }
     }
@@ -93,10 +107,57 @@ struct ChatMutationsTests {
     func reorder() async throws {
         let chats = try chats()
         let (mutations, recorder) = setUp(chats)
-        try await mutations.reorderPinned(chats[1].id, pinOrder: 1)
+        observe(listKey, in: mutations.cache)
+        try await mutations.reorderPinned(chats[1].id, to: chats[0].id)
         #expect(recorder.requests.map(\.request) == [UpdateChatRequest(pinOrder: 1)])
         #expect(row(mutations, chats[1].id)?.pinOrder == 1)
         #expect(row(mutations, chats[0].id)?.pinOrder == 2)
+    }
+
+    @Test("In a project's list, a move counts the owner's other pins, not gaps or shared chats")
+    func reorderInProject() async throws {
+        var chats = try chats()
+        for (index, order) in [1, 3, 4, 6].enumerated() { chats[index].pinOrder = Int32(order) }
+        chats[1].projectID = "project"
+        chats[3].projectID = "project"
+        var shared = chats[0]
+        shared.id = "shared"
+        shared.ownerID = "someone-else"
+        shared.pinOrder = 2
+        let (mutations, recorder) = setUp(chats + [shared])
+        let projectKey = QueryKey.chatProjectList(projectID: "project", params: ChatListParams(sources: [.createdByMe]))
+        mutations.cache.setData(projectKey, as: ChatPages.self) { _ in ChatPages(pages: [[chats[1], chats[3]]], pageParams: [0]) }
+        observe(listKey, in: mutations.cache)
+        observe(projectKey, in: mutations.cache)
+        // A list from an earlier filter still has a chat unpinned since.
+        var unpinned = chats[0]
+        unpinned.id = "unpinned"
+        mutations.cache.setData(.chatList(ChatListParams(sources: [])), as: ChatPages.self) { _ in
+            ChatPages(pages: [[unpinned]], pageParams: [0])
+        }
+
+        try await mutations.reorderPinned(chats[1].id, to: chats[3].id)
+        #expect(recorder.requests.map(\.request) == [UpdateChatRequest(pinOrder: 4)])
+        let order = [chats[0], chats[2], chats[3], chats[1]].map(\.id)
+        #expect(order.map { row(mutations, $0)?.pinOrder } == [1, 2, 3, 4])
+        #expect(row(mutations, "shared")?.pinOrder == 2)
+        let scoped = mutations.cache.data(projectKey, as: ChatPages.self)?.pages.first
+        #expect(scoped?.map(\.pinOrder) == [4, 3])
+    }
+
+    @Test("Moves made in quick succession are sent in order, each from the order before it")
+    func reorderInSuccession() async throws {
+        var chats = try chats()
+        for index in chats.indices { chats[index].pinOrder = Int32(index + 1) }
+        let (mutations, recorder) = setUp(chats)
+        observe(listKey, in: mutations.cache)
+        let first = Task { try await mutations.reorderPinned(chats[0].id, to: chats[3].id) }
+        let second = Task { try await mutations.reorderPinned(chats[1].id, to: chats[0].id) }
+        try await first.value
+        try await second.value
+        #expect(recorder.requests.map(\.chatID) == [chats[0].id, chats[1].id])
+        #expect(recorder.requests.map(\.request) == [UpdateChatRequest(pinOrder: 4), UpdateChatRequest(pinOrder: 4)])
+        #expect([2, 3, 0, 1].map { row(mutations, chats[$0].id)?.pinOrder } == [1, 2, 3, 4])
     }
 
     @Test("Mark as read clears has_unread at once; a failure restores it")

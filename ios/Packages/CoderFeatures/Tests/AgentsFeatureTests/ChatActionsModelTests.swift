@@ -174,24 +174,23 @@ struct ChatActionsModelTests {
         #expect(recorder.updates.map(\.archived) == [true])
     }
 
-    @Test("Move up on the second pin sends pin_order 1, Move down on the first sends 2")
-    func moveItemsSendPinOrder() async {
+    @Test("Moving a pinned chat sends the place of the chat it moves to")
+    func movePinned() async {
         let recorder = ActionsRecorder()
         let actions = makeActions(recorder)
         let pins = (1...3).map { n in
             decodeFixture(Chat.self, chatObject(id: "c\(n)", updatedAt: "2026-06-15T12:00:00Z", extra: ["pin_order": n]))
         }
-        func menu(_ index: Int) -> ChatMenu {
-            actions.menu(for: pins[index], surface: .list(
-                isActive: false, subagentCount: 0, isExpanded: false,
-                pinMoves: .pinned(index: index, count: pins.count, hasResultFilters: false)
-            ))
-        }
-        actions.movePinned(pins[1], toPosition: menu(1).moveUpPosition!)
+        actions.cache.observe(InfiniteQueryDefinition<[Chat]>(
+            key: .chatList(ChatListParams(sources: [.createdByMe])),
+            initialPageParam: 0,
+            nextPageParam: { _, _ in nil },
+            fetchPage: { _ in pins }
+        ))
+        await waitFor { actions.cache.findChatInListCaches("c1") != nil }
+        actions.movePinned(pins[2], to: "c1")
         await waitFor { recorder.updates.count == 1 }
-        actions.movePinned(pins[0], toPosition: menu(0).moveDownPosition!)
-        await waitFor { recorder.updates.count == 2 }
-        #expect(recorder.updates.map(\.pinOrder) == [1, 2])
+        #expect(recorder.updates.map(\.pinOrder) == [1])
     }
 
     private func memberObject(id: String) -> [String: Any] {

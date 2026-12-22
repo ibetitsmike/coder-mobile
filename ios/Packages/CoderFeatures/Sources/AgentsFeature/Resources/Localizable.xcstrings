@@ -45,6 +45,28 @@
         }
       }
     },
+    "actions.changeOrder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change order"
+          }
+        }
+      }
+    },
+    "actions.changeOrder.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Done"
+          }
+        }
+      }
+    },
     "actions.copied.branch": {
       "extractionState": "manual",
       "localizations": {

@@ -95,11 +95,11 @@ public final class ChatActionsModel {
         }
     }
 
-    /// Pin reorder from the list's edit mode (`ChatsPanel.tsx:244-308`).
-    public func movePinned(_ chat: Chat, toPosition position: Int) {
+    /// Gives a pinned chat the place of another (`ChatsPanel.tsx:244-308`).
+    public func movePinned(_ chat: Chat, to targetID: String) {
         Task {
             do {
-                try await mutations.reorderPinned(chat.id, pinOrder: position)
+                try await mutations.reorderPinned(chat.id, to: targetID)
             } catch {
                 showError(error, fallback: L10n.string("actions.error.reorder"))
             }
