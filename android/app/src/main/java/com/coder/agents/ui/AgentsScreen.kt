@@ -128,8 +128,10 @@ internal class ChatSelection {
             else -> chatId != null && !fromWorkspace
         }
 
-    fun visible(feed: ConversationFeed?) =
-        feed?.takeIf { section == HomeSection.Agents && !creating && projectPage == null && !managingProjects }
+    // A chat opened from a project page covers that page, which stays set for Back.
+    val showsChat get() = section == HomeSection.Agents && !creating
+
+    fun visible(feed: ConversationFeed?) = feed?.takeIf { showsChat }
 
     fun open(id: String) {
         fromWorkspace = section == HomeSection.Workspaces
@@ -226,10 +228,12 @@ internal fun AgentsScreen(
             source.watch(onOpen = {
                 currentFeed.refresh()
                 currentPageFeed?.refresh()
+                pins?.invalidate()
                 active?.refresh()
             }, onUpdate = { event ->
                 currentFeed.update(event)
                 currentPageFeed?.update(event)
+                if (event.changesProjectSummaries) pins?.invalidate()
                 active?.update(event)
             })
         }
@@ -238,6 +242,10 @@ internal fun AgentsScreen(
     LaunchedEffect(lifecycle, currentPageFeed) {
         val page = currentPageFeed ?: return@LaunchedEffect
         lifecycle.repeatOnStart(onExpired) { page.run() }
+    }
+    val showsProjects = selection.managingProjects || selection.projectPage != null
+    LaunchedEffect(lifecycle, pins, showsProjects) {
+        if (showsProjects) lifecycle.repeatOnStart(onExpired) { pins?.run() }
     }
     LaunchedEffect(currentPageFeed, selection.chatId) { currentPageFeed?.viewing(selection.chatId) }
     LaunchedEffect(lifecycle, source, revision) {

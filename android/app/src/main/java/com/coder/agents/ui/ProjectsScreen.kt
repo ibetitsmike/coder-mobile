@@ -91,12 +91,9 @@ internal fun ProjectsScreen(
     }
     LaunchedEffect(pins) {
         lifecycle.repeatOnStart(onExpired) {
-            launch { pins?.load() }
-            launch {
-                while (true) {
-                    delay(30_000)
-                    now = Instant.now()
-                }
+            while (true) {
+                delay(30_000)
+                now = Instant.now()
             }
         }
     }
@@ -155,7 +152,7 @@ internal fun ProjectsScreen(
                                     color = colors.contentSecondary,
                                     modifier = Modifier.padding(start = 12.dp, top = 18.dp, bottom = 8.dp)
                                         .semantics { heading() })
-                            }
+                            } else if (sections.size > 1) item(key = "others-${tab}") { Spacer(Modifier.height(20.dp)) }
                             itemsIndexed(section.rows, key = { _, row -> row.project.id }) { index, row ->
                                 val radius = 14.dp
                                 val top = if (index == 0) radius else 0.dp

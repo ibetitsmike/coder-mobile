@@ -215,6 +215,26 @@ class NewChatTest {
         assertNull(form.state.project)
     }
 
+    @Test fun `a project's organization loads at once, stays unsaved and ends with the form`() = runBlocking {
+        val form = form()
+        form.lockOrganization("b")
+        form.load()
+        assertEquals("b", form.state.organization)
+        assertEquals("b", form.state.options!!.organization)
+        assertTrue(form.state.enabled)
+        assertFalse(prefs.containsKey("agents.selected-organization-id"))
+        form.clear()
+        form.load()
+        assertEquals("a", form.state.organization)
+        // The same from a form that already loaded another organization.
+        form.lockOrganization("b")
+        assertTrue(form.state.loading)
+        form.load()
+        assertEquals("b", form.state.options!!.organization)
+        form.clear()
+        assertEquals("a", form.state.organization)
+    }
+
     @Test fun `workspace choice works without a model but generation and planning stay disabled`() = runBlocking {
         val form = form()
         form.load()

@@ -2,6 +2,12 @@ package com.coder.agents.chats
 
 import com.coder.agents.auth.HttpFailure
 import java.time.Instant
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
 import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.json.JSONArray
@@ -268,5 +274,51 @@ class ProjectsTest {
         assertEquals(listOf("p"), pins.summaries.orEmpty().pinnedIDs())
         assertThrows(HttpFailure::class.java) { runBlocking { pins.reorder(listOf("p")) } }
         assertEquals(1, pins.summaries.orEmpty().first { it.projectId == "p" }.pinOrder)
+    }
+
+    @Test fun `leaving the page lets a pin change finish and later changes still settle`() = runBlocking {
+        val gate = CompletableDeferred<Unit>()
+        var loads = 0
+        var fail = false
+        val pins = ProjectPins(ProjectPins.Service(
+            summaries = { loads++; """[{"project_id":"p","pinned":true,"pin_order":1}]""" },
+            pin = { _, _ -> gate.await(); if (fail) throw HttpFailure(500) },
+            unpin = { _, _ -> },
+            reorder = { },
+        ))
+        pins.load()
+        val page = launch { pins.pin(ChatProject("d", "Dashboard", "org")) }
+        yield()
+        page.cancel()
+        gate.complete(Unit)
+        page.join()
+        assertEquals(2, loads)
+        fail = true
+        assertThrows(HttpFailure::class.java) { runBlocking { pins.pin(ChatProject("d", "Dashboard", "org")) } }
+        assertEquals(3, loads)
+        assertEquals(listOf("p"), pins.summaries.orEmpty().pinnedIDs())
+    }
+
+    @Test fun `chat changes reload the summaries together and only those that count`() = runBlocking {
+        var loads = 0
+        val pins = ProjectPins(ProjectPins.Service(
+            summaries = { loads++; "[]" }, pin = { _, _ -> }, unpin = { _, _ -> }, reorder = { }))
+        val job = launch { pins.run(interval = 50) }
+        withTimeout(3000) {
+            while (loads < 1) delay(5)
+            repeat(5) { pins.invalidate(); delay(5) }
+            while (loads < 2) delay(5)
+            delay(120)
+        }
+        assertEquals(2, loads)
+        job.cancelAndJoin()
+
+        val chat = ChatSummary("c", "T", "waiting", Instant.EPOCH, projectId = "p")
+        fun counts(kind: String, chat: ChatSummary) = ChatWatch(kind, chat, null, null, null).changesProjectSummaries
+        assertTrue(counts("status_change", chat))
+        assertTrue(counts("project_change", chat.copy(projectId = null)))
+        assertFalse(counts("status_change", chat.copy(projectId = null)))
+        assertFalse(counts("status_change", chat.copy(parentId = "root")))
+        assertFalse(counts("title_change", chat))
     }
 }

@@ -78,8 +78,6 @@ internal fun ProjectPage(
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle) {
         lifecycle.repeatOnStart(onExpired) {
-            // The app can be restored straight to this page, without the list's load.
-            launch { if (pins?.summaries == null) pins?.load() }
             while (true) {
                 delay(30_000)
                 now = Instant.now()
