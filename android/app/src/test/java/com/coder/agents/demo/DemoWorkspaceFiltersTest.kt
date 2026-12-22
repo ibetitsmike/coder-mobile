@@ -39,6 +39,7 @@ class DemoWorkspaceFiltersTest {
             assertEquals(listOf("storefront-api", "mobile-app", "docs-site", "billing-worker", "data-pipeline"),
                 names(session, "owner:me organization:demo"))
             assertEquals(listOf("mobile-app"), names(session, "owner:me mobile"))
+            assertEquals(emptyList<String>(), names(session, "owner:me template:\"docker go\""))
             // Two tokens narrow together, as the web's filter box does.
             assertEquals(emptyList<String>(), names(session, "owner:me status:running dormant:true"))
         }

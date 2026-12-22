@@ -4,12 +4,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.coder.agents.auth.HttpFailure
 import com.coder.agents.auth.Session
 import com.coder.agents.auth.SessionExpired
 import com.coder.agents.auth.coderHttp
 import com.coder.agents.auth.watch
 import com.coder.agents.conversation.PortForwardHost
 import com.coder.agents.conversation.optionalRequest
+import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
@@ -93,6 +95,25 @@ internal class WorkspaceDetailFeed(
     suspend fun find(id: String): Workspace {
         val body = session.get(requests.workspace(id))
         return withContext(Dispatchers.Default) { decodeWorkspace(JSONObject(body)) }
+    }
+
+    // Polls a workspace the list does not hold, at the list's pace. Shows null
+    // and ends once it is deleted.
+    suspend fun follow(id: String, show: (Workspace?) -> Unit) {
+        while (true) {
+            var active = false
+            try {
+                val row = find(id)
+                if (row.build.status == "deleted") return show(null)
+                active = row.build.active
+                show(row)
+            } catch (e: HttpFailure) {
+                if (e.status == 404 || e.status == 410) return show(null)
+            } catch (_: IOException) {
+            } catch (_: JSONException) {
+            }
+            delay(if (active) 5_000 else 30_000)
+        }
     }
 
     suspend fun run(id: String) = coroutineScope {

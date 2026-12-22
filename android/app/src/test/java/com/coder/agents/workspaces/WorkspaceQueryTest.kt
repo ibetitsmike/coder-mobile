@@ -37,10 +37,6 @@ class WorkspaceQueryTest {
         assertEquals("""owner:me my:odd search""", WorkspaceQuery(search = " my:odd search ").value)
     }
 
-    @Test fun `search text survives spaces and colons verbatim`() {
-        assertEquals("""owner:me dev:alpha beta""", WorkspaceQuery(search = "dev:alpha beta").value)
-    }
-
     @Test fun `outdated and dormant switch each other off`() {
         assertTrue(WorkspaceQuery().withOutdated(true).outdated)
         assertFalse(WorkspaceQuery(dormant = true).withOutdated(true).dormant)
@@ -48,10 +44,5 @@ class WorkspaceQueryTest {
         assertFalse(WorkspaceQuery(outdated = true).withDormant(true).outdated)
         assertTrue(WorkspaceQuery(dormant = true).withOutdated(false).dormant)
         assertTrue(WorkspaceQuery(outdated = true).withDormant(false).outdated)
-    }
-
-    @Test fun `without status keeps the rest of the query`() {
-        assertEquals("owner:me outdated:true", WorkspaceQuery(status = "running", outdated = true).withoutStatus().value)
-        assertEquals("owner:me", WorkspaceQuery().withoutStatus().value)
     }
 }

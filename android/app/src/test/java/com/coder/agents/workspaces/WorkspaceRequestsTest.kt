@@ -6,7 +6,9 @@ import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.json.JSONException
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WorkspaceRequestsTest {
@@ -44,6 +46,7 @@ class WorkspaceRequestsTest {
         assertThrows(JSONException::class.java) { decodeWorkspaceChats("[]", ids) }
         assertThrows(JSONException::class.java) { decodeWorkspaceChats("not json", ids) }
     }
+
     @Test fun `choices read templates, the dormant flag and the everyone permission`() {
         val body = """[{"id":"t1","name":"docker-go","organization_name":"acme"}]"""
         val answers = mapOf(
@@ -57,7 +60,7 @@ class WorkspaceRequestsTest {
         assertEquals(listOf(WorkspaceFilterTemplate("docker-go", "docker-go", "acme", "acme")), choices.templates)
         assertEquals(true, choices.dormant)
         assertEquals(true, choices.everyone)
-        assertEquals(false, choices.failed)
+        assertTrue(choices.complete)
     }
 
     @Test fun `a failed choice request only marks that choice missing`() {
@@ -74,7 +77,7 @@ class WorkspaceRequestsTest {
         assertEquals(null, choices.templates)
         assertEquals(true, choices.dormant)
         assertEquals(false, choices.everyone)
-        assertEquals(true, choices.failed)
+        assertFalse(choices.complete)
     }
 
     @Test fun `template choices decode names and labels and skip blank names`() {
@@ -98,5 +101,4 @@ class WorkspaceRequestsTest {
             assertEquals(true, dormantFilterVisible(source.bufferedReader().use { it.readText() }))
         }
     }
-
 }

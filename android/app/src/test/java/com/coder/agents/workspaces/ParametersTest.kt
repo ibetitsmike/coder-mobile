@@ -60,7 +60,7 @@ class ParametersTest {
         }
     }
 
-    private fun CoroutineScope.controller() = WorkspaceController("u", builds, this, feedFor = { WorkspaceFeed { WorkspacePage(emptyList(), 0) } })
+    private fun CoroutineScope.controller() = WorkspaceController("u", builds, this) { WorkspaceFeed { WorkspacePage(emptyList(), 0) } }
 
     private suspend fun until(check: () -> Boolean) = withTimeout(5_000) { while (!check()) delay(5) }
 

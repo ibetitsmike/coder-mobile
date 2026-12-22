@@ -37,8 +37,8 @@ internal class WorkspaceController(
     private val scope: CoroutineScope,
     // Null in the demo, which has no workspace to connect to.
     private val terminalFor: ((title: String, TerminalTarget) -> TerminalHost)? = null,
+    private val choicesFor: suspend () -> WorkspaceFilterChoices = { WorkspaceFilterChoices() },
     private val feedFor: (WorkspaceQuery) -> WorkspaceFeed,
-    private val filtersFor: suspend () -> WorkspaceFilterChoices? = { null },
 ) {
     var query by mutableStateOf(WorkspaceQuery())
         private set
@@ -48,9 +48,8 @@ internal class WorkspaceController(
         private set
     var tally by mutableStateOf<WorkspaceTally?>(null)
         private set
-    var choices by mutableStateOf<WorkspaceFilterChoices?>(null)
+    var choices by mutableStateOf(WorkspaceFilterChoices())
         private set
-    private var choicesJob: Job? = null
     private val writes = mutableStateMapOf<WorkspaceWrite, Job>()
     private val favorites = mutableMapOf<String, Job>()
     private val extends = mutableStateMapOf<String, Extend>()
@@ -72,27 +71,20 @@ internal class WorkspaceController(
             if (page.rows.size == page.total) page.rows.groupingBy { it.build.status }.eachCount() else null)
     }
 
-    // The count beside a chip: the response's `count` for the status the query
-    // carries, else the tally of the last unfiltered load of the same query.
-    fun chipCount(filter: WorkspaceFilter): Int? = when (filter.status) {
-        query.status -> feed.page?.total
-        else -> tally?.takeIf { it.base == query.withoutStatus().value }?.let {
-            // A partial page counts nothing per status; a full page counts
-            // every status, with zero for one no row has.
-            when {
-                filter.status == null -> it.all
-                it.byStatus == null -> null
-                else -> it.byStatus[filter.status] ?: 0
-            }
-        }
+    // The selected chip shows its own query's count. The others show the last
+    // load without a status, unless the selected count proves that one stale.
+    fun chipCount(filter: WorkspaceFilter): Int? {
+        val total = feed.page?.total
+        if (filter.status == query.status) return total
+        val known = tally?.takeIf { it.base == query.copy(status = null).value } ?: return null
+        val statuses = known.byStatus
+        if (total != null && statuses != null && query.status != null && total != (statuses[query.status] ?: 0)) return null
+        return if (filter.status == null) known.all else statuses?.let { it[filter.status] ?: 0 }
     }
 
-    // The filter sheet's choices, loaded once per account and again after a
-    // failed load when the sheet opens.
-    fun loadChoices() {
-        if (choicesJob?.isActive == true) return
-        if (choices != null && choices?.failed == false) return
-        choicesJob = scope.launch { choices = filtersFor() }
+    // Asks again while a choice is missing. A choice that loaded once stays.
+    suspend fun loadChoices() {
+        if (!choices.complete) choices = choicesFor().or(choices)
     }
 
     fun busy(id: String, action: WorkspaceAction? = null) = writes.keys.any {
@@ -177,6 +169,7 @@ internal class WorkspaceController(
                 errors.add(WorkspaceFailure(row, e, message))
             } finally {
                 writes.remove(write)
+                if (query.status != null) tally = null
                 feed.refresh()
             }
         }

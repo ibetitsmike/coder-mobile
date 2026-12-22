@@ -5,6 +5,8 @@ import com.coder.agents.conversation.NewChatRequests
 import com.coder.agents.conversation.authCheck
 import com.coder.agents.conversation.optionalRequest
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
 import okhttp3.Request
@@ -26,14 +28,11 @@ internal class WorkspaceRequests(private val origin: HttpUrl) {
         "viewDeploymentConfig",
         JSONObject().put("object", JSONObject().put("resource_type", "deployment_config")).put("action", "read"))))
 
-    suspend fun choices(send: suspend (Request) -> String): WorkspaceFilterChoices {
-        val templates = optionalRequest { decodeWorkspaceTemplates(send(templates())) }
-        val dormant = optionalRequest { dormantFilterVisible(send(Request.Builder().url(entitlementsUrl).build())) }
-        val everyone = optionalRequest {
-            decodePermission(send(viewDeploymentConfig()), "viewDeploymentConfig")
-        } == true
-        return WorkspaceFilterChoices(templates, dormant, everyone,
-            templates == null || dormant == null)
+    suspend fun choices(send: suspend (Request) -> String): WorkspaceFilterChoices = coroutineScope {
+        val templates = async { optionalRequest { decodeWorkspaceTemplates(send(templates())) } }
+        val dormant = async { optionalRequest { dormantFilterVisible(send(Request.Builder().url(entitlementsUrl).build())) } }
+        val everyone = async { optionalRequest { JSONObject(send(viewDeploymentConfig())).optBoolean("viewDeploymentConfig") } }
+        WorkspaceFilterChoices(templates.await(), dormant.await(), everyone.await())
     }
 
     fun page(query: String, offset: Int): HttpUrl {
@@ -94,15 +93,18 @@ internal data class WorkspaceFilterTemplate(
     val organizationLabel: String,
 )
 
-// What the sheet needs beyond the query. A null templates or dormant value
-// means its request failed; the sheet then shows a set filter and leaves the
-// choice out until it loads.
+// What the sheet needs beyond the query. A null value has not loaded.
 internal data class WorkspaceFilterChoices(
     val templates: List<WorkspaceFilterTemplate>? = null,
     val dormant: Boolean? = null,
-    val everyone: Boolean = false,
-    val failed: Boolean = false,
-)
+    val everyone: Boolean? = null,
+) {
+    val complete get() = templates != null && dormant != null && everyone != null
+    val organizations = templates.orEmpty().map { it.organization to it.organizationLabel }.distinctBy { it.first }
+
+    fun or(old: WorkspaceFilterChoices) = WorkspaceFilterChoices(
+        templates ?: old.templates, dormant ?: old.dormant, everyone ?: old.everyone)
+}
 
 internal fun decodeWorkspaceTemplates(body: String): List<WorkspaceFilterTemplate> {
     val rows = JSONArray(body)
@@ -123,5 +125,3 @@ internal fun decodeWorkspaceTemplates(body: String): List<WorkspaceFilterTemplat
 // `enabled` flag alone, not on the license checks featureVisible adds.
 internal fun dormantFilterVisible(body: String) = JSONObject(body).optJSONObject("features")
     ?.optJSONObject("advanced_template_scheduling")?.optBoolean("enabled") == true
-
-private fun decodePermission(body: String, check: String) = JSONObject(body).opt(check) as? Boolean ?: false

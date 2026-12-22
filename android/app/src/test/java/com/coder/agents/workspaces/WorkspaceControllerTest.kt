@@ -285,6 +285,32 @@ class WorkspaceControllerTest {
         statusPolling.cancelAndJoin()
     }
 
+    @Test fun `a changed status count hides the counts it proves stale`() = runBlocking {
+        var total = 1
+        val controller = WorkspaceController("u", WorkspaceBuilds(origin) { "" }, this) {
+            WorkspaceFeed { WorkspacePage(List(total) { row.copy(id = "w$it") }, total) }
+        }
+        controller.recordTally(WorkspacePage(listOf(row, row.copy(id = "x", build = row.build.copy(status = "stopped"))), 2))
+        controller.apply(WorkspaceQuery(status = "running"))
+        val polling = start(controller)
+        assertEquals(listOf(2, 1, 1, 0), WorkspaceFilter.entries.map(controller::chipCount))
+        total = 0
+        controller.feed.refresh()
+        yield()
+        yield()
+        assertEquals(listOf(null, 0, null, null), WorkspaceFilter.entries.map(controller::chipCount))
+        polling.cancelAndJoin()
+    }
+
+    @Test fun `an action under a status filter drops the other counts`() = runBlocking {
+        val controller = countController(this, WorkspacePage(listOf(row), 1))
+        controller.recordTally(WorkspacePage(listOf(row), 1))
+        controller.apply(WorkspaceQuery(status = "stopped"))
+        assertEquals(1, controller.chipCount(WorkspaceFilter.Running))
+        controller.submit(row, WorkspaceAction.Stop)!!.join()
+        assertNull(controller.chipCount(WorkspaceFilter.Running))
+    }
+
     @Test fun `a late answer of a replaced query does not leak into the list or the counts`() = runBlocking {
         val gates = mutableMapOf<String, CompletableDeferred<WorkspacePage>>()
         val controller = WorkspaceController("u", WorkspaceBuilds(origin) { "" }, this, feedFor = { query ->
@@ -306,34 +332,18 @@ class WorkspaceControllerTest {
         freshPolling.cancelAndJoin()
     }
 
-    @Test fun `filter choices load once and retry only a failed load`() = runBlocking {
-        val gates = List(2) { CompletableDeferred<Unit>() }
-        var loads = 0
-        var ok = false
+    @Test fun `loaded choices stay and only a missing one is asked for again`() = runBlocking {
+        val template = WorkspaceFilterTemplate("go", "Go", "acme", "Acme")
+        val answers = ArrayDeque(listOf(
+            WorkspaceFilterChoices(templates = listOf(template), everyone = true),
+            WorkspaceFilterChoices(dormant = true, everyone = false)))
         val controller = WorkspaceController("u", WorkspaceBuilds(origin) { "" }, this,
-            feedFor = { WorkspaceFeed { WorkspacePage(emptyList(), 0) } },
-            filtersFor = {
-                loads++
-                gates.getOrNull(loads - 1)?.await()
-                if (ok) WorkspaceFilterChoices(emptyList(), true, false, false)
-                else WorkspaceFilterChoices(failed = true)
-            })
+            choicesFor = { answers.removeFirst() }) { WorkspaceFeed { WorkspacePage(emptyList(), 0) } }
         controller.loadChoices()
-        yield()
+        assertEquals(WorkspaceFilterChoices(listOf(template), null, true), controller.choices)
         controller.loadChoices()
-        assertEquals(1, loads)
-        gates[0].complete(Unit)
-        while (controller.choices == null) yield()
-        assertEquals(true, controller.choices?.failed)
+        assertEquals(WorkspaceFilterChoices(listOf(template), true, false), controller.choices)
         controller.loadChoices()
-        yield()
-        assertEquals(2, loads)
-        ok = true
-        gates[1].complete(Unit)
-        while (controller.choices?.failed == true) yield()
-        assertEquals(true, controller.choices?.dormant)
-        controller.loadChoices()
-        yield()
-        assertEquals(2, loads)
+        assertTrue(answers.isEmpty())
     }
 }

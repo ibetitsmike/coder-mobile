@@ -24,7 +24,7 @@ internal data class WorkspaceQuery(
     val search: String = "",
 ) {
     val value = listOfNotNull(
-        owner?.let { if (shared) "user:$it" else "owner:${quoted(it)}" },
+        owner?.let { (if (shared) "user:" else "owner:") + quoted(it) },
         status?.let { "status:${quoted(it)}" },
         template?.let { "template:${quoted(it)}" },
         organization?.let { "organization:${quoted(it)}" },
@@ -37,8 +37,6 @@ internal data class WorkspaceQuery(
     // (WorkspacesFilter.tsx inlineOptionsExclusive).
     fun withOutdated(on: Boolean) = copy(outdated = on, dormant = if (on) false else dormant)
     fun withDormant(on: Boolean) = copy(dormant = on, outdated = if (on) false else outdated)
-
-    fun withoutStatus() = copy(status = null)
 
     // needsQuotes: the backend splits unquoted elements on ':'.
     private fun quoted(value: String) = if (value.contains(' ') || value.contains(':')) "\"$value\"" else value

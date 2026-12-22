@@ -1,6 +1,7 @@
 package com.coder.agents.demo
 
 import com.coder.agents.auth.HttpFailure
+import com.coder.agents.chats.optional
 import java.time.Instant
 import java.util.UUID
 import okhttp3.HttpUrl
@@ -20,26 +21,22 @@ internal class DemoWorkspaces(fixture: (String) -> String) {
     private val agents = JSONObject(fixture("stopped-agents"))
     private val parameters = DemoParameters(fixture)
 
-    private companion object {
-        val filterToken = Regex("""([\w-]+):"([^"]+)"|([\w-]+):(\S+)""")
-    }
+    // The web's filter tokens (filterQuery.ts FILTER_TOKEN_RE), then bare terms.
+    private val filterTerm = Regex("""([\w-]+):"([^"]+)"|([\w-]+):(\S+)|\S+""")
 
-    // Filter tokens in the web's syntax (filterQuery.ts FILTER_TOKEN_RE). A
-    // quoted value survives spaces and colons; a bare term is a name
-    // substring. An unknown key fails like the server does.
-    private fun matches(workspace: JSONObject, term: String): Boolean {
-        val match = filterToken.matchEntire(term)
-            ?: return workspace.getString("name").contains(term, ignoreCase = true)
-        val key = match.groupValues[1].ifEmpty { match.groupValues[3] }
-        val value = match.groupValues[2].ifEmpty { match.groupValues[4] }
-        return when (key) {
+    // An unknown key fails like on the server.
+    private fun matches(workspace: JSONObject, term: MatchResult): Boolean {
+        val (quotedKey, quoted, bareKey, bare) = term.destructured
+        val value = quoted + bare
+        return when (quotedKey + bareKey) {
+            "" -> workspace.getString("name").contains(term.value, ignoreCase = true)
             "owner", "user" -> value == "me" ||
                 workspace.optString("owner_name").equals(value, ignoreCase = true)
             "status" -> workspace.getJSONObject("latest_build").getString("status").equals(value, ignoreCase = true)
             "template" -> workspace.optString("template_name").equals(value, ignoreCase = true)
             "organization" -> workspace.optString("organization_name").equals(value, ignoreCase = true)
             "outdated" -> value == "true" && workspace.optBoolean("outdated")
-            "dormant" -> value == "true" && workspace.optString("dormant_at").isNotEmpty()
+            "dormant" -> value == "true" && workspace.optional("dormant_at") != null
             else -> throw HttpFailure(400, "Invalid workspace search query.")
         }
     }
@@ -78,7 +75,7 @@ internal class DemoWorkspaces(fixture: (String) -> String) {
             }
             "workspaces" -> when {
                 id.isEmpty() -> {
-                    val terms = url.queryParameter("q").orEmpty().trim().split(' ').filter { it.isNotEmpty() }
+                    val terms = filterTerm.findAll(url.queryParameter("q").orEmpty()).toList()
                     val rows = workspaces.values.filter { workspace ->
                         terms.all { term -> matches(workspace, term) }
                     }.sortedByDescending { it.optBoolean("favorite") }
