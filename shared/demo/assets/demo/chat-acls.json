@@ -1,0 +1,26 @@
+{
+  "c27b3f26-8151-5236-863e-3db86343f3d1": {
+    "users": [
+      {
+        "id": "7c3b2e42-2222-57e5-90c6-d2a98de60c49",
+        "username": "sam",
+        "name": "Sam Ortiz",
+        "role": "read"
+      }
+    ],
+    "groups": [
+      {
+        "id": "aa11b2e42-4444-57e5-90c6-d2a98de60c49",
+        "name": "release-managers",
+        "display_name": "Release managers",
+        "total_member_count": 4,
+        "organization_id": "49e04d68-4a28-51fd-a09d-3f2bee09c587",
+        "role": "read"
+      }
+    ]
+  },
+  "73f98b45-d6ad-5d07-96d9-89ad69a8031b": {
+    "users": [],
+    "groups": []
+  }
+}

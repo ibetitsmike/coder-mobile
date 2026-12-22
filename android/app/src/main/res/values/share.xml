@@ -1,0 +1,24 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="share_title">Chat sharing</string>
+    <string name="share_copy_link">Copy link</string>
+    <string name="share_copied">Copied</string>
+    <string name="share_add">Add member</string>
+    <string name="share_placeholder">Search for user or group</string>
+    <string name="share_no_results">No users or groups found</string>
+    <string name="share_loading">Loading chat sharing</string>
+    <string name="share_open_menu">Open menu</string>
+    <string name="share_remove">Remove</string>
+    <string name="share_role_read">Read</string>
+    <string name="share_column_member">Member</string>
+    <string name="share_column_role">Role</string>
+    <string name="share_empty_title">No shared members or groups yet</string>
+    <string name="share_empty_message">Add a member or group using the controls above.</string>
+    <string name="share_added_member">Member added to chat.</string>
+    <string name="share_added_group">Group added to chat.</string>
+    <string name="share_removed_member">Member removed from chat.</string>
+    <string name="share_removed_group">Group removed from chat.</string>
+    <string name="share_group_everyone">All users</string>
+    <string name="share_group_one_member">1 member</string>
+    <string name="share_group_members" tools:ignore="PluralsCandidate">%1$d members</string>
+    <string name="share_failed">Something went wrong.</string>
+</resources>

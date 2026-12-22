@@ -34,6 +34,8 @@ internal class DemoSettings(private val fixture: (String) -> String) {
             "/api/v2/organizations/$org/chats/models" -> fixture("chat-models")
             "/api/v2/organizations/$org/chats/models/$last" -> models[last]?.toString()
             "/api/v2/organizations/$org/chats/model-overrides" -> fixture("model-overrides")
+            "/api/v2/organizations/$org/paginated-members" -> fixture("members")
+            "/api/v2/organizations/$org/groups" -> fixture("groups")
             "/api/v2/organizations/$org/members/me/chats/model-overrides" -> fixture("personal-model-overrides")
             "/api/v2/organizations/$org/mcp-servers", "/api/experimental/organizations/$org/skills" -> "[]"
             "/api/experimental/organizations/$org/members/me/skill-preferences" -> skillPreferences.toString()
@@ -52,7 +54,7 @@ internal class DemoSettings(private val fixture: (String) -> String) {
                 for (key in checks.keys()) {
                     val check = checks.getJSONObject(key)
                     val owner = check.getJSONObject("object").optString("owner_id")
-                    response.put(key, owner in setOf("me", user) && check.optString("action") != "share")
+                    response.put(key, owner in setOf("me", user))
                 }
                 response.toString()
             }

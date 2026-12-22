@@ -150,7 +150,25 @@ internal fun ChatActionHost(
     // Move up and Move down act on the pinned order from the list row only,
     // as the web reorders pins by drag in its sidebar (ChatMenuSurface.list).
     val moves = if (target.fromList) state.pinMoves(feed.rows.orEmpty(), id, feed.query) else PinMoves.none
-    val options = chat?.actions(source.userId, current != null, expanded, target.fromList)
+    // Asked once per opening of the menu and hidden while unknown (docs/06
+    // section 6.1). Keyed by the chat, not the target: choosing Share changes
+    // the target and must keep the answer.
+    var shareAllowed by remember(id) { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(id, chat != null) {
+        val summary = chat ?: return@LaunchedEffect
+        if (!summary.canActAsOwner(source.userId) || summary.parentId != null) return@LaunchedEffect
+        shareAllowed = try {
+            if (summary.organizationId == null) false else source.shareAllowed(summary)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: SessionExpired) {
+            onExpired()
+            false
+        } catch (_: Exception) {
+            false
+        }
+    }
+    val options = chat?.actions(source.userId, current != null, expanded, target.fromList, shareAllowed)
         .orEmpty().withPinMoves(moves)
     if (chat == null || action != null && (action !in options || !chat.enabled(action))) {
         LaunchedEffect(target) { state.dismiss() }
@@ -211,6 +229,19 @@ internal fun ChatActionHost(
             state.dismiss()
             val message = context.copyChatValue(chat, action)
             scope.launch { state.snackbar.showSnackbar(resources.getString(message)) }
+        }
+        ChatAction.Share -> {
+            // A fresh model every open keeps stale selections and errors out
+            // (ChatSharingPopover.tsx:84-93).
+            val model = remember(target) { ChatSharingModel(requireNotNull(chat), source, onExpired) }
+            // No optimistic update: the list refetches after a successful
+            // change (docs/06 section 6.2).
+            ChatSharingSheet(model, onDismiss = state::dismiss, notify = { message ->
+                scope.launch { state.snackbar.showSnackbar(resources.getString(message)) }
+            }, onChanged = {
+                currentFeed.refresh()
+                page?.refresh()
+            })
         }
         ChatAction.Pin, ChatAction.Unpin -> LaunchedEffect(target) { write(ChatEdit.Pin(action == ChatAction.Pin)) }
         ChatAction.MoveUp, ChatAction.MoveDown -> {

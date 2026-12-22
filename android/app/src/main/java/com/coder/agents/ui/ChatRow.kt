@@ -41,6 +41,8 @@ internal data class ChatRowData(
     val cost: String? = null,
     // The unpriced request note (ChatCostTooltip) that explains the badge.
     val costNote: String? = null,
+    // The root chat has explicit ACL entries (docs/06 section 3.6).
+    val shared: Boolean = false,
 ) {
     @Composable
     fun badge(): String? = if (status == "requires_action") stringResource(R.string.widget_needs_you) else null
@@ -57,6 +59,7 @@ internal data class ChatRowData(
             cost,
             costNote,
             if (unread) stringResource(R.string.chat_row_unread) else lineCounts?.text,
+            if (shared) stringResource(R.string.chat_row_shared) else null,
         ).joinToString(", ")
     }
 }
@@ -121,13 +124,21 @@ private fun Trailing(row: ChatRowData) {
             if (badge != null) RowMarker(row)
             Text(row.time, style = caption, color = colors.contentSecondary)
         }
-        if (badge != null) {
-            Surface(shape = RoundedCornerShape(6.dp), color = colors.badgeOrangeSurface,
-                border = BorderStroke(1.dp, colors.badgeOrangeBorder)) {
-                Text(badge, style = caption, color = colors.contentWarning,
-                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp))
+        // The shared icon sits beside the marker at the bottom of the right
+        // column (ChatTreeNode.tsx:386-391, docs/06 section 3.6).
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (row.shared) {
+                Icon(painterResource(R.drawable.ic_shared), stringResource(R.string.chat_row_shared),
+                    Modifier.size(14.dp), tint = colors.contentSecondary)
             }
-        } else RowMarker(row)
+            if (badge != null) {
+                Surface(shape = RoundedCornerShape(6.dp), color = colors.badgeOrangeSurface,
+                    border = BorderStroke(1.dp, colors.badgeOrangeBorder)) {
+                    Text(badge, style = caption, color = colors.contentWarning,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp))
+                }
+            } else RowMarker(row)
+        }
     }
 }
 

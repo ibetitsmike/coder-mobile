@@ -33,8 +33,20 @@ internal class DemoChats(
     private var nextReply = 0
     private var nextId = chats.values.flatMap { it.messages }.maxOf { it.getLong("id") } + 1
     private val userId by lazy { JSONObject(fixture("user")).getString("id") }
+    private val org = JSONArray(fixture("organizations")).getJSONObject(0).getString("id")
     private val projectPins = JSONArray(fixture("project-pins")).rows()
         .associate { it.getString("project_id") to it.getInt("pin_order") }.toMutableMap()
+    // GET and PATCH /api/v2/chats/{chat}/acl, the sheet's source of the
+    // shared flag on the chat rows.
+    private val acls = JSONObject(fixture("chat-acls")).let { all ->
+        chats.keys.associateWith { id ->
+            val acl = all.optJSONObject(id) ?: JSONObject()
+            Pair(
+                (acl.optJSONArray("users") ?: JSONArray()).rows().toMutableList(),
+                (acl.optJSONArray("groups") ?: JSONArray()).rows().toMutableList(),
+            )
+        }.toMutableMap().onEach { (id, acl) -> chats.getValue(id).row.put("shared", acl.first.isNotEmpty() || acl.second.isNotEmpty()) }
+    }
 
     fun handle(method: String, url: HttpUrl, body: JSONObject): String? {
         val path = url.encodedPath
@@ -78,6 +90,11 @@ internal class DemoChats(
             "prompts" -> JSONObject().put("prompts", JSONArray(chat.prompts().reversed().map { JSONObject().put("text", it) })).toString()
             "diff" -> (JSONObject(fixture("chat-diffs")).optJSONObject(chat.id) ?: JSONObject().put("chat_id", chat.id)).toString()
             "cost" -> JSONObject(fixture("chat-costs")).optJSONObject(chat.id)?.toString()
+            "acl" -> when (method) {
+                "GET" -> chat.acl()
+                "PATCH" -> chat.changeAcl(body)
+                else -> null
+            }
             else -> null
         }
     }
@@ -171,6 +188,45 @@ internal class DemoChats(
             }
         }
         for ((chatId, order) in updates) chats.getValue(chatId).row.put("pin_order", order)
+    }
+
+    // UpdateChatACL: one entry per user or group, role "read" adds and ""
+    // removes (ChatSharingPopover.tsx:244-309). The row's shared flag tracks
+    // the entries, as Shared in the Chat record (typesGenerated.ts:2210-2213).
+    private fun Chat.acl(): String {
+        val (users, groups) = acls.getOrPut(id) { Pair(mutableListOf(), mutableListOf()) }
+        return JSONObject().put("users", JSONArray(users)).put("groups", JSONArray(groups)).toString()
+    }
+
+    private fun Chat.changeAcl(body: JSONObject): String {
+        val (people, circles) = acls.getOrPut(id) { Pair(mutableListOf(), mutableListOf()) }
+        val members = (JSONObject(fixture("members")).optJSONArray("members") ?: JSONArray()).rows()
+        val directory = JSONArray(fixture("groups")).rows()
+        fun apply(rows: MutableList<JSONObject>, roles: JSONObject, fill: (String) -> JSONObject) {
+            for (key in roles.keys()) {
+                val at = rows.indexOfFirst { it.getString("id") == key }
+                if (roles.getString(key).isEmpty()) {
+                    if (at >= 0) rows.removeAt(at)
+                } else {
+                    val entry = fill(key)
+                    if (at >= 0) rows[at] = entry else rows.add(entry)
+                }
+            }
+        }
+        body.optJSONObject("user_roles")?.let { roles -> apply(people, roles) { key ->
+            val member = members.firstOrNull { it.getString("user_id") == key }
+            JSONObject().put("id", key).put("username", member?.getString("username") ?: key)
+                .put("name", member?.opt("name")).put("role", roles.getString(key))
+        } }
+        body.optJSONObject("group_roles")?.let { roles -> apply(circles, roles) { key ->
+            val group = directory.firstOrNull { it.getString("id") == key }
+            JSONObject().put("id", key).put("name", group?.getString("name") ?: key)
+                .put("display_name", group?.opt("display_name"))
+                .put("total_member_count", group?.optInt("total_member_count") ?: 1)
+                .put("organization_id", org).put("role", roles.getString(key))
+        } }
+        row.put("shared", people.isNotEmpty() || circles.isNotEmpty())
+        return ""
     }
 
     // Project summaries and pin mutations. Pins are per user and the counts

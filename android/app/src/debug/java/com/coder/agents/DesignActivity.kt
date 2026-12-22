@@ -30,6 +30,12 @@ import com.coder.agents.chats.ChatProject
 import com.coder.agents.chats.ChatQuery
 import com.coder.agents.chats.ChatSource
 import com.coder.agents.chats.ChatWatch
+import com.coder.agents.chats.ChatSharingModel
+import com.coder.agents.chats.ChatAcl
+import com.coder.agents.chats.ShareDirectory
+import com.coder.agents.chats.ShareOption
+import com.coder.agents.chats.ShareGroup
+import com.coder.agents.chats.ShareMember
 import com.coder.agents.chats.ChatCost
 import com.coder.agents.chats.ProjectPins
 import com.coder.agents.chats.matches
@@ -39,6 +45,8 @@ import com.coder.agents.conversation.*
 import com.coder.agents.git.*
 import com.coder.agents.ui.AccountButton
 import com.coder.agents.ui.ChatActions
+import com.coder.agents.ui.ChatSharingSheet
+import com.coder.agents.ui.ShareTargetPicker
 import com.coder.agents.ui.RenameChatDialog
 import com.coder.agents.ui.RenameDraft
 import com.coder.agents.ui.chatStatus
@@ -67,6 +75,7 @@ import com.coder.agents.workspaces.WorkspacePage
 import java.io.IOException
 import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
@@ -175,6 +184,16 @@ class DesignActivity : ComponentActivity() {
                             SampleThread(composer, { screen = "04-chats" }) { screen = "07-panel-git" }
                             if (screen == "07-panel-git") SampleGit(composer) { screen = "06-conversation" }
                         }
+                        "chat-sharing", "chat-sharing-picker" -> {
+                            val chat = remember { sampleChats().first { it.id == "3" } }
+                            val model = remember { ChatSharingModel(chat, SampleSource, expired = {}) }
+                            LaunchedEffect(model.attempt) { model.load() }
+                            if (screen == "chat-sharing-picker") {
+                                ShareTargetPicker(model, onDismiss = { screen = "chat-sharing" })
+                            } else {
+                                ChatSharingSheet(model, onDismiss = ::finish, notify = {})
+                            }
+                        }
                         "work-summary" -> ConversationScreen(remember { sampleSteps() }, onBack = ::finish, onRetry = {}, onOlder = {}) {}
                         "08-composer-model-picker", "new-chat-organization" -> composer.NewChat { screen = "04-chats" }
                         else -> WelcomeScreen(onConnect = { screen = "02-deployment-url" }, onDocs = ::finish)
@@ -189,12 +208,38 @@ private object SampleSource : ChatSource {
     // The pinned reorder example adds a second pin so the sheet of the last
     // pinned chat shows both Move up and Move down.
     var secondPin = false
+    // The sharing sheets share one ACL and directory so remove and add work.
+    private var sharedAcl = ChatAcl(
+        groups = listOf(ShareGroup("g", "release", "Release managers", 4, "org")),
+        users = listOf(ShareMember("u", "priya", "Priya Sharma", null)),
+    )
+    private val directory = ShareDirectory(
+        members = listOf(
+            ShareMember("u", "priya", "Priya Sharma", "priya@example.com"),
+            ShareMember("u2", "sam", "Sam Ortiz", "sam@example.com"),
+        ),
+        groups = listOf(
+            ShareGroup("g", "release", "Release managers", 4, "org"),
+            ShareGroup("g2", "platform", "Platform team", 7, "org"),
+        ),
+    )
     // The projects screens add the shared Docs project; the project page also
     // adds an older Platform API chat and prices its chats.
     var sharedProjects = false
     var pageSample = false
     override val userId = "sample"
+    override val origin = "https://coder.example.com".toHttpUrl()
     override val writes = ChatWrites { _, _ -> }
+    override suspend fun chatAcl(chatId: String): ChatAcl = sharedAcl
+    override suspend fun changeAcl(chatId: String, target: ShareOption, read: Boolean) {
+        sharedAcl = when (target) {
+            is ShareOption.User -> sharedAcl.copy(users = sharedAcl.users.filter { it.id != target.id } + listOfNotNull(target.member.takeIf { read }))
+            is ShareOption.Group -> sharedAcl.copy(groups = sharedAcl.groups.filter { it.id != target.id } + listOfNotNull(target.group.takeIf { read }))
+        }
+    }
+
+    override suspend fun shareDirectory(organization: String) = directory
+    override suspend fun shareAllowed(chat: ChatSummary) = chat.id != "5"
     override suspend fun propose(id: String) = "Add workspace quota endpoint"
     override suspend fun workspaceName(chat: ChatSummary) = if (chat.id == "3") "quota-api" else null
 
@@ -271,7 +316,8 @@ private fun sampleChats(secondPin: Boolean = false, pageSample: Boolean = false)
         ChatSummary("2", "Fix flaky provisioner test", "running", now,
             projectId = "r", lastTurn = "Sonnet streaming…", diffs = listOf(ChatDiff(DiffRef("", ""), "draft", "https://example.com/org/api/pull/5", 42, 7))),
         ChatSummary("3", "Add workspace quota endpoint", "waiting", now.minusSeconds(3600),
-            projectId = "p", workspaceId = "workspace", lastTurn = "Opened PR #18402 with tests", diffs = listOf(ChatDiff(DiffRef("", ""), "open", "https://example.com/org/api/pull/18402", 318, 24))),
+            projectId = "p", workspaceId = "workspace", lastTurn = "Opened PR #18402 with tests", shared = true,
+            diffs = listOf(ChatDiff(DiffRef("", ""), "open", "https://example.com/org/api/pull/18402", 318, 24))),
         ChatSummary("4", "Investigate slow dashboard queries", "error", now.minusSeconds(18000),
             projectId = "d", lastTurn = "Workspace startup failed"),
         ChatSummary("5", "Draft release notes for 2.35", "paused", now.minusSeconds(21600)),
@@ -291,6 +337,7 @@ private fun SampleThread(composer: SampleComposer, back: (() -> Unit)?, panel: B
     var row by retain { mutableStateOf(sampleChats().first { it.id == "2" }) }
     var menu by remember { mutableStateOf(false) }
     var rename by remember { mutableStateOf(false) }
+    var sharing by remember { mutableStateOf(false) }
     val current = view.copy(record = view.record?.copy(title = row.title))
     ConversationScreen(current, onBack = back, onRetry = {}, onOlder = {}, onPanel = toggle,
         panelOpen = panel, onActions = if (panel) null else ({ menu = true })) {
@@ -299,16 +346,23 @@ private fun SampleThread(composer: SampleComposer, back: (() -> Unit)?, panel: B
     if (menu) {
         val project = "Reliability"
         val subtitle = listOfNotNull(chatStatus(row.status), view.workspaceName, project).joinToString(" · ")
-        ChatActions(row, subtitle, project, null, row.actions(SampleSource.userId, current = true, listRow = false), onAction = { action ->
+        ChatActions(row, subtitle, project, null, row.actions(SampleSource.userId, current = true,
+            listRow = false, canShare = true), onAction = { action ->
             menu = false
             when (action) {
                 ChatAction.Pin -> row = row.copy(pinOrder = 1)
                 ChatAction.Unpin -> row = row.copy(pinOrder = null)
                 ChatAction.Rename -> rename = true
+                ChatAction.Share -> sharing = true
                 ChatAction.CopyId -> context.copyChatValue(row, action)
                 else -> Unit
             }
         }, onDismiss = { menu = false })
+    }
+    if (sharing) {
+        val model = remember { ChatSharingModel(row, SampleSource, expired = {}) }
+        LaunchedEffect(model.attempt) { model.load() }
+        ChatSharingSheet(model, onDismiss = { sharing = false }, notify = {})
     }
     if (rename) RenameChatDialog(row.title, saving = false, draft = remember(row.id) { RenameDraft(row.id) },
         onSave = { row = row.copy(title = it); rename = false }, onPropose = { SampleSource.propose(row.id) },

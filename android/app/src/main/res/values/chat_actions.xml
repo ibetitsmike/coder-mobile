@@ -8,6 +8,7 @@
     <string name="action_mark_unread">Mark as unread</string>
     <string name="action_rename">Rename</string>
     <string name="action_move">Move to project</string>
+    <string name="action_share">Share chat</string>
     <string name="action_view_pull_request">View pull request</string>
     <string name="action_copy_id">Copy ID</string>
     <string name="action_copy_branch">Copy branch</string>
