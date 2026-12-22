@@ -80,7 +80,12 @@ internal fun gitPanelContent(feed: ConversationFeed, view: ConversationView, cha
     }
     return { pane ->
         GitPanelView(views, selected, panel, result, waiting, editable, pane, view.composer.draft.comments,
-            tabs = { PanelTabs(pane, panel.tab) { navigate(panel.copy(tab = it)) } },
+            tabs = {
+                PanelTabBar(feed, view, pane, panel.tab,
+                    terminal = feed.terminals != null && view.record?.workspaceId != null) {
+                    navigate(panel.copy(tab = it))
+                }
+            },
             overview = if (panel.tab == PanelTab.Summary) ({
                 ChatOverviewTab(feed, view, chat, if (workspace == null) WorkingTree() else tree, onExpired, onOpenWorkspace) {
                     navigate(GitPanel(it))

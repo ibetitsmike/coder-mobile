@@ -59,6 +59,10 @@ internal data class AgentMetadata(
 // or disabled health. An unknown health value stays out.
 internal val AgentApp.offered get() = !hidden && health in setOf("healthy", "disabled")
 
+// isWorkspaceAppEmbeddable (site/src/modules/apps/apps.ts:306-308): the app
+// renders inside the panel instead of opening outside it.
+internal val AgentApp.embeddable get() = !hidden && !(external && url != null) && command == null
+
 // A workspace agent's display state (docs/08 section 4.5), with a tone for
 // the color of the row's status text.
 internal enum class AgentState(val label: Int, val tone: AgentTone) {
@@ -126,7 +130,7 @@ private fun decodeWorkspaceAgent(row: JSONObject): WorkspaceAgent {
     )
 }
 
-private fun decodeAgentApps(apps: JSONArray?): List<AgentApp> = buildList {
+internal fun decodeAgentApps(apps: JSONArray?): List<AgentApp> = buildList {
     if (apps == null) return@buildList
     for (index in 0 until apps.length()) {
         val row = apps.optJSONObject(index) ?: continue
@@ -152,7 +156,7 @@ private fun decodeAgentApp(row: JSONObject) = AgentApp(
     hidden = row.optBoolean("hidden"),
 )
 
-private fun JSONArray?.strings(): List<String> = buildList {
+internal fun JSONArray?.strings(): List<String> = buildList {
     if (this@strings == null) return@buildList
     for (index in 0 until length()) (opt(index) as? String)?.takeIf { it.isNotBlank() }?.let { add(it) }
 }

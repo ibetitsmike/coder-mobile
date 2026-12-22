@@ -10,6 +10,12 @@
     <string name="panel_new_terminal_tab">New terminal tab</string>
     <string name="panel_new_terminal">New terminal</string>
     <string name="panel_terminal_empty">No terminal is open.</string>
+    <string name="panel_add_panel">Add panel</string>
+    <string name="panel_browser">Browser</string>
+    <string name="panel_ports">Ports</string>
+    <string name="panel_ports_count">Ports (%1$d)</string>
+    <string name="panel_no_ports">No open ports detected.</string>
+    <string name="panel_port">Port %1$d</string>
     <string name="terminal_start">Start workspace</string>
     <string name="terminal_update">Update and start</string>
     <string name="terminal_start_failed">Failed to start workspace.</string>

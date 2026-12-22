@@ -3,6 +3,9 @@ package com.coder.agents.conversation
 import com.coder.agents.auth.Session
 import com.coder.agents.auth.watch
 import com.coder.agents.chats.optional
+import com.coder.agents.workspaces.AgentApp
+import com.coder.agents.workspaces.decodeAgentApps
+import com.coder.agents.workspaces.strings
 import com.coder.agents.workspaces.validWorkspaceId
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -26,6 +29,8 @@ internal data class BoundAgent(
     val logsOverflowed: Boolean,
     val status: String? = null,
     val lifecycle: String? = null,
+    val apps: List<AgentApp> = emptyList(),
+    val displayApps: List<String> = emptyList(),
 )
 
 internal data class BoundWorkspace(
@@ -68,6 +73,8 @@ internal data class BoundWorkspace(
                     id to BoundAgent(
                         id, row.string("name"), row.optional("status") == "connected", row.opt("logs_overflowed") == true,
                         row.optional("status"), row.optional("lifecycle_state"),
+                        apps = decodeAgentApps(row.optJSONArray("apps")),
+                        displayApps = row.optJSONArray("display_apps").strings(),
                     )
                 },
                 connectedRoot = agents.any { it.optional("parent_id").isNullOrEmpty() && it.optional("status") == "connected" },

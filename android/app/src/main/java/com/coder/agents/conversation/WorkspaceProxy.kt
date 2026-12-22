@@ -1,6 +1,9 @@
 package com.coder.agents.conversation
 
 import com.coder.agents.auth.Session
+import com.coder.agents.workspaces.AgentApp
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
@@ -39,6 +42,40 @@ internal val ConversationView.portForwardAgent: BoundAgent?
         if (agent.name.isBlank() || bound.name.isBlank() || bound.owner.isBlank()) return null
         return agent
     }
+
+// The agent whose ports the panel polls (ChatPanelModel.portsAgentID over
+// canShowPortForwarding, usePortsData.ts:17-24).
+internal val ConversationView.portsAgentID: String?
+    get() {
+        val agent = portForwardAgent ?: return null
+        val wildcard = proxyWildcard ?: return null
+        if (wildcard.isBlank() || "port_forwarding_helper" !in agent.displayApps || !agent.connected) return null
+        return agent.id
+    }
+
+// The session token placeholder the backend substitutes in external app URLs
+// (apps.ts SESSION_TOKEN_PLACEHOLDER).
+internal const val sessionTokenPlaceholder = "\$SESSION_TOKEN"
+
+// getAppHref (site/src/modules/apps/apps.ts:131-168) for the panel's bound
+// workspace and agent. An external app that wants a session token, or whose
+// URL does not parse, has no link (WorkspaceAppLink.blocked).
+internal fun panelAppUrl(app: AgentApp, workspace: BoundWorkspace, agent: BoundAgent,
+    origin: HttpUrl, wildcard: String?): HttpUrl? {
+    if (app.external) {
+        val url = app.url ?: return null
+        if (sessionTokenPlaceholder in url && !url.startsWith("http")) return null
+        return url.toHttpUrlOrNull()
+    }
+    if (app.command != null) return null
+    if (wildcard?.isNotBlank() == true && app.subdomain && app.subdomainName != null) {
+        return "${origin.scheme}://${wildcard.replace("*", app.subdomainName)}/".toHttpUrlOrNull()
+    }
+    // The backend redirects a path app without the trailing slash.
+    return origin.newBuilder().encodedPath("/").addPathSegment("@${workspace.owner}")
+        .addPathSegment("${workspace.name}.${agent.name}").addPathSegment("apps").addPathSegment(app.slug)
+        .addPathSegment("").build()
+}
 
 internal val ConversationView.portForwardHost: PortForwardHost?
     get() {

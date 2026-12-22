@@ -15,6 +15,8 @@ import com.coder.agents.git.GitPanel
 import com.coder.agents.terminal.TerminalHost
 import com.coder.agents.terminal.TerminalTarget
 import com.coder.agents.workspaces.BuildRequests
+import com.coder.agents.workspaces.ListeningPort
+import com.coder.agents.workspaces.PortProtocolPreference
 import com.coder.agents.workspaces.validWorkspaceId
 import java.io.IOException
 import java.io.OutputStream
@@ -116,6 +118,7 @@ internal data class ConversationView(
     val proxyWildcard: String? = null,
     val starting: Boolean = false,
     val startError: StartError? = null,
+    val ports: List<ListeningPort>? = null,
 ) {
     fun actionSummary(row: ChatSummary?): ChatSummary? {
         val record = record ?: return null
@@ -145,7 +148,11 @@ internal class ConversationFeed(
     chatCost: suspend (String) -> ChatCost? = { null },
     // Null where no terminal can be reached, as in the demo.
     private val terminalFor: ((title: String, TerminalTarget) -> TerminalHost)? = null,
+    // The listening ports' http or https, shared with the workspace page
+    // (SignInModel passes the workspaceDetail protocol).
+    internal val portsPreference: PortProtocolPreference = PortProtocolPreference({ null }, { _, _ -> }),
 ) {
+    val origin get() = session.account.origin
     val mcpConnections = session.account.origin.mcpConnections
     @Volatile private var visitMcp: List<String>? = null
     private val requests = ConversationRequests(session.account.origin, id)

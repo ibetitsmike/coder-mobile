@@ -109,7 +109,8 @@ internal class SignedIn(
         override fun create(key: String) = ConversationFeed(session, key, drafts = drafts, preference = read,
             save = save, proxy = proxy, skillDirectory = skills, savedDrafts = savedDrafts, writes = writes,
             costVisible = chats::showsCost, chatCost = chats::chatCost,
-            terminalFor = if (session.demo != null) null else { title, target -> TerminalHost(title, target, session, scope) })
+            terminalFor = if (session.demo != null) null else { title, target -> TerminalHost(title, target, session, scope) },
+            portsPreference = workspaceDetail.protocol)
 
         override fun entryRemoved(evicted: Boolean, key: String, oldValue: ConversationFeed, newValue: ConversationFeed?) {
             if (evicted) oldValue.close()

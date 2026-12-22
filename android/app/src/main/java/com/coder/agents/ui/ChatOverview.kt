@@ -62,13 +62,15 @@ import kotlinx.coroutines.delay
 private const val collapsedRows = 3
 
 @Composable
-internal fun PanelTabs(pane: Boolean, tab: PanelTab, terminal: Boolean = false, onSelect: (PanelTab) -> Unit) {
+internal fun PanelTabs(pane: Boolean, tab: PanelTab, terminal: Boolean = false,
+    modifier: Modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = if (pane) 12.dp else 0.dp),
+    onSelect: (PanelTab) -> Unit) {
     val labels = buildList {
         add(if (pane) R.string.overview_title else R.string.overview_summary)
         add(R.string.git_title)
         if (terminal) add(R.string.panel_tab_terminal)
     }
-    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = if (pane) 12.dp else 0.dp)) {
+    SingleChoiceSegmentedButtonRow(modifier) {
         labels.forEachIndexed { index, label ->
             val value = when (index) {
                 0 -> PanelTab.Summary
