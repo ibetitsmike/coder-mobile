@@ -1,5 +1,8 @@
 package com.coder.agents.ui
 
+import androidx.compose.runtime.saveable.SaverScope
+import com.coder.agents.chats.ChatFilters
+import com.coder.agents.chats.saved
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -64,5 +67,48 @@ class ChatSelectionTest {
             selection.chatId = "chat"
             assertFalse(selection.backToChats)
         }
+    }
+
+    @Test fun `back from Projects reaches the chats only from the list itself`() {
+        val selection = ChatSelection().apply { managingProjects = true }
+        assertTrue(selection.backToChats)
+        selection.projectPage = "page"
+        assertFalse(selection.backToChats)
+        selection.projectPage = null
+        // A notification can open a chat while the list shows.
+        selection.chatId = "chat"
+        assertFalse(selection.backToChats)
+    }
+
+    @Test fun `selection saves and restores every field across rotation`() {
+        val selection = ChatSelection().apply {
+            open("chat-1")
+            filters = ChatFilters(unread = true)
+            projectId = "p"
+            managingProjects = true
+            projectPage = "page"
+            creatingProjectId = "page"
+        }
+        val scope = object : SaverScope { override fun canBeSaved(value: Any): Boolean = true }
+        val saved = with(scope) { with(ChatSelection.saver) { save(selection) } }
+        val restored = ChatSelection.saver.restore(saved!!)!!
+        assertEquals(HomeSection.Agents, restored.section)
+        assertEquals("chat-1", restored.chatId)
+        assertEquals(ChatFilters(unread = true), restored.filters)
+        assertEquals("p", restored.projectId)
+        assertTrue(restored.managingProjects)
+        assertEquals("page", restored.projectPage)
+        assertEquals("page", restored.creatingProjectId)
+        assertFalse(restored.creating)
+    }
+
+    @Test fun `a saved workspace return restores the hidden destination`() {
+        val saved = listOf(ChatFilters.default.saved(), "", "chat-1", "false", "Workspaces", "true", "false", "", "")
+        val restored = ChatSelection.saver.restore(saved)!!
+        assertEquals(HomeSection.Workspaces, restored.section)
+        assertFalse(restored.backToChats)
+        restored.close()
+        assertEquals(HomeSection.Workspaces, restored.section)
+        assertTrue(restored.backToChats)
     }
 }

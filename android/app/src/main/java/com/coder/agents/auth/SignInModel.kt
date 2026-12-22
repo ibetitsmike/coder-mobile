@@ -17,6 +17,7 @@ import com.coder.agents.Launcher
 import com.coder.agents.R
 import com.coder.agents.alerts.AgentAlerts
 import com.coder.agents.chats.DeploymentChats
+import com.coder.agents.chats.ProjectPins
 import com.coder.agents.conversation.ChatDraftStore
 import com.coder.agents.conversation.Composer
 import com.coder.agents.conversation.ConversationFeed
@@ -91,6 +92,7 @@ internal class SignedIn(
     val workspaceLogs = WorkspaceToolLogs(session, workspaces.builds, expired)
     val alerts = if (session.demo == null) AgentAlerts(application, session, prefs, scope, workspaces, expired) else null
     val chats = DeploymentChats(session, { chat, kind -> alerts?.observe(chat, kind) })
+    val pins = ProjectPins(session)
     private val drafts = ConcurrentHashMap<String, Composer>()
     private val proxy = WorkspaceProxy(session)
     val workspaceDetail = WorkspaceDetailFeed(session, workspaces.builds.requests, wildcard = proxy::wildcard)

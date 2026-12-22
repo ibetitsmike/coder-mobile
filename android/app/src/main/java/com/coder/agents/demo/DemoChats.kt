@@ -33,10 +33,24 @@ internal class DemoChats(
     private var nextReply = 0
     private var nextId = chats.values.flatMap { it.messages }.maxOf { it.getLong("id") } + 1
     private val userId by lazy { JSONObject(fixture("user")).getString("id") }
+    private val projectPins = JSONArray(fixture("project-pins")).rows()
+        .associate { it.getString("project_id") to it.getInt("pin_order") }.toMutableMap()
 
     fun handle(method: String, url: HttpUrl, body: JSONObject): String? {
         val path = url.encodedPath
         if (path == "/api/experimental/chats/projects") return fixture("projects")
+        if (path == "/api/experimental/chats/projects/summaries") return projectSummaries()
+        if (path == "/api/experimental/chats/projects/pins/order") {
+            if (method != "PUT") return null
+            reorderProjectPins(body.getJSONArray("project_ids"))
+            return ""
+        }
+        val segments = url.pathSegments
+        if (method in setOf("PUT", "DELETE") && segments.size == 8 && segments[2] == "organizations" &&
+            segments[4] == "chats" && segments[5] == "projects" && segments[7] == "pin") {
+            setProjectPin(segments[6], method == "PUT")
+            return ""
+        }
         if (path == root) return if (method == "POST") create(body) else list(url)
         if (path == "$root/by-workspace") {
             val links = JSONObject()
@@ -157,6 +171,54 @@ internal class DemoChats(
             }
         }
         for ((chatId, order) in updates) chats.getValue(chatId).row.put("pin_order", order)
+    }
+
+    // Project summaries and pin mutations. Pins are per user and the counts
+    // cover only the caller's own chats (DECISIONS O8 amendment, 2026-12-09);
+    // the activity marks follow loadedActivity's precedence.
+    private fun projectSummaries(): String {
+        val rows = JSONArray()
+        for (project in JSONArray(fixture("projects")).rows()) {
+            val id = project.getString("id")
+            val own = chats.values.filter { chat ->
+                !chat.archived && chat.row.optString("owner_id") == userId && chat.row.optString("project_id") == id
+            }
+            val statuses = own.map { it.row.getString("status") }
+            val summary = JSONObject()
+                .put("project_id", id)
+                .put("pinned", projectPins.containsKey(id))
+                .put("pin_order", projectPins[id] ?: 0)
+                .put("own_chat_count", own.size)
+                .put("own_unread_count", own.count { it.row.optBoolean("has_unread") })
+                .put("own_running", statuses.any { it == "running" || it == "interrupting" })
+                .put("own_needs_attention", statuses.any { it == "requires_action" || it == "error" || it == "paused" })
+            own.maxOfOrNull { Instant.parse(it.row.getString("updated_at")) }
+                ?.let { summary.put("last_activity_at", it.toString()) }
+            rows.put(summary)
+        }
+        return rows.toString()
+    }
+
+    private fun setProjectPin(project: String, pinned: Boolean) {
+        if (pinned) {
+            if (project !in projectPins) projectPins[project] = (projectPins.values.maxOrNull() ?: 0) + 1
+        } else {
+            projectPins.remove(project)
+        }
+    }
+
+    // updateChatProjectPins: the listed pins take 1, 2, ... in that order and
+    // the caller's other pins follow in their current order.
+    private fun reorderProjectPins(listed: JSONArray) {
+        val ids = List(listed.length()) { listed.getString(it) }
+        val place = ids.withIndex().associate { (index, id) -> id to index }
+        val current = projectPins.entries.sortedBy { it.value }.map { it.key }
+        val orders = current
+            .mapIndexed { index, id -> Triple(place[id] ?: ids.size, index, id) }
+            .sortedWith(compareBy({ it.first }, { it.second }))
+            .mapIndexed { index, (_, _, id) -> id to index + 1 }
+        projectPins.clear()
+        for ((id, order) in orders) projectPins[id] = order
     }
 
     private inner class Chat(val row: JSONObject, val messages: MutableList<JSONObject>) {

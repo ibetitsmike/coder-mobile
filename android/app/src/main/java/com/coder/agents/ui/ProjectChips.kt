@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.coder.agents.R
@@ -115,19 +116,19 @@ internal fun ProjectTile(project: ChatProject, loadIcon: Boolean = true) {
 }
 
 @Composable
-internal fun IconTile(name: String, source: String?, loadIcon: Boolean = true) {
+internal fun IconTile(name: String, source: String?, loadIcon: Boolean = true, size: Dp = 20.dp) {
     val icon = LocalProjectIcons.current?.image(source, loadIcon)
     val colors = CoderTheme.colors
     Box(
-        Modifier.clearAndSetSemantics {}.size(20.dp).background(colors.surfaceSecondary, RoundedCornerShape(4.dp))
-            .border(1.dp, colors.borderDefault, RoundedCornerShape(4.dp)),
+        Modifier.clearAndSetSemantics {}.size(size).background(colors.surfaceSecondary, RoundedCornerShape(size / 5))
+            .border(1.dp, colors.borderDefault, RoundedCornerShape(size / 5)),
         contentAlignment = Alignment.Center,
     ) {
-        if (icon != null) Image(icon, null, Modifier.size(16.dp))
+        if (icon != null) Image(icon, null, Modifier.size(size * 0.8f))
         else Text(
             if (name.isEmpty()) "" else String(Character.toChars(name.codePointAt(0))).uppercase(),
             style = CoderTheme.type.label,
-            fontSize = 10.sp,
+            fontSize = (size.value * 0.5f).sp,
             maxLines = 1,
             color = colors.contentSecondary,
         )

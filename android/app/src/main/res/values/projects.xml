@@ -1,7 +1,61 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="projects_title">Projects</string>
+    <string name="projects_intro">A project gives its chats shared instructions and skills.</string>
+    <string name="projects_tab_yours">Your projects</string>
+    <string name="projects_tab_shared">Shared with you</string>
+    <string name="projects_pinned">Pinned</string>
+    <string name="projects_empty_yours_title">No projects yet</string>
+    <string name="projects_empty_yours_description">Projects group related chats and give each one shared instructions, skills, and memory.</string>
+    <string name="projects_empty_shared_title">No shared projects yet</string>
+    <string name="projects_empty_shared_description">Projects that other users share with you appear here.</string>
+    <string name="projects_only_you">Only you</string>
+    <string name="projects_activity_needs_attention">Needs attention</string>
+    <string name="projects_activity_thinking">Thinking</string>
+    <string name="projects_activity_none">No chats</string>
+    <string name="projects_member_one">1 member</string>
+    <string name="projects_member_many" tools:ignore="PluralsCandidate">%1$d members</string>
+    <string name="projects_group_one">1 group</string>
+    <string name="projects_group_many" tools:ignore="PluralsCandidate">%1$d groups</string>
+    <string name="projects_everyone">Everyone</string>
+    <string name="projects_last_activity">Last activity %1$s</string>
+    <string name="projects_pin">Pin project</string>
+    <string name="projects_unpin">Unpin project</string>
+    <string name="projects_move_up">Move up</string>
+    <string name="projects_move_down">Move down</string>
+    <string name="projects_pin_failed">Failed to pin project.</string>
+    <string name="projects_unpin_failed">Failed to unpin project.</string>
+    <string name="projects_reorder_failed">Failed to reorder pinned projects.</string>
+    <string name="projects_page_loading">Loading project</string>
+    <string name="projects_page_not_found">Project not found</string>
+    <string name="projects_page_failed">Failed to load project</string>
+    <string name="projects_page_new_chat">New Chat in Project</string>
+    <string name="projects_chats_title">Chats</string>
+    <string name="projects_chats_empty">No chats yet. Every chat will leverage the same settings and history.</string>
+    <string name="projects_cost_unpriced_one">1 request used a model without configured pricing, so cost may be underreported.</string>
+    <string name="projects_cost_unpriced_many" tools:ignore="PluralsCandidate">%1$d requests used a model without configured pricing, so cost may be underreported.</string>
+
+    <plurals name="projects_activity_unread">
+        <item quantity="one">1 unread</item>
+        <item quantity="other">%1$d unread</item>
+    </plurals>
+    <plurals name="projects_activity_read">
+        <item quantity="one">1 read</item>
+        <item quantity="other">%1$d read</item>
+    </plurals>
+    <plurals name="projects_a11y_unread">
+        <item quantity="one">1 unread chat</item>
+        <item quantity="other">%1$d unread chats</item>
+    </plurals>
+    <plurals name="projects_a11y_read">
+        <item quantity="one">1 read chat</item>
+        <item quantity="other">%1$d read chats</item>
+    </plurals>
     <plurals name="projects_count">
         <item quantity="one">%1$d chat</item>
+        <item quantity="other">%1$d chats</item>
+    </plurals>
+    <plurals name="projects_page_chats_count">
+        <item quantity="one">1 chat</item>
         <item quantity="other">%1$d chats</item>
     </plurals>
 </resources>

@@ -1,5 +1,9 @@
 package com.coder.agents.demo
 
+import com.coder.agents.chats.ProjectPins
+import com.coder.agents.chats.decodeProjects
+import com.coder.agents.chats.pinnedIDs
+import com.coder.agents.chats.projectsUrl
 import com.coder.agents.alerts.InboxRequests
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.auth.Session
@@ -33,6 +37,27 @@ class DemoServerTest {
             requireNotNull(javaClass.getResourceAsStream("/demo/$name.json")).bufferedReader().use { it.readText() }
         }
         try { test(server.session()) } finally { server.close() }
+    }
+
+    @Test fun `demo project pins follow the client optimistic order`() = runBlocking {
+        demo { session ->
+            val pins = ProjectPins(session)
+            pins.load()
+            val projects = decodeProjects(session.get(projectsUrl(session.account.origin))).associateBy { it.name }
+            val storefront = "866d1d14-3758-55d9-a655-71edda26d9d1"
+            val mobile = "f128273b-8938-5be4-bff5-8de3855b0d66"
+            val design = "0b5c7a2e-6f1d-5a3c-8e9b-4d2f6a7c1e05"
+            assertEquals(listOf(storefront, mobile), pins.summaries.orEmpty().pinnedIDs())
+            val own = pins.summaries.orEmpty().first { it.projectId == storefront }
+            assertEquals(2, own.ownChatCount)
+            assertEquals(1, own.ownUnreadCount)
+            pins.pin(projects.getValue("Design system"))
+            assertEquals(listOf(storefront, mobile, design), pins.summaries.orEmpty().pinnedIDs())
+            pins.unpin(projects.getValue("Mobile app"))
+            assertEquals(listOf(storefront, design), pins.summaries.orEmpty().pinnedIDs())
+            pins.reorder(listOf(design, storefront))
+            assertEquals(listOf(design, storefront), pins.summaries.orEmpty().pinnedIDs())
+        }
     }
 
     @Test fun `stream and history agree after a turn, compaction and clear`() = runBlocking {

@@ -41,14 +41,18 @@ internal data class ChatQuery(
     val filters: ChatFilters = ChatFilters.default,
     val search: String = "",
     val projectId: String? = null,
+    // A project folder sends only `archived:false` with its project_id, like
+    // the web's project chats list (queries/chats.ts:1398-1423): no source
+    // term, so it shows other members' chats too.
+    val folder: Boolean = false,
 ) {
-    // Whether the list can miss some of the owner's pins. The server ranks pins
-    // per owner, so a position counted in a narrowed list would be wrong. Result
-    // filters are the web's rule (ChatsPanel.tsx:233-242); search and the
-    // project scope narrow this list the same way.
+    // Whether the list can miss some of the owner's pins. The server ranks
+    // pin_order per owner across all its chats (docs/06 section 5), so any
+    // narrowed list, including a project folder's, counts positions wrong.
+    // Result filters are the web's rule (ChatsPanel.tsx:233-242).
     val narrowsPins: Boolean
-        get() = search.isNotBlank() || projectId != null || filters.prStatuses.isNotEmpty() || filters.unread ||
-            filters.statuses.isNotEmpty() || filters.sources != ChatFilters.default.sources
+        get() = search.isNotBlank() || projectId != null || filters.prStatuses.isNotEmpty() ||
+            filters.unread || filters.statuses.isNotEmpty() || filters.sources != ChatFilters.default.sources
 
     fun hasMore(rawCount: Int): Boolean = search.isBlank() && rawCount >= pageLimit
 
@@ -67,12 +71,23 @@ internal data class ChatQuery(
 
 internal fun projectsUrl(origin: HttpUrl): HttpUrl = origin.resolve("/api/experimental/chats/projects")!!
 
+// Screen 15 and 16 data (docs/06 section 7.2). member, group and sharing
+// counts are absent on servers older than the sharing release (the web's
+// coder/coder#32025): they decode to 0 and false.
 internal data class ChatProject(
     val id: String,
     val name: String,
     val organization: String? = null,
     val icon: String? = null,
-)
+    val owner: String? = null,
+    val description: String = "",
+    val memberCount: Int = 0,
+    val groupCount: Int = 0,
+    val sharedWithEveryone: Boolean = false,
+) {
+    // isOwnerOnly (ProjectCard.tsx): the owner with no other members or groups.
+    val ownerOnly: Boolean get() = memberCount == 1 && groupCount == 0
+}
 
 internal fun decodeProjects(body: String): List<ChatProject> {
     val rows = JSONArray(body)
@@ -83,6 +98,11 @@ internal fun decodeProjects(body: String): List<ChatProject> {
             project.getString("name"),
             project.optional("organization_id"),
             icon = (project.opt("icon") as? String)?.takeIf { it.isNotBlank() },
+            owner = project.optional("owner_id"),
+            description = project.optional("description").orEmpty(),
+            memberCount = project.optInt("member_count"),
+            groupCount = project.optInt("group_count"),
+            sharedWithEveryone = project.optBoolean("shared_with_everyone"),
         )
     }
 }

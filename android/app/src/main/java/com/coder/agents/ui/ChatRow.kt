@@ -37,6 +37,10 @@ internal data class ChatRowData(
     val unread: Boolean,
     val lineCounts: AnnotatedString?,
     val openPr: Boolean,
+    // The chat's estimated cost, on screens the deployment prices it (screen 16).
+    val cost: String? = null,
+    // The unpriced request note (ChatCostTooltip) that explains the badge.
+    val costNote: String? = null,
 ) {
     @Composable
     fun badge(): String? = if (status == "requires_action") stringResource(R.string.widget_needs_you) else null
@@ -50,6 +54,8 @@ internal data class ChatRowData(
             activity?.takeUnless { it == label || it == statusLabel },
             if (openPr) stringResource(R.string.pull_request_open) else null,
             time,
+            cost,
+            costNote,
             if (unread) stringResource(R.string.chat_row_unread) else lineCounts?.text,
         ).joinToString(", ")
     }
@@ -93,6 +99,12 @@ internal fun ChatRow(row: ChatRowData, pane: Boolean, hasDisclosure: Boolean) {
                     maxLines = if (largeText) 2 else 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (row.cost != null) {
+                    Text(row.cost, style = type.mono, color = colors.contentSecondary, maxLines = 1)
+                    Icon(painterResource(if (row.costNote != null) R.drawable.ic_error else R.drawable.ic_info),
+                        null, Modifier.size(11.dp),
+                        tint = if (row.costNote != null) colors.contentWarning else colors.contentSecondary)
+                }
             }
             if (largeText) Trailing(row)
         }

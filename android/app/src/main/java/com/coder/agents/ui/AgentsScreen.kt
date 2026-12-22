@@ -79,6 +79,7 @@ internal fun AgentsHome(signedIn: SignedIn, selection: ChatSelection, avatarAppr
         if (!validResourceId(id)) return
         if (id != selection.chatId) conversation?.endVisit()
         selection.open(id)
+        selection.creatingProjectId = null
     }
     CompositionLocalProvider(
         LocalWorkspaceLogs provides signedIn.workspaceLogs,
@@ -86,7 +87,7 @@ internal fun AgentsHome(signedIn: SignedIn, selection: ChatSelection, avatarAppr
         LocalProjectIcons provides remember(account) { DeploymentIcons(origin) },
         LocalMarkdownEngine provides rememberMarkdownEngine(),
     ) {
-        AgentsScreen(host, signedIn.chats, selection,
+        AgentsScreen(host, signedIn.chats, selection, pins = signedIn.pins,
             account = {
                 if (session.demo != null) DemoAccountButton(host, session.demo.displayName, onSwitch)
                 else AccountButton(host, account.username.take(2).uppercase(), picture, onSwitch)
@@ -111,14 +112,24 @@ internal class ChatSelection {
     var filters by mutableStateOf(ChatFilters.default)
     var projectId by mutableStateOf<String?>(null)
 
+    // Manage projects (the list) and one project's page. A page opened from
+    // the list keeps managingProjects, so its back returns to the list.
+    var managingProjects by mutableStateOf(false)
+    var projectPage by mutableStateOf<String?>(null)
+    // The project a New Chat from a project page locks to.
+    var creatingProjectId by mutableStateOf<String?>(null)
+
     val backToChats: Boolean
         get() = when {
             section != HomeSection.Agents -> chatId == null && !creating
+            managingProjects -> projectPage == null && chatId == null && !creating
+            projectPage != null -> false
             creating -> chatId == null
             else -> chatId != null && !fromWorkspace
         }
 
-    fun visible(feed: ConversationFeed?) = feed?.takeIf { section == HomeSection.Agents && !creating }
+    fun visible(feed: ConversationFeed?) =
+        feed?.takeIf { section == HomeSection.Agents && !creating && projectPage == null && !managingProjects }
 
     fun open(id: String) {
         fromWorkspace = section == HomeSection.Workspaces
@@ -135,13 +146,20 @@ internal class ChatSelection {
 
     companion object {
         val saver = listSaver<ChatSelection, String>(
-            save = { listOf(it.filters.saved(), it.projectId.orEmpty(), it.chatId.orEmpty(), it.creating.toString(), it.section.name, it.fromWorkspace.toString()) },
+            save = { listOf(
+                it.filters.saved(), it.projectId.orEmpty(), it.chatId.orEmpty(), it.creating.toString(),
+                it.section.name, it.fromWorkspace.toString(), it.managingProjects.toString(),
+                it.projectPage.orEmpty(), it.creatingProjectId.orEmpty(),
+            ) },
             restore = { saved -> ChatSelection().apply {
                 filters = ChatFilters.restore(saved[0])
                 projectId = saved[1].ifEmpty { null }
                 chatId = saved.getOrNull(2)?.takeIf(::validResourceId)
                 creating = saved.getOrNull(3).toBoolean()
                 fromWorkspace = saved.getOrNull(5).toBoolean()
+                managingProjects = saved.getOrNull(6).toBoolean()
+                projectPage = saved.getOrNull(7)?.takeIf(::validResourceId)
+                creatingProjectId = saved.getOrNull(8)?.takeIf(::validResourceId)
                 section = HomeSection.entries.firstOrNull { it.name == saved.getOrNull(4) } ?: HomeSection.Agents
             } },
         )
@@ -154,6 +172,7 @@ internal fun AgentsScreen(
     host: String,
     source: ChatSource,
     selection: ChatSelection,
+    pins: ProjectPins? = null,
     account: @Composable () -> Unit,
     onExpired: () -> Unit,
     onChat: (String) -> Unit,
@@ -189,71 +208,78 @@ internal fun AgentsScreen(
     var revision by remember { mutableIntStateOf(0) }
     var now by remember { mutableStateOf(Instant.now()) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    // The project page's own chat feed (q=archived:false with project_id).
+    // Hoisted so watch events and opens reach it while the page shows.
+    val pageFeed = selection.projectPage?.let { id ->
+        val pageQuery = remember(id) { ChatQuery(ChatFilters(sources = emptyList()), projectId = id, folder = true) }
+        retain(pageQuery, source) { ChatFeed(pageQuery) { offset -> source.page(pageQuery, offset) } }
+    }
+    val currentPageFeed by rememberUpdatedState(pageFeed)
     LaunchedEffect(lifecycle, source) {
-        try {
-            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                launch {
-                    while (true) {
-                        now = Instant.now()
-                        delay(60_000)
-                    }
+        lifecycle.repeatOnStart(onExpired) {
+            launch {
+                while (true) {
+                    now = Instant.now()
+                    delay(60_000)
                 }
-                source.watch(onOpen = {
-                    currentFeed.refresh()
-                    active?.refresh()
-                }, onUpdate = { event ->
-                    currentFeed.update(event)
-                    active?.update(event)
-                })
             }
-        } catch (_: SessionExpired) {
-            onExpired()
+            source.watch(onOpen = {
+                currentFeed.refresh()
+                currentPageFeed?.refresh()
+                active?.refresh()
+            }, onUpdate = { event ->
+                currentFeed.update(event)
+                currentPageFeed?.update(event)
+                active?.update(event)
+            })
         }
     }
-    LaunchedEffect(lifecycle, feed) {
-        try {
-            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { feed.run() }
-        } catch (_: SessionExpired) {
-            onExpired()
-        }
+    LaunchedEffect(lifecycle, feed) { lifecycle.repeatOnStart(onExpired) { feed.run() } }
+    LaunchedEffect(lifecycle, currentPageFeed) {
+        val page = currentPageFeed ?: return@LaunchedEffect
+        lifecycle.repeatOnStart(onExpired) { page.run() }
     }
+    LaunchedEffect(currentPageFeed, selection.chatId) { currentPageFeed?.viewing(selection.chatId) }
     LaunchedEffect(lifecycle, source, revision) {
-        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+        lifecycle.repeatOnStart(onExpired) {
             try {
                 val loaded = source.projects()
                 loadedProjects = loaded
                 projectError = false
                 if (loaded.none { it.id == selection.projectId }) selection.projectId = null
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: SessionExpired) {
-                onExpired()
             } catch (_: Exception) {
                 projectError = true
             }
         }
     }
     if (initialActions != null && feed.rows != null) LaunchedEffect(initialActions) { actions.show(initialActions, fromList = true) }
-    ChatActionHost(actions, feed, expansion, conversation, loadedProjects, projectError, { revision++ }, onExpired)
+    ChatActionHost(actions, feed, pageFeed, expansion, conversation, loadedProjects, projectError, { revision++ }, onExpired)
     val listState = key(query) { rememberLazyListState() }
     val workspaceList = rememberLazyListState()
     val settingsScroll = rememberScrollState()
     val form = newChat?.takeIf { selection.creating }
     fun back() {
-        if (form != null) {
-            if (form.state.submitting) return
-            form.clear()
-            selection.creating = false
-        } else if (conversation != null) {
-            conversation.endVisit()
-            selection.close()
-            feed.refresh()
+        when {
+            form != null -> {
+                if (form.state.submitting) return
+                form.clear()
+                selection.creating = false
+                selection.creatingProjectId = null
+            }
+            conversation != null -> {
+                conversation.endVisit()
+                selection.close()
+                feed.refresh()
+            }
+            selection.projectPage != null -> selection.projectPage = null
+            selection.managingProjects -> selection.managingProjects = false
         }
     }
     @Composable
     fun chats(pane: Boolean, preview: Boolean) {
         ChatList(host, selection, input, { input = it }, account, inbox, onChat, query, feed, expansion, actions,
-            projects, projectError, now, listState, pane, onCreate, preview, refreshProjects = { revision++ })
+            projects, projectError, now, listState, pane, onCreate, preview, refreshProjects = { revision++ },
+            onManageProjects = { if (!preview) selection.managingProjects = true })
     }
     @Composable
     fun emptySelection(width: Dp, preview: Boolean) {
@@ -266,20 +292,32 @@ internal fun AgentsScreen(
     }
     HomeSections(selection, listState, workspaceList, settingsScroll, workspaces, settings,
         onCreate = onCreate,
-        onDetailBack = if (form != null || conversation != null) ::back else null,
+        onDetailBack = if (form != null || conversation != null || selection.projectPage != null || selection.managingProjects) ::back else null,
         previewChats = { emptySelection(it, preview = true) },
         account = account) { width ->
         val list: @Composable (Boolean) -> Unit = { pane -> chats(pane, preview = false) }
         Box(Modifier.fillMaxSize()) {
             when {
-                form != null -> NewChatScreen(form, projects, onCreated = {
-                    feed.refresh()
-                    onChat(it)
-                }, onExpired = onExpired, onBack = ::back)
+                form != null -> NewChatScreen(form, projects,
+                    entry = selection.creatingProjectId?.let { id -> loadedProjects.orEmpty().firstOrNull { it.id == id } },
+                    onCreated = {
+                        feed.refresh()
+                        onChat(it)
+                    }, onExpired = onExpired, onBack = ::back)
                 conversation != null -> {
                     val unread = remember(feed.rows) { feed.rows.orEmpty().count { it.unread } }
                     key(conversation.id) { ConversationRoute(conversation, onExpired, ::back, actions, width, list, unread, onChat) }
                 }
+                selection.projectPage != null -> key(selection.projectPage) {
+                    ProjectPage(host, source, actions, pins, loadedProjects, projectError, { revision++ }, pageFeed,
+                        onChat = onChat, onNewChat = { project ->
+                            selection.creatingProjectId = project.id
+                            selection.creating = true
+                        }, onExpired = onExpired, onBack = ::back)
+                }
+                selection.managingProjects -> ProjectsScreen(source, pins, loadedProjects, projectError,
+                    feed, { revision++ }, onOpen = { selection.projectPage = it.id },
+                    onExpired = onExpired, onBack = ::back)
                 detail != null -> detail(width, list)
                 else -> emptySelection(width, preview = false)
             }
@@ -310,6 +348,7 @@ private fun ChatList(
     onCreate: () -> Unit,
     preview: Boolean,
     refreshProjects: () -> Unit,
+    onManageProjects: () -> Unit,
 ) {
     val scroll = if (preview) listState.previewCopy() else listState
     val pending = actions.pending.toMap()
@@ -326,7 +365,8 @@ private fun ChatList(
     val type = CoderTheme.type
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets(top = 44.dp)))) {
         AgentToolbar(account, inbox, input, onInput, selection.filters, { selection.filters = it },
-            projects, counts, selection.projectId, { selection.projectId = it }, preview, pane)
+            projects, counts, selection.projectId, { selection.projectId = it },
+            onManageProjects, preview, pane)
         QuickFilters(ChatFilter.presetOf(selection.filters), feed.rows.orEmpty().any { it.unread }) {
             selection.filters = it.apply(selection.filters)
         }
@@ -364,15 +404,8 @@ private fun ChatList(
                             modifier = Modifier.padding(start = 12.dp, top = 18.dp, bottom = 8.dp).semantics { heading() })
                     }
                     itemsIndexed(rows, key = { _, row -> row.id }) { index, row ->
-                        val radius = if (pane) 14.dp else 22.dp
-                        val top = if (index == 0) radius else 0.dp
-                        val bottom = if (index == rows.lastIndex) radius else 0.dp
-                        Column(Modifier.alpha(if (unreachable) 0.6f else 1f)
-                            .clip(RoundedCornerShape(top, top, bottom, bottom)).background(colors.surfaceSecondary)) {
-                            if (index > 0) HorizontalDivider(
-                                Modifier.padding(start = if (pane) 48.dp else 54.dp, end = 16.dp),
-                                thickness = Dp.Hairline, color = colors.borderDefault,
-                            )
+                        ChatCardRow(index, rows.size, pane,
+                            modifier = Modifier.alpha(if (unreachable) 0.6f else 1f)) {
                             val moves = if (heading == R.string.chat_pinned) {
                                 actions.pinMoves(rows, row.id, query)
                             } else {
@@ -421,15 +454,34 @@ private fun ChatList(
     }
 }
 
+// One chat row of a grouped card: rounded ends at the card edges and a
+// hairline rule between rows.
 @Composable
-private fun ChatItem(row: ChatSummary, now: Instant, onChat: (String) -> Unit, actions: ChatActionState,
-    expansion: SubagentExpansion?, pane: Boolean, selectedId: String?, moves: PinMoves = PinMoves.none) {
+internal fun ChatCardRow(index: Int, count: Int, pane: Boolean, modifier: Modifier = Modifier,
+    content: @Composable () -> Unit) {
+    val radius = if (pane) 14.dp else 22.dp
+    val top = if (index == 0) radius else 0.dp
+    val bottom = if (index == count - 1) radius else 0.dp
+    Column(modifier.clip(RoundedCornerShape(top, top, bottom, bottom))
+        .background(CoderTheme.colors.surfaceSecondary)) {
+        if (index > 0) HorizontalDivider(
+            Modifier.padding(start = if (pane) 48.dp else 54.dp, end = 16.dp),
+            thickness = Dp.Hairline, color = CoderTheme.colors.borderDefault,
+        )
+        content()
+    }
+}
+
+@Composable
+internal fun ChatItem(row: ChatSummary, now: Instant, onChat: (String) -> Unit, actions: ChatActionState,
+    expansion: SubagentExpansion?, pane: Boolean, selectedId: String?, moves: PinMoves = PinMoves.none,
+    cost: String? = null, costNote: String? = null, listRow: Boolean = true) {
     val current = row.id == selectedId
     val available = row.id !in actions.pending
     val expanded = if (row.children.isEmpty()) null else expansion?.isExpanded(row.id)
     val shortcuts = if (!available) emptyList() else buildList {
-        row.actions(actions.source.userId, current, expanded).filter { row.enabled(it) }.forEach { action ->
-            add(CustomAccessibilityAction(action.label(row.children.size)) { actions.show(row.id, action, fromList = true); true })
+        row.actions(actions.source.userId, current, expanded, listRow).filter { row.enabled(it) }.forEach { action ->
+            add(CustomAccessibilityAction(action.label(row.children.size)) { actions.show(row.id, action, fromList = listRow); true })
         }
         // WCAG 2.5.7: Move up and Move down are the single-pointer alternative
         // to the web's drag (AgentsListView accessibilityActions).
@@ -448,12 +500,12 @@ private fun ChatItem(row: ChatSummary, now: Instant, onChat: (String) -> Unit, a
     val content = ChatRowData(row.title, row.status, chatStatus(row.status) ?: row.status,
         row.summary?.takeIf { it.isNotBlank() }, relativeTime(row.updatedAt, now), row.unread,
         if (!row.unread && (row.additions > 0 || row.deletions > 0)) lineCountsText(row.additions, row.deletions) else null,
-        row.openPr)
+        row.openPr, cost = cost, costNote = costNote)
     val description = content.description()
     val modifier = Modifier.combinedClickable(
         onClick = { onChat(row.id) },
         onLongClickLabel = stringResource(R.string.action_sheet_title),
-        onLongClick = if (available) ({ actions.show(row.id, fromList = true) }) else null,
+        onLongClick = if (available) ({ actions.show(row.id, fromList = listRow) }) else null,
     ).clearAndSetSemantics {
         contentDescription = description
         customActions = shortcuts

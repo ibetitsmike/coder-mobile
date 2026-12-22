@@ -1,0 +1,323 @@
+package com.coder.agents.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.*
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.coder.agents.R
+import com.coder.agents.auth.SessionExpired
+import com.coder.agents.auth.deploymentUnreachable
+import com.coder.agents.chats.ChatCosts
+import com.coder.agents.chats.ChatFeed
+import com.coder.agents.chats.ChatProject
+import com.coder.agents.chats.ChatSource
+import com.coder.agents.chats.ChatSummary
+import com.coder.agents.chats.ProjectPins
+import com.coder.agents.chats.formatCost
+import com.coder.agents.ui.theme.CoderTheme
+import java.time.Instant
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+// Screen 16, one project (docs/06 section 7.5): the project header, a
+// "New Chat in Project" button and the project's pinned and unpinned chats.
+// The project is read out of the projects list, never fetched alone. The
+// chat list sends q=archived:false with project_id (queries/chats.ts:1398-1423),
+// so it shows other members' chats too, and the viewer's own pins lead.
+@Composable
+internal fun ProjectPage(
+    host: String,
+    source: ChatSource,
+    actions: ChatActionState,
+    pins: ProjectPins?,
+    projects: List<ChatProject>?,
+    projectError: Boolean,
+    refreshProjects: () -> Unit,
+    feed: ChatFeed?,
+    onChat: (String) -> Unit,
+    onNewChat: (ChatProject) -> Unit,
+    onExpired: () -> Unit,
+    onBack: () -> Unit,
+) {
+    val colors = CoderTheme.colors
+    val type = CoderTheme.type
+    val scope = rememberCoroutineScope()
+    val project = projects?.firstOrNull { it.id == feed?.query?.projectId }
+    val snackbar = remember { SnackbarHostState() }
+    var menu by remember { mutableStateOf(false) }
+    var now by remember { mutableStateOf(Instant.now()) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnStart(onExpired) {
+            // The app can be restored straight to this page, without the list's load.
+            launch { if (pins?.summaries == null) pins?.load() }
+            while (true) {
+                delay(30_000)
+                now = Instant.now()
+            }
+        }
+    }
+    BackHandler(onBack = onBack)
+    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets(top = 44.dp)))) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) {
+                Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back))
+            }
+            Text(project?.name.orEmpty(), Modifier.weight(1f), style = type.barTitle,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (project != null && pins?.canPin == true) {
+                val actionsLabel = stringResource(R.string.action_sheet_title)
+                IconButton(onClick = { menu = true },
+                    modifier = Modifier.semantics { contentDescription = actionsLabel }) {
+                    Icon(painterResource(R.drawable.ic_more), null)
+                }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    val pinned = pins.isPinned(project.id)
+                    val failureText = stringResource(
+                        if (pinned) R.string.projects_unpin_failed else R.string.projects_pin_failed)
+                    DropdownMenuItem(
+                        text = { Text(stringResource(if (pinned) R.string.projects_unpin else R.string.projects_pin), style = type.body) },
+                        leadingIcon = {
+                            Icon(painterResource(if (pinned) R.drawable.ic_action_unpin else R.drawable.ic_action_pin),
+                                null, Modifier.size(20.dp))
+                        },
+                        onClick = {
+                            menu = false
+                            scope.launch {
+                                try {
+                                    if (pinned) pins.unpin(project) else pins.pin(project)
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (_: SessionExpired) {
+                                    onExpired()
+                                } catch (_: Exception) {
+                                    snackbar.showSnackbar(failureText)
+                                }
+                            }
+                        })
+                }
+            }
+        }
+        Box(Modifier.weight(1f)) {
+            when {
+                projectError -> Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(stringResource(R.string.projects_page_failed), style = type.body)
+                    TextButton(onClick = refreshProjects) { Text(stringResource(R.string.chat_retry)) }
+                }
+                projects == null || feed == null -> Column(Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                    CoderSpinner()
+                    Text(stringResource(R.string.projects_page_loading), Modifier.padding(top = 12.dp), style = type.body)
+                }
+                project == null -> Text(stringResource(R.string.projects_page_not_found),
+                    Modifier.fillMaxSize().wrapContentSize(Alignment.Center), style = type.listTitle)
+                else -> Page(host, project, source, actions, feed, now, snackbar, onChat, onNewChat, onExpired)
+            }
+            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).safeDrawingPadding())
+        }
+    }
+}
+
+@Composable
+private fun Page(
+    host: String,
+    project: ChatProject,
+    source: ChatSource,
+    actions: ChatActionState,
+    feed: ChatFeed,
+    now: Instant,
+    snackbar: SnackbarHostState,
+    onChat: (String) -> Unit,
+    onNewChat: (ChatProject) -> Unit,
+    onExpired: () -> Unit,
+) {
+    val colors = CoderTheme.colors
+    val type = CoderTheme.type
+    val rows = feed.rows
+    val pinned = remember(rows, source.userId) {
+        rows.orEmpty().filter { (it.pinOrder ?: 0) > 0 && it.ownerId == source.userId }.sortedBy { it.pinOrder }
+    }
+    val chats = remember(rows, pinned) {
+        val pins = pinned.map { it.id }.toSet()
+        rows.orEmpty().filter { it.id !in pins }
+    }
+    // The chat rows carry a cost badge only where the deployment prices chats.
+    var showsCost by remember { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(source) {
+        try {
+            showsCost = source.showsCost()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: SessionExpired) {
+            onExpired()
+        } catch (_: Exception) {
+            showsCost = false
+        }
+    }
+    // Costs load per row while it is on screen and refetch when its turn ends.
+    val costs = remember { ChatCosts(source) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle, costs) {
+        lifecycle.repeatOnStart(onExpired) {
+            snapshotFlow { feed.rows }.collect { costs.turnEnds(it) }
+        }
+    }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
+        item(key = "header") {
+            Column(Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconTile(project.name, project.icon, size = 52.dp)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(project.name, style = type.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        // A count of loaded rows would claim a total while more
+                        // pages exist, so it waits for the last page.
+                        val count = rows?.size?.takeIf { feed.nextOffset == null }
+                        if (count != null) {
+                            Text(pluralStringResource(R.plurals.projects_page_chats_count, count, count).uppercase(), style = type.label, color = colors.contentSecondary)
+                        }
+                    }
+                }
+                if (project.description.isNotBlank()) {
+                    Text(project.description, style = type.bodySmall, color = colors.contentSecondary)
+                }
+                Button(onClick = { onNewChat(project) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.surfaceInvert, contentColor = colors.contentInvert)) {
+                    Icon(painterResource(R.drawable.ic_queue_edit), null, Modifier.size(18.dp))
+                    Text(stringResource(R.string.projects_page_new_chat), Modifier.padding(start = 8.dp), style = type.button)
+                }
+            }
+        }
+        if (pinned.isNotEmpty()) {
+            item(key = "pinned-label") { CardLabel(stringResource(R.string.projects_pinned)) }
+            chatItems(pinned, now, showsCost == true, costs, actions, onChat, onExpired)
+        }
+        item(key = "chats-label") { CardLabel(stringResource(R.string.projects_chats_title)) }
+        when {
+            rows == null && feed.failed -> item(key = "chats-error") { ChatsError(feed, host) }
+            rows == null -> item(key = "chats-loading") { ChatPlaceholders() }
+            chats.isEmpty() && !feed.failed -> item(key = "chats-empty") {
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                    .background(colors.surfaceSecondary).border(1.dp, colors.borderDefault, RoundedCornerShape(14.dp))) {
+                    Text(stringResource(R.string.projects_chats_empty), Modifier.padding(16.dp),
+                        style = type.bodySmall, color = colors.contentSecondary)
+                }
+            }
+            else -> chatItems(chats, now, showsCost == true, costs, actions, onChat, onExpired)
+        }
+        if (feed.failed && rows != null) item(key = "chats-error-late") { ChatsError(feed, host) }
+        if (feed.nextOffset != null && !feed.failed && !feed.refreshing) {
+            item(key = "more") {
+                LaunchedEffect(feed, feed.nextOffset) { feed.more() }
+                Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { CoderSpinner() }
+            }
+        }
+    }
+}
+
+// One lazy item per chat, the list's grouped card rows (AgentsScreen).
+private fun LazyListScope.chatItems(
+    rows: List<ChatSummary>,
+    now: Instant,
+    showsCost: Boolean,
+    costs: ChatCosts,
+    actions: ChatActionState,
+    onChat: (String) -> Unit,
+    onExpired: () -> Unit,
+) {
+    itemsIndexed(rows, key = { _, row -> row.id }) { index, row ->
+        ChatCardRow(index, rows.size, pane = false) {
+            val badge = if (showsCost) rowCost(costs, row, onExpired) else null
+            ChatItem(row, now, onChat, actions, expansion = null, pane = false, selectedId = null,
+                cost = badge?.first, costNote = badge?.second, listRow = false)
+        }
+    }
+}
+
+// The cost badge of a row (ProjectChatCost): the formatted total and, when
+// some requests were unpriced, the note that says the cost may be
+// underreported (ChatCostTooltip).
+@Composable
+private fun rowCost(costs: ChatCosts, row: ChatSummary, onExpired: () -> Unit): Pair<String, String?>? {
+    val entry = costs.entry(row.parentId ?: row.id)
+    LaunchedEffect(entry.generation) {
+        try {
+            entry.load()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: SessionExpired) {
+            onExpired()
+        }
+    }
+    val cost = entry.cost ?: return null
+    val note = when {
+        cost.unpricedRequestCount == 1L -> stringResource(R.string.projects_cost_unpriced_one)
+        cost.unpricedRequestCount > 1L -> stringResource(R.string.projects_cost_unpriced_many, cost.unpricedRequestCount)
+        else -> null
+    }
+    return formatCost(cost.totalCostMicros) to note
+}
+
+@Composable
+private fun ChatsError(feed: ChatFeed, host: String) {
+    val colors = CoderTheme.colors
+    val type = CoderTheme.type
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        val message = if (feed.failure?.deploymentUnreachable == true) stringResource(R.string.unreachable, host)
+            else stringResource(R.string.chat_load_failed)
+        Text(message, style = type.bodySmall, color = colors.contentSecondary)
+        TextButton(onClick = { feed.refresh() }) { Text(stringResource(R.string.chat_retry)) }
+    }
+}
+
+@Composable
+private fun CardLabel(text: String) {
+    Text(text.uppercase(), style = CoderTheme.type.mono, color = CoderTheme.colors.contentSecondary,
+        modifier = Modifier.padding(start = 12.dp, top = 18.dp, bottom = 8.dp).semantics { heading() })
+}
+
+@Composable
+private fun ChatPlaceholders() {
+    val colors = CoderTheme.colors
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+        .background(colors.surfaceSecondary).border(1.dp, colors.borderDefault, RoundedCornerShape(14.dp))) {
+        repeat(3) { index ->
+            if (index > 0) HorizontalDivider(Modifier.padding(start = 54.dp, end = 16.dp),
+                thickness = Dp.Hairline, color = colors.borderDefault)
+            Box(Modifier.padding(vertical = 4.dp).fillMaxWidth().heightIn(min = 64.dp)
+                .background(colors.surfaceSecondary, RoundedCornerShape(0.dp)))
+        }
+    }
+}

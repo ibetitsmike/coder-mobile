@@ -1,9 +1,12 @@
 package com.coder.agents.chats
 
+import com.coder.agents.auth.HttpFailure
 import com.coder.agents.auth.Session
 import com.coder.agents.auth.coderHttp
 import com.coder.agents.auth.watch
 import com.coder.agents.conversation.ConversationRequests
+import com.coder.agents.conversation.NewChatRequests
+import com.coder.agents.conversation.featureVisible
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.withContext
@@ -17,6 +20,9 @@ internal interface ChatSource {
     suspend fun workspaceName(chat: ChatSummary): String?
     suspend fun page(query: ChatQuery, offset: Int): ChatPage
     suspend fun projects(): List<ChatProject>
+    // The deployment prices its chats (useFeatureVisibility().aibridge).
+    suspend fun showsCost(): Boolean
+    suspend fun chatCost(root: String): ChatCost?
     suspend fun watch(onOpen: () -> Unit, onUpdate: (ChatWatch) -> Unit)
 }
 
@@ -59,6 +65,22 @@ internal class DeploymentChats(
     override suspend fun projects(): List<ChatProject> {
         val body = session.get(projectsUrl(origin))
         return withContext(Dispatchers.Default) { decodeProjects(body) }
+    }
+
+    override suspend fun showsCost(): Boolean = try {
+        featureVisible(session.get(NewChatRequests(origin).entitlements), "aibridge")
+    } catch (e: HttpFailure) {
+        if (e.status == 404) false else throw e
+    }
+
+    override suspend fun chatCost(root: String): ChatCost? {
+        val url = origin.resolve("/api/v2/chats")!!.newBuilder().addPathSegment(root).addPathSegment("cost").build()
+        return try {
+            val body = session.get(url)
+            withContext(Dispatchers.Default) { decodeChatCost(body) }
+        } catch (e: HttpFailure) {
+            if (e.status == 404) null else throw e
+        }
     }
 
     override suspend fun watch(onOpen: () -> Unit, onUpdate: (ChatWatch) -> Unit) {

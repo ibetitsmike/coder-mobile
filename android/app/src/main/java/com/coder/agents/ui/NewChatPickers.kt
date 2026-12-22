@@ -30,7 +30,7 @@ internal fun NewChatPickers(
     projectId: String?,
     enabled: Boolean,
     removesAttachments: Boolean,
-    onOrganization: (String) -> Unit,
+    onOrganization: ((String) -> Unit)?,
     onProject: ((String?) -> Unit)?,
     icon: @Composable (Organization) -> Unit = { IconTile(it.name, it.icon) },
 ) {
@@ -42,7 +42,8 @@ internal fun NewChatPickers(
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically) {
         val pill = Modifier.weight(1f, fill = false)
-        PickerPill(selected.name, stringResource(R.string.new_chat_org, selected.name), pill, enabled,
+        PickerPill(selected.name, stringResource(R.string.new_chat_org, selected.name), pill,
+            enabled && onOrganization != null,
             onClick = { open = ScopePicker.Organization }) { icon(selected) }
         PickerPill(name, stringResource(R.string.new_chat_project, name), pill, enabled && onProject != null,
             onClick = { open = ScopePicker.Project }) { ProjectIcon(project) }
@@ -68,7 +69,7 @@ internal fun NewChatPickers(
                 leading = { icon(options.getValue(it)) }) { id ->
                 open = null
                 if (id != selected.id) {
-                    if (removesAttachments) pending = id else onOrganization(id)
+                    if (removesAttachments) pending = id else onOrganization?.invoke(id)
                 }
             }
         }
@@ -77,7 +78,7 @@ internal fun NewChatPickers(
         AlertDialog(onDismissRequest = { pending = null },
             title = { Text(stringResource(R.string.new_chat_org_change)) },
             text = { Text(stringResource(R.string.new_chat_org_attachments)) },
-            confirmButton = { TextButton(onClick = { pending = null; onOrganization(id) }) {
+            confirmButton = { TextButton(onClick = { pending = null; onOrganization?.invoke(id) }) {
                 Text(stringResource(R.string.new_chat_org_continue))
             } },
             dismissButton = { TextButton(onClick = { pending = null }) { Text(stringResource(android.R.string.cancel)) } })

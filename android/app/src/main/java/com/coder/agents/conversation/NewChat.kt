@@ -158,6 +158,15 @@ internal class NewChat(
                 .copy(files = state.draft.files.filter { it.staged }, model = null, effort = null), loading = true)
     }
 
+    // A New Chat opened from a project page locks the organization without
+    // touching the saved preferences (AgentCreateForm.tsx:300-310).
+    fun lockOrganization(id: String) {
+        if (state.submitting || state.organization == id || state.organizations.none { it.id == id }) return
+        state = state.copy(organization = id, workspace = null, project = null, options = null, setup = null, skills = null, pickedMcp = null,
+            draft = state.draft.dropSkills(setOf(SkillSource.Project, SkillSource.Organization, SkillSource.Workspace))
+                .copy(files = state.draft.files.filter { it.staged }, model = null, effort = null), loading = true)
+    }
+
     fun toggleMcp(id: String) {
         if (!state.enabled) return
         val options = state.options ?: return

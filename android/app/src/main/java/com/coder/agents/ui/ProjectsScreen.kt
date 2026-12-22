@@ -1,0 +1,369 @@
+package com.coder.agents.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.coder.agents.R
+import com.coder.agents.auth.SessionExpired
+import com.coder.agents.chats.ChatFeed
+import com.coder.agents.chats.ChatProject
+import com.coder.agents.chats.ChatSource
+import com.coder.agents.chats.ProjectActivity
+import com.coder.agents.chats.ProjectActivityKind
+import com.coder.agents.chats.ProjectPins
+import com.coder.agents.chats.ProjectRow
+import com.coder.agents.chats.ProjectTab
+import com.coder.agents.chats.loadedActivity
+import com.coder.agents.chats.projectSections
+import com.coder.agents.ui.theme.CoderTheme
+import java.time.Instant
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+
+// Screen 15, the projects list (docs/06 section 7.2), as the web's projects
+// page: "Your projects" and "Shared with you", pinned projects first in pin
+// order, the others by last activity. A server without the summaries route
+// (404) falls back to the loaded chats' activity and sorts by name.
+@Composable
+internal fun ProjectsScreen(
+    source: ChatSource,
+    pins: ProjectPins?,
+    projects: List<ChatProject>?,
+    projectError: Boolean,
+    feed: ChatFeed?,
+    refreshProjects: () -> Unit,
+    onOpen: (ChatProject) -> Unit,
+    onExpired: () -> Unit,
+    onBack: () -> Unit,
+) {
+    val colors = CoderTheme.colors
+    val type = CoderTheme.type
+    val scope = rememberCoroutineScope()
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var now by remember { mutableStateOf(Instant.now()) }
+    val snackbar = remember { SnackbarHostState() }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    fun reload() {
+        refreshProjects()
+        scope.loadPins(pins, onExpired)
+    }
+    LaunchedEffect(pins) {
+        lifecycle.repeatOnStart(onExpired) {
+            launch { pins?.load() }
+            launch {
+                while (true) {
+                    delay(30_000)
+                    now = Instant.now()
+                }
+            }
+        }
+    }
+    BackHandler(onBack = onBack)
+    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets(top = 44.dp)))) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) {
+                Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back))
+            }
+            Text(stringResource(R.string.projects_title), Modifier.weight(1f).semantics { heading() }, style = type.heading)
+        }
+        Text(stringResource(R.string.projects_intro), Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+            style = type.bodySmall, color = colors.contentSecondary)
+        Row(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AgentChip(stringResource(R.string.projects_tab_yours), tab == 0, onClick = { tab = 0 })
+            AgentChip(stringResource(R.string.projects_tab_shared), tab == 1, onClick = { tab = 1 })
+        }
+        val summaries = pins?.summaries
+        val failure = pins?.failure
+        val sections = remember(projects, summaries, tab, now) {
+            if (projects == null) emptyList()
+            else projectSections(projects, summaries, if (tab == 0) ProjectTab.Yours else ProjectTab.Shared,
+                source.userId, loadedActivity(feed?.rows.orEmpty(), source.userId))
+        }
+        // The rows wait for the projects and, when the server has them, the summaries.
+        val loading = projects == null || (pins != null && !pins.routesMissing && failure == null && summaries == null)
+        PullToRefreshBox(isRefreshing = false, onRefresh = ::reload, modifier = Modifier.weight(1f)) {
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(
+                start = 16.dp, end = 16.dp, top = 4.dp, bottom = 32.dp)) {
+                when {
+                    projectError || failure != null -> item {
+                        Column(Modifier.padding(vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text(stringResource(R.string.action_projects_failed), style = type.body)
+                            TextButton(onClick = ::reload) { Text(stringResource(R.string.chat_retry)) }
+                        }
+                    }
+                    loading -> items(3) {
+                        Box(Modifier.padding(vertical = 4.dp).fillMaxWidth().height(72.dp)
+                            .background(colors.surfaceSecondary, RoundedCornerShape(14.dp)))
+                    }
+                    sections.isEmpty() -> item {
+                        Column(Modifier.fillParentMaxWidth().padding(vertical = 48.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally) {
+                            val yours = tab == 0
+                            Text(stringResource(if (yours) R.string.projects_empty_yours_title
+                                else R.string.projects_empty_shared_title), style = type.listTitle)
+                            Text(stringResource(if (yours) R.string.projects_empty_yours_description
+                                else R.string.projects_empty_shared_description),
+                                style = type.bodySmall, color = colors.contentSecondary)
+                        }
+                    }
+                    else -> {
+                        for (section in sections) {
+                            if (section.pinned) item(key = "pinned-${tab}") {
+                                Text(stringResource(R.string.projects_pinned).uppercase(), style = type.mono,
+                                    color = colors.contentSecondary,
+                                    modifier = Modifier.padding(start = 12.dp, top = 18.dp, bottom = 8.dp)
+                                        .semantics { heading() })
+                            }
+                            itemsIndexed(section.rows, key = { _, row -> row.project.id }) { index, row ->
+                                val radius = 14.dp
+                                val top = if (index == 0) radius else 0.dp
+                                val bottom = if (index == section.rows.lastIndex) radius else 0.dp
+                                Column(Modifier.clip(RoundedCornerShape(top, top, bottom, bottom))
+                                    .background(colors.surfaceSecondary)) {
+                                    if (index > 0) HorizontalDivider(
+                                        Modifier.padding(start = 52.dp, end = 16.dp),
+                                        thickness = Dp.Hairline, color = colors.borderDefault)
+                                    ProjectItem(row, section.rows, now, pins, snackbar, onOpen, onExpired)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).safeDrawingPadding())
+        }
+    }
+}
+
+@Composable
+private fun ProjectItem(
+    row: ProjectRow,
+    rows: List<ProjectRow>,
+    now: Instant,
+    pins: ProjectPins?,
+    snackbar: SnackbarHostState,
+    onOpen: (ChatProject) -> Unit,
+    onExpired: () -> Unit,
+) {
+    val colors = CoderTheme.colors
+    val type = CoderTheme.type
+    val scope = rememberCoroutineScope()
+    var menu by remember { mutableStateOf(false) }
+    val menuLabel = stringResource(R.string.action_sheet_title)
+    val actions = buildList {
+        if (pins?.canPin == true) {
+            add(if (row.pinned) ProjectMenuAction.Unpin else ProjectMenuAction.Pin)
+            if (row.pinned) {
+                val index = rows.indexOfFirst { it.project.id == row.project.id }
+                if (index > 0) add(ProjectMenuAction.MoveUp)
+                if (index < rows.size - 1) add(ProjectMenuAction.MoveDown)
+            }
+        }
+    }
+    val summary = listOfNotNull(
+        row.project.name,
+        row.project.description.ifBlank { null },
+    ).joinToString(", ")
+    val value = buildString {
+        if (row.pinned) append(stringResource(R.string.projects_pinned)).append(". ")
+        append(activityLabel(row.activity, spoken = true)).append(". ")
+        membersText(row.project)?.let { append(it).append(". ") }
+        row.lastActivityAt?.let {
+            append(stringResource(R.string.projects_last_activity, relativeTime(it, now))).append(". ")
+        }
+    }
+    val description = value.ifBlank { row.project.name }
+    Column(Modifier.fillMaxWidth().combinedClickable(onClick = { onOpen(row.project) },
+        onLongClickLabel = menuLabel, onLongClick = { if (actions.isNotEmpty()) menu = true })
+        .clearAndSetSemantics {
+            contentDescription = "$summary. $description"
+        }) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconTile(row.project.name, row.project.icon, size = 40.dp)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(row.project.name, style = type.listTitle, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false))
+                    if (row.pinned) Icon(painterResource(R.drawable.ic_action_pin), null, Modifier.size(12.dp),
+                        tint = colors.contentSecondary)
+                }
+                if (row.project.description.isNotBlank()) {
+                    Text(row.project.description, style = type.caption, color = colors.contentSecondary,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+                ProjectMetadata(row, now)
+            }
+            Icon(painterResource(R.drawable.ic_conversation_chevron), null,
+                Modifier.size(16.dp).alpha(0.9f), tint = colors.contentSecondary)
+        }
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            for (action in actions) {
+                val message = snackbarMessage(action)
+                DropdownMenuItem(
+                    text = { Text(action.label(), style = type.body) },
+                    leadingIcon = { Icon(painterResource(action.icon), null, Modifier.size(20.dp)) },
+                    onClick = {
+                        menu = false
+                        scope.launch { action.run(pins, row, rows.map { it.project.id }, message, snackbar, onExpired) }
+                    })
+            }
+        }
+    }
+}
+
+private enum class ProjectMenuAction(val icon: Int) {
+    Pin(R.drawable.ic_action_pin), Unpin(R.drawable.ic_action_unpin),
+    MoveUp(R.drawable.ic_up), MoveDown(R.drawable.ic_down);
+
+    @Composable
+    fun label(): String = when (this) {
+        Pin -> stringResource(R.string.projects_pin)
+        Unpin -> stringResource(R.string.projects_unpin)
+        MoveUp -> stringResource(R.string.projects_move_up)
+        MoveDown -> stringResource(R.string.projects_move_down)
+    }
+
+    suspend fun run(
+        pins: ProjectPins?,
+        row: ProjectRow,
+        shown: List<String>,
+        message: String,
+        snackbar: SnackbarHostState,
+        onExpired: () -> Unit,
+    ) {
+        pins ?: return
+        try {
+            when (this) {
+                Pin -> pins.pin(row.project)
+                Unpin -> pins.unpin(row.project)
+                MoveUp -> pins.movePinned(row.project.id, shown, by = -1)
+                MoveDown -> pins.movePinned(row.project.id, shown, by = 1)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: SessionExpired) {
+            onExpired()
+        } catch (_: Exception) {
+            snackbar.showSnackbar(message)
+        }
+    }
+}
+
+@Composable
+private fun snackbarMessage(action: ProjectMenuAction): String = when (action) {
+    ProjectMenuAction.Pin -> stringResource(R.string.projects_pin_failed)
+    ProjectMenuAction.Unpin -> stringResource(R.string.projects_unpin_failed)
+    else -> stringResource(R.string.projects_reorder_failed)
+}
+
+@Composable
+private fun activityLabel(activity: ProjectActivity, spoken: Boolean = false): String {
+    val kind = activity.kind
+    return when (kind) {
+        ProjectActivityKind.NeedsAttention -> stringResource(R.string.projects_activity_needs_attention)
+        ProjectActivityKind.Thinking -> stringResource(R.string.projects_activity_thinking)
+        ProjectActivityKind.Unread ->
+            if (spoken) pluralStringResource(R.plurals.projects_a11y_unread, activity.count, activity.count)
+            else pluralStringResource(R.plurals.projects_activity_unread, activity.count, activity.count)
+        ProjectActivityKind.Read ->
+            if (spoken) pluralStringResource(R.plurals.projects_a11y_read, activity.count, activity.count)
+            else pluralStringResource(R.plurals.projects_activity_read, activity.count, activity.count)
+        ProjectActivityKind.NoChats -> stringResource(R.string.projects_activity_none)
+    }
+}
+
+// "Only you" for an owner without other members or groups, else the web's
+// formatProjectMembers: "Everyone", the members, then the other groups.
+@Composable
+internal fun membersText(project: ChatProject): String? {
+    if (project.memberCount <= 0) return null
+    if (project.ownerOnly) return stringResource(R.string.projects_only_you)
+    val parts = mutableListOf<String>()
+    if (project.sharedWithEveryone) parts.add(stringResource(R.string.projects_everyone))
+    parts.add(if (project.memberCount == 1) stringResource(R.string.projects_member_one)
+        else stringResource(R.string.projects_member_many, project.memberCount))
+    val groups = if (project.sharedWithEveryone) project.groupCount - 1 else project.groupCount
+    if (groups > 0) parts.add(if (groups == 1) stringResource(R.string.projects_group_one)
+        else stringResource(R.string.projects_group_many, groups))
+    return parts.joinToString(", ")
+}
+
+@Composable
+private fun ProjectMetadata(row: ProjectRow, now: Instant) {
+    val colors = CoderTheme.colors
+    val type = CoderTheme.type
+    Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        when (row.activity.kind) {
+            ProjectActivityKind.NeedsAttention ->
+                Icon(painterResource(R.drawable.ic_needs_you), null, Modifier.size(14.dp), tint = colors.contentWarning)
+            ProjectActivityKind.Thinking -> CoderSpinner(size = 12.dp)
+            ProjectActivityKind.Unread ->
+                Box(Modifier.size(6.dp).background(colors.contentLink, CircleShape))
+            else -> {}
+        }
+        Text(activityLabel(row.activity), style = type.caption, color = colors.contentSecondary, maxLines = 1)
+        membersText(row.project)?.let {
+            Icon(painterResource(if (row.project.ownerOnly) R.drawable.ic_lock else R.drawable.ic_agents),
+                null, Modifier.size(12.dp), tint = colors.contentSecondary)
+            Text(it, style = type.caption, color = colors.contentSecondary, maxLines = 1)
+        }
+        row.lastActivityAt?.let {
+            Text(relativeTime(it, now), style = type.caption, color = colors.contentSecondary, maxLines = 1)
+        }
+    }
+}
+
+// One summaries load, shared by the pull to refresh and the Retry buttons.
+private fun CoroutineScope.loadPins(pins: ProjectPins?, onExpired: () -> Unit) = launch {
+    try {
+        pins?.load()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: SessionExpired) {
+        onExpired()
+    }
+}
