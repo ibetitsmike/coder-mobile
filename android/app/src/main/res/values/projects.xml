@@ -60,15 +60,15 @@
     <string name="projects_form_name_create">Project name</string>
     <string name="projects_form_name_edit">Name</string>
     <string name="projects_form_name_required">Name is required.</string>
-    <string name="projects_form_name_too_long">Name cannot be longer than %1$d characters.</string>
+    <string name="projects_form_name_too_long" tools:ignore="PluralsCandidate">Name cannot be longer than %1$d characters.</string>
     <string name="projects_form_description">Description</string>
-    <string name="projects_form_description_too_long">Description cannot be longer than %1$d characters.</string>
+    <string name="projects_form_description_too_long" tools:ignore="PluralsCandidate">Description cannot be longer than %1$d characters.</string>
     <string name="projects_form_icon">Icon</string>
     <string name="projects_form_icon_placeholder">Icon URL or /emojis/\u2026</string>
     <string name="projects_form_icon_pick">Emoji</string>
     <string name="projects_form_icon_pick_a11y">Pick an emoji or icon</string>
-    <string name="projects_form_icon_too_long">Icon cannot be longer than %1$d characters.</string>
-    <string name="projects_form_length_counter">This cannot be longer than %1$d characters. (%2$d/%3$d)</string>
+    <string name="projects_form_icon_too_long" tools:ignore="PluralsCandidate">Icon cannot be longer than %1$d characters.</string>
+    <string name="projects_form_length_counter" tools:ignore="PluralsCandidate">This cannot be longer than %1$d characters. (%2$d/%3$d)</string>
     <string name="projects_form_organization">Organization</string>
     <string name="projects_form_organization_none">No organizations are available. You need access to an organization to create a project.</string>
     <string name="projects_form_organization_required">Organization is required.</string>

@@ -5,6 +5,7 @@ import android.graphics.Paint
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -41,10 +42,9 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.unit.dp
+import androidx.core.content.edit
 import com.coder.agents.R
 import com.coder.agents.chats.ChatProject
 import com.coder.agents.chats.ChatSource
@@ -107,7 +107,7 @@ internal fun ProjectFormSheet(
                 }
                 val tone = SkinTone.of(prefs.getString("skinTone", null)) ?: SkinTone.None
                 picker = EmojiPickerModel(data, tone) { next ->
-                    prefs.edit().putString("skinTone", next.raw).apply()
+                    prefs.edit { putString("skinTone", next.raw) }
                 }
                 showPicker = true
             } catch (e: CancellationException) {
@@ -121,8 +121,7 @@ internal fun ProjectFormSheet(
     AgentSheet(onDismissRequest = { if (!model.saving) onDismiss() }, modifier = Modifier.semantics { paneTitle = title }) {
         Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 24.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onDismiss, enabled = !model.saving) { Text(stringResource(android.R.string.cancel), style = type.button) }
-            Text(title, Modifier.weight(1f).padding(horizontal = 8.dp).semantics { heading() }, style = type.barTitle,
-                textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.weight(1f))
             Button(
                 onClick = {
                     scope.launch {
@@ -138,6 +137,7 @@ internal fun ProjectFormSheet(
         Column(Modifier.weight(1f, fill = false).fillMaxWidth().imePadding().verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(title, Modifier.semantics { heading() }, style = type.heading)
             LaunchedEffect(Unit) { if (model.isCreate) focus.requestFocus() }
             OutlinedTextField(
                 model.name,
