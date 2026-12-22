@@ -127,6 +127,7 @@ import com.coder.agents.ui.theme.CoderTheme
 import com.coder.agents.workspaces.ListeningPort
 import com.coder.agents.workspaces.BuildRequests
 import com.coder.agents.terminal.TerminalHost
+import com.coder.agents.terminal.TerminalTarget
 import com.coder.agents.workspaces.Workspace
 import com.coder.agents.workspaces.WorkspaceAgent
 import com.coder.agents.workspaces.WorkspaceDetailFeed
@@ -745,6 +746,14 @@ private fun sampleSteps(): ConversationView {
     )
 }
 
+// A demo session would send the terminal's socket to the demo server.
+private fun sampleTerminalHost(title: String, target: TerminalTarget, scope: CoroutineScope, screen: String): TerminalHost {
+    val origin = "https://coder.example.com/".toHttpUrl()
+    val client = OkHttpClient.Builder().addInterceptor { throw java.io.IOException() }.build()
+    val session = Session(Account(origin, "client", origin, origin, "sample", "demo", Tokens("sample", "sample")), OAuth(client)) {}
+    return TerminalHost(title, target, session, scope, SampleTerminal(screen))
+}
+
 // Runs against the demo server with a terminal that only prints a sample.
 @Composable
 private fun SamplePanelTerminal(screen: String) {
@@ -755,7 +764,7 @@ private fun SamplePanelTerminal(screen: String) {
         val chat = if (screen == "07-panel-terminal-stopped") "63ac7357-c372-539c-bf82-a5cceccd8488"
         else "c27b3f26-8151-5236-863e-3db86343f3d1"
         ConversationFeed(session, chat, terminalFor = { title, target ->
-            TerminalHost(title, target, session, scope, SampleTerminal(screen))
+            sampleTerminalHost(title, target, scope, screen)
         })
     }
     val terminals = feed.terminals ?: return
@@ -1038,10 +1047,7 @@ private fun sampleWorkspaces(scope: CoroutineScope, screen: String,
         }
     }
     return WorkspaceController("sample", builds, scope, terminalFor = { title, target ->
-        val origin = "https://coder.example.com/".toHttpUrl()
-        val client = OkHttpClient.Builder().addInterceptor { throw java.io.IOException() }.build()
-        val session = Session(Account(origin, "client", origin, origin, "sample", "demo", Tokens("sample", "sample")), OAuth(client)) {}
-        TerminalHost(title, target, session, scope, SampleTerminal(screen))
+        sampleTerminalHost(title, target, scope, screen)
     }) { query ->
         val matches = rows.filter { (!query.outdated || it.outdated) && it.name.contains(query.search.trim(), ignoreCase = true) }
         WorkspaceFeed { WorkspacePage(matches, matches.size) }

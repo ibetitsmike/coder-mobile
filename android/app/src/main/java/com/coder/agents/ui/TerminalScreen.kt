@@ -61,6 +61,7 @@ import com.coder.agents.terminal.terminalLink
 import com.coder.agents.ui.theme.CoderTheme
 import com.coder.agents.ui.theme.largeTextScale
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import org.connectbot.terminal.SelectionController
 import org.connectbot.terminal.Terminal
 
@@ -78,6 +79,7 @@ private const val largestFontSize = 22f
 private const val alertShare = 0.45f
 private const val largeTextAlertShare = 0.6f
 private val alertTextWidth = 200.dp
+private const val keyboardSettle = 400L
 
 @Composable
 internal fun TerminalPage(host: TerminalHost, lifecycle: String?, forward: PortForwardHost?, onClose: () -> Unit,
@@ -116,11 +118,15 @@ internal fun TerminalScreenBody(host: TerminalHost, lifecycle: String?, forward:
         host.onCopy = context::copyTerminalText
         onDispose { host.onCopy = {} }
     }
-    var keyboard by remember(host) { mutableStateOf(false) }
     val imeVisible = WindowInsets.isImeVisible
+    var keyboard by remember(host) { mutableStateOf(imeVisible) }
     // Back hides the keyboard, and a large screen shows it, without asking
-    // this page.
-    LaunchedEffect(imeVisible) { keyboard = imeVisible }
+    // this page. A terminal that leaves also hides it while the next one
+    // shows it, so wait for the last change or the two never stop.
+    LaunchedEffect(imeVisible) {
+        delay(keyboardSettle)
+        keyboard = imeVisible
+    }
     BoxWithConstraints(modifier) {
         val large = LocalDensity.current.fontScale >= largeTextScale
         val alertHeight = maxHeight * if (large) largeTextAlertShare else alertShare
