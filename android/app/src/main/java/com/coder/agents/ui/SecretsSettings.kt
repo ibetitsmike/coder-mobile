@@ -39,6 +39,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -346,10 +349,11 @@ internal fun SecretsRemoveDialog(row: ProviderKeyRow, busy: Boolean, onConfirm: 
 private fun KeyField(state: SecretsState, row: ProviderKeyRow) {
     val colors = CoderTheme.colors
     val draft = state.draft(row.providerId)
+    val label = stringResource(R.string.secrets_field)
+    Text(label, Modifier.clearAndSetSemantics {}, style = CoderTheme.type.label, color = colors.contentSecondary)
     OutlinedTextField(
         value = draft,
         onValueChange = { state.drafts[row.providerId] = it },
-        label = { Text(stringResource(R.string.secrets_field)) },
         // The saved key never returns to the client; the bullets are only a
         // placeholder (AgentSettingsAPIKeysPageView.tsx:22).
         placeholder = {
@@ -361,8 +365,8 @@ private fun KeyField(state: SecretsState, row: ProviderKeyRow) {
         shape = RoundedCornerShape(12.dp),
         colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = colors.borderControl,
             focusedBorderColor = colors.contentLink),
-        enabled = row.byokEnabled && !state.busy(row.providerId),
-        modifier = Modifier.fillMaxWidth(),
+        enabled = row.byokEnabled && !state.busy(row.providerId), singleLine = true,
+        modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
     )
 }
 
