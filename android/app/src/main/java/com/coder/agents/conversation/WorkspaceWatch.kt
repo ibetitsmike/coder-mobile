@@ -14,10 +14,19 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import okhttp3.WebSocket
+import java.time.Instant
+import java.time.OffsetDateTime
 import org.json.JSONException
 import org.json.JSONObject
 
-internal data class BoundAgent(val id: String, val name: String, val connected: Boolean, val logsOverflowed: Boolean)
+internal data class BoundAgent(
+    val id: String,
+    val name: String,
+    val connected: Boolean,
+    val logsOverflowed: Boolean,
+    val status: String? = null,
+    val lifecycle: String? = null,
+)
 
 internal data class BoundWorkspace(
     val name: String,
@@ -27,6 +36,12 @@ internal data class BoundWorkspace(
     val connectedRoot: Boolean = false,
     val logsOverflowed: Boolean = false,
     val owner: String = "",
+    val healthy: Boolean = true,
+    val failingAgents: List<String> = emptyList(),
+    val deadline: Instant? = null,
+    val maxDeadline: Instant? = null,
+    val queuePosition: Int? = null,
+    val queueSize: Int? = null,
 ) {
     fun uploads(agent: String?) = agents[agent]?.connected ?: connectedRoot
     fun unresolved(agent: String?) = status == "running" && agents.isNotEmpty() && agent !in agents
@@ -35,6 +50,9 @@ internal data class BoundWorkspace(
         fun decode(workspace: JSONObject): BoundWorkspace {
             val build = workspace.optJSONObject("latest_build")
             val agents = build.objects("resources").flatMap { it.objects("agents") }
+            val health = workspace.optJSONObject("health")
+            val failing = health?.optJSONArray("failing_agents")
+            val job = build?.optJSONObject("job")
             return BoundWorkspace(
                 name = workspace.string("name"),
                 owner = workspace.string("owner_name"),
@@ -42,11 +60,30 @@ internal data class BoundWorkspace(
                 status = build?.optional("status"),
                 agents = agents.associate { row ->
                     val id = row.getString("id")
-                    id to BoundAgent(id, row.string("name"), row.optional("status") == "connected", row.opt("logs_overflowed") == true)
+                    id to BoundAgent(
+                        id, row.string("name"), row.optional("status") == "connected", row.opt("logs_overflowed") == true,
+                        row.optional("status"), row.optional("lifecycle_state"),
+                    )
                 },
                 connectedRoot = agents.any { it.optional("parent_id").isNullOrEmpty() && it.optional("status") == "connected" },
-                logsOverflowed = build?.optJSONObject("job")?.opt("logs_overflowed") == true,
+                logsOverflowed = job?.opt("logs_overflowed") == true,
+                healthy = health?.optBoolean("healthy", true) ?: true,
+                failingAgents = if (failing == null) emptyList() else List(failing.length()) { failing.optString(it) },
+                deadline = build?.timestamp("deadline"),
+                maxDeadline = build?.timestamp("max_deadline"),
+                queuePosition = job?.optNumber("queue_position"),
+                queueSize = job?.optNumber("queue_size"),
             )
+        }
+
+        private fun JSONObject.optNumber(name: String): Int? = if (isNull(name)) null else optInt(name)
+
+        private fun JSONObject.timestamp(name: String): Instant? = optional(name)?.let {
+            try {
+                OffsetDateTime.parse(it).toInstant()
+            } catch (_: Exception) {
+                null
+            }
         }
     }
 }

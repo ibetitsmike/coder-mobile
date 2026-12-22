@@ -25,6 +25,9 @@ internal data class ChatSummary(
     val archived: Boolean = false,
     val primary: ChatDiff? = null,
     val shared: Boolean = false,
+    val summaryText: String? = null,
+    val createdAt: Instant? = null,
+    val rootChatId: String? = null,
 ) {
     val headBranch get() = primary?.headBranch
     val summary = when (status) {
@@ -37,6 +40,8 @@ internal data class ChatSummary(
     val additions = sole?.additions ?: 0
     val deletions = sole?.deletions ?: 0
     val openPr = diffs.any { it.state == "open" }
+    // The web costs a chat by its tree root: root_chat_id ?? parent_chat_id ?? id.
+    val costTreeId = sequenceOf(rootChatId, parentId, id).firstOrNull { !it.isNullOrEmpty() }.orEmpty()
 }
 
 internal data class DiffRef(val origin: String, val branch: String)
@@ -99,6 +104,9 @@ internal fun JSONObject.toChatSummary(includeChildren: Boolean = true): ChatSumm
         pinOrder = if (isNull("pin_order")) null else optInt("pin_order"),
         projectId = optional("project_id"),
         lastTurn = optional("last_turn_summary"),
+        summaryText = optional("summary")?.ifBlank { null },
+        createdAt = optional("created_at")?.let { OffsetDateTime.parse(it).toInstant() },
+        rootChatId = optional("root_chat_id")?.ifEmpty { null },
         error = optJSONObject("last_error")?.optional("message"),
         titleUpdatedAt = optional("title_updated_at")?.let { OffsetDateTime.parse(it).toInstant() },
         diffs = if (diffs == null) emptyList() else List(diffs.length()) { diffs.getJSONObject(it).toDiff() },

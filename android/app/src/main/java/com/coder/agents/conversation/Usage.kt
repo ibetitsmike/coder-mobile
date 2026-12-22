@@ -181,6 +181,32 @@ private fun usd(minimum: Int, maximum: Int): NumberFormat = NumberFormat.getCurr
     roundingMode = RoundingMode.HALF_UP
 }
 
+// humanDurationShort (site/src/utils/time.ts:97-105): hours, minutes and
+// seconds, the two largest non-zero units, rounded, e.g. "45s", "1m 5s",
+// "2h 7m".
+internal fun humanDurationShort(seconds: Long): String {
+    var counts = doubleArrayOf(3600.0, 60.0, 1.0)
+    var remaining = seconds.coerceAtLeast(0).toDouble()
+    for (index in counts.indices) {
+        if (counts[index] <= 1) continue
+        val count = kotlin.math.floor(remaining / counts[index])
+        remaining -= count * counts[index]
+        counts[index] = count
+    }
+    val firstOccupied = counts.indexOfFirst { it != 0.0 }.takeIf { it >= 0 } ?: 0
+    for (index in counts.indices.reversed().drop(1)) {
+        counts[index] = kotlin.math.round(counts[index])
+        if (counts[index] % 60.0 == 0.0 || index - firstOccupied > 1) {
+            counts[index - 1] += counts[index] / 60.0
+            counts[index] = 0.0
+        }
+    }
+    counts[0] = kotlin.math.round(counts[0])
+    val names = listOf("h", "m", "s")
+    val pieces = counts.zip(names).filter { it.first != 0.0 }.take(2).map { "${'$'}{it.first.toInt()}${'$'}{it.second}" }
+    return pieces.ifEmpty { listOf("0s") }.joinToString(" ")
+}
+
 // Intl.NumberFormat("en-US") for credit counts.
 internal fun formatUsageNumber(value: Long): String = NumberFormat.getNumberInstance(Locale.US).format(value)
 
