@@ -30,6 +30,7 @@ import com.coder.agents.conversation.UsageFeed
 import com.coder.agents.conversation.WorkspaceToolLogs
 import com.coder.agents.conversation.NewChat
 import com.coder.agents.conversation.ProviderKeyWrites
+import com.coder.agents.conversation.SettingsRows
 import com.coder.agents.conversation.SkillDirectory
 import com.coder.agents.demo.DemoServer
 import com.coder.agents.terminal.TerminalHost
@@ -97,6 +98,7 @@ internal class SignedIn(
         else if (value == null) demoChoices.remove(key) else demoChoices[key] = value
     }
     val usage = UsageFeed(session)
+    val settingsRows = SettingsRows(session)
     val skills = SkillDirectory(session)
     val newChat = NewChat(session, read, skills, writes, save)
     private val pages = WorkspaceRequests(session.account.origin)
