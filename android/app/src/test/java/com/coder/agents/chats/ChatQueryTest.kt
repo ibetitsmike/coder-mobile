@@ -178,11 +178,9 @@ class ChatQueryTest {
             listOf(
                 ChatProject("10000029-0000-4000-8000-000000000041", "Maintainer", "10000035-0000-4000-8000-000000000053",
                     icon = "/emojis/1f6e0.png", owner = "10000023-0000-4000-8000-000000000035",
-                    description = "[redacted 108 chars]",
-                    permissions = ProjectPermissions(update = true, delete = true, share = true)),
+                    description = "[redacted 108 chars]"),
                 ChatProject("10000021-0000-4000-8000-000000000033", "Web app", "10000035-0000-4000-8000-000000000053",
-                    owner = "10000023-0000-4000-8000-000000000035",
-                    permissions = ProjectPermissions(update = true, delete = true, share = true)),
+                    owner = "10000023-0000-4000-8000-000000000035"),
             ),
             projects,
         )
