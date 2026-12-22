@@ -102,7 +102,8 @@ class DesignActivity : ComponentActivity() {
                             onAllow = { screen = "04-chats" }, onSkip = { screen = "04-chats" },
                         )
                         "04-chats", "05-chat-actions", "05-chat-actions-pinned", "09-workspaces",
-                        "10-workspace-actions", "13-expanded-chats", "14-expanded-panel" -> {
+                        "10-workspace-actions", "22-workspace-schedule", "22-workspace-schedule-limit",
+                        "13-expanded-chats", "14-expanded-panel" -> {
                             val panel = screen == "14-expanded-panel"
                             val expanded = screen == "13-expanded-chats" || panel
                             val selection = remember {
@@ -137,7 +138,12 @@ class DesignActivity : ComponentActivity() {
                                 workspaces = { list ->
                                     WorkspaceScreen(workspaces, remember { sampleDetailFeed(workspaces) }, list, host, ::finish,
                                         chat, openDashboard = { finish() },
-                                        initialActions = "quota-api".takeIf { screen == "10-workspace-actions" })
+                                        initialActions = "quota-api".takeIf { screen == "10-workspace-actions" },
+                                        initialDetail = when (screen) {
+                                            "22-workspace-schedule" -> "coder-dev-demo"
+                                            "22-workspace-schedule-limit" -> "quota-api"
+                                            else -> null
+                                        })
                                 },
                                 settings = {
                                     NotificationsScreen(choices, canLock = true, onChange = { choices = it },
@@ -362,10 +368,15 @@ private fun sampleDetailFeed(workspaces: WorkspaceController): WorkspaceDetailFe
             {"id":"code","slug":"code-server","display_name":"code-server","health":"healthy"},
             {"id":"jupyter","slug":"jupyter","display_name":"Jupyter Notebook","health":"disabled"},
             {"id":"ide","slug":"ide","display_name":"Desktop IDE","external":true,"url":"vscode://open","health":"disabled"}]}"""
+        val build = row.build
+        val updated = build.updated ?: build.created ?: Instant.now()
+        val max = updated.plusSeconds(24L * 3600)
+        val deadline = build.deadline ?: if (running) updated.plusSeconds(4L * 3600) else null
         return """{"id":"$id","name":"${row.name}","owner_id":"${row.ownerId}","owner_name":"${row.ownerName}",
             "template_id":"${row.templateId}","template_name":"${row.template}","last_used_at":"${row.lastUsed ?: Instant.now()}",
-            "outdated":${row.outdated},"health":{"healthy":true},"latest_build":{"id":"${row.build.id}","workspace_id":"$id",
-            "status":"${row.build.status}","transition":"start","template_version_name":"brave_lamport4",
+            "outdated":${row.outdated},"health":{"healthy":true},"latest_build":{"id":"${build.id}","workspace_id":"$id",
+            "status":"${build.status}","transition":"start","template_version_name":"brave_lamport4",
+            "deadline":"$deadline","max_deadline":"$max","updated_at":"$updated",
             "job":{"status":"succeeded"},"resources":[{"agents":[$agents]}]}}"""
     }
     val client = OkHttpClient.Builder().addInterceptor { chain ->
@@ -409,8 +420,13 @@ private fun sampleWorkspaces(scope: CoroutineScope): WorkspaceController {
             outdated = name == "gpu-sandbox", activeVersion = "next", allowsCancel = true, chatId = chat)
     }
     val rows = listOf(
-        row("coder-dev-demo", "Coder dev", "running", 0, "2"),
-        row("quota-api", "Coder dev", "running", 3_600, "3"),
+        row("coder-dev-demo", "Coder dev", "running", 0, "2").let {
+            it.copy(build = it.build.copy(deadline = now.plusSeconds(4L * 3600), updated = now))
+        },
+        row("quota-api", "Coder dev", "running", 3_600, "3").let {
+            val updated = it.build.created
+            it.copy(build = it.build.copy(deadline = updated?.plusSeconds(24L * 3600), updated = updated))
+        },
         row("docs-preview", "Docs", "starting", 40),
         row("gpu-sandbox", "ML GPU", "stopped", 259_200),
         row("legacy-auth", "Coder dev", "failed", 18_000),
@@ -421,6 +437,7 @@ private fun sampleWorkspaces(scope: CoroutineScope): WorkspaceController {
             "authcheck" -> """{"start":true,"stop":true,"update":true}"""
             "logs" -> "[]"
             "next" -> """{"id":"next","template_id":"template","message":""}"""
+            "extend" -> ""
             else -> throw java.io.IOException()
         }
     }

@@ -3,6 +3,7 @@ package com.coder.agents.workspaces
 import com.coder.agents.conversation.authCheck
 import com.coder.agents.conversation.jsonBody
 import com.coder.agents.conversation.validResourceId
+import java.time.Instant
 import okhttp3.HttpUrl
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -112,6 +113,12 @@ internal class BuildRequests(private val origin: HttpUrl) {
             checks.put(verb, JSONObject().put("object", resource).put("action", verb))
         }
         return origin.authCheck(checks)
+    }
+
+    // putWorkspaceExtension (site/src/api/api.ts:1897-1904): the deadline as ISO 8601.
+    fun extend(workspaceId: String, deadline: Instant): Request {
+        val url = api("workspaces", workspaceId).addPathSegment("extend").build()
+        return Request.Builder().url(url).put(JSONObject().put("deadline", deadline.toString()).jsonBody()).build()
     }
 
     fun favorite(row: Workspace, on: Boolean): Request {

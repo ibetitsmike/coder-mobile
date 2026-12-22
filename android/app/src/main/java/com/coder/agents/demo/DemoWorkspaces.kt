@@ -8,7 +8,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 internal class DemoWorkspaces(fixture: (String) -> String) {
-    private val workspaces = JSONArray(fixture("workspaces")).rows().associateBy { it.getString("id") }
+    private val workspaces = JSONArray(fixture("workspaces")).rows().associateBy { it.getString("id") }.apply { schedule() }
     private val templates = JSONArray(fixture("templates")).rows().associateBy { it.getString("id") }
     private val versions = JSONObject(fixture("template-versions"))
     private val histories = JSONObject(fixture("workspace-builds"))
@@ -57,6 +57,7 @@ internal class DemoWorkspaces(fixture: (String) -> String) {
                 segments.size == 4 -> row.toString()
                 segments.last() == "favorite" -> { row.put("favorite", method == "PUT"); "" }
                 segments.last() == "dormant" -> { row.remove("dormant_at"); "" }
+                segments.last() == "extend" -> extend(row, body)
                 segments.last() != "builds" -> null
                 method == "GET" -> page(url, histories.getJSONArray(id).rows()).toString()
                 method == "POST" -> build(id, row, body).toString()
@@ -75,6 +76,27 @@ internal class DemoWorkspaces(fixture: (String) -> String) {
                 listOf(JSONObject().put("type", "data").put("data", JSONArray()).toString())
             } else agentLogs.optJSONArray(id)?.let { listOf(it.toString()) }
             else -> null
+        }
+    }
+
+    // putExtendWorkspace, as the server writes it: the new deadline lands on
+    // the latest build, whose updated_at moves to now.
+    private fun extend(row: JSONObject, body: JSONObject): String? {
+        val deadline = body.optString("deadline").takeIf { it.isNotEmpty() } ?: return null
+        row.getJSONObject("latest_build").put("deadline", deadline).put("updated_at", Instant.now().toString())
+        return JSONObject().put("message", "Deadline updated to $deadline.").toString()
+    }
+
+    // Two running workspaces carry schedule fields: one deadline hours away
+    // and one already at the 24 hour cap, so the plus button is off.
+    private fun Map<String, JSONObject>.schedule() {
+        val running = values.filter { it.getJSONObject("latest_build").getString("status") == "running" }
+        for ((index, row) in running.withIndex()) {
+            val build = row.getJSONObject("latest_build")
+            val updated = Instant.parse(build.getString("updated_at"))
+            val max = updated.plusSeconds(24L * 3600)
+            val deadline = if (index == running.lastIndex) max else updated.plusSeconds(6L * 3600)
+            build.put("deadline", deadline.toString()).put("max_deadline", max.toString())
         }
     }
 

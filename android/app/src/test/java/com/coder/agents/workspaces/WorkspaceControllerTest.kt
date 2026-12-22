@@ -1,7 +1,10 @@
 package com.coder.agents.workspaces
 
+import com.coder.agents.R
 import com.coder.agents.auth.HttpFailure
+import java.time.Instant
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -16,6 +19,13 @@ class WorkspaceControllerTest {
     private val workspace = """{"id":"w","name":"dev","owner_id":"u","owner_name":"user","template_id":"t",
         "template_name":"Linux","latest_build":{"id":"b","transition":"start","status":"running","workspace_id":"w"}}"""
     private val row = decodeWorkspace(JSONObject(workspace))
+
+    private fun scheduled(id: String = "w", buildId: String = "b", deadline: String = "2026-06-01T16:00:00Z") =
+        decodeWorkspace(JSONObject(workspace).put("id", id).apply {
+            getJSONObject("latest_build").put("workspace_id", id).put("id", buildId)
+                .put("job", JSONObject().put("status", "succeeded"))
+                .put("deadline", deadline).put("updated_at", "2026-06-01T12:00:00Z")
+        })
 
     @Test fun `duplicate actions coalesce and late failures refresh the current query`() = runBlocking {
         val block = CompletableDeferred<Unit>()
@@ -93,6 +103,87 @@ class WorkspaceControllerTest {
         assertTrue(feed.page!!.rows.single().favorite)
         assertEquals(listOf("PUT", "PUT"), sent)
         polling.cancelAndJoin()
+    }
+
+    private class ExtendCase(scope: CoroutineScope, var server: List<Workspace>, answer: suspend () -> Unit = {}) {
+        val sent = mutableListOf<Pair<String, String>>()
+        val feed = WorkspaceFeed { WorkspacePage(server, server.size) }
+        private val builds = WorkspaceBuilds("https://coder.example.com/".toHttpUrl()) { request ->
+            val body = okio.Buffer().also { request.body!!.writeTo(it) }.readUtf8()
+            sent.add(request.url.pathSegments[3] to JSONObject(body).getString("deadline"))
+            answer()
+            ""
+        }
+        val controller = WorkspaceController("u", builds, scope) { feed }
+        val polling = scope.launch { feed.run() }
+        fun shown(index: Int = 0) = controller.withPendingDeadline(feed.page!!.rows[index]).build.deadline
+    }
+
+    @Test fun `quick presses show at once and send one request with the last deadline`() = runBlocking {
+        val row = scheduled()
+        val base = row.build.deadline!!
+        val case = ExtendCase(this, listOf(row))
+        yield()
+        case.controller.submitExtend(row, 1)
+        case.controller.submitExtend(row, 1)
+        val last = case.controller.submitExtend(row, -1)!!
+        assertEquals(base.plusSeconds(3600), case.shown())
+        case.server = listOf(row.withDeadline(base.plusSeconds(3600)))
+        last.join()
+        yield()
+        assertEquals(listOf("w" to base.plusSeconds(3600).toString()), case.sent)
+        assertEquals(base.plusSeconds(3600), case.feed.page!!.rows.single().build.deadline)
+        assertEquals("w", case.controller.extended!!.id)
+        case.polling.cancelAndJoin()
+    }
+
+    @Test fun `an old server value cannot undo a press in either direction and later changes show`() = runBlocking {
+        val row = scheduled()
+        val base = row.build.deadline!!
+        for (hours in listOf(1L, -1L)) {
+            val gate = CompletableDeferred<Unit>()
+            val case = ExtendCase(this, listOf(row)) { gate.await() }
+            yield()
+            val job = case.controller.submitExtend(row, hours)!!
+            while (case.sent.isEmpty()) yield()
+            case.feed.refresh()
+            yield()
+            assertEquals(base, case.feed.page!!.rows.single().build.deadline)
+            assertEquals(base.plusSeconds(hours * 3600), case.shown())
+            // Someone else moves the deadline after this change was saved.
+            case.server = listOf(row.withDeadline(base.minusSeconds(7200)))
+            gate.complete(Unit)
+            job.join()
+            yield()
+            assertEquals(base.minusSeconds(7200), case.shown())
+            case.polling.cancelAndJoin()
+        }
+    }
+
+    @Test fun `a refused change shows the server's deadline again with its own message`() = runBlocking {
+        val row = scheduled()
+        val case = ExtendCase(this, listOf(row)) { throw HttpFailure(500) }
+        yield()
+        case.controller.submitExtend(row, 1)!!.join()
+        assertEquals(row.build.deadline, case.shown())
+        assertEquals(R.string.ws_extend_failed, case.controller.failure!!.message)
+        assertNull(case.controller.extended)
+        case.polling.cancelAndJoin()
+    }
+
+    @Test fun `changes to two workspaces stay apart and a new build drops a pending one`() = runBlocking {
+        val first = scheduled()
+        val second = scheduled(id = "x", buildId = "bx")
+        val base = first.build.deadline!!
+        val case = ExtendCase(this, listOf(first, second))
+        yield()
+        val jobs = listOf(case.controller.submitExtend(first, 1)!!, case.controller.submitExtend(second, -1)!!)
+        assertEquals(base.plusSeconds(3600), case.shown(0))
+        assertEquals(base.minusSeconds(3600), case.shown(1))
+        assertEquals(base, case.controller.withPendingDeadline(scheduled(buildId = "newer")).build.deadline)
+        jobs.forEach { it.join() }
+        assertEquals(mapOf("w" to base.plusSeconds(3600).toString(), "x" to base.minusSeconds(3600).toString()), case.sent.toMap())
+        case.polling.cancelAndJoin()
     }
 
     @Test fun `cancelling the controller cancels in-flight preflight before any write`() = runBlocking {

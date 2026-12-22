@@ -50,6 +50,7 @@ internal fun WorkspaceScreen(
     onChat: (String) -> Unit,
     openDashboard: (HttpUrl) -> Unit,
     initialActions: String? = null,
+    initialDetail: String? = null,
 ) {
     val origin = LocalImageOrigin.current
     val icons = remember(origin) { DeploymentIcons(origin) }
@@ -62,7 +63,7 @@ internal fun WorkspaceScreen(
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     var selected by rememberSaveable { mutableStateOf(initialActions) }
-    var detailId by rememberSaveable { mutableStateOf<String?>(null) }
+    var detailId by rememberSaveable { mutableStateOf(initialDetail) }
     var filtering by rememberSaveable { mutableStateOf(false) }
     var now by remember { mutableStateOf(Instant.now()) }
     fun apply(next: WorkspaceQuery) {
@@ -110,9 +111,15 @@ internal fun WorkspaceScreen(
                 is SessionExpired -> onExpired()
                 is ParametersRequired -> dashboard(failure.row, error.version)
                 else -> snackbar.showSnackbar((error as? HttpFailure)?.apiMessage
-                    ?: resources.getString(R.string.ws_action_failed, failure.row.name))
+                    ?: resources.getString(failure.message, failure.row.name))
             }
             controller.dismiss(failure)
+        }
+    }
+    controller.extended?.let { workspace ->
+        LaunchedEffect(workspace) {
+            controller.extended = null
+            scope.launch { snackbar.showSnackbar(resources.getString(R.string.ws_schedule_extended, workspace.name)) }
         }
     }
     val rows = remember(page, controller.filter) { page?.rows.orEmpty().filter(controller.filter::matches) }

@@ -99,6 +99,10 @@ internal class WorkspaceBuilds(origin: HttpUrl, private val send: suspend (Reque
         send(requests.favorite(row, on))
     }
 
+    suspend fun extend(workspaceId: String, deadline: Instant) {
+        send(requests.extend(workspaceId, deadline))
+    }
+
     private suspend fun siteOwner(): Boolean {
         val roles = JSONObject(get(requests.me)).getJSONArray("roles")
         return (0 until roles.length()).any { index ->

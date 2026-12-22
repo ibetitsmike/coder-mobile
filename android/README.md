@@ -329,6 +329,8 @@ Active builds stream their output here. Use **History** for past builds, or
 long press a list row for quick actions. Favorite a workspace you own with the
 star on its page or from the quick actions. Favorites come first in the list.
 Other operations depend on your permissions, the template and the current build. For a dormant workspace, use **Activate** first.
+A running workspace with a deadline shows when it stops. With permission to
+update it, move that time an hour earlier or later on its page.
 Activation alone does not start a build. Restart waits for
 the stop to succeed before starting. Keep the app running until the new build
 starts. Parameter changes, settings and deletion stay in the dashboard.
@@ -411,6 +413,8 @@ adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es C
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 08-composer-model-picker
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 09-workspaces
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 10-workspace-actions
+adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 22-workspace-schedule
+adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 22-workspace-schedule-limit
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 13-expanded-chats
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 14-expanded-panel
 adb shell cmd uimode night no
