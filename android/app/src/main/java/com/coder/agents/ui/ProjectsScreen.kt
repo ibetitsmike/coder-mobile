@@ -191,7 +191,7 @@ private fun ProjectItem(
     val type = CoderTheme.type
     val scope = rememberCoroutineScope()
     var menu by remember { mutableStateOf(false) }
-    val menuLabel = stringResource(R.string.action_sheet_title)
+    val menuLabel = stringResource(R.string.projects_actions)
     val actions = buildList {
         if (pins?.canPin == true) {
             add(if (row.pinned) ProjectMenuAction.Unpin else ProjectMenuAction.Pin)
@@ -218,7 +218,7 @@ private fun ProjectItem(
     Column(Modifier.fillMaxWidth().combinedClickable(onClick = { onOpen(row.project) },
         onLongClickLabel = menuLabel, onLongClick = { if (actions.isNotEmpty()) menu = true })
         .clearAndSetSemantics {
-            contentDescription = "$summary. $description"
+            contentDescription = "${summary.trimEnd('.')}. $description"
         }) {
         Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -347,7 +347,7 @@ private fun ProjectMetadata(row: ProjectRow, now: Instant) {
         }
         Text(activityLabel(row.activity), style = type.caption, color = colors.contentSecondary, maxLines = 1)
         membersText(row.project)?.let {
-            Icon(painterResource(if (row.project.ownerOnly) R.drawable.ic_lock else R.drawable.ic_agents),
+            Icon(painterResource(if (row.project.ownerOnly) R.drawable.ic_lock else R.drawable.ic_shared),
                 null, Modifier.size(12.dp), tint = colors.contentSecondary)
             Text(it, style = type.caption, color = colors.contentSecondary, maxLines = 1)
         }

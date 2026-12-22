@@ -18,6 +18,7 @@
     <string name="projects_group_many" tools:ignore="PluralsCandidate">%1$d groups</string>
     <string name="projects_everyone">Everyone</string>
     <string name="projects_last_activity">Last activity %1$s</string>
+    <string name="projects_actions">Project actions</string>
     <string name="projects_pin">Pin project</string>
     <string name="projects_unpin">Unpin project</string>
     <string name="projects_move_up">Move up</string>

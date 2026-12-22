@@ -26,7 +26,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -96,10 +95,8 @@ internal fun ProjectPage(
             Text(project?.name.orEmpty(), Modifier.weight(1f), style = type.barTitle,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (project != null && pins?.canPin == true) {
-                val actionsLabel = stringResource(R.string.action_sheet_title)
-                IconButton(onClick = { menu = true },
-                    modifier = Modifier.semantics { contentDescription = actionsLabel }) {
-                    Icon(painterResource(R.drawable.ic_more), null)
+                IconButton(onClick = { menu = true }) {
+                    Icon(painterResource(R.drawable.ic_more), stringResource(R.string.projects_actions))
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     val pinned = pins.isPinned(project.id)
