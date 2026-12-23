@@ -568,6 +568,9 @@ struct ToolBodyView: View {
         content(body_)
             .frame(maxWidth: .infinity, alignment: .leading)
             .frame(maxHeight: isCapped ? Self.previewHeight : nil, alignment: .top)
+            // The frame would grow to the cap with any spare room, which the
+            // rows after it in an open block then lack.
+            .fixedSize(horizontal: false, vertical: true)
             .clipped()
     }
 

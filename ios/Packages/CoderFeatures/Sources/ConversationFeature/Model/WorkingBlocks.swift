@@ -8,6 +8,8 @@ import Foundation
 struct PieceRange: Hashable, Sendable {
     var start: Int
     var end: Int
+    /// The row was split with `keepsRunningOut`, which moves the indices.
+    var keepsRunningOut = false
 }
 
 /// `RowSlice`: part of a row, the pieces it renders, or the whole row when
@@ -86,14 +88,18 @@ struct GroupWorkingBlocksOptions {
 }
 
 /// Tools that need the user's attention or record a transcript boundary.
+/// They stay outside a block. The web keeps their whole row out; here the
+/// work beside them still folds (DECISIONS O15).
 private let uncollapsibleTools: Set<String> = contextBoundaryTools.union(["ask_user_question", "propose_plan", "open_preview"])
 
 /// Work (reasoning, tool calls, citations, attached files) folds into a
-/// working block. Output (text) renders in the transcript.
+/// working block. Output (text) renders in the transcript, and so does a
+/// tool that stays outside, which also closes an ended turn's block.
 struct RowPiece: Hashable, Sendable {
     enum Kind: Hashable, Sendable {
         case work
         case output
+        case outside
     }
 
     var kind: Kind
@@ -106,6 +112,7 @@ struct RowPieces: Hashable, Sendable {
     var pieces: [RowPiece]
     /// Each block's piece, or -1 for a block that renders nothing.
     var pieceOfBlock: [Int]
+    var keepsRunningOut = false
 }
 
 private struct PieceItem {
@@ -144,13 +151,17 @@ private extension RenderBlock {
 
 /// `splitRowPieces` (`workingBlockGrouping.ts:159-239`): work and output
 /// pieces alternate, except that labeled narration is an output piece of
-/// its own.
-func splitRowPieces(_ blocks: [RenderBlock], tools: [MergedTool]) -> RowPieces {
+/// its own, and so is a tool that stays outside. `keepsRunningOut` adds the
+/// tools still running in a parked turn, which wait for a client.
+func splitRowPieces(_ blocks: [RenderBlock], tools: [MergedTool], keepsRunningOut: Bool = false) -> RowPieces {
+    let outsideIDs = Set(tools.filter {
+        uncollapsibleTools.contains($0.name) || keepsRunningOut && $0.status == .running
+    }.map(\.id))
     let visible = Set(visibleBlockIndices(blocks: blocks, tools: tools).indices)
     var pieces: [PieceDraft] = []
     func push(_ kind: RowPiece.Kind, _ item: PieceItem) {
         if let last = pieces.last, last.kind == kind,
-           kind == .work || (last.items.last?.block.isNarration ?? false) == item.block.isNarration {
+           kind != .output || (last.items.last?.block.isNarration ?? false) == item.block.isNarration {
             pieces[pieces.count - 1].items.append(item)
         } else {
             pieces.append(PieceDraft(kind: kind, items: [item]))
@@ -181,6 +192,8 @@ func splitRowPieces(_ blocks: [RenderBlock], tools: [MergedTool]) -> RowPieces {
             if pieces[pieces.count - 1].items.isEmpty { pieces.removeLast() }
             push(.work, PieceItem(block: block, indices: [index]))
             push(.output, priorText)
+        } else if let id = block.toolID, outsideIDs.contains(id) {
+            push(.outside, PieceItem(block: block, indices: [index]))
         } else if block.isWork {
             // A file belongs to the step that attached it.
             push(.work, PieceItem(block: block, indices: [index]))
@@ -208,7 +221,8 @@ func splitRowPieces(_ blocks: [RenderBlock], tools: [MergedTool]) -> RowPieces {
         pieces: pieces.map { piece in
             RowPiece(kind: piece.kind, blocks: piece.items.map(\.block), sourceIndices: piece.items.map { $0.indices[0] })
         },
-        pieceOfBlock: pieceOfBlock
+        pieceOfBlock: pieceOfBlock,
+        keepsRunningOut: keepsRunningOut
     )
 }
 
@@ -235,7 +249,7 @@ func sliceContent(blocks: [RenderBlock], tools: [MergedTool], pieceRange: PieceR
         let indices = blocks.indices.filter { isShown(blocks[$0]) }
         return SliceContent(blocks: indices.map { blocks[$0] }, tools: tools, sourceIndices: indices, endsRow: true, coversRow: true)
     }
-    let pieces = splitRowPieces(blocks, tools: tools).pieces
+    let pieces = splitRowPieces(blocks, tools: tools, keepsRunningOut: pieceRange.keepsRunningOut).pieces
     var sliceBlocks: [RenderBlock] = []
     var sourceIndices: [Int] = []
     for piece in pieces[min(pieceRange.start, pieces.count)..<min(pieceRange.end, pieces.count)] {
@@ -295,7 +309,9 @@ func blockTurnSources(
 /// `sliceEndsRow` (`workingBlockGrouping.ts:438-447`).
 private func sliceEndsRow(_ row: TimelineRow, _ slice: RowSlice) -> Bool {
     guard case .message(let entry, _, _) = row, let pieceRange = slice.pieceRange else { return false }
-    return pieceRange.end == splitRowPieces(entry.parsed.blocks, tools: entry.parsed.tools).pieces.count
+    return pieceRange.end == splitRowPieces(
+        entry.parsed.blocks, tools: entry.parsed.tools, keepsRunningOut: pieceRange.keepsRunningOut
+    ).pieces.count
 }
 
 /// Pieces of a row that can fold, or nil for a row that never folds and
@@ -319,11 +335,10 @@ private func rowPieces(_ row: TimelineRow, options: GroupWorkingBlocksOptions) -
         if case .live = row { return splitRowPieces(blocks, tools: tools) }
         return nil
     }
-    if visible.tools.contains(where: { uncollapsibleTools.contains($0.name) }) { return nil }
     // A tool still running while the turn is parked (requires_action) is
     // waiting on a client, so it stays visible like a question.
-    if !options.isTurnActive, visible.tools.contains(where: { $0.status == .running }) { return nil }
-    return splitRowPieces(blocks, tools: tools)
+    let keepsRunningOut = !options.isTurnActive && visible.tools.contains { $0.status == .running }
+    return splitRowPieces(blocks, tools: tools, keepsRunningOut: keepsRunningOut)
 }
 
 /// Part timestamps are the only reliable clock: message `created_at` is
@@ -401,6 +416,7 @@ func groupWorkingBlocks(_ rows: [TimelineRow], entries: [ParsedMessageEntry], op
     var openAtStart: [Draft?] = rows.map { _ in nil }
     var openAfter: [Draft?] = rows.map { _ in nil }
     var draftOfTool: [String: Draft] = [:]
+    var outsideTools: Set<String> = []
     // The latest turn stays open while the agent owns it or waits on a
     // client; every earlier turn has ended. Hook notices split a turn but do
     // not start one.
@@ -488,6 +504,11 @@ func groupWorkingBlocks(_ rows: [TimelineRow], entries: [ParsedMessageEntry], op
 
         var workOrdinal = 0
         for (pieceIndex, piece) in split.pieces.enumerated() {
+            if piece.kind == .outside {
+                closeAnyBlock(row)
+                outsideTools.formUnion(piece.blocks.compactMap(\.toolID))
+                continue
+            }
             let isFoldingNarration = isEnded && piece.blocks.contains(where: \.isNarration)
             if piece.kind == .output, !isFoldingNarration {
                 if isEnded {
@@ -568,6 +589,8 @@ func groupWorkingBlocks(_ rows: [TimelineRow], entries: [ParsedMessageEntry], op
         }
 
         for (partIndex, part) in parts.enumerated() {
+            // Waiting for an answer is not work.
+            if let id = toolCallID(part), outsideTools.contains(id) { continue }
             // Results can arrive in a later row. Hidden provider parts
             // may have no visible piece to count their model step above.
             guard let draft = toolCallID(part).flatMap({ draftOfTool[$0] }) ?? draftForPart(partIndex) else { continue }
@@ -635,8 +658,7 @@ func groupWorkingBlocks(_ rows: [TimelineRow], entries: [ParsedMessageEntry], op
     var rowInBlock = rows.map { _ in false }
 
     // A retry or reconnect also closes the block, without a reply.
-    let liveRowReplies = splitRowPieces(options.liveBlocks, tools: options.liveTools).pieces.contains { $0.kind == .output }
-        || options.liveTools.contains { uncollapsibleTools.contains($0.name) }
+    let liveRowReplies = splitRowPieces(options.liveBlocks, tools: options.liveTools).pieces.contains { $0.kind != .work }
 
     let blocks = blockDrafts.enumerated().map { draftIndex, draft -> WorkingBlock in
         let last = draft.slices[draft.slices.count - 1]
@@ -653,7 +675,9 @@ func groupWorkingBlocks(_ rows: [TimelineRow], entries: [ParsedMessageEntry], op
             liveKey: draft.liveKey,
             turnKey: isRowEnded(last.rowIndex) ? "working:turn:\(throughKey)" : nil,
             slices: draft.slices.map { slice in
-                RowSlice(rowIndex: slice.rowIndex, pieceRange: PieceRange(start: slice.start, end: slice.end), key: sliceKey(slice.rowIndex, slice.keyOrdinal))
+                RowSlice(rowIndex: slice.rowIndex, pieceRange: PieceRange(
+                    start: slice.start, end: slice.end, keepsRunningOut: splits[slice.rowIndex]?.keepsRunningOut ?? false
+                ), key: sliceKey(slice.rowIndex, slice.keyOrdinal))
             },
             memberIDs: draft.slices.flatMap { rowMessageIDs(rows[$0.rowIndex]) },
             pieceKeys: workPieces.flatMap { piece in rowMessageIDs(rows[piece.rowIndex]).map { "\($0):\(piece.workOrdinal)" } },
@@ -683,8 +707,8 @@ func groupWorkingBlocks(_ rows: [TimelineRow], entries: [ParsedMessageEntry], op
         var runStart: Int?
         func endRun(_ end: Int) {
             guard let start = runStart else { return }
-            let outputsBefore = split.pieces.prefix(start).filter { $0.kind == .output }.count
-            items.append(.slice(RowSlice(rowIndex: rowIndex, pieceRange: PieceRange(start: start, end: end), key: sliceKey(rowIndex, outputsBefore))))
+            let outputsBefore = split.pieces.prefix(start).filter { $0.kind != .work }.count
+            items.append(.slice(RowSlice(rowIndex: rowIndex, pieceRange: PieceRange(start: start, end: end, keepsRunningOut: split.keepsRunningOut), key: sliceKey(rowIndex, outputsBefore))))
             runStart = nil
         }
         for pieceIndex in split.pieces.indices {
