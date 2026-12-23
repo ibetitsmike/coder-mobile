@@ -93,7 +93,7 @@ class MainActivity : ComponentActivity() {
                     if (demo != null) {
                         val selection = rememberSaveable(demo, saver = ChatSelection.saver) { ChatSelection() }
                         AttachmentDownloads(demo.session) {
-                            AgentsHome(demo, selection, false, onSwitch = { selection.section = HomeSection.Settings }, onSignOut = model::exitDemo)
+                            AgentsHome(demo, 0, selection, false, onSwitch = { selection.section = HomeSection.Settings }, onSignOut = model::exitDemo)
                         }
                         return@Surface
                     }
@@ -141,7 +141,7 @@ class MainActivity : ComponentActivity() {
                                 AccountGate(signedIn, onBack = ::signOut) {
                                     val target = entries.pending
                                     if (target != null) OpenEntry(target, entries, signedIn, selection)
-                                    else AgentsHome(signedIn, selection, avatarApproved,
+                                    else AgentsHome(signedIn, model.deployments.accounts.size, selection, avatarApproved,
                                         onSwitch = switch, onSignOut = ::signOut)
                                     picker()
                                 }

@@ -16,6 +16,7 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Surface
@@ -38,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.coder.agents.Appearance
+import com.coder.agents.BuildConfig
 import com.coder.agents.R
 import com.coder.agents.SignedIn
 import com.coder.agents.alerts.NotificationChoices
@@ -54,7 +56,7 @@ private const val settingsWait = 3_000L
 private enum class SettingsRoute { General, Agents, Skills, Compaction, Mcp, Secrets, Notifications, Usage, Proxy }
 
 @Composable
-internal fun SettingsScreen(account: SignedIn, scroll: ScrollState,
+internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollState,
     onSwitch: () -> Unit, onSignOut: () -> Unit) {
     var route by rememberSaveable { mutableStateOf<SettingsRoute?>(null) }
     route?.let { page ->
@@ -91,8 +93,13 @@ internal fun SettingsScreen(account: SignedIn, scroll: ScrollState,
     )
     val context = LocalContext.current
     var secure by remember { mutableStateOf(false) }
+    fun enabledNotifications() = context.getSystemService(NotificationManager::class.java).let { manager ->
+        NotificationKind.entries.count { manager.allows(it) && account.prefs.wants(it) }
+    }
+    var notifications by remember { mutableIntStateOf(enabledNotifications()) }
     LifecycleResumeEffect(Unit) {
         secure = context.getSystemService(KeyguardManager::class.java).isDeviceSecure
+        notifications = enabledNotifications()
         onPauseOrDispose { }
     }
     val type = CoderTheme.type
@@ -103,6 +110,9 @@ internal fun SettingsScreen(account: SignedIn, scroll: ScrollState,
     LaunchedEffect(account) {
         launch {
             rows.load()
+        }
+        launch {
+            rows.loadValues()
         }
         launch {
             account.proxies.refetchIfStale()
@@ -131,7 +141,7 @@ internal fun SettingsScreen(account: SignedIn, scroll: ScrollState,
                             maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
                     }
                 }
-                if (!demo) SettingsLink(R.string.switch_deployment, onClick = onSwitch)
+                if (!demo) SettingsLink(R.string.switch_deployment, value = stringResource(R.string.settings_saved_count, savedCount), onClick = onSwitch)
                 if (proxyShown) SettingsLink(R.string.proxy_title, value = proxySummary(proxies)) { route = SettingsRoute.Proxy }
                 if (usageShown) {
                     val usage = usageSummary(account.usage)
@@ -141,10 +151,12 @@ internal fun SettingsScreen(account: SignedIn, scroll: ScrollState,
             Text(stringResource(R.string.settings_agents), Modifier.semantics { heading() }, style = type.label, color = colors.contentSecondary)
             SettingsGroup {
                 SettingsLink(R.string.personal_settings_title) { route = SettingsRoute.General }
-                if (agentsShown) SettingsLink(R.string.agents_title) { route = SettingsRoute.Agents }
+                if (agentsShown) SettingsLink(R.string.agents_title, value = rows.defaultModel) { route = SettingsRoute.Agents }
                 SettingsLink(R.string.settings_compaction) { route = SettingsRoute.Compaction }
-                SettingsLink(R.string.pinned_skills) { route = SettingsRoute.Skills }
-                SettingsLink(R.string.settings_mcp) { route = SettingsRoute.Mcp }
+                SettingsLink(R.string.pinned_skills, value = rows.skills?.toString()) { route = SettingsRoute.Skills }
+                SettingsLink(R.string.settings_mcp, value = rows.mcpSignIns?.let {
+                    stringResource(R.string.settings_count, it.connected, it.total)
+                }) { route = SettingsRoute.Mcp }
                 if (secretsShown) SettingsLink(R.string.secrets_title) { route = SettingsRoute.Secrets }
             }
             if (!demo) {
@@ -152,7 +164,8 @@ internal fun SettingsScreen(account: SignedIn, scroll: ScrollState,
                 SettingsGroup {
                     DashboardLink(R.string.settings_profile, origin.resolve("/settings/account")!!)
                     DashboardLink(R.string.lock_group, origin.resolve("/settings/security")!!)
-                    SettingsLink(R.string.settings_notifications) { route = SettingsRoute.Notifications }
+                    SettingsLink(R.string.settings_notifications,
+                        value = stringResource(R.string.settings_count, notifications, NotificationKind.entries.size)) { route = SettingsRoute.Notifications }
                 }
                 Text(stringResource(R.string.lock_group), style = type.label, color = colors.contentSecondary)
                 SwitchGroup(listOf(SwitchRowSpec(R.string.lock_title, R.string.lock_sub,
@@ -165,7 +178,20 @@ internal fun SettingsScreen(account: SignedIn, scroll: ScrollState,
                     Appearance.Dark -> R.string.settings_dark
                 })
             }, onSelect = account::choose)
+            SettingsGroup { VersionRow() }
             SettingsLink(exit, destructive = true) { confirm = true }
+        }
+    }
+}
+
+@Composable
+private fun VersionRow() {
+    val value = stringResource(R.string.settings_version_value, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE)
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(R.string.settings_version), style = CoderTheme.type.listTitle)
+        SelectionContainer(Modifier.weight(1f).padding(start = 8.dp)) {
+            Text(if (BuildConfig.COMMIT.isEmpty()) value else "$value · ${BuildConfig.COMMIT}", Modifier.fillMaxWidth(),
+                style = CoderTheme.type.listTitle, color = CoderTheme.colors.contentSecondary, textAlign = TextAlign.End)
         }
     }
 }
@@ -193,6 +219,11 @@ internal fun SettingsGroup(content: @Composable ColumnScope.() -> Unit) {
     }
 }
 
+private fun NotificationManager.allows(kind: NotificationKind) =
+    areNotificationsEnabled() && getNotificationChannel(kind.key)?.importance != NotificationManager.IMPORTANCE_NONE
+
+private fun SharedPreferences.wants(kind: NotificationKind) = getBoolean(kind.key, kind.enabled(NotificationChoices()))
+
 @Composable
 internal fun NotificationSettings(prefs: SharedPreferences, origin: HttpUrl, onBack: () -> Unit) {
     val context = LocalContext.current
@@ -204,7 +235,7 @@ internal fun NotificationSettings(prefs: SharedPreferences, origin: HttpUrl, onB
     }
     val enabled = remember(revision) { manager.areNotificationsEnabled() }
     val blocked = remember(revision) {
-        NotificationKind.entries.filter { manager.getNotificationChannel(it.key)?.importance == NotificationManager.IMPORTANCE_NONE }
+        NotificationKind.entries.filterNot { manager.allows(it) }
     }
     fun set(key: String, value: Boolean) {
         prefs.edit { putBoolean(key, value) }
@@ -223,8 +254,8 @@ internal fun NotificationSettings(prefs: SharedPreferences, origin: HttpUrl, onB
     SettingsPage(R.string.settings_notifications, onBack) {
         Text(stringResource(R.string.notify_group), style = CoderTheme.type.label, color = CoderTheme.colors.contentSecondary)
         SwitchGroup(NotificationKind.entries.map { kind ->
-            val allowed = enabled && kind !in blocked
-            val checked = allowed && prefs.getBoolean(kind.key, kind.enabled(NotificationChoices()))
+            val allowed = kind !in blocked
+            val checked = allowed && prefs.wants(kind)
             SwitchRowSpec(kind.title, kind.subtitle, checked, true) {
                 if (allowed) set(kind.key, it) else systemSettings(kind.key.takeIf { enabled })
             }

@@ -476,8 +476,11 @@ higher version code for every Play upload. For example, to build a bundle
 without uploading it:
 
 ```sh
-./gradlew :app:bundleRelease -PcoderVersionCode=2 -PcoderVersionName=0.1.1
+./gradlew :app:bundleRelease -PcoderVersionCode=2 -PcoderVersionName=0.1.1 \
+  -PcoderCommit=$(git rev-parse --short HEAD)
 ```
+
+Settings shows the version, and the commit of a build that names one.
 
 R8 shrinks and renames the code of release builds, so test them apart from the
 debug build. The bundle carries its mapping file for the crash reports in Play.

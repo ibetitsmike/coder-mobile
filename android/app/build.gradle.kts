@@ -49,6 +49,10 @@ android {
         versionName = providers.gradleProperty("coderVersionName").orNull?.also {
             require(it.isNotBlank()) { "coderVersionName must not be blank" }
         } ?: "0.1.0"
+        // Settings shows the commit of a build that names one.
+        val commit = providers.gradleProperty("coderCommit").orNull.orEmpty()
+        require(commit.matches(Regex("([0-9a-f]{7,40}(-dirty)?)?"))) { "coderCommit must be a Git commit" }
+        buildConfigField("String", "COMMIT", "\"$commit\"")
     }
 
     buildTypes.getByName("release") {
@@ -75,7 +79,10 @@ android {
     sourceSets.getByName("test").resources.srcDirs(
         "../../shared/fixtures", "../../shared/goldens", "../../shared/demo/assets", "src/main/assets", emojiDataDir,
     )
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
