@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="proxy_title">Workspace proxy</string>
+    <string name="proxy_heading">Select a region nearest to you</string>
+    <string name="proxy_help">Workspace proxies improve terminal and web app connections. CLI connections are unaffected. If no region is selected, the primary region will be used.</string>
+    <string name="proxy_auto">%1$s (auto)</string>
+    <string name="proxy_auto_footer">The app picked %1$s for its latency. Pick any region, Primary included, to choose for yourself.</string>
+    <string name="proxy_fallback">%1$s (%2$s is unhealthy)</string>
+    <string name="proxy_value">%1$s · %2$s</string>
+    <string name="proxy_latency">%1$d ms</string>
+    <string name="proxy_latency_unavailable">Not available</string>
+    <string name="proxy_unhealthy">Unhealthy</string>
+    <string name="proxy_unhealthy_footer">Please select a healthy workspace proxy.</string>
+    <string name="proxy_refresh">Refresh latencies</string>
+    <string name="proxy_refreshing">Refreshing latencies</string>
+    <string name="proxy_refreshed">Latencies refreshed</string>
+</resources>

@@ -1258,8 +1258,10 @@ iOS uses SwiftTerm, which has no Android version. Android uses
 - Control on the key row also applies to the arrows, so Ctrl+Left and
   Ctrl+Right move by word. On iOS the arrows ignore it.
 - The app never writes terminal output to a log or to storage.
-- Like iOS, the demo has no terminal. Until the app can pick a workspace proxy,
-  the terminal connects through the deployment itself.
+- Like iOS, the demo has no terminal. With a workspace proxy chosen, the
+  terminal connects through it as on iOS: the proxy gets a signed token, never
+  the session's own, and after two failed handshakes the terminal goes to the
+  deployment itself until a socket opens.
 
 ### P39 Android always collapses the agent's steps (2026-12-22)
 

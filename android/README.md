@@ -90,6 +90,12 @@ provides. **Connect** opens the provider sign-in in a browser tab. Return to
 the app to check the status. **Disconnect** removes your credentials for
 that server from Coder after confirmation.
 
+**Settings > Workspace proxy** appears on a deployment with workspace proxies.
+It lists them with their health and latency. Workspace apps, forwarded ports and
+terminals go through the one you pick, remembered for each account. Until you
+pick one, the app uses the fastest. While your pick is unhealthy, the primary
+region stands in.
+
 **Settings > Usage** shows your AI spend for the current period and your
 workspace quota. The row appears only while there is something to show. People
 in more than one organization choose whose spend to see. On wide screens the
@@ -215,11 +221,10 @@ Expand a web search to see its queries and found pages. **Sources** on a
 completed answer lists its citations separately. Web links, including bare
 HTTP, HTTPS and `www.` addresses in prose, open in the browser. Email
 addresses and URLs with credentials stay plain text.
-When the chat is bound to a known workspace agent and the deployment's
-primary region provides a wildcard host, local HTTP and HTTPS links in
-chat messages use the workspace's forwarded port. This includes links to
-`localhost`, `127.0.0.1` and `0.0.0.0`. Image consent applies to the
-forwarded destination. The app does not import a browser's proxy choice.
+When the chat is bound to a known workspace agent and the workspace proxy in
+use provides a wildcard host, local HTTP and HTTPS links in chat messages use
+the workspace's forwarded port. This includes links to `localhost`,
+`127.0.0.1` and `0.0.0.0`. Image consent applies to the forwarded destination.
 Other URL schemes stay readable as text. The app does not fetch third-party
 icons for links in your conversations.
 
@@ -533,6 +538,8 @@ adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es C
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 27-workspace-ports-viewer
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 30-workspace-sharing
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 30-workspace-sharing-viewer
+adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 31-workspace-proxy
+adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 31-workspace-proxy-refreshing
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 13-expanded-chats
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 14-expanded-panel
 adb shell cmd uimode night no

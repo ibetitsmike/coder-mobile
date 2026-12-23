@@ -104,5 +104,5 @@ private fun UsageCard(title: String, percent: Double?, severity: UsageSeverity, 
 }
 
 @Composable
-private fun Caption(text: String, color: Color = CoderTheme.colors.contentSecondary) =
+internal fun Caption(text: String, color: Color = CoderTheme.colors.contentSecondary) =
     Text(text, color = color, style = CoderTheme.type.caption)

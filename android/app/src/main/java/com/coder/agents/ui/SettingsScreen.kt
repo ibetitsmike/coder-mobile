@@ -32,6 +32,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
@@ -50,7 +51,7 @@ import okhttp3.HttpUrl
 // Sign out must stay in reach on a slow network.
 private const val settingsWait = 3_000L
 
-private enum class SettingsRoute { General, Agents, Skills, Compaction, Mcp, Secrets, Notifications, Usage }
+private enum class SettingsRoute { General, Agents, Skills, Compaction, Mcp, Secrets, Notifications, Usage, Proxy }
 
 @Composable
 internal fun SettingsScreen(account: SignedIn, scroll: ScrollState,
@@ -73,6 +74,7 @@ internal fun SettingsScreen(account: SignedIn, scroll: ScrollState,
             SettingsRoute.Secrets -> SecretsSettings(account, back)
             SettingsRoute.Notifications -> NotificationSettings(account.prefs, account.session.account.origin, back)
             SettingsRoute.Usage -> UsageSettings(account.usage, back)
+            SettingsRoute.Proxy -> WorkspaceProxySettings(account.proxies, back)
         }
         return
     }
@@ -102,15 +104,20 @@ internal fun SettingsScreen(account: SignedIn, scroll: ScrollState,
         launch {
             rows.load()
         }
+        launch {
+            account.proxies.refetchIfStale()
+        }
         delay(settingsWait)
         waited = true
     }
-    Crossfade(waited || rows.known && account.usage.answered, animationSpec = tween(150)) { ready ->
+    val proxies by account.proxies.state.collectAsState()
+    Crossfade(waited || rows.known && account.usage.answered && proxies.loaded, animationSpec = tween(150)) { ready ->
         if (!ready) return@Crossfade SettingsLoading()
         // Fixed while the page is open. A later answer counts the next time it opens.
         val secretsShown = remember { rows.secrets == true }
         val agentsShown = remember { rows.agents == true }
         val usageShown = remember { account.usage.hasUsage }
+        val proxyShown = remember { proxies.offersChoice }
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets(top = 44.dp)))
             .verticalScroll(scroll).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.settings_title), Modifier.semantics { heading() }, style = type.title)
@@ -125,8 +132,10 @@ internal fun SettingsScreen(account: SignedIn, scroll: ScrollState,
                     }
                 }
                 if (!demo) SettingsLink(R.string.switch_deployment, onClick = onSwitch)
+                if (proxyShown) SettingsLink(R.string.proxy_title, value = proxySummary(proxies)) { route = SettingsRoute.Proxy }
                 if (usageShown) {
-                    SettingsLink(R.string.usage_title, value = usageSummary(account.usage)) { route = SettingsRoute.Usage }
+                    val usage = usageSummary(account.usage)
+                    SettingsLink(R.string.usage_title, value = usage?.text, exceeded = usage?.exceeded == true) { route = SettingsRoute.Usage }
                 }
             }
             Text(stringResource(R.string.settings_agents), Modifier.semantics { heading() }, style = type.label, color = colors.contentSecondary)
@@ -237,16 +246,14 @@ private fun DashboardLink(label: Int, url: HttpUrl) {
 
 @Composable
 private fun SettingsLink(label: Int, external: Boolean = false, destructive: Boolean = false,
-    value: UsageSummary? = null, onClick: () -> Unit) {
+    value: String? = null, exceeded: Boolean = false, onClick: () -> Unit) {
     val colors = CoderTheme.colors
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onClick)
         .padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(label), Modifier.weight(1f), style = CoderTheme.type.listTitle,
+        Text(stringResource(label), if (value == null) Modifier.weight(1f) else Modifier, style = CoderTheme.type.listTitle,
             color = if (destructive) colors.contentDestructive else colors.contentPrimary)
-        value?.let {
-            Text(it.text, Modifier.padding(horizontal = 4.dp), style = CoderTheme.type.listTitle,
-                color = if (it.exceeded) colors.contentDestructive else colors.contentSecondary)
-        }
+        if (value != null) Text(value, Modifier.weight(1f).padding(horizontal = 4.dp), style = CoderTheme.type.listTitle,
+            color = if (exceeded) colors.contentDestructive else colors.contentSecondary, textAlign = TextAlign.End)
         if (!destructive) Icon(
             painterResource(if (external) R.drawable.ic_external else R.drawable.ic_conversation_chevron),
             if (external) stringResource(R.string.ws_open_dashboard) else null,

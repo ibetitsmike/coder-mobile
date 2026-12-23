@@ -30,7 +30,7 @@ private val regions = listOf(
 
 private val latencies = mapOf("primary" to 210.0, "sydney" to 38.0, "sao-paulo" to 410.0)
 
-// The iOS harness's regions. Refreshing hangs after the app's first pick.
+// The iOS harness's regions. With `refreshing` the first check never ends.
 internal fun sampleProxies(refreshing: Boolean): WorkspaceProxies {
     val body = JSONObject().put("regions", JSONArray(regions.map {
         JSONObject().put("id", it.id).put("name", it.name).put("display_name", it.label).put("icon_url", it.icon.orEmpty())
