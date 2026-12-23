@@ -581,7 +581,7 @@ internal class DemoChats(
 
 // The demo's project skills: the store keeps whole rows so the GET routes
 // echo what the create and update routes wrote (server SkillMetadata/Skill).
-private fun demoSkills(): Map<String, JSONObject> {
+internal fun demoSkills(): Map<String, JSONObject> {
     val guides = demoSkill(
         "review-database-query",
         "How to inspect and query the review database safely.",
@@ -625,7 +625,7 @@ private fun demoSkill(name: String, description: String, body: String,
 
 // POST .../projects/{id}/skills: the name and description travel inside the
 // SKILL.md content's frontmatter, like the server parses them.
-private fun createProjectSkill(skills: MutableMap<String, JSONObject>, body: JSONObject): String {
+internal fun createProjectSkill(skills: MutableMap<String, JSONObject>, body: JSONObject): String {
     val parsed = try {
         parseSkillMarkdown(body.getString("content"))
     } catch (_: SkillMarkdownException) {
@@ -647,7 +647,7 @@ private fun createProjectSkill(skills: MutableMap<String, JSONObject>, body: JSO
     return row.toString()
 }
 
-private fun updateProjectSkill(skill: JSONObject, body: JSONObject): String {
+internal fun updateProjectSkill(skill: JSONObject, body: JSONObject): String {
     val content = body.optStringOrNull("content")
     if (content != null) {
         val parsed = try {

@@ -1,5 +1,15 @@
 package com.coder.agents
 
+import com.coder.agents.auth.Account
+import com.coder.agents.auth.OAuth
+import com.coder.agents.auth.Session
+import com.coder.agents.auth.Tokens
+import com.coder.agents.terminal.TerminalHost
+import com.coder.agents.terminal.TerminalTarget
+import java.io.IOException
+import kotlinx.coroutines.CoroutineScope
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
@@ -45,4 +55,12 @@ internal class SampleTerminal(private val screen: String) : WebSocket.Factory {
         }
         return socket
     }
+}
+
+// A demo session would send the terminal's socket to the demo server.
+internal fun sampleTerminalHost(title: String, target: TerminalTarget, scope: CoroutineScope, screen: String): TerminalHost {
+    val origin = "https://coder.example.com/".toHttpUrl()
+    val client = OkHttpClient.Builder().addInterceptor { throw IOException() }.build()
+    val session = Session(Account(origin, "client", origin, origin, "sample", "demo", Tokens("sample", "sample")), OAuth(client)) {}
+    return TerminalHost(title, target, session, scope, SampleTerminal(screen))
 }

@@ -208,7 +208,7 @@ internal fun AgentsScreen(
     conversation: ConversationFeed? = null,
     newChat: NewChat? = null,
     inbox: @Composable () -> Unit = {},
-    initialActions: String? = null,
+    actions: ChatActionState = rememberChatActions(source),
     workspaces: (@Composable (LazyListState) -> Unit)? = null,
     // An open terminal takes the whole phone screen.
     workspacesHideTabs: Boolean = false,
@@ -230,8 +230,6 @@ internal fun AgentsScreen(
     val visible = selection.visible(conversation)
     val active by rememberUpdatedState(visible)
     LaunchedEffect(feed, visible?.id) { feed.viewing(visible?.id) }
-    val rename = retain(source) { mutableStateOf<RenameDraft?>(null) }
-    val actions = remember(source) { ChatActionState(source, rename) }
     var loadedProjects by retain(source) { mutableStateOf<List<ChatProject>?>(null) }
     val projects = loadedProjects.orEmpty()
     var projectError by remember { mutableStateOf(false) }
@@ -326,7 +324,6 @@ internal fun AgentsScreen(
         if (projectForm != FORM_CREATE && projectForm !in ids) projectForm = null
         if (projectDelete !in ids) projectDelete = null
     }
-    if (initialActions != null && feed.rows != null) LaunchedEffect(initialActions) { actions.show(initialActions, fromList = true) }
     ChatActionHost(actions, feed, pageFeed, pins, expansion, conversation, loadedProjects, projectError, { revision++ })
     val listState = key(query) { rememberLazyListState() }
     val workspaceList = rememberLazyListState()

@@ -60,16 +60,13 @@ internal fun WorkspaceActions(
     // Opens the workspace, or its parameters page on a version.
     dashboard: (String?) -> Unit,
     dismiss: () -> Unit,
+    selection: WorkspaceSelection,
     asPage: Boolean = false,
-    initialDelete: Boolean = false,
-    initialLogs: String? = null,
-    initialPorts: String? = null,
 ) {
     val colors = CoderTheme.colors
     val title = stringResource(R.string.ws_actions)
     val builds = controller.builds
     var log by rememberSaveable(row.id) { mutableStateOf(false) }
-    var deleting by rememberSaveable(row.id) { mutableStateOf(initialDelete) }
     var confirming by remember(row.build, row.activeVersion) { mutableStateOf<WorkspaceAction?>(null) }
     var access by remember(row.build) { mutableStateOf<WorkspaceAccess?>(null) }
     var error by remember(row.build) { mutableStateOf<Exception?>(null) }
@@ -147,7 +144,7 @@ internal fun WorkspaceActions(
                 DetailLink(stringResource(R.string.ws_open_dashboard), { dashboard(null) }, icon = { DetailIcon(R.drawable.ic_external) }) {}
             }
             if (canDelete) SettingsGroup {
-                DetailLink(stringResource(R.string.ws_delete), { deleting = true }, color = colors.contentDestructive,
+                DetailLink(stringResource(R.string.ws_delete), { selection.deleting = true }, color = colors.contentDestructive,
                     icon = { DetailIcon(R.drawable.ic_trash, colors.contentDestructive) }) {}
             }
         } else {
@@ -161,7 +158,7 @@ internal fun WorkspaceActions(
             }
             if (canDelete) {
                 HorizontalDivider(color = colors.borderDefault)
-                ActionRow(R.drawable.ic_trash, R.string.ws_delete, destructive = true) { deleting = true }
+                ActionRow(R.drawable.ic_trash, R.string.ws_delete, destructive = true) { selection.deleting = true }
             }
         }
     }
@@ -175,8 +172,7 @@ internal fun WorkspaceActions(
     if (asPage) {
         check(detail != null)
         WorkspaceDetail(controller, detail, row, now, dismiss, onChat, controls,
-            available, ::choose, dashboard, schedule, links,
-            initialLogs = initialLogs, initialPorts = initialPorts)
+            available, ::choose, dashboard, schedule, links, selection)
     } else if (log) {
         key(row.build.id) { BuildLog(builds, row, now) { log = false } }
     } else {
@@ -193,8 +189,8 @@ internal fun WorkspaceActions(
     confirming?.takeIf { it in available }?.let { action ->
         BuildConfirmation(builds, row, action, { confirming = null }) { submit(action) }
     }
-    if (deleting) DeleteWorkspaceDialog(row, row.canOrphan(access), now, { deleting = false }) { orphan ->
-        deleting = false
+    if (selection.deleting) DeleteWorkspaceDialog(row, row.canOrphan(access), now, { selection.deleting = false }) { orphan ->
+        selection.deleting = false
         controller.submitDelete(row, orphan)
         if (!asPage) dismiss()
     }
