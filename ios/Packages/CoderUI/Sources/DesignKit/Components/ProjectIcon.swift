@@ -138,7 +138,8 @@ extension EnvironmentValues {
     @Entry public var remoteIcons: RemoteIconStore?
 }
 
-/// A project's tile: its icon image when one has loaded, else the letter
+/// The tile of a project, organization or MCP server: its icon image when
+/// one has loaded, else the letter
 /// tile (DECISIONS.md Q9).
 public struct ProjectIcon: View {
     let name: String

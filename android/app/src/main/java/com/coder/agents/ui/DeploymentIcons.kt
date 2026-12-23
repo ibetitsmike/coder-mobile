@@ -29,7 +29,7 @@ internal class DeploymentIcons(private val origin: HttpUrl?) {
     fun image(value: String?, load: Boolean = true): ImageBitmap? {
         if (origin == null || value == null) return null
         // Administrators and sign-in providers choose these images, not messages, so as on the web
-        // another host needs no consent (DECISIONS P43).
+        // another host needs no consent (DECISIONS P44).
         val request = remember(this, value) { thumbnailSource(value, origin)?.request(consented = true) } ?: return null
         val context = LocalContext.current.applicationContext
         val dark = CoderTheme.colors == CoderDarkPalette

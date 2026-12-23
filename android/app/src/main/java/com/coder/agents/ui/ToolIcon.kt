@@ -46,7 +46,7 @@ internal fun ToolIcon(name: String, running: Boolean = false, server: McpServer?
     fun Symbol() = Icon(painterResource(toolIcon(name)), null, Modifier.size(16.dp),
         tint = if (running) colors.contentLink else colors.contentSecondary)
     if (server == null) return Symbol()
-    // The web flattens the logo to one color, which makes a logo with a background a blank square (DECISIONS P43).
+    // The web flattens the logo to one color, which makes a logo with a background a blank square (DECISIONS P44).
     Box(Modifier.size(16.dp).clip(RoundedCornerShape(3.dp)).semantics { contentDescription = server.name },
         contentAlignment = Alignment.Center) {
         SuppliedIcon(server.iconUrl, 16.dp, emojiShare = 0.8f) { Symbol() }

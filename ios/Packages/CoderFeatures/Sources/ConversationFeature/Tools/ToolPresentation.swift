@@ -74,6 +74,8 @@ public struct ToolPresentationContext: Hashable, Sendable {
     public var askUserQuestions = AskUserQuestionTimeline()
     /// What `open_preview` cards offer this reader. Nil shows no action.
     public var previewAccess: ToolPreviewAccess?
+    /// The `icon_url` of each MCP server that has one, keyed by server ID.
+    public var mcpIcons: [String: String] = [:]
 
     public init() {}
 
@@ -298,6 +300,9 @@ public struct ToolPresentation: Hashable, Sendable {
     /// A known ACP client's logo, an asset drawn instead of `icon`
     /// (`ACPTool.tsx:107-111`).
     public var harnessIcon: String?
+    /// The `icon_url` of the MCP server the tool belongs to, drawn instead
+    /// of `icon` once it loads (`Tool.tsx`, `mcpServer?.icon_url`).
+    public var mcpIcon: String?
     /// The web's header label, also the start of the accessibility label.
     public var label: String
     /// Text after the label that stays whole while the label truncates:
