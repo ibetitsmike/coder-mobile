@@ -1288,3 +1288,11 @@ Voice mode on Android follows iOS (O2). These parts differ:
 - A Bluetooth headset plays the answers. Which microphone listens is up to the
   system's recognizer.
 - The Quick Settings tile takes the place of the iOS Control Center control.
+
+### P41 Android keeps the work beside a question folded (2026-12-23)
+
+An agent can ask a question, propose a plan or open a preview in the same
+message as other calls. The web and iOS then unfold that whole message, so its
+thinking and calls appear loose in the chat. Android leaves only the question,
+plan, preview or notice outside the working block, and the rest stays folded
+(product owner, 2026-12-23). The same goes for a call that waits for the user.

@@ -189,14 +189,15 @@ internal class Transcript(
             val row = TranscriptRow(message.id.toString(), message.role, content.blocks, pills = pills[message.id],
                 copyText = message.copyText(), editableId = message.id.takeIf { message.draft != null },
                 messageId = message.durableId)
-            val parked = status == ChatStatus.RequiresAction && !ended && content.blocks.any {
-                it is MessageBlock.Tool && pending(it.id) && live?.results?.get(it.id)?.streaming != false
+            group.add(row, content.workByBlock, boundary = message.startsTurn) {
+                status == ChatStatus.RequiresAction && !ended && pending(it.id) && live?.results?.get(it.id)?.streaming != false
             }
-            group.add(row, content.workByBlock, boundary = parked || message.startsTurn)
         }
         if (live != null && (status == ChatStatus.Running || live.blocks.isNotEmpty() || live.workByBlock.isNotEmpty())) {
             val row = TranscriptRow("live", "assistant", live.blocks, live = true)
-            group.add(row, live.workByBlock, callout || status == ChatStatus.Interrupting || status == ChatStatus.RequiresAction)
+            group.add(row, live.workByBlock, callout || status == ChatStatus.Interrupting) {
+                status == ChatStatus.RequiresAction && it.id !in results && live.results[it.id]?.streaming != false
+            }
         }
         return group.finish(liveTail = live != null && status == ChatStatus.Running && !callout)
     }
