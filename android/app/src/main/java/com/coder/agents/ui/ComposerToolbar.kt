@@ -58,10 +58,9 @@ internal fun ComposerToolbar(
         BoxWithConstraints(Modifier.weight(1f)) {
             val showPlan = planning && !recording
             val controlsWidth = (if (showPlan) 180.dp else 110.dp) * LocalDensity.current.fontScale
-            val compact = maxWidth < controlsWidth + 96.dp
             val stacked = showPlan && maxWidth < controlsWidth + 48.dp
             if (mcp != null && !recording && !stacked && (mcp.active > 0 || maxWidth < wideComposer)) {
-                McpToolbarRow(model, { PlanningChip(showPlan, togglePlan) }, { McpChip(mcp, it) }) { ContextMeter(context, it || compact) }
+                McpToolbarRow(model, { PlanningChip(showPlan, togglePlan) }, { McpChip(mcp, it) }) { ContextMeter(context) }
             } else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 if (stacked) {
                     Column(Modifier.weight(1f)) {
@@ -72,7 +71,7 @@ internal fun ComposerToolbar(
                     Box(Modifier.weight(1f, fill = false)) { model() }
                     PlanningChip(showPlan, togglePlan)
                 }
-                if (!recording) ContextMeter(context, compact)
+                if (!recording) ContextMeter(context)
             }
         }
         if (recording) {
@@ -100,17 +99,16 @@ internal fun ComposerToolbar(
 // A wide composer keeps inactive servers in the plus menu (DECISIONS P14).
 private val wideComposer = 560.dp
 
-// When the row is short the meter's percentage moves under its track first,
-// then the MCP chip shows fewer icons, then the chip leaves, then the model's name shortens (DECISIONS P14).
+// When the row is short the MCP chip shows fewer icons first, then it leaves, then the
+// model's name shortens (DECISIONS P14, P45).
 @Composable
 private fun McpToolbarRow(model: @Composable () -> Unit, plan: @Composable () -> Unit, chip: @Composable (icons: Int) -> Unit,
-    meter: @Composable (compact: Boolean) -> Unit) {
-    Layout(listOf<@Composable () -> Unit>(model, plan, { meter(false) }, { meter(true) }) + listOf(3, 1, 0).map { { chip(it) } }, Modifier.fillMaxWidth()) { slots, constraints ->
-        val (models, plans, wide, narrow) = slots
+    meter: @Composable () -> Unit) {
+    Layout(listOf(model, plan, meter, { chip(3) }, { chip(2) }, { chip(1) }), Modifier.fillMaxWidth()) { slots, constraints ->
+        val (models, plans, meters) = slots
         fun List<Measurable>.width() = sumOf { it.maxIntrinsicWidth(Constraints.Infinity) }
         val free = constraints.maxWidth - models.width() - plans.width()
-        val chips = slots.drop(4).firstOrNull { it.width() + narrow.width() <= free }.orEmpty()
-        val meters = if (wide.width() + chips.width() <= free) wide else narrow
+        val chips = slots.drop(3).firstOrNull { it.width() + meters.width() <= free }.orEmpty()
         val loose = Constraints(maxWidth = constraints.maxWidth)
         val end = meters.map { it.measure(loose) }
         val middle = (plans + chips).map { it.measure(loose) }
@@ -138,11 +136,16 @@ private fun McpChip(mcp: McpPicker, icons: Int) {
     val colors = CoderTheme.colors
     val label = if (mcp.active == 0) stringResource(R.string.composer_mcp_add)
         else pluralStringResource(R.plurals.composer_mcp_count, mcp.active, mcp.active)
-    Row(Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClick = mcp.open).padding(horizontal = 6.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (icons == 0 || mcp.active == 0) Icon(painterResource(R.drawable.ic_plug), null, Modifier.size(16.dp), tint = colors.contentSecondary)
-        else McpIconStack(mcp.servers, icons)
-        Text(label, style = CoderTheme.type.listSupporting, color = colors.contentSecondary, maxLines = 1, softWrap = false)
+    Box(Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClick = mcp.open)
+        .clearAndSetSemantics { contentDescription = label }.padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
+        Row(Modifier.background(colors.surfaceTertiary, CircleShape).heightIn(min = 28.dp).padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            if (mcp.active > 0) McpIcons(mcp.servers, icons)
+            else {
+                Icon(painterResource(R.drawable.ic_plug), null, Modifier.size(14.dp), tint = colors.contentSecondary)
+                Text(label, style = CoderTheme.type.label, color = colors.contentSecondary, maxLines = 1, softWrap = false)
+            }
+        }
     }
 }
 

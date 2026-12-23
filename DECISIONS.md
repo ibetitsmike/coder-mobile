@@ -1346,3 +1346,16 @@ picture in its details.
 - A tool search lists the tools it found. The web shows their names and
   descriptions, and Android adds the logo of the server each tool is from. A
   description is cut after three lines until the user taps it.
+
+### P45 Android's composer shows server logos and no numbers (2026-12-23)
+
+The product owner found the "2 MCPs" label and the context percentage
+unnecessary (2026-12-23). This changes P14 for Android:
+
+- The MCP chip is a pill with the logos of the servers that are on, side by
+  side. More than three end in "+N", and a short row shows two or one before the
+  chip leaves. With none on it still reads "Add MCPs". New chat's pill shows the
+  logos the same way.
+- The context meter is the track alone, with the warning sign when the context
+  needs attention. Its popover has the percentage and the token counts.
+- Screen readers still hear the number of servers and the percentage.

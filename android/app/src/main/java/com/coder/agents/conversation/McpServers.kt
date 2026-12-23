@@ -45,6 +45,12 @@ internal fun HttpUrl.mcpDisconnect(server: String): Request {
 internal fun List<McpServer>.owning(tool: String): McpServer? =
     filter { !it.slug.isNullOrEmpty() && tool.startsWith("${it.slug}__") }.maxByOrNull { it.slug!!.length }
 
+/** The server that ran a call. A preview has its own symbol. */
+internal fun List<McpServer>.running(tool: MessageBlock.Tool, result: ToolResult?): McpServer? {
+    val id = tool.mcpServerConfigId ?: result?.mcpServerConfigId
+    return if (id == null || tool.name == "open_preview") null else find { it.id == id }
+}
+
 internal data class McpServers(val enabled: List<McpServer> = emptyList(), val defaults: List<String> = emptyList()) {
     fun toggle(id: String, selected: List<String>): List<String>? {
         if (enabled.none { it.id == id && !it.forced && !it.disconnected }) return null

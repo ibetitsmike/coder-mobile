@@ -99,6 +99,11 @@ class ComposerCatalogTest {
         assertEquals("b", servers.owning("super__link__open")?.id)
         assertNull(servers.owning("superblink__chat_start"))
         assertNull(servers.owning("execute"))
+        fun call(name: String, server: String?) = MessageBlock.Tool("t", name, null, false, mcpServerConfigId = server)
+        assertEquals("b", servers.running(call("chat_wait", "b"), null)?.id)
+        assertNull(servers.running(call("chat_wait", null), null))
+        assertNull(servers.running(call("chat_wait", "gone"), null))
+        assertNull(servers.running(call("open_preview", "b"), null))
     }
 
     @Test fun `saved MCP choices are filtered in order before merging forced ids and disconnected switches are locked`() {

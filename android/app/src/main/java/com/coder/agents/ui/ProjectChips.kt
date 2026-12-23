@@ -130,7 +130,7 @@ internal fun IconTile(name: String, source: String?, loadIcon: Boolean = true, s
         contentAlignment = Alignment.Center,
     ) {
         if (emoji != null) {
-            Text(emoji, fontSize = (size.value * 0.55f).sp, maxLines = 1)
+            EmojiIcon(emoji, size * 0.55f)
         } else if (icon != null) {
             Image(icon, null, Modifier.size(size * 0.8f))
         } else {

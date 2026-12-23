@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -17,10 +16,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -53,8 +54,8 @@ internal fun initials(name: String): String = name.split(*wordBreaks).filter { i
 
 /** An MCP server's icon, or the server symbol (MCPServerIcon.tsx). */
 @Composable
-internal fun McpIcon(url: String?, size: Dp, shape: Shape = RoundedCornerShape(3.dp)) {
-    Box(Modifier.clearAndSetSemantics {}.size(size).clip(shape), contentAlignment = Alignment.Center) {
+internal fun McpIcon(url: String?, size: Dp) {
+    Box(Modifier.clearAndSetSemantics {}.size(size).clip(RoundedCornerShape(3.dp)), contentAlignment = Alignment.Center) {
         SuppliedIcon(url, size, emojiShare = 0.8f) {
             Icon(painterResource(R.drawable.ic_tool_server), null, Modifier.fillMaxSize(), tint = CoderTheme.colors.contentSecondary)
         }
@@ -69,19 +70,13 @@ internal fun McpTile(url: String?) {
         contentAlignment = Alignment.Center) { McpIcon(url, 22.dp) }
 }
 
-/** The icons of the servers that are on, overlapping (MCPServerIconStack.tsx). */
+/** The logos of the servers that are on, side by side. */
 @Composable
-internal fun McpIconStack(servers: List<McpRow>, max: Int = 3) {
-    val colors = CoderTheme.colors
-    val circle = Modifier.size(20.dp).background(colors.surfaceQuaternary, CircleShape).border(1.dp, colors.surfaceSecondary, CircleShape)
-    Row(Modifier.clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy((-6).dp)) {
-        for (server in servers.take(max)) {
-            Box(circle, contentAlignment = Alignment.Center) { McpIcon(server.iconUrl, 14.dp, CircleShape) }
-        }
+internal fun McpIcons(servers: List<McpRow>, max: Int = 3) {
+    Row(Modifier.clearAndSetSemantics {}, Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+        for (server in servers.take(max)) McpIcon(server.iconUrl, 16.dp)
         val more = servers.size - max
-        if (more > 0) Box(circle, contentAlignment = Alignment.Center) {
-            Text("+$more", style = CoderTheme.type.label, fontSize = 20.dp.text(0.42f), maxLines = 1, color = colors.contentSecondary)
-        }
+        if (more > 0) Text("+$more", style = CoderTheme.type.label, maxLines = 1, color = CoderTheme.colors.contentSecondary)
     }
 }
 
@@ -91,10 +86,19 @@ internal fun SuppliedIcon(url: String?, size: Dp, emojiShare: Float, fallback: @
     val emoji = remember(url) { url?.let(::emojiFromIconPath) }
     val image = if (emoji == null) LocalProjectIcons.current?.image(url) else null
     when {
-        emoji != null -> Text(emoji, fontSize = size.text(emojiShare), maxLines = 1)
+        emoji != null -> EmojiIcon(emoji, size * emojiShare)
         image != null -> Image(image, null, Modifier.fillMaxSize())
         else -> fallback()
     }
+}
+
+/** An emoji as an icon. A line taller than the box around it would push the emoji down. */
+@Composable
+internal fun EmojiIcon(emoji: String, size: Dp) {
+    val font = size.text(1f)
+    Text(emoji, fontSize = font, maxLines = 1, softWrap = false, style = TextStyle(lineHeight = font,
+        platformStyle = PlatformTextStyle(includeFontPadding = false),
+        lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)))
 }
 
 // The box keeps its size at larger font scales, so its text does too.

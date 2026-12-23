@@ -129,7 +129,7 @@ private fun RegionIcon(source: String?) {
     val emoji = remember(source) { source?.let(::emojiFromIconPath) }
     val icon = if (emoji == null) LocalProjectIcons.current?.image(source) else null
     Box(Modifier.size(24.dp).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
-        if (emoji != null) Text(emoji, fontSize = with(LocalDensity.current) { 18.dp.toSp() }, maxLines = 1)
+        if (emoji != null) EmojiIcon(emoji, 18.dp)
         else if (icon != null) Image(icon, null, Modifier.fillMaxSize())
         else Icon(painterResource(R.drawable.ic_receipt_globe), null, Modifier.fillMaxSize(), tint = CoderTheme.colors.contentSecondary)
     }

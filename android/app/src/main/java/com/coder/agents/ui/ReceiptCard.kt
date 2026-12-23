@@ -104,7 +104,7 @@ internal fun Modifier.receiptSurface(working: Boolean, top: Boolean, bottom: Boo
 
 @Composable
 internal fun ReceiptCard(item: ThreadItem.Row, receipt: Receipt, transcript: Transcript, tools: Transcript.Tools,
-    live: MessageContent, toggle: () -> Unit, modifier: Modifier) {
+    live: MessageContent, servers: List<McpServer>, toggle: () -> Unit, modifier: Modifier) {
     val row = item.row
     val expanded = item.expanded
     Column(Modifier.receiptSurface(row.working, top = true, bottom = !item.joined)) {
@@ -112,13 +112,13 @@ internal fun ReceiptCard(item: ThreadItem.Row, receipt: Receipt, transcript: Tra
         val labels = lines.map { it.label(transcript, tools, live) }
         val tally = if (expanded) emptyList() else receipt.tallyLabels()
         ReceiptButton(row, lines, labels, tally, receipt.failures > 0, !expanded && receipt.shape == ReceiptShape.Line,
-            expanded, toggle, modifier)
+            expanded, servers, toggle, modifier)
     }
 }
 
 @Composable
 private fun ReceiptButton(row: TranscriptRow, lines: List<ReceiptLine>, labels: List<String>, tally: List<String>,
-    failures: Boolean, single: Boolean, expanded: Boolean, toggle: () -> Unit, modifier: Modifier) {
+    failures: Boolean, single: Boolean, expanded: Boolean, servers: List<McpServer>, toggle: () -> Unit, modifier: Modifier) {
     val now = if (row.working) receiptNow() else 0L
     val header = row.receiptHeader(now)
     val state = stringResource(if (expanded) R.string.receipt_expanded else R.string.receipt_collapsed)
@@ -167,7 +167,7 @@ private fun ReceiptButton(row: TranscriptRow, lines: List<ReceiptLine>, labels: 
             }
             lines.forEachIndexed { index, line ->
                 if (!single) HorizontalDivider(color = colors.borderDefault)
-                PickedLine(line, labels[index], now, single, stacked, hovered)
+                PickedLine(line, labels[index], servers, now, single, stacked, hovered)
             }
             if (!inline && tally.isNotEmpty()) {
                 HorizontalDivider(color = colors.borderDefault)
@@ -200,13 +200,16 @@ private fun ReceiptTally(labels: List<String>, failures: Boolean) {
 }
 
 @Composable
-private fun PickedLine(line: ReceiptLine, label: String, now: Long, single: Boolean, stacked: Boolean, hovered: Boolean) {
+private fun PickedLine(line: ReceiptLine, label: String, servers: List<McpServer>, now: Long, single: Boolean, stacked: Boolean,
+    hovered: Boolean) {
     val colors = CoderTheme.colors
     val failed = line.failed && line.exitCode == null
     val duration = receiptDuration(line.startedAt?.let { now - it } ?: line.durationMs)
     Row(Modifier.fillMaxWidth().heightIn(min = 32.dp).padding(vertical = 5.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(painterResource(if (failed) R.drawable.ic_error else line.icon()), null, Modifier.size(16.dp), when {
+        val call = line.call
+        if (call != null && !failed) ToolIcon(call.tool.name, line.running, servers.running(call.tool, call.result))
+        else Icon(painterResource(if (failed) R.drawable.ic_error else R.drawable.ic_receipt_lightbulb), null, Modifier.size(16.dp), when {
             failed -> colors.contentDestructive
             line.running -> colors.contentLink
             else -> colors.contentSecondary

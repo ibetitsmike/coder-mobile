@@ -459,7 +459,7 @@ private fun ConversationRow(item: ThreadItem.Row, view: ConversationView, transc
     Column(Modifier.fillMaxWidth().then(style), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (row.steps) {
             ReceiptCard(item, receipts.summary(row, transcript, tools), transcript, tools, view.history?.shownLive ?: MessageContent(),
-                toggle, Modifier.onFocusChanged { if (it.hasFocus) keep() })
+                view.composer.mcp.enabled, toggle, Modifier.onFocusChanged { if (it.hasFocus) keep() })
         } else {
             val groups = remember(row.blocks) { row.blocks.groupedReads() }
             groups.forEachIndexed { index, group ->
