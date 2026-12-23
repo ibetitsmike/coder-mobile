@@ -42,10 +42,6 @@ internal data class ChatQuery(
     val filters: ChatFilters = ChatFilters.default,
     val search: String = "",
     val projectId: String? = null,
-    // A project folder sends only `archived:false` with its project_id, like
-    // the web's project chats list (queries/chats.ts:1398-1423): no source
-    // term, so it shows other members' chats too.
-    val folder: Boolean = false,
 ) {
     // Whether the list can miss some of the owner's pins. The server ranks
     // pin_order per owner across all its chats (docs/06 section 5), so any

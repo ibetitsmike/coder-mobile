@@ -62,6 +62,20 @@ class SavedSessionsTest {
         assertSame(accounts.active, saved.deployments.others.single())
     }
 
+    @Test fun `sign out removes only the active deployment without silently selecting another`() = runBlocking {
+        val accounts = saved.load()
+        val other = accounts.others.single()
+        saved.session(accounts.active!!).signOut()
+        assertEquals(listOf(accounts.active), removed)
+        assertNull(saved.deployments.active)
+        val restored = Deployments.decode(disk)
+        assertNull(restored.active)
+        assertEquals(other.preferenceKey, restored.others.single().preferenceKey)
+        saved.select(other, existing = true)
+        saved.session(other).signOut()
+        assertNull(disk)
+    }
+
     @Test fun `switching retires only the old session and does not cancel account checks`() = runBlocking {
         val accounts = saved.load()
         val account = accounts.active!!

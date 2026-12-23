@@ -2,7 +2,6 @@ package com.coder.agents.workspaces
 
 import com.coder.agents.R
 import com.coder.agents.auth.HttpFailure
-import java.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.CoroutineScope

@@ -6,8 +6,6 @@ import java.io.IOException
 import com.coder.agents.answer
 import com.coder.agents.testClient
 import kotlinx.coroutines.runBlocking
-import okhttp3.Response
-import okhttp3.ResponseBody.Companion.toResponseBody
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull

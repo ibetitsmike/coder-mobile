@@ -34,7 +34,7 @@ import com.coder.agents.R
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.chats.ProjectInstructionsEditor
 import com.coder.agents.chats.ProjectInstructionsModel
-import com.coder.agents.chats.countInvisibleCharacters
+import com.coder.agents.conversation.countInvisibleCharacters
 import com.coder.agents.ui.theme.CoderTheme
 import kotlinx.coroutines.launch
 

@@ -253,10 +253,12 @@ internal fun AgentsScreen(
         pins?.invalidate()
     }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    // The project page's own chat feed (q=archived:false with project_id).
+    // The project page's own chat feed. It sends only `archived:false` with its
+    // project_id, like the web's project chats list (queries/chats.ts:1398-1423):
+    // no source term, so it shows other members' chats too.
     // Hoisted so watch events and opens reach it while the page shows.
     val pageFeed = selection.projectPage?.let { id ->
-        val pageQuery = remember(id) { ChatQuery(ChatFilters(sources = emptyList()), projectId = id, folder = true) }
+        val pageQuery = remember(id) { ChatQuery(ChatFilters(sources = emptyList()), projectId = id) }
         retain(pageQuery, source) { ChatFeed(pageQuery) { offset -> source.page(pageQuery, offset) } }
     }
     val currentPageFeed by rememberUpdatedState(pageFeed)

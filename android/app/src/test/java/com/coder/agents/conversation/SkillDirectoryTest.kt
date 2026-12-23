@@ -1,7 +1,6 @@
 package com.coder.agents.conversation
 
 import com.coder.agents.answer
-import com.coder.agents.auth.Session
 import com.coder.agents.testAccount
 import com.coder.agents.testSession
 import java.util.concurrent.ConcurrentLinkedQueue

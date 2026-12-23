@@ -127,7 +127,7 @@ class ProjectsTest {
     }
 
     @Test fun `a project folder sends only archived false with its project and keeps pin ranks`() {
-        val query = ChatQuery(ChatFilters(sources = emptyList()), projectId = "p", folder = true)
+        val query = ChatQuery(ChatFilters(sources = emptyList()), projectId = "p")
         assertEquals(
             "https://coder.example.com/api/v2/chats" +
                 "?limit=50&offset=0&q=archived%3Afalse&project_id=p",
@@ -188,15 +188,6 @@ class ProjectsTest {
         assertEquals(ProjectActivity(ProjectActivityKind.Thinking), marks.getValue("r"))
         assertEquals(ProjectActivity(ProjectActivityKind.Unread, 1), marks.getValue("d"))
         assertEquals(ProjectActivity(ProjectActivityKind.Read, 1), marks.getValue("q"))
-    }
-
-    @Test fun `formatCost keeps sub cents at four decimals and groups dollars`() {
-        assertEquals("$0.00", formatCost(0))
-        assertEquals("$1.28", formatCost(1_284_000))
-        assertEquals("-$1.28", formatCost(-1_284_000))
-        assertEquals("$0.0050", formatCost(5_000))
-        assertEquals("$12.35", formatCost(12_345_678))
-        assertEquals("$1,234.57", formatCost(1_234_567_890))
     }
 
     @Test fun `activity falls back to no chats`() {

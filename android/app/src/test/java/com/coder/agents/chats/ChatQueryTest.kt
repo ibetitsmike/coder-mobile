@@ -25,7 +25,7 @@ class ChatQueryTest {
         assertTrue(ChatQuery(projectId = "p").narrowsPins)
         // The server ranks pin_order per owner across all chats, so a project
         // folder narrows the pins too (docs/06 section 5).
-        assertTrue(ChatQuery(ChatFilters(sources = emptyList()), projectId = "p", folder = true).narrowsPins)
+        assertTrue(ChatQuery(ChatFilters(sources = emptyList()), projectId = "p").narrowsPins)
     }
 
     private val origin = "https://coder.example.com".toHttpUrl()

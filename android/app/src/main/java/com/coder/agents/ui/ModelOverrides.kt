@@ -316,7 +316,7 @@ internal class ModelOverridesModel(
         return modelOptions.none { it.id == saved.modelConfigID }
     }
 
-    fun showsLoadingModels(context: String) = isLoading && modelOptions.isEmpty()
+    val showsLoadingModels get() = isLoading && modelOptions.isEmpty()
 
     // MARK Save
 
@@ -443,7 +443,7 @@ private fun OverrideSection(model: ModelOverridesModel, context: String, onSave:
                         Modifier.size(20.dp).disclosure(expanded = true), tint = colors.contentSecondary)
                 }
             }
-            if (model.showsLoadingModels(context)) {
+            if (model.showsLoadingModels) {
                 Text(stringResource(R.string.composer_model_loading), style = type.caption, color = colors.contentSecondary)
             }
             if (model.showsUnavailableSavedModel(context)) {

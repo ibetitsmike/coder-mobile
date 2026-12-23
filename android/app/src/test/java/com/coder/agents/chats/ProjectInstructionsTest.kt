@@ -59,7 +59,6 @@ class ProjectInstructionsTest {
         // ZWNJ and characters outside the BMP stay.
         assertEquals("a\u200Cb \uD83D\uDE00", sanitizePrompt("a\u200Cb \uD83D\uDE00"))
         assertEquals("", sanitizePrompt(" \u2003\u2060\n"))
-        assertEquals(3, countInvisibleCharacters("\u00ADa\u200D\u200Cb\uFFF9"))
     }
 
     @Test fun `only a visible change can be saved`() = runBlocking {

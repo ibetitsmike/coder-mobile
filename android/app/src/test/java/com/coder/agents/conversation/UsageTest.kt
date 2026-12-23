@@ -141,6 +141,7 @@ class UsageTest {
         assertEquals("$0.01", formatCostMicros(10_000L))
         assertEquals("$0.0030", formatCostMicros(3_000L))
         assertEquals("-$1.23", formatCostMicros(-1_234_567L))
+        assertEquals("$1,234.57", formatCostMicros(1_234_567_890L))
     }
 
     @Test fun `counts and period labels format for the united states`() {

@@ -3,8 +3,6 @@ package com.coder.agents.conversation
 import com.coder.agents.git.GitPanel
 import com.coder.agents.terminal.TerminalHost
 import com.coder.agents.terminal.TerminalStatus
-import com.coder.agents.terminal.TerminalTarget
-import com.coder.agents.terminal.newTerminalToken
 import com.coder.agents.testSession
 import java.io.IOException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -14,7 +12,6 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
