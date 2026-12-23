@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
@@ -65,7 +66,8 @@ internal fun AgentPanes(
         val open = panel != null
         var chatFocused by remember { mutableStateOf(false) }
         val keyboard = WindowInsets.isImeVisible && chatFocused
-        val split = paneSplit(width, maxWidth, maxHeight, open, keyboard, hinge)
+        val widths = LocalPaneWidths.current
+        val split = paneSplit(width, maxWidth, maxHeight, open, keyboard, hinge, widths[open])
         val shape = RoundedCornerShape(8.dp)
         val colors = CoderTheme.colors
         val pane = if (!rail) Modifier else Modifier.clip(shape).background(colors.surfacePrimary)
@@ -89,6 +91,10 @@ internal fun AgentPanes(
             if (!(rail && split == null && keyboard)) state.SaveableStateProvider("git") {
                 Box(if (split != null) side(false) else Modifier) { panel(split != null) }
             }
+        }
+        if (split?.range != null) {
+            PaneHandle(split.first, split.range, { widths[open] = it }, widths::save,
+                Modifier.align(Alignment.CenterStart).offset(x = split.first + split.gap / 2 - 24.dp))
         }
     }
 }

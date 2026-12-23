@@ -67,6 +67,10 @@ show thinking, shell output and diffs, or change the hardware keyboard
 shortcut. These preferences sync with the deployment.
 Tap the information icons for details about each display option.
 
+In a wide window, drag the handle between two panes to resize them, and
+double-tap it to go back to the default width. The app remembers the widths on
+this device. When a fold separates the panes, they keep to the fold.
+
 On a tablet, foldable or Chromebook with a keyboard, these shortcuts work.
 Android also lists them: press **Meta-/**.
 
