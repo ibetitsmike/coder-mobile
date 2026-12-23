@@ -36,13 +36,16 @@ internal fun DiagramPreview(source: String, incomplete: Boolean, fallback: @Comp
     val context = LocalContext.current.applicationContext
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val dark = CoderTheme.colors == CoderDarkPalette
+    val cache = LocalRenderCache.current?.diagrams
     key(source, dark, incomplete) {
         var visible by remember { mutableStateOf(false) }
-        var result by remember { mutableStateOf<DiagramResult?>(null) }
+        val cacheKey = remember { DiagramKey(source, dark) }
+        var result by remember { mutableStateOf<DiagramResult?>(if (incomplete) null else cache?.get(cacheKey)) }
         LaunchedEffect(visible, lifecycle) {
             if (incomplete || !visible || result != null) return@LaunchedEffect
             lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 if (result == null) result = renderDiagram(context, source, dark)
+                    .also { if (it is DiagramResult.Image) cache?.put(cacheKey, it) }
             }
         }
         Box(Modifier.fillMaxWidth().onVisibilityChanged { visible = it }) {
