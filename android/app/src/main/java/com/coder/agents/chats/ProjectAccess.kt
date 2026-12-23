@@ -63,9 +63,15 @@ internal class ProjectAccessRequests(origin: HttpUrl, project: ChatProject) {
     }
 }
 
+internal interface ProjectAccessSource : ShareDirectorySource {
+    suspend fun projectAccess(project: ChatProject): List<ProjectAccessEntry>
+    // The empty role removes access.
+    suspend fun changeProjectAccess(project: ChatProject, id: String, group: Boolean, role: String)
+}
+
 // "Manage access" and "View access" (ProjectAccessDialog.tsx).
 internal class ProjectAccessModel(
-    private val source: ChatSource,
+    private val source: ProjectAccessSource,
     val project: ChatProject,
     // Refreshes the project list: a change moves its member counts and can
     // revoke the viewer's own permissions.

@@ -12,14 +12,11 @@ import com.coder.agents.conversation.featureVisible
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.withContext
-import okhttp3.HttpUrl
 import okhttp3.WebSocket
 import org.json.JSONObject
 
-internal interface ChatSource {
-    val userId: String
-    // The deployment's web origin, for the share link ({origin}/agents/{chatId}).
-    val origin: HttpUrl
+// Everything the chats and projects screens ask the deployment. A model takes only the part it uses.
+internal interface ChatSource : ProjectFormSource, ProjectSkillSource, ProjectInstructionsSource, ProjectAccessSource, ChatSharingSource {
     val writes: ChatWrites
     suspend fun propose(id: String): String
     suspend fun workspaceName(chat: ChatSummary): String?
@@ -27,31 +24,12 @@ internal interface ChatSource {
     suspend fun projects(): List<ChatProject>
     // The organizations the create project form offers (GET /api/v2/organizations).
     suspend fun organizations(): List<Organization>
-    suspend fun createProject(organization: String, name: String, description: String, icon: String): ChatProject
-    suspend fun updateProject(project: ChatProject, name: String, description: String, icon: String): ChatProject
     suspend fun deleteProject(project: ChatProject)
-    // Project skills (issue 13): the list includes disabled skills, a save
-    // with a null name creates, delete removes by name.
-    suspend fun projectSkills(project: ChatProject): List<ProjectSkill>
-    suspend fun projectSkill(project: ChatProject, name: String): ProjectSkillDetail
-    suspend fun saveProjectSkill(project: ChatProject, name: String?, edit: ProjectSkillEdit)
-    suspend fun deleteProjectSkill(project: ChatProject, name: String)
     // The deployment prices its chats (useFeatureVisibility().aibridge).
     suspend fun showsCost(): Boolean
     suspend fun chatCost(root: String): ChatCost?
-    // Chat sharing (issue 14): the chat's ACL, its changes, the picker
-    // directory and the share authorization asked when the menu opens.
-    suspend fun chatAcl(chatId: String): ChatAcl
-    suspend fun changeAcl(chatId: String, target: ShareOption, read: Boolean)
-    suspend fun shareDirectory(organization: String): ShareDirectory
+    // Asked when the chat menu opens.
     suspend fun shareAllowed(chat: ChatSummary): Boolean
-    suspend fun projectInstructions(project: ChatProject): String
-    // Returns the text as stored.
-    suspend fun saveProjectInstructions(project: ChatProject, instructions: String): String
-    suspend fun deleteProjectInstructions(project: ChatProject)
-    suspend fun projectAccess(project: ChatProject): List<ProjectAccessEntry>
-    // The empty role removes access.
-    suspend fun changeProjectAccess(project: ChatProject, id: String, group: Boolean, role: String)
     suspend fun watch(onOpen: () -> Unit, onUpdate: (ChatWatch) -> Unit)
 }
 

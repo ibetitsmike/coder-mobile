@@ -3,30 +3,19 @@ package com.coder.agents.ui
 import androidx.compose.runtime.saveable.SaverScope
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.auth.SessionExpired
-import com.coder.agents.chats.ChatAcl
-import com.coder.agents.chats.ChatCost
-import com.coder.agents.chats.ChatPage
 import com.coder.agents.chats.ChatProject
-import com.coder.agents.chats.ChatQuery
-import com.coder.agents.chats.FakeChatSource
-import com.coder.agents.chats.ChatSummary
-import com.coder.agents.chats.ChatWatch
-import com.coder.agents.chats.ChatWrites
+import com.coder.agents.chats.ProjectSkillSource
 import com.coder.agents.chats.ProjectSkill
 import com.coder.agents.chats.ProjectSkillDetail
 import com.coder.agents.chats.ProjectSkillEdit
-import com.coder.agents.chats.ShareDirectory
-import com.coder.agents.chats.ShareOption
 import com.coder.agents.chats.buildSkillMarkdown
 import com.coder.agents.chats.decodeProjectSkill
-import com.coder.agents.conversation.Organization
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -36,7 +25,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ProjectSkillsModelTest {
-    internal class FakeSource : FakeChatSource() {
+    internal class FakeSource : ProjectSkillSource {
         // name -> (metadata row, content), stored per project id.
         val skills = mutableMapOf<String, MutableMap<String, Pair<JSONObject, String>>>()
         // Optional per-project gate: a project id with a gate waits until the
@@ -58,19 +47,6 @@ class ProjectSkillsModelTest {
             .put("display_name", "").put("action", action).put("model_invocable", true)
             .put("created_at", "2026-01-01T00:00:00Z").put("updated_at", "2026-01-02T00:00:00Z")
         private fun content(name: String) = "---\nname: $name\n---\nBody.\n"
-
-        override val userId = "me"
-        override val origin = "https://coder.example.com".toHttpUrl()
-        override val writes = ChatWrites { _, _ -> }
-        override suspend fun propose(id: String) = "proposed"
-        override suspend fun workspaceName(chat: ChatSummary): String? = null
-        override suspend fun page(query: ChatQuery, offset: Int) = ChatPage(emptyList(), 0)
-        override suspend fun projects(): List<ChatProject> = emptyList()
-        override suspend fun organizations(): List<Organization> = emptyList()
-        override suspend fun createProject(organization: String, name: String, description: String, icon: String) =
-            ChatProject("p", name, organization, update = true)
-        override suspend fun updateProject(project: ChatProject, name: String, description: String, icon: String) = project
-        override suspend fun deleteProject(project: ChatProject) = Unit
 
         override suspend fun projectSkills(project: ChatProject): List<ProjectSkill> {
             listing = true
@@ -103,14 +79,6 @@ class ProjectSkillsModelTest {
             deleteFailure?.let { throw it }
             skills.getValue(project.id).remove(name) ?: throw HttpFailure(404)
         }
-        override suspend fun showsCost() = false
-        override suspend fun chatCost(root: String): ChatCost? = null
-        override suspend fun chatAcl(chatId: String): ChatAcl = ChatAcl()
-        override suspend fun changeAcl(chatId: String, target: ShareOption, read: Boolean) = Unit
-        override suspend fun shareDirectory(organization: String) =
-            ShareDirectory(emptyList(), emptyList())
-        override suspend fun shareAllowed(chat: ChatSummary) = false
-        override suspend fun watch(onOpen: () -> Unit, onUpdate: (ChatWatch) -> Unit) = Unit
     }
 
     private val project = ChatProject("p", "Project", organization = "org", update = true)

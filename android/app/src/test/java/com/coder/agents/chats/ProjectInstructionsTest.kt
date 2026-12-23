@@ -20,7 +20,7 @@ import org.junit.Test
 class ProjectInstructionsTest {
     private val project = ChatProject("p", "Storefront", organization = "org", update = true)
 
-    private class Source(var saved: String = "Saved") : FakeChatSource() {
+    private class Source(var saved: String = "Saved") : ProjectInstructionsSource {
         var failure: Exception? = null
         var gate: CompletableDeferred<Unit>? = null
         override suspend fun projectInstructions(project: ChatProject): String {

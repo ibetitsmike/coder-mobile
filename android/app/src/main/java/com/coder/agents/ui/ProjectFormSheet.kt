@@ -46,9 +46,9 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import com.coder.agents.R
 import com.coder.agents.chats.ChatProject
-import com.coder.agents.chats.ChatSource
 import com.coder.agents.chats.EmojiPickerModel
 import com.coder.agents.chats.ProjectForm
+import com.coder.agents.chats.ProjectFormSource
 import com.coder.agents.chats.SkinTone
 import com.coder.agents.chats.decodeEmojiData
 import com.coder.agents.conversation.Organization
@@ -280,7 +280,7 @@ private fun Note(text: String, error: Boolean) {
 // A form the caller keeps in rememberSaveable: the edits survive rotation
 // and a process restore until the form saves or the caller drops it.
 internal fun ProjectForm.Companion.saver(
-    source: ChatSource,
+    source: ProjectFormSource,
     edit: ChatProject?,
     organizations: List<Organization>,
 ): Saver<ProjectForm, List<Any?>> = Saver(

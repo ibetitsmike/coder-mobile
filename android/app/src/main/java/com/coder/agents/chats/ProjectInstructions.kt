@@ -35,9 +35,16 @@ internal fun sanitizePrompt(text: String): String = text.replace(Regex("\\r\\n?"
 // Go's unicode.IsSpace.
 private fun isGoSpace(char: Char) = char in '\t'..'\r' || char == '\u0085' || Character.isSpaceChar(char)
 
+internal interface ProjectInstructionsSource {
+    suspend fun projectInstructions(project: ChatProject): String
+    // Returns the text as stored.
+    suspend fun saveProjectInstructions(project: ChatProject, instructions: String): String
+    suspend fun deleteProjectInstructions(project: ChatProject)
+}
+
 // The project's saved instructions, for the project page and its editor.
 internal class ProjectInstructionsModel(
-    val source: ChatSource,
+    val source: ProjectInstructionsSource,
     val project: ChatProject,
 ) {
     // Null while nothing loaded yet; a failed refresh keeps the last text.

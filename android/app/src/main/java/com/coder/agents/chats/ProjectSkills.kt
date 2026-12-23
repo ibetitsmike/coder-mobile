@@ -72,6 +72,15 @@ internal data class ProjectSkillEdit(
     }
 }
 
+internal interface ProjectSkillSource {
+    // Includes disabled skills.
+    suspend fun projectSkills(project: ChatProject): List<ProjectSkill>
+    suspend fun projectSkill(project: ChatProject, name: String): ProjectSkillDetail
+    // A null name creates a skill.
+    suspend fun saveProjectSkill(project: ChatProject, name: String?, edit: ProjectSkillEdit)
+    suspend fun deleteProjectSkill(project: ChatProject, name: String)
+}
+
 // GET /api/experimental/organizations/{org}/chats/projects/{id}/skills,
 // the same routes the web's chatProjectSkillsPath builds. The skill name in
 // the detail, update and delete routes is a path segment, which OkHttp
