@@ -19,7 +19,7 @@ class AgentChat(
 class AgentsReport(
     /** How many chats wait for an answer or a decision from the user. */
     val needsYou: Int,
-    /** How many chats failed since yesterday. */
+    /** How many chats failed in the last day, or failed earlier and are still unread. */
     val failed: Int,
     /** How many chats are still working. */
     val working: Int,
