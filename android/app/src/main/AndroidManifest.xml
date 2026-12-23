@@ -13,6 +13,9 @@
         <intent>
             <action android:name="android.media.action.IMAGE_CAPTURE" />
         </intent>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
     </queries>
     <application
         android:allowBackup="false"
@@ -70,6 +73,16 @@
                 <data android:scheme="${applicationId}" android:host="oauth2" android:path="/callback" />
             </intent-filter>
         </activity>
+        <service
+            android:name=".VoiceTile"
+            android:exported="true"
+            android:icon="@drawable/ic_waveform"
+            android:label="@string/voice_mode"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
         <receiver android:name=".alerts.AlertReceiver" android:exported="false" />
         <receiver android:name=".AgentWidgetReceiver" android:exported="false" android:label="@string/toolbar_title">
             <intent-filter>

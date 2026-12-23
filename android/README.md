@@ -319,6 +319,13 @@ shows **Voice input** instead of Send. Grant microphone access to dictate,
 then accept the transcript or cancel to discard it. Accepting does not
 send anything.
 
+**Voice mode** in the plus menu, or a long press on the microphone, starts a
+spoken conversation with the chat. It listens, sends after a pause, and reads
+the answer aloud. The **Voice mode** Quick Settings tile starts one in a new
+chat. Settings, **Voice** has the pause, voice, speed and spoken steps. Both
+need Android's on-device speech recognizer, and answers are read only by voices
+that work offline (`DECISIONS.md` P40).
+
 Tap the context meter on the right of the composer, next to the action
 button, to inspect token usage and pinned workspace resources.
 Expand a group to see which files, skills or servers are available and
@@ -543,6 +550,12 @@ adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es C
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 30-workspace-sharing-viewer
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 31-workspace-proxy
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 31-workspace-proxy-refreshing
+adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 32-voice-listening
+adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 32-voice-working
+adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 32-voice-speaking
+adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 32-voice-question
+adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 32-voice-failures
+adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 32-voice-settings
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 13-expanded-chats
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 14-expanded-panel
 adb shell cmd uimode night no

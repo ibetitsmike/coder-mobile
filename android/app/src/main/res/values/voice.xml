@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="voice_mode">Voice mode</string>
+    <string name="voice_mode_close">Close voice mode</string>
+    <string name="voice_mode_keyboard">Use the keyboard</string>
+    <string name="voice_mode_mute">Mute</string>
+    <string name="voice_mode_unmute">Unmute</string>
+    <string name="voice_mode_stop_speaking">Stop speaking</string>
+    <string name="voice_mode_muted">Mic off</string>
+    <string name="voice_mode_sending">Sending</string>
+    <string name="voice_mode_speaking">Speaking</string>
+    <string name="voice_mode_working">Working</string>
+    <string name="voice_mode_hint_pause">Talk, then pause to send.</string>
+    <string name="voice_mode_hint_tap">Talk, then tap Send.</string>
+    <string name="voice_mode_hint_question">Say a number or a name, or tap an option.</string>
+    <string name="voice_mode_send_failed">Your message did not send.</string>
+    <string name="voice_mode_no_speech">This device has no offline voice, so answers show only as text.</string>
+    <string name="voice_mode_no_language">Speech recognition for your language is not on this device yet. Android can download it in the background.</string>
+    <string name="voice_mode_app_settings">Open Settings</string>
+
+    <string name="voice_plan_ready">The plan is ready. Tap Implement to approve it.</string>
+    <string name="voice_turn_failed">The turn failed. The chat shows why.</string>
+    <string name="voice_step_running">Running %1$s</string>
+    <string name="voice_question_option">Option %1$d: %2$s.</string>
+    <string name="voice_question_prompt">Say a number or a name.</string>
+    <string name="voice_question_open">Say your answer.</string>
+    <string name="voice_question_confirm">You chose %1$s. Say yes to send it, or tap it.</string>
+    <string name="voice_question_again">Okay. Which option?</string>
+    <string name="voice_question_no_match">I did not catch an option. Say its number or name.</string>
+    <string name="voice_speech_image">Image shown on screen</string>
+    <string name="voice_speech_table">Table shown on screen</string>
+    <plurals name="voice_speech_code">
+        <item quantity="one">Code block, %1$d line, shown on screen</item>
+        <item quantity="other">Code block, %1$d lines, shown on screen</item>
+    </plurals>
+    <plurals name="voice_summary_steps">
+        <item quantity="one">Ran %1$d step</item>
+        <item quantity="other">Ran %1$d steps</item>
+    </plurals>
+    <plurals name="voice_summary_files">
+        <item quantity="one">changed %1$d file</item>
+        <item quantity="other">changed %1$d files</item>
+    </plurals>
+
+    <string name="voice_settings">Voice</string>
+    <string name="voice_pause">Send after pause</string>
+    <string name="voice_pause_footer">Voice mode sends what you said after this pause.</string>
+    <string name="voice_pause_seconds">%1$s seconds</string>
+    <string name="voice_pause_second">1 second</string>
+    <string name="voice_pause_tap">Tap to send</string>
+    <string name="voice_voice">Voice</string>
+    <string name="voice_default">Default</string>
+    <string name="voice_sample">This is how answers sound.</string>
+    <string name="voice_voice_named">%1$s, voice %2$d</string>
+    <string name="voice_speed">Speed</string>
+    <string name="voice_speed_value">%1$s×</string>
+    <string name="voice_steps">Speak steps</string>
+    <string name="voice_steps_sub">Reads a short line for each step while the agent works.</string>
+</resources>

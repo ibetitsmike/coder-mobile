@@ -60,7 +60,7 @@ internal fun NewChatLayout(
 internal fun NewChatScreen(
     form: NewChat,
     projects: List<ChatProject>,
-    onCreated: (String) -> Unit,
+    onCreated: (id: String, speaking: Boolean) -> Unit,
     onBack: () -> Unit,
     entry: ChatProject? = null,
 ) {
@@ -85,7 +85,11 @@ internal fun NewChatScreen(
         }
     }
     LaunchedEffect(state.created) {
-        state.created?.let { form.clear(); onCreated(it) }
+        state.created?.let {
+            val speaking = form.speaking
+            form.clear()
+            onCreated(it, speaking)
+        }
     }
     val context = LocalContext.current
     val pick = rememberFilePicker(state.canDraft, state.draft.files, form::edit, form::upload)
@@ -139,6 +143,10 @@ internal fun NewChatScreen(
             if (state.enabled) form::toggleMcp else null, dashboard, showEmpty = true)
         val voice = rememberVoiceInput(state.draft, state.enabled, form::edit)
         val typing = state.enabled && voice.preview == null
+        if (form.dictates && voice.start != null) LaunchedEffect(form) {
+            form.dictationStarted()
+            voice.start()
+        }
         val usage = rememberComposerContext()
         val projectAction = remember(state.skillScope) { mutableStateOf<SkillOption?>(null) }
         if (org != null) NewChatPickers(state.organizations, org, available, state.project,

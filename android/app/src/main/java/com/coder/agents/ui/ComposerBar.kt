@@ -41,7 +41,8 @@ import com.coder.agents.ui.theme.CoderTheme
 import kotlinx.coroutines.flow.drop
 
 @Composable
-internal fun ComposerBar(view: ConversationView, feed: ConversationFeed, pick: AttachmentPicker?, onFocus: (() -> Unit)?) {
+internal fun ComposerBar(view: ConversationView, feed: ConversationFeed, pick: AttachmentPicker?, onFocus: (() -> Unit)?,
+    openVoice: (() -> Unit)?) {
     val record = view.record ?: return
     val colors = CoderTheme.colors
     val type = CoderTheme.type
@@ -62,6 +63,7 @@ internal fun ComposerBar(view: ConversationView, feed: ConversationFeed, pick: A
     val voice = rememberVoiceInput(draft, ready && !view.working && state.editing == null, feed::edit)
     val typing = ready && voice.preview == null
     val configure = typing && state.connected
+    val voiceMode = openVoice?.takeIf { configure && state.editing == null }
     val usage = rememberComposerContext(view, feed) { dashboard(feed.mcpConnections) }
     val mcp = rememberMcpPicker(state.mcp, view.mcpIds, feed.mcpConnections, record.settings?.organization,
         if (configure) feed::toggleMcp else null, dashboard)
@@ -114,10 +116,10 @@ internal fun ComposerBar(view: ConversationView, feed: ConversationFeed, pick: A
             canSend = view.sendAction() != null && !draft.empty, sending = sending, onSend = send,
             working = !disabled && view.working, editing = state.editing?.kind,
             interrupting = view.interrupting,
-            onStop = if (view.canInterrupt) ({ feed.submit(Submission.Interrupt) }) else null, mcp = mcp,
+            onStop = if (view.canInterrupt) ({ feed.submit(Submission.Interrupt) }) else null, mcp = mcp, voiceMode = voiceMode,
             menu = {
                 ComposerMenu(configure, pick.takeIf { configure },
-                    view.workspaceName ?: record.workspaceId, workspacePicker, mcp, planning, toggle) { dismiss ->
+                    view.workspaceName ?: record.workspaceId, workspacePicker, mcp, planning, toggle, voiceMode) { dismiss ->
                     if (typing && !menu?.projectActions.isNullOrEmpty()) ProjectSkillActions(menu.projectActions) {
                         dismiss()
                         projectAction.value = it
@@ -304,6 +306,7 @@ private fun ComposerNotices(view: ConversationView, feed: ConversationFeed) {
         val retry = when (error.action) {
             Submission.Send, is ChatCommand -> view.canSend && state.editing == null
             is EditMessage -> state.editing?.historyId == error.action.id && view.canSend
+            is Spoken -> view.canSpeak
             is WorkspaceChange -> view.accepts(error.action)
             Submission.Plan -> view.editable && state.connected
             Submission.Interrupt -> view.canInterrupt

@@ -26,6 +26,7 @@ internal class AlertRoute private constructor(val key: String) : AppEntry {
 
 internal enum class Shortcut(val action: String) : AppEntry {
     NewChat("com.coder.agents.NEW_CHAT"),
+    Voice("com.coder.agents.VOICE"),
     Workspaces("com.coder.agents.WORKSPACES");
 
     companion object {
@@ -60,7 +61,7 @@ internal class AppEntries : ViewModel() {
 
     fun open(selection: ChatSelection, resolved: String? = null) {
         when (pending) {
-            Shortcut.NewChat, is IncomingShare -> {
+            Shortcut.NewChat, Shortcut.Voice, is IncomingShare -> {
                 selection.section = HomeSection.Agents
                 selection.creating = true
             }

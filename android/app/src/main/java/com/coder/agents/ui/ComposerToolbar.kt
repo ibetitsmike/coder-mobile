@@ -44,6 +44,7 @@ internal fun ComposerToolbar(
     editing: EditKind? = null,
     onStop: (() -> Unit)? = null,
     mcp: McpPicker? = null,
+    voiceMode: (() -> Unit)? = null,
 ) {
     val colors = CoderTheme.colors
     val action = draft.actionSlot(working, editing, sending, voice.preview != null, voice.start != null, interrupting)
@@ -91,7 +92,8 @@ internal fun ComposerToolbar(
             ComposerAction.Send -> if (canSend) ({ onSend(false) }) else null
         }
         ActionSlot(action, editing != null, interrupting, click,
-            if (working && editing == null && action == ComposerAction.Send && canSend) onSend else null)
+            if (working && editing == null && action == ComposerAction.Send && canSend) onSend else null,
+            voiceMode.takeIf { action == ComposerAction.Mic })
     }
 }
 
@@ -163,7 +165,7 @@ private fun PlanningChip(visible: Boolean, togglePlan: (() -> Unit)?) {
 
 @Composable
 private fun ActionSlot(action: ComposerAction, editing: Boolean, interrupting: Boolean,
-    click: (() -> Unit)?, chooseLane: ((Boolean) -> Unit)?) {
+    click: (() -> Unit)?, chooseLane: ((Boolean) -> Unit)?, voiceMode: (() -> Unit)?) {
     val colors = CoderTheme.colors
     val during = stringResource(R.string.composer_during)
     val after = stringResource(R.string.composer_after)
@@ -174,7 +176,8 @@ private fun ActionSlot(action: ComposerAction, editing: Boolean, interrupting: B
         ComposerAction.Stop -> if (interrupting) R.string.composer_interrupting else R.string.composer_stop
         ComposerAction.Send -> if (editing) R.string.composer_save else R.string.composer_send
     })
-    var expanded by remember(chooseLane != null) { mutableStateOf(false) }
+    val speak = stringResource(R.string.voice_mode)
+    var expanded by remember(chooseLane != null, voiceMode != null) { mutableStateOf(false) }
     Box {
         Box(Modifier.size(48.dp).clip(CircleShape).semantics {
             contentDescription = label
@@ -183,8 +186,9 @@ private fun ActionSlot(action: ComposerAction, editing: Boolean, interrupting: B
                 CustomAccessibilityAction(during) { chooseLane(false); true },
                 CustomAccessibilityAction(after) { chooseLane(true); true },
             )
+            if (voiceMode != null) customActions = listOf(CustomAccessibilityAction(speak) { voiceMode(); true })
         }.combinedClickable(enabled = click != null, role = Role.Button,
-            onLongClick = if (chooseLane != null) ({ expanded = true }) else null,
+            onLongClick = if (chooseLane != null || voiceMode != null) ({ expanded = true }) else null,
             onClick = { click?.invoke() }), contentAlignment = Alignment.Center) {
             Crossfade(action, modifier = Modifier.size(36.dp).alpha(if (click == null && action != ComposerAction.Sending) 0.5f else 1f),
                 animationSpec = tween(150)) { slot ->
@@ -200,6 +204,10 @@ private fun ActionSlot(action: ComposerAction, editing: Boolean, interrupting: B
                     }
                 }
             }
+        }
+        if (expanded && voiceMode != null) AgentMenu(true, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(text = { Text(speak) }, leadingIcon = { Icon(painterResource(R.drawable.ic_waveform), null, Modifier.size(20.dp)) },
+                onClick = { expanded = false; voiceMode() })
         }
         if (expanded && chooseLane != null) AgentMenu(true, onDismissRequest = { expanded = false }) {
             DropdownMenuItem(text = { Text(during) }, onClick = { expanded = false; chooseLane(false) })

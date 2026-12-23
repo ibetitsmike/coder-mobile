@@ -45,6 +45,7 @@ internal fun ComposerMenu(
     mcp: McpPicker?,
     planning: Boolean,
     toggle: () -> Unit,
+    voiceMode: (() -> Unit)? = null,
     extra: @Composable (dismiss: () -> Unit) -> Unit = {},
 ) {
     var open by remember { mutableStateOf(false) }
@@ -67,6 +68,7 @@ internal fun ComposerMenu(
             detail = workspace ?: stringResource(R.string.composer_none)) { dismiss(); attachWorkspace?.invoke() }
         ComposerOption(R.string.pinned_mcp, R.drawable.ic_plug, mcp != null,
             detail = stringResource(R.string.composer_mcp_on, mcp?.active ?: 0)) { dismiss(); mcp?.open?.invoke() }
+        if (voiceMode != null) ComposerOption(R.string.voice_mode, R.drawable.ic_waveform) { dismiss(); voiceMode() }
         extra(::dismiss)
     }
     Box {

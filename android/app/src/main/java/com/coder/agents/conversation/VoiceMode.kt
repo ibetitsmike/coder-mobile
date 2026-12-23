@@ -1,0 +1,314 @@
+package com.coder.agents.conversation
+
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.coder.agents.R
+import com.coder.agents.chats.ChatStatus
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+
+internal enum class MicFailure { Denied, Failed, NoLanguage }
+internal class MicException(val failure: MicFailure) : Exception()
+
+/** Speech to text on this device. */
+internal interface Hearing {
+    /** One recording. [heard] gets everything said so far. It runs until it is cancelled or fails with a [MicException]. */
+    suspend fun record(level: (Float) -> Unit, heard: (String) -> Unit)
+}
+
+/** Text to speech on this device. */
+internal interface Speech {
+    /** Returns when [line] was read, false when nothing can read it. Cancelling stops it. */
+    suspend fun speak(line: String): Boolean
+    fun earcon()
+}
+
+internal enum class VoicePhase { Listening, Sending, Speaking }
+
+internal data class VoiceQuestion(val source: PendingQuestion, val answers: List<String> = emptyList(), val proposed: Int? = null) {
+    val current get() = source.questions[answers.size]
+}
+
+@Immutable
+internal data class VoiceState(
+    val phase: VoicePhase = VoicePhase.Listening,
+    val transcript: String = "",
+    val muted: Boolean = false,
+    val working: Boolean = false,
+    val question: VoiceQuestion? = null,
+    val caption: String? = null,
+    val sendFailed: Boolean = false,
+    val micFailure: MicFailure? = null,
+    val noVoice: Boolean = false,
+) {
+    val canSend get() = phase == VoicePhase.Listening && transcript.isNotBlank()
+}
+
+/** The agent works. Unlike [busy] this leaves out a turn that waits for an answer, which voice mode reads. */
+private val ConversationView.agentWorks get() = working || history?.live?.blocks?.isNotEmpty() == true
+
+/**
+ * A spoken conversation with one chat: it hears the user, sends after a pause, reads the answer
+ * aloud, and takes the answer to a question card (iOS VoiceModeMachine.swift and VoiceModeModel.swift).
+ *
+ * The microphone is off while it speaks. Android gives a speech recognizer no echo cancellation, so
+ * it would hear the answer as the user's words. Every method runs on the main thread.
+ */
+internal class VoiceMode(
+    private val view: StateFlow<ConversationView>,
+    private val submit: (Submission, afterTurn: Boolean) -> Boolean,
+    private val hearing: Hearing,
+    private val text: VoiceText,
+    val settings: VoiceSettings = VoiceSettings(),
+) {
+    var state by mutableStateOf(VoiceState(working = view.value.agentWorks))
+        private set
+    var level by mutableFloatStateOf(0f)
+        private set
+    val waitsForTap get() = settings.pause.millis == null
+    val speaksSteps get() = settings.steps
+
+    private var scope: CoroutineScope? = null
+    private lateinit var speech: Speech
+    private var recording: Job? = null
+    private var pause: Job? = null
+    private var reading: Job? = null
+    private var lastSend: Submission? = null
+    // The user left the app, so nothing reads aloud until they turn the mic on again.
+    private var left = false
+
+    suspend fun run(output: Speech) = try {
+        coroutineScope {
+            scope = this
+            speech = output
+            listen()
+            if (!state.working && state.question == null) launch { readOpenQuestion() }
+            view.map { it.agentWorks }.distinctUntilChanged().collectLatest(::follow)
+        }
+    } finally {
+        scope = null
+        level = 0f
+        state = state.copy(phase = VoicePhase.Listening, caption = null, transcript = "")
+    }
+
+    private suspend fun follow(working: Boolean) {
+        if (working == state.working) return
+        state = state.copy(working = working, question = state.question.takeUnless { working })
+        if (working) return speech.earcon()
+        // The final message lands as the stream settles.
+        delay(500)
+        readTurn()
+    }
+
+    /** A question that waited before voice mode opened has no end of a turn to announce it. */
+    private suspend fun readOpenQuestion() {
+        val current = view.first { it.history != null }
+        if (current.agentWorks || current.composer.pending != null) return
+        val question = current.history?.openQuestions()?.let(::VoiceQuestion) ?: return
+        state = state.copy(question = question)
+        if (state.transcript.isBlank()) speak(read(question))
+    }
+
+    private fun readTurn() {
+        val current = view.value
+        val turn = current.history?.voiceTurn(text) ?: return
+        val question = turn.question?.let(::VoiceQuestion)
+        state = state.copy(question = question)
+        // The user already says something else.
+        if (state.transcript.isNotBlank()) return
+        speak(turn.lines + listOfNotNull(text.text(R.string.voice_turn_failed).takeIf { current.status == ChatStatus.Error }) +
+            question?.let(::read).orEmpty())
+    }
+
+    fun step(line: String) {
+        if (speaksSteps && state.phase == VoicePhase.Listening && state.transcript.isBlank()) speak(listOf(line))
+    }
+
+    fun send() {
+        if (state.canSend) commit()
+    }
+
+    fun retry() {
+        val action = lastSend?.takeIf { state.phase != VoicePhase.Sending } ?: return
+        stopSpeaking()
+        deliver(action)
+    }
+
+    fun stopSpeaking() {
+        if (state.phase != VoicePhase.Speaking) return
+        reading?.cancel()
+        state = state.copy(phase = VoicePhase.Listening, caption = null)
+        listen()
+    }
+
+    fun toggleMute() {
+        left = false
+        mute(!state.muted)
+    }
+
+    /** A call takes the microphone. What was heard still sends after the pause. */
+    fun interrupt() {
+        state = state.copy(muted = true)
+        stopSpeaking()
+        listen()
+    }
+
+    /** The user left the app or turned the screen off. */
+    fun leave() {
+        left = true
+        mute(true)
+        stopSpeaking()
+    }
+
+    fun choose(index: Int) {
+        val question = state.question ?: return
+        val option = question.current.options.getOrNull(index) ?: return
+        if (state.phase == VoicePhase.Sending) return
+        stopSpeaking()
+        // The tap answers in place of what was heard so far.
+        pause?.cancel()
+        state = state.copy(transcript = "")
+        answer(question, label(option, index))
+        if (state.phase != VoicePhase.Speaking) listen()
+    }
+
+    private fun mute(muted: Boolean) {
+        pause?.cancel()
+        state = state.copy(muted = muted, transcript = "", micFailure = state.micFailure.takeIf { muted })
+        listen()
+    }
+
+    /** Starts a new recording, so the next transcript starts empty, or ends the last one. */
+    private fun listen() {
+        recording?.cancel()
+        recording = null
+        level = 0f
+        if (state.muted || state.phase == VoicePhase.Speaking) return
+        lateinit var job: Job
+        job = scope?.launch(start = CoroutineStart.LAZY) {
+            try {
+                hearing.record(level = { if (recording === job) level = it }) { if (recording === job) heard(it) }
+            } catch (e: MicException) {
+                if (recording !== job) return@launch
+                level = 0f
+                state = state.copy(muted = true, micFailure = e.failure)
+            }
+        } ?: return
+        recording = job
+        job.start()
+    }
+
+    private fun heard(words: String) {
+        val changed = words.trim() != state.transcript.trim()
+        state = state.copy(transcript = words, caption = state.caption.takeIf { words.isBlank() })
+        if (changed) awaitPause()
+    }
+
+    private fun awaitPause() {
+        pause?.cancel()
+        val millis = settings.pause.millis ?: return
+        if (state.transcript.isBlank()) return
+        pause = scope?.launch {
+            delay(millis)
+            send()
+        }
+    }
+
+    private fun commit() {
+        val words = state.transcript.trim()
+        pause?.cancel()
+        state = state.copy(transcript = "", caption = null)
+        val question = state.question
+        if (question == null) deliver(Spoken(words)) else reply(question, words)
+        // Reading aloud turned the recording off already.
+        if (state.phase != VoicePhase.Speaking) listen()
+    }
+
+    private fun deliver(action: Submission) {
+        lastSend = action
+        state = state.copy(phase = VoicePhase.Sending, sendFailed = false)
+        scope?.launch {
+            val sent = submit(action, view.value.busy) &&
+                view.first { it.composer.pending !== action }.composer.error?.action !== action
+            // A newer message replaced this one.
+            if (lastSend !== action) return@launch
+            if (sent) lastSend = null
+            state = state.copy(sendFailed = !sent,
+                phase = if (state.phase == VoicePhase.Sending) VoicePhase.Listening else state.phase)
+            awaitPause()
+        }
+    }
+
+    private fun speak(lines: List<String>) {
+        if (lines.isEmpty() || left) return
+        reading?.cancel()
+        state = state.copy(phase = VoicePhase.Speaking)
+        listen()
+        reading = scope?.launch {
+            var read = true
+            for (line in lines) {
+                state = state.copy(caption = line)
+                // A speech engine that never answers must not hold voice mode here.
+                read = withTimeoutOrNull(10_000L + 200L * line.length) { speech.speak(line) } ?: true
+                if (!read) break
+            }
+            // The answer stays on screen when nothing reads it.
+            state = state.copy(phase = VoicePhase.Listening, noVoice = !read, caption = if (read) null else lines.joinToString("\n"))
+            listen()
+        }
+    }
+
+    private fun reply(question: VoiceQuestion, words: String) {
+        val options = question.current.options
+        // "Other" is the only way to answer a question without options.
+        if (options.isEmpty()) return answer(question, text.text(R.string.question_other_answer, words))
+        val match = matchSpokenOption(words, options.map { it.label })
+        val proposed = question.proposed
+        if (proposed != null && (match == null || match == proposed) && isSpokenYes(words)) {
+            return answer(question, label(options[proposed], proposed))
+        }
+        if (proposed != null && match == null && isSpokenNo(words)) {
+            state = state.copy(question = question.copy(proposed = null))
+            return speak(listOf(text.text(R.string.voice_question_again)))
+        }
+        if (match == null) return speak(listOf(text.text(R.string.voice_question_no_match)))
+        state = state.copy(question = question.copy(proposed = match))
+        speak(listOf(text.text(R.string.voice_question_confirm, label(options[match], match))))
+    }
+
+    private fun answer(question: VoiceQuestion, answer: String) {
+        val next = question.copy(answers = question.answers + answer, proposed = null)
+        val questions = next.source.questions
+        if (next.answers.size < questions.size) {
+            state = state.copy(question = next)
+            return speak(read(next))
+        }
+        state = state.copy(question = null)
+        val headers = questions.mapIndexed { i, asked -> asked.header.ifEmpty { text.text(R.string.question_number, i + 1) } }
+        deliver(ToolReply(next.source.id, formatAnswers(headers, next.answers)))
+    }
+
+    private fun label(option: AnswerOption, index: Int) = option.label.ifEmpty { text.text(R.string.question_option, index + 1) }
+
+    private fun read(question: VoiceQuestion): List<String> {
+        val current = question.current
+        val asked = current.question.ifEmpty { text.text(R.string.question_missing) }
+        if (current.options.isEmpty()) return listOf(asked, text.text(R.string.voice_question_open))
+        return listOf(asked) + current.options.mapIndexed { i, option ->
+            text.text(R.string.voice_question_option, i + 1, label(option, i))
+        } + text.text(R.string.voice_question_prompt)
+    }
+}
