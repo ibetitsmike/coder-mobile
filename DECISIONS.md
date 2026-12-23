@@ -802,6 +802,10 @@ after a removal clears on any later add, not only when the removed member
 is added back. The demo user cannot share and the demo answers that sharing
 is disabled, so the demo shows no entry.
 
+Android opens the sheet from a "Share" or "View access" row next to
+"Parameters" on the workspace page, on every screen size. TalkBack reads the
+success message.
+
 ### P24 Ports open as a sheet from the workspace and the chat pill (2026-12-10)
 
 The web opens "Open ports" as a popover from the workspace's port forward

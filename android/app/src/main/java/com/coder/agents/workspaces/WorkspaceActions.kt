@@ -17,7 +17,7 @@ internal const val buildPageSize = 25
 internal enum class WorkspaceAction { Activate, Start, Stop, Restart, Update, Retry, Cancel }
 
 internal data class WorkspaceAccess(val start: Boolean, val stop: Boolean, val update: Boolean, val siteOwner: Boolean,
-    val orphan: Boolean = false)
+    val orphan: Boolean = false, val read: Boolean = false, val share: Boolean = false)
 
 internal fun Workspace.actions(access: WorkspaceAccess): List<WorkspaceAction> = buildList {
     if (dormant) {
@@ -164,7 +164,7 @@ internal class BuildRequests(private val origin: HttpUrl) {
     fun access(row: Workspace): Request {
         val resource = JSONObject().put("resource_type", "workspace").put("resource_id", row.id).put("owner_id", row.ownerId)
         val checks = JSONObject()
-        for (verb in listOf("start", "stop", "update")) {
+        for (verb in listOf("start", "stop", "update", "read", "share")) {
             checks.put(verb, JSONObject().put("object", resource).put("action", verb))
         }
         // deleteFailedWorkspace (site/src/modules/workspaces/permissions.ts:36-43).

@@ -184,6 +184,18 @@ class DemoServerTest {
         }
     }
 
+    @Test fun `the demo offers no workspace sharing`() = runBlocking {
+        demo { session ->
+            val builds = WorkspaceBuilds(origin, send = session::request)
+            val row = decodeWorkspacePage(session.get(WorkspaceRequests(origin).page("owner:me", 0))).rows.first()
+            val access = builds.access(row)
+            assertTrue(access.read && access.update)
+            assertFalse(access.share)
+            assertFalse(builds.sharingAllowed(row.organizationId!!))
+            assertNull(builds.sharing(row, access))
+        }
+    }
+
     @Test fun `the demo's parameters ask block and refuse like the server`() = runBlocking {
         demo { session ->
             val builds = WorkspaceBuilds(origin, send = session::request)

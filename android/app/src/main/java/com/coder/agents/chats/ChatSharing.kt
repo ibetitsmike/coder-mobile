@@ -285,8 +285,11 @@ internal suspend fun Session.changeAcl(chatId: String, target: ShareOption, read
     request(ChatSharingRequests(account.origin).change(chatId, target, read))
 }
 
-internal suspend fun Session.shareDirectory(organization: String): ShareDirectory {
-    val requests = ChatSharingRequests(account.origin)
+internal suspend fun Session.shareDirectory(organization: String): ShareDirectory =
+    loadShareDirectory(account.origin, organization, ::get)
+
+internal suspend fun loadShareDirectory(origin: HttpUrl, organization: String, get: suspend (HttpUrl) -> String): ShareDirectory {
+    val requests = ChatSharingRequests(origin)
     return coroutineScope {
         val people = async { get(requests.members(organization)) }
         val circles = async { get(requests.groups(organization)) }

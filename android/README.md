@@ -531,6 +531,8 @@ adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es C
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 27-workspace-ports
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 27-workspace-ports-share
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 27-workspace-ports-viewer
+adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 30-workspace-sharing
+adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 30-workspace-sharing-viewer
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 13-expanded-chats
 adb shell am start -S -n com.coder.mobile/com.coder.agents.DesignActivity --es CoderScreen 14-expanded-panel
 adb shell cmd uimode night no

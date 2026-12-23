@@ -70,6 +70,7 @@ internal fun WorkspaceActions(
     var confirming by remember(row.build, row.activeVersion) { mutableStateOf<WorkspaceAction?>(null) }
     var access by remember(row.build) { mutableStateOf<WorkspaceAccess?>(null) }
     var error by remember(row.build) { mutableStateOf<Exception?>(null) }
+    var sharing by remember(row.id) { mutableStateOf<SharingAccess?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle, attempt, row.build) {
@@ -77,7 +78,9 @@ internal fun WorkspaceActions(
             error = null
             access = null
             try {
-                access = builds.access(row)
+                val loaded = builds.access(row)
+                access = loaded
+                if (asPage) sharing = builds.sharing(row, loaded)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -145,6 +148,13 @@ internal fun WorkspaceActions(
                 DetailLink(stringResource(R.string.parameters_title), { controller.openParameters(row) },
                     icon = { DetailIcon(R.drawable.ic_settings) }) { Chevron(false) }
                 HorizontalDivider(color = colors.borderDefault)
+                sharing?.let { sharing ->
+                    val manage = sharing == SharingAccess.Manage
+                    DetailLink(stringResource(if (manage) R.string.ws_sharing_share else R.string.ws_sharing_view),
+                        { selection.sharing = sharing },
+                        icon = { DetailIcon(if (manage) R.drawable.ic_action_share else R.drawable.ic_shared) }) { Chevron(false) }
+                    HorizontalDivider(color = colors.borderDefault)
+                }
                 DetailLink(stringResource(R.string.ws_open_dashboard), { dashboard(null) }, icon = { DetailIcon(R.drawable.ic_external) }) {}
             }
             if (canDelete) SettingsGroup {

@@ -63,6 +63,7 @@ internal data class Workspace(
     val agents: List<WorkspaceAgent> = emptyList(),
     // Sorted, since the server returns them in no fixed order.
     val resources: List<WorkspaceResource> = emptyList(),
+    val organizationId: String? = null,
 )
 
 internal data class WorkspaceResource(val id: String, val type: String, val name: String)
@@ -133,6 +134,7 @@ internal fun decodeWorkspace(row: JSONObject): Workspace {
         health = decodeWorkspaceHealth(row),
         agents = decodeWorkspaceAgents(latest),
         resources = decodeWorkspaceResources(latest),
+        organizationId = row.string("organization_id")?.takeIf(::validResourceId),
     )
 }
 
