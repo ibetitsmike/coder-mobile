@@ -115,13 +115,19 @@ internal class SkillList(private val session: Session, private val directory: Sk
         private set
     val full get() = skills.orEmpty().size >= SKILLS_MAX_PER_OWNER
 
-    // A failed load keeps the last list.
+    // A failed load keeps the last list. A change that ended in the meantime is newer than the loaded list.
     suspend fun load() {
         failed = false
-        if (org != null) optionalRequest { SkillPreferences.decode(session.get(org.preferences)) }.let {
-            if (it == null) failed = true else preferences = it
-        } else optionalRequest { managedSkills(session.get(personal.list)) }.let {
-            if (it == null) failed = true else skills = it
+        if (org != null) {
+            val previous = preferences
+            val loaded = optionalRequest { SkillPreferences.decode(session.get(org.preferences)) }
+            if (previous != preferences) return
+            if (loaded == null) failed = true else preferences = loaded
+        } else {
+            val previous = skills
+            val loaded = optionalRequest { managedSkills(session.get(personal.list)) }
+            if (previous != skills) return
+            if (loaded == null) failed = true else skills = loaded
         }
     }
 

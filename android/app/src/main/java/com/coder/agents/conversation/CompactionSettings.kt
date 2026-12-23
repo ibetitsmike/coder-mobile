@@ -57,8 +57,12 @@ internal class CompactionModel(private val session: Session) {
 
     suspend fun load() {
         failed = false
-        groups = optionalRequest { session.compactionGroups() }
-        failed = groups == null
+        val previous = groups
+        val loaded = optionalRequest { session.compactionGroups() }
+        // A save that ended in the meantime is newer.
+        if (previous != groups) return
+        groups = loaded
+        failed = loaded == null
     }
 
     // Null returns the model to its default. The answer confirms the value, so nothing loads again.

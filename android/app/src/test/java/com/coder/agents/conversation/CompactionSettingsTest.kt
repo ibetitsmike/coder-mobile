@@ -44,9 +44,11 @@ class CompactionSettingsTest {
 
     private var readStatus = 200
     private var writeStatus = 204
+    private var beforeRead: suspend () -> Unit = {}
     private val org = "11111111-1111-4111-8111-111111111111"
     private val settings = CompactionModel(testSession { request ->
         val path = request.url.encodedPath
+        if (path == "/api/v2/organizations") runBlocking { beforeRead() }
         val body = when {
             path == "/token" -> "{}"
             path == "/api/v2/organizations" -> """[{"id":"$org","name":"one","display_name":"One","is_default":true}]"""
@@ -70,6 +72,13 @@ class CompactionSettingsTest {
         assertFalse(settings.failed)
         settings.load()
         assertTrue(settings.failed)
+    }
+
+    @Test fun `a load that began before a save does not undo it`() = runBlocking {
+        settings.load()
+        beforeRead = { assertTrue(settings.save("x", 70)) }
+        settings.load()
+        assertEquals(mapOf("x" to 70.0), personal())
     }
 
     @Test fun `a refused threshold and an expired session keep the stored one`() {
