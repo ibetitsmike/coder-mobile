@@ -67,7 +67,7 @@ class ConversationFeedTest {
         write: (Request) -> Pair<Int, String> = { 405 to "" },
         mcp: () -> Pair<Int, String> = { 200 to "[]" },
         noModels: Boolean = false,
-        preferences: String = """{"thinking_display_mode":"always_expanded","agent_chat_send_shortcut":"modifier_enter"}""",
+        preferences: () -> String = { """{"thinking_display_mode":"always_expanded","agent_chat_send_shortcut":"modifier_enter"}""" },
         prompts: () -> Pair<Int, String> = { 404 to "" },
         history: (HttpUrl) -> Pair<Int, String>,
     ): ConversationFeed {
@@ -75,7 +75,7 @@ class ConversationFeedTest {
             if (offline) throw IOException()
             val (code, value) = if (request.url.encodedPath == "/api/v2/authcheck") 200 to """{"editDeploymentConfig":false}"""
             else if (request.method != "GET") write(request) else when (request.url.encodedPath) {
-                "/api/v2/users/me/preferences" -> 200 to preferences
+                "/api/v2/users/me/preferences" -> 200 to preferences()
                 "/api/v2/workspaces/work" -> 200 to """{"id":"work","name":"example"}"""
                 "/api/v2/chats/c" -> loadRecord()
                 "/api/v2/chats/c/prompts" -> prompts()
@@ -315,7 +315,7 @@ class ConversationFeedTest {
             sent.add(Buffer().also { request.body!!.writeTo(it) }.readUtf8())
             first.await()
             if (refuse) 500 to "" else 200 to sent.last()
-        }, preferences = """{"chat_overview_section_order":[]}""") { 200 to newest }
+        }, preferences = { """{"chat_overview_section_order":[]}""" }) { 200 to newest }
         withTimeout(6000) {
             val job = launch { feed.run() }
             feed.view.first { it.preferences.overviewOrder == OverviewSection.entries }
@@ -331,6 +331,42 @@ class ConversationFeedTest {
             assertFalse(refused.awaitAll().last())
             assertEquals(orders.last(), feed.view.value.preferences.overviewOrder)
             job.cancelAndJoin()
+        }
+    }
+
+    @Test fun `a preferences answer from before a move does not undo it`() = runBlocking {
+        val moved = OverviewSection.entries.reversed()
+        for (savedFirst in listOf(true, false)) {
+            val asked = Channel<Unit>(Channel.UNLIMITED)
+            val visits = AtomicInteger()
+            val answers = Semaphore(1)
+            val writes = Semaphore(if (savedFirst) 1 else 0)
+            val feed = feed(write = {
+                writes.tryAcquire(5, TimeUnit.SECONDS)
+                200 to """{"chat_overview_section_order":[${moved.joinToString { "\"${it.id}\"" }}]}"""
+            }, preferences = {
+                val visit = visits.incrementAndGet()
+                asked.trySend(Unit)
+                answers.tryAcquire(5, TimeUnit.SECONDS)
+                """{"thinking_display_mode":"visit $visit","chat_overview_section_order":[]}"""
+            }) { 200 to newest }
+            withTimeout(6000) {
+                val job = launch { feed.run() }
+                asked.receive()
+                feed.view.first { it.preferences.overviewOrder != null }
+                job.cancelAndJoin()
+                val next = launch { feed.run() }
+                asked.receive()
+                val save = async(start = CoroutineStart.UNDISPATCHED) { feed.saveOverviewOrder(moved) }
+                if (savedFirst) assertTrue(save.await())
+                answers.release()
+                feed.view.first { it.preferences.thinking == "visit 2" }
+                assertEquals(moved, feed.view.value.preferences.overviewOrder)
+                writes.release()
+                assertTrue(save.await())
+                assertEquals(moved, feed.view.value.preferences.overviewOrder)
+                next.cancelAndJoin()
+            }
         }
     }
 

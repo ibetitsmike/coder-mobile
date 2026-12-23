@@ -520,8 +520,13 @@ internal class ConversationFeed(
             launch { loadCapacity() }
             launch { previews?.load() }
             if (returning) launch {
+                val version = orderVersion
                 val preferences = preferences() ?: return@launch
-                state.update { it.copy(preferences = preferences) }
+                state.update { view ->
+                    // A move made meanwhile is newer than this answer.
+                    val current = version == orderVersion && unsettledOrders == 0
+                    view.copy(preferences = if (current) preferences else preferences.copy(overviewOrder = view.preferences.overviewOrder))
+                }
             }
             state.first { it.portForwardAgent != null }
             proxies.region.collect { region -> state.update { it.copy(region = region) } }
@@ -581,7 +586,10 @@ internal class ConversationFeed(
     }
 
     private val orderWrites = Mutex()
-    private var unsettledOrders = 0
+    @Volatile private var unsettledOrders = 0
+    // Counts the moves and their ends.
+    @Volatile private var orderVersion = 0
+    private var latestOrder: List<OverviewSection>? = null
     // What the server has, which a failed save goes back to.
     private var savedOrder: List<OverviewSection>? = null
 
@@ -590,14 +598,17 @@ internal class ConversationFeed(
         fun show(next: List<OverviewSection>?) = state.update { it.copy(preferences = it.preferences.copy(overviewOrder = next)) }
         val previous = state.value.preferences.overviewOrder ?: return false
         if (unsettledOrders++ == 0) savedOrder = previous
+        orderVersion++
+        latestOrder = order
         show(order)
         return withContext(NonCancellable) {
             orderWrites.withLock {
                 // A later move sends the whole order.
-                val saved = if (state.value.preferences.overviewOrder != order) order else optionalRequest {
+                val saved = if (latestOrder !== order) order else optionalRequest {
                     parsePreferences(JSONObject(session.request(PersonalSettingsRequests(origin).overviewOrder(order)))).overviewOrder
                 }?.also { savedOrder = it }
-                if (state.value.preferences.overviewOrder == order) show(savedOrder)
+                orderVersion++
+                if (latestOrder === order) show(savedOrder)
                 unsettledOrders--
                 saved != null
             }
