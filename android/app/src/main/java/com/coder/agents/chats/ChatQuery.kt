@@ -67,6 +67,12 @@ internal data class ChatQuery(
     }
 }
 
+/** The one chat a person means by [name], or null when none or several fit. */
+internal fun List<ChatSummary>.named(name: String): ChatSummary? {
+    val exact = filter { it.title.trim().equals(name.trim(), ignoreCase = true) }
+    return if (exact.isEmpty()) filter { it.title.contains(name.trim(), ignoreCase = true) }.singleOrNull() else exact.singleOrNull()
+}
+
 internal fun projectsUrl(origin: HttpUrl): HttpUrl = origin.resolve("/api/experimental/chats/projects")!!
 
 // Screen 15 and 16 data (docs/06 section 7.2). member, group and sharing

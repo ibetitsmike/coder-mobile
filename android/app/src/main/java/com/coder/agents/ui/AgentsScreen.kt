@@ -102,9 +102,16 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
     }
     val create = { selection.section = HomeSection.Agents; selection.creating = true }
     var searching by rememberSaveable { mutableStateOf(false) }
-    fun search() {
+    fun search(text: String = "") {
         home.search.reset()
+        home.search.text = text
         searching = true
+    }
+    selection.requestedSearch?.let { text ->
+        LaunchedEffect(text) {
+            search(text)
+            selection.requestedSearch = null
+        }
     }
     KeyShortcuts {
         when (it) {
@@ -182,6 +189,8 @@ internal class ChatSelection {
     var projectPage by mutableStateOf<String?>(null)
     // The project a New Chat from a project page locks to.
     var creatingProjectId by mutableStateOf<String?>(null)
+    // What an assistant asked for that is not one chat.
+    var requestedSearch by mutableStateOf<String?>(null)
     // The workspace the chat overview opens.
     var workspaceId by mutableStateOf<String?>(null)
 

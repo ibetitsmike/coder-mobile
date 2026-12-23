@@ -1,6 +1,7 @@
 package com.coder.agents
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import androidx.compose.runtime.getValue
@@ -21,6 +22,19 @@ internal class AlertRoute private constructor(val key: String) : AppEntry {
             if (action == null || !action.startsWith(prefix)) return null
             return action.removePrefix(prefix).takeIf(format::matches)?.let(::AlertRoute)
         }
+    }
+}
+
+/** A chat an assistant names. The app looks it up after the app lock. */
+internal class NamedChat(val name: String) : AppEntry {
+    companion object {
+        private const val action = "com.coder.agents.OPEN_NAMED_CHAT"
+
+        fun intent(context: Context, name: String): Intent =
+            Intent(context, MainActivity::class.java).setAction(action).putExtra(Intent.EXTRA_TEXT, name)
+
+        fun from(action: String?, name: String?): NamedChat? =
+            name?.trim()?.takeIf { action == this.action && it.isNotEmpty() }?.let(::NamedChat)
     }
 }
 
@@ -50,22 +64,28 @@ internal class AppEntries : ViewModel() {
         private set
 
     fun receive(action: String?) {
-        (Shortcut.from(action) ?: ChatRoute.from(action) ?: AlertRoute.from(action))?.let { pending = it }
+        receive(Shortcut.from(action) ?: ChatRoute.from(action) ?: AlertRoute.from(action))
+    }
+
+    fun receive(entry: AppEntry?) {
+        if (entry != null) pending = entry
     }
 
     fun dispatch(intent: Intent) {
         if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
         receive(intent.action)
-        intent.sharedContent()?.let { pending = it }
+        receive(intent.sharedContent())
+        receive(NamedChat.from(intent.action, intent.getStringExtra(Intent.EXTRA_TEXT)))
     }
 
     fun open(selection: ChatSelection, resolved: String? = null) {
-        when (pending) {
+        when (val target = pending) {
             Shortcut.NewChat, Shortcut.Voice, is IncomingShare -> {
                 selection.section = HomeSection.Agents
                 selection.creating = true
             }
             is AlertRoute, is ChatRoute -> resolved?.let(selection::open)
+            is NamedChat -> if (resolved != null) selection.open(resolved) else selection.requestedSearch = target.name
             Shortcut.Workspaces -> selection.section = HomeSection.Workspaces
             null -> return
         }

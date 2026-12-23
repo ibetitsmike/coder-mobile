@@ -77,6 +77,11 @@ internal fun ConversationState.openQuestions(
     return newest?.let { PendingQuestion(it, questions) }
 }
 
+/** A plan the user has not answered yet. */
+internal fun ConversationState.openPlan(): Boolean = shownMessages.takeLastWhile { it.role != "user" }.any { message ->
+    message.content.blocks.any { it is MessageBlock.Tool && it.name == "propose_plan" && completedTool(it.id, it.name) != null }
+}
+
 internal data class ToolReply(val toolId: String, val text: String, val implement: Boolean = false) : Submission
 
 internal fun ConversationView.accepts(reply: ToolReply): Boolean {

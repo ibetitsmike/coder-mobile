@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AppFunctionAppMetadata xmlns:appfn="http://schemas.android.com/apk/res-auto"
+    appfn:displayDescription="@string/assistant_description"
+    appfn:instructions="Coder Agents runs coding agents on the user's Coder deployment. Check what the agents are doing, open one of the chats, or prepare a new chat that the user sends." />
