@@ -266,7 +266,9 @@ remain for the conversation.
 
 Use **Open panel** in a chat to see its overview: the summary, cost,
 workspace, repositories, branches, subagents and attachments. Each row opens
-what it names. The **Git** tab lists tracked branches, pull requests and
+what it names. Tap a section's heading to collapse it, which the app remembers
+for each chat. Branches start collapsed. The button beside a heading moves the
+section up or down, and the order is saved to your account. The **Git** tab lists tracked branches, pull requests and
 working changes from a connected workspace. A chat reopens on the tab you used
 last. Tap a file to read its diff or
 open it directly from a file edit card. In your own chat, tap a source line

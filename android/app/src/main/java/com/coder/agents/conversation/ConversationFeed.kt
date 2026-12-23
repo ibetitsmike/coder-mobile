@@ -581,19 +581,24 @@ internal class ConversationFeed(
     }
 
     private val orderWrites = Mutex()
+    private var unsettledOrders = 0
+    // What the server has, which a failed save goes back to.
+    private var savedOrder: List<OverviewSection>? = null
 
     /** Shows and saves the order of the overview's sections. False when the server did not take it. */
     suspend fun saveOverviewOrder(order: List<OverviewSection>): Boolean {
         fun show(next: List<OverviewSection>?) = state.update { it.copy(preferences = it.preferences.copy(overviewOrder = next)) }
         val previous = state.value.preferences.overviewOrder ?: return false
+        if (unsettledOrders++ == 0) savedOrder = previous
         show(order)
         return withContext(NonCancellable) {
             orderWrites.withLock {
                 // A later move sends the whole order.
-                if (state.value.preferences.overviewOrder != order) return@withLock true
-                val request = PersonalSettingsRequests(origin).overviewOrder(order)
-                val saved = optionalRequest { parsePreferences(JSONObject(session.request(request))).overviewOrder }
-                if (state.value.preferences.overviewOrder == order) show(saved ?: previous)
+                val saved = if (state.value.preferences.overviewOrder != order) order else optionalRequest {
+                    parsePreferences(JSONObject(session.request(PersonalSettingsRequests(origin).overviewOrder(order)))).overviewOrder
+                }?.also { savedOrder = it }
+                if (state.value.preferences.overviewOrder == order) show(savedOrder)
+                unsettledOrders--
                 saved != null
             }
         }

@@ -327,7 +327,8 @@ class ConversationFeedTest {
             assertEquals(2, sent.size)
             assertEquals(orders.last(), feed.view.value.preferences.overviewOrder)
             refuse = true
-            assertFalse(feed.saveOverviewOrder(OverviewSection.entries))
+            val refused = orders.dropLast(1).map { async(start = CoroutineStart.UNDISPATCHED) { feed.saveOverviewOrder(it) } }
+            assertFalse(refused.awaitAll().last())
             assertEquals(orders.last(), feed.view.value.preferences.overviewOrder)
             job.cancelAndJoin()
         }
