@@ -12,6 +12,7 @@ import com.coder.agents.auth.SavedSessions
 import com.coder.agents.auth.Tokens
 import com.coder.agents.auth.configuredKey
 import com.coder.agents.auth.preferences
+import com.coder.agents.chats.ChatStatus
 import com.coder.agents.createChannels
 import com.coder.agents.ui.NotificationKind
 import java.time.Instant
@@ -102,7 +103,7 @@ class BackgroundChecksTest {
             account.id, "tester", Tokens("other", "another"))
         val deployments = Deployments(active, listOf(account))
         val routes = AlertDestinations(prefs)
-        val alert = ChatAlert(Turn("chat", "Example", "requires_action", Instant.EPOCH, null, NotificationKind.NeedsYou))
+        val alert = ChatAlert(Turn("chat", "Example", ChatStatus.RequiresAction, Instant.EPOCH, null, NotificationKind.NeedsYou))
         routes.remember(alert) {}
         assertSame(account, deployments.alertOwner(context, alert.key))
         assertSame(account, deployments.select(account).alertOwner(context, alert.key))
