@@ -347,6 +347,41 @@ class VoiceModeTest {
         assertEquals(listOf<Submission>(ToolReply("q", "1. Fix: Wait\n2. Question 2: Other: Ten minutes")), sent.map { it.first })
     }
 
+    @Test fun `a tapped option replaces the words heard so far`() = runTest {
+        val (mode) = start()
+        ask(twoFixes)
+        mode.stopSpeaking()
+        runCurrent()
+        mic.say("two")
+        val takes = mic.takes
+        mode.choose(1)
+        runCurrent()
+        assertEquals(takes + 1, mic.takes)
+        settle()
+        pass(5000)
+        assertEquals(listOf<Submission>(ToolReply("q", "Retry")), sent.map { it.first })
+    }
+
+    @Test fun `sending again stops the answer`() = runTest {
+        val (mode) = start()
+        accepts = false
+        mic.say("Hello")
+        pass(1501)
+        accepts = true
+        work()
+        runCurrent()
+        answer(text("Done."))
+        pass(501)
+        assertEquals(VoicePhase.Speaking, mode.state.phase)
+        mode.retry()
+        runCurrent()
+        settle()
+        runCurrent()
+        assertEquals(VoicePhase.Listening, mode.state.phase)
+        assertTrue(mic.live)
+        assertNull(mode.state.caption)
+    }
+
     @Test fun `a new turn drops the question`() = runTest {
         val (mode) = start()
         ask(twoFixes)

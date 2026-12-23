@@ -132,7 +132,9 @@ internal class VoiceMode(
     }
 
     fun retry() {
-        lastSend?.takeIf { state.phase != VoicePhase.Sending }?.let(::deliver)
+        val action = lastSend?.takeIf { state.phase != VoicePhase.Sending } ?: return
+        stopSpeaking()
+        deliver(action)
     }
 
     fun stopSpeaking() {
@@ -149,16 +151,16 @@ internal class VoiceMode(
 
     /** A call takes the microphone. What was heard still sends after the pause. */
     fun interrupt() {
-        stopSpeaking()
         state = state.copy(muted = true)
+        stopSpeaking()
         listen()
     }
 
     /** The user left the app or turned the screen off. */
     fun leave() {
         left = true
-        stopSpeaking()
         mute(true)
+        stopSpeaking()
     }
 
     fun choose(index: Int) {
@@ -166,7 +168,11 @@ internal class VoiceMode(
         val option = question.current.options.getOrNull(index) ?: return
         if (state.phase == VoicePhase.Sending) return
         stopSpeaking()
+        // The tap answers in place of what was heard so far.
+        pause?.cancel()
+        state = state.copy(transcript = "")
         answer(question, label(option, index))
+        if (state.phase != VoicePhase.Speaking) listen()
     }
 
     private fun mute(muted: Boolean) {
@@ -227,6 +233,8 @@ internal class VoiceMode(
         scope?.launch {
             val sent = submit(action, view.value.busy) &&
                 view.first { it.composer.pending !== action }.composer.error?.action !== action
+            // A newer message replaced this one.
+            if (lastSend !== action) return@launch
             if (sent) lastSend = null
             state = state.copy(sendFailed = !sent,
                 phase = if (state.phase == VoicePhase.Sending) VoicePhase.Listening else state.phase)
@@ -279,7 +287,7 @@ internal class VoiceMode(
             return speak(read(next))
         }
         state = state.copy(question = null)
-        val headers = questions.mapIndexed { i, it -> it.header.ifEmpty { text.text(R.string.question_number, i + 1) } }
+        val headers = questions.mapIndexed { i, asked -> asked.header.ifEmpty { text.text(R.string.question_number, i + 1) } }
         deliver(ToolReply(next.source.id, formatAnswers(headers, next.answers)))
     }
 
