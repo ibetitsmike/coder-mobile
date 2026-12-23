@@ -9,15 +9,10 @@ import com.coder.agents.conversation.ConversationState
 import com.coder.agents.conversation.ConversationView
 import com.coder.agents.conversation.MessageBlock
 import com.coder.agents.conversation.PendingQuestion
-import com.coder.agents.conversation.QuestionHistory
-import com.coder.agents.conversation.ToolQuestion
 import com.coder.agents.conversation.TurnInput
-import com.coder.agents.conversation.completedTool
-import com.coder.agents.conversation.fields
 import com.coder.agents.conversation.interrupt
 import com.coder.agents.conversation.openQuestions
 import com.coder.agents.conversation.send
-import com.coder.agents.conversation.toolQuestions
 import com.coder.agents.ui.NotificationKind
 import java.time.Instant
 import okhttp3.HttpUrl

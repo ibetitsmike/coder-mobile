@@ -69,19 +69,6 @@ internal fun decodeChatCost(body: String): ChatCost {
     return ChatCost(row.optLong("total_cost_micros"), row.optLong("unpriced_request_count"))
 }
 
-// formatCostMicros (site/src/utils/currency.ts): sub-cent totals keep four
-// decimals, everything else is USD with two.
-internal fun formatCost(micros: Long): String {
-    val dollars = kotlin.math.abs(micros) / 1_000_000.0
-    val rounded4 = (dollars * 10_000).let { kotlin.math.round(it) } / 10_000
-    val sign = if (micros < 0) "-" else ""
-    if (rounded4 > 0 && rounded4 < 0.01) return sign + "$" + String.format(java.util.Locale.US, "%.4f", dollars)
-    val text = String.format(java.util.Locale.US, "%.2f", dollars)
-    val whole = text.substringBefore('.')
-    val grouped = whole.reversed().chunked(3).joinToString(",").reversed()
-    return sign + "$" + grouped + "." + text.substringAfter('.')
-}
-
 internal fun HttpUrl.projectSummaries(): HttpUrl = resolve("/api/experimental/chats/projects/summaries")!!
 
 // These use /api/experimental/organizations (api.ts:3318-3339), not the /api/v2

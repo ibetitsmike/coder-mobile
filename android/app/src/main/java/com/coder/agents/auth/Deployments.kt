@@ -11,8 +11,6 @@ internal class Deployments(val active: Account? = null, val others: List<Account
         return Deployments(account, accounts.filterNot { it.origin == account.origin })
     }
 
-    fun withoutActive() = Deployments(null, others)
-
     fun encode(): JSONObject? {
         if (active == null && others.isEmpty()) return null
         return JSONObject().put("active", active?.encode())

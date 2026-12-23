@@ -77,7 +77,6 @@
     <string name="projects_form_create">Create project</string>
     <string name="projects_form_save">Save</string>
     <string name="projects_form_failed">Something went wrong.</string>
-    <string name="projects_picker_categories">Emoji categories</string>
     <string name="projects_picker_search">Search emojis and icons</string>
     <string name="projects_picker_clear">Clear search</string>
     <string name="projects_picker_empty">No emojis or icons found</string>

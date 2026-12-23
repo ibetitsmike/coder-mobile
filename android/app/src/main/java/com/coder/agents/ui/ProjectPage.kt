@@ -43,7 +43,8 @@ import com.coder.agents.chats.ChatProject
 import com.coder.agents.chats.ChatSource
 import com.coder.agents.chats.ChatSummary
 import com.coder.agents.chats.ProjectPins
-import com.coder.agents.chats.formatCost
+import com.coder.agents.chats.ownPins
+import com.coder.agents.conversation.formatCostMicros
 import com.coder.agents.ui.theme.CoderTheme
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
@@ -175,7 +176,7 @@ internal fun ProjectPage(
                 }
                 project == null || setup == null -> Text(stringResource(R.string.projects_page_not_found),
                     Modifier.fillMaxSize().wrapContentSize(Alignment.Center), style = type.listTitle)
-                else -> Page(host, project, source, actions, feed, now, snackbar, onChat, onNewChat, setup,
+                else -> Page(host, project, source, actions, feed, now, onChat, onNewChat, setup,
                     onSetup = { setupScreen = it }, onExpired)
             }
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).safeDrawingPadding())
@@ -191,7 +192,6 @@ private fun Page(
     actions: ChatActionState,
     feed: ChatFeed,
     now: Instant,
-    snackbar: SnackbarHostState,
     onChat: (String) -> Unit,
     onNewChat: (ChatProject) -> Unit,
     setup: ProjectSetupModels,
@@ -201,9 +201,7 @@ private fun Page(
     val colors = CoderTheme.colors
     val type = CoderTheme.type
     val rows = feed.rows
-    val pinned = remember(rows, source.userId) {
-        rows.orEmpty().filter { (it.pinOrder ?: 0) > 0 && it.ownerId == source.userId }.sortedBy { it.pinOrder }
-    }
+    val pinned = remember(rows, source.userId) { rows.orEmpty().ownPins(source.userId) }
     val chats = remember(rows, pinned) {
         val pins = pinned.map { it.id }.toSet()
         rows.orEmpty().filter { it.id !in pins }
@@ -313,7 +311,7 @@ private fun rowCost(costs: ChatCosts, row: ChatSummary, onExpired: () -> Unit): 
         lifecycle.repeatOnStart(onExpired) { entry.load(idleSince) }
     }
     val cost = entry.cost ?: return null
-    return formatCost(cost.totalCostMicros) to unpricedNote(cost)
+    return formatCostMicros(cost.totalCostMicros) to unpricedNote(cost)
 }
 
 @Composable

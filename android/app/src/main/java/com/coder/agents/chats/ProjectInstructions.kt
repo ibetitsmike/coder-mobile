@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.setValue
 import com.coder.agents.auth.SessionExpired
+import com.coder.agents.conversation.isInvisible
 import com.coder.agents.conversation.jsonBody
 import kotlinx.coroutines.CancellationException
 import okhttp3.HttpUrl
@@ -26,16 +27,9 @@ internal class ProjectInstructionsRequests(origin: HttpUrl, project: ChatProject
 
 internal fun decodeProjectInstructions(body: String): String = JSONObject(body).optional("instructions").orEmpty()
 
-// The invisible characters of invisibleUnicode.ts, which mirrors the server's
-// sanitize.go. ZWNJ (U+200C) is left out: Persian, Urdu and Kurdish need it.
-private val invisible = Regex("[\\u00AD\\u034F\\u061C\\u180E\\uFEFF\\u200B\\u200D-\\u200F\\u202A-\\u202E" +
-    "\\u2060-\\u2064\\u2066-\\u206F\\uFFF9-\\uFFFB]")
-
-internal fun countInvisibleCharacters(text: String): Int = invisible.findAll(text).count()
-
 // sanitizePromptText (invisibleUnicode.ts): the text as the server stores it,
 // to tell whether a draft would be blank or unchanged once saved.
-internal fun sanitizePrompt(text: String): String = text.replace(Regex("\\r\\n?"), "\n").replace(invisible, "")
+internal fun sanitizePrompt(text: String): String = text.replace(Regex("\\r\\n?"), "\n").filterNot(Char::isInvisible)
     .split("\n").joinToString("\n") { it.trimEnd(::isGoSpace) }
     .replace(Regex("\\n{3,}"), "\n\n").trim(::isGoSpace)
 

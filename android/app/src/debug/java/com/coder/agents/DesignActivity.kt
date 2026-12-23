@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -125,7 +124,6 @@ import com.coder.agents.ui.PanelTabBar
 import com.coder.agents.ui.PreviewPanel
 import com.coder.agents.ui.PanelTabs
 import com.coder.agents.ui.TerminalPanel
-import com.coder.agents.conversation.ProviderKeyRow
 import com.coder.agents.conversation.decodeProviderKeys
 import com.coder.agents.ui.theme.CoderTheme
 import com.coder.agents.workspaces.ListeningPort
@@ -151,7 +149,6 @@ import kotlinx.coroutines.flow.first
 import org.json.JSONObject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.HttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient

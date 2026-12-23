@@ -39,6 +39,8 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: gradle
+      - name: Check for unused imports
+        run: python3 android/tools/check_imports.py
       - name: Test, lint and build debug and unsigned release artifacts
         working-directory: android
         run: >-

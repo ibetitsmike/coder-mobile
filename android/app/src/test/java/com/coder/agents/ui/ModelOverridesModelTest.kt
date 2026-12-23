@@ -12,7 +12,6 @@ import com.coder.agents.conversation.overrideModeModel
 import com.coder.agents.conversation.overrideRoot
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.runBlocking
-import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Request
 import okio.Buffer
 import org.json.JSONArray
@@ -208,7 +207,7 @@ class ModelOverridesModelTest {
     @Test fun `no models and loading models notices`() = runBlocking {
         modelsBody = catalog(noModels = true)
         val model = model()
-        assertTrue(model.showsLoadingModels(overrideRoot))
+        assertTrue(model.showsLoadingModels)
         assertFalse(model.showsNoModelsNotice)
         model.load()
         assertTrue(model.showsNoModelsNotice)

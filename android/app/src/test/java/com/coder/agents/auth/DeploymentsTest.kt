@@ -4,7 +4,6 @@ import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
@@ -29,14 +28,6 @@ class DeploymentsTest {
         val switched = added.select(added.others.single()).restore()
         assertEquals("access-443", switched.active?.tokens?.access)
         assertEquals("rotated", switched.others.single().tokens.refresh)
-    }
-
-    @Test fun `sign out removes only the active deployment without silently selecting another`() {
-        val saved = Deployments(account(443)).select(account(8443)).withoutActive().restore()
-        assertNull(saved.active)
-        val remaining = saved.others.single()
-        assertEquals("refresh-443", remaining.tokens.refresh)
-        assertNull(saved.select(remaining).withoutActive().encode())
     }
 
     @Test fun `one login per origin and no duplicate when reselecting`() {

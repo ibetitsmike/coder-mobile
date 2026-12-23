@@ -1,6 +1,5 @@
 package com.coder.agents.ui
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -29,11 +28,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,7 +60,6 @@ internal fun EmojiPickerSheet(model: EmojiPickerModel, onPick: (String) -> Unit,
     val colors = CoderTheme.colors
     val type = CoderTheme.type
     val gridLabel = stringResource(R.string.projects_picker_grid)
-    val categoriesLabel = stringResource(R.string.projects_picker_categories)
     val grid = rememberLazyGridState()
     val scope = rememberCoroutineScope()
     val itemIDs = remember(model) { model.data.entries.map { it.emoji }.toSet() }

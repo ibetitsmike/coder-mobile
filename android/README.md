@@ -431,6 +431,7 @@ or open `android/` in Android Studio. The Gradle wrapper downloads Gradle.
 
 ```sh
 ./gradlew :app:assembleDebug :app:assembleRelease :app:test :app:lint
+python3 tools/check_imports.py
 ./gradlew :app:installDebug
 adb shell am start -n com.coder.mobile/com.coder.agents.MainActivity
 ```

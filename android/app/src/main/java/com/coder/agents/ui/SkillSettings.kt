@@ -25,6 +25,8 @@ import com.coder.agents.R
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.auth.SessionExpired
 import com.coder.agents.auth.SignedIn
+import com.coder.agents.chats.SKILLS_MAX_PER_OWNER
+import com.coder.agents.chats.SKILL_MAX_SIZE_BYTES
 import com.coder.agents.conversation.*
 import com.coder.agents.ui.theme.CoderTheme
 import kotlinx.coroutines.*
@@ -80,8 +82,6 @@ internal fun SkillSettings(account: SignedIn, onExpired: () -> Unit, onBack: () 
     }
 }
 
-private const val skillByteLimit = 64 * 1024
-
 private data class SkillEditor(val name: String?, val content: String)
 
 @Composable
@@ -132,7 +132,7 @@ private fun SkillSection(account: SignedIn, skills: List<ManagedSkill>, org: Ski
     }
     val prefs = preferences?.takeIf { it.editable }
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (org == null) Button(enabled = !busy && skills.size < 100, onClick = {
+        if (org == null) Button(enabled = !busy && skills.size < SKILLS_MAX_PER_OWNER, onClick = {
             error = null
             editor = SkillEditor(null, "")
         }) { Text(stringResource(R.string.skills_add)) }
@@ -144,7 +144,7 @@ private fun SkillSection(account: SignedIn, skills: List<ManagedSkill>, org: Ski
         }) { Text(stringResource(R.string.skills_export)) }
     }
     if (org == null && skills.isEmpty()) Text(stringResource(R.string.skills_none))
-    if (org == null && skills.size >= 100) Text(stringResource(R.string.skills_max))
+    if (org == null && skills.size >= SKILLS_MAX_PER_OWNER) Text(stringResource(R.string.skills_max))
     if (prefsFailed) SettingsLoadError { attempt++ }
     if (org != null && prefs != null) Row(Modifier.heightIn(min = 48.dp).toggleable(!prefs.disabled,
         enabled = !busy, role = Role.Switch, onValueChange = { update(org.useInChats(null, it)) }),
@@ -211,7 +211,7 @@ private fun SkillSection(account: SignedIn, skills: List<ManagedSkill>, org: Ski
 @Composable
 private fun SkillFile(initial: SkillEditor, readOnly: Boolean, busy: Boolean, error: String?, close: () -> Unit, save: (String) -> Unit) {
     var value by retain(initial) { mutableStateOf(initial.content) }
-    val tooLarge = value.toByteArray().size > skillByteLimit
+    val tooLarge = value.toByteArray().size > SKILL_MAX_SIZE_BYTES
     var importError by remember { mutableStateOf<Int?>(null) }
     var reading by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -222,7 +222,7 @@ private fun SkillFile(initial: SkillEditor, readOnly: Boolean, busy: Boolean, er
             reading = true
             try {
                 val content = withContext(Dispatchers.IO) {
-                    AttachmentFile(resolver, uri).readBounded(skillByteLimit)?.decodeToString(throwOnInvalidSequence = true)
+                    AttachmentFile(resolver, uri).readBounded(SKILL_MAX_SIZE_BYTES)?.decodeToString(throwOnInvalidSequence = true)
                 }
                 importError = when {
                     content == null -> R.string.skills_size

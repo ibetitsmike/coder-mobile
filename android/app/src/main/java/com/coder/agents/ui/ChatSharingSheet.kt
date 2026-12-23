@@ -63,7 +63,6 @@ import com.coder.agents.chats.ShareGroup
 import com.coder.agents.chats.ShareOption
 import com.coder.agents.chats.SharePicker
 import com.coder.agents.ui.theme.CoderTheme
-import kotlinx.coroutines.launch
 
 // The "Chat sharing" sheet (docs/06 section 6.2). One model per open, so
 // selections and errors never carry over (ChatSharingPopover.tsx:84-93).

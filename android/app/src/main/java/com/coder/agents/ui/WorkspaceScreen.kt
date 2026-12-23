@@ -22,9 +22,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.paneTitle
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -60,8 +57,7 @@ internal fun WorkspaceScreen(
     onRequested: () -> Unit = {},
     initialFiltering: Boolean = false,
 ) {
-    val origin = LocalImageOrigin.current
-    val icons = remember(origin) { DeploymentIcons(origin) }
+    val icons = LocalProjectIcons.current
     val feed = controller.feed
     val page = feed.page
     val query = controller.query
@@ -189,7 +185,7 @@ internal fun WorkspaceScreen(
     if (detailId != null && page != null && row == null) LaunchedEffect(detailId) { detailId = null; controller.closeParameters() }
     if (row != null) {
         Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-            WorkspaceActions(controller, detail, detail.current(row), now, icons.image(row.templateIcon), onExpired, onChat,
+            WorkspaceActions(controller, detail, detail.current(row), now, icons?.image(row.templateIcon), onExpired, onChat,
                 dashboard = { dashboard(row, it) }, dismiss = { detailId = null }, asPage = true,
                 initialLogs = initialLogs, initialPorts = initialPorts)
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
@@ -244,7 +240,7 @@ internal fun WorkspaceScreen(
                         .background(if (selected == row.id) colors.surfaceSelected else colors.surfacePrimary)
                         .combinedClickable(enabled = error == null, onClick = { detailId = row.id },
                             onLongClick = { selected = row.id }, onLongClickLabel = title)
-                    val content = row.rowData(controller.userId, icons.image(row.templateIcon),
+                    val content = row.rowData(controller.userId, icons?.image(row.templateIcon),
                         caption?.let { stringResource(it) }, caption == R.string.ws_filter_outdated)
                     LiveRow(content, modifier) { WorkspaceRow(it, now) }
                 }
@@ -267,7 +263,7 @@ internal fun WorkspaceScreen(
     if (selected != null && page != null) {
         val row = rows.firstOrNull { it.id == selected }
         if (row == null || error != null) LaunchedEffect(selected) { selected = null }
-        else WorkspaceActions(controller, null, row, now, icons.image(row.templateIcon), onExpired, onChat,
+        else WorkspaceActions(controller, null, row, now, icons?.image(row.templateIcon), onExpired, onChat,
             dashboard = { dashboard(row, it) }, dismiss = { selected = null }, initialDelete = initialDelete)
     }
 }
