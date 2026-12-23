@@ -52,21 +52,25 @@ private const val maxNesting = 8
 private const val maxDepth = 64
 private val lineBreakTag = Regex("<br\\s*/?>", RegexOption.IGNORE_CASE)
 
-private fun Node.children() = generateSequence(firstChild) { it.next }
+internal fun Node.children() = generateSequence(firstChild) { it.next }
+
+/** What the images and diagrams of a message have left. */
+internal data class MarkdownLimits(val images: Int = maxImages, val diagrams: Int = maxDiagrams)
 
 internal fun formatMarkdown(text: String, code: SpanStyle, link: Color, host: PortForwardHost? = null,
-    streaming: Boolean = false, preserveBreaks: Boolean = false): List<MarkdownBlock> =
-    MarkdownFormatter(if (streaming) text.withoutOpenRow() else text, code, link, host, streaming, preserveBreaks).format()
+    streaming: Boolean = false, preserveBreaks: Boolean = false, limits: MarkdownLimits = MarkdownLimits()): List<MarkdownBlock> =
+    MarkdownFormatter(if (streaming) text.withoutOpenRow() else text, code, link, host, streaming, preserveBreaks, limits).format()
 
 /** The first pipe of a row that is still arriving would end the table and show as a paragraph for a moment. */
 private fun String.withoutOpenRow() = if (substringAfterLast('\n').trim() == "|") substringBeforeLast('\n', "") else this
 
-private class MarkdownFormatter(private val source: String, private val code: SpanStyle, private val link: Color,
-    private val host: PortForwardHost?, private val streaming: Boolean, private val preserveBreaks: Boolean) {
+internal class MarkdownFormatter(private val source: String, private val code: SpanStyle, private val link: Color,
+    private val host: PortForwardHost?, private val streaming: Boolean, private val preserveBreaks: Boolean, limits: MarkdownLimits) {
     private class ImageSpan(val start: Int, val end: Int, val url: String)
 
-    private var remainingImages = maxImages
-    private var diagrams = 0
+    private var remainingImages = limits.images
+    private var remainingDiagrams = limits.diagrams
+    val limits get() = MarkdownLimits(remainingImages, remainingDiagrams)
 
     fun format(): List<MarkdownBlock> {
         val root = parseChatMarkdown(source)
@@ -81,8 +85,8 @@ private class MarkdownFormatter(private val source: String, private val code: Sp
         if (block != null) {
             val open = streaming && node is FencedCodeBlock && node.closingFenceLength == null
             val diagram = block.language == "mermaid"
-            if (diagram) diagrams++
-            val language = if (diagram && diagrams > maxDiagrams) "text" else block.language
+            val language = if (diagram && remainingDiagrams == 0) "text" else block.language
+            if (diagram && remainingDiagrams > 0) remainingDiagrams--
             return listOf(MarkdownBlock.Section(AnnotatedString(block.content), language, incomplete = open))
         }
         return when (node) {
