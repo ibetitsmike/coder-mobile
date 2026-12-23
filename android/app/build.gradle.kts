@@ -51,6 +51,12 @@ android {
         } ?: "0.1.0"
     }
 
+    buildTypes.getByName("release") {
+        isMinifyEnabled = true
+        isShrinkResources = true
+        proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+    }
+
     val signingValues = listOf(releaseStoreFile, releaseStorePassword, releaseKeyAlias, releaseKeyPassword)
     if (signingValues.any { it != null }) {
         require(signingValues.none { it.isNullOrBlank() }) { "Incomplete Android release signing configuration" }
