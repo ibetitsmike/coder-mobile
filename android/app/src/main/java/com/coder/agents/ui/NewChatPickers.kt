@@ -96,15 +96,15 @@ private fun ProjectIcon(project: ChatProject?) {
 internal fun McpPill(picker: McpPicker, enabled: Boolean) {
     val title = stringResource(R.string.pinned_mcp)
     val label = if (picker.active == 0) title else stringResource(R.string.new_chat_mcp_active, picker.active)
-    PickerPill(label, label, Modifier.padding(start = 12.dp, end = 12.dp, bottom = 4.dp), enabled, picker.open) {
-        if (picker.active > 0) McpIconStack(picker.servers)
+    PickerPill(title.takeIf { picker.active == 0 }, label, Modifier.padding(start = 12.dp, end = 12.dp, bottom = 4.dp), enabled, picker.open) {
+        if (picker.active > 0) McpIcons(picker.servers)
         else Icon(painterResource(R.drawable.ic_plug), null, Modifier.size(18.dp), tint = CoderTheme.colors.contentSecondary)
     }
 }
 
 @Composable
 private fun PickerPill(
-    text: String,
+    text: String?,
     description: String,
     modifier: Modifier,
     enabled: Boolean,
@@ -116,10 +116,13 @@ private fun PickerPill(
         shape = CircleShape, border = BorderStroke(1.dp, colors.borderDefault),
         colors = ButtonDefaults.outlinedButtonColors(containerColor = colors.surfaceSecondary, contentColor = colors.contentPrimary),
         contentPadding = PaddingValues(start = 8.dp, end = 10.dp, top = 6.dp, bottom = 6.dp)) {
-        icon()
-        Spacer(Modifier.width(6.dp))
-        Text(text, Modifier.weight(1f, fill = false).clearAndSetSemantics { contentDescription = description },
-            style = CoderTheme.type.listSupporting, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (text == null) Box(Modifier.semantics { contentDescription = description }) { icon() }
+        else {
+            icon()
+            Spacer(Modifier.width(6.dp))
+            Text(text, Modifier.weight(1f, fill = false).clearAndSetSemantics { contentDescription = description },
+                style = CoderTheme.type.listSupporting, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
         Spacer(Modifier.width(4.dp))
         Icon(painterResource(R.drawable.ic_conversation_chevron), null, Modifier.size(14.dp).disclosure(expanded = true),
             tint = colors.contentSecondary)

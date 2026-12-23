@@ -357,11 +357,13 @@ chat. Settings, **Voice** has the pause, voice, speed and spoken steps. Both
 need Android's on-device speech recognizer, and answers are read only by voices
 that work offline (`DECISIONS.md` P40).
 
-Tap the context meter on the right of the composer, next to the action
-button, to inspect token usage and pinned workspace resources.
-Expand a group to see which files, skills or servers are available and
-which failed to load. In your own chat, **Manage servers** opens your
-deployment in the browser if a pinned MCP server is not running.
+The pill beside the model shows the logos of the MCP servers that are on.
+Tap it to change them. Tap the context meter on the right of the composer,
+next to the action button, to see its percentage and inspect token usage
+and pinned workspace resources. Expand a group to see which files, skills
+or servers are available and which failed to load. In your own chat,
+**Manage servers** opens your deployment in the browser if a pinned MCP
+server is not running.
 
 Type `/` to find available skills. If multiple sources share a skill name,
 choose the qualified entry, such as `/project/review`. In an existing chat,

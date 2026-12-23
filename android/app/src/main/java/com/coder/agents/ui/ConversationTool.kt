@@ -162,8 +162,6 @@ private fun ConversationTool(tool: MessageBlock.Tool, result: ToolResult?, runni
             return
         }
     }
-    val serverId = tool.mcpServerConfigId ?: result?.mcpServerConfigId
-    val server = if (serverId == null) null else servers.find { it.id == serverId }
     val shown = when (name) {
         "read_skill_file" -> output?.optional("content")
         "read_skill" -> output?.optional("body")
@@ -180,7 +178,7 @@ private fun ConversationTool(tool: MessageBlock.Tool, result: ToolResult?, runni
         }
     }
     ToolCard(label, if (failed) error ?: shown else shown, running = running, failed = failed,
-        initiallyExpanded = name == "advisor" && running, leadingIcon = { ToolIcon(name, running, server) },
+        initiallyExpanded = name == "advisor" && running, leadingIcon = { ToolIcon(name, running, servers.running(tool, result)) },
         proseHeader = name == "chat_summarized" || name == "chat_cleared")
 }
 

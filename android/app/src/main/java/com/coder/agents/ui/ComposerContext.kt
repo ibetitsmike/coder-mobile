@@ -8,7 +8,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -85,22 +84,17 @@ internal data class ComposerContext(
     }
 }
 
+/** How full the context is. The number is in the popover and the description (DECISIONS P45). */
 @Composable
-internal fun ContextMeter(usage: ComposerContext, compact: Boolean) {
-    FlowRow(
+internal fun ContextMeter(usage: ComposerContext) {
+    Row(
         Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClick = usage.open)
             .clearAndSetSemantics { contentDescription = usage.description }.padding(horizontal = 4.dp),
-        maxItemsInEachRow = if (compact) 1 else 2,
-        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
-        itemVerticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         ContextTrack(usage, Modifier.width(40.dp), toolbar = true)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(usage.percentLabel, style = CoderTheme.type.caption.copy(fontFeatureSettings = "tnum"),
-                color = CoderTheme.colors.contentSecondary, maxLines = 1)
-            usage.attention?.let { Icon(painterResource(R.drawable.ic_error), null, Modifier.size(12.dp), tint = it) }
-        }
+        usage.attention?.let { Icon(painterResource(R.drawable.ic_error), null, Modifier.size(14.dp), tint = it) }
     }
 }
 

@@ -52,8 +52,6 @@ internal fun receiptFileLabel(name: String, file: String, running: Boolean, fail
     return stringResource(verb, file)
 }
 
-internal fun ReceiptLine.icon(): Int = call?.tool?.name?.let(::toolIcon) ?: R.drawable.ic_receipt_lightbulb
-
 @Composable
 internal fun Receipt.tallyLabels(): List<String> {
     val labels = mutableListOf<String>()
