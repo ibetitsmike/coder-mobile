@@ -64,7 +64,7 @@ internal data class ActionTarget(
     val fromList: Boolean = false,
 )
 
-internal class ChatActionState(val source: ChatSource, retainedRename: MutableState<RenameDraft?>) {
+internal class ChatActionState(val source: ChatSource, retainedRename: MutableState<RenameDraft?>, val window: Any) {
     var rename by retainedRename
         private set
     private var transient by mutableStateOf<ActionTarget?>(null)
@@ -91,7 +91,8 @@ internal class ChatActionState(val source: ChatSource, retainedRename: MutableSt
 @Composable
 internal fun rememberChatActions(source: ChatSource): ChatActionState {
     val rename = retain(source) { mutableStateOf<RenameDraft?>(null) }
-    return remember(source) { ChatActionState(source, rename) }
+    val window = retain(source) { Any() }
+    return remember(source) { ChatActionState(source, rename, window) }
 }
 
 @Composable
@@ -117,8 +118,8 @@ internal fun ChatActionHost(
     for ((id, write) in state.pending) key(write) {
         LaunchedEffect(write) {
             val failure = write.result.await()
-            // Each window has its own lists and dialog. One of them reports a failure.
-            val reports = source.writes.consume(id, write)
+            // Every window settles its own lists and dialog.
+            source.writes.consume(id, write)
             val rename = state.rename?.takeIf { it.id == id }
             when (failure) {
                 null -> {
@@ -134,7 +135,7 @@ internal fun ChatActionHost(
                     page?.refresh()
                     val message = (failure as? HttpFailure)?.apiMessage ?: resources.getString(write.edit.failure())
                     if (rename != null) rename.error = message
-                    else if (reports) scope.launch { state.snackbar.showSnackbar(message) }
+                    else if (write.window === state.window) scope.launch { state.snackbar.showSnackbar(message) }
                 }
             }
         }
@@ -178,7 +179,7 @@ internal fun ChatActionHost(
     fun write(edit: ChatEdit) {
         if (edit !is ChatEdit.Rename) state.dismiss()
         state.rename?.error = null
-        source.writes.submit(scope, id, edit)
+        source.writes.submit(scope, id, edit, state.window)
     }
     val links = chat.diffs.filter { it.pullRequest != null }
     fun open(link: ChatDiff) {

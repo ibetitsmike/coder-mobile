@@ -222,6 +222,24 @@ class WorkspaceControllerTest {
         assertEquals(2, sent)
     }
 
+    @Test fun `a closed window ends once what it started is done`() = runTest(dispatcher) {
+        val block = CompletableDeferred<Unit>()
+        val controller = WorkspaceController("u", WorkspaceBuilds(origin, dispatcher) {
+            block.await()
+            throw HttpFailure(403, "Denied")
+        }, this, feedFor = { WorkspaceFeed { error("not visible") } })
+        controller.finish()
+        val request = requireNotNull(controller.submit(row, WorkspaceAction.Stop))
+        val finish = launch { controller.finish() }
+        yield()
+        assertTrue(request.isActive)
+        assertTrue(finish.isActive)
+        block.complete(Unit)
+        finish.join()
+        assertTrue(request.isCompleted)
+        assertFalse(controller.busy(row.id))
+    }
+
     @Test fun `cancelling the controller cancels in-flight preflight before any write`() = runTest(dispatcher) {
         val waiting = CompletableDeferred<Unit>()
         var calls = 0

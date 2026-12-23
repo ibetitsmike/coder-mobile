@@ -55,6 +55,7 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import kotlinx.coroutines.flow.collectLatest
@@ -78,7 +79,9 @@ internal class Home(
     val workspaceDetail: WorkspaceDetailFeed,
     val newChat: NewChat,
     val search: JumpSearch,
-)
+) {
+    var alerts: Job? = null
+}
 
 internal class SignedIn(
     val session: Session,
@@ -134,7 +137,7 @@ internal class SignedIn(
     private val portProtocol = PortProtocolPreference(read, save)
     private val homes = mutableListOf<Home>()
     /** The main window's. */
-    val home: Home = openHome()
+    val home = newHome()
     val workspaceLogs = WorkspaceToolLogs(session, builds)
     val alerts = if (session.demo == null) AgentAlerts(application, session, prefs, scope, home.workspaces) else null
     val chats = DeploymentChats(session, { chat, kind -> alerts?.observe(chat, kind) })
@@ -158,7 +161,9 @@ internal class SignedIn(
         feed.previews?.disconnect()
     }
 
-    fun openHome(): Home = Home(
+    fun openHome() = newHome().also { it.alerts = alerts?.watch(it.workspaces) }
+
+    private fun newHome(): Home = Home(
         WorkspaceController(session.account.id, builds, scope, terminalFor, { pages.choices(session::request) }) { query ->
             pages.feed(query, session::request)
         },
@@ -168,15 +173,17 @@ internal class SignedIn(
             workspaces = { pages.load(WorkspaceQuery(search = it), 0, session::request).rows }),
     ).also(homes::add)
 
-    // What the window started, such as a restart, goes on until the account closes.
     fun closeHome(home: Home) {
-        home.workspaces.closeTerminal()
-        home.workspaces.closeParameters()
+        home.alerts?.cancel()
+        scope.launch {
+            home.workspaces.finish()
+            homes -= home
+        }
     }
 
     fun close() {
         alerts?.close()
-        homes.forEach { it.workspaces.cancel() }
+        homes.toList().forEach { it.workspaces.cancel() }
         writes.cancel()
         feeds.values.toList().forEach(::drop)
     }

@@ -58,6 +58,7 @@ internal class AgentAlerts(
     val background = BackgroundChecks(context, account)
     private var saving: Job? = null
     private val turns = TurnAlerts(account.id)
+    private val builds = BuildAlerts(account.id)
     private val shown = linkedMapOf<String, Alert>()
     private val resolving = mutableMapOf<String, Job>()
     private val sending = mutableMapOf<String, String>()
@@ -75,20 +76,22 @@ internal class AgentAlerts(
         AlertReceiver.active = this
         prefs.registerOnSharedPreferenceChangeListener(listener)
         background.schedule()
-        scope.launch {
-            val builds = BuildAlerts(account.id)
-            snapshotFlow { workspaces.feed.page }.collect { page ->
-                val rows = page?.rows.orEmpty()
-                val changed = builds.changes(rows)
-                val duplicates = mutableSetOf<String>()
-                background.ledger?.let { ledger ->
-                    for (row in rows) {
-                        if (row.ownerId == account.id && !ledger.foreground(row)) duplicates.add(row.id)
-                    }
-                    background.save()
+        watch(workspaces)
+    }
+
+    /** Alerts about the builds in a window's list. The windows share what was seen, so a build alerts once. */
+    fun watch(workspaces: WorkspaceController) = scope.launch {
+        snapshotFlow { workspaces.feed.page }.collect { page ->
+            val rows = page?.rows.orEmpty()
+            val changed = builds.changes(rows)
+            val duplicates = mutableSetOf<String>()
+            background.ledger?.let { ledger ->
+                for (row in rows) {
+                    if (row.ownerId == account.id && !ledger.foreground(row)) duplicates.add(row.id)
                 }
-                changed.forEach { buildChanged(it, announce = it.id !in duplicates) }
+                background.save()
             }
+            changed.forEach { buildChanged(it, announce = it.id !in duplicates) }
         }
     }
 
