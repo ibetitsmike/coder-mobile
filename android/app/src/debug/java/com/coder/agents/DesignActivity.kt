@@ -104,6 +104,7 @@ class DesignActivity : ComponentActivity() {
                         "26-workspace-terminal", "26-workspace-terminal-exited", "26-workspace-terminal-offline", "26-workspace-terminal-starting", "26-workspace-terminal-error",
                         "27-workspace-ports", "27-workspace-ports-share", "27-workspace-ports-viewer",
                         "29-workspace-filter", "29-workspace-filter-limited",
+                        "30-workspace-sharing", "30-workspace-sharing-viewer",
                         "13-expanded-chats", "14-expanded-panel" -> {
                             val panel = screen == "14-expanded-panel"
                             val expanded = screen == "13-expanded-chats" || panel
@@ -113,7 +114,7 @@ class DesignActivity : ComponentActivity() {
                                     if (screen in setOf("09-workspaces", "10-workspace-actions", "10-workspace-delete",
                                             "22-workspace-schedule", "22-workspace-schedule-limit", "23-agent-logs",
                                             "24-workspace-notices", "25-workspace-parameters", "25-workspace-parameters-viewer") ||
-                                        screen.orEmpty().let { it.startsWith("26-") || it.startsWith("27-") || it.startsWith("29-") }) section = HomeSection.Workspaces
+                                        screen.orEmpty().let { it.startsWith("26-") || it.startsWith("27-") || it.startsWith("29-") || it.startsWith("30-") }) section = HomeSection.Workspaces
                                 }
                             }
                             SampleSource.secondPin = screen == "05-chat-actions-pinned"

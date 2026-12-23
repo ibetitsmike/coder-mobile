@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ws_sharing_title">Workspace sharing</string>
+    <string name="ws_sharing_share">Share</string>
+    <string name="ws_sharing_view">View access</string>
+    <string name="ws_sharing_disabled">This workspace cannot be shared</string>
+    <string name="ws_sharing_disabled_detail">Workspace sharing has been disabled for this organization.</string>
+    <string name="ws_sharing_restart">Workspace restart required for the removal to take effect.</string>
+    <string name="ws_sharing_role_for">Role for %1$s: %2$s</string>
+    <string name="ws_sharing_role_use">Use</string>
+    <string name="ws_sharing_role_use_detail">Can read, access, start, and stop this workspace.</string>
+    <string name="ws_sharing_role_admin">Admin</string>
+    <string name="ws_sharing_role_admin_detail">Can manage workspace metadata, permissions, and settings.</string>
+    <string name="ws_sharing_added_user">\"%1$s\" added to workspace successfully.</string>
+    <string name="ws_sharing_added_group">Group \"%1$s\" added to workspace successfully.</string>
+    <string name="ws_sharing_updated_user">\"%1$s\" role updated successfully.</string>
+    <string name="ws_sharing_updated_group">Group role \"%1$s\" updated successfully.</string>
+    <string name="ws_sharing_removed_user">\"%1$s\" removed successfully.</string>
+    <string name="ws_sharing_removed_group">Group \"%1$s\" removed successfully.</string>
+</resources>

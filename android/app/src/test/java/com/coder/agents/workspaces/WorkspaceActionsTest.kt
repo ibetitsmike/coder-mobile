@@ -90,6 +90,7 @@ class WorkspaceActionsTest {
         val target = """{"resource_type":"workspace","resource_id":"w","owner_id":"u"}"""
         permission.assertBody("""{"checks":{"start":{"object":$target,"action":"start"},
             "stop":{"object":$target,"action":"stop"},"update":{"object":$target,"action":"update"},
+            "read":{"object":$target,"action":"read"},"share":{"object":$target,"action":"share"},
             "deleteFailedWorkspace":{"object":{"resource_type":"template","resource_id":"t"},"action":"update"}}}""")
     }
 

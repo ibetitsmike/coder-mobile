@@ -37,11 +37,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import okhttp3.HttpUrl
 
-// What the Workspaces section has open. The delete dialog, startup logs and
-// ports belong to one workspace, so they close when it does.
+// What the Workspaces section has open. The delete dialog, startup logs, ports
+// and sharing belong to one workspace, so they close when it does.
 @Stable
 internal class WorkspaceSelection(actions: String? = null, page: String? = null, deleting: Boolean = false,
-    logs: String? = null, ports: String? = null, filtering: Boolean = false) {
+    logs: String? = null, ports: String? = null, filtering: Boolean = false, sharing: SharingAccess? = null) {
     private var actionsId by mutableStateOf(actions)
     private var pageId by mutableStateOf(page)
     var actions: String?
@@ -61,18 +61,20 @@ internal class WorkspaceSelection(actions: String? = null, page: String? = null,
     var logs by mutableStateOf(logs)
     var ports by mutableStateOf(ports)
     var filtering by mutableStateOf(filtering)
+    var sharing by mutableStateOf(sharing)
 
     private fun closeDetails() {
         deleting = false
         logs = null
         ports = null
+        sharing = null
     }
 
     companion object {
         val saver = listSaver<WorkspaceSelection, Any?>(
-            save = { listOf(it.actions, it.page, it.deleting, it.logs, it.ports, it.filtering) },
+            save = { listOf(it.actions, it.page, it.deleting, it.logs, it.ports, it.filtering, it.sharing) },
             restore = { WorkspaceSelection(it[0] as String?, it[1] as String?, it[2] as Boolean, it[3] as String?,
-                it[4] as String?, it[5] as Boolean) },
+                it[4] as String?, it[5] as Boolean, it[6] as SharingAccess?) },
         )
     }
 }

@@ -9,6 +9,7 @@ import com.coder.agents.demo.DemoParameters
 import com.coder.agents.ui.WorkspaceSelection
 import com.coder.agents.workspaces.BuildRequests
 import com.coder.agents.workspaces.BuildStatus
+import com.coder.agents.workspaces.SharingAccess
 import com.coder.agents.workspaces.Workspace
 import com.coder.agents.workspaces.WorkspaceAgent
 import com.coder.agents.workspaces.WorkspaceBuild
@@ -70,7 +71,7 @@ internal fun sampleDetailFeed(workspaces: WorkspaceController, screen: String): 
         val max = updated.plusSeconds(24L * 3600)
         val deadline = build.deadline ?: if (running) updated.plusSeconds(4L * 3600) else null
         val failing = row.health.failingAgents.joinToString(",", "[", "]") { "\"$it\"" }
-        return """{"id":"$id","name":"${row.name}","owner_id":"${row.ownerId}","owner_name":"${row.ownerName}",
+        return """{"id":"$id","name":"${row.name}","owner_id":"${row.ownerId}","owner_name":"${row.ownerName}","organization_id":"${row.organizationId}",
             "template_id":"${row.templateId}","template_name":"${row.template}","last_used_at":"${row.lastUsed ?: Instant.now()}",
             "outdated":${row.outdated},"template_active_version_id":${row.activeVersion?.let { "\"$it\"" }},
             "template_require_active_version":${row.requiresUpdate},"automatic_updates":null,
@@ -182,7 +183,7 @@ internal fun sampleWorkspaces(scope: CoroutineScope, screen: String,
             error = "Build failed 5h ago".takeIf { status == BuildStatus.Failed })
         return Workspace(name, name, "sample", "demo", "template", template, build, lastUsed = now.minusSeconds(seconds),
             outdated = name == "gpu-sandbox", activeVersion = "next", allowsCancel = true, chatId = chat,
-            created = now.minusSeconds(2_592_000))
+            created = now.minusSeconds(2_592_000), organizationId = "org")
     }
     val rows = listOf(
         row("coder-dev-demo", "Coder dev", BuildStatus.Running, 0, "2").let {
@@ -219,9 +220,12 @@ internal fun sampleWorkspaces(scope: CoroutineScope, screen: String,
         row("api-gateway", "Coder dev", BuildStatus.Running, 7_200)
             .copy(outdated = true, requiresUpdate = true, autostartSchedule = "CRON_TZ=UTC 30 9 * * 1-5"),
     ) else emptyList()
+    val sharing = SampleSharing()
     val builds = WorkspaceBuilds("https://coder.example.com".toHttpUrl()) { request ->
         when (request.url.pathSegments.last()) {
-            "authcheck" -> if (screen == "25-workspace-parameters-viewer" || screen == "27-workspace-ports-viewer") "{}" else """{"start":true,"stop":true,"update":true,"deleteFailedWorkspace":true}"""
+            "authcheck" -> if (screen == "25-workspace-parameters-viewer" || screen == "27-workspace-ports-viewer") "{}"
+                else if (screen == "30-workspace-sharing-viewer") """{"read":true}"""
+                else """{"share":${screen == "30-workspace-sharing"},"start":true,"stop":true,"update":true,"deleteFailedWorkspace":true}"""
             "logs" -> "[]"
             "next" -> """{"id":"next","template_id":"template","message":""}"""
             "extend" -> ""
@@ -230,7 +234,8 @@ internal fun sampleWorkspaces(scope: CoroutineScope, screen: String,
                 val inputs = JSONObject(Buffer().also { request.body!!.writeTo(it) }.readUtf8()).getJSONObject("inputs")
                 JSONObject().put("parameters", parameters.evaluate(nodeV12, inputs)).toString()
             }
-            else -> throw IOException()
+            else -> sharing.respond(request.url.pathSegments.last(),
+                request.body?.let { body -> JSONObject(Buffer().also { body.writeTo(it) }.readUtf8()) }) ?: throw IOException()
         }
     }
     val names = listOf("Coder dev" to "Acme", "Docs" to "Acme", "ML GPU" to "Research", "Ubuntu" to "Research")
@@ -257,6 +262,8 @@ internal fun sampleWorkspaceSelection(screen: String) = when (screen) {
     "22-workspace-schedule-limit" -> WorkspaceSelection(page = "quota-api")
     "23-agent-logs" -> WorkspaceSelection(page = "coder-dev-demo", logs = "agent")
     "24-workspace-notices" -> WorkspaceSelection(page = "edge-runner")
+    "30-workspace-sharing" -> WorkspaceSelection(page = "coder-dev-demo", sharing = SharingAccess.Manage)
+    "30-workspace-sharing-viewer" -> WorkspaceSelection(page = "coder-dev-demo", sharing = SharingAccess.View)
     "27-workspace-ports-share", "27-workspace-ports-viewer" -> WorkspaceSelection(page = "coder-dev-demo", ports = "agent")
     else -> WorkspaceSelection(filtering = screen.startsWith("29-"))
 }

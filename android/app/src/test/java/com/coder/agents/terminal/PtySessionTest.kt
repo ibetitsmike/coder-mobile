@@ -57,7 +57,7 @@ class PtySessionTest {
     private val output = StringBuilder()
 
     private fun session(size: TerminalSize?): PtySession =
-        PtySession(testSession { throw IOException() }, target, "visit", pty, size) { output.append(it.decodeToString()) }
+        PtySession(testSession(ownThread = true) { throw IOException() }, target, "visit", pty, size) { output.append(it.decodeToString()) }
 
     private fun sizes() = pty.sent.filter { it.has("height") }.map { it.getInt("height") to it.getInt("width") }
     private fun inputs() = pty.sent.mapNotNull { it.opt("data") }

@@ -28,6 +28,7 @@ import com.coder.agents.ui.theme.CoderTheme
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import com.coder.agents.workspaces.SharingAccess
 import com.coder.agents.workspaces.TimelineStage
 import com.coder.agents.workspaces.Workspace
 import com.coder.agents.workspaces.WorkspaceAction
@@ -36,6 +37,7 @@ import com.coder.agents.workspaces.Autostop
 import com.coder.agents.workspaces.WorkspaceController
 import com.coder.agents.workspaces.WorkspaceDetailFeed
 import com.coder.agents.workspaces.WorkspaceSchedule
+import com.coder.agents.workspaces.WorkspaceSharingModel
 import com.coder.agents.workspaces.autostop
 import com.coder.agents.workspaces.logText
 import com.coder.agents.workspaces.showsPorts
@@ -175,6 +177,12 @@ internal fun WorkspaceDetail(
             selection.ports = null
             detail.closePorts(portsFor.id)
         }
+    }
+    val sharing = selection.sharing
+    val organization = row.organizationId
+    if (sharing != null && organization != null) {
+        val model = retain(row.id) { WorkspaceSharingModel(controller.builds, row.id, organization, sharing == SharingAccess.Manage) }
+        WorkspaceSharingSheet(model) { selection.sharing = null }
     }
     stage?.let { TimelineStageSheet(it) { stage = null } }
     if (history) BuildHistorySheet(controller.builds, row, now) { history = false }

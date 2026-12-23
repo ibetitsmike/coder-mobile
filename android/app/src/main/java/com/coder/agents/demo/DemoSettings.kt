@@ -62,6 +62,7 @@ internal class DemoSettings(private val fixture: (String) -> String) {
             "/api/v2/organizations/$org/chats/model-overrides" -> fixture("model-overrides")
             "/api/v2/organizations/$org/paginated-members" -> fixture("members")
             "/api/v2/organizations/$org/groups" -> fixture("groups")
+            "/api/v2/organizations/$org/settings/workspace-sharing" -> """{"sharing_disabled":true}"""
             personalOverridesPath -> personalOverrides.toString()
             "/api/v2/organizations/$org/mcp-servers", "/api/experimental/organizations/$org/skills" -> "[]"
             "/api/experimental/organizations/$org/members/me/skill-preferences" -> skillPreferences.toString()
@@ -80,8 +81,10 @@ internal class DemoSettings(private val fixture: (String) -> String) {
                 for (key in checks.keys()) {
                     val check = checks.getJSONObject(key)
                     val target = check.getJSONObject("object")
-                    response.put(key, target.optString("resource_type") == "template" ||
-                        target.optString("owner_id") in setOf("me", user))
+                    // The demo has no workspace sharing (DECISIONS P23).
+                    val shares = target.optString("resource_type") == "workspace" && check.optString("action") == "share"
+                    response.put(key, !shares && (target.optString("resource_type") == "template" ||
+                        target.optString("owner_id") in setOf("me", user)))
                 }
                 response.toString()
             }

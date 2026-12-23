@@ -2,6 +2,9 @@ package com.coder.agents.workspaces
 
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.auth.optionalRequest
+import com.coder.agents.chats.ShareDirectory
+import com.coder.agents.chats.ShareOption
+import com.coder.agents.chats.loadShareDirectory
 import com.coder.agents.wire.partTime
 import java.io.IOException
 import java.time.Instant
@@ -52,11 +55,12 @@ internal val List<WorkspaceAgent>.startupScripts get() = sumOf { agent -> agent.
 internal data class BuildValue(val title: String, val value: String?)
 
 internal class WorkspaceBuilds(
-    origin: HttpUrl,
+    private val origin: HttpUrl,
     private val decoding: CoroutineDispatcher = Dispatchers.Default,
     private val send: suspend (Request) -> String,
 ) {
     val requests = BuildRequests(origin)
+    private val sharingRequests = WorkspaceSharingRequests(origin)
 
     private suspend fun get(url: HttpUrl) = send(Request.Builder().url(url).build())
 
@@ -111,8 +115,31 @@ internal class WorkspaceBuilds(
         val update = data.optBoolean("update")
         val owner = update && row.build.jobStatus == BuildStatus.Running && !row.allowsCancel && siteOwner()
         return WorkspaceAccess(data.optBoolean("start"), data.optBoolean("stop"), update, owner,
-            data.optBoolean("deleteFailedWorkspace"))
+            data.optBoolean("deleteFailedWorkspace"), data.optBoolean("read"), data.optBoolean("share"))
     }
+
+    // Who can share manages sharing. Another reader sees the list only when the
+    // organization's setting loads and allows sharing (DECISIONS P23).
+    suspend fun sharing(row: Workspace, access: WorkspaceAccess): SharingAccess? {
+        val organization = row.organizationId ?: return null
+        return when {
+            access.share -> SharingAccess.Manage
+            access.read && optionalRequest { sharingAllowed(organization) } == true -> SharingAccess.View
+            else -> null
+        }
+    }
+
+    suspend fun sharingAllowed(organization: String): Boolean =
+        !JSONObject(get(sharingRequests.settings(organization))).getBoolean("sharing_disabled")
+
+    suspend fun shares(workspaceId: String): List<WorkspaceShare> =
+        withContext(decoding) { decodeWorkspaceShares(get(sharingRequests.acl(workspaceId))) }
+
+    suspend fun changeShare(workspaceId: String, target: ShareOption, role: String) {
+        send(sharingRequests.change(workspaceId, target, role))
+    }
+
+    suspend fun shareDirectory(organization: String): ShareDirectory = loadShareDirectory(origin, organization, ::get)
 
     suspend fun setFavorite(row: Workspace, on: Boolean) {
         send(requests.favorite(row, on))
