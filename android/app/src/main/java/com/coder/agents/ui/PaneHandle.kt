@@ -93,6 +93,8 @@ internal fun PaneHandle(width: Dp, range: ClosedRange<Dp>, resize: (Dp?) -> Unit
         resize(next?.coerceIn(limits))
         save()
     }
+    // The gesture detector keeps its first callback, while the panes on the sides can change.
+    val reset by rememberUpdatedState { choose(null) }
     // Follows the finger from where the drag began, also after it went past a limit.
     var target by remember { mutableStateOf(width) }
     val drag = rememberDraggableState { delta ->
@@ -102,7 +104,7 @@ internal fun PaneHandle(width: Dp, range: ClosedRange<Dp>, resize: (Dp?) -> Unit
     Box(modifier.size(48.dp, 72.dp)
         .pointerHoverIcon(PointerIcon(AndroidPointerIcon.TYPE_HORIZONTAL_DOUBLE_ARROW))
         .hoverable(source)
-        .pointerInput(Unit) { detectTapGestures(onDoubleTap = { choose(null) }) }
+        .pointerInput(Unit) { detectTapGestures(onDoubleTap = { reset() }) }
         .draggable(drag, Orientation.Horizontal, interactionSource = source, reverseDirection = rtl,
             onDragStarted = { target = current }, onDragStopped = { save() })
         .onKeyEvent { event ->
