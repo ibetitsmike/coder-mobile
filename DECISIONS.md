@@ -1356,9 +1356,13 @@ unnecessary (2026-12-23). This changes P14 for Android:
   side. More than three end in "+N", and a short row shows two or one before the
   chip leaves. With none on it still reads "Add MCPs". New chat's pill shows the
   logos the same way.
-- The context meter is the track alone, with the warning sign when the context
-  needs attention. Its popover has the percentage and the token counts.
-- Screen readers still hear the number of servers and the percentage.
+- The context meter is the track alone. Its fill takes the warning or error
+  color when the context needs attention, and is then never empty. Its popover
+  has the percentage and the token counts.
+- The model chip shows the effort as four bars, filled as on iOS (D89-3), without
+  the word that iOS puts beside them (P13). The model picker names the effort.
+- The plus menu's MCP row shows the same logos instead of the count.
+- Screen readers still hear the number of servers, the percentage and the effort.
 
 ### P46 The open steps card on iOS is one tight list (2026-12-23)
 
