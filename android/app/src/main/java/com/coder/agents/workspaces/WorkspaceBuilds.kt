@@ -143,7 +143,7 @@ internal class WorkspaceBuilds(
         return version.optString("message")
     }
 
-    private suspend fun current(row: Workspace): Workspace = withContext(decoding) {
+    suspend fun current(row: Workspace): Workspace = withContext(decoding) {
         val fresh = decodeWorkspace(JSONObject(get(requests.workspace(row))))
         check(fresh.id == row.id && fresh.ownerId == row.ownerId && fresh.name == row.name && fresh.templateId == row.templateId)
         fresh
