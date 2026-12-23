@@ -1,6 +1,7 @@
 package com.coder.agents.conversation
 
-import com.coder.agents.chats.optional
+import com.coder.agents.wire.optional
+import com.coder.agents.wire.organization
 import okhttp3.HttpUrl
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody

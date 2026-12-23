@@ -1,8 +1,8 @@
 package com.coder.agents.chats
 
-import com.coder.agents.conversation.jsonBody
-import com.coder.agents.conversation.organization
-import com.coder.agents.conversation.validResourceId
+import com.coder.agents.wire.jsonBody
+import com.coder.agents.wire.organization
+import com.coder.agents.wire.validResourceId
 import java.time.Instant
 import okhttp3.HttpUrl
 import okhttp3.RequestBody.Companion.toRequestBody

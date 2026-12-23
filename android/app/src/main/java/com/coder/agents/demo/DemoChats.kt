@@ -4,7 +4,7 @@ import com.coder.agents.auth.HttpFailure
 import com.coder.agents.chats.SkillMarkdownException
 import com.coder.agents.chats.parseSkillMarkdown
 import com.coder.agents.chats.sanitizePrompt
-import com.coder.agents.conversation.nilUuid
+import com.coder.agents.wire.nilUuid
 import java.time.Instant
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope

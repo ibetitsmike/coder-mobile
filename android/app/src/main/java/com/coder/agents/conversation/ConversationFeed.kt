@@ -4,16 +4,18 @@ import androidx.compose.runtime.Immutable
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.auth.Session
 import com.coder.agents.auth.coderHttp
+import com.coder.agents.auth.optionalRequest
 import com.coder.agents.auth.watch
 import com.coder.agents.chats.ChatCost
 import com.coder.agents.chats.ChatStatus
 import com.coder.agents.chats.ChatSummary
 import com.coder.agents.chats.ChatWatch
 import com.coder.agents.chats.toChatSummary
-import com.coder.agents.chats.optional
 import com.coder.agents.git.GitFeed
 import com.coder.agents.terminal.TerminalHost
 import com.coder.agents.terminal.TerminalTarget
+import com.coder.agents.wire.optional
+import com.coder.agents.wire.validResourceId
 import com.coder.agents.workspaces.BuildRequests
 import com.coder.agents.workspaces.decodeListeningPorts
 import com.coder.agents.workspaces.PortProtocolPreference
@@ -751,13 +753,4 @@ internal class ConversationFeed(
             }
         }
     }
-}
-
-internal suspend fun <T> optionalRequest(allowMissing: Boolean = true, request: suspend () -> T): T? = try {
-    request()
-} catch (error: IOException) {
-    if (!allowMissing && error is HttpFailure && error.status == 404) throw error
-    null
-} catch (_: JSONException) {
-    null
 }

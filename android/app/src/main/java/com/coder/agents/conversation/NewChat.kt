@@ -6,6 +6,9 @@ import androidx.compose.runtime.setValue
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.auth.Session
 import com.coder.agents.chats.ChatProject
+import com.coder.agents.wire.Organization
+import com.coder.agents.wire.decodeOrganizations
+import com.coder.agents.wire.validResourceId
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable

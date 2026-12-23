@@ -1,6 +1,7 @@
 package com.coder.agents.conversation
 
-import com.coder.agents.chats.webLink
+import com.coder.agents.wire.webLink
+
 
 internal data class SourceLink(val url: String, val title: String) {
     val href = url.webLink()

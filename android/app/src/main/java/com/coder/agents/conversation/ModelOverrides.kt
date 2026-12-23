@@ -1,6 +1,9 @@
 package com.coder.agents.conversation
 
 import com.coder.agents.auth.Session
+import com.coder.agents.wire.decodeOrganizations
+import com.coder.agents.wire.jsonBody
+import com.coder.agents.wire.validResourceId
 import okhttp3.HttpUrl
 import okhttp3.Request
 import org.json.JSONObject

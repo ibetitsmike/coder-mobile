@@ -1,6 +1,9 @@
 package com.coder.agents.conversation
 
 import com.coder.agents.auth.Session
+import com.coder.agents.auth.optionalRequest
+import com.coder.agents.wire.authCheck
+import com.coder.agents.wire.decodeOrganizations
 import okhttp3.HttpUrl
 import org.json.JSONArray
 import org.json.JSONObject

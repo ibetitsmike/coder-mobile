@@ -1,7 +1,8 @@
 package com.coder.agents.chats
 
-import com.coder.agents.conversation.jsonBody
-import com.coder.agents.conversation.validResourceId
+import com.coder.agents.wire.jsonBody
+import com.coder.agents.wire.optional
+import com.coder.agents.wire.validResourceId
 import java.time.Instant
 import java.time.format.DateTimeParseException
 import okhttp3.HttpUrl

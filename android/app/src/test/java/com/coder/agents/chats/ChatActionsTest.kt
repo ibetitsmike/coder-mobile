@@ -1,7 +1,7 @@
 package com.coder.agents.chats
 
 import com.coder.agents.conversation.ConversationRequests
-import com.coder.agents.conversation.nilUuid
+import com.coder.agents.wire.nilUuid
 import java.time.Instant
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okio.Buffer

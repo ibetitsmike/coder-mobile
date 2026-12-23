@@ -1,6 +1,7 @@
 package com.coder.agents.conversation
 
-import com.coder.agents.chats.optional
+import com.coder.agents.wire.optional
+import com.coder.agents.wire.validResourceId
 import java.io.IOException
 import java.io.InputStream
 import java.net.URLEncoder

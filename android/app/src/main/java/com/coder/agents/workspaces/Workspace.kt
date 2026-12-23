@@ -1,7 +1,7 @@
 package com.coder.agents.workspaces
 
-import com.coder.agents.conversation.nilUuid
-import com.coder.agents.conversation.validResourceId
+import com.coder.agents.wire.nilUuid
+import com.coder.agents.wire.validResourceId
 import java.time.Instant
 import java.time.format.DateTimeParseException
 import org.json.JSONException

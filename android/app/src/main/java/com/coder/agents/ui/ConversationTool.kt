@@ -18,10 +18,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import com.coder.agents.R
-import com.coder.agents.chats.optional
 import com.coder.agents.conversation.*
 import com.coder.agents.git.GitPanel
 import com.coder.agents.ui.theme.CoderTheme
+import com.coder.agents.wire.optional
 import org.json.JSONObject
 
 @Composable

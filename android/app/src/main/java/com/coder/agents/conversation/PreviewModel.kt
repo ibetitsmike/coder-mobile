@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.auth.Session
+import com.coder.agents.wire.jsonBody
 import java.io.IOException
 import java.net.URI
 import java.net.URISyntaxException

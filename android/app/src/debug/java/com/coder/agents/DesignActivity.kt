@@ -16,6 +16,7 @@ import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import com.coder.agents.alerts.NotificationChoices
 import com.coder.agents.auth.Discovery
 import com.coder.agents.auth.Endpoints
 import com.coder.agents.chats.ChatProject
@@ -42,7 +43,6 @@ import com.coder.agents.ui.EmojiPickerSheet
 import com.coder.agents.ui.HomeSection
 import com.coder.agents.ui.LocalAttachmentDownload
 import com.coder.agents.ui.ModelOverridesScreen
-import com.coder.agents.ui.NotificationChoices
 import com.coder.agents.ui.NotificationSettings
 import com.coder.agents.ui.NotificationsScreen
 import com.coder.agents.ui.PinnedQuestions

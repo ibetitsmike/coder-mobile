@@ -16,6 +16,7 @@ import com.coder.agents.R
 import com.coder.agents.auth.Session
 import com.coder.agents.conversation.*
 import com.coder.agents.ui.theme.CoderTheme
+import com.coder.agents.wire.countInvisibleCharacters
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import okhttp3.Request

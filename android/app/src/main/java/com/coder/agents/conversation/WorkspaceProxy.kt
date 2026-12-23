@@ -1,6 +1,8 @@
 package com.coder.agents.conversation
 
 import com.coder.agents.auth.Session
+import com.coder.agents.auth.optionalRequest
+import com.coder.agents.wire.featureVisible
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource

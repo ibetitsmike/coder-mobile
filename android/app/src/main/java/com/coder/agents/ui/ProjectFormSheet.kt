@@ -51,8 +51,8 @@ import com.coder.agents.chats.ProjectForm
 import com.coder.agents.chats.ProjectFormSource
 import com.coder.agents.chats.SkinTone
 import com.coder.agents.chats.decodeEmojiData
-import com.coder.agents.conversation.Organization
 import com.coder.agents.ui.theme.CoderTheme
+import com.coder.agents.wire.Organization
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch

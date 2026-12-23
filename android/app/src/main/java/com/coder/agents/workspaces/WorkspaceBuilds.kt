@@ -1,8 +1,8 @@
 package com.coder.agents.workspaces
 
 import com.coder.agents.auth.HttpFailure
-import com.coder.agents.conversation.optionalRequest
-import com.coder.agents.conversation.partTime
+import com.coder.agents.auth.optionalRequest
+import com.coder.agents.wire.partTime
 import java.io.IOException
 import java.time.Instant
 import kotlinx.coroutines.CoroutineDispatcher

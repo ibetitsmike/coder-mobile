@@ -22,11 +22,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.coder.agents.R
+import com.coder.agents.SignedIn
 import com.coder.agents.auth.HttpFailure
-import com.coder.agents.auth.SignedIn
 import com.coder.agents.chats.SKILL_MAX_SIZE_BYTES
 import com.coder.agents.conversation.*
 import com.coder.agents.ui.theme.CoderTheme
+import com.coder.agents.wire.Organization
 import kotlinx.coroutines.*
 
 @Composable

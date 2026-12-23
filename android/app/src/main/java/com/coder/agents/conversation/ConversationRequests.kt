@@ -1,13 +1,10 @@
 package com.coder.agents.conversation
 
+import com.coder.agents.wire.validResourceId
 import java.io.IOException
 import okhttp3.HttpUrl
 import org.json.JSONException
 import org.json.JSONObject
-
-internal const val nilUuid = "00000000-0000-0000-0000-000000000000"
-
-internal fun validResourceId(id: String) = id.isNotBlank() && id != "." && id != ".." && id.none { it in "/\\?#" }
 
 internal class ConversationRequests(private val origin: HttpUrl, chatId: String) {
     val chat: HttpUrl

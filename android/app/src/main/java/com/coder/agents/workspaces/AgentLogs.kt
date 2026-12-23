@@ -5,8 +5,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.coder.agents.auth.Session
 import com.coder.agents.auth.readSocket
+import com.coder.agents.wire.partTime
 import okhttp3.WebSocket
-import com.coder.agents.conversation.partTime
 import java.io.IOException
 import java.time.Instant
 import kotlinx.coroutines.CancellationException

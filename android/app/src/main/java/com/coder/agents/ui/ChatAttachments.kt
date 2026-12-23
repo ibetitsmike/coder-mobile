@@ -27,6 +27,7 @@ import com.coder.agents.R
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.conversation.*
 import com.coder.agents.ui.theme.CoderTheme
+import com.coder.agents.wire.validResourceId
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Semaphore

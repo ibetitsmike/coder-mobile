@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import com.coder.agents.R
 import com.coder.agents.conversation.*
 import com.coder.agents.ui.theme.CoderTheme
+import com.coder.agents.wire.countInvisibleCharacters
 
 private data class Suggestion(val alias: String, val description: String, val option: SkillOption? = null)
 

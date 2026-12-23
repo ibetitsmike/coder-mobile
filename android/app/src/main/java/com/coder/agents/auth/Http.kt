@@ -115,3 +115,12 @@ private suspend fun <T> OkHttpClient.receive(request: Request, read: (ResponseBo
             }
         })
     }
+
+internal suspend fun <T> optionalRequest(allowMissing: Boolean = true, request: suspend () -> T): T? = try {
+    request()
+} catch (error: IOException) {
+    if (!allowMissing && error is HttpFailure && error.status == 404) throw error
+    null
+} catch (_: JSONException) {
+    null
+}

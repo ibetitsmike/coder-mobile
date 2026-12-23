@@ -1,7 +1,7 @@
 package com.coder.agents.demo
 
 import com.coder.agents.auth.HttpFailure
-import com.coder.agents.chats.optional
+import com.coder.agents.wire.optional
 import java.time.Instant
 import java.util.UUID
 import okhttp3.HttpUrl

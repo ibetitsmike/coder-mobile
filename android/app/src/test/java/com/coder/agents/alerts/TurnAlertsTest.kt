@@ -7,7 +7,6 @@ import com.coder.agents.conversation.ConversationState
 import com.coder.agents.conversation.ConversationView
 import com.coder.agents.conversation.PendingQuestion
 import com.coder.agents.conversation.TurnInput
-import com.coder.agents.ui.NotificationKind
 import java.time.Instant
 import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl.Companion.toHttpUrl

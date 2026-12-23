@@ -15,9 +15,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.coder.agents.R
-import com.coder.agents.chats.optional
 import com.coder.agents.conversation.*
 import com.coder.agents.ui.theme.CoderTheme
+import com.coder.agents.wire.optional
+import com.coder.agents.wire.validResourceId
 import org.json.JSONObject
 
 @Composable

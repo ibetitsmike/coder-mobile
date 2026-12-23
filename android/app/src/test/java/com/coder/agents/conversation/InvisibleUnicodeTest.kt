@@ -1,5 +1,6 @@
 package com.coder.agents.conversation
 
+import com.coder.agents.wire.countInvisibleCharacters
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

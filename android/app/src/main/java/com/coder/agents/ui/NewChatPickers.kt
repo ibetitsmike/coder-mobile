@@ -17,8 +17,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.coder.agents.R
 import com.coder.agents.chats.ChatProject
-import com.coder.agents.conversation.Organization
 import com.coder.agents.ui.theme.CoderTheme
+import com.coder.agents.wire.Organization
 
 private enum class ScopePicker { Organization, Project }
 

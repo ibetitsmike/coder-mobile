@@ -1,25 +1,19 @@
 package com.coder.agents.conversation
 
-import com.coder.agents.chats.optional
+import com.coder.agents.wire.Organization
+import com.coder.agents.wire.authCheck
+import com.coder.agents.wire.featureVisible
+import com.coder.agents.wire.jsonBody
+import com.coder.agents.wire.optional
+import com.coder.agents.wire.organization
+import com.coder.agents.wire.validResourceId
 import okhttp3.HttpUrl
 import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
 
-internal data class Organization(val id: String, val name: String, val default: Boolean, val slug: String = name,
-    val icon: String? = null)
 internal data class ChatWorkspace(val id: String, val name: String, val organization: String, val connected: Boolean = false)
 internal data class ModelOverride(val model: String? = null, val effort: String? = null)
-
-internal fun decodeOrganizations(body: String): List<Organization> {
-    val rows = JSONArray(body)
-    return List(rows.length()) { index ->
-        val row = rows.getJSONObject(index)
-        Organization(row.getString("id"), row.optional("display_name")?.takeIf { it.isNotBlank() } ?: row.getString("name"),
-            row.optBoolean("is_default"), row.getString("name"),
-            row.optional("icon")?.takeIf { it.isNotBlank() })
-    }.filter { validResourceId(it.id) }
-}
 
 internal fun decodeWorkspaces(body: String): List<ChatWorkspace> {
     val rows = JSONObject(body).getJSONArray("workspaces")
@@ -30,16 +24,6 @@ internal fun decodeWorkspaces(body: String): List<ChatWorkspace> {
 }
 
 internal fun multipleOrganizations(body: String) = featureVisible(body, "multiple_organizations")
-
-internal fun featureVisible(body: String, name: String): Boolean {
-    val entitlements = JSONObject(body)
-    val feature = entitlements.optJSONObject("features")?.optJSONObject(name) ?: return false
-    val limit = feature.optLong("limit")
-    val actual = feature.optLong("actual")
-    return entitlements.optBoolean("has_license") && feature.optBoolean("enabled") &&
-        feature.optString("entitlement") in setOf("entitled", "grace_period") &&
-        (limit == 0L || actual == 0L || limit >= actual)
-}
 
 internal fun rootOverride(body: String): ModelOverride {
     val settings = JSONObject(body)

@@ -1,6 +1,7 @@
 package com.coder.agents.conversation
 
-import com.coder.agents.chats.optional
+import com.coder.agents.wire.nilUuid
+import com.coder.agents.wire.optional
 import java.text.Collator
 import java.util.Locale
 import kotlin.math.roundToLong

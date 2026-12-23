@@ -11,13 +11,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
-import com.coder.agents.chats.webLink
 import com.coder.agents.conversation.PortForwardHost
 import com.coder.agents.conversation.bareLinks
 import com.coder.agents.conversation.markdownCode
 import com.coder.agents.conversation.parseChatMarkdown
 import com.coder.agents.conversation.takeTaskMarker
 import com.coder.agents.conversation.writtenNumbers
+import com.coder.agents.wire.webLink
 import okhttp3.HttpUrl
 import org.commonmark.ext.footnotes.FootnoteDefinition
 import org.commonmark.ext.footnotes.FootnoteReference

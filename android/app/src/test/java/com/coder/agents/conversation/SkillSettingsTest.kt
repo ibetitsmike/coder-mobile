@@ -4,6 +4,7 @@ import com.coder.agents.answer
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.auth.SessionExpired
 import com.coder.agents.testSession
+import com.coder.agents.wire.Organization
 import java.util.zip.ZipInputStream
 import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl.Companion.toHttpUrl

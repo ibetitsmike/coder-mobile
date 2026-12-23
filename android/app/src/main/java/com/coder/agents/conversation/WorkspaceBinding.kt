@@ -1,5 +1,8 @@
 package com.coder.agents.conversation
 
+import com.coder.agents.wire.jsonBody
+import com.coder.agents.wire.nilUuid
+import com.coder.agents.wire.validResourceId
 import okhttp3.Request
 import org.json.JSONObject
 

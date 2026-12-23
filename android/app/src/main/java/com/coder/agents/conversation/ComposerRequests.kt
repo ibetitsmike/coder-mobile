@@ -1,7 +1,9 @@
 package com.coder.agents.conversation
 
+import com.coder.agents.wire.authCheck
+import com.coder.agents.wire.jsonBody
+import com.coder.agents.wire.organization
 import okhttp3.HttpUrl
-import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
@@ -38,11 +40,6 @@ internal sealed interface QueueChange : Submission {
         init { require(!editing || input == null) }
     }
 }
-
-internal fun JSONObject.jsonBody() = toString().toRequestBody("application/json".toMediaType())
-
-internal fun HttpUrl.authCheck(checks: JSONObject): Request =
-    Request.Builder().url(resolve("/api/v2/authcheck")!!).post(JSONObject().put("checks", checks).jsonBody()).build()
 
 internal fun ConversationRequests.send(
     input: TurnInput,
@@ -94,11 +91,6 @@ internal fun ConversationRequests.queuePermissions(owner: String, organization: 
     val check = JSONObject().put("object", resource).put("action", "update")
     val checks = JSONObject().put("canUpdateChat", check)
     return chat.authCheck(checks)
-}
-
-internal fun HttpUrl.organization(id: String): HttpUrl.Builder {
-    require(validResourceId(id))
-    return resolve("/api/v2/organizations")!!.newBuilder().addPathSegment(id)
 }
 
 internal fun HttpUrl.models(id: String) = organization(id).addPathSegments("chats/models").build()

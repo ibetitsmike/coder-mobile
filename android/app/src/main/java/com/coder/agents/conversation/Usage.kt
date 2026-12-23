@@ -5,6 +5,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.auth.Session
+import com.coder.agents.wire.decodeOrganizations
+import com.coder.agents.wire.featureVisible
 import java.math.RoundingMode
 import java.text.NumberFormat
 import java.time.Instant

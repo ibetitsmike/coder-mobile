@@ -7,9 +7,9 @@ import com.coder.agents.R
 import com.coder.agents.auth.Session
 import com.coder.agents.auth.coderHttp
 import com.coder.agents.auth.readSocket
-import com.coder.agents.chats.webLink
-import com.coder.agents.conversation.jsonBody
-import com.coder.agents.conversation.validResourceId
+import com.coder.agents.wire.jsonBody
+import com.coder.agents.wire.validResourceId
+import com.coder.agents.wire.webLink
 import java.io.IOException
 import java.time.Instant
 import kotlinx.coroutines.CancellationException

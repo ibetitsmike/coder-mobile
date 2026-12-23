@@ -5,10 +5,11 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.coder.agents.auth.Session
-import com.coder.agents.conversation.authCheck
-import com.coder.agents.conversation.jsonBody
-import com.coder.agents.conversation.organization
-import com.coder.agents.conversation.validResourceId
+import com.coder.agents.wire.authCheck
+import com.coder.agents.wire.jsonBody
+import com.coder.agents.wire.optional
+import com.coder.agents.wire.organization
+import com.coder.agents.wire.validResourceId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart

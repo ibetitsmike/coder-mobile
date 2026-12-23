@@ -1,7 +1,6 @@
-package com.coder.agents.auth
+package com.coder.agents
 
 import android.app.Application
-import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.util.LruCache
@@ -13,16 +12,26 @@ import androidx.core.content.edit
 import androidx.core.net.toUri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.coder.agents.Launcher
-import com.coder.agents.R
 import com.coder.agents.alerts.AgentAlerts
+import com.coder.agents.auth.Account
+import com.coder.agents.auth.CredentialStore
+import com.coder.agents.auth.DeploymentDiscovery
+import com.coder.agents.auth.Deployments
+import com.coder.agents.auth.Endpoints
+import com.coder.agents.auth.OAuth
+import com.coder.agents.auth.SavedSessions
+import com.coder.agents.auth.Session
+import com.coder.agents.auth.appLockKey
+import com.coder.agents.auth.callbackUri
+import com.coder.agents.auth.optionalRequest
+import com.coder.agents.auth.preferences
+import com.coder.agents.auth.send
 import com.coder.agents.chats.DeploymentChats
 import com.coder.agents.chats.ProjectPins
 import com.coder.agents.conversation.ChatDraftStore
 import com.coder.agents.conversation.Composer
 import com.coder.agents.conversation.ConversationFeed
 import com.coder.agents.conversation.PreviewSupport
-import com.coder.agents.conversation.optionalRequest
 import com.coder.agents.conversation.previewModel
 import com.coder.agents.conversation.previewProfileName
 import com.coder.agents.conversation.WorkspaceProxy
@@ -54,13 +63,6 @@ import net.openid.appauth.AuthorizationRequest
 import net.openid.appauth.AuthorizationResponse
 import net.openid.appauth.AuthorizationServiceConfiguration
 import net.openid.appauth.ResponseTypeValues
-import okio.ByteString.Companion.encodeUtf8
-
-internal const val appLockKey = "lock"
-internal const val configuredKey = "configured"
-
-internal fun Context.preferences(account: Account): SharedPreferences =
-    getSharedPreferences(account.preferenceKey.encodeUtf8().sha256().hex(), Context.MODE_PRIVATE)
 
 internal enum class Appearance { System, Light, Dark }
 

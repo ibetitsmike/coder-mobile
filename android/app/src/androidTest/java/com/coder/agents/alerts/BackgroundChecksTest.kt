@@ -14,7 +14,6 @@ import com.coder.agents.auth.configuredKey
 import com.coder.agents.auth.preferences
 import com.coder.agents.chats.ChatStatus
 import com.coder.agents.createChannels
-import com.coder.agents.ui.NotificationKind
 import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.TimeUnit

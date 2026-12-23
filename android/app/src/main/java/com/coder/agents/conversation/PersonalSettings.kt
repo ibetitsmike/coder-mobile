@@ -4,6 +4,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.coder.agents.auth.Session
+import com.coder.agents.auth.optionalRequest
+import com.coder.agents.wire.jsonBody
 import okhttp3.HttpUrl
 import okhttp3.Request
 import org.json.JSONObject

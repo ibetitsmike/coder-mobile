@@ -57,7 +57,6 @@ import com.coder.agents.conversation.ChatModel
 import com.coder.agents.conversation.ModelCatalog
 import com.coder.agents.conversation.models
 import com.coder.agents.conversation.ModelOverridesRequests
-import com.coder.agents.conversation.Organization
 import com.coder.agents.conversation.PersonalOverride
 import com.coder.agents.conversation.PersonalOverrides
 import com.coder.agents.conversation.ProviderKeyWrites
@@ -73,6 +72,7 @@ import com.coder.agents.conversation.overrideRoot
 import com.coder.agents.conversation.parsePersonalOverrides
 import com.coder.agents.conversation.savedOverrideValues
 import com.coder.agents.ui.theme.CoderTheme
+import com.coder.agents.wire.Organization
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers

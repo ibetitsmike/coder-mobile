@@ -43,10 +43,7 @@ import com.coder.agents.alerts.AlertDestinations
 import com.coder.agents.alerts.BuildAlert
 import com.coder.agents.alerts.ChatAlert
 import com.coder.agents.alerts.alertOwner
-import com.coder.agents.auth.Appearance
 import com.coder.agents.auth.SessionExpired
-import com.coder.agents.auth.SignInModel
-import com.coder.agents.auth.SignedIn
 import com.coder.agents.ui.AgentsHome
 import com.coder.agents.ui.AttachmentDownloads
 import com.coder.agents.ui.ChatSelection

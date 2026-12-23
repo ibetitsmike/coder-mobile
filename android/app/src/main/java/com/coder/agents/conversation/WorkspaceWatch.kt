@@ -1,9 +1,10 @@
 package com.coder.agents.conversation
 
 import com.coder.agents.auth.Session
+import com.coder.agents.auth.optionalRequest
 import com.coder.agents.auth.watch
 import com.coder.agents.chats.ChatStatus
-import com.coder.agents.chats.optional
+import com.coder.agents.wire.optional
 import com.coder.agents.workspaces.AgentApp
 import com.coder.agents.workspaces.BuildStatus
 import com.coder.agents.workspaces.decodeAgentApps

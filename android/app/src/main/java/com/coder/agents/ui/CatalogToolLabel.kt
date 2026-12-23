@@ -4,9 +4,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.coder.agents.R
-import com.coder.agents.chats.optional
 import com.coder.agents.conversation.array
 import com.coder.agents.conversation.stringList
+import com.coder.agents.wire.optional
 import org.json.JSONObject
 
 @Composable

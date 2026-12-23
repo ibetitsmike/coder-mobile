@@ -4,7 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.coder.agents.auth.HttpFailure
-import com.coder.agents.conversation.Organization
+import com.coder.agents.wire.Organization
 import kotlinx.coroutines.CancellationException
 
 internal interface ProjectFormSource {

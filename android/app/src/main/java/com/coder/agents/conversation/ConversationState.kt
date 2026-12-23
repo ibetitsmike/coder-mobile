@@ -1,7 +1,7 @@
 package com.coder.agents.conversation
 
 import com.coder.agents.chats.ChatStatus
-import com.coder.agents.chats.optional
+import com.coder.agents.wire.optional
 import org.json.JSONArray
 import org.json.JSONObject
 

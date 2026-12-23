@@ -36,10 +36,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.coder.agents.Appearance
 import com.coder.agents.R
+import com.coder.agents.SignedIn
+import com.coder.agents.alerts.NotificationChoices
+import com.coder.agents.alerts.NotificationKind
 import com.coder.agents.alerts.backgroundMinutesKey
-import com.coder.agents.auth.Appearance
-import com.coder.agents.auth.SignedIn
 import com.coder.agents.ui.theme.CoderTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch

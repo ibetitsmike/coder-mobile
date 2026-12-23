@@ -1,5 +1,6 @@
 package com.coder.agents.chats
 
+import com.coder.agents.wire.optional
 import org.json.JSONObject
 
 internal data class ChatWatch(

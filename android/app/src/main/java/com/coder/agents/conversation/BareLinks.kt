@@ -1,6 +1,6 @@
 package com.coder.agents.conversation
 
-import com.coder.agents.chats.webLink
+import com.coder.agents.wire.webLink
 import okhttp3.HttpUrl
 import org.nibor.autolink.LinkExtractor
 import org.nibor.autolink.LinkType

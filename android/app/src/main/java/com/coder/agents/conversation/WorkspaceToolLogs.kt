@@ -2,6 +2,7 @@ package com.coder.agents.conversation
 
 import com.coder.agents.auth.Session
 import com.coder.agents.auth.coderHttp
+import com.coder.agents.auth.optionalRequest
 import com.coder.agents.auth.readSocket
 import com.coder.agents.workspaces.BuildLogLine
 import com.coder.agents.workspaces.WorkspaceBuilds

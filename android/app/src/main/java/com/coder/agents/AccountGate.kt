@@ -29,11 +29,10 @@ import androidx.core.content.edit
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.coder.agents.auth.SignedIn
+import com.coder.agents.alerts.NotificationChoices
+import com.coder.agents.alerts.NotificationKind
 import com.coder.agents.auth.configuredKey
 import com.coder.agents.ui.CoderButton
-import com.coder.agents.ui.NotificationChoices
-import com.coder.agents.ui.NotificationKind
 import com.coder.agents.ui.NotificationsScreen
 import com.coder.agents.ui.OnboardingPage
 

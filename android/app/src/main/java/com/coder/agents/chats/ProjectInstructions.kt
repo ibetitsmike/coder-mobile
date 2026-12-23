@@ -5,8 +5,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.setValue
-import com.coder.agents.conversation.isInvisible
-import com.coder.agents.conversation.jsonBody
+import com.coder.agents.wire.isInvisible
+import com.coder.agents.wire.jsonBody
+import com.coder.agents.wire.optional
 import kotlinx.coroutines.CancellationException
 import okhttp3.HttpUrl
 import okhttp3.Request
