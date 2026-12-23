@@ -405,6 +405,21 @@ sign out or lose the app process. Check the organization and the draft
 before tapping **Send**. Sharing alone never uploads an image or sends a
 message.
 
+## Assistants
+
+On Android 16 and later, an assistant that supports App Functions can use the
+signed-in account in three ways:
+
+- **Check my agents** counts the chats that need you, failed or are working. It
+  names them unless the phone is locked or app lock is on.
+- **Open chat** opens the chat you name. If none or several match, the app
+  shows its search with that name.
+- **Ask Coder** opens a new chat with your request in the message field. Nothing
+  starts until you tap Send.
+
+App lock comes first whenever a function opens the app. Android and the phone
+decide which assistants may call the functions (`DECISIONS.md` P42).
+
 ## Workspaces
 
 **Workspaces** starts with `owner:me`. Use **Filter** to pick the owner, include

@@ -1,9 +1,13 @@
 package com.coder.agents
 
+import com.coder.agents.chats.ChatStatus
+import com.coder.agents.chats.ChatSummary
+import com.coder.agents.chats.named
 import com.coder.agents.ui.ChatSelection
 import com.coder.agents.ui.HomeSection
 import org.junit.Assert.*
 import org.junit.Test
+import java.time.Instant
 
 class AppEntriesTest {
     private val entries = AppEntries()
@@ -32,6 +36,33 @@ class AppEntriesTest {
         assertEquals(HomeSection.Agents, selection.section)
         assertTrue(selection.creating)
         assertNull(entries.pending)
+    }
+
+    @Test fun `a chat named by an assistant opens once found, and otherwise shows the search`() {
+        val target = NamedChat.from("com.coder.agents.OPEN_NAMED_CHAT", " Fork maintainer ")!!
+        assertEquals("Fork maintainer", target.name)
+        assertNull(NamedChat.from("com.coder.agents.OPEN_NAMED_CHAT", " "))
+        assertNull(NamedChat.from("android.intent.action.VIEW", "Fork maintainer"))
+        selection.section = HomeSection.Settings
+        entries.receive(target)
+        entries.open(selection)
+        assertEquals("Fork maintainer", selection.requestedSearch)
+        assertNull(selection.chatId)
+        selection.requestedSearch = null
+        entries.receive(target)
+        entries.open(selection, "chat")
+        assertEquals("chat", selection.chatId)
+        assertNull(selection.requestedSearch)
+    }
+
+    @Test fun `a name means one chat, by its whole title before a part of it`() {
+        fun chat(id: String, title: String) = ChatSummary(id, title, ChatStatus.Waiting, Instant.EPOCH)
+        val rows = listOf(chat("1", "Fork maintainer"), chat("2", "Fork maintainer notes"), chat("3", "Release"))
+        assertEquals("1", rows.named("fork MAINTAINER ")?.id)
+        assertEquals("3", rows.named("rele")?.id)
+        assertNull(rows.named("fork"))
+        assertNull(rows.named("missing"))
+        assertNull((rows + chat("4", "Release")).named("release"))
     }
 
     @Test fun `latest valid destination wins and sign out drops pending navigation`() {

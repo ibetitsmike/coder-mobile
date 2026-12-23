@@ -35,6 +35,8 @@ import com.coder.agents.alerts.BuildAlert
 import com.coder.agents.alerts.ChatAlert
 import com.coder.agents.alerts.alertOwner
 import com.coder.agents.auth.SessionExpired
+import com.coder.agents.chats.ChatQuery
+import com.coder.agents.chats.named
 import com.coder.agents.ui.ChatSelection
 import com.coder.agents.ui.CoderSpinner
 import com.coder.agents.ui.DeploymentScreen
@@ -123,9 +125,10 @@ private fun OpenEntry(target: AppEntry, entries: AppEntries, signedIn: SignedIn,
     val waiting = target is IncomingShare && form.state.submitting
     LaunchedEffect(target, waiting) {
         if (waiting || entries.pending !== target) return@LaunchedEffect
-        if (target is ChatRoute || target is AlertRoute) {
+        if (target is ChatRoute || target is AlertRoute || target is NamedChat) {
             val id = try {
                 if (target is ChatRoute) Launcher.resolve(signedIn, target.key)
+                else if (target is NamedChat) signedIn.chats.page(ChatQuery(search = target.name), 0).rows.named(target.name)?.id
                 else when (val alert = checkNotNull(signedIn.alerts).open((target as AlertRoute).key)) {
                     is ChatAlert -> alert.id
                     is BuildAlert -> {

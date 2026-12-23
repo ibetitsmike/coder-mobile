@@ -1299,3 +1299,19 @@ message as other calls. The web and iOS then unfold that whole message, so its
 thinking and calls appear loose in the chat. Android leaves only the question,
 plan, preview or notice outside the working block, and the rest stays folded
 (product owner, 2026-12-23). The same goes for a call that waits for the user.
+
+### P42 Android assistant functions (2026-12-23)
+
+Android offers the three iOS Shortcuts actions (P19) as App Functions, for
+assistants on Android 16 and later (product owner, 2026-12-23). These parts
+differ or are easy to undo by mistake:
+
+- Ask Coder only fills the new chat's message. The user sends it in the app, so
+  no assistant can start an agent. Text joins a draft that is already there.
+- Check my agents gives counts without titles while the phone is locked, while
+  app lock is on, and before the user has chosen about app lock.
+- Open chat and Ask Coder return a screen for the assistant to open. The app
+  looks the chat up after app lock, so the assistant never learns which chats
+  exist.
+- App Shortcuts, the widget and the tile stay as they are. They need no
+  assistant.

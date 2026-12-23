@@ -3,6 +3,7 @@ import java.util.Properties
 plugins {
     id("com.android.application") version "9.1.1"
     id("org.jetbrains.kotlin.plugin.compose") version "2.2.21"
+    id("com.google.devtools.ksp") version "2.3.16"
 }
 
 val signingPropertiesPath = providers.environmentVariable("ANDROID_KEYSTORE_PROPERTIES").orNull
@@ -98,6 +99,8 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.runtime:runtime-retain")
     implementation("androidx.core:core-ktx:1.18.0")
+    implementation("androidx.appfunctions:appfunctions:1.0.0")
+    ksp("androidx.appfunctions:appfunctions-compiler:1.0.0")
     implementation("androidx.javascriptengine:javascriptengine:1.1.1")
     implementation("androidx.activity:activity-compose:1.12.2")
     implementation("androidx.glance:glance-appwidget:1.2.0")

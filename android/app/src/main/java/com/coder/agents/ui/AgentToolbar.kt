@@ -50,8 +50,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
+
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -341,14 +344,20 @@ internal fun SearchField(
     val style = CoderTheme.type.body
     LaunchedEffect(autofocus) { if (autofocus) requester.requestFocus() }
     var focused by remember { mutableStateOf(false) }
+    // Text set from outside puts the cursor at its end.
+    var typed by remember { mutableStateOf(TextFieldValue()) }
+    val value = if (typed.text == search) typed else TextFieldValue(search, TextRange(search.length))
     Row(
         modifier.fillMaxWidth().fieldFocusRing(focused, 8.dp)
             .border(1.dp, if (focused) colors.contentLink else colors.borderDefault, RoundedCornerShape(8.dp)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         BasicTextField(
-            value = search,
-            onValueChange = onSearch,
+            value = value,
+            onValueChange = {
+                typed = it
+                if (it.text != search) onSearch(it.text)
+            },
             singleLine = true,
             textStyle = style.copy(color = colors.contentPrimary),
             cursorBrush = SolidColor(colors.contentLink),
