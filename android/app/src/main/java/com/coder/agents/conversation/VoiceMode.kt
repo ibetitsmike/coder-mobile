@@ -95,6 +95,7 @@ internal class VoiceMode(
             scope = this
             speech = output
             listen()
+            if (!state.working && state.question == null) launch { readOpenQuestion() }
             view.map { it.agentWorks }.distinctUntilChanged().collectLatest(::follow)
         }
     } finally {
@@ -110,6 +111,15 @@ internal class VoiceMode(
         // The final message lands as the stream settles.
         delay(500)
         readTurn()
+    }
+
+    /** A question that waited before voice mode opened has no end of a turn to announce it. */
+    private suspend fun readOpenQuestion() {
+        val current = view.first { it.history != null }
+        if (current.agentWorks || current.composer.pending != null) return
+        val question = current.history?.openQuestions()?.let(::VoiceQuestion) ?: return
+        state = state.copy(question = question)
+        if (state.transcript.isBlank()) speak(read(question))
     }
 
     private fun readTurn() {

@@ -105,10 +105,13 @@ class VoiceModeTest {
     private fun TestScope.ask(questions: String) {
         work()
         runCurrent()
-        answer(MessageBlock.Tool("q", "ask_user_question", Payload("""{"questions":$questions}""", false), false),
-            results = mapOf("q" to ToolResult(Payload("{}", false), failed = false, streaming = false, reasoning = "")))
+        question(questions)
         pass(501)
     }
+
+    private fun question(questions: String) =
+        answer(MessageBlock.Tool("q", "ask_user_question", Payload("""{"questions":$questions}""", false), false),
+            results = mapOf("q" to ToolResult(Payload("{}", false), failed = false, streaming = false, reasoning = "")))
 
     private val twoFixes = """[{"header":"Fix","question":"Which fix?","options":[{"label":"Wait"},{"label":"Retry"}]}]"""
 
@@ -330,6 +333,30 @@ class VoiceModeTest {
         pass(1501)
         assertEquals(listOf<Submission>(ToolReply("q", "Retry")), sent.map { it.first })
         assertNull(mode.state.question)
+    }
+
+    @Test fun `a question that already waits is read and answered`() = runTest {
+        question(twoFixes)
+        val (mode) = start()
+        assertNotNull(mode.state.question)
+        assertEquals("Which fix?", speech.lines.single())
+        mode.stopSpeaking()
+        runCurrent()
+        mic.say("two")
+        pass(1501)
+        assertEquals(1, mode.state.question?.proposed)
+        assertEquals(emptyList<Any>(), sent)
+    }
+
+    @Test fun `a question that loads after voice mode opens is read once`() = runTest {
+        view.update { it.copy(history = null) }
+        val (mode) = start()
+        assertNull(mode.state.question)
+        question(twoFixes)
+        runCurrent()
+        assertNotNull(mode.state.question)
+        pass(1000)
+        assertEquals(listOf("Which fix?"), speech.lines)
     }
 
     @Test fun `several questions are answered in turn by a tap or free words`() = runTest {
