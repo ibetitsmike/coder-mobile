@@ -9,9 +9,11 @@ private val railEndInsetMin = 4.dp
 internal val railThreshold = 600.dp
 private val paneGap = 12.dp
 private val paneMinWidth = 220.dp
+private val chatMinWidth = 340.dp
 
 internal data class PaneHinge(val start: Dp, val end: Dp, val horizontal: Boolean)
-internal data class PaneSplit(val first: Dp, val gap: Dp, val stacked: Boolean = false)
+/** [range] is null where a fold decides the split. */
+internal data class PaneSplit(val first: Dp, val gap: Dp, val stacked: Boolean = false, val range: ClosedRange<Dp>? = null)
 
 internal data class RailMetrics(val width: Dp, val endInset: Dp)
 
@@ -31,6 +33,7 @@ internal fun paneSplit(
     panel: Boolean,
     keyboard: Boolean,
     hinge: PaneHinge?,
+    chosen: Dp? = null,
 ): PaneSplit? {
     if (windowWidth < railThreshold) return null
     val space = bodyWidth - paneGap
@@ -40,8 +43,9 @@ internal fun paneSplit(
         if (hinge.start < 160.dp || extent - hinge.end < 160.dp) return null
         PaneSplit(hinge.start - paneGap / 2, hinge.end - hinge.start + paneGap, hinge.horizontal)
     } else {
-        val first = if (panel) minOf(380.dp, space - paneMinWidth) else (space - 340.dp).coerceIn(paneMinWidth, 336.dp)
-        PaneSplit(first, paneGap)
+        val largest = if (panel) space - paneMinWidth else (space - chatMinWidth).coerceAtLeast(paneMinWidth)
+        val first = chosen?.coerceIn(paneMinWidth, largest) ?: minOf(if (panel) 380.dp else 336.dp, largest)
+        PaneSplit(first, paneGap, range = paneMinWidth..largest)
     }
     val chatWidth = when {
         split.stacked -> bodyWidth

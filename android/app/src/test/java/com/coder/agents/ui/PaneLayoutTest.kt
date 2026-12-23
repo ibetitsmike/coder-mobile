@@ -7,22 +7,25 @@ import org.junit.Test
 
 class PaneLayoutTest {
     private fun layout(width: Int, label: Dp = 12.dp, panel: Boolean = false, keyboard: Boolean = false,
-        hinge: PaneHinge? = null): PaneSplit? {
+        hinge: PaneHinge? = null, chosen: Dp? = null): PaneSplit? {
         val rail = railLayout(width.dp, label)
-        return paneSplit(width.dp, width.dp - rail.width - rail.endInset, 736.dp, panel, keyboard, hinge)
+        return paneSplit(width.dp, width.dp - rail.width - rail.endInset, 736.dp, panel, keyboard, hinge, chosen)
     }
+
+    private fun sizes(width: Int, label: Dp = 12.dp, panel: Boolean = false, chosen: Dp? = null) =
+        layout(width, label, panel, chosen = chosen)?.copy(range = null)
 
     @Test fun `compact windows have one pane and a rail starts at 600`() {
         assertNull(layout(599))
         assertNull(layout(599, panel = true))
-        assertEquals(PaneSplit(220.dp, 12.dp), layout(600))
-        assertEquals(PaneSplit(264.dp, 12.dp), layout(600, panel = true))
+        assertEquals(PaneSplit(220.dp, 12.dp), sizes(600))
+        assertEquals(PaneSplit(264.dp, 12.dp), sizes(600, panel = true))
     }
 
     @Test fun `expanded and open foldable sizes use the handoff pane widths`() {
         for (width in listOf(839, 840, 880, 1200)) {
-            assertEquals(PaneSplit(336.dp, 12.dp), layout(width))
-            assertEquals(PaneSplit(380.dp, 12.dp), layout(width, panel = true))
+            assertEquals(PaneSplit(336.dp, 12.dp), sizes(width))
+            assertEquals(PaneSplit(380.dp, 12.dp), sizes(width, panel = true))
         }
     }
 
@@ -44,6 +47,32 @@ class PaneLayoutTest {
         assertEquals(PaneSplit(294.dp, 12.dp, stacked = true), layout(880, panel = true, hinge = tabletop))
         assertNull(layout(880, hinge = PaneHinge(730.dp, 738.dp, false)))
         assertNull(layout(880, hinge = PaneHinge(740.dp, 750.dp, true)))
+    }
+
+    @Test fun `a chosen width stays between the smallest panes`() {
+        assertEquals(PaneSplit(500.dp, 12.dp), sizes(1200, chosen = 500.dp))
+        assertEquals(PaneSplit(220.dp, 12.dp), sizes(1200, chosen = 100.dp))
+        // 1200 less the rail, its inset, the gap and the other pane.
+        assertEquals(PaneSplit(744.dp, 12.dp), sizes(1200, chosen = 2000.dp))
+        assertEquals(PaneSplit(864.dp, 12.dp), sizes(1200, panel = true, chosen = 2000.dp))
+        assertEquals(220.dp..744.dp, layout(1200)?.range)
+        assertEquals(PaneSplit(220.dp, 12.dp), sizes(600, chosen = 500.dp))
+    }
+
+    @Test fun `a fold decides the split whatever was chosen`() {
+        val book = PaneHinge(350.dp, 358.dp, false)
+        assertEquals(PaneSplit(344.dp, 20.dp), layout(880, hinge = book, chosen = 500.dp))
+    }
+
+    @Test fun `each pair of panes keeps its own width`() {
+        val widths = PaneWidths()
+        widths[false] = 400.dp
+        assertEquals(400.dp, widths[false])
+        assertNull(widths[true])
+        widths[true] = 500.dp
+        widths[false] = null
+        assertNull(widths[false])
+        assertEquals(500.dp, widths[true])
     }
 
     @Test fun `rail keeps its base size and inset at normal label sizes`() {
@@ -82,10 +111,10 @@ class PaneLayoutTest {
     }
 
     @Test fun `splits survive the grown rail in medium and expanded widths`() {
-        assertEquals(PaneSplit(220.dp, 12.dp), layout(600, label = 24.dp))
-        assertEquals(PaneSplit(220.dp, 12.dp), layout(660, label = 24.dp))
-        assertEquals(PaneSplit(319.dp, 12.dp), layout(839, label = 24.dp))
-        assertEquals(PaneSplit(380.dp, 12.dp), layout(839, label = 24.dp, panel = true))
+        assertEquals(PaneSplit(220.dp, 12.dp), sizes(600, label = 24.dp))
+        assertEquals(PaneSplit(220.dp, 12.dp), sizes(660, label = 24.dp))
+        assertEquals(PaneSplit(319.dp, 12.dp), sizes(839, label = 24.dp))
+        assertEquals(PaneSplit(380.dp, 12.dp), sizes(839, label = 24.dp, panel = true))
         assertNull(layout(600, label = 24.dp, keyboard = true))
         assertNull(layout(696, label = 24.dp, panel = true, keyboard = true))
         assertNotNull(layout(760, label = 24.dp, panel = true, keyboard = true))

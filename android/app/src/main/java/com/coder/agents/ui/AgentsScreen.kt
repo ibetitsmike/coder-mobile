@@ -114,6 +114,7 @@ internal fun AgentsHome(signedIn: SignedIn, savedCount: Int, selection: ChatSele
         LocalImageOrigin provides origin,
         LocalProjectIcons provides remember(account) { DeploymentIcons(origin) },
         LocalMarkdownEngine provides rememberMarkdownEngine(),
+        LocalPaneWidths provides remember(context) { PaneWidths(context.panePreferences()) },
     ) {
         AgentsScreen(host, signedIn.chats, selection, pins = signedIn.pins,
             onSkillsChanged = signedIn.skills::invalidate,

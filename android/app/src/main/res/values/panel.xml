@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="pane_resize">Resize pane</string>
+    <string name="pane_reset">Reset width</string>
     <string name="panel_terminal">Terminal</string>
     <string name="panel_terminal_numbered">Terminal %1$d</string>
     <string name="panel_terminals">Terminals</string>
