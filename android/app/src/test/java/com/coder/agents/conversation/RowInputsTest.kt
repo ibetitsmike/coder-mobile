@@ -44,17 +44,17 @@ class RowInputsTest {
     }
 
     @Test fun `only a row with an agent session reads what is still arriving`() {
-        fun row(name: String) = TranscriptRow("1", "assistant", message(6, "assistant", call("t", name)).content.blocks)
-        assertFalse(row("execute").readsLive)
-        assertTrue(row("acp_wait_agent").readsLive)
+        fun blocks(name: String) = message(6, "assistant", call("t", name)).content.blocks
+        assertFalse(blocks("execute").readsLive)
+        assertTrue(blocks("acp_wait_agent").readsLive)
     }
 
     @Test fun `live results reach only the rows they can change`() {
         val messages = listOf(message(6, "assistant", call("done", "execute")), message(7, "tool", result("done")),
             message(8, "assistant", call("open", "execute")))
         val transcript = Transcript(messages, "running")
-        val finished = TranscriptRow("6", "assistant", messages[0].content.blocks)
-        val waiting = TranscriptRow("8", "assistant", messages[2].content.blocks)
+        val finished = messages[0].content.blocks
+        val waiting = messages[2].content.blocks
         val first = transcript.tools(live(result("open")).results)
         val second = transcript.tools(live(result("open")).results)
         assertNotSame(first, second)

@@ -1,0 +1,54 @@
+package com.coder.agents.conversation
+
+import androidx.compose.runtime.Immutable
+
+// One item of the transcript list. An expanded work summary spreads over several items,
+// so a turn with hundreds of steps composes only the ones on screen.
+@Immutable
+internal sealed interface ThreadItem {
+    val key: String
+    // The next item continues the same card.
+    val joined: Boolean
+
+    data class Row(val row: TranscriptRow, val expanded: Boolean, override val joined: Boolean) : ThreadItem {
+        override val key get() = row.key
+    }
+
+    data class Step(override val key: String, val blocks: List<MessageBlock>, override val joined: Boolean,
+        val endsLive: Boolean, val working: Boolean, val pills: TurnPills?) : ThreadItem {
+        val isTool get() = blocks.last() is MessageBlock.Tool
+    }
+}
+
+internal fun List<TranscriptRow>.threadItems(expanded: (TranscriptRow) -> Boolean): List<ThreadItem> = buildList {
+    for (row in this@threadItems) {
+        val open = row.steps && expanded(row)
+        val steps = if (open) row.threadSteps() else emptyList()
+        add(ThreadItem.Row(row, open, joined = steps.isNotEmpty()))
+        addAll(steps)
+    }
+}
+
+private fun TranscriptRow.threadSteps(): List<ThreadItem.Step> {
+    val groups = blocks.groupedReads()
+    val end = groups.indexOfLast { it.last() != MessageBlock.Citations }
+    val seen = mutableSetOf<String>()
+    var tool = ""
+    var texts = 0
+    return groups.mapIndexedNotNull { index, group ->
+        val block = group.last()
+        if (block == MessageBlock.Citations) return@mapIndexedNotNull null
+        // Text has no ID. Count it from the tool before it, so an older page does not shift every key.
+        val name = if (block is MessageBlock.Tool) {
+            tool = block.id
+            texts = 0
+            "tool:$tool"
+        } else "text:$tool:${texts++}"
+        // The list fails on a repeated key, and a history can repeat a call ID.
+        var unique = name
+        var copy = 1
+        while (!seen.add(unique)) unique = "$name#${copy++}"
+        ThreadItem.Step("$key/$unique", group, joined = index != end, endsLive = endsLive && index == groups.lastIndex,
+            working = working, pills = pills.takeIf { index == end })
+    }
+}

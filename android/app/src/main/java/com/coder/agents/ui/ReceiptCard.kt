@@ -19,7 +19,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -72,28 +76,43 @@ internal fun Modifier.receiptRule(): Modifier {
     }
 }
 
+// One part of a card that can span several list items. Only the first and last part have corners.
 @Composable
-internal fun ReceiptCard(row: TranscriptRow, receipt: Receipt, transcript: Transcript, tools: Transcript.Tools,
-    live: MessageContent, expanded: Boolean, toggle: () -> Unit, modifier: Modifier, content: @Composable () -> Unit) {
+internal fun Modifier.receiptSurface(working: Boolean, top: Boolean, bottom: Boolean): Modifier {
     val colors = CoderTheme.colors
-    val shape = RoundedCornerShape(12.dp)
     val contrast = Build.VERSION.SDK_INT >= 34 && (LocalContext.current.getSystemService(UiModeManager::class.java)?.contrast ?: 0f) > 0f
     val outline = when {
-        contrast -> Modifier.border(1.dp, colors.contentSecondary, shape)
-        row.working -> Modifier.border(1.dp, colors.contentLink.copy(alpha = 0.5f), shape)
-        else -> Modifier
+        contrast -> colors.contentSecondary
+        working -> colors.contentLink.copy(alpha = 0.5f)
+        else -> null
     }
-    Column(Modifier.fillMaxWidth().clip(shape).background(colors.surfaceSecondary).then(outline)) {
+    val above = if (top) 12.dp else 0.dp
+    val below = if (bottom) 12.dp else 0.dp
+    return fillMaxWidth().clip(RoundedCornerShape(above, above, below, below)).background(colors.surfaceSecondary)
+        .drawWithContent {
+            drawContent()
+            if (outline == null) return@drawWithContent
+            // Reaches past an open edge, where the clip cuts it off.
+            val radius = 12.dp.toPx()
+            val stroke = 1.dp.toPx()
+            val start = if (top) 0f else -radius
+            val end = if (bottom) size.height else size.height + radius
+            drawRoundRect(outline, Offset(stroke / 2, start + stroke / 2), Size(size.width - stroke, end - start - stroke),
+                CornerRadius(radius - stroke / 2), Stroke(stroke))
+        }
+}
+
+@Composable
+internal fun ReceiptCard(item: ThreadItem.Row, receipt: Receipt, transcript: Transcript, tools: Transcript.Tools,
+    live: MessageContent, toggle: () -> Unit, modifier: Modifier) {
+    val row = item.row
+    val expanded = item.expanded
+    Column(Modifier.receiptSurface(row.working, top = true, bottom = !item.joined)) {
         val lines = if (expanded) emptyList() else receipt.lines
         val labels = lines.map { it.label(transcript, tools, live) }
         val tally = if (expanded) emptyList() else receipt.tallyLabels()
         ReceiptButton(row, lines, labels, tally, receipt.failures > 0, !expanded && receipt.shape == ReceiptShape.Line,
             expanded, toggle, modifier)
-        if (expanded) {
-            Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 4.dp)) {
-                CompositionLocalProvider(LocalInsideReceipt provides true, content = content)
-            }
-        }
     }
 }
 

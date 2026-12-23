@@ -215,6 +215,11 @@ internal fun ConversationScreen(view: ConversationView, onBack: (() -> Unit)?, o
 
 private data class ThreadAnchor(val key: Any, val offset: Int)
 
+private enum class ThreadContent { Row, Tool, Text }
+
+// An older page can change the key of a text step.
+private val anchors = setOf(ThreadContent.Row, ThreadContent.Tool)
+
 @Composable
 private fun BoxScope.ConversationThread(view: ConversationView, history: ConversationState, onOlder: () -> Unit, feed: ConversationFeed?, list: LazyListState) {
     val live = if (view.status == "error") MessageContent() else history.shownLive
@@ -234,6 +239,9 @@ private fun BoxScope.ConversationThread(view: ConversationView, history: Convers
     }
     val tools = remember(transcript, live.results) { transcript.tools(live.results) }
     val rows = remember(transcript, live) { transcript.rows(live, tools) }
+    val items = remember(rows, expandedWork) {
+        rows.threadItems { row -> row.expansionKeys.asReversed().firstNotNullOfOrNull { expandedWork[it] } == true }
+    }
     val working = rows.any { it.working }
     val quietView = remember(view) { view.forRows(live = false) }
     val liveView = remember(view) { view.forRows(live = true) }
@@ -244,7 +252,7 @@ private fun BoxScope.ConversationThread(view: ConversationView, history: Convers
     fun earlier() {
         // A prepend can grow the first read group upward. Pin a later visible row instead.
         anchor = if (list.canScrollForward) {
-            list.layoutInfo.visibleItemsInfo.lastOrNull { it.contentType == TranscriptRow::class }
+            list.layoutInfo.visibleItemsInfo.lastOrNull { it.contentType in anchors }
                 ?.let { ThreadAnchor(it.key, it.offset) }
         } else null
         onOlder()
@@ -268,7 +276,7 @@ private fun BoxScope.ConversationThread(view: ConversationView, history: Convers
     LaunchedEffect(start, history.resetVersion, view.paging, history.hasMore) {
         if (view.paging != Paging.Ready) return@LaunchedEffect
         anchor?.let { (key, offset) ->
-            val index = rows.indexOfFirst { it.key == key }
+            val index = items.indexOfFirst { it.key == key }
             if (index >= 0 && !follow) list.scrollToItem(index, -offset)
             anchor = null
         }
@@ -293,37 +301,52 @@ private fun BoxScope.ConversationThread(view: ConversationView, history: Convers
         return
     }
     val editingId = view.composer.editing?.historyId
-    val editingIndex = remember(rows, editingId) {
-        if (editingId == null) -1 else rows.indexOfFirst { it.editableId == editingId }
+    val editingIndex = remember(items, editingId) {
+        if (editingId == null) -1 else items.indexOfFirst { it is ThreadItem.Row && it.row.editableId == editingId }
     }
     LazyColumn(Modifier.fillMaxSize(), state = list,
-        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.Top),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp)) {
         if (view.paging != Paging.Ready) item(key = "older") {
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth().padding(bottom = 12.dp), contentAlignment = Alignment.Center) {
                 if (view.paging == Paging.Failed) TextButton(onClick = ::earlier) {
                     Text(stringResource(R.string.conversation_retry_older))
                 } else Text(stringResource(R.string.conversation_older), style = type.bodySmall, color = colors.contentSecondary)
             }
         }
-        itemsIndexed(rows, key = { _, row -> row.key }, contentType = { _, _ -> TranscriptRow::class }) { index, row ->
+        itemsIndexed(items, key = { _, item -> item.key }, contentType = { _, item ->
+            when (item) {
+                is ThreadItem.Row -> ThreadContent.Row
+                is ThreadItem.Step -> if (item.isTool) ThreadContent.Tool else ThreadContent.Text
+            }
+        }) { index, item ->
             val dimmed = editingIndex >= 0 && index > editingIndex
             val modifier = if (dimmed) Modifier.graphicsLayer { alpha = 0.4f }
                 .focusProperties { canFocus = false }.clearAndSetSemantics {} else Modifier
-            Box(modifier) {
-                val expanded = row.expansionKeys.asReversed().firstNotNullOfOrNull { expandedWork[it] } == true
-                val keep = { if (row.key !in keptWork) keptWork = keptWork + row.key }
-                ConversationRow(row, if (row.readsLive) liveView else quietView, transcript, transcript.toolsFor(row, tools),
-                    feed, receipts, expanded, keep) {
-                    if (!expanded) follow = false
-                    keep()
-                    expandedWork = expandedWork + row.expansionKeys.associateWith { !expanded }
+            // Padding, not a list arrangement: the items of one card must touch.
+            Box(Modifier.padding(bottom = if (item.joined) 0.dp else 12.dp).then(modifier)) {
+                val blocks = when (item) {
+                    is ThreadItem.Row -> item.row.blocks
+                    is ThreadItem.Step -> item.blocks
+                }
+                val rowView = if (blocks.readsLive) liveView else quietView
+                val rowTools = transcript.toolsFor(blocks, tools)
+                when (item) {
+                    is ThreadItem.Row -> {
+                        val row = item.row
+                        val keep = { if (row.key !in keptWork) keptWork = keptWork + row.key }
+                        ConversationRow(item, rowView, transcript, rowTools, feed, receipts, keep) {
+                            if (!item.expanded) follow = false
+                            keep()
+                            expandedWork = expandedWork + row.expansionKeys.associateWith { !item.expanded }
+                        }
+                    }
+                    is ThreadItem.Step -> ReceiptStep(item, rowView, transcript, rowTools, feed)
                 }
                 if (dimmed) Box(Modifier.matchParentSize().pointerInput(Unit) { detectTapGestures {} })
             }
         }
         if (notice != null) item(key = "notice") {
-            Column {
+            Column(Modifier.padding(bottom = 12.dp)) {
                 // Thinking or interrupting, not an error or a retry.
                 val active = view.notice == null && history.retry == null && view.status != "error"
                 Text(notice, Modifier.shimmer(active), style = type.bodySmall, color = if (view.status == "error" || view.notice == StreamNotice.Malformed)
@@ -380,45 +403,36 @@ private fun RetryInfo(retry: TurnRetry) {
 }
 
 @Composable
-private fun ConversationRow(row: TranscriptRow, view: ConversationView, transcript: Transcript, tools: Transcript.Tools,
-    feed: ConversationFeed?, receipts: ReceiptCache, expanded: Boolean, keep: () -> Unit, toggle: () -> Unit) {
+private fun ConversationRow(item: ThreadItem.Row, view: ConversationView, transcript: Transcript, tools: Transcript.Tools,
+    feed: ConversationFeed?, receipts: ReceiptCache, keep: () -> Unit, toggle: () -> Unit) {
+    val row = item.row
     val colors = CoderTheme.colors
     val style = if (row.role == "system") Modifier.border(1.dp, colors.borderDefault, RoundedCornerShape(8.dp)).padding(12.dp)
         else Modifier
     Column(Modifier.fillMaxWidth().then(style), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        val content: @Composable () -> Unit = {
+        if (row.steps) {
+            ReceiptCard(item, receipts.summary(row, transcript, tools), transcript, tools, view.history?.shownLive ?: MessageContent(),
+                toggle, Modifier.onFocusChanged { if (it.hasFocus) keep() })
+        } else {
             val groups = remember(row.blocks) { row.blocks.groupedReads() }
             groups.forEachIndexed { index, group ->
-                when (val block = group.last()) {
-                    MessageBlock.Citations -> Unit
-                    is MessageBlock.Text -> CompositionLocalProvider(LocalPortForwardHost provides view.portForwardHost,
-                        LocalTranscriptMessage provides row.messageId) {
-                        val streaming = block.live && view.notice == null && view.history?.retry == null && view.status != "interrupting"
-                        when {
-                            row.role == "user" -> UserBubble(block.value, row.editableId != null && row.editableId == view.composer.editing?.historyId)
-                            block.reasoning -> key(index) {
-                                ThinkingBlock(block.value, view.preferences.thinking, streaming = streaming && row.endsLive && index == groups.lastIndex)
-                            }
-                            else -> key(index) { MessageMarkdown(block.value, streaming = streaming) }
+                val block = group.last()
+                key(if (block is MessageBlock.Tool) block.id else index) {
+                    if (row.role == "user" && block is MessageBlock.Text) {
+                        CompositionLocalProvider(LocalPortForwardHost provides view.portForwardHost,
+                            LocalTranscriptMessage provides row.messageId) {
+                            UserBubble(block.value, row.editableId != null && row.editableId == view.composer.editing?.historyId)
                         }
-                    }
-                    is MessageBlock.Reference -> if (block.attachment == null) {
-                        Text(block.label, style = CoderTheme.type.code, color = colors.contentSecondary)
-                    } else if (row.role != "user") ChatFileCard(block.attachment)
-                    is MessageBlock.Tool -> key(block.id) {
-                        val calls = remember(group) { group.filterIsInstance<MessageBlock.Tool>() }
-                        ConversationTools(calls, transcript, tools, view, feed)
+                    } else if (row.role != "user" || block !is MessageBlock.Reference || block.attachment == null) {
+                        ConversationBlock(group, row.messageId, row.endsLive && index == groups.lastIndex, view, transcript, tools, feed)
                     }
                 }
             }
         }
-        if (row.steps) {
-            ReceiptCard(row, receipts.summary(row, transcript, tools), transcript, tools, view.history?.shownLive ?: MessageContent(),
-                expanded, toggle, Modifier.onFocusChanged { if (it.hasFocus) keep() }, content)
-        } else content()
         if (row.role == "user") UserAttachments(row.blocks)
         val editId = row.editableId?.takeIf { feed != null && view.historyDraft(it) != null }
-        if (row.copyText != null || row.pills != null || editId != null) {
+        val pills = row.pills.takeIf { !item.joined }
+        if (row.copyText != null || pills != null || editId != null) {
             FlowRow(Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp, if (row.role == "user") Alignment.End else Alignment.Start)) {
                 if (editId != null && feed != null) IconButton(onClick = { feed.editHistory(editId) }) {
@@ -426,9 +440,51 @@ private fun ConversationRow(row: TranscriptRow, view: ConversationView, transcri
                         Modifier.size(20.dp), tint = colors.contentSecondary)
                 }
                 row.copyText?.let { CopyButton(it, stringResource(R.string.conversation_copy)) }
-                if (row.attachments.isNotEmpty()) TurnAttachments(row.attachments)
-                if (row.sources.isNotEmpty()) Sources(row.sources)
+                if (pills != null) TurnPillButtons(row.attachments, row.sources)
             }
+        }
+    }
+}
+
+@Composable
+private fun ReceiptStep(step: ThreadItem.Step, view: ConversationView, transcript: Transcript, tools: Transcript.Tools,
+    feed: ConversationFeed?) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.receiptSurface(step.working, top = false, bottom = !step.joined)
+            .padding(start = 12.dp, end = 12.dp, bottom = if (step.joined) 0.dp else 4.dp)) {
+            CompositionLocalProvider(LocalInsideReceipt provides true) {
+                ConversationBlock(step.blocks, messageId = null, step.endsLive, view, transcript, tools, feed)
+            }
+        }
+        if (step.pills != null) FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            TurnPillButtons(step.pills.attachments, step.pills.sources)
+        }
+    }
+}
+
+@Composable
+private fun TurnPillButtons(attachments: List<ChatAttachment>, sources: List<SourceLink>) {
+    if (attachments.isNotEmpty()) TurnAttachments(attachments)
+    if (sources.isNotEmpty()) Sources(sources)
+}
+
+@Composable
+private fun ConversationBlock(group: List<MessageBlock>, messageId: Long?, endsLive: Boolean, view: ConversationView,
+    transcript: Transcript, tools: Transcript.Tools, feed: ConversationFeed?) {
+    when (val block = group.last()) {
+        MessageBlock.Citations -> Unit
+        is MessageBlock.Text -> CompositionLocalProvider(LocalPortForwardHost provides view.portForwardHost,
+            LocalTranscriptMessage provides messageId) {
+            val streaming = block.live && view.notice == null && view.history?.retry == null && view.status != "interrupting"
+            if (block.reasoning) ThinkingBlock(block.value, view.preferences.thinking, streaming = streaming && endsLive)
+            else MessageMarkdown(block.value, streaming = streaming)
+        }
+        is MessageBlock.Reference -> if (block.attachment == null) {
+            Text(block.label, style = CoderTheme.type.code, color = CoderTheme.colors.contentSecondary)
+        } else ChatFileCard(block.attachment)
+        is MessageBlock.Tool -> {
+            val calls = remember(group) { group.filterIsInstance<MessageBlock.Tool>() }
+            ConversationTools(calls, transcript, tools, view, feed)
         }
     }
 }
