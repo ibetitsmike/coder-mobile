@@ -1,7 +1,7 @@
 package com.coder.agents.workspaces
 
 import androidx.compose.runtime.mutableStateListOf
-import com.coder.agents.conversation.partTime
+import com.coder.agents.wire.partTime
 import org.json.JSONArray
 import org.json.JSONException
 

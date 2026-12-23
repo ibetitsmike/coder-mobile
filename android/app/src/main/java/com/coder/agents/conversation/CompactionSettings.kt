@@ -4,6 +4,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.coder.agents.auth.Session
+import com.coder.agents.auth.optionalRequest
+import com.coder.agents.wire.Organization
+import com.coder.agents.wire.decodeOrganizations
+import com.coder.agents.wire.jsonBody
+import com.coder.agents.wire.validResourceId
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope

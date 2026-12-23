@@ -9,7 +9,6 @@ import androidx.glance.appwidget.updateAll
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.auth.OAuth
 import com.coder.agents.auth.SavedSessions
-import com.coder.agents.auth.SignedIn
 import com.coder.agents.auth.appLockKey
 import com.coder.agents.auth.configuredKey
 import com.coder.agents.auth.preferences

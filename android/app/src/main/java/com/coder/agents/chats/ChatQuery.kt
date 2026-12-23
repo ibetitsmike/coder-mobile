@@ -1,5 +1,6 @@
 package com.coder.agents.chats
 
+import com.coder.agents.wire.optional
 import okhttp3.HttpUrl
 import org.json.JSONArray
 import org.json.JSONObject

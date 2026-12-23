@@ -14,7 +14,6 @@ import com.coder.agents.conversation.TurnInput
 import com.coder.agents.conversation.interrupt
 import com.coder.agents.conversation.openQuestions
 import com.coder.agents.conversation.send
-import com.coder.agents.ui.NotificationKind
 import java.time.Instant
 import okhttp3.HttpUrl
 import okhttp3.Request

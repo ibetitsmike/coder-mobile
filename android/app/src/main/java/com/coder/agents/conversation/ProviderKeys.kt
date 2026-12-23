@@ -5,7 +5,11 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import com.coder.agents.R
 import com.coder.agents.auth.Session
-import com.coder.agents.chats.optional
+import com.coder.agents.auth.optionalRequest
+import com.coder.agents.wire.Organization
+import com.coder.agents.wire.jsonBody
+import com.coder.agents.wire.optional
+import com.coder.agents.wire.validResourceId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

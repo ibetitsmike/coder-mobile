@@ -2,8 +2,8 @@ package com.coder.agents.workspaces
 
 import com.coder.agents.R
 import com.coder.agents.auth.Session
-import com.coder.agents.conversation.featureVisible
-import com.coder.agents.conversation.optionalRequest
+import com.coder.agents.auth.optionalRequest
+import com.coder.agents.wire.featureVisible
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId

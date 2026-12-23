@@ -6,9 +6,10 @@ import com.coder.agents.auth.coderHttp
 import com.coder.agents.auth.watch
 import com.coder.agents.conversation.ConversationRequests
 import com.coder.agents.conversation.NewChatRequests
-import com.coder.agents.conversation.Organization
-import com.coder.agents.conversation.decodeOrganizations
-import com.coder.agents.conversation.featureVisible
+import com.coder.agents.wire.Organization
+import com.coder.agents.wire.decodeOrganizations
+import com.coder.agents.wire.featureVisible
+import com.coder.agents.wire.optional
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.withContext

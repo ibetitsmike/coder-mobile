@@ -6,7 +6,7 @@ import androidx.compose.runtime.setValue
 import com.coder.agents.auth.Session
 import com.coder.agents.auth.SocketFrame
 import com.coder.agents.auth.readFrames
-import com.coder.agents.conversation.jsonBody
+import com.coder.agents.wire.jsonBody
 import com.coder.agents.workspaces.BuildRequests
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred

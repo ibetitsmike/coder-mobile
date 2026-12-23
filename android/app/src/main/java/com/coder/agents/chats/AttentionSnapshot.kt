@@ -1,6 +1,6 @@
 package com.coder.agents.chats
 
-import com.coder.agents.conversation.validResourceId
+import com.coder.agents.wire.validResourceId
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import okhttp3.HttpUrl

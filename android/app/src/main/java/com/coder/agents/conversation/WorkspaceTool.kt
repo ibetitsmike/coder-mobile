@@ -1,5 +1,6 @@
 package com.coder.agents.conversation
 
+import com.coder.agents.wire.validResourceId
 import com.coder.agents.workspaces.BuildRequests
 import com.coder.agents.workspaces.BuildStatus
 import com.coder.agents.workspaces.validWorkspaceId

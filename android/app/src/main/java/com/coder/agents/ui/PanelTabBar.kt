@@ -24,13 +24,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.coder.agents.R
+import com.coder.agents.auth.optionalRequest
 import com.coder.agents.conversation.ConversationFeed
 import com.coder.agents.conversation.ConversationView
 import com.coder.agents.conversation.PanelTab
 import com.coder.agents.conversation.PanelTerminals
 import com.coder.agents.conversation.boundAgent
 import com.coder.agents.conversation.offersPorts
-import com.coder.agents.conversation.optionalRequest
 import com.coder.agents.conversation.portForwardHost
 import com.coder.agents.ui.theme.CoderTheme
 import com.coder.agents.workspaces.AgentApp

@@ -1,6 +1,7 @@
 package com.coder.agents.conversation
 
-import com.coder.agents.chats.optional
+import com.coder.agents.wire.optional
+import com.coder.agents.wire.partTime
 import java.time.Instant
 import org.json.JSONArray
 import org.json.JSONObject

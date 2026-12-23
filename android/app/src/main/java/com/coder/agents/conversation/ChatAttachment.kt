@@ -1,5 +1,6 @@
 package com.coder.agents.conversation
 
+import com.coder.agents.wire.validResourceId
 import java.util.Base64
 import org.json.JSONObject
 

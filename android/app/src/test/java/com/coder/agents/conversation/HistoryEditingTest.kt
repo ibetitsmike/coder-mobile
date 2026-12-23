@@ -1,6 +1,7 @@
 package com.coder.agents.conversation
 
 import com.coder.agents.chats.ChatStatus
+import com.coder.agents.wire.nilUuid
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull

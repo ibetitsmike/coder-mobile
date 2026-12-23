@@ -1,7 +1,7 @@
 package com.coder.agents.workspaces
 
 import com.coder.agents.R
-import com.coder.agents.conversation.partTime
+import com.coder.agents.wire.partTime
 import java.time.Instant
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull

@@ -1,5 +1,6 @@
 package com.coder.agents.chats
 
+import com.coder.agents.wire.optional
 import java.time.Instant
 import java.time.OffsetDateTime
 import org.json.JSONArray
@@ -129,5 +130,3 @@ internal fun JSONObject.toDiff() = ChatDiff(
     if (isNull("commits")) null else optInt("commits"), optBoolean("pull_request_draft"),
     optBoolean("changes_requested"), if (isNull("approved")) null else optBoolean("approved"),
 )
-
-internal fun JSONObject.optional(key: String): String? = if (isNull(key)) null else optString(key)

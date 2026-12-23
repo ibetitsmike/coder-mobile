@@ -1,4 +1,4 @@
-package com.coder.agents.conversation
+package com.coder.agents.wire
 
 // The invisible characters of invisibleUnicode.ts, which mirrors the server's
 // sanitize.go. ZWNJ (U+200C) is left out: Persian, Urdu and Kurdish need it.

@@ -3,8 +3,8 @@ package com.coder.agents.git
 import com.coder.agents.auth.Session
 import com.coder.agents.auth.watch
 import com.coder.agents.chats.DiffRef
-import com.coder.agents.chats.optional
 import com.coder.agents.conversation.ConversationRequests
+import com.coder.agents.wire.optional
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow

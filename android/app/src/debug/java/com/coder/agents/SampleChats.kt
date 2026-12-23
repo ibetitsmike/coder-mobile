@@ -28,10 +28,10 @@ import com.coder.agents.chats.ShareOption
 import com.coder.agents.chats.decodeProjectSkill
 import com.coder.agents.chats.decodeProjectSkillDetail
 import com.coder.agents.chats.matches
-import com.coder.agents.conversation.Organization
 import com.coder.agents.demo.createProjectSkill
 import com.coder.agents.demo.demoSkills
 import com.coder.agents.demo.updateProjectSkill
+import com.coder.agents.wire.Organization
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 import okhttp3.HttpUrl.Companion.toHttpUrl

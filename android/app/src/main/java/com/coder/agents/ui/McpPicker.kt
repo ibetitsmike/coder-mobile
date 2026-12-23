@@ -11,7 +11,7 @@ import androidx.core.net.toUri
 import com.coder.agents.R
 import com.coder.agents.conversation.McpServers
 import com.coder.agents.conversation.mcpConnect
-import com.coder.agents.conversation.validResourceId
+import com.coder.agents.wire.validResourceId
 import okhttp3.HttpUrl
 
 internal data class McpPicker(val active: Int, val open: () -> Unit)

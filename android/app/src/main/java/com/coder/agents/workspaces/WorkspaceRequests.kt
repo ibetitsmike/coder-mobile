@@ -1,9 +1,9 @@
 package com.coder.agents.workspaces
 
-import com.coder.agents.chats.optional
+import com.coder.agents.auth.optionalRequest
 import com.coder.agents.conversation.NewChatRequests
-import com.coder.agents.conversation.authCheck
-import com.coder.agents.conversation.optionalRequest
+import com.coder.agents.wire.authCheck
+import com.coder.agents.wire.optional
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope

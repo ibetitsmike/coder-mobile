@@ -3,7 +3,6 @@ package com.coder.agents.ui
 import com.coder.agents.answer
 import com.coder.agents.auth.SessionExpired
 import com.coder.agents.testSession
-import com.coder.agents.conversation.Organization
 import com.coder.agents.conversation.OverrideValues
 import com.coder.agents.conversation.overrideExplore
 import com.coder.agents.conversation.overrideGeneral
@@ -11,6 +10,7 @@ import com.coder.agents.conversation.overrideModeChatDefault
 import com.coder.agents.conversation.overrideModeDeploymentDefault
 import com.coder.agents.conversation.overrideModeModel
 import com.coder.agents.conversation.overrideRoot
+import com.coder.agents.wire.Organization
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.runBlocking
 import okhttp3.Request

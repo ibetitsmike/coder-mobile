@@ -2,9 +2,12 @@ package com.coder.agents.conversation
 
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.auth.Session
+import com.coder.agents.auth.optionalRequest
 import com.coder.agents.chats.decodeProjects
-import com.coder.agents.chats.optional
 import com.coder.agents.chats.projectsUrl
+import com.coder.agents.wire.Organization
+import com.coder.agents.wire.optional
+import com.coder.agents.wire.validResourceId
 import java.text.Collator
 import java.util.Locale
 import java.util.concurrent.TimeUnit

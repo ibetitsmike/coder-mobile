@@ -2,11 +2,11 @@ package com.coder.agents.chats
 
 import com.coder.agents.conversation.ConversationRequests
 import com.coder.agents.conversation.archive
-import com.coder.agents.conversation.jsonBody
-import com.coder.agents.conversation.nilUuid
-import com.coder.agents.conversation.validResourceId
+import com.coder.agents.wire.jsonBody
+import com.coder.agents.wire.nilUuid
+import com.coder.agents.wire.validResourceId
+import com.coder.agents.wire.webLink
 import okhttp3.HttpUrl
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
@@ -66,8 +66,6 @@ internal fun ChatSummary.enabled(action: ChatAction) = when (action) {
 internal fun ChatSummary.projectChoices(projects: List<ChatProject>) = projects.filter {
     !organizationId.isNullOrBlank() && it.organization == organizationId && validResourceId(it.id) && it.id != nilUuid
 }
-
-internal fun String.webLink(): HttpUrl? = toHttpUrlOrNull()?.takeIf { it.username.isEmpty() && it.password.isEmpty() }
 
 internal val ChatDiff.pullRequest: HttpUrl? get() {
     if (state.isEmpty()) return null

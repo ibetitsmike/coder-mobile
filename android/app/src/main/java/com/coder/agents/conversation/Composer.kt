@@ -2,7 +2,8 @@ package com.coder.agents.conversation
 
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.chats.ChatStatus
-import com.coder.agents.chats.optional
+import com.coder.agents.wire.optional
+import com.coder.agents.wire.validResourceId
 import java.io.IOException
 import org.json.JSONObject
 

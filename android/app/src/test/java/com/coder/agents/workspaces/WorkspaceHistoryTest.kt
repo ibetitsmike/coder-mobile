@@ -1,7 +1,7 @@
 package com.coder.agents.workspaces
 
 import com.coder.agents.auth.HttpFailure
-import com.coder.agents.conversation.nilUuid
+import com.coder.agents.wire.nilUuid
 import java.time.Instant
 import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl.Companion.toHttpUrl

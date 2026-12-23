@@ -34,8 +34,8 @@ import com.coder.agents.R
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.chats.ProjectInstructionsEditor
 import com.coder.agents.chats.ProjectInstructionsModel
-import com.coder.agents.conversation.countInvisibleCharacters
 import com.coder.agents.ui.theme.CoderTheme
+import com.coder.agents.wire.countInvisibleCharacters
 import kotlinx.coroutines.launch
 
 // The instructions of a project (docs/06 section 7.6): the editor, or the text

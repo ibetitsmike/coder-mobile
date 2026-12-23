@@ -1,5 +1,6 @@
 package com.coder.agents.conversation
 
+import com.coder.agents.wire.validResourceId
 import okhttp3.HttpUrl
 import org.json.JSONException
 import org.json.JSONObject

@@ -15,6 +15,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.coder.agents.R
+import com.coder.agents.auth.optionalRequest
 import com.coder.agents.conversation.*
 import com.coder.agents.ui.theme.CoderTheme
 import com.coder.agents.workspaces.BuildLogLine

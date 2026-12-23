@@ -1,5 +1,6 @@
 package com.coder.agents.conversation
 
+import com.coder.agents.wire.authCheck
 import okhttp3.HttpUrl
 import okhttp3.Request
 import org.json.JSONObject

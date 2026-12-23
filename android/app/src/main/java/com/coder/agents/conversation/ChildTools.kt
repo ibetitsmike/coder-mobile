@@ -1,6 +1,7 @@
 package com.coder.agents.conversation
 
 import com.coder.agents.chats.ChatStatus
+import com.coder.agents.wire.validResourceId
 import org.json.JSONObject
 
 internal enum class ChildAction { Spawn, Wait, Message, Interrupt }

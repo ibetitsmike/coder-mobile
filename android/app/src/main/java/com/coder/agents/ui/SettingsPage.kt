@@ -15,10 +15,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.coder.agents.R
 import com.coder.agents.auth.Session
-import com.coder.agents.conversation.Organization
+import com.coder.agents.auth.optionalRequest
 import com.coder.agents.conversation.memberOrganizations
-import com.coder.agents.conversation.optionalRequest
 import com.coder.agents.ui.theme.CoderTheme
+import com.coder.agents.wire.Organization
 
 @Composable
 internal fun SettingsPage(title: Int, onBack: () -> Unit, help: Int? = null, actions: @Composable RowScope.() -> Unit = {},

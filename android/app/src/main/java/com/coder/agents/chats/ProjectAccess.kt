@@ -4,8 +4,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.coder.agents.auth.HttpFailure
-import com.coder.agents.conversation.jsonBody
-import com.coder.agents.conversation.validResourceId
+import com.coder.agents.wire.jsonBody
+import com.coder.agents.wire.optional
+import com.coder.agents.wire.validResourceId
 import java.text.Collator
 import java.util.Locale
 import kotlinx.coroutines.CancellationException

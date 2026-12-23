@@ -15,6 +15,7 @@ import com.coder.agents.git.addComment
 import com.coder.agents.git.appendCommit
 import com.coder.agents.ui.*
 import com.coder.agents.ui.theme.CoderTheme
+import com.coder.agents.wire.Organization
 import okhttp3.HttpUrl.Companion.toHttpUrl
 
 internal class SampleComposer(screen: String?) {

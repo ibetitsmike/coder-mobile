@@ -2,7 +2,7 @@ package com.coder.agents.chats
 
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.auth.SessionExpired
-import com.coder.agents.conversation.Organization
+import com.coder.agents.wire.Organization
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
