@@ -62,7 +62,7 @@ private const val lastRetry = 64_000L
 private const val usageInterval = 60_000L
 
 private const val failuresBeforePrimary = 2
-private const val tokenTimeout = 10_000L
+private const val proxyTimeout = 10_000L
 
 // codersdk.SignedAppTokenQueryParameter
 private const val signedTokenParameter = "coder_signed_app_token_23db1dde"
@@ -155,9 +155,12 @@ internal class PtySession(
     // two failed handshakes until a socket opens again.
     private suspend fun proxied(url: HttpUrl): Request? {
         if (proxyFailures >= failuresBeforePrimary) return null
-        val proxy = proxies?.state?.value?.region?.proxyUrl ?: return null
+        val proxies = proxies ?: return null
+        // A connected terminal keeps its route, so the first one waits for the regions.
+        if (!proxies.state.value.loaded) withTimeoutOrNull(proxyTimeout) { proxies.region.first() }
+        val proxy = proxies.state.value.region?.proxyUrl ?: return null
         val foreign = url.newBuilder().scheme(proxy.scheme).host(proxy.host).port(proxy.port).build()
-        val token = withTimeoutOrNull(tokenTimeout) {
+        val token = withTimeoutOrNull(proxyTimeout) {
             optionalRequest { JSONObject(session.request(requests.terminalToken(target, sessionId, foreign))).string("signed_token") }
         } ?: return null
         return Request.Builder().url(foreign.newBuilder().addQueryParameter(signedTokenParameter, token).build()).build()

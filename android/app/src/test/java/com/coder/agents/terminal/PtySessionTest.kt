@@ -23,6 +23,7 @@ import okio.ByteString
 import okio.ByteString.Companion.encodeUtf8
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -149,12 +150,12 @@ class PtySessionTest {
         job.cancel()
     }
 
-    // The deployment signs tokens while `signing`. Tokyo is chosen.
+    // The deployment signs tokens while `signing`. Tokyo is the saved choice.
     private var signing = true
     private val signed = mutableListOf<Request>()
     private var regionRequests = 0
 
-    private suspend fun proxiedSession(): PtySession {
+    private suspend fun proxiedSession(prepare: suspend (WorkspaceProxies) -> Unit = { it.refetchIfStale() }): PtySession {
         val session = testSession(ownThread = true) { request ->
             when (request.url.encodedPath) {
                 "/api/v2/regions" -> answer(request, 200, """{"regions":[{"id":"p","name":"primary","healthy":true,"path_app_url":"https://coder.example.com"},
@@ -164,9 +165,9 @@ class PtySessionTest {
                 else -> throw IOException()
             }
         }
-        val proxies = WorkspaceProxies(session, clock = clock) { 1.0 }
-        proxies.refetchIfStale()
-        proxies.select(proxies.state.value.regions.last())
+        val saved = """{"id":"t","auto":false}"""
+        val proxies = WorkspaceProxies(session, { saved }, clock = clock) { 1.0 }
+        prepare(proxies)
         return PtySession(session, target, "visit", pty, TerminalSize(30, 100), proxies) {}
     }
 
@@ -184,6 +185,14 @@ class PtySessionTest {
         assertEquals(agent, body.getString("agentID"))
         assertEquals("ws" + request.url.newBuilder().removeAllQueryParameters("coder_signed_app_token_23db1dde").build().toString().removePrefix("http"),
             body.getString("url"))
+        job.cancel()
+    }
+
+    @Test fun `the first connection waits for the regions and then uses the saved proxy`() = runTest {
+        val job = launch { proxiedSession { assertFalse(it.state.value.loaded) }.run() }
+        runCurrent()
+        assertEquals("tokyo.example.com", pty.requests.single().url.host)
+        assertEquals(1, regionRequests)
         job.cancel()
     }
 
