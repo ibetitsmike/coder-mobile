@@ -40,6 +40,10 @@
     <string name="overview_subagents" tools:ignore="PluralsCandidate">Subagents · %1$d of %2$d active</string>
     <string name="overview_subagent_idle">Subagents · Idle</string>
     <string name="overview_subagents_idle" tools:ignore="PluralsCandidate">Subagents · All %1$d idle</string>
+    <string name="overview_branches">Branches</string>
+    <string name="overview_subagents_name">Subagents</string>
+    <string name="overview_reorder">Reorder %1$s</string>
+    <string name="overview_order_failed">Failed to save section order.</string>
     <string name="overview_untitled_subagent">Untitled subagent</string>
     <string name="overview_attachments">Attachments</string>
     <string name="overview_attachment_one">1 attachment</string>

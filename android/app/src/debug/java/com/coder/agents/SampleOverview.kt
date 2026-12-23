@@ -32,7 +32,8 @@ internal fun SampleOverview(full: Boolean) {
         ChatOverviewView(overview, chat, workspace, workspace?.agents?.values?.firstOrNull(), workspaceFailed = false,
             cost = if (full) OverviewCostState.Value(ChatCost(1_284_500, 2)) else OverviewCostState.Hidden,
             attachments = OverviewAttachments(if (full) sampleOverviewAttachments() else emptyList(), complete = !full, failed = full),
-            onRetry = {}, onOpenGit = {}, onOpenChat = {}, onOpenWorkspace = {}, onOpenAttachment = {})
+            onRetry = {}, onOpenGit = {}, onOpenChat = {}, onOpenWorkspace = {}, onOpenAttachment = {},
+            order = OverviewSection.entries, collapsed = remember { CollapsedSections(chat.id, { null }, { _, _ -> }) }, onOrder = {})
     }
 }
 

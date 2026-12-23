@@ -97,5 +97,5 @@ internal data class ModelCatalog(
 
 internal fun modelId(value: String?) = value?.trim()?.takeUnless { it.isEmpty() || it == nilUuid }
 
-private fun JSONArray.objects() = List(length()) { getJSONObject(it) }
+internal fun JSONArray.objects() = List(length()) { getJSONObject(it) }
 internal fun JSONArray.strings() = List(length()) { getString(it) }

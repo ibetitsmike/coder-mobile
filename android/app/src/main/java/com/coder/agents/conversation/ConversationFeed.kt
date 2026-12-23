@@ -59,6 +59,8 @@ internal data class DisplayPreferences(
     val shell: String = Collapsed,
     val diff: String = Auto,
     val modifierEnter: Boolean = true,
+    /** Null on a server that does not save it. */
+    val overviewOrder: List<OverviewSection>? = null,
 ) {
     companion object {
         const val Auto = "auto"
@@ -160,6 +162,7 @@ internal class ConversationFeed(
     val git = GitFeed(session, requests, sockets)
     val earlierAttachments = EarlierAttachments { before -> session.get(requests.attachments(before)) }
     val cost = OverviewCost(costVisible, chatCost)
+    val collapsedSections = CollapsedSections(id, preference, save)
     // The panel tab this chat showed last (iOS ChatPanelModel).
     var panelTab: PanelTab
         get() = savedTab(preference("agents.last-active-tab.$id"))
@@ -561,6 +564,25 @@ internal class ConversationFeed(
 
     private suspend fun preferences() = optionalRequest {
         parsePreferences(JSONObject(session.get(requests.preferences)), defaultShell = DisplayPreferences().shell)
+    }
+
+    private val orderWrites = Mutex()
+
+    /** Shows and saves the order of the overview's sections. False when the server did not take it. */
+    suspend fun saveOverviewOrder(order: List<OverviewSection>): Boolean {
+        fun show(next: List<OverviewSection>?) = state.update { it.copy(preferences = it.preferences.copy(overviewOrder = next)) }
+        val previous = state.value.preferences.overviewOrder ?: return false
+        show(order)
+        return withContext(NonCancellable) {
+            orderWrites.withLock {
+                // A later move sends the whole order.
+                if (state.value.preferences.overviewOrder != order) return@withLock true
+                val request = PersonalSettingsRequests(origin).overviewOrder(order)
+                val saved = optionalRequest { parsePreferences(JSONObject(session.request(request))).overviewOrder }
+                if (state.value.preferences.overviewOrder == order) show(saved ?: previous)
+                saved != null
+            }
+        }
     }
 
     private fun ConversationView.reconnecting() =

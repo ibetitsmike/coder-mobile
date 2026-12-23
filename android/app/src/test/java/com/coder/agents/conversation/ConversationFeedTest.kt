@@ -23,12 +23,16 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.CoroutineStart
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Request
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import okio.ByteString
+import okio.Buffer
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -61,6 +65,7 @@ class ConversationFeedTest {
         write: (Request) -> Pair<Int, String> = { 405 to "" },
         mcp: () -> Pair<Int, String> = { 200 to "[]" },
         noModels: Boolean = false,
+        preferences: String = """{"thinking_display_mode":"always_expanded","agent_chat_send_shortcut":"modifier_enter"}""",
         prompts: () -> Pair<Int, String> = { 404 to "" },
         history: (HttpUrl) -> Pair<Int, String>,
     ): ConversationFeed {
@@ -68,7 +73,7 @@ class ConversationFeedTest {
             if (offline) throw IOException()
             val (code, value) = if (request.url.encodedPath == "/api/v2/authcheck") 200 to """{"editDeploymentConfig":false}"""
             else if (request.method != "GET") write(request) else when (request.url.encodedPath) {
-                "/api/v2/users/me/preferences" -> 200 to """{"thinking_display_mode":"always_expanded","agent_chat_send_shortcut":"modifier_enter"}"""
+                "/api/v2/users/me/preferences" -> 200 to preferences
                 "/api/v2/workspaces/work" -> 200 to """{"id":"work","name":"example"}"""
                 "/api/v2/chats/c" -> loadRecord()
                 "/api/v2/chats/c/prompts" -> prompts()
@@ -297,6 +302,32 @@ class ConversationFeedTest {
             feed.endVisit()
             assertNull(feed.git.panel.value)
             second.cancelAndJoin()
+        }
+    }
+
+    @Test fun `the overview order shows at once, sends only the last move and goes back when the server refuses it`() = runBlocking {
+        val sent = mutableListOf<String>()
+        val first = CountDownLatch(1)
+        var refuse = false
+        val feed = feed(write = { request ->
+            sent.add(Buffer().also { request.body!!.writeTo(it) }.readUtf8())
+            first.await()
+            if (refuse) 500 to "" else 200 to sent.last()
+        }, preferences = """{"chat_overview_section_order":[]}""") { 200 to newest }
+        withTimeout(6000) {
+            val job = launch { feed.run() }
+            feed.view.first { it.preferences.overviewOrder == OverviewSection.entries }
+            val orders = (0..2).map { step -> OverviewSection.entries.drop(step + 1) + OverviewSection.entries.take(step + 1) }
+            val saves = orders.map { async(start = CoroutineStart.UNDISPATCHED) { feed.saveOverviewOrder(it) } }
+            assertEquals(orders.last(), feed.view.value.preferences.overviewOrder)
+            first.countDown()
+            assertEquals(listOf(true, true, true), saves.awaitAll())
+            assertEquals(2, sent.size)
+            assertEquals(orders.last(), feed.view.value.preferences.overviewOrder)
+            refuse = true
+            assertFalse(feed.saveOverviewOrder(OverviewSection.entries))
+            assertEquals(orders.last(), feed.view.value.preferences.overviewOrder)
+            job.cancelAndJoin()
         }
     }
 

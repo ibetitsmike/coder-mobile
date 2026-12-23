@@ -30,6 +30,8 @@ class PersonalSettingsTest {
             requests.diff("always_collapsed") to """{"code_diff_display_mode":"always_collapsed"}""",
             requests.shortcut(true) to """{"agent_chat_send_shortcut":"modifier_enter"}""",
             requests.shortcut(false) to """{"agent_chat_send_shortcut":"enter"}""",
+            requests.overviewOrder(listOf(OverviewSection.Branches, OverviewSection.Repositories)) to
+                """{"chat_overview_section_order":["pull_requests","repositories"]}""",
         )) {
             assertEquals("PUT", request.method)
             assertEquals(requests.preferences, request.url)
@@ -51,6 +53,7 @@ class PersonalSettingsTest {
         assertEquals(DisplayPreferences.Auto, parsed.shell)
         assertEquals(DisplayPreferences.Auto, parsed.diff)
         assertEquals(false, parsed.modifierEnter)
+        assertNull(parsed.overviewOrder)
     }
 
     @Test fun `parse reads every field and keeps unknown enum values`() {

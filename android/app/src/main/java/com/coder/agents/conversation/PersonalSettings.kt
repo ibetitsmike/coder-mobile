@@ -8,6 +8,7 @@ import com.coder.agents.auth.optionalRequest
 import com.coder.agents.wire.jsonBody
 import okhttp3.HttpUrl
 import okhttp3.Request
+import org.json.JSONArray
 import org.json.JSONObject
 
 internal val HttpUrl.userPreferences get() = resolve("/api/v2/users/me/preferences")!!
@@ -23,6 +24,7 @@ internal class PersonalSettingsRequests(origin: HttpUrl) {
     fun shell(mode: String) = preference("shell_tool_display_mode", mode)
     fun diff(mode: String) = preference("code_diff_display_mode", mode)
     fun shortcut(modifier: Boolean) = preference("agent_chat_send_shortcut", if (modifier) "modifier_enter" else "enter")
+    fun overviewOrder(sections: List<OverviewSection>) = preference("chat_overview_section_order", JSONArray(sections.map { it.id }))
 
     fun prompt(text: String) = Request.Builder().url(userPrompt)
         .put(JSONObject().put("custom_prompt", text).jsonBody()).build()
@@ -35,6 +37,7 @@ internal fun parsePreferences(json: JSONObject, defaultShell: String = DisplayPr
     shell = json.optString("shell_tool_display_mode", defaultShell),
     diff = json.optString("code_diff_display_mode", DisplayPreferences.Auto),
     modifierEnter = json.modifierEnter,
+    overviewOrder = json.optJSONArray("chat_overview_section_order")?.let { OverviewSection.ordered(it.strings()) },
 )
 
 internal fun parseUserPrompt(json: JSONObject) = json.optString("custom_prompt")
