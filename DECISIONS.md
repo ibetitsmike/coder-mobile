@@ -1252,8 +1252,7 @@ iOS uses SwiftTerm, which has no Android version. Android uses
 | xterm.js in a WebView | MIT | Small, uses the system WebView | The web's own emulator, but typing and touch selection go through the WebView |
 | Termux terminal-view | Apache-2.0 modules in a GPLv3 repository | Small | Not on Maven Central, tied to a local process |
 
-- 0.2.0 is the newest version that builds against SDK 36. Later versions need
-  SDK 37 and a newer Kotlin. It raises Compose from 1.10 to 1.11.
+- Versions after 0.2.0 need a newer Kotlin. It raises Compose from 1.10 to 1.11.
 - Its `appcompat` and `material` dependencies are left out, as its code uses
   neither.
 - The socket stays in app code with the bearer token, so no cookie is needed.
