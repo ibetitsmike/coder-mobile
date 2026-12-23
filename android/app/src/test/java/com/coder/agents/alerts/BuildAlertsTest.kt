@@ -24,6 +24,17 @@ class BuildAlertsTest {
         assertTrue(alerts.changes(listOf(starting.copy(build = build.copy(status = BuildStatus.Running)))).isEmpty())
     }
 
+    @Test fun `an older answer from another window neither clears a failure nor repeats it`() {
+        val next = failed.copy(build = failed.build.copy(id = "next", number = 2))
+        assertTrue(alerts.changes(listOf(starting)).isEmpty())
+        assertEquals(listOf(failed), alerts.changes(listOf(failed)))
+        assertTrue(alerts.changes(listOf(starting)).isEmpty())
+        assertTrue(alerts.changes(listOf(failed)).isEmpty())
+        assertEquals(listOf(next), alerts.changes(listOf(next)))
+        assertTrue(alerts.changes(listOf(failed)).isEmpty())
+        assertTrue(alerts.changes(listOf(next)).isEmpty())
+    }
+
     @Test fun `shared rows do not count and a transfer removes an existing alert`() {
         val shared = failed.copy(ownerId = "other")
         assertTrue(alerts.changes(listOf(shared)).isEmpty())
