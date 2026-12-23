@@ -117,12 +117,8 @@ internal fun ChatActionHost(
     for ((id, write) in state.pending) key(write) {
         LaunchedEffect(write) {
             val failure = write.result.await()
-            if (!source.writes.consume(id, write)) {
-                // Another window took the result. This one has its own lists.
-                currentFeed.refresh()
-                page?.refresh()
-                return@LaunchedEffect
-            }
+            // Each window has its own lists and dialog. One of them reports a failure.
+            val reports = source.writes.consume(id, write)
             val rename = state.rename?.takeIf { it.id == id }
             when (failure) {
                 null -> {
@@ -138,7 +134,7 @@ internal fun ChatActionHost(
                     page?.refresh()
                     val message = (failure as? HttpFailure)?.apiMessage ?: resources.getString(write.edit.failure())
                     if (rename != null) rename.error = message
-                    else scope.launch { state.snackbar.showSnackbar(message) }
+                    else if (reports) scope.launch { state.snackbar.showSnackbar(message) }
                 }
             }
         }

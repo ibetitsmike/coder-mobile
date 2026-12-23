@@ -168,14 +168,15 @@ internal class SignedIn(
             workspaces = { pages.load(WorkspaceQuery(search = it), 0, session::request).rows }),
     ).also(homes::add)
 
+    // What the window started, such as a restart, goes on until the account closes.
     fun closeHome(home: Home) {
-        home.workspaces.cancel()
-        homes -= home
+        home.workspaces.closeTerminal()
+        home.workspaces.closeParameters()
     }
 
     fun close() {
         alerts?.close()
-        homes.toList().forEach(::closeHome)
+        homes.forEach { it.workspaces.cancel() }
         writes.cancel()
         feeds.values.toList().forEach(::drop)
     }

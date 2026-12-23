@@ -161,7 +161,7 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
 }
 
 /** Opens a chat or a workspace in another window. Null in a narrow window. */
-internal val LocalOpenWindow = staticCompositionLocalOf<((HomeSection, String) -> Unit)?> { null }
+internal val LocalOpenWindow = compositionLocalOf<((HomeSection, String) -> Unit)?> { null }
 
 // The project form's target when it creates one.
 private const val FORM_CREATE = "create"
