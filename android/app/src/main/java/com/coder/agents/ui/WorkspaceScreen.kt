@@ -181,8 +181,18 @@ internal fun WorkspaceScreen(
             scope.launch { snackbar.showSnackbar(resources.getString(R.string.ws_schedule_extended, workspace.name)) }
         }
     }
+    controller.batch.finished?.let { result ->
+        LaunchedEffect(result) {
+            controller.batch.finished = null
+            scope.launch { snackbar.showSnackbar(resources.getQuantityString(result.action.finishedText, result.total, result.total)) }
+        }
+    }
     val rows = page?.rows.orEmpty()
-    LaunchedEffect(page, query) { controller.recordTally(page) }
+    val batch = controller.batch
+    LaunchedEffect(page, query) {
+        controller.recordTally(page)
+        batch.listChanged()
+    }
     val error = feed.failure
     val filtered = query != WorkspaceQuery()
     val listed = selection.page?.let { id -> rows.firstOrNull { it.id == id } }
@@ -215,20 +225,25 @@ internal fun WorkspaceScreen(
     }
     val title = stringResource(R.string.ws_actions)
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets(top = 44.dp)))) {
-        SearchField(controller.search, { controller.search = it }, stringResource(R.string.ws_search),
+        if (batch.selecting) BatchHeader(batch)
+        else SearchField(controller.search, { controller.search = it }, stringResource(R.string.ws_search),
             Modifier.padding(horizontal = 16.dp).padding(top = 8.dp)) {
+            IconButton(onClick = { batch.begin() }, enabled = rows.isNotEmpty() && error == null) {
+                Icon(painterResource(R.drawable.ic_select), stringResource(R.string.batch_select_workspaces), tint = colors.contentSecondary)
+            }
             IconButton(onClick = { selection.filtering = true }) {
                 Icon(painterResource(R.drawable.ic_filter), stringResource(R.string.ws_filter),
                     tint = if (query != WorkspaceQuery(search = query.search)) colors.contentLink else colors.contentSecondary)
             }
         }
         if (error != null) WorkspaceError(error, host, queryValidationMessage(error), feed::refresh)
-        PullToRefreshBox(feed.refreshing, onRefresh = feed::pull, modifier = Modifier.fillMaxSize()) {
+        PullToRefreshBox(feed.refreshing, onRefresh = feed::pull, modifier = Modifier.fillMaxWidth().weight(1f)) {
             LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy((-1).dp)) {
                 item {
                     ListHeading(stringResource(R.string.workspaces_title), query.value)
-                    WorkspaceChips(controller) { chip ->
+                    if (batch.selecting) BatchSummaryCard(batch)
+                    else WorkspaceChips(controller) { chip ->
                         apply(controller.query.copy(status = chip.status))
                     }
                 }
@@ -256,14 +271,16 @@ internal fun WorkspaceScreen(
                         row.chatId != null -> R.string.ws_agent
                         else -> null
                     }
+                    val shape = RoundedCornerShape(top, top, bottom, bottom)
+                    val marked = selection.actions == row.id || batch.selecting && row in batch
                     val modifier = Modifier.padding(horizontal = 16.dp).alpha(if (error == null) 1f else 0.6f)
-                        .border(1.dp, colors.borderDefault, RoundedCornerShape(top, top, bottom, bottom))
-                        .background(if (selection.actions == row.id) colors.surfaceSelected else colors.surfacePrimary)
-                        .combinedClickable(enabled = error == null, onClick = { selection.page = row.id },
-                            onLongClick = { selection.actions = row.id }, onLongClickLabel = title)
+                        .border(1.dp, colors.borderDefault, shape)
+                        .background(if (marked) colors.surfaceSelected else colors.surfacePrimary, shape)
                     val content = row.rowData(controller.userId, icons?.image(row.templateIcon),
                         caption?.let { stringResource(it) }, caption == R.string.ws_filter_outdated)
-                    LiveRow(content, modifier) { WorkspaceRow(it, now) }
+                    if (batch.selecting) BatchRow(batch, row, content, now, enabled = error == null, modifier)
+                    else LiveRow(content, modifier.combinedClickable(enabled = error == null, onClick = { selection.page = row.id },
+                        onLongClick = { selection.actions = row.id }, onLongClickLabel = title)) { WorkspaceRow(it, now) }
                 }
                 if (feed.nextOffset != null && error == null && !feed.loading) item {
                     LaunchedEffect(feed, feed.nextOffset) { feed.more() }
@@ -272,7 +289,9 @@ internal fun WorkspaceScreen(
             }
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
         }
+        if (batch.selecting) BatchBar(batch, enabled = error == null)
     }
+    BatchReviews(batch, now)
     controller.requestedLog?.let { row ->
         BuildLog(controller.builds, row, now) { controller.requestedLog = null }
     }

@@ -14,7 +14,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 
 // A null action is a delete.
@@ -55,11 +57,13 @@ internal class WorkspaceController(
     private val errors = mutableStateListOf<WorkspaceFailure>()
     val failure get() = errors.firstOrNull()
     var extended by mutableStateOf<Workspace?>(null)
+    val batch = WorkspaceBatch(this, scope)
 
     fun apply(query: WorkspaceQuery) {
         if (this.query == query) return
         this.query = query
         feed = feedFor(query)
+        batch.queryChanged()
     }
 
     // Called with the page a load just published. Only a query without a
@@ -168,13 +172,29 @@ internal class WorkspaceController(
                 errors.add(WorkspaceFailure(row, e, message))
             } finally {
                 writes.remove(write)
-                if (query.status != null) tally = null
-                feed.refresh()
+                changed()
             }
         }
         writes[write] = job
         job.start()
         return job
+    }
+
+    fun changed() {
+        if (query.status != null) tally = null
+        feed.refresh()
+    }
+
+    // Marks a workspace busy for a batch, which reports its own failures.
+    suspend fun <T> tracked(row: Workspace, action: WorkspaceAction?, send: suspend () -> T): T {
+        check(!busy(row.id))
+        val write = WorkspaceWrite(row.id, action)
+        writes[write] = currentCoroutineContext().job
+        try {
+            return send()
+        } finally {
+            writes.remove(write)
+        }
     }
 
     // toggleFavorite (site/src/api/queries/workspaces.ts:485-508). Only the owner
@@ -248,6 +268,7 @@ internal class WorkspaceController(
     fun cancel() {
         closeTerminal()
         closeParameters()
+        batch.cancel()
         writes.values.toList().forEach { it.cancel() }
         writes.clear()
         favorites.values.toList().forEach { it.cancel() }

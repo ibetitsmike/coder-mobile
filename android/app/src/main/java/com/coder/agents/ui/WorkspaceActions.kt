@@ -132,6 +132,10 @@ internal fun WorkspaceActions(
                 }
             }
             ActionRow(R.drawable.ic_build_log, R.string.ws_build_log) { log = true }
+            if (row.selectable) ActionRow(R.drawable.ic_select, R.string.batch_select) {
+                dismiss()
+                controller.batch.begin(row)
+            }
         }
     }
     val canDelete = row.canDelete && controller.feed.failure == null && !controller.busy(row.id)

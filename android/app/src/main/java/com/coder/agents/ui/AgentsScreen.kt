@@ -109,7 +109,7 @@ internal fun AgentsHome(signedIn: SignedIn, selection: ChatSelection, avatarAppr
                     context.openWebLink(it)
                 }, requested = selection.workspaceId, onRequested = { selection.workspaceId = null })
             },
-            workspacesHideTabs = signedIn.workspaces.terminal != null,
+            workspacesHideTabs = signedIn.workspaces.terminal != null || signedIn.workspaces.batch.selecting,
             settings = { SettingsScreen(signedIn, it, onSwitch, onSignOut) })
     }
 }
@@ -210,7 +210,7 @@ internal fun AgentsScreen(
     inbox: @Composable () -> Unit = {},
     actions: ChatActionState = rememberChatActions(source),
     workspaces: (@Composable (LazyListState) -> Unit)? = null,
-    // An open terminal takes the whole phone screen.
+    // An open terminal takes the whole phone screen, and selected workspaces have their own bar.
     workspacesHideTabs: Boolean = false,
     settings: (@Composable (ScrollState) -> Unit)? = null,
     detail: (@Composable (Dp, @Composable (Boolean) -> Unit) -> Unit)? = null,

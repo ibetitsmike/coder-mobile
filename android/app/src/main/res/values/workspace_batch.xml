@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="batch_select">Select</string>
+    <string name="batch_select_workspaces">Select workspaces</string>
+    <string name="batch_selected" tools:ignore="PluralsCandidate">%1$d selected</string>
+    <string name="batch_done">Done selecting</string>
+    <string name="batch_select_all">Select all</string>
+    <string name="batch_deselect_all">Deselect all</string>
+    <string name="batch_counted">%1$s (%2$d)</string>
+    <string name="batch_more">More</string>
+    <string name="batch_unfavorite">Unfavorite</string>
+    <string name="batch_cancel_remaining">Cancel remaining</string>
+    <string name="batch_dismiss">Dismiss</string>
+    <string name="batch_outcome_done">Done</string>
+    <string name="batch_outcome_not_started">Not started</string>
+    <string name="batch_outcome_parameters">This update needs new parameter values. Update it from its page.</string>
+    <string name="batch_outcome_unavailable">The workspace changed, or it does not allow this action now.</string>
+    <string name="batch_progress_start">Starting %1$d of %2$d…</string>
+    <string name="batch_progress_stop">Stopping %1$d of %2$d…</string>
+    <string name="batch_progress_update">Updating %1$d of %2$d…</string>
+    <string name="batch_progress_favorite">Favoriting %1$d of %2$d…</string>
+    <string name="batch_progress_unfavorite">Unfavoriting %1$d of %2$d…</string>
+    <string name="batch_progress_delete">Deleting %1$d of %2$d…</string>
+    <string name="batch_summary_start" tools:ignore="PluralsCandidate">Started %1$d of %2$d workspaces.</string>
+    <string name="batch_summary_stop" tools:ignore="PluralsCandidate">Stopped %1$d of %2$d workspaces.</string>
+    <string name="batch_summary_update" tools:ignore="PluralsCandidate">Updated %1$d of %2$d workspaces.</string>
+    <string name="batch_summary_favorite" tools:ignore="PluralsCandidate">Favorited %1$d of %2$d workspaces.</string>
+    <string name="batch_summary_unfavorite" tools:ignore="PluralsCandidate">Unfavorited %1$d of %2$d workspaces.</string>
+    <string name="batch_summary_delete" tools:ignore="PluralsCandidate">Deletion requested for %1$d of %2$d workspaces.</string>
+    <string name="batch_summary_failed" tools:ignore="PluralsCandidate">%1$d failed.</string>
+    <string name="batch_summary_not_started" tools:ignore="PluralsCandidate">%1$d not started.</string>
+    <plurals name="batch_finished_start">
+        <item quantity="one">Started %1$d workspace.</item>
+        <item quantity="other">Started %1$d workspaces.</item>
+    </plurals>
+    <plurals name="batch_finished_stop">
+        <item quantity="one">Stopped %1$d workspace.</item>
+        <item quantity="other">Stopped %1$d workspaces.</item>
+    </plurals>
+    <plurals name="batch_finished_update">
+        <item quantity="one">Updated %1$d workspace.</item>
+        <item quantity="other">Updated %1$d workspaces.</item>
+    </plurals>
+    <plurals name="batch_finished_favorite">
+        <item quantity="one">Favorited %1$d workspace.</item>
+        <item quantity="other">Favorited %1$d workspaces.</item>
+    </plurals>
+    <plurals name="batch_finished_unfavorite">
+        <item quantity="one">Unfavorited %1$d workspace.</item>
+        <item quantity="other">Unfavorited %1$d workspaces.</item>
+    </plurals>
+    <plurals name="batch_finished_delete">
+        <item quantity="one">Deletion requested for %1$d workspace.</item>
+        <item quantity="other">Deletion requested for %1$d workspaces.</item>
+    </plurals>
+    <plurals name="batch_stop_title">
+        <item quantity="one">Stop %1$d workspace</item>
+        <item quantity="other">Stop %1$d workspaces</item>
+    </plurals>
+    <plurals name="batch_stop_message">
+        <item quantity="one">Are you sure you want to stop %1$d workspace? This will terminate all running processes and disconnect any active sessions.</item>
+        <item quantity="other">Are you sure you want to stop %1$d workspaces? This will terminate all running processes and disconnect any active sessions.</item>
+    </plurals>
+    <string name="batch_update_title">Review updates</string>
+    <string name="batch_update_warning">Running workspaces detected</string>
+    <string name="batch_update_warning_detail">• Updating a workspace will start it on its latest template version. This can delete non-persistent data.\n• Anyone connected to a running workspace will be disconnected until the update is complete.\n• Any unsaved data will be lost.</string>
+    <string name="batch_update_acknowledge">I acknowledge these risks.</string>
+    <string name="batch_update_ready">Ready to update</string>
+    <string name="batch_update_ready_detail">These workspaces will be updated to the latest template version.</string>
+    <string name="batch_update_current">Already updated</string>
+    <string name="batch_update_current_detail">These workspaces are already updated and will be skipped.</string>
+    <string name="batch_update_dormant">Dormant workspaces</string>
+    <string name="batch_update_dormant_detail">Dormant workspaces cannot be updated without first activating the workspace. They will always be skipped during batch updates.</string>
+    <string name="batch_update_other">Cannot be updated</string>
+    <string name="batch_update_other_detail">Their state does not allow an update, so these workspaces will be skipped.</string>
+    <string name="batch_update_waiting">Waiting for workspaces to finish processing</string>
+    <string name="batch_update_version">%1$s → %2$s</string>
+    <plurals name="batch_delete_title">
+        <item quantity="one">Delete %1$d workspace</item>
+        <item quantity="other">Delete %1$d workspaces</item>
+    </plurals>
+    <string name="batch_delete_warning">Deleting workspaces is irreversible!</string>
+    <string name="batch_delete_terraform">Terraform resources belonging to deleted workspaces will be destroyed.</string>
+    <string name="batch_delete_data">Any data stored in the workspace will be permanently deleted.</string>
+    <string name="batch_delete_review">Review selected workspaces…</string>
+    <plurals name="batch_delete_confirm">
+        <item quantity="one">Confirm %1$d workspace…</item>
+        <item quantity="other">Confirm %1$d workspaces…</item>
+    </plurals>
+    <plurals name="batch_delete_destroy">
+        <item quantity="one">Deleting this workspace will also permanently destroy…</item>
+        <item quantity="other">Deleting these workspaces will also permanently destroy…</item>
+    </plurals>
+    <plurals name="batch_delete_resources">
+        <item quantity="one">%1$d resource</item>
+        <item quantity="other">%1$d resources</item>
+    </plurals>
+    <string name="batch_delete_submit">%1$s and %2$s</string>
+    <string name="batch_delete_changed">The selection or workspaces changed. Cancel and review them again.</string>
+    <string name="batch_last_used">%1$s · last used %2$s</string>
+</resources>

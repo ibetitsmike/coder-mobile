@@ -61,7 +61,11 @@ internal data class Workspace(
     val created: Instant? = null,
     val health: WorkspaceHealth = WorkspaceHealth(),
     val agents: List<WorkspaceAgent> = emptyList(),
+    // Sorted, since the server returns them in no fixed order.
+    val resources: List<WorkspaceResource> = emptyList(),
 )
+
+internal data class WorkspaceResource(val id: String, val type: String, val name: String)
 
 internal data class WorkspacePage(val rows: List<Workspace>, val total: Int)
 
@@ -128,7 +132,15 @@ internal fun decodeWorkspace(row: JSONObject): Workspace {
         deleting = !row.isNull("deleting_at"),
         health = decodeWorkspaceHealth(row),
         agents = decodeWorkspaceAgents(latest),
+        resources = decodeWorkspaceResources(latest),
     )
+}
+
+private fun decodeWorkspaceResources(build: JSONObject): List<WorkspaceResource> {
+    val rows = build.optJSONArray("resources") ?: return emptyList()
+    return List(rows.length()) { rows.optJSONObject(it) }.filterNotNull()
+        .map { WorkspaceResource(it.optString("id"), it.optString("type"), it.optString("name")) }
+        .sortedWith(compareBy({ it.type }, { it.name }, { it.id }))
 }
 
 internal fun JSONObject.string(key: String) = (opt(key) as? String)?.takeIf { it.isNotBlank() }
