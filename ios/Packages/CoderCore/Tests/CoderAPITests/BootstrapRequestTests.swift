@@ -61,6 +61,19 @@ struct BootstrapRequestTests {
         await #expect(throws: APIError.self) { try await failing.getEntitlements() }
     }
 
+    @Test("An HTTPS deployment gets the session cookie under both names, plain HTTP only the plain one")
+    func sessionCookies() async throws {
+        let secure = APIClient(baseURL: URL(string: "https://coder.example.com")!, credentials: FixedToken())
+        let cookies = try await secure.sessionCookies()
+        #expect(cookies.map(\.name) == ["coder_session_token", "__Host-coder_session_token"])
+        // Browsers refuse a `__Host-` cookie that is not secure, host-only and at "/".
+        #expect(cookies.allSatisfy { $0.isSecure && $0.domain == "coder.example.com" && $0.path == "/" })
+        #expect(Set(cookies.map(\.value)).count == 1)
+
+        let plain = APIClient(baseURL: URL(string: "http://127.0.0.1:3000")!, credentials: FixedToken())
+        #expect(try await plain.sessionCookies().map(\.name) == ["coder_session_token"])
+    }
+
     @Test("checkAuthorization sends the docs/03 section 5.1 createChat probe (api.ts:566-575)")
     func checkAuthorization() {
         expectGolden(

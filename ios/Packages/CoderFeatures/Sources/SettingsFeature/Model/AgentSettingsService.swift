@@ -19,12 +19,12 @@ public struct AgentSettingsPermissions: Equatable, Sendable {
     public var canManageAgents: Bool { editDeploymentConfig || anyChatModelConfig }
 }
 
-/// The page an MCP connect web view loads, with the cookie that
-/// authenticates it.
+/// The page an MCP connect web view loads, with the cookies that
+/// authenticate it.
 public struct MCPConnectSession: Identifiable, Sendable {
     public var server: MCPServerConfig
     public var url: URL
-    public var cookie: HTTPCookie
+    public var cookies: [HTTPCookie]
     public var id: String { server.id }
 
     /// Whether the web view reached the server's OAuth2 callback for this
@@ -169,8 +169,8 @@ public struct AgentSettingsService: Sendable {
             disconnectMCPServer: { try await client.send(API.disconnectMCPServerOAuth2(id: $0)) },
             mcpConnectSession: { organizationID, server in
                 let path = API.mcpServerOAuth2ConnectPath(organizationID: organizationID, serverID: server.id)
-                let cookie = try await client.sessionCookie()
-                return MCPConnectSession(server: server, url: client.baseURL.appending(path: path), cookie: cookie)
+                let cookies = try await client.sessionCookies()
+                return MCPConnectSession(server: server, url: client.baseURL.appending(path: path), cookies: cookies)
             },
             personalSkills: SkillsScope(
                 list: { try await client.send(API.getUserSkills(user: "me")) },
