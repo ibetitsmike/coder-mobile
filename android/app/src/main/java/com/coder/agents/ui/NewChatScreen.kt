@@ -10,6 +10,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -60,7 +61,7 @@ internal fun NewChatLayout(
 internal fun NewChatScreen(
     form: NewChat,
     projects: List<ChatProject>,
-    onCreated: (String) -> Unit,
+    onCreated: (id: String, speaking: Boolean) -> Unit,
     onBack: () -> Unit,
     entry: ChatProject? = null,
 ) {
@@ -85,7 +86,11 @@ internal fun NewChatScreen(
         }
     }
     LaunchedEffect(state.created) {
-        state.created?.let { form.clear(); onCreated(it) }
+        state.created?.let {
+            val speaking = form.speaking
+            form.clear()
+            onCreated(it, speaking)
+        }
     }
     val context = LocalContext.current
     val pick = rememberFilePicker(state.canDraft, state.draft.files, form::edit, form::upload)
@@ -139,6 +144,14 @@ internal fun NewChatScreen(
             if (state.enabled) form::toggleMcp else null, dashboard, showEmpty = true)
         val voice = rememberVoiceInput(state.draft, state.enabled, form::edit)
         val typing = state.enabled && voice.preview == null
+        var dictated by rememberSaveable { mutableStateOf(false) }
+        LaunchedEffect(form.speaking, voice.start != null) {
+            if (!form.speaking || dictated) return@LaunchedEffect
+            voice.start?.let {
+                dictated = true
+                it()
+            }
+        }
         val usage = rememberComposerContext()
         val projectAction = remember(state.skillScope) { mutableStateOf<SkillOption?>(null) }
         if (org != null) NewChatPickers(state.organizations, org, available, state.project,

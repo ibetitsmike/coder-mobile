@@ -75,6 +75,9 @@ internal class NewChat(
     var state by mutableStateOf(NewChatState())
         private set
 
+    /** The prompt is dictated, and the chat opens in voice mode. */
+    var speaking by mutableStateOf(false)
+
     private suspend fun organizations(): List<Organization> = coroutineScope {
         val permission = async { JSONObject(session.request(requests.permissions())).getBoolean("createChat") }
         val entitlements = async {
@@ -326,6 +329,7 @@ internal class NewChat(
 
     fun clear() {
         if (state.submitting) return
+        speaking = false
         val draft = state.draft.interruptedUploads().dropSkills(setOf(SkillSource.Project))
         val organization = if (entry != null) beforeEntry else state.organization
         state = NewChatState(organization = organization,

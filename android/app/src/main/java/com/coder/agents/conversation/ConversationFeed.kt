@@ -331,22 +331,26 @@ internal class ConversationFeed(
         }
     }
 
-    tailrec fun submit(action: Submission, afterTurn: Boolean = false) {
-        val scope = visitScope?.takeIf { it.isActive } ?: return
+    fun submit(action: Submission, afterTurn: Boolean = false) { trySubmit(action, afterTurn) }
+
+    /** False when the chat cannot take [action] now. */
+    tailrec fun trySubmit(action: Submission, afterTurn: Boolean): Boolean {
+        val scope = visitScope?.takeIf { it.isActive } ?: return false
         val view = state.value
-        val resolved = if (action == Submission.Send) view.sendAction() ?: return else action
+        val resolved = if (action == Submission.Send) view.sendAction() ?: return false else action
         val allowed = when (resolved) {
             is ChatCommand, is EditMessage -> view.sendAction() == resolved
             is QueueChange -> view.accepts(resolved)
             is WorkspaceChange -> view.accepts(resolved)
             is ToolReply -> view.accepts(resolved)
             Submission.Send -> view.canSend
+            is Spoken -> view.canSpeak
             Submission.Interrupt -> view.canInterrupt
             Submission.Plan -> view.editable && view.composer.pending == null && view.composer.connected
         }
-        if (!allowed) return
+        if (!allowed) return false
         val submission = SubmissionRequest(resolved, view, afterTurn)
-        if (!state.compareAndSet(view, submission.begin())) return submit(action, afterTurn)
+        if (!state.compareAndSet(view, submission.begin())) return trySubmit(action, afterTurn)
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             // A screen transition cancels the socket, not a write already accepted by the user.
             withContext(NonCancellable) {
@@ -359,6 +363,7 @@ internal class ConversationFeed(
                 if (resolved != Submission.Interrupt && resolved !is QueueChange.Promote) refresh()
             }
         }
+        return true
     }
 
     fun update(event: ChatWatch) {

@@ -45,6 +45,7 @@ import com.coder.agents.SignedIn
 import com.coder.agents.alerts.NotificationChoices
 import com.coder.agents.alerts.NotificationKind
 import com.coder.agents.alerts.backgroundMinutesKey
+import com.coder.agents.conversation.VoiceSettings
 import com.coder.agents.ui.theme.CoderTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -53,7 +54,7 @@ import okhttp3.HttpUrl
 // Sign out must stay in reach on a slow network.
 private const val settingsWait = 3_000L
 
-private enum class SettingsRoute { General, Agents, Skills, Compaction, Mcp, Secrets, Notifications, Usage, Proxy }
+private enum class SettingsRoute { General, Agents, Skills, Compaction, Mcp, Secrets, Notifications, Usage, Proxy, Voice }
 
 @Composable
 internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollState,
@@ -77,6 +78,7 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
             SettingsRoute.Notifications -> NotificationSettings(account.prefs, account.session.account.origin, back)
             SettingsRoute.Usage -> UsageSettings(account.usage, back)
             SettingsRoute.Proxy -> WorkspaceProxySettings(account.proxies, back)
+            SettingsRoute.Voice -> VoiceSettingsPage(back)
         }
         return
     }
@@ -128,6 +130,7 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
         val agentsShown = remember { rows.agents == true }
         val usageShown = remember { account.usage.hasUsage }
         val proxyShown = remember { proxies.offersChoice }
+        val voicePause = remember { if (context.offersVoice()) VoiceSettings.load(context.voicePreferences()).pause else null }
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets(top = 44.dp)))
             .verticalScroll(scroll).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.settings_title), Modifier.semantics { heading() }, style = type.title)
@@ -157,6 +160,7 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
                 SettingsLink(R.string.settings_mcp, value = rows.mcpSignIns?.let {
                     stringResource(R.string.settings_count, it.connected, it.total)
                 }) { route = SettingsRoute.Mcp }
+                if (voicePause != null) SettingsLink(R.string.voice_settings, value = voicePause.label()) { route = SettingsRoute.Voice }
                 if (secretsShown) SettingsLink(R.string.secrets_title) { route = SettingsRoute.Secrets }
             }
             if (!demo) {

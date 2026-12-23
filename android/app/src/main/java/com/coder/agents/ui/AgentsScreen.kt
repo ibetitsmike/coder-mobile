@@ -123,6 +123,8 @@ private const val FORM_CREATE = "create"
 internal class ChatSelection {
     var section by mutableStateOf(HomeSection.Agents)
     var creating by mutableStateOf(false)
+    /** A chat to open in voice mode once it shows. */
+    var speakingChat by mutableStateOf<String?>(null)
     var chatId by mutableStateOf<String?>(null)
     private var fromWorkspace = false
     var filters by mutableStateOf(ChatFilters.default)
@@ -381,9 +383,10 @@ internal fun AgentsScreen(
             when {
                 form != null -> NewChatScreen(form, projects,
                     entry = selection.creatingProjectId?.let { id -> loadedProjects.orEmpty().firstOrNull { it.id == id } },
-                    onCreated = {
+                    onCreated = { id, speaking ->
                         feed.refresh()
-                        onChat(it)
+                        onChat(id)
+                        if (speaking) selection.speakingChat = id
                     }, onBack = ::back)
                 conversation != null -> {
                     val unread = remember(feed.rows) { feed.rows.orEmpty().count { it.unread } }
@@ -392,7 +395,7 @@ internal fun AgentsScreen(
                             onOpenWorkspace = { id ->
                                 selection.workspaceId = id
                                 selection.section = HomeSection.Workspaces
-                            })
+                            }, speaking = selection.speakingChat == conversation.id, onSpeaking = { selection.speakingChat = null })
                     }
                 }
                 selection.projectPage != null -> key(selection.projectPage) {

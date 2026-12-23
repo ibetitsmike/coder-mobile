@@ -234,6 +234,7 @@ private fun OpenEntry(target: AppEntry, entries: AppEntries, signedIn: SignedIn,
             }
             form.share(target.text, files)
         }
+        form.speaking = target == Shortcut.Voice
         entries.open(selection)
     }
 }

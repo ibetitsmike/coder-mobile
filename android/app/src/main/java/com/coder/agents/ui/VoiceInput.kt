@@ -25,6 +25,15 @@ internal fun ComposerDraft.dictated(words: String): ComposerDraft {
     return copy(text = text + gap + words)
 }
 
+internal fun recognizeIntent(): Intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+    .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+    .putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
+    .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+    .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+
+internal fun Context.openAppSettings() = startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+    "package:$packageName".toUri()))
+
 private class Dictation {
     var original: ComposerDraft? = null
         private set
@@ -84,12 +93,7 @@ private class Dictation {
                 override fun onReadyForSpeech(params: Bundle?) = Unit
                 override fun onRmsChanged(rmsdB: Float) = Unit
             })
-            active.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
-                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-                putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-            })
+            active.startListening(recognizeIntent())
         } catch (_: SecurityException) {
             fail(true)
         } catch (_: UnsupportedOperationException) {
@@ -132,8 +136,7 @@ internal fun rememberVoiceInput(
     BackHandler(enabled = preview != null, onBack = voice::cancel)
     fun start() {
         if (permanentlyDenied && context.checkSelfPermission(mic) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            context.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                "package:${context.packageName}".toUri()))
+            context.openAppSettings()
         } else permission.launch(mic)
     }
     return VoiceInput(preview, preview != null && !voice.finalized, voice.error,

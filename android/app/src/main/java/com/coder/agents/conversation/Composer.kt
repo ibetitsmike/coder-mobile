@@ -54,6 +54,9 @@ internal sealed interface Submission {
     data object Interrupt : Submission
     data object Plan : Submission
 }
+
+/** What voice mode heard. It leaves the draft alone. */
+internal data class Spoken(val text: String) : Submission
 internal data class SubmissionError(val action: Submission, val message: String?, val detail: String?, val afterTurn: Boolean,
     val missing: Boolean = false)
 
@@ -104,7 +107,8 @@ internal val ConversationView.canDraft get() = owned && composer.catalog != null
 internal val ConversationView.canAttach get() = canDraft && composer.pending == null
 internal val ConversationView.editable get() = canDraft && selectedModel != null
 internal val ConversationView.busy get() = active || history?.live?.blocks?.isNotEmpty() == true
-internal val ConversationView.canSend get() = editable && composer.connected && composer.pending == null && !interrupting && composer.draft.sendable &&
+internal val ConversationView.canSpeak get() = editable && composer.connected && composer.pending == null && !interrupting
+internal val ConversationView.canSend get() = canSpeak && composer.draft.sendable &&
     composer.draft.files.none { it.deferred || it.result is UploadedFile.Workspace && it.result.workspace != record?.workspaceId }
 internal val ConversationView.canInterrupt get() = owned && busy && !interrupting && composer.pending == null
 
@@ -116,13 +120,13 @@ internal class SubmissionRequest(
     private val draft = before.composer.draft
     private val history = requireNotNull(before.history)
     private val settings = requireNotNull(before.record?.settings)
-    private val input = TurnInput((action as? ToolReply)?.text ?: draft.text, before.selectedModel?.id, before.effort,
+    private val input = TurnInput((action as? ToolReply)?.text ?: (action as? Spoken)?.text ?: draft.text, before.selectedModel?.id, before.effort,
         if (action == Submission.Send) draft.uploaded else emptyList(),
         if (action == Submission.Send) draft.skills else emptyList(),
         if (action == Submission.Send) draft.comments else emptyList())
 
     fun request(requests: ConversationRequests) = when (action) {
-        Submission.Send, is ToolReply -> requests.send(input, before.mcpIds,
+        Submission.Send, is Spoken, is ToolReply -> requests.send(input, before.mcpIds,
             afterTurn, clearPlan = action is ToolReply && action.implement, steer = action == Submission.Send && before.working)
         is EditMessage -> requests.editMessage(action.id, action.input, before.mcpIds)
         is ChatCommand -> requests.command(action)
@@ -138,9 +142,10 @@ internal class SubmissionRequest(
             action is QueueChange.Edit && action.input != null
         val composer = before.composer.copy(pending = action, error = null, sendingDraft = draft.takeIf { sending })
         return when (action) {
-            Submission.Send, is ToolReply -> before.copy(
-                history = history.copy(pending = history.pending.send(input, afterTurn, before.active, history.queue, draft.files)),
-                composer = composer.copy(draft = if (action is ToolReply) draft else draft.copy(
+            Submission.Send, is Spoken, is ToolReply -> before.copy(
+                history = history.copy(pending = history.pending.send(input, afterTurn, before.active, history.queue,
+                    if (action == Submission.Send) draft.files else emptyList())),
+                composer = composer.copy(draft = if (action != Submission.Send) draft else draft.copy(
                     text = "", files = emptyList(), skills = emptyList(), comments = emptyList()), scroll = composer.scroll + 1),
             )
             is EditMessage -> before.copy(
@@ -187,9 +192,9 @@ internal class SubmissionRequest(
                 composer = result.composer.copy(draft = draft))
             Submission.Plan -> result.planning(settings.planning)
             is ChatCommand -> result.copy(composer = result.composer.copy(draft = draft.restoredWith(composer.draft)))
-            Submission.Send, is ToolReply -> {
+            Submission.Send, is Spoken, is ToolReply -> {
                 val current = requireNotNull(view.history)
-                val restored = if (action is ToolReply) composer.draft else draft.restoredWith(composer.draft).forWorkspace(view.record?.workspaceId)
+                val restored = if (action != Submission.Send) composer.draft else draft.restoredWith(composer.draft).forWorkspace(view.record?.workspaceId)
                 result.copy(history = current.copy(pending = current.pending.failed(history.pending.nextId)),
                     composer = result.composer.copy(draft = restored, scroll = composer.scroll + 1))
             }

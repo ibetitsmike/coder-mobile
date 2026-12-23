@@ -58,7 +58,7 @@ internal val LocalOpenChat = compositionLocalOf<((String) -> Unit)?> { null }
 @Composable
 internal fun ConversationRoute(feed: ConversationFeed, onBack: () -> Unit, actions: ChatActionState,
     width: Dp, list: @Composable (Boolean) -> Unit, unread: Int, onChat: (String) -> Unit,
-    onOpenWorkspace: (String) -> Unit) {
+    onOpenWorkspace: (String) -> Unit, speaking: Boolean = false, onSpeaking: () -> Unit = {}) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var retry by remember { mutableIntStateOf(0) }
     LaunchedEffect(feed, lifecycle, retry) {
@@ -67,15 +67,25 @@ internal fun ConversationRoute(feed: ConversationFeed, onBack: () -> Unit, actio
     val view by feed.view.collectAsState()
     val pick = rememberFilePicker(view.canAttach, view.composer.draft.files,
         feed::edit, feed::upload)
-    var focusAfterGit by remember { mutableStateOf(false) }
+    var focusComposer by remember { mutableStateOf(false) }
     val panel = feed.git.panel.collectAsState().value
     val chat = view.record?.summary
     val focus = LocalFocusManager.current
     // A focused editor would open the keyboard again when the app returns.
-    val keyboard by rememberUpdatedState(WindowInsets.isImeVisible)
-    LifecycleResumeEffect(feed) { onPauseOrDispose { if (!keyboard) focus.clearFocus() } }
+    val imeVisible by rememberUpdatedState(WindowInsets.isImeVisible)
+    LifecycleResumeEffect(feed) { onPauseOrDispose { if (!imeVisible) focus.clearFocus() } }
     val panelContent = if (panel == null || chat == null) null else {
-        gitPanelContent(feed, view, chat, panel, onOpenWorkspace) { focusAfterGit = true }
+        gitPanelContent(feed, view, chat, panel, onOpenWorkspace) { focusComposer = true }
+    }
+    val voice = rememberVoiceHost(feed)
+    if (speaking) LaunchedEffect(feed) {
+        voice.open?.invoke()
+        onSpeaking()
+    }
+    val stop = { feed.submit(Submission.Interrupt) }
+    val keyboard = {
+        voice.close()
+        focusComposer = true
     }
     fun togglePanel() {
         focus.clearFocus()
@@ -100,11 +110,16 @@ internal fun ConversationRoute(feed: ConversationFeed, onBack: () -> Unit, actio
                         onPanel = if (chat == null) null else ::togglePanel, panelOpen = panelContent != null, unread = unread,
                         onActions = if (chat != null && feed.id !in actions.pending) ({ actions.show(feed.id) }) else null) {
                         view.capacity?.takeIf { view.queuedForCapacity }?.let { CapacityCallout(it, feed.origin) }
+                        if (voice.mode != null && width >= railThreshold) {
+                            VoiceModePanel(voice.mode, view, stop, voice.close, keyboard)
+                            return@ConversationScreen
+                        }
                         PinnedQuestions(view, feed::submit, questionDraft)
-                        ComposerBar(view, feed, pick, if (focusAfterGit) ({ focusAfterGit = false }) else null)
+                        ComposerBar(view, feed, pick, if (focusComposer) ({ focusComposer = false }) else null, voice.open)
                     }
                 }
             }, panel = panelContent)
+            if (voice.mode != null && width < railThreshold) VoiceModeDialog(voice.mode, view, stop, voice.close, keyboard)
         }
     }
 }

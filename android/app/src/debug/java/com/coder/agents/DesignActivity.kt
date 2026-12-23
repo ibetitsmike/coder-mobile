@@ -57,6 +57,7 @@ import com.coder.agents.ui.SecretsRemoveDialog
 import com.coder.agents.ui.ShareTargetPicker
 import com.coder.agents.ui.UsageRings
 import com.coder.agents.ui.UsageSettings
+import com.coder.agents.ui.VoiceSettingsPage
 import com.coder.agents.ui.WelcomeScreen
 import com.coder.agents.ui.WorkspaceProxySettings
 import com.coder.agents.ui.WorkspaceScreen
@@ -92,6 +93,9 @@ class DesignActivity : ComponentActivity() {
                             },
                             onContinue = { screen = "03-notifications-and-lock" },
                         )
+                        "32-voice-listening", "32-voice-working", "32-voice-speaking", "32-voice-question",
+                        "32-voice-failures" -> SampleVoice(screen.orEmpty(), ::finish)
+                        "32-voice-settings" -> VoiceSettingsPage(::finish)
                         "notification-settings" -> NotificationSettings(
                             getSharedPreferences("design-notifications", MODE_PRIVATE), "https://coder.example.com/".toHttpUrl(), ::finish,
                         )
