@@ -12,12 +12,15 @@ import com.coder.agents.auth.watch
 import com.coder.agents.conversation.PortForwardHost
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.WebSocket
@@ -32,7 +35,7 @@ internal class WorkspaceDetailFeed(
     private val session: Session,
     private val requests: BuildRequests,
     private val sockets: WebSocket.Factory = coderHttp,
-    private val wildcard: suspend () -> String? = { null },
+    private val regions: Flow<Region?> = flowOf(null),
     internal val protocol: PortProtocolPreference = PortProtocolPreference({ null }, { _, _ -> }),
     private val decoding: CoroutineDispatcher = Dispatchers.Default,
 ) {
@@ -52,11 +55,13 @@ internal class WorkspaceDetailFeed(
     var ssh by mutableStateOf<SshConfig?>(null)
         private set
     private var watching by mutableStateOf(false)
-    var appHost by mutableStateOf<String?>(null)
+    var region by mutableStateOf<Region?>(null)
         private set
+    val appHost get() = region?.wildcard
 
-    suspend fun loadHost() {
-        appHost = wildcard()
+    suspend fun followRegion(onKnown: () -> Unit = {}) = regions.collect {
+        region = it
+        onKnown()
     }
 
     fun forwardHost(row: Workspace, agent: WorkspaceAgent) =
@@ -145,7 +150,8 @@ internal class WorkspaceDetailFeed(
             }
         }
         launch { ssh = fetchSsh() }
-        val host = launch { loadHost() }
+        val regionKnown = CompletableDeferred<Unit>()
+        launch { followRegion { regionKnown.complete(Unit) } }
         launch {
             fetch()
             session.watch({ requests.watch(id) }, sockets, onOpen = { fetch(); watching = failure == null },
@@ -170,7 +176,7 @@ internal class WorkspaceDetailFeed(
                     for (agentId in agents) {
                         launch { watchMetadata(agentId) }
                         launch {
-                            host.join()
+                            regionKnown.await()
                             pollPorts(agentId)
                         }
                     }

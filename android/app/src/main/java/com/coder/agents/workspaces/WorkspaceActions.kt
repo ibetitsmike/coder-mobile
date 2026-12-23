@@ -119,6 +119,15 @@ internal class BuildRequests(private val origin: HttpUrl) {
             .addQueryParameter("width", size.columns.toString())
             .apply { target.command?.let { addQueryParameter("command", it) } }
             .build()
+
+    // issueReconnectingPTYSignedToken (api.ts:2808-2819). The server wants the
+    // address of the socket.
+    fun terminalToken(target: TerminalTarget, sessionId: String, url: HttpUrl) = Request.Builder()
+        .url(origin.resolve("/api/v2/applications/reconnecting-pty-signed-token")!!)
+        .header("baggage", "client_session_id=$sessionId")
+        .post(JSONObject().put("url", url.toString().replaceFirst("http", "ws")).put("agentID", target.agentId).jsonBody())
+        .build()
+
     val sshConfig = origin.resolve("/api/v2/deployment/ssh")!!
     fun template(row: Workspace) = api("templates", row.templateId).build()
     fun version(id: String) = api("templateversions", id).build()

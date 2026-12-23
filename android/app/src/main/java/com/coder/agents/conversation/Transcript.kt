@@ -11,7 +11,7 @@ internal fun ConversationView.forRows(live: Boolean): ConversationView = Convers
     // Editing a message waits for uploads and needs a model.
     composer = Composer(draft = ComposerDraft(model = composer.draft.model, files = composer.draft.files.filter { it.uploading }),
         catalog = composer.catalog, connected = composer.connected, pending = composer.pending, editing = composer.editing),
-    spawnModels = spawnModels, plans = plans, workspaceFailed = workspaceFailed, proxyWildcard = proxyWildcard,
+    spawnModels = spawnModels, plans = plans, workspaceFailed = workspaceFailed, region = region,
 )
 
 @Immutable

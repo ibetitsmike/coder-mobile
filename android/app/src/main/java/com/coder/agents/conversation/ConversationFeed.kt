@@ -19,6 +19,8 @@ import com.coder.agents.wire.validResourceId
 import com.coder.agents.workspaces.BuildRequests
 import com.coder.agents.workspaces.decodeListeningPorts
 import com.coder.agents.workspaces.PortProtocolPreference
+import com.coder.agents.workspaces.Region
+import com.coder.agents.workspaces.WorkspaceProxies
 import com.coder.agents.workspaces.validWorkspaceId
 import java.io.IOException
 import java.io.OutputStream
@@ -112,7 +114,7 @@ internal data class ConversationView(
     val workspaces: List<ChatWorkspace>? = null,
     val workspaceListFailed: Boolean = false,
     val workspaceFailed: Boolean = false,
-    val proxyWildcard: String? = null,
+    val region: Region? = null,
     val starting: Boolean = false,
     val startError: StartError? = null,
     val capacity: CapacityNotice? = null,
@@ -139,7 +141,7 @@ internal class ConversationFeed(
     private val drafts: MutableMap<String, Composer> = mutableMapOf(),
     private val preference: (String) -> String? = { null },
     private val save: (String, String?) -> Unit = { _, _ -> },
-    private val proxy: WorkspaceProxy = WorkspaceProxy(session),
+    private val proxies: WorkspaceProxies = WorkspaceProxies(session),
     private val skillDirectory: SkillDirectory = SkillDirectory(session),
     private val savedDrafts: ChatDraftStore? = null,
     internal val writes: ProviderKeyWrites = ProviderKeyWrites(),
@@ -496,8 +498,7 @@ internal class ConversationFeed(
                 state.update { it.copy(preferences = preferences) }
             }
             state.first { it.portForwardAgent != null }
-            val wildcard = proxy.wildcard() ?: return@launch
-            state.update { it.copy(proxyWildcard = wildcard) }
+            proxies.region.collect { region -> state.update { it.copy(region = region) } }
         }
         session.watch(
             requestUrl = { requests.stream(state.value.history!!.version) },

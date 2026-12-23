@@ -69,7 +69,7 @@ internal sealed interface SocketFrame {
     class Closing(val code: Int, val reason: String) : SocketFrame
 }
 
-private fun WebSocket.Factory.frames(request: Request) = callbackFlow<SocketFrame> {
+internal fun WebSocket.Factory.frames(request: Request) = callbackFlow<SocketFrame> {
     val socket = newWebSocket(request, object : WebSocketListener() {
         override fun onOpen(webSocket: WebSocket, response: Response) {
             trySend(SocketFrame.Open(webSocket))

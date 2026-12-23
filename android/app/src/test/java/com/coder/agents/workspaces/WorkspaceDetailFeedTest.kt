@@ -10,6 +10,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -48,9 +49,11 @@ class WorkspaceDetailFeedTest {
 
     private fun body(code: Int, text: String) = answer(Request.Builder().url(origin).build(), code, text.trimIndent())
 
+    private val region = Region("p", "primary", "Primary", null, true, null, "*.apps.example.com")
+
     private fun TestScope.detailFeed(routing: (Request) -> Response, sockets: WebSocket.Factory,
-        wildcard: suspend () -> String? = { null }) = WorkspaceDetailFeed(testSession(ownThread = true, routing = routing),
-        BuildRequests(origin), sockets, wildcard, decoding = StandardTestDispatcher(testScheduler))
+        region: Region? = null) = WorkspaceDetailFeed(testSession(ownThread = true, routing = routing),
+        BuildRequests(origin), sockets, flowOf(region), decoding = StandardTestDispatcher(testScheduler))
 
     @Test fun `initial fetch decodes the workspace and ssh config`() = runTest {
         val workspaceGets = AtomicInteger()
@@ -301,7 +304,7 @@ class WorkspaceDetailFeedTest {
         val feed = detailFeed(routing, socketFactory(mapOf(
             "/api/v2/workspaces/w/watch-ws" to { listener -> openSocket(listener) },
             "/api/v2/workspaceagents/a1/watch-metadata-ws" to { listener -> openSocket(listener) })),
-            wildcard = { "*.apps.example.com" })
+            region = region)
         val job = launch { feed.run("w") }
         withTimeout(5000) { while (feed.ports["a1"].orEmpty().isEmpty()) delay(10) }
         val row = feed.workspace!!
@@ -333,7 +336,7 @@ class WorkspaceDetailFeedTest {
         val feed = detailFeed(routing, socketFactory(mapOf(
             "/api/v2/workspaces/w/watch-ws" to { listener -> openSocket(listener) },
             "/api/v2/workspaceagents/a1/watch-metadata-ws" to { listener -> openSocket(listener) })),
-            wildcard = { "*.apps.example.com" })
+            region = region)
         val job = launch { feed.run("w") }
         withTimeout(7000) { while (feed.workspace == null || feed.appHost == null) delay(10) }
         delay(6000)
@@ -357,7 +360,7 @@ class WorkspaceDetailFeedTest {
         val feed = detailFeed(routing, socketFactory(mapOf(
             "/api/v2/workspaces/w/watch-ws" to { listener -> watch = listener; openSocket(listener) },
             "/api/v2/workspaceagents/a1/watch-metadata-ws" to { listener -> openSocket(listener) })),
-            wildcard = { "*.apps.example.com" })
+            region = region)
         val job = launch { feed.run("w") }
         withTimeout(5000) { while (feed.ports["a1"].orEmpty().isEmpty()) delay(10) }
         // The watch reports the agent no longer connected, so the poll stops
@@ -381,7 +384,7 @@ class WorkspaceDetailFeedTest {
             "/api/v2/workspaces/w/watch-ws" to { listener -> openSocket(listener) },
             "/api/v2/workspaces/x/watch-ws" to { listener -> openSocket(listener) },
             "/api/v2/workspaceagents/a1/watch-metadata-ws" to { listener -> openSocket(listener) })),
-            wildcard = { "*.apps.example.com" })
+            region = region)
         val job = launch { feed.run("w") }
         withTimeout(5000) { while (feed.ports["a1"].orEmpty().isEmpty()) delay(10) }
         val other = launch { feed.run("x") }

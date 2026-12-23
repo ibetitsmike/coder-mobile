@@ -25,6 +25,7 @@ import com.coder.agents.workspaces.WorkspaceQuery
 import java.io.IOException
 import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.flowOf
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
@@ -164,7 +165,7 @@ internal fun sampleDetailFeed(workspaces: WorkspaceController, screen: String): 
     // A deployment without a wildcard host shows no port rows, so the ports
     // samples pass the wildcard the ports poll and URLs need (DECISIONS P24).
     return WorkspaceDetailFeed(Session(account, OAuth(client)) {}, BuildRequests(origin), sockets,
-        wildcard = { if (ports) "*.coder.example.com" else null })
+        regions = flowOf(sampleRegion.takeIf { ports }))
 }
 
 private fun Workspace.matches(query: WorkspaceQuery) = (query.status == null || build.status == query.status) &&
