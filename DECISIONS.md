@@ -863,6 +863,11 @@ connection timings in its loading state for good, which a stop or delete
 build always is. The app hides the timeline once the reads end with
 nothing to draw, so a stopped workspace does not show a spinner.
 
+Android opens the history and each "Build #N" in one sheet on every screen
+size. "Build #N" also lists the build's parameter values, in the order of
+the template version. A value that the version masks or does not describe
+reads "Hidden value".
+
 ### P26 Workspace notices and read-only parameters (2026-12-10)
 
 The web shows a workspace's notifications as pills in the page's top bar
