@@ -314,10 +314,9 @@ private fun BoxScope.ConversationThread(view: ConversationView, history: Convers
             }
         }
         itemsIndexed(items, key = { _, item -> item.key }, contentType = { _, item ->
-            when {
-                item is ThreadItem.Row -> ThreadContent.Row
-                item is ThreadItem.Step && item.isTool -> ThreadContent.Tool
-                else -> ThreadContent.Text
+            when (item) {
+                is ThreadItem.Row -> ThreadContent.Row
+                is ThreadItem.Step -> if (item.isTool) ThreadContent.Tool else ThreadContent.Text
             }
         }) { index, item ->
             val dimmed = editingIndex >= 0 && index > editingIndex
