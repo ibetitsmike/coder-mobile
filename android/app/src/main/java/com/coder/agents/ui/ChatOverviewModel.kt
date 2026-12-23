@@ -8,6 +8,7 @@ import com.coder.agents.chats.pullNumber
 import com.coder.agents.chats.pullRepository
 import com.coder.agents.conversation.BoundAgent
 import com.coder.agents.conversation.BoundWorkspace
+import com.coder.agents.conversation.OverviewSection
 import com.coder.agents.git.WorkingTree
 import com.coder.agents.git.repoLabel
 import com.coder.agents.workspaces.BuildStatus
@@ -85,6 +86,15 @@ internal class ChatOverview(chat: ChatSummary, working: WorkingTree, liveStatus:
             ChatStatus.Running, ChatStatus.Interrupting, ChatStatus.Paused, is ChatStatus.Unknown -> 1
         }
     }.take(5)
+
+    fun sections(order: List<OverviewSection>?, attachments: Boolean) = (order ?: OverviewSection.entries).filter {
+        when (it) {
+            OverviewSection.Repositories -> repositories.isNotEmpty()
+            OverviewSection.Branches -> branches.isNotEmpty()
+            OverviewSection.Subagents -> subagentCount > 0
+            OverviewSection.Attachments -> attachments
+        }
+    }
 
     // Two hosts can serve the same path.
     fun label(repo: OverviewRepo) =

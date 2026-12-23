@@ -60,6 +60,8 @@ internal data class DisplayPreferences(
     val shell: String = Collapsed,
     val diff: String = Auto,
     val modifierEnter: Boolean = true,
+    /** Null on a server that does not save it. */
+    val overviewOrder: List<OverviewSection>? = null,
 ) {
     companion object {
         const val Auto = "auto"
@@ -161,6 +163,7 @@ internal class ConversationFeed(
     val git = GitFeed(session, requests, sockets)
     val earlierAttachments = EarlierAttachments { before -> session.get(requests.attachments(before)) }
     val cost = OverviewCost(costVisible, chatCost)
+    val collapsedSections = CollapsedSections(id, preference, save)
     // The panel tab this chat showed last (iOS ChatPanelModel).
     var panelTab: PanelTab
         get() = savedTab(preference("agents.last-active-tab.$id"))
@@ -517,8 +520,13 @@ internal class ConversationFeed(
             launch { loadCapacity() }
             launch { previews?.load() }
             if (returning) launch {
+                val version = orderVersion
                 val preferences = preferences() ?: return@launch
-                state.update { it.copy(preferences = preferences) }
+                state.update { view ->
+                    // A move made meanwhile is newer than this answer.
+                    val current = version == orderVersion && unsettledOrders == 0
+                    view.copy(preferences = if (current) preferences else preferences.copy(overviewOrder = view.preferences.overviewOrder))
+                }
             }
             state.first { it.portForwardAgent != null }
             proxies.region.collect { region -> state.update { it.copy(region = region) } }
@@ -575,6 +583,36 @@ internal class ConversationFeed(
 
     private suspend fun preferences() = optionalRequest {
         parsePreferences(JSONObject(session.get(requests.preferences)), defaultShell = DisplayPreferences().shell)
+    }
+
+    private val orderWrites = Mutex()
+    @Volatile private var unsettledOrders = 0
+    // Counts the moves and their ends.
+    @Volatile private var orderVersion = 0
+    private var latestOrder: List<OverviewSection>? = null
+    // What the server has, which a failed save goes back to.
+    private var savedOrder: List<OverviewSection>? = null
+
+    /** Shows and saves the order of the overview's sections. False when the server did not take it. */
+    suspend fun saveOverviewOrder(order: List<OverviewSection>): Boolean {
+        fun show(next: List<OverviewSection>?) = state.update { it.copy(preferences = it.preferences.copy(overviewOrder = next)) }
+        val previous = state.value.preferences.overviewOrder ?: return false
+        if (unsettledOrders++ == 0) savedOrder = previous
+        orderVersion++
+        latestOrder = order
+        show(order)
+        return withContext(NonCancellable) {
+            orderWrites.withLock {
+                // A later move sends the whole order.
+                val saved = if (latestOrder !== order) order else optionalRequest {
+                    parsePreferences(JSONObject(session.request(PersonalSettingsRequests(origin).overviewOrder(order)))).overviewOrder
+                }?.also { savedOrder = it }
+                orderVersion++
+                if (latestOrder === order) show(savedOrder)
+                unsettledOrders--
+                saved != null
+            }
+        }
     }
 
     private fun ConversationView.reconnecting() =
