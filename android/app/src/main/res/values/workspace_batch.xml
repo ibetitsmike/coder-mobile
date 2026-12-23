@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="batch_select">Select</string>
     <string name="batch_select_workspaces">Select workspaces</string>
-    <string name="batch_selected">%1$d selected</string>
+    <string name="batch_selected" tools:ignore="PluralsCandidate">%1$d selected</string>
     <string name="batch_done">Done selecting</string>
     <string name="batch_select_all">Select all</string>
     <string name="batch_deselect_all">Deselect all</string>
@@ -21,14 +21,14 @@
     <string name="batch_progress_favorite">Favoriting %1$d of %2$d…</string>
     <string name="batch_progress_unfavorite">Unfavoriting %1$d of %2$d…</string>
     <string name="batch_progress_delete">Deleting %1$d of %2$d…</string>
-    <string name="batch_summary_start">Started %1$d of %2$d workspaces.</string>
-    <string name="batch_summary_stop">Stopped %1$d of %2$d workspaces.</string>
-    <string name="batch_summary_update">Updated %1$d of %2$d workspaces.</string>
-    <string name="batch_summary_favorite">Favorited %1$d of %2$d workspaces.</string>
-    <string name="batch_summary_unfavorite">Unfavorited %1$d of %2$d workspaces.</string>
-    <string name="batch_summary_delete">Deletion requested for %1$d of %2$d workspaces.</string>
-    <string name="batch_summary_failed">%1$d failed.</string>
-    <string name="batch_summary_not_started">%1$d not started.</string>
+    <string name="batch_summary_start" tools:ignore="PluralsCandidate">Started %1$d of %2$d workspaces.</string>
+    <string name="batch_summary_stop" tools:ignore="PluralsCandidate">Stopped %1$d of %2$d workspaces.</string>
+    <string name="batch_summary_update" tools:ignore="PluralsCandidate">Updated %1$d of %2$d workspaces.</string>
+    <string name="batch_summary_favorite" tools:ignore="PluralsCandidate">Favorited %1$d of %2$d workspaces.</string>
+    <string name="batch_summary_unfavorite" tools:ignore="PluralsCandidate">Unfavorited %1$d of %2$d workspaces.</string>
+    <string name="batch_summary_delete" tools:ignore="PluralsCandidate">Deletion requested for %1$d of %2$d workspaces.</string>
+    <string name="batch_summary_failed" tools:ignore="PluralsCandidate">%1$d failed.</string>
+    <string name="batch_summary_not_started" tools:ignore="PluralsCandidate">%1$d not started.</string>
     <plurals name="batch_finished_start">
         <item quantity="one">Started %1$d workspace.</item>
         <item quantity="other">Started %1$d workspaces.</item>
