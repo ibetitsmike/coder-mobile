@@ -77,8 +77,6 @@ internal class MarkdownFormatter(private val source: String, private val code: S
         return if (root is Document) blocks(root, 0, 0) else inline(root)
     }
 
-    fun blocks(nodes: List<Node>): List<MarkdownBlock> = nodes.flatMap { block(it, 1, 0) }
-
     private fun blocks(parent: Node, depth: Int, nesting: Int): List<MarkdownBlock> =
         if (depth >= maxDepth) emptyList() else parent.children().flatMap { block(it, depth + 1, nesting) }.toList()
 

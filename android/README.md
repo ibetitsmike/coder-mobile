@@ -187,8 +187,9 @@ as it arrives. The finished message always appears in full.
 While a response streams, the app uses the same remend version as the
 web client to display unfinished Markdown. A partial link label is not
 clickable. This only affects the preview, not saved messages or copying.
-If the isolated JavaScript service is unavailable or the response exceeds
-16,384 UTF-16 units, the preview uses the normal Markdown parser alone.
+If the isolated JavaScript service is unavailable, or the part that can still
+change exceeds 16,384 UTF-16 units, the preview uses the normal Markdown
+parser alone.
 
 Code blocks and expanded **Read** tools support two-axis scrolling and
 local syntax highlighting. Source is passed as data to the bundled Shiki

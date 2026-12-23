@@ -106,12 +106,25 @@ class MarkdownStreamTest {
         val text = (answer + "\n\n").repeat(3)
         val stream = stream()
         var longest = 0
-        for (end in 1..text.length) stream.render(text.substring(0, end)) { tail ->
+        for (end in 1..text.length) stream.render(text.substring(0, end)) { tail, _ ->
             longest = maxOf(longest, tail.length)
             tail
         }
         assertTrue("$longest", longest <= text.split("\n\n").maxOf { it.length } * 2 + 2)
         assertTrue(stream.finishedLength > text.length * 0.9)
+    }
+
+    @Test fun `a finished block keeps the escapes of the repair and is not closed like the end`() = runBlocking {
+        val comparison = Regex("(?m)^(\\s*(?:[-*+]|\\d+[.)]) +)>(=?\\s*[$]?\\d)")
+        val tilde = Regex("(?<=\\w)~(?=\\w)")
+        fun repair(text: String, finished: Boolean) = text.replace(comparison, "$1\\\\>$2").replace(tilde, "\\\\~") + if (finished) "" else "END"
+        val text = "- >10 requests\n- >= 5 errors\n\nNext 20~25 and 30~35.\n\n1. > 3 more\n\nLast\n\nMore"
+        val stream = stream()
+        for (end in 1..text.length) {
+            val prefix = text.substring(0, end)
+            assertEquals(prefix, full(repair(prefix, false)), stream.render(prefix, ::repair))
+        }
+        assertTrue(stream.finishedLength > text.length / 2)
     }
 
     @Test fun `text that does not extend the last one is parsed again`() = runBlocking {

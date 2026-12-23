@@ -22,16 +22,16 @@ internal class MarkdownStream(private val code: SpanStyle, private val link: Col
     @Volatile private var state = State()
     val finishedLength get() = state.finishedLength
 
-    suspend fun render(source: String, repair: suspend (String) -> String = { it }): List<MarkdownBlock> {
-        val current = withContext(Dispatchers.Default) { advance(source) }
+    suspend fun render(source: String, repair: suspend (text: String, finished: Boolean) -> String = { text, _ -> text }): List<MarkdownBlock> {
+        val current = withContext(Dispatchers.Default) { advance(source, repair) }
         state = current
-        val tail = repair(source.substring(current.finishedLength))
+        val tail = repair(source.substring(current.finishedLength), false)
         return withContext(Dispatchers.Default) {
             current.finished + formatMarkdown(tail, code, link, host, streaming = true, preserveBreaks, current.limits)
         }
     }
 
-    private fun advance(source: String): State {
+    private suspend fun advance(source: String, repair: suspend (String, Boolean) -> String): State {
         // A link or footnote definition changes earlier blocks, and each one holds "]:".
         if ("]:" in source || '\r' in source) return State(source)
         val last = state.takeIf { source.startsWith(it.source) } ?: State()
@@ -45,9 +45,9 @@ internal class MarkdownStream(private val code: SpanStyle, private val link: Col
         val lastLine = tail.lastIndexOf('\n') + 1
         val open = starts.indexOfLast { it < lastLine }
         if (open <= 0) return State(source, last.finishedLength, last.finished, last.limits)
-        val formatter = MarkdownFormatter(tail, code, link, host, streaming = true, preserveBreaks, last.limits)
-        val finished = formatter.blocks(nodes.subList(0, open))
         val length = tail.lastIndexOf('\n', starts[open] - 1) + 1
+        val formatter = MarkdownFormatter(repair(tail.substring(0, length), true), code, link, host, streaming = true, preserveBreaks, last.limits)
+        val finished = formatter.format()
         return State(source, last.finishedLength + length, last.finished + finished, formatter.limits)
     }
 }
