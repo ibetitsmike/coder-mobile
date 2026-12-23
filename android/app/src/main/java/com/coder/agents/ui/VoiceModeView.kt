@@ -3,6 +3,7 @@ package com.coder.agents.ui
 import android.Manifest
 import android.content.Context
 import android.speech.SpeechRecognizer
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
@@ -146,6 +147,7 @@ internal fun VoiceModeScreen(mode: VoiceMode, view: ConversationView, stop: () -
 /** Voice mode in the composer's place, where a wide window keeps the transcript in view. */
 @Composable
 internal fun VoiceModePanel(mode: VoiceMode, view: ConversationView, stop: () -> Unit, close: () -> Unit, keyboard: () -> Unit) {
+    BackHandler(onBack = close)
     KeepScreenOn(!mode.state.muted)
     Column(Modifier.fillMaxWidth().padding(8.dp).background(CoderTheme.colors.surfaceSecondary, RoundedCornerShape(16.dp)).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
