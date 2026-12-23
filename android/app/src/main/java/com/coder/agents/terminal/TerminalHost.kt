@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.coder.agents.auth.Session
 import com.coder.agents.auth.coderHttp
+import com.coder.agents.workspaces.WorkspaceProxies
 import java.security.SecureRandom
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
@@ -43,6 +44,7 @@ internal class TerminalHost(
     private val session: Session,
     private val scope: CoroutineScope,
     private val sockets: WebSocket.Factory = coderHttp,
+    private val proxies: WorkspaceProxies? = null,
 ) {
     // The emulator starts with the first render or output.
     private class Screen(val pty: PtySession, makeEmulator: () -> TerminalEmulator) {
@@ -74,7 +76,7 @@ internal class TerminalHost(
 
     private fun newScreen(): Screen {
         lateinit var screen: Screen
-        val pty = PtySession(session, target, sessionId, sockets, size) { bytes ->
+        val pty = PtySession(session, target, sessionId, sockets, size, proxies) { bytes ->
             withContext(Dispatchers.Default) { screen.emulator.writeInput(bytes) }
         }
         screen = Screen(pty) {

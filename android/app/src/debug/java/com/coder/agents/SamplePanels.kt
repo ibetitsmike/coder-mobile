@@ -93,7 +93,7 @@ private fun samplePanelMenuView(): ConversationView {
     val workspace = BoundWorkspace.decode(row)
     val record = ChatRecord("Add rate limiting to the checkout API", ChatStatus.Waiting, false,
         "58214e84-4735-5358-88ef-730918b8fb6a", null, agent = "a3d1f8ca-04cb-562d-9f6b-3bc3702b6979")
-    return ConversationView(record = record, workspace = workspace, proxyWildcard = "*.apps.example.com")
+    return ConversationView(record = record, workspace = workspace, region = sampleRegion)
 }
 
 private const val sampleOwner = "9d2e2e42-7cb1-57e5-90c6-d2a98de60c49"

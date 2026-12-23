@@ -98,7 +98,7 @@ internal fun AgentSections(feed: WorkspaceDetailFeed, workspace: Workspace, agen
         val context = LocalContext.current
         apps.forEachIndexed { index, app ->
             if (index > 0) HorizontalDivider(color = colors.borderDefault)
-            val url = agentAppUrl(app, workspace, agent, feed.origin, feed.appHost)
+            val url = agentAppUrl(app, workspace, agent, feed.origin, feed.region)
             val name = app.name ?: app.slug
             val terminal = onTerminal.takeIf { app.command != null && !app.external }
             DetailLink(name, onClick = when {

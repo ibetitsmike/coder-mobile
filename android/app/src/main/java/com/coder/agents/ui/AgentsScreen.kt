@@ -80,7 +80,10 @@ internal fun AgentsHome(signedIn: SignedIn, selection: ChatSelection, avatarAppr
     }
     // Settings opens complete when these are here before it.
     LaunchedEffect(signedIn, lifecycle) {
-        lifecycle.repeatOnStart { if (!signedIn.settingsRows.known) signedIn.settingsRows.load() }
+        lifecycle.repeatOnStart {
+            if (!signedIn.settingsRows.known) launch { signedIn.settingsRows.load() }
+            if (!signedIn.proxies.state.value.loaded) signedIn.proxies.refetchIfStale()
+        }
     }
     fun open(id: String) {
         if (!validResourceId(id)) return

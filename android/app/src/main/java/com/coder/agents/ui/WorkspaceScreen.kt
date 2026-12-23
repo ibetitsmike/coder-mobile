@@ -211,7 +211,7 @@ internal fun WorkspaceScreen(
     controller.terminal?.let { host ->
         val workspace = (rows + listOfNotNull(linked)).firstOrNull { row -> row.agents.any { it.id == host.agentId } }
         val agent = workspace?.agents?.first { it.id == host.agentId }
-        LaunchedEffect(lifecycle, host) { lifecycle.repeatOnStart { detail.loadHost() } }
+        LaunchedEffect(lifecycle, host) { lifecycle.repeatOnStart { detail.followRegion() } }
         TerminalPage(host, agent?.lifecycle, agent?.let { detail.forwardHost(workspace, it) }, controller::closeTerminal)
         return
     }

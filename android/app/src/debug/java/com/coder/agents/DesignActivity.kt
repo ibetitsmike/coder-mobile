@@ -58,6 +58,7 @@ import com.coder.agents.ui.ShareTargetPicker
 import com.coder.agents.ui.UsageRings
 import com.coder.agents.ui.UsageSettings
 import com.coder.agents.ui.WelcomeScreen
+import com.coder.agents.ui.WorkspaceProxySettings
 import com.coder.agents.ui.WorkspaceScreen
 import com.coder.agents.ui.WorkspaceSelection
 import com.coder.agents.ui.rememberChatActions
@@ -267,6 +268,9 @@ class DesignActivity : ComponentActivity() {
                             }
                         }
                         "work-summary" -> ConversationScreen(remember { sampleSteps() }, onBack = ::finish, onRetry = {}, onOlder = {}) {}
+                        "31-workspace-proxy", "31-workspace-proxy-refreshing" -> WorkspaceProxySettings(remember {
+                            sampleProxies(refreshing = screen == "31-workspace-proxy-refreshing")
+                        }, ::finish)
                         "usage", "usage-warning", "usage-exceeded", "usage-organizations" -> UsageSettings(remember {
                             sampleUsage(when (screen) {
                                 "usage-warning" -> 45_000_000

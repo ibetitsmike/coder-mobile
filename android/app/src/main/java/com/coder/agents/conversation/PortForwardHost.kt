@@ -34,3 +34,24 @@ internal data class PortForwardHost(val wildcard: String, val agent: String, val
         }
     }
 }
+
+// Discovery needs a complete binding, but it must not depend on the wildcard it fetches.
+internal val ConversationView.portForwardAgent: BoundAgent?
+    get() {
+        val bound = workspace ?: return null
+        val agent = boundAgent ?: return null
+        if (agent.name.isBlank() || bound.name.isBlank() || bound.owner.isBlank()) return null
+        return agent
+    }
+
+// canShowPortForwarding (usePortsData.ts).
+internal val ConversationView.offersPorts get() =
+    portForwardHost != null && boundAgent?.displayApps?.contains("port_forwarding_helper") == true
+
+internal val ConversationView.portForwardHost: PortForwardHost?
+    get() {
+        val host = region?.wildcard ?: return null
+        val bound = workspace ?: return null
+        val agent = portForwardAgent ?: return null
+        return PortForwardHost(host, agent.name, bound.name, bound.owner)
+    }

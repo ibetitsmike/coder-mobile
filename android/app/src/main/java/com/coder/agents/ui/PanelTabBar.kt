@@ -132,7 +132,7 @@ internal fun AddPanelMenu(view: ConversationView, terminals: PanelTerminals?, pa
             val running = view.workspace?.status == BuildStatus.Running
             fun link(app: AgentApp): HttpUrl? {
                 val workspace = view.workspace ?: return null
-                return agentAppUrl(app, workspace.owner, workspace.name, agent?.name ?: return null, origin, view.proxyWildcard)
+                return agentAppUrl(app, workspace.owner, workspace.name, agent?.name ?: return null, origin, view.region)
             }
             fun visit(url: HttpUrl?) {
                 open = false

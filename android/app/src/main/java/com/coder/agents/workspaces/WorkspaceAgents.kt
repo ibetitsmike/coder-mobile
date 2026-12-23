@@ -243,17 +243,18 @@ internal val Workspace.opensTerminal get() =
 // getAppHref (site/src/modules/apps/apps.ts:131-168). A command app opens in
 // the terminal and an app with a custom scheme needs a desktop IDE, so neither
 // has a link here.
-internal fun agentAppUrl(app: AgentApp, workspace: Workspace, agent: WorkspaceAgent, origin: HttpUrl, host: String?) =
-    agentAppUrl(app, workspace.ownerName, workspace.name, agent.name, origin, host)
+internal fun agentAppUrl(app: AgentApp, workspace: Workspace, agent: WorkspaceAgent, origin: HttpUrl, region: Region?) =
+    agentAppUrl(app, workspace.ownerName, workspace.name, agent.name, origin, region)
 
-internal fun agentAppUrl(app: AgentApp, owner: String, workspace: String, agent: String, origin: HttpUrl, host: String?): HttpUrl? {
+internal fun agentAppUrl(app: AgentApp, owner: String, workspace: String, agent: String, origin: HttpUrl, region: Region?): HttpUrl? {
     if (app.external) return app.url?.toHttpUrlOrNull()
     if (app.command != null) return null
-    if (!host.isNullOrEmpty() && app.subdomain && app.subdomainName != null) {
+    val host = region?.wildcard
+    if (host != null && app.subdomain && app.subdomainName != null) {
         return "${origin.scheme}://${host.replace("*", app.subdomainName)}/".toHttpUrlOrNull()
     }
     // The backend redirects a path app without the trailing slash.
-    return origin.newBuilder().encodedPath("/").addPathSegment("@$owner")
+    return (region?.proxyUrl ?: origin).newBuilder().encodedPath("/").addPathSegment("@$owner")
         .addPathSegment("$workspace.$agent").addPathSegment("apps").addPathSegment(app.slug)
         .addPathSegment("").build()
 }

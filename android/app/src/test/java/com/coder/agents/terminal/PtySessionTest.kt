@@ -1,7 +1,11 @@
 package com.coder.agents.terminal
 
+import com.coder.agents.answer
 import com.coder.agents.testSession
+import com.coder.agents.workspaces.WorkspaceProxies
 import java.io.IOException
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TestTimeSource
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -14,10 +18,12 @@ import okhttp3.Request
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
+import okio.Buffer
 import okio.ByteString
 import okio.ByteString.Companion.encodeUtf8
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -54,6 +60,7 @@ class PtySessionTest {
     }
 
     private val pty = Pty()
+    private val clock = TestTimeSource()
     private val output = StringBuilder()
 
     private fun session(size: TerminalSize?): PtySession =
@@ -140,6 +147,82 @@ class PtySessionTest {
         pty.lose()
         settle(2_000)
         assertEquals(9, pty.requests.size)
+        job.cancel()
+    }
+
+    // The deployment signs tokens while `signing`. Tokyo is the saved choice.
+    private var signing = true
+    private val signed = mutableListOf<Request>()
+    private var regionRequests = 0
+
+    private suspend fun proxiedSession(prepare: suspend (WorkspaceProxies) -> Unit = { it.refetchIfStale() }): PtySession {
+        val session = testSession(ownThread = true) { request ->
+            when (request.url.encodedPath) {
+                "/api/v2/regions" -> answer(request, 200, """{"regions":[{"id":"p","name":"primary","healthy":true,"path_app_url":"https://coder.example.com"},
+                    {"id":"t","name":"tokyo","healthy":true,"path_app_url":"https://tokyo.example.com:8443"}]}""").also { regionRequests++ }
+                "/api/v2/applications/reconnecting-pty-signed-token" ->
+                    answer(request, if (signing) 200 else 500, """{"signed_token":"signed"}""").also { signed.add(request) }
+                else -> throw IOException()
+            }
+        }
+        val saved = """{"id":"t","auto":false}"""
+        val proxies = WorkspaceProxies(session, { saved }, clock = clock) { 1.0 }
+        prepare(proxies)
+        return PtySession(session, target, "visit", pty, TerminalSize(30, 100), proxies) {}
+    }
+
+    @Test fun `a workspace proxy gets a signed token instead of the session's`() = runTest {
+        val job = launch { proxiedSession().run() }
+        runCurrent()
+        val request = pty.requests.single()
+        assertEquals("https://tokyo.example.com:8443/api/v2/workspaceagents/$agent/pty", request.url.newBuilder().query(null).build().toString())
+        assertEquals("signed", request.url.queryParameter("coder_signed_app_token_23db1dde"))
+        assertEquals("token", request.url.queryParameter("reconnect"))
+        assertNull(request.header("Authorization"))
+        val issue = signed.single()
+        assertEquals("client_session_id=visit", issue.header("baggage"))
+        val body = JSONObject(Buffer().also { issue.body!!.writeTo(it) }.readUtf8())
+        assertEquals(agent, body.getString("agentID"))
+        assertEquals("ws" + request.url.newBuilder().removeAllQueryParameters("coder_signed_app_token_23db1dde").build().toString().removePrefix("http"),
+            body.getString("url"))
+        job.cancel()
+    }
+
+    @Test fun `the first connection waits for the regions and then uses the saved proxy`() = runTest {
+        val job = launch { proxiedSession { assertFalse(it.state.value.loaded) }.run() }
+        runCurrent()
+        assertEquals("tokyo.example.com", pty.requests.single().url.host)
+        assertEquals(1, regionRequests)
+        job.cancel()
+    }
+
+    @Test fun `two failed proxy handshakes fall back to the deployment until a socket opens`() = runTest {
+        val job = launch { proxiedSession().run() }
+        runCurrent()
+        clock += 15.seconds
+        pty.lose()
+        runCurrent()
+        assertEquals("a failed handshake asks for the regions again", 2, regionRequests)
+        settle(2_000)
+        pty.lose()
+        settle(4_000)
+        assertEquals(listOf("tokyo.example.com", "tokyo.example.com", "coder.example.com"), pty.requests.map { it.url.host })
+        assertEquals("Bearer first", pty.requests.last().header("Authorization"))
+        assertNull(pty.requests.last().url.queryParameter("coder_signed_app_token_23db1dde"))
+        pty.open()
+        runCurrent()
+        pty.lose()
+        settle(2_000)
+        assertEquals("tokyo.example.com", pty.requests.last().url.host)
+        job.cancel()
+    }
+
+    @Test fun `without a signed token the terminal connects to the deployment`() = runTest {
+        signing = false
+        val job = launch { proxiedSession().run() }
+        runCurrent()
+        assertEquals("coder.example.com", pty.requests.single().url.host)
+        assertEquals(1, signed.size)
         job.cancel()
     }
 

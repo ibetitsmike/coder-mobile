@@ -34,7 +34,6 @@ import com.coder.agents.conversation.ConversationFeed
 import com.coder.agents.conversation.PreviewSupport
 import com.coder.agents.conversation.previewModel
 import com.coder.agents.conversation.previewProfileName
-import com.coder.agents.conversation.WorkspaceProxy
 import com.coder.agents.conversation.UsageFeed
 import com.coder.agents.conversation.WorkspaceToolLogs
 import com.coder.agents.conversation.NewChat
@@ -50,6 +49,7 @@ import com.coder.agents.workspaces.WorkspaceController
 import com.coder.agents.workspaces.WorkspaceRequests
 import com.coder.agents.workspaces.PortProtocolPreference
 import com.coder.agents.workspaces.WorkspaceDetailFeed
+import com.coder.agents.workspaces.WorkspaceProxies
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -99,12 +99,13 @@ internal class SignedIn(
         else if (value == null) demoChoices.remove(key) else demoChoices[key] = value
     }
     val usage = UsageFeed(session)
+    val proxies = WorkspaceProxies(session, read, save)
     val settingsRows = SettingsRows(session)
     val skills = SkillDirectory(session)
     val newChat = NewChat(session, read, skills, writes, save)
     private val pages = WorkspaceRequests(session.account.origin)
     private val terminalFor: ((String, TerminalTarget) -> TerminalHost)? =
-        if (session.demo != null) null else { title, target -> TerminalHost(title, target, session, scope) }
+        if (session.demo != null) null else { title, target -> TerminalHost(title, target, session, scope, proxies = proxies) }
     private var openPreview by mutableStateOf<Boolean?>(null)
     private val previewSupport = if (session.demo != null) null else PreviewSupport(session.account.id, { openPreview == true },
         load = {
@@ -122,12 +123,11 @@ internal class SignedIn(
     val chats = DeploymentChats(session, { chat, kind -> alerts?.observe(chat, kind) })
     val pins = ProjectPins(session)
     private val drafts = ConcurrentHashMap<String, Composer>()
-    private val proxy = WorkspaceProxy(session)
-    val workspaceDetail = WorkspaceDetailFeed(session, workspaces.builds.requests, wildcard = proxy::wildcard,
+    val workspaceDetail = WorkspaceDetailFeed(session, workspaces.builds.requests, regions = proxies.region,
         protocol = PortProtocolPreference(read, save))
     private val feeds = object : LruCache<String, ConversationFeed>(4) {
         override fun create(key: String) = ConversationFeed(session, key, drafts = drafts, preference = read,
-            save = save, proxy = proxy, skillDirectory = skills, savedDrafts = savedDrafts, writes = writes,
+            save = save, proxies = proxies, skillDirectory = skills, savedDrafts = savedDrafts, writes = writes,
             costVisible = chats::showsCost, chatCost = chats::chatCost,
             terminalFor = terminalFor, portProtocol = workspaceDetail.protocol, previewSupport = previewSupport)
 

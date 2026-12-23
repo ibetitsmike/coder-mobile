@@ -112,10 +112,16 @@ class WorkspaceAgentsTest {
         val origin = "https://coder.example.com/".toHttpUrl()
         val agent = workspace().agents.first()
         val app = agent.apps.single().copy(subdomain = true, subdomainName = "code--main--dev--demo")
+        val region = Region("p", "primary", "Primary", null, true, "https://access.example.com", "*.apps.example.com")
         assertEquals("https://code--main--dev--demo.apps.example.com/",
-            agentAppUrl(app, workspace(), agent, origin, "*.apps.example.com").toString())
+            agentAppUrl(app, workspace(), agent, origin, region).toString())
         assertEquals("https://coder.example.com/@demo/dev.main/apps/code/",
-            agentAppUrl(app.copy(subdomainName = null), workspace(), agent, origin, "*.apps.example.com").toString())
+            agentAppUrl(app.copy(subdomainName = null), workspace(), agent, origin, region).toString())
+        val proxy = region.copy(name = "sydney", pathAppUrl = "https://sydney.example.com", wildcard = null)
+        assertEquals("https://sydney.example.com/@demo/dev.main/apps/code/",
+            agentAppUrl(app, workspace(), agent, origin, proxy).toString())
+        assertEquals("https://coder.example.com/@demo/dev.main/apps/code/",
+            agentAppUrl(app, workspace(), agent, origin, proxy.copy(pathAppUrl = "broken")).toString())
     }
 
     @Test fun `only current percentages and ratios fill a meter`() {
