@@ -7,11 +7,16 @@ import com.coder.agents.auth.HttpFailure
 import com.coder.agents.conversation.Organization
 import kotlinx.coroutines.CancellationException
 
+internal interface ProjectFormSource {
+    suspend fun createProject(organization: String, name: String, description: String, icon: String): ChatProject
+    suspend fun updateProject(project: ChatProject, name: String, description: String, icon: String): ChatProject
+}
+
 // The create and edit project form (ChatProjectDialog.tsx, docs/06
 // section 7.4). The limits mirror the server; lengths count code points of
 // the trimmed value (formUtils.ts:97-98).
 internal class ProjectForm(
-    private val source: ChatSource,
+    private val source: ProjectFormSource,
     // Null: create. Otherwise the project the form edits.
     val edit: ChatProject?,
     organizations: List<Organization>,

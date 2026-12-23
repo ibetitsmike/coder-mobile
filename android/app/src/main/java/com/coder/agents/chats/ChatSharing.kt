@@ -154,12 +154,25 @@ internal interface SharePicker {
     fun options(query: String): List<ShareOption>
 }
 
+// The members and groups the share pickers offer.
+internal interface ShareDirectorySource {
+    val userId: String
+    suspend fun shareDirectory(organization: String): ShareDirectory
+}
+
+internal interface ChatSharingSource : ShareDirectorySource {
+    // The deployment's web origin, for the share link ({origin}/agents/{chatId}).
+    val origin: HttpUrl
+    suspend fun chatAcl(chatId: String): ChatAcl
+    suspend fun changeAcl(chatId: String, target: ShareOption, read: Boolean)
+}
+
 // One sheet instance per open chat. A fresh model every open means stale
 // selections and errors never carry over (ChatSharingPopover.tsx:84-93),
 // and keying by the chat id keeps another chat's entries from showing.
 internal class ChatSharingModel(
     val chat: ChatSummary,
-    private val source: ChatSource,
+    private val source: ChatSharingSource,
 ) : SharePicker {
     var acl by mutableStateOf<ChatAcl?>(null)
         private set

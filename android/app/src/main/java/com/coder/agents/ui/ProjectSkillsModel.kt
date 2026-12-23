@@ -8,9 +8,9 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.setValue
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.chats.ChatProject
-import com.coder.agents.chats.ChatSource
 import com.coder.agents.chats.ProjectSkill
 import com.coder.agents.chats.ProjectSkillEdit
+import com.coder.agents.chats.ProjectSkillSource
 import com.coder.agents.chats.SKILLS_MAX_PER_OWNER
 import com.coder.agents.chats.SKILL_MAX_DISPLAY_NAME_CHARS
 import com.coder.agents.chats.SKILL_MAX_SIZE_BYTES
@@ -27,7 +27,7 @@ import kotlinx.coroutines.withContext
 // The project's skills (docs/06 section 7.7), as iOS's SkillsListModel and
 // the web's ProjectSkillsDialog.tsx.
 internal class ProjectSkillsModel(
-    val source: ChatSource,
+    val source: ProjectSkillSource,
     val project: ChatProject,
     // Invalidates the composer's skill directory after any change.
     private val onChanged: suspend () -> Unit = {},

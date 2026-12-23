@@ -9,7 +9,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -18,21 +17,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ProjectFormTest {
-    private class FakeSource : FakeChatSource() {
+    private class FakeSource : ProjectFormSource {
         var createFailure: Exception? = null
         var created: List<String>? = null
         var updated: List<String>? = null
         var gate: CompletableDeferred<Unit>? = null
         private val project = ChatProject("p", "Project", organization = "org-a", update = true)
 
-        override val userId = "me"
-        override val origin = "https://coder.example.com".toHttpUrl()
-        override val writes = ChatWrites { _, _ -> }
-        override suspend fun propose(id: String) = "proposed"
-        override suspend fun workspaceName(chat: ChatSummary): String? = null
-        override suspend fun page(query: ChatQuery, offset: Int) = ChatPage(emptyList(), 0)
-        override suspend fun projects(): List<ChatProject> = emptyList()
-        override suspend fun organizations(): List<Organization> = emptyList()
         override suspend fun createProject(organization: String, name: String, description: String, icon: String): ChatProject {
             createFailure?.let { throw it }
             gate?.await()
@@ -45,20 +36,6 @@ class ProjectFormTest {
             updated = listOf(name, description, icon)
             return project
         }
-        override suspend fun deleteProject(project: ChatProject) = Unit
-    override suspend fun projectSkills(project: ChatProject): List<ProjectSkill> = emptyList()
-    override suspend fun projectSkill(project: ChatProject, name: String): ProjectSkillDetail =
-        error("not called")
-    override suspend fun saveProjectSkill(project: ChatProject, name: String?, edit: ProjectSkillEdit) = Unit
-    override suspend fun deleteProjectSkill(project: ChatProject, name: String) = Unit
-        override suspend fun showsCost() = false
-        override suspend fun chatCost(root: String): ChatCost? = null
-        override suspend fun chatAcl(chatId: String): ChatAcl = ChatAcl()
-        override suspend fun changeAcl(chatId: String, target: ShareOption, read: Boolean) = Unit
-        override suspend fun shareDirectory(organization: String) =
-            ShareDirectory(emptyList(), emptyList())
-        override suspend fun shareAllowed(chat: ChatSummary) = false
-        override suspend fun watch(onOpen: () -> Unit, onUpdate: (ChatWatch) -> Unit) = Unit
     }
 
     private val orgs = listOf(

@@ -19,7 +19,8 @@ class ProjectAccessTest {
     private val project = ChatProject("p", "Storefront", organization = "org", update = true, share = true)
     private val sam = ShareOption.User(ShareMember("u2", "sam", null, "sam@example.com"))
 
-    private class Source : FakeChatSource() {
+    private class Source : ProjectAccessSource {
+        override val userId = "me"
         var entries = listOf(
             ProjectAccessEntry("own", "Alex", "alex"),
             ProjectAccessEntry("me", "Demo", "demo", role = "admin"),

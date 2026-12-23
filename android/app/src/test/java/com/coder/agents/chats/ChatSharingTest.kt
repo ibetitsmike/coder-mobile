@@ -1,6 +1,5 @@
 package com.coder.agents.chats
 
-import com.coder.agents.conversation.Organization
 import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.runBlocking
@@ -25,30 +24,11 @@ class ChatSharingTest {
         var aclFailure: Exception? = null,
         var changeFailure: Exception? = null,
         var directoryFailure: Exception? = null,
-        var allowed: Boolean = true,
-    ) : FakeChatSource() {
+    ) : ChatSharingSource {
         val changes = mutableListOf<Triple<String, String, Boolean>>()
         var refetches = 0
         override val userId = "me"
         override val origin = "https://coder.example.com".toHttpUrl()
-        override val writes = ChatWrites { _, _ -> }
-        override suspend fun propose(id: String) = "proposed"
-        override suspend fun workspaceName(chat: ChatSummary): String? = null
-        override suspend fun page(query: ChatQuery, offset: Int) = ChatPage(emptyList(), 0)
-        override suspend fun projects(): List<ChatProject> = emptyList()
-        override suspend fun organizations(): List<Organization> = emptyList()
-        override suspend fun createProject(organization: String, name: String, description: String, icon: String) =
-            error("not called")
-        override suspend fun updateProject(project: ChatProject, name: String, description: String, icon: String) =
-            error("not called")
-        override suspend fun deleteProject(project: ChatProject) = error("not called")
-    override suspend fun projectSkills(project: ChatProject): List<ProjectSkill> = emptyList()
-    override suspend fun projectSkill(project: ChatProject, name: String): ProjectSkillDetail =
-        error("not called")
-    override suspend fun saveProjectSkill(project: ChatProject, name: String?, edit: ProjectSkillEdit) = Unit
-    override suspend fun deleteProjectSkill(project: ChatProject, name: String) = Unit
-        override suspend fun showsCost() = false
-        override suspend fun chatCost(root: String): ChatCost? = null
         override suspend fun chatAcl(chatId: String): ChatAcl {
             refetches++
             aclFailure?.let { throw it }
@@ -77,8 +57,6 @@ class ChatSharingTest {
                 ),
             )
         }
-        override suspend fun shareAllowed(chat: ChatSummary) = allowed
-        override suspend fun watch(onOpen: () -> Unit, onUpdate: (ChatWatch) -> Unit) = Unit
     }
 
     @Test fun `the acl decodes users and groups and tolerates missing fields`() {
