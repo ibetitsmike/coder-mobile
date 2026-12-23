@@ -23,6 +23,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -234,6 +235,8 @@ internal fun ConversationScreen(view: ConversationView, onBack: (() -> Unit)?, o
     }
 }
 
+internal const val threadEnd = "end"
+
 private data class ThreadAnchor(val key: Any, val offset: Int)
 
 private enum class ThreadContent { Row, Tool, Text }
@@ -268,6 +271,10 @@ private fun BoxScope.ConversationThread(view: ConversationView, history: Convers
     val liveView = remember(view) { view.forRows(live = true) }
     val scope = rememberCoroutineScope()
     var follow by rememberSaveable { mutableStateOf(true) }
+    // The work the user opened last, which stays in view until they scroll.
+    var opened by rememberSaveable { mutableStateOf<String?>(null) }
+    var revealing by remember { mutableStateOf(false) }
+    val openedWork by rememberUpdatedState(opened?.let { items.openedWork(it, view.active) })
     var lastScroll by rememberSaveable { mutableIntStateOf(0) }
     var anchor by remember(history.resetVersion) { mutableStateOf<ThreadAnchor?>(null) }
     fun earlier() {
@@ -282,12 +289,30 @@ private fun BoxScope.ConversationThread(view: ConversationView, history: Convers
         snapshotFlow { list.isScrollInProgress to list.layoutInfo }.collect { (scrolling, layout) ->
             if (layout.totalItemsCount == 0) return@collect
             if (scrolling) anchor = null
+            if (scrolling && !revealing) opened = null
+            if (opened != null) return@collect
             if (scrolling || !list.canScrollForward) follow = !list.canScrollForward
             else if (follow) list.requestScrollToItem(layout.totalItemsCount - 1)
         }
     }
+    val largestStep = with(LocalDensity.current) { 40.dp.toPx() }
+    LaunchedEffect(list, opened) {
+        if (opened == null) return@LaunchedEffect
+        // The steps are in the layout from the next frame on.
+        withFrameNanos { }
+        snapshotFlow { openedWork?.takeIf { list.layoutInfo.distance(it) > 0 } }.collect { work ->
+            if (work == null) return@collect
+            revealing = true
+            try {
+                list.reveal(work, largestStep)
+            } finally {
+                revealing = false
+            }
+        }
+    }
     LaunchedEffect(view.composer.scroll) {
         if (view.composer.scroll > lastScroll) {
+            opened = null
             follow = true
             list.requestScrollToItem(Int.MAX_VALUE)
         }
@@ -357,6 +382,7 @@ private fun BoxScope.ConversationThread(view: ConversationView, history: Convers
                         val keep = { if (row.key !in keptWork) keptWork = keptWork + row.key }
                         ConversationRow(item, rowView, transcript, rowTools, feed, receipts, keep) {
                             if (!item.expanded) follow = false
+                            opened = if (item.expanded) null else row.expansionKeys.first()
                             keep()
                             expandedWork = expandedWork + row.expansionKeys.associateWith { !item.expanded }
                         }
@@ -377,7 +403,7 @@ private fun BoxScope.ConversationThread(view: ConversationView, history: Convers
         }
         // A tall last message needs a separate end target. A zero-height target can drop out
         // of the visible items on remeasure and keep triggering another scroll.
-        item(key = "end") { Spacer(Modifier.height(1.dp)) }
+        item(key = threadEnd) { Spacer(Modifier.height(1.dp)) }
     }
     // Growing text can overflow for one layout pass before the follow scroll lands.
     if (!follow && list.canScrollForward) {
