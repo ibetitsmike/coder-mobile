@@ -1360,7 +1360,7 @@ unnecessary (2026-12-23). This changes P14 for Android:
   needs attention. Its popover has the percentage and the token counts.
 - Screen readers still hear the number of servers and the percentage.
 
-### P44 The open steps card on iOS is one tight list (2026-12-23)
+### P46 The open steps card on iOS is one tight list (2026-12-23)
 
 Inside an open steps card, thoughts, calls and the live status are rows of at
 least 34 pt that touch (product owner, 2026-12-23: the old spacing was "extremely
