@@ -20,6 +20,7 @@ import org.json.JSONObject
 
 internal val coderHttp = OkHttpClient.Builder()
     .followRedirects(false)
+    // A write must not reach the deployment twice. Reads turn this on in receive.
     .retryOnConnectionFailure(false)
     .callTimeout(15, TimeUnit.SECONDS)
     // Without pings a socket on a lost network would look connected for minutes.
@@ -100,7 +101,9 @@ private suspend fun <T> OkHttpClient.receive(request: Request, maxBytes: Long, r
 
 private suspend fun <T> OkHttpClient.receive(request: Request, read: (ResponseBody?) -> T): T =
     suspendCancellableCoroutine { continuation ->
-        val call = newCall(request)
+        // OkHttp notices that the server closed a kept connection before it sends a write, but not before a read.
+        val client = if (request.method == "GET") newBuilder().retryOnConnectionFailure(true).build() else this
+        val call = client.newCall(request)
         continuation.invokeOnCancellation { call.cancel() }
         call.enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) = continuation.resumeWithException(e)
