@@ -10,7 +10,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -144,13 +143,9 @@ internal fun NewChatScreen(
             if (state.enabled) form::toggleMcp else null, dashboard, showEmpty = true)
         val voice = rememberVoiceInput(state.draft, state.enabled, form::edit)
         val typing = state.enabled && voice.preview == null
-        var dictated by rememberSaveable { mutableStateOf(false) }
-        LaunchedEffect(form.speaking, voice.start != null) {
-            if (!form.speaking || dictated) return@LaunchedEffect
-            voice.start?.let {
-                dictated = true
-                it()
-            }
+        if (form.dictates && voice.start != null) LaunchedEffect(form) {
+            form.dictationStarted()
+            voice.start()
         }
         val usage = rememberComposerContext()
         val projectAction = remember(state.skillScope) { mutableStateOf<SkillOption?>(null) }

@@ -24,6 +24,16 @@ class AppEntriesTest {
         assertFalse(selection.creating)
     }
 
+    @Test fun `the voice tile opens a new chat`() {
+        selection.section = HomeSection.Settings
+        entries.receive("com.coder.agents.VOICE")
+        assertEquals(Shortcut.Voice, entries.pending)
+        entries.open(selection)
+        assertEquals(HomeSection.Agents, selection.section)
+        assertTrue(selection.creating)
+        assertNull(entries.pending)
+    }
+
     @Test fun `latest valid destination wins and sign out drops pending navigation`() {
         entries.receive("com.coder.agents.NEW_CHAT")
         entries.receive("com.coder.agents.WORKSPACES")

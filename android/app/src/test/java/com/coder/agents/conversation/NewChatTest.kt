@@ -126,6 +126,16 @@ class NewChatTest {
         assertTrue(form.state.enabled)
     }
 
+    @Test fun `a spoken chat dictates once and stays spoken until the form ends`() {
+        val form = form()
+        form.speak(true)
+        form.dictationStarted()
+        assertTrue(form.speaking)
+        assertFalse(form.dictates)
+        form.clear()
+        assertFalse(form.speaking)
+    }
+
     @Test fun `a provider key change makes the loaded form stale until it loads again`() = runBlocking {
         val form = form()
         form.load()
