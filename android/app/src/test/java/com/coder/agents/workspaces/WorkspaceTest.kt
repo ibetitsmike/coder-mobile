@@ -21,8 +21,8 @@ class WorkspaceTest {
         val page = decodeWorkspacePage(body)
         assertEquals(15, page.total)
         assertEquals(15, page.rows.distinctBy { it.id }.size)
-        assertEquals(List(5) { "running" } + List(10) { "stopped" }, page.rows.map { it.build.status })
-        assertTrue(page.rows.all { it.lastUsed != null && !it.build.active && it.build.jobStatus == "succeeded" })
+        assertEquals(List(5) { BuildStatus.Running } + List(10) { BuildStatus.Stopped }, page.rows.map { it.build.status })
+        assertTrue(page.rows.all { it.lastUsed != null && !it.build.active && it.build.jobStatus == BuildStatus.Succeeded })
     }
 
     @Test fun `visible error and update policy come from the current template and build`() {
@@ -39,7 +39,7 @@ class WorkspaceTest {
             .put("dormant_at", "2026-12-02T00:00:00Z").put("deleting_at", JSONObject.NULL)
         row.getJSONObject("latest_build").put("status", "future").put("has_external_agent", true)
         val other = decodeWorkspace(row)
-        assertEquals("future", other.build.status)
+        assertEquals(BuildStatus.Unknown("future"), other.build.status)
         assertFalse(other.build.active || other.requiresUpdate)
         assertEquals("Linux dev", other.template)
         assertTrue(other.dormant && !other.deleting && other.build.external)
@@ -65,11 +65,11 @@ class WorkspaceTest {
 
     @Test fun `all five active build statuses request fast refresh`() {
         val build = decodeWorkspace(JSONObject(sample)).build
-        for (phase in listOf("pending", "starting", "stopping", "deleting", "canceling")) {
-            assertTrue(phase, build.copy(status = phase).active)
+        for (phase in listOf(BuildStatus.Pending, BuildStatus.Starting, BuildStatus.Stopping, BuildStatus.Deleting, BuildStatus.Canceling)) {
+            assertTrue(phase.wire, build.copy(status = phase).active)
         }
-        for (phase in listOf("running", "stopped", "failed", "deleted", "canceled")) {
-            assertFalse(phase, build.copy(status = phase).active)
+        for (phase in listOf(BuildStatus.Running, BuildStatus.Stopped, BuildStatus.Failed, BuildStatus.Deleted, BuildStatus.Canceled)) {
+            assertFalse(phase.wire, build.copy(status = phase).active)
         }
     }
 

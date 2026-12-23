@@ -173,15 +173,15 @@ class ProjectsTest {
 
     @Test fun `loaded activity follows the needs attention, running, unread precedence`() {
         val me = "9d2e2e42-7cb1-57e5-90c6-d2a98de60c49"
-        fun row(status: String, unread: Boolean = false, project: String = "p") = ChatSummary(
+        fun row(status: ChatStatus, unread: Boolean = false, project: String = "p") = ChatSummary(
             "1", "t", status, Instant.now(), unread = unread, projectId = project, ownerId = me,
         )
         val rows = listOf(
-            row("error"),
-            row("running", project = "r"),
-            row("waiting", unread = true, project = "d"),
-            row("waiting", project = "d"),
-            row("waiting", project = "q"),
+            row(ChatStatus.Error),
+            row(ChatStatus.Running, project = "r"),
+            row(ChatStatus.Waiting, unread = true, project = "d"),
+            row(ChatStatus.Waiting, project = "d"),
+            row(ChatStatus.Waiting, project = "q"),
         )
         val marks = loadedActivity(rows, me)
         assertEquals(ProjectActivity(ProjectActivityKind.NeedsAttention), marks.getValue("p"))
@@ -359,7 +359,7 @@ class ProjectsTest {
         assertEquals(2, loads)
         job.cancelAndJoin()
 
-        val chat = ChatSummary("c", "T", "waiting", Instant.EPOCH, projectId = "p")
+        val chat = ChatSummary("c", "T", ChatStatus.Waiting, Instant.EPOCH, projectId = "p")
         fun counts(kind: String, chat: ChatSummary) = ChatWatch(kind, chat, null, null, null).changesProjectSummaries
         assertTrue(counts("status_change", chat))
         assertTrue(counts("project_change", chat.copy(projectId = null)))

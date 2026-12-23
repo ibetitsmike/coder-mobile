@@ -2,8 +2,10 @@ package com.coder.agents.conversation
 
 import com.coder.agents.auth.Session
 import com.coder.agents.auth.watch
+import com.coder.agents.chats.ChatStatus
 import com.coder.agents.chats.optional
 import com.coder.agents.workspaces.AgentApp
+import com.coder.agents.workspaces.BuildStatus
 import com.coder.agents.workspaces.decodeAgentApps
 import com.coder.agents.workspaces.strings
 import com.coder.agents.workspaces.validWorkspaceId
@@ -38,7 +40,7 @@ internal data class BoundWorkspace(
     val name: String,
     val ownerId: String = "",
     val build: String? = null,
-    val status: String? = null,
+    val status: BuildStatus? = null,
     val agents: Map<String, BoundAgent> = emptyMap(),
     val connectedRoot: Boolean = false,
     val logsOverflowed: Boolean = false,
@@ -56,7 +58,7 @@ internal data class BoundWorkspace(
     val transition: String? = null,
 ) {
     fun uploads(agent: String?) = agents[agent]?.connected ?: connectedRoot
-    fun unresolved(agent: String?) = status == "running" && agents.isNotEmpty() && agent !in agents
+    fun unresolved(agent: String?) = status == BuildStatus.Running && agents.isNotEmpty() && agent !in agents
 
     companion object {
         fun decode(workspace: JSONObject): BoundWorkspace {
@@ -70,7 +72,7 @@ internal data class BoundWorkspace(
                 ownerId = workspace.optional("owner_id").orEmpty(),
                 owner = workspace.string("owner_name"),
                 build = build.string("id").takeIf(::validWorkspaceId),
-                status = build?.optional("status"),
+                status = build?.optional("status")?.let(BuildStatus::of),
                 agents = agents.associate { row ->
                     val id = row.getString("id")
                     id to BoundAgent(
@@ -112,14 +114,11 @@ internal data class BoundWorkspace(
 internal enum class StartAction { Start, Update }
 
 internal fun BoundWorkspace.startAction(): StartAction? {
-    val status = status ?: return null
-    if (status !in stoppedStatuses) return null
+    if (status?.halted != true) return null
     if (outdated && requiresActiveVersion) return StartAction.Update
-    if (status == "failed" && transition != "start") return null
+    if (status == BuildStatus.Failed && transition != "start") return null
     return StartAction.Start
 }
-
-internal val stoppedStatuses = setOf("stopped", "failed", "canceled")
 
 internal val ConversationView.boundAgent get() = workspace?.agents?.get(record?.agent)
 
@@ -143,7 +142,7 @@ internal suspend fun MutableStateFlow<ConversationView>.watchWorkspace(
             while (true) {
                 delay(30_000)
                 val record = value.record
-                if (record?.status != "running" || record.archived) refresh()
+                if (record?.status != ChatStatus.Running || record.archived) refresh()
             }
         }
     }

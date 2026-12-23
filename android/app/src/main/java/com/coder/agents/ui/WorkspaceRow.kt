@@ -35,6 +35,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.coder.agents.R
 import com.coder.agents.ui.theme.CoderTheme
 import com.coder.agents.ui.theme.largeTextScale
+import com.coder.agents.workspaces.BuildStatus
 import com.coder.agents.workspaces.Workspace
 import java.time.Duration
 import java.time.Instant
@@ -43,7 +44,7 @@ import kotlinx.coroutines.delay
 internal data class WorkspaceRowData(
     val name: String,
     val template: String,
-    val status: String,
+    val status: BuildStatus,
     val buildError: String?,
     val starting: Boolean,
     val subtitleDate: Instant?,
@@ -56,8 +57,8 @@ internal data class WorkspaceRowData(
 // Keep clock ticks out of the fade target. Only the displayed timestamp matters.
 internal fun Workspace.rowData(userId: String, icon: ImageBitmap?, caption: String? = null,
     highlight: Boolean = false): WorkspaceRowData {
-    val starting = build.status == "starting" && build.initiator == userId && build.created != null
-    val failed = build.status == "failed"
+    val starting = build.status == BuildStatus.Starting && build.initiator == userId && build.created != null
+    val failed = build.status == BuildStatus.Failed
     return WorkspaceRowData(
         name = displayName(userId),
         template = template,
@@ -108,7 +109,7 @@ internal fun WorkspaceRow(row: WorkspaceRowData, now: Instant, modifier: Modifie
             Text(
                 row.subtitle(now),
                 style = CoderTheme.type.listSupporting,
-                color = if (row.status == "failed") colors.contentDestructive else colors.contentSecondary,
+                color = if (row.status == BuildStatus.Failed) colors.contentDestructive else colors.contentSecondary,
                 maxLines = if (largeText || header) 2 else 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -119,7 +120,7 @@ internal fun WorkspaceRow(row: WorkspaceRowData, now: Instant, modifier: Modifie
 }
 
 @Composable
-private fun Trailing(status: String, caption: String?, highlight: Boolean) {
+private fun Trailing(status: BuildStatus, caption: String?, highlight: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(5.dp), horizontalAlignment = Alignment.End) {
         WorkspaceStatusBadge(status)
         if (caption != null) {
@@ -135,23 +136,23 @@ private fun Trailing(status: String, caption: String?, highlight: Boolean) {
 }
 
 @Composable
-internal fun WorkspaceStatusBadge(status: String) {
-    StatusBadge(status, workspaceBadge(status), running = status == "running")
+internal fun WorkspaceStatusBadge(status: BuildStatus) {
+    StatusBadge(status, workspaceBadge(status), running = status == BuildStatus.Running)
 }
 
 @Composable
-internal fun BuildJobBadge(status: String) {
+internal fun BuildJobBadge(status: BuildStatus) {
     val badge = when (status) {
-        "succeeded" -> WorkspaceBadge.Green
-        "failed" -> WorkspaceBadge.Red
-        "pending", "running", "canceling" -> WorkspaceBadge.Sky
+        BuildStatus.Succeeded -> WorkspaceBadge.Green
+        BuildStatus.Failed -> WorkspaceBadge.Red
+        BuildStatus.Pending, BuildStatus.Running, BuildStatus.Canceling -> WorkspaceBadge.Sky
         else -> WorkspaceBadge.Neutral
     }
     StatusBadge(status, badge, running = false)
 }
 
 @Composable
-private fun StatusBadge(status: String, badge: WorkspaceBadge, running: Boolean) {
+private fun StatusBadge(status: BuildStatus, badge: WorkspaceBadge, running: Boolean) {
     val colors = CoderTheme.colors
     val shape = RoundedCornerShape(6.dp)
     val (content, surface, border) = when (badge) {
@@ -168,44 +169,44 @@ private fun StatusBadge(status: String, badge: WorkspaceBadge, running: Boolean)
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (running) Box(Modifier.size(6.dp).background(content, CircleShape))
-        if (status == "starting" || status == "stopping" || status == "canceling" || status == "deleting") {
+        if (status.changing && status != BuildStatus.Pending) {
             CoderSpinner(size = 10.dp, tint = content, label = null)
         }
-        val res = workspaceStatusRes(status)
-        Text(if (res == 0) status else stringResource(res), style = CoderTheme.type.caption, color = content, maxLines = 1)
+        Text(status.label?.let { stringResource(it) } ?: status.wire, style = CoderTheme.type.caption, color = content, maxLines = 1)
     }
 }
 
 private enum class WorkspaceBadge { Green, Sky, Orange, Red, Neutral }
 
-private fun workspaceBadge(status: String) = when (status) {
-    "running" -> WorkspaceBadge.Green
-    "starting", "stopping", "pending" -> WorkspaceBadge.Sky
-    "deleting", "deleted" -> WorkspaceBadge.Orange
-    "failed" -> WorkspaceBadge.Red
-    else -> WorkspaceBadge.Neutral
+private fun workspaceBadge(status: BuildStatus) = when (status) {
+    BuildStatus.Running -> WorkspaceBadge.Green
+    BuildStatus.Starting, BuildStatus.Stopping, BuildStatus.Pending -> WorkspaceBadge.Sky
+    BuildStatus.Deleting, BuildStatus.Deleted -> WorkspaceBadge.Orange
+    BuildStatus.Failed -> WorkspaceBadge.Red
+    BuildStatus.Stopped, BuildStatus.Canceling, BuildStatus.Canceled, BuildStatus.Succeeded, is BuildStatus.Unknown ->
+        WorkspaceBadge.Neutral
 }
 
-internal fun workspaceStatusRes(status: String) = when (status) {
-    "succeeded" -> R.string.ws_job_succeeded
-    "running" -> R.string.conversation_running
-    "starting" -> R.string.workspace_status_starting
-    "stopping" -> R.string.workspace_status_stopping
-    "stopped" -> R.string.workspace_status_stopped
-    "failed" -> R.string.workspace_status_failed
-    "pending" -> R.string.workspace_status_pending
-    "canceling" -> R.string.workspace_status_canceling
-    "canceled" -> R.string.workspace_status_canceled
-    "deleting" -> R.string.workspace_status_deleting
-    "deleted" -> R.string.workspace_status_deleted
-    else -> 0
+internal val BuildStatus.label: Int? get() = when (this) {
+    BuildStatus.Succeeded -> R.string.ws_job_succeeded
+    BuildStatus.Running -> R.string.conversation_running
+    BuildStatus.Starting -> R.string.workspace_status_starting
+    BuildStatus.Stopping -> R.string.workspace_status_stopping
+    BuildStatus.Stopped -> R.string.workspace_status_stopped
+    BuildStatus.Failed -> R.string.workspace_status_failed
+    BuildStatus.Pending -> R.string.workspace_status_pending
+    BuildStatus.Canceling -> R.string.workspace_status_canceling
+    BuildStatus.Canceled -> R.string.workspace_status_canceled
+    BuildStatus.Deleting -> R.string.workspace_status_deleting
+    BuildStatus.Deleted -> R.string.workspace_status_deleted
+    is BuildStatus.Unknown -> null
 }
 
 internal fun Workspace.displayName(userId: String) = if (ownerId == userId) name else "$ownerName/$name"
 
 @Composable
 private fun WorkspaceRowData.subtitle(now: Instant): String {
-    if (status == "failed") return buildError ?: stringResource(R.string.ws_build_failed)
+    if (status == BuildStatus.Failed) return buildError ?: stringResource(R.string.ws_build_failed)
     val date = subtitleDate ?: return template
     val clock = if (starting && startupClockWindow(date, now)) startupClock(date) else now
     val elapsed = Duration.between(date, clock)

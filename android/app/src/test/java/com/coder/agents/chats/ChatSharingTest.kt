@@ -13,7 +13,7 @@ import org.junit.Test
 
 class ChatSharingTest {
     private val origin = "https://coder.example.com".toHttpUrl()
-    private val chat = ChatSummary("chat", "Title", "waiting", Instant.EPOCH,
+    private val chat = ChatSummary("chat", "Title", ChatStatus.Waiting, Instant.EPOCH,
         ownerId = "me", organizationId = "org")
 
     private fun user(id: String) = ShareOption.User(ShareMember(id, id, null, null))

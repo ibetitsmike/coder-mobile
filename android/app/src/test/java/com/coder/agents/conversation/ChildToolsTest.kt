@@ -1,5 +1,6 @@
 package com.coder.agents.conversation
 
+import com.coder.agents.chats.ChatStatus
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -181,7 +182,7 @@ class ChildToolsTest {
         val spawn = message(call("s", "spawn_explore_agent", JSONObject().put("title", "Reader")))
         val live = MessageContent().append(done("s", JSONObject().put("chat_id", "c")), true)
             .append(call("w", "wait_agent", JSONObject().put("chat_id", "c")), true)
-        val tools = Transcript(listOf(spawn), "running").Tools(live.results)
+        val tools = Transcript(listOf(spawn), ChatStatus.Running).Tools(live.results)
         val wait = live.blocks.single() as MessageBlock.Tool
         val target = tools.children.describe(wait, null)!!
         assertTrue(wait.live)
@@ -199,7 +200,7 @@ class ChildToolsTest {
     @Test fun `status override and timeout respect failed and completed calls`() {
         fun status(raw: Any, running: Boolean = true, failed: Boolean = false, override: String? = null): ChildStatus {
             val result = message(done("s", raw).put("is_error", failed)).content.results.getValue("s")
-            return childStatus(result, result.value.fields(), running, override)
+            return childStatus(result, result.value.fields(), running, override?.let(ChatStatus::of))
         }
         val pending = JSONObject().put("subagent_status", "running")
         for (value in listOf("pending", "running", "awaiting", "future")) {
@@ -239,7 +240,7 @@ class ChildToolsTest {
 
     @Test fun `an unresolved live child updates the inferred title and variant and resets to durable`() {
         val spawn = message(call("s", "spawn_agent", JSONObject().put("chat_id", "c1")))
-        val transcript = Transcript(listOf(spawn), "running")
+        val transcript = Transcript(listOf(spawn), ChatStatus.Running)
         val durable = transcript.tools(emptyMap())
         assertNull(durable.children.waitFor("c1").title)
         assertEquals(ChildVariant.General, durable.children.waitFor("c1").variant)

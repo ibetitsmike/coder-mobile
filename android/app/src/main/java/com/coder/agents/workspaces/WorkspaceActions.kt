@@ -27,37 +27,38 @@ internal fun Workspace.actions(access: WorkspaceAccess): List<WorkspaceAction> =
     if (deleting || build.external) return@buildList
     val canStart = access.start && !requiresUpdate && build.version != null
     when (build.status) {
-        "running" -> {
+        BuildStatus.Running -> {
             if (access.stop) {
                 add(WorkspaceAction.Stop)
                 if (canStart) add(WorkspaceAction.Restart)
                 if (outdated && access.start) add(WorkspaceAction.Update)
             }
         }
-        "stopped", "canceled" -> {
+        BuildStatus.Stopped, BuildStatus.Canceled -> {
             if (canStart) add(WorkspaceAction.Start)
-            if (build.status == "canceled" && access.stop) add(WorkspaceAction.Stop)
+            if (build.status == BuildStatus.Canceled && access.stop) add(WorkspaceAction.Stop)
             if (outdated && access.start) add(WorkspaceAction.Update)
         }
-        "failed" -> {
+        BuildStatus.Failed -> {
             if (build.transition !in setOf("start", "stop")) return@buildList
             if (access.stop && (build.transition == "stop" || canStart)) add(WorkspaceAction.Retry)
             if (outdated && access.start) add(WorkspaceAction.Update)
         }
-        "pending", "starting", "stopping", "deleting" -> {
-            if (access.update && (build.jobStatus == "pending" ||
-                    (build.jobStatus == "running" && (allowsCancel || access.siteOwner)))) add(WorkspaceAction.Cancel)
+        BuildStatus.Pending, BuildStatus.Starting, BuildStatus.Stopping, BuildStatus.Deleting -> {
+            if (access.update && (build.jobStatus == BuildStatus.Pending ||
+                    (build.jobStatus == BuildStatus.Running && (allowsCancel || access.siteOwner)))) add(WorkspaceAction.Cancel)
         }
+        BuildStatus.Canceling, BuildStatus.Deleted, BuildStatus.Succeeded, is BuildStatus.Unknown -> Unit
     }
 }
 
 // canAcceptJobs (site/src/modules/workspaces/actions.ts:51-195). The web shows
 // Delete without a permission check and lets the server refuse it.
-internal val Workspace.canDelete get() = build.status in setOf("running", "stopped", "canceled", "failed")
+internal val Workspace.canDelete get() = build.status == BuildStatus.Running || build.status.halted
 
 // WorkspaceDeleteDialog.tsx:60-71. Orphaning skips the resource cleanup.
 internal fun Workspace.canOrphan(access: WorkspaceAccess?) =
-    access?.orphan == true && build.status in setOf("failed", "canceled")
+    access?.orphan == true && (build.status == BuildStatus.Failed || build.status == BuildStatus.Canceled)
 
 internal class BuildRequests(private val origin: HttpUrl) {
     private fun dashboardRoot() = origin.newBuilder().encodedPath("/").query(null).fragment(null)
@@ -222,9 +223,9 @@ internal class BuildRequests(private val origin: HttpUrl) {
     }
 
     fun cancel(build: WorkspaceBuild): Request {
-        require(build.jobStatus == "pending" || build.jobStatus == "running")
+        require(build.jobStatus == BuildStatus.Pending || build.jobStatus == BuildStatus.Running)
         val url = api("workspacebuilds", build.id).addPathSegment("cancel")
-            .addQueryParameter("expect_status", build.jobStatus).build()
+            .addQueryParameter("expect_status", build.jobStatus.wire).build()
         return Request.Builder().url(url).patch(ByteArray(0).toRequestBody()).build()
     }
 }

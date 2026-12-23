@@ -1,5 +1,6 @@
 package com.coder.agents.ui
 
+import com.coder.agents.chats.ChatStatus
 import com.coder.agents.chats.ChatSummary
 import java.time.Instant
 import org.junit.Assert.assertFalse
@@ -8,9 +9,9 @@ import org.junit.Test
 
 class SubagentExpansionTest {
     private fun root(id: String, child: ChatSummary? = null) =
-        ChatSummary(id, "Root $id", "running", Instant.EPOCH, children = listOfNotNull(child))
+        ChatSummary(id, "Root $id", ChatStatus.Running, Instant.EPOCH, children = listOfNotNull(child))
     private fun child(id: String, parent: String) =
-        ChatSummary(id, "Child $id", "waiting", Instant.EPOCH, parentId = parent)
+        ChatSummary(id, "Child $id", ChatStatus.Waiting, Instant.EPOCH, parentId = parent)
 
     @Test fun `toggles are independent per parent`() {
         val expansion = SubagentExpansion()
@@ -40,7 +41,7 @@ class SubagentExpansionTest {
         val parent = root("p", child("c", "p"))
         expansion.select("c", listOf(parent))
         expansion.toggle("p")
-        expansion.select("c", listOf(parent.copy(children = listOf(child("c", "p").copy(status = "running")))))
+        expansion.select("c", listOf(parent.copy(children = listOf(child("c", "p").copy(status = ChatStatus.Running)))))
         expansion.select("c", null)
         expansion.select("c", listOf(root("q"), parent))
         assertFalse(expansion.isExpanded("p"))

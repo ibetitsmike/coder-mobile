@@ -1,5 +1,6 @@
 package com.coder.agents.conversation
 
+import com.coder.agents.chats.ChatStatus
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
@@ -100,13 +101,13 @@ class AcpStreamTest {
     @Test fun `a result streaming against a persisted wait remains pending until the final payload`() {
         val tool = MessageBlock.Tool("w", "acp_wait_agent", null, false)
         val wait = ChatMessage(1, "assistant", MessageContent(listOf(tool)))
-        val transcript = Transcript(listOf(wait), status = "running")
+        val transcript = Transcript(listOf(wait), status = ChatStatus.Running)
         val part = JSONObject("""{"type":"tool-result","tool_name":"acp_wait_agent","tool_call_id":"w"}""")
         val live = MessageContent().append(part.put("result_delta", record(0, text("Checking"))), true)
         assertTrue(transcript.hasPending(live))
         val completed = live.append(part.put("result", JSONObject().put("output", "Done")), true)
         assertFalse(transcript.hasPending(completed))
-        val durable = Transcript(listOf(wait, ChatMessage(2, "tool", completed)), status = "running")
+        val durable = Transcript(listOf(wait, ChatMessage(2, "tool", completed)), status = ChatStatus.Running)
         assertFalse(durable.hasPending(live))
     }
 }

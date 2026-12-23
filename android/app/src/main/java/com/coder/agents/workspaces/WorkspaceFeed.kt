@@ -15,7 +15,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 internal data class WorkspaceQuery(
     val owner: String? = "me",
     val shared: Boolean = false,
-    val status: String? = null,
+    val status: BuildStatus? = null,
     val template: String? = null,
     val organization: String? = null,
     val outdated: Boolean = false,
@@ -24,7 +24,7 @@ internal data class WorkspaceQuery(
 ) {
     val value = listOfNotNull(
         owner?.let { (if (shared) "user:" else "owner:") + quoted(it) },
-        status?.let { "status:${quoted(it)}" },
+        status?.let { "status:${quoted(it.wire)}" },
         template?.let { "template:${quoted(it)}" },
         organization?.let { "organization:${quoted(it)}" },
         "outdated:true".takeIf { outdated },
@@ -43,10 +43,10 @@ internal data class WorkspaceQuery(
 
 // The status options the filter sheet offers (categoryOptions.tsx:11-16). The
 // chips row is a view of the same value.
-internal val workspaceStatuses = listOf("running", "stopped", "failed", "pending")
+internal val workspaceStatuses = listOf(BuildStatus.Running, BuildStatus.Stopped, BuildStatus.Failed, BuildStatus.Pending)
 
-internal enum class WorkspaceFilter(val status: String?) {
-    All(null), Running("running"), Stopped("stopped"), Failed("failed")
+internal enum class WorkspaceFilter(val status: BuildStatus?) {
+    All(null), Running(BuildStatus.Running), Stopped(BuildStatus.Stopped), Failed(BuildStatus.Failed)
 }
 
 internal class WorkspaceFeed(

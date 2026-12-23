@@ -10,6 +10,7 @@ import androidx.core.app.RemoteInput
 import com.coder.agents.AlertRoute
 import com.coder.agents.MainActivity
 import com.coder.agents.R
+import com.coder.agents.chats.ChatStatus
 import com.coder.agents.conversation.PendingQuestion
 import com.coder.agents.ui.NotificationKind
 import com.coder.agents.workspaces.Workspace
@@ -112,7 +113,7 @@ internal class AlertNotifications(private val context: Context, private val host
             val text = (alert as? ChatAlert)?.error?.let(context::getString) ?: alert.body
                 ?: context.getString(when (alert.kind) {
                     NotificationKind.NeedsYou -> R.string.chat_row_requires_action
-                    NotificationKind.Working -> if (alert is ChatAlert && alert.turn.status == "interrupting") R.string.composer_interrupting else R.string.working
+                    NotificationKind.Working -> if (alert is ChatAlert && alert.turn.status == ChatStatus.Interrupting) R.string.composer_interrupting else R.string.working
                     NotificationKind.Failures -> R.string.notify_failed_fallback
                     NotificationKind.Finishes -> R.string.notify_finished_fallback
                 })
@@ -133,7 +134,7 @@ internal class AlertNotifications(private val context: Context, private val host
                 notification.setRequestPromotedOngoing(true)
                     .setStyle(NotificationCompat.ProgressStyle().setProgressIndeterminate(true))
             } else notification.setProgress(0, 0, true)
-            if (!locked && alert.turn.status == "running") {
+            if (!locked && alert.turn.status == ChatStatus.Running) {
                 notification.addAction(action(alert, "stop", context.getString(R.string.composer_stop)).build())
             }
             notification.addAction(0, context.getString(R.string.notify_open), open)

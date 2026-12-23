@@ -52,7 +52,7 @@ class ChatFiltersTest {
             .selectStatus(ChatStatusOption.Waiting, false)
             .selectStatus(ChatStatusOption.Running, false)
         assertEquals(emptyList<ChatStatusOption>(), none.statuses)
-        assertTrue(none.includesStatus("paused"))
+        assertTrue(none.includesStatus(ChatStatus.Paused))
     }
 
     @Test fun `unchecking the last source resets to created by me`() {
@@ -66,11 +66,11 @@ class ChatFiltersTest {
 
     @Test fun `working covers interrupting and unknown statuses only match when unfiltered`() {
         val working = ChatFilter.Working.apply(ChatFilters.default)
-        assertTrue(working.includesStatus("running"))
-        assertTrue(working.includesStatus("interrupting"))
-        assertFalse(working.includesStatus("waiting"))
-        assertFalse(working.includesStatus("brand_new_status"))
-        assertTrue(ChatFilters.default.includesStatus("brand_new_status"))
+        assertTrue(working.includesStatus(ChatStatus.Running))
+        assertTrue(working.includesStatus(ChatStatus.Interrupting))
+        assertFalse(working.includesStatus(ChatStatus.Waiting))
+        assertFalse(working.includesStatus(ChatStatus.Unknown("brand_new_status")))
+        assertTrue(ChatFilters.default.includesStatus(ChatStatus.Unknown("brand_new_status")))
         assertEquals(listOf("status:running,interrupting"), working.qTerms.filter { it.startsWith("status:") })
     }
 

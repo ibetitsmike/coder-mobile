@@ -6,6 +6,7 @@ import com.coder.agents.auth.Session
 import com.coder.agents.auth.coderHttp
 import com.coder.agents.auth.watch
 import com.coder.agents.chats.ChatCost
+import com.coder.agents.chats.ChatStatus
 import com.coder.agents.chats.ChatSummary
 import com.coder.agents.chats.ChatWatch
 import com.coder.agents.chats.toChatSummary
@@ -65,7 +66,7 @@ internal data class DisplayPreferences(
 
 internal data class ChatRecord(
     val title: String,
-    val status: String,
+    val status: ChatStatus,
     val archived: Boolean,
     val workspaceId: String?,
     val error: String?,
@@ -85,7 +86,6 @@ internal enum class StreamNotice { Reconnecting, Malformed }
 internal enum class ContextRefresh { Idle, Refreshing, Done, Failed }
 internal enum class Paging { Ready, Loading, Failed }
 
-internal fun String?.isActiveTurn() = this == "running" || this == "requires_action" || this == "interrupting"
 
 // A 400 with validations means the version needs parameters first.
 internal class StartError(val message: String?, val parameters: Boolean = false)
@@ -125,9 +125,9 @@ internal data class ConversationView(
     val workspaceName get() = workspace?.name
     val workspaceConnected get() = workspace?.uploads(record?.agent) == true
     val status get() = history?.status ?: record?.status
-    val active get() = status.isActiveTurn()
+    val active get() = status?.active == true
     // The stream can end the turn before the record is read again.
-    val queuedForCapacity get() = record?.queuedForCapacity == true && status == "running"
+    val queuedForCapacity get() = record?.queuedForCapacity == true && status == ChatStatus.Running
 }
 
 internal class ConversationFeed(
@@ -552,7 +552,7 @@ internal class ConversationFeed(
     }
 
     private fun ConversationView.reconnecting() =
-        if (notice != null || history?.error != null || status == "error") this else copy(notice = StreamNotice.Reconnecting)
+        if (notice != null || history?.error != null || status == ChatStatus.Error) this else copy(notice = StreamNotice.Reconnecting)
 
     private suspend fun record(): ChatRecord {
         val chat = JSONObject(session.get(requests.chat))
@@ -570,7 +570,7 @@ internal class ConversationFeed(
         } catch (_: DateTimeParseException) {
             null
         }
-        return ChatRecord(chat.getString("title"), chat.getString("status"), chat.optBoolean("archived"),
+        return ChatRecord(chat.getString("title"), ChatStatus.of(chat.getString("status")), chat.optBoolean("archived"),
             chat.optional("workspace_id")?.takeIf(::validResourceId), chat.optJSONObject("last_error")?.optional("message"),
             settings, settings.owner == session.account.id, titleUpdatedAt, chat.optional("agent_id"),
             chat.optJSONObject("context")?.let(PinnedContext::decode), summary, chat.linkedChatFiles(),
@@ -710,7 +710,7 @@ internal class ConversationFeed(
     private suspend fun refreshRecord(fresh: CompletableDeferred<Unit>) {
         while (true) {
             val record = state.value.record!!
-            if (!fresh.isCompleted || record.status == "running" && !record.archived) withTimeoutOrNull(5000) { refreshes.receive() }
+            if (!fresh.isCompleted || record.status == ChatStatus.Running && !record.archived) withTimeoutOrNull(5000) { refreshes.receive() }
             else refreshes.receive()
             if (state.value.composer.pending is WorkspaceChange) continue
             val before = state.value.record

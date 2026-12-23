@@ -1,5 +1,6 @@
 package com.coder.agents.ui
 
+import com.coder.agents.workspaces.BuildStatus
 import com.coder.agents.workspaces.Workspace
 import com.coder.agents.workspaces.WorkspaceBuild
 import java.time.Instant
@@ -11,7 +12,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WorkspaceRowTest {
-    private fun workspace(status: String, initiator: String? = "user", created: Instant? = null,
+    private fun workspace(status: BuildStatus, initiator: String? = "user", created: Instant? = null,
         lastUsed: Instant? = null, ownerId: String = "user", error: String? = null) = Workspace(
         id = "w", name = "ws", ownerId = ownerId, ownerName = "owner", templateId = "t", template = "template",
         build = WorkspaceBuild(id = "b", status = status, transition = "start", version = null, jobStatus = null,
@@ -28,29 +29,29 @@ class WorkspaceRowTest {
     @Test fun `only the displayed timestamp changes the fade target`() {
         val start = Instant.EPOCH
         val later = start.plusSeconds(30)
-        val building = workspace("starting", created = start)
+        val building = workspace(BuildStatus.Starting, created = start)
         val row = building.rowData("user", null)
         assertEquals(start, row.subtitleDate)
         assertEquals(row, building.copy(lastUsed = later).rowData("user", null))
-        assertNotEquals(row, workspace("starting", created = later).rowData("user", null))
+        assertNotEquals(row, workspace(BuildStatus.Starting, created = later).rowData("user", null))
         assertEquals(later, building.copy(lastUsed = later).rowData("other", null).subtitleDate)
-        assertEquals(later, workspace("starting", lastUsed = later).rowData("user", null).subtitleDate)
-        assertNull(workspace("failed", lastUsed = later).rowData("user", null).subtitleDate)
+        assertEquals(later, workspace(BuildStatus.Starting, lastUsed = later).rowData("user", null).subtitleDate)
+        assertNull(workspace(BuildStatus.Failed, lastUsed = later).rowData("user", null).subtitleDate)
     }
 
     @Test fun `seconds clock only applies to the initiating user's own starting build`() {
-        assertTrue(workspace("starting", created = Instant.EPOCH).rowData("user", null).starting)
-        assertFalse(workspace("starting", created = Instant.EPOCH, initiator = "someone").rowData("user", null).starting)
-        assertFalse(workspace("starting", created = Instant.EPOCH, initiator = null).rowData("user", null).starting)
-        assertFalse(workspace("running", created = Instant.EPOCH).rowData("user", null).starting)
+        assertTrue(workspace(BuildStatus.Starting, created = Instant.EPOCH).rowData("user", null).starting)
+        assertFalse(workspace(BuildStatus.Starting, created = Instant.EPOCH, initiator = "someone").rowData("user", null).starting)
+        assertFalse(workspace(BuildStatus.Starting, created = Instant.EPOCH, initiator = null).rowData("user", null).starting)
+        assertFalse(workspace(BuildStatus.Running, created = Instant.EPOCH).rowData("user", null).starting)
     }
 
     @Test fun `row data keeps owner naming, error and template label sources`() {
-        val row = workspace("starting", created = Instant.EPOCH).rowData("user", null)
+        val row = workspace(BuildStatus.Starting, created = Instant.EPOCH).rowData("user", null)
         assertEquals("ws", row.name)
-        assertEquals("owner/ws", workspace("starting", ownerId = "someone").rowData("user", null).name)
+        assertEquals("owner/ws", workspace(BuildStatus.Starting, ownerId = "someone").rowData("user", null).name)
         assertEquals("template", row.template)
-        assertEquals("boom", workspace("failed", error = "boom").rowData("user", null).buildError)
-        assertNull(workspace("failed").rowData("user", null).buildError)
+        assertEquals("boom", workspace(BuildStatus.Failed, error = "boom").rowData("user", null).buildError)
+        assertNull(workspace(BuildStatus.Failed).rowData("user", null).buildError)
     }
 }

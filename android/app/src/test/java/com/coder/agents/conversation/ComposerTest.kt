@@ -1,6 +1,7 @@
 package com.coder.agents.conversation
 
 import com.coder.agents.auth.HttpFailure
+import com.coder.agents.chats.ChatStatus
 import java.io.IOException
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okio.Buffer
@@ -16,7 +17,7 @@ class ComposerTest {
     private val draft = ComposerDraft("line 1\nline 2")
     private val settings = ChatSettings.decode(JSONObject("""{"owner_id":"owner","owner_username":"user","organization_id":"org",
         "last_model_config_id":"id","last_reasoning_effort":"high","mcp_server_ids":[]}"""))
-    private val record = ChatRecord("title", "waiting", false, null, null, settings, owned = true)
+    private val record = ChatRecord("title", ChatStatus.Waiting, false, null, null, settings, owned = true)
     private val history = ConversationState("c", emptyList(), emptyList(), false, 8)
     private val composer = Composer(draft, ModelCatalog(listOf(model), null, false), mcp = McpServers(defaults = listOf("default")), connected = true)
     private val view = ConversationView(history, record, composer = composer)
@@ -25,7 +26,7 @@ class ComposerTest {
     @Test fun `prompt cycling is available during streaming but not pending writes edits or read only visits`() {
         val loaded = view.copy(prompts = listOf("Earlier"))
         assertEquals(loaded.prompts, loaded.promptHistory)
-        assertEquals(loaded.prompts, loaded.copy(record = record.copy(status = "running")).promptHistory)
+        assertEquals(loaded.prompts, loaded.copy(record = record.copy(status = ChatStatus.Running)).promptHistory)
         assertNull(loaded.copy(record = record.copy(archived = true)).promptHistory)
         assertNull(loaded.copy(record = record.copy(owned = false)).promptHistory)
         assertNull(loaded.copy(composer = composer.copy(pending = Submission.Send)).promptHistory)
@@ -169,7 +170,7 @@ class ComposerTest {
     }
 
     @Test fun `stop is exclusive and never clears the editor while plan rolls back on failure`() {
-        for (status in listOf("running", "requires_action")) {
+        for (status in listOf(ChatStatus.Running, ChatStatus.RequiresAction)) {
             val running = view.copy(history = history.copy(status = status))
             assertTrue(running.canInterrupt)
             val stop = SubmissionRequest(Submission.Interrupt, running, false)
@@ -178,14 +179,14 @@ class ComposerTest {
             assertFalse(pending.canSend)
             val stopped = stop.finish(pending)
             assertEquals(draft, stopped.composer.draft)
-            if (status == "running") {
+            if (status == ChatStatus.Running) {
                 assertFalse(stopped.canInterrupt)
                 assertFalse(stopped.canSend)
                 assertEquals(ComposerAction.Stop, draft.actionSlot(true, null, false, false, true, stopped.interrupting))
                 assertTrue(stop.finish(pending, IOException()).canInterrupt)
             }
         }
-        assertFalse(view.copy(history = history.copy(status = "interrupting")).canInterrupt)
+        assertFalse(view.copy(history = history.copy(status = ChatStatus.Interrupting)).canInterrupt)
         val plan = SubmissionRequest(Submission.Plan, view, false)
         val pending = plan.begin()
         assertFalse(pending.editable)
@@ -281,12 +282,12 @@ class ComposerTest {
     }
 
     @Test fun `ordinary mid-turn sends specify steer or queue while idle sends omit busy behavior`() {
-        for (status in listOf("running", "interrupting", "waiting")) for (after in listOf(false, true)) {
+        for (status in listOf(ChatStatus.Running, ChatStatus.Interrupting, ChatStatus.Waiting)) for (after in listOf(false, true)) {
             val current = view.copy(record = record.copy(status = status))
             val request = SubmissionRequest(Submission.Send, current, after).request(requests)
             val buffer = Buffer()
             request.body!!.writeTo(buffer)
-            val expected = if (after) "queue" else if (status == "waiting") "" else "steer"
+            val expected = if (after) "queue" else if (status == ChatStatus.Waiting) "" else "steer"
             assertEquals(expected, JSONObject(buffer.readUtf8()).optString("busy_behavior"))
         }
     }

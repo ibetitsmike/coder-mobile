@@ -22,7 +22,7 @@ internal suspend fun loadAttention(origin: HttpUrl, userId: String, get: suspend
     return attentionRows(rows.values.toList(), userId)
 }
 
-internal data class AttentionItem(val id: String, val title: String, val status: String, val updated: Long, val route: String)
+internal data class AttentionItem(val id: String, val title: String, val status: ChatStatus, val updated: Long, val route: String)
 
 internal data class AttentionSnapshot(
     val account: String,
@@ -42,7 +42,7 @@ internal data class AttentionSnapshot(
                 val route = "$scope\u0000${row.id}".encodeUtf8().sha256().hex()
                 AttentionItem(row.id, row.title, row.status, row.updatedAt.toEpochMilli(), route)
             }
-            return AttentionSnapshot(scope, host, System.currentTimeMillis(), rows.count { it.status == "requires_action" }, items)
+            return AttentionSnapshot(scope, host, System.currentTimeMillis(), rows.count { it.status == ChatStatus.RequiresAction }, items)
         }
     }
 }

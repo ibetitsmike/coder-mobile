@@ -191,7 +191,7 @@ internal fun ChatActionHost(
                     workspace = null
                 }
             }
-            val subtitle = listOfNotNull(chatStatus(chat.status) ?: chat.status, workspace, project).joinToString(" · ")
+            val subtitle = listOfNotNull(chatStatus(chat.status) ?: chat.status.wire, workspace, project).joinToString(" · ")
             val pr = if (links.size > 1) pluralStringResource(R.plurals.action_prs, links.size, links.size)
                 else links.singleOrNull()?.pullNumber?.let { stringResource(R.string.action_pull_number, it) }
             val stop = if (!target.fromList && view?.working == true && view.canInterrupt) ({

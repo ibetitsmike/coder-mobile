@@ -11,7 +11,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class BuildHistoryTest {
-    private fun entry(id: Int) = HistoricalBuild(WorkspaceBuild("b$id", "running", "start", null, "succeeded"),
+    private fun entry(id: Int) = HistoricalBuild(WorkspaceBuild("b$id", BuildStatus.Running, "start", null, BuildStatus.Succeeded),
         "user", "cli", "https://coder.example.com/@team/dev/builds/$id".toHttpUrl())
 
     @Test fun `retry retains rows and offset counts full server pages across a shifted boundary`() = runBlocking {

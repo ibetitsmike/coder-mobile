@@ -25,7 +25,7 @@ class ChatWatchTest {
         val status = frame("status_change")
         val updated = status.applyTo(titled)
         assertTrue(updated.single().unread)
-        assertEquals("waiting", updated.single().status)
+        assertEquals(ChatStatus.Waiting, updated.single().status)
         assertEquals(title.chat.title, updated.single().title)
         assertFalse(status.applyTo(rows.map { it.copy(unread = false) }, activeChat = create.chat.id).single().unread)
         val summary = frame("summary_change")
@@ -34,7 +34,7 @@ class ChatWatchTest {
     }
 
     @Test fun `stale events cannot overwrite newer status or title but independent summary still applies`() {
-        val fresh = frame("title_change").chat.copy(status = "waiting", unread = false, lastTurn = "new")
+        val fresh = frame("title_change").chat.copy(status = ChatStatus.Waiting, unread = false, lastTurn = "new")
         val stale = frame("created").copy(kind = "status_change")
         assertEquals(fresh, stale.applyTo(listOf(fresh)).single())
         assertEquals(fresh, stale.copy(kind = "title_change").applyTo(listOf(fresh)).single())
@@ -52,7 +52,7 @@ class ChatWatchTest {
         val rows = create.applyTo(listOf(root))
         assertEquals(rows, create.applyTo(rows))
         val updated = child("status_change").applyTo(rows)
-        assertEquals("waiting", updated.single().children.single().status)
+        assertEquals(ChatStatus.Waiting, updated.single().children.single().status)
         assertEquals(listOf(root), child("deleted").applyTo(updated))
     }
 

@@ -8,7 +8,7 @@ import org.json.JSONObject
 internal data class ChatSummary(
     val id: String,
     val title: String,
-    val status: String,
+    val status: ChatStatus,
     val updatedAt: Instant,
     val unread: Boolean = false,
     val pinOrder: Int? = null,
@@ -31,8 +31,8 @@ internal data class ChatSummary(
 ) {
     val headBranch get() = primary?.headBranch
     val summary = when (status) {
-        "error" -> error ?: lastTurn
-        "paused" -> null
+        ChatStatus.Error -> error ?: lastTurn
+        ChatStatus.Paused -> null
         else -> lastTurn
     }
     // A primary branch can differ from the sole PR that owns the line counts.
@@ -100,7 +100,7 @@ internal fun JSONObject.toChatSummary(includeChildren: Boolean = true): ChatSumm
         shared = optBoolean("shared"),
         primary = optJSONObject("diff_status")?.toDiff(),
         title = getString("title"),
-        status = getString("status"),
+        status = ChatStatus.of(getString("status")),
         updatedAt = OffsetDateTime.parse(getString("updated_at")).toInstant(),
         unread = optBoolean("has_unread"),
         pinOrder = if (isNull("pin_order")) null else optInt("pin_order"),

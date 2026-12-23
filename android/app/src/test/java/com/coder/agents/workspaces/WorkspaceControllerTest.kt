@@ -218,7 +218,7 @@ class WorkspaceControllerTest {
         assertNull(controller.submit(row, WorkspaceAction.Stop))
         answer.complete("""{"id":"d","workspace_id":"w","transition":"delete","status":"deleting","job":{"status":"running"}}""")
         job.join()
-        assertEquals("deleting", shown().status)
+        assertEquals(BuildStatus.Deleting, shown().status)
         assertEquals(2, sent)
     }
 
@@ -251,8 +251,8 @@ class WorkspaceControllerTest {
 
     @Test fun `chips count from a full unfiltered page or the response count`() = runTest(dispatcher) {
         val running = row
-        val stopped = row.copy(id = "x", build = row.build.copy(status = "stopped"))
-        val pending = row.copy(id = "y", build = row.build.copy(status = "pending"))
+        val stopped = row.copy(id = "x", build = row.build.copy(status = BuildStatus.Stopped))
+        val pending = row.copy(id = "y", build = row.build.copy(status = BuildStatus.Pending))
         val controller = countController(this, WorkspacePage(listOf(running, stopped, pending), 4))
         val polling = start(controller)
         controller.recordTally(controller.feed.page)
@@ -273,7 +273,7 @@ class WorkspaceControllerTest {
         val controller = countController(this, WorkspacePage(listOf(row), 4))
         val polling = start(controller)
         controller.recordTally(controller.feed.page)
-        controller.apply(WorkspaceQuery(status = "running"))
+        controller.apply(WorkspaceQuery(status = BuildStatus.Running))
         val statusPolling = start(controller)
         // The running chip shows what the running query returned, the rest wait
         // for an unfiltered load of the same scope.
@@ -293,8 +293,8 @@ class WorkspaceControllerTest {
         val controller = WorkspaceController("u", WorkspaceBuilds(origin, dispatcher) { "" }, this) {
             WorkspaceFeed { WorkspacePage(List(total) { row.copy(id = "w$it") }, total) }
         }
-        controller.recordTally(WorkspacePage(listOf(row, row.copy(id = "x", build = row.build.copy(status = "stopped"))), 2))
-        controller.apply(WorkspaceQuery(status = "running"))
+        controller.recordTally(WorkspacePage(listOf(row, row.copy(id = "x", build = row.build.copy(status = BuildStatus.Stopped))), 2))
+        controller.apply(WorkspaceQuery(status = BuildStatus.Running))
         val polling = start(controller)
         assertEquals(listOf(2, 1, 1, 0), WorkspaceFilter.entries.map(controller::chipCount))
         total = 0
@@ -308,7 +308,7 @@ class WorkspaceControllerTest {
     @Test fun `an action under a status filter drops the other counts`() = runTest(dispatcher) {
         val controller = countController(this, WorkspacePage(listOf(row), 1))
         controller.recordTally(WorkspacePage(listOf(row), 1))
-        controller.apply(WorkspaceQuery(status = "stopped"))
+        controller.apply(WorkspaceQuery(status = BuildStatus.Stopped))
         assertEquals(1, controller.chipCount(WorkspaceFilter.Running))
         controller.submit(row, WorkspaceAction.Stop)!!.join()
         assertNull(controller.chipCount(WorkspaceFilter.Running))
@@ -322,7 +322,7 @@ class WorkspaceControllerTest {
         val stale = controller.feed
         val stalePolling = launch { stale.run() }
         yield()
-        controller.apply(WorkspaceQuery(status = "running"))
+        controller.apply(WorkspaceQuery(status = BuildStatus.Running))
         assertNotSame(stale, controller.feed)
         val freshPolling = launch { controller.feed.run() }
         yield()

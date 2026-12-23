@@ -39,6 +39,7 @@ import com.coder.agents.auth.HttpFailure
 import com.coder.agents.auth.Session
 import com.coder.agents.auth.Tokens
 import com.coder.agents.chats.ChatAction
+import com.coder.agents.chats.ChatStatus
 import com.coder.agents.chats.actions
 import com.coder.agents.chats.ChatWrites
 import com.coder.agents.chats.ChatDiff
@@ -126,6 +127,7 @@ import com.coder.agents.ui.PanelTabs
 import com.coder.agents.ui.TerminalPanel
 import com.coder.agents.conversation.decodeProviderKeys
 import com.coder.agents.ui.theme.CoderTheme
+import com.coder.agents.workspaces.BuildStatus
 import com.coder.agents.workspaces.ListeningPort
 import com.coder.agents.workspaces.BuildRequests
 import com.coder.agents.terminal.TerminalHost
@@ -574,8 +576,8 @@ private fun sampleSummaries(pinned: Map<String, Int>): String {
             .put("pin_order", pinned[id] ?: 0)
             .put("own_chat_count", chats.size)
             .put("own_unread_count", chats.count { it.unread })
-            .put("own_running", statuses.any { it == "running" || it == "interrupting" })
-            .put("own_needs_attention", statuses.any { it == "requires_action" || it == "error" || it == "paused" })
+            .put("own_running", statuses.any { it.working })
+            .put("own_needs_attention", statuses.any { it == ChatStatus.RequiresAction || it == ChatStatus.Error || it == ChatStatus.Paused })
         chats.maxOfOrNull { it.updatedAt }?.let { row.put("last_activity_at", it.toString()) }
         rows.put(row)
     }
@@ -585,20 +587,20 @@ private fun sampleSummaries(pinned: Map<String, Int>): String {
 private fun sampleChats(secondPin: Boolean = false, pageSample: Boolean = false): List<ChatSummary> {
     val now = Instant.now()
     val rows = listOf(
-        ChatSummary("1", "Migrate auth callbacks to OIDC", "requires_action", now.minusSeconds(120),
+        ChatSummary("1", "Migrate auth callbacks to OIDC", ChatStatus.RequiresAction, now.minusSeconds(120),
             unread = true, pinOrder = 1, projectId = "p", lastTurn = "Asked: keep the legacy callback route?"),
-        ChatSummary("2", "Fix flaky provisioner test", "running", now,
+        ChatSummary("2", "Fix flaky provisioner test", ChatStatus.Running, now,
             projectId = "r", lastTurn = "Sonnet streaming…", diffs = listOf(ChatDiff(DiffRef("", ""), "draft", "https://example.com/org/api/pull/5", 42, 7))),
-        ChatSummary("3", "Add workspace quota endpoint", "waiting", now.minusSeconds(3600),
+        ChatSummary("3", "Add workspace quota endpoint", ChatStatus.Waiting, now.minusSeconds(3600),
             projectId = "p", workspaceId = "workspace", lastTurn = "Opened PR #18402 with tests", shared = true,
             diffs = listOf(ChatDiff(DiffRef("", ""), "open", "https://example.com/org/api/pull/18402", 318, 24))),
-        ChatSummary("4", "Investigate slow dashboard queries", "error", now.minusSeconds(18000),
+        ChatSummary("4", "Investigate slow dashboard queries", ChatStatus.Error, now.minusSeconds(18000),
             projectId = "d", lastTurn = "Workspace startup failed"),
-        ChatSummary("5", "Draft release notes for 2.35", "paused", now.minusSeconds(21600)),
+        ChatSummary("5", "Draft release notes for 2.35", ChatStatus.Paused, now.minusSeconds(21600)),
     )
-    val pinned = ChatSummary("6", "Onboard the analytics agent", "waiting", now.minusSeconds(600),
+    val pinned = ChatSummary("6", "Onboard the analytics agent", ChatStatus.Waiting, now.minusSeconds(600),
         pinOrder = 2, lastTurn = "Shared the first-run checklist")
-    val audit = ChatSummary("7", "Paginate audit log queries", "waiting", now.minusSeconds(86_400),
+    val audit = ChatSummary("7", "Paginate audit log queries", ChatStatus.Waiting, now.minusSeconds(86_400),
         projectId = "p", lastTurn = "Merged yesterday")
     return ((if (secondPin) rows + pinned else rows) + if (pageSample) listOf(audit) else emptyList())
         .map { it.copy(ownerId = "sample", organizationId = "org") }
@@ -668,16 +670,17 @@ private fun sampleOverview(full: Boolean): Pair<ChatSummary, BoundWorkspace?> {
             "https://example.com/coder/coder/pull/18411", 42, 7, number = 18411, title = "Fix the provisioner heartbeat race",
             baseBranch = "main", commits = 3, draft = true),
     ) else emptyList()
-    val statuses = listOf("running", "requires_action", "error", "waiting", "paused", "running", "interrupting")
+    val statuses = listOf(ChatStatus.Running, ChatStatus.RequiresAction, ChatStatus.Error,
+        ChatStatus.Waiting, ChatStatus.Paused, ChatStatus.Running, ChatStatus.Interrupting)
     val children = if (full) statuses.mapIndexed { index, status ->
         ChatSummary((10 + index).toString(), "Subagent ${index + 1}", status, now.minusSeconds((index + 1) * 60L))
     } else emptyList()
-    val chat = ChatSummary("2", "Fix flaky provisioner test", "running", now,
+    val chat = ChatSummary("2", "Fix flaky provisioner test", ChatStatus.Running, now,
         summaryText = if (full) "Found the race: the test asserts on job status before the heartbeat goroutine has flushed.\n" +
             "Replaced the sleep with a trap on the heartbeat ticker and reran the suite 200 times." else null,
         createdAt = now.minusSeconds(7200), diffs = diffs, children = children,
         primary = diffs.lastOrNull())
-    val workspace = if (full) BoundWorkspace("coder-dev-demo", status = "running",
+    val workspace = if (full) BoundWorkspace("coder-dev-demo", status = BuildStatus.Running,
         agents = mapOf("agent" to BoundAgent("agent", "main", true, false)), healthy = true) else null
     return chat to workspace
 }
@@ -729,7 +732,7 @@ private fun sampleConversation(panel: Boolean = false): ConversationView {
     val messages = if (panel) listOf(response) else listOf(ChatMessage(1, "user", MessageContent(listOf(prompt))), response)
     return ConversationView(
         history = ConversationState("2", messages, emptyList(), false, 1, live = live),
-        record = ChatRecord("Fix flaky provisioner test", "running", false, "work", null, owned = true),
+        record = ChatRecord("Fix flaky provisioner test", ChatStatus.Running, false, "work", null, owned = true),
         workspace = BoundWorkspace("coder-dev-demo"), preferences = DisplayPreferences(shell = "auto", diff = "always_collapsed"),
     )
 }
@@ -769,7 +772,7 @@ private fun sampleSteps(): ConversationView {
             ChatMessage(2, "assistant", done),
             ChatMessage(3, "assistant", MessageContent(listOf(MessageBlock.Text("**Deployed.** Production matches `main`.", false, false)))),
         ), emptyList(), false, 1, live = live),
-        record = ChatRecord("Fork maintainer", "running", false, "work", null, owned = true),
+        record = ChatRecord("Fork maintainer", ChatStatus.Running, false, "work", null, owned = true),
         workspace = BoundWorkspace("fork-maintainer"), preferences = DisplayPreferences(diff = "always_collapsed"),
     )
 }
@@ -829,7 +832,7 @@ private fun samplePanelMenuView(): ConversationView {
         {"id":"app-status","slug":"status","display_name":"Status page","external":true,
         "url":"https://status.example.com/","health":"healthy"}]}]}]}}""")
     val workspace = BoundWorkspace.decode(row)
-    val record = ChatRecord("Add rate limiting to the checkout API", "waiting", false,
+    val record = ChatRecord("Add rate limiting to the checkout API", ChatStatus.Waiting, false,
         "58214e84-4735-5358-88ef-730918b8fb6a", null, agent = "a3d1f8ca-04cb-562d-9f6b-3bc3702b6979")
     return ConversationView(record = record, workspace = workspace, proxyWildcard = "*.apps.example.com")
 }
@@ -957,7 +960,7 @@ private fun sampleDetailFeed(workspaces: WorkspaceController, screen: String): W
         .code(200).message("OK").body(body.toResponseBody()).build()
     fun workspace(id: String): String {
         val row = workspaces.feed.page?.rows.orEmpty().first { it.id == id }
-        val running = row.build.status == "running"
+        val running = row.build.status == BuildStatus.Running
         val apps = """"display_apps":["web_terminal"${if (ports) ",\"port_forwarding_helper\"" else ""}],"apps":[
             {"id":"htop","slug":"htop","display_name":"htop","command":"htop","health":"disabled"},
             {"id":"code","slug":"code-server","display_name":"code-server","health":"healthy"},
@@ -989,10 +992,10 @@ private fun sampleDetailFeed(workspaces: WorkspaceController, screen: String): W
             "deleting_at":${row.deletingAt?.let { "\"$it\"" }},
             "health":{"healthy":${row.health.healthy},"failing_agents":$failing},
             "latest_build":{"id":"${build.id}","workspace_id":"$id",
-            "status":"${build.status}","transition":"start","template_version_name":"brave_lamport4",
+            "status":"${build.status.wire}","transition":"start","template_version_name":"brave_lamport4",
             "template_version_id":"${build.version}","deadline":"$deadline","max_deadline":"$max","updated_at":"$updated",
             "created_at":${build.created?.let { "\"$it\"" }},
-            "job":{"status":"${build.jobStatus}","queue_position":${build.queuePosition},"queue_size":${build.queueSize}},
+            "job":{"status":"${build.jobStatus?.wire}","queue_position":${build.queuePosition},"queue_size":${build.queueSize}},
             "resources":[{"agents":[$agent]}]}}"""
     }
     val client = OkHttpClient.Builder().addInterceptor { chain ->
@@ -1087,16 +1090,16 @@ private fun sampleWorkspaces(scope: CoroutineScope, screen: String,
     val parameters = com.coder.agents.demo.DemoParameters(fixture)
     val nodeV12 = "cc86e8c5-ecc0-5243-8824-4e975a9456ce"
     val now = Instant.now()
-    fun row(name: String, template: String, status: String, seconds: Long, chat: String? = null): Workspace {
-        val build = WorkspaceBuild(name, status, if (status == "stopped") "stop" else "start", "version",
-            if (status == "starting") "running" else "succeeded", initiator = "sample", created = now.minusSeconds(seconds),
-            error = "Build failed 5h ago".takeIf { status == "failed" })
+    fun row(name: String, template: String, status: BuildStatus, seconds: Long, chat: String? = null): Workspace {
+        val build = WorkspaceBuild(name, status, if (status == BuildStatus.Stopped) "stop" else "start", "version",
+            if (status == BuildStatus.Starting) BuildStatus.Running else BuildStatus.Succeeded, initiator = "sample", created = now.minusSeconds(seconds),
+            error = "Build failed 5h ago".takeIf { status == BuildStatus.Failed })
         return Workspace(name, name, "sample", "demo", "template", template, build, lastUsed = now.minusSeconds(seconds),
             outdated = name == "gpu-sandbox", activeVersion = "next", allowsCancel = true, chatId = chat,
             created = now.minusSeconds(2_592_000))
     }
     val rows = listOf(
-        row("coder-dev-demo", "Coder dev", "running", 0, "2").let {
+        row("coder-dev-demo", "Coder dev", BuildStatus.Running, 0, "2").let {
             it.copy(build = it.build.copy(deadline = now.plusSeconds(4L * 3600), updated = now), agents = listOf(
                 WorkspaceAgent("sample-agent", "main", "connected", when (screen) {
                     "26-workspace-terminal-starting" -> "starting"
@@ -1104,30 +1107,30 @@ private fun sampleWorkspaces(scope: CoroutineScope, screen: String,
                     else -> "ready"
                 }, displayApps = listOf("web_terminal"))).takeIf { screen.startsWith("26-") }.orEmpty())
         },
-        row("quota-api", "Coder dev", "running", 3_600, "3").let {
+        row("quota-api", "Coder dev", BuildStatus.Running, 3_600, "3").let {
             val updated = it.build.created
             it.copy(build = it.build.copy(deadline = updated?.plusSeconds(24L * 3600), updated = updated))
         },
-        row("docs-preview", "Docs", "starting", 40),
-        row("gpu-sandbox", "ML GPU", "stopped", 259_200),
-        row("legacy-auth", "Coder dev", "failed", 18_000),
-        row("scratch", "Ubuntu", "stopped", 604_800),
+        row("docs-preview", "Docs", BuildStatus.Starting, 40),
+        row("gpu-sandbox", "ML GPU", BuildStatus.Stopped, 259_200),
+        row("legacy-auth", "Coder dev", BuildStatus.Failed, 18_000),
+        row("scratch", "Ubuntu", BuildStatus.Stopped, 604_800),
     ) + (if (screen.startsWith("29-")) listOf(
-        row("docs-archive", "Docs", "stopped", 30L * 86_400)
+        row("docs-archive", "Docs", BuildStatus.Stopped, 30L * 86_400)
             .copy(dormant = true, dormantAt = now.minusSeconds(30L * 86_400)),
     ) else emptyList()) + if (screen == "24-workspace-notices") listOf(
         // One workspace per notice: agents needing attention, dormant under a
         // deprecated template, a queued build and an autostart the required
         // update blocks.
-        row("edge-runner", "Coder dev", "running", 3_600)
+        row("edge-runner", "Coder dev", BuildStatus.Running, 3_600)
             .copy(health = com.coder.agents.workspaces.WorkspaceHealth(false, listOf("agent"))),
-        row("docs-archive", "Docs", "stopped", 30L * 86_400)
+        row("docs-archive", "Docs", BuildStatus.Stopped, 30L * 86_400)
             .copy(templateId = "legacy", lastUsed = now.minusSeconds(60L * 86_400),
                 dormantAt = now.minusSeconds(30L * 86_400)),
-        row("sandbox-pool", "ML GPU", "pending", 30)
-            .copy(build = WorkspaceBuild("sandbox-pool", "pending", "start", "version", "pending",
+        row("sandbox-pool", "ML GPU", BuildStatus.Pending, 30)
+            .copy(build = WorkspaceBuild("sandbox-pool", BuildStatus.Pending, "start", "version", BuildStatus.Pending,
                 initiator = "sample", queuePosition = 2, queueSize = 3, created = now.minusSeconds(30))),
-        row("api-gateway", "Coder dev", "running", 7_200)
+        row("api-gateway", "Coder dev", BuildStatus.Running, 7_200)
             .copy(outdated = true, requiresUpdate = true, autostartSchedule = "CRON_TZ=UTC 30 9 * * 1-5"),
     ) else emptyList()
     val builds = WorkspaceBuilds("https://coder.example.com".toHttpUrl()) { request ->

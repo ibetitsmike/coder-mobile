@@ -1,9 +1,11 @@
 package com.coder.agents.conversation
 
+import com.coder.agents.chats.ChatStatus
 import com.coder.agents.git.GitPanel
 import com.coder.agents.terminal.TerminalHost
 import com.coder.agents.terminal.TerminalStatus
 import com.coder.agents.testSession
+import com.coder.agents.workspaces.BuildStatus
 import java.io.IOException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -75,9 +77,9 @@ class PanelTerminalsTest {
         }
     }
 
-    private fun view(status: String = "running", archived: Boolean = false, agentConnected: Boolean = true) =
+    private fun view(status: BuildStatus = BuildStatus.Running, archived: Boolean = false, agentConnected: Boolean = true) =
         ConversationView(
-            record = ChatRecord("Chat", "running", archived, workspaceId, null, agent = agentId),
+            record = ChatRecord("Chat", ChatStatus.Running, archived, workspaceId, null, agent = agentId),
             workspace = BoundWorkspace("work", status = status,
                 agents = mapOf(agentId to BoundAgent(agentId, "main", agentConnected, false,
                     if (agentConnected) "connected" else "connecting"))))

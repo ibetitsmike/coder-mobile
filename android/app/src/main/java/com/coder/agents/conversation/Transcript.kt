@@ -1,6 +1,7 @@
 package com.coder.agents.conversation
 
 import androidx.compose.runtime.Immutable
+import com.coder.agents.chats.ChatStatus
 
 // A row is composed again only when it is unequal to the last one. So it gets no draft and
 // no queue, which change with every key press, and live content only if it asks for it.
@@ -79,7 +80,7 @@ internal fun List<MessageBlock>.groupedReads(): List<List<MessageBlock>> {
 
 internal class Transcript(
     private val messages: List<ChatMessage>,
-    private val status: String? = null,
+    private val status: ChatStatus? = null,
     private val compacting: Boolean = false,
     private val hasMore: Boolean = false,
     hasLive: Boolean = false,
@@ -91,7 +92,7 @@ internal class Transcript(
     val results = buildMap { messages.forEach { putAll(it.content.results) } }
     val acpSessions by lazy(LazyThreadSafetyMode.NONE) { AcpSessions(messages, results) }
     val signals by lazy(LazyThreadSafetyMode.NONE) { processSignals(messages, results) }
-    private val open = status.isActiveTurn()
+    private val open = status?.active == true
     private val active = open || hasLive
     private val durable by lazy(LazyThreadSafetyMode.NONE) { Tools(emptyMap()) }
     private val unresolvedChildren by lazy(LazyThreadSafetyMode.NONE) {
@@ -131,7 +132,7 @@ internal class Transcript(
         fun result(tool: MessageBlock.Tool) = results[tool.id] ?: live[tool.id]
 
         fun running(tool: MessageBlock.Tool) = result(tool)?.streaming ?: (tool.live ||
-            (status == "running" || status == "requires_action") && pending(tool.id))
+            (status == ChatStatus.Running || status == ChatStatus.RequiresAction) && pending(tool.id))
 
         private fun hidden(block: MessageBlock): Boolean {
             if (block !is MessageBlock.Tool) return false
@@ -188,15 +189,15 @@ internal class Transcript(
             val row = TranscriptRow(message.id.toString(), message.role, content.blocks, pills = pills[message.id],
                 copyText = message.copyText(), editableId = message.id.takeIf { message.draft != null },
                 messageId = message.durableId)
-            val parked = status == "requires_action" && !ended && content.blocks.any {
+            val parked = status == ChatStatus.RequiresAction && !ended && content.blocks.any {
                 it is MessageBlock.Tool && pending(it.id) && live?.results?.get(it.id)?.streaming != false
             }
             group.add(row, content.workByBlock, boundary = parked || message.startsTurn)
         }
-        if (live != null && (status == "running" || live.blocks.isNotEmpty() || live.workByBlock.isNotEmpty())) {
+        if (live != null && (status == ChatStatus.Running || live.blocks.isNotEmpty() || live.workByBlock.isNotEmpty())) {
             val row = TranscriptRow("live", "assistant", live.blocks, live = true)
-            group.add(row, live.workByBlock, callout || status == "interrupting" || status == "requires_action")
+            group.add(row, live.workByBlock, callout || status == ChatStatus.Interrupting || status == ChatStatus.RequiresAction)
         }
-        return group.finish(liveTail = live != null && status == "running" && !callout)
+        return group.finish(liveTail = live != null && status == ChatStatus.Running && !callout)
     }
 }

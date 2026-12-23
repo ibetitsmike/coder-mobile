@@ -1,6 +1,7 @@
 package com.coder.agents.conversation
 
 import com.coder.agents.auth.HttpFailure
+import com.coder.agents.chats.ChatStatus
 import com.coder.agents.chats.optional
 import java.io.IOException
 import org.json.JSONObject
@@ -90,8 +91,8 @@ internal fun ComposerDraft.actionSlot(
     else -> ComposerAction.Mic
 }
 
-internal val ConversationView.working get() = status == "running" || status == "interrupting"
-internal val ConversationView.interrupting get() = status == "interrupting" || composer.pending == Submission.Interrupt ||
+internal val ConversationView.working get() = status?.working == true
+internal val ConversationView.interrupting get() = status == ChatStatus.Interrupting || composer.pending == Submission.Interrupt ||
     working && composer.stopRequested
 
 internal val ConversationView.selectedModel get() = composer.catalog?.selected(composer.draft.model, record?.settings?.model)

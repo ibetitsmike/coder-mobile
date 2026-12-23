@@ -139,9 +139,9 @@ internal fun loadedActivity(rows: List<ChatSummary>, userId: String): Map<String
         .groupBy { it.projectId!! }
         .mapValues { (_, chats) ->
             when {
-                chats.any { it.status == "requires_action" || it.status == "error" || it.status == "paused" } ->
+                chats.any { it.status == ChatStatus.RequiresAction || it.status == ChatStatus.Error || it.status == ChatStatus.Paused } ->
                     ProjectActivity(ProjectActivityKind.NeedsAttention)
-                chats.any { it.status == "running" || it.status == "interrupting" } ->
+                chats.any { it.status.working } ->
                     ProjectActivity(ProjectActivityKind.Thinking)
                 else -> chats.count { it.unread }.let { unread ->
                     if (unread > 0) ProjectActivity(ProjectActivityKind.Unread, unread)

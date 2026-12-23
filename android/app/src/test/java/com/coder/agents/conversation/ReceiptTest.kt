@@ -1,5 +1,6 @@
 package com.coder.agents.conversation
 
+import com.coder.agents.chats.ChatStatus
 import java.time.Instant
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -18,7 +19,7 @@ class ReceiptTest {
     @Test fun `tool count and model steps are distinct and a live card stays open on completion`() {
         val calls = List(5) { call("read$it", "read_file", """{"path":"$it"}""") }
         val parts = MessageContent(calls.map { it.tool }, calls.associate { it.tool.id to it.result!! })
-        val live = Transcript(emptyList(), "running").rows(parts).single()
+        val live = Transcript(emptyList(), ChatStatus.Running).rows(parts).single()
         val transcript = Transcript(listOf(ChatMessage(7, "assistant", parts)))
         val row = transcript.rows(MessageContent()).single()
         assertTrue(live.working)
@@ -82,7 +83,7 @@ class ReceiptTest {
         assertTrue(live.tally.isEmpty())
         val thought = JSONObject("""{"type":"reasoning","text":"**The gofumpt diff**\n\nMore","created_at":"1970-01-01T00:00:08Z"}""")
         val content = MessageContent().append(thought, true).append(thought.put("created_at", "1970-01-01T00:00:09Z"), true)
-        val transcript = Transcript(emptyList(), "running")
+        val transcript = Transcript(emptyList(), ChatStatus.Running)
         val row = transcript.rows(content).single()
         val line = row.receiptInput(transcript.tools(emptyMap()), emptyMap()).summarize().lines.single()
         assertEquals("the gofumpt diff", line.thinking?.heading)

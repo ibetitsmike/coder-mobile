@@ -1,5 +1,6 @@
 package com.coder.agents.conversation
 
+import com.coder.agents.chats.ChatStatus
 import org.json.JSONException
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -29,7 +30,7 @@ class ConversationStateTest {
         assertEquals(listOf(792284L, 792290L, 792291L, 792293L, 792294L, 792298L, 792299L, 792304L, 792305L, 792310L),
             direct.messages.map { it.id })
         assertEquals(23L, direct.version)
-        assertEquals("waiting", direct.status)
+        assertEquals(ChatStatus.Waiting, direct.status)
         assertEquals(MessageContent(), direct.live)
         val calls = direct.messages.flatMap { it.content.blocks }.filterIsInstance<MessageBlock.Tool>()
         val results = direct.messages.flatMap { it.content.results.entries }.associate { it.toPair() }
@@ -88,7 +89,7 @@ class ConversationStateTest {
         assertEquals(listOf(792284L, 792290L), state.messages.map { it.id })
         assertEquals(text, state.messages.last().content.blocks.filterIsInstance<MessageBlock.Text>().single { !it.reasoning }.value)
         assertEquals(MessageContent(), state.live)
-        assertEquals("waiting", state.status)
+        assertEquals(ChatStatus.Waiting, state.status)
     }
 
     @Test fun `history reset removes only its tail and rejects an older page crossing the edit`() {
@@ -112,7 +113,7 @@ class ConversationStateTest {
             {"type":"message_part","chat_id":"child","message_part":{"part":{"type":"text","text":"ignored"}}}]""")
         assertEquals(4L, state.version)
         assertEquals(listOf(10L, 7L), state.queue.map { it.id })
-        assertEquals("future", state.subagentStatus["child"])
+        assertEquals(ChatStatus.Unknown("future"), state.subagentStatus["child"])
         assertNull(state.status)
         assertTrue(state.live.blocks.isEmpty())
         assertTrue(state.applyEvent("""{"type":"queue_update"}""").queue.isEmpty())

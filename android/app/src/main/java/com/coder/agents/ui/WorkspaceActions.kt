@@ -27,6 +27,7 @@ import com.coder.agents.auth.HttpFailure
 import com.coder.agents.auth.deploymentUnreachable
 import com.coder.agents.ui.theme.CoderTheme
 import com.coder.agents.workspaces.*
+import com.coder.agents.workspaces.BuildStatus
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -236,7 +237,7 @@ private fun BuildConfirmation(
         WorkspaceAction.Stop -> R.string.ws_stop_title to R.string.ws_stop_confirm
         WorkspaceAction.Restart -> R.string.ws_restart_title to R.string.ws_restart_confirm
         WorkspaceAction.Update -> R.string.ws_update_title to R.string.ws_update_confirm
-        WorkspaceAction.Cancel -> R.string.ws_cancel_title to if (row.build.jobStatus == "pending") R.string.ws_cancel_pending else R.string.ws_cancel_running
+        WorkspaceAction.Cancel -> R.string.ws_cancel_title to if (row.build.jobStatus == BuildStatus.Pending) R.string.ws_cancel_pending else R.string.ws_cancel_running
         else -> return
     }
     var notes by remember { mutableStateOf<String?>(null) }

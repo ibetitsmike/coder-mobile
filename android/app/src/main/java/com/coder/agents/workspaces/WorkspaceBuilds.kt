@@ -101,7 +101,7 @@ internal class WorkspaceBuilds(
     suspend fun access(row: Workspace): WorkspaceAccess {
         val data = JSONObject(send(requests.access(row)))
         val update = data.optBoolean("update")
-        val owner = update && row.build.jobStatus == "running" && !row.allowsCancel && siteOwner()
+        val owner = update && row.build.jobStatus == BuildStatus.Running && !row.allowsCancel && siteOwner()
         return WorkspaceAccess(data.optBoolean("start"), data.optBoolean("stop"), update, owner,
             data.optBoolean("deleteFailedWorkspace"))
     }
@@ -186,7 +186,7 @@ internal class WorkspaceBuilds(
             val ephemeral = optionalRequest { evaluate(fresh, version, emptyMap()) }?.parameters.orEmpty().filter { it.ephemeral }
             if (ephemeral.isNotEmpty()) throw EphemeralParameters(action, ephemeral)
         }
-        if (action == WorkspaceAction.Restart || action == WorkspaceAction.Retry || fresh.build.status == "running") {
+        if (action == WorkspaceAction.Restart || action == WorkspaceAction.Retry || fresh.build.status == BuildStatus.Running) {
             val stop = send(requests.stop(fresh))
             refresh()
             val stopped = awaitBuild(fresh, stop, "stop")
@@ -194,7 +194,7 @@ internal class WorkspaceBuilds(
                 if (action == WorkspaceAction.Restart) return
                 throw IOException()
             }
-            check(stopped.build.status == "stopped" && !stopped.build.external && !stopped.dormant && !stopped.deleting)
+            check(stopped.build.status == BuildStatus.Stopped && !stopped.build.external && !stopped.dormant && !stopped.deleting)
             check(if (update) stopped.activeVersion == version else !stopped.requiresUpdate && stopped.build.version == version)
         }
         val start = try {
@@ -206,7 +206,7 @@ internal class WorkspaceBuilds(
         if (action == WorkspaceAction.Restart) {
             refresh()
             val started = awaitBuild(fresh, start, "start") ?: return
-            check(started.build.status == "running" && started.build.version == version)
+            check(started.build.status == BuildStatus.Running && started.build.version == version)
         }
     }
 
@@ -220,13 +220,13 @@ internal class WorkspaceBuilds(
                 latest = current(row)
                 check(latest.build.id == id && latest.build.transition == transition)
                 when (latest.build.jobStatus) {
-                    "succeeded", "canceled", "canceling" -> break
-                    "pending", "running" -> delay(1_000L)
+                    BuildStatus.Succeeded, BuildStatus.Canceled, BuildStatus.Canceling -> break
+                    BuildStatus.Pending, BuildStatus.Running -> delay(1_000L)
                     else -> throw IOException()
                 }
             }
             latest
         } ?: throw IOException()
-        return result.takeIf { it.build.jobStatus == "succeeded" }
+        return result.takeIf { it.build.jobStatus == BuildStatus.Succeeded }
     }
 }

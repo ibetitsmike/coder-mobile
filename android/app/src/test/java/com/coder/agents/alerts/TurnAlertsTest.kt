@@ -1,5 +1,6 @@
 package com.coder.agents.alerts
 
+import com.coder.agents.chats.ChatStatus
 import com.coder.agents.chats.ChatSummary
 import com.coder.agents.conversation.ChatRecord
 import com.coder.agents.conversation.ConversationState
@@ -21,9 +22,9 @@ import org.junit.Test
 class TurnAlertsTest {
     private val alerts = TurnAlerts("me")
     private val origin = "https://coder.example.com".toHttpUrl()
-    private val working = ChatSummary("chat", "Build", "running", Instant.EPOCH, ownerId = "me", lastTurn = "Old result")
-    private val waiting = working.copy(status = "waiting", updatedAt = Instant.ofEpochSecond(1))
-    private val error = waiting.copy(status = "error", error = "  Broken  ")
+    private val working = ChatSummary("chat", "Build", ChatStatus.Running, Instant.EPOCH, ownerId = "me", lastTurn = "Old result")
+    private val waiting = working.copy(status = ChatStatus.Waiting, updatedAt = Instant.ofEpochSecond(1))
+    private val error = waiting.copy(status = ChatStatus.Error, error = "  Broken  ")
     private val raw = JSONObject("""{"id":"chat","owner_id":"me","title":"Build","status":"waiting",
         "updated_at":"1970-01-01T00:00:01Z","last_model_config_id":"model","last_reasoning_effort":"high",
         "mcp_server_ids":["server"]}""")
@@ -59,7 +60,7 @@ class TurnAlertsTest {
     @Test fun `older events keep the stored turn until a stale deletion retires it`() {
         val turn = alerts.update(working)!!
         assertEquals("Renamed", alerts.update(working.copy(title = "Renamed"), "title_change")?.title)
-        val older = working.copy(updatedAt = Instant.EPOCH.minusSeconds(1), status = "waiting", lastTurn = "Stale")
+        val older = working.copy(updatedAt = Instant.EPOCH.minusSeconds(1), status = ChatStatus.Waiting, lastTurn = "Stale")
         for (event in listOf(null, "status_change", "summary_change", "title_change")) assertNull(alerts.update(older, event))
         assertEquals(turn.copy(title = "Renamed"), alerts["chat"])
         assertEquals(turn.copy(title = "Renamed", kind = null), alerts.update(older, "deleted"))
@@ -68,9 +69,9 @@ class TurnAlertsTest {
 
     @Test fun `interrupting stops completion alerts and pending dynamic tools only signal needs you`() {
         alerts.update(working)
-        assertEquals(NotificationKind.Working, alerts.update(working.copy(status = "interrupting"))?.kind)
+        assertEquals(NotificationKind.Working, alerts.update(working.copy(status = ChatStatus.Interrupting))?.kind)
         assertNull(alerts.update(waiting)!!.kind)
-        val pending = waiting.copy(status = "requires_action")
+        val pending = waiting.copy(status = ChatStatus.RequiresAction)
         assertEquals(NotificationKind.NeedsYou, alerts.update(pending, "action_required")?.kind)
         assertNull(alerts.update(pending, "status_change"))
         assertNull(alerts.update(pending.copy(archived = true))!!.kind)
@@ -78,7 +79,7 @@ class TurnAlertsTest {
 
     @Test fun `a new requires_action status alerts without a payload and duplicate events do not`() {
         alerts.update(waiting)
-        val pending = waiting.copy(status = "requires_action")
+        val pending = waiting.copy(status = ChatStatus.RequiresAction)
         assertEquals(NotificationKind.NeedsYou, alerts.update(pending, "status_change")?.kind)
         assertNull(alerts.update(pending, "status_change"))
         assertNull(alerts.update(pending, "action_required"))
@@ -99,7 +100,7 @@ class TurnAlertsTest {
         assertNull(alerts.update(newer, "status_change"))
     }
 
-    private val record = ChatRecord("Chat", "running", false, null, null, owned = true)
+    private val record = ChatRecord("Chat", ChatStatus.Running, false, null, null, owned = true)
 
     private fun step(
         type: String = "text",
@@ -128,7 +129,7 @@ class TurnAlertsTest {
         assertNull(step(type = "reasoning"))
         assertNull(step(row = record.copy(owned = false)))
         assertNull(step(row = record.copy(archived = true)))
-        assertNull(step(row = record.copy(status = "waiting")))
+        assertNull(step(row = record.copy(status = ChatStatus.Waiting)))
     }
 
     @Test fun `working step trims the narration line before capping at 160 characters`() {

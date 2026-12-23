@@ -9,11 +9,13 @@ import androidx.core.app.RemoteInput
 import com.coder.agents.R
 import com.coder.agents.auth.Session
 import com.coder.agents.auth.appLockKey
+import com.coder.agents.chats.ChatStatus
 import com.coder.agents.chats.ChatSummary
 import com.coder.agents.conversation.ConversationFeed
 import com.coder.agents.conversation.ConversationRequests
 import com.coder.agents.conversation.ConversationState
 import com.coder.agents.ui.NotificationKind
+import com.coder.agents.workspaces.BuildStatus
 import com.coder.agents.workspaces.Workspace
 import com.coder.agents.workspaces.WorkspaceAction
 import com.coder.agents.workspaces.WorkspaceController
@@ -114,7 +116,7 @@ internal class AgentAlerts(
         val id = row.alertId
         resolving.remove(id)?.cancel()
         shown[id]?.let(::remove)
-        if (!announce || row.ownerId != account.id || row.build.status != "failed" || !enabled(NotificationKind.Failures)) return
+        if (!announce || row.ownerId != account.id || row.build.status != BuildStatus.Failed || !enabled(NotificationKind.Failures)) return
         resolve(id, load = { WorkspaceAction.Retry in row.actions(workspaces.builds.access(row)) }) { retry ->
             BuildAlert(row, retry == true)
         }
@@ -169,7 +171,7 @@ internal class AgentAlerts(
     suspend fun follow(feed: ConversationFeed) {
         feed.view.collect { view ->
             val alert = shown[feed.id] as? ChatAlert ?: return@collect
-            if (alert.turn.status != "running" || locked) return@collect
+            if (alert.turn.status != ChatStatus.Running || locked) return@collect
             val step = view.workingStep()
             if (step != alert.step) {
                 display(alert.copy(step = step))
@@ -212,7 +214,7 @@ internal class AgentAlerts(
         }
         if (alert !is ChatAlert) return@launch
         val action = when {
-            name == "stop" && alert.turn.status == "running" -> TurnAction.Stop
+            name == "stop" && alert.turn.status == ChatStatus.Running -> TurnAction.Stop
             alert.question != null -> {
                 val text = if (name == "reply") reply else name.toIntOrNull()?.let(alert.question.choices::getOrNull)
                 if (text.isNullOrBlank()) return@launch

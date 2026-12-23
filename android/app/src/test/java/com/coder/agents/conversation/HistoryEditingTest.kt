@@ -1,5 +1,6 @@
 package com.coder.agents.conversation
 
+import com.coder.agents.chats.ChatStatus
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -45,7 +46,7 @@ class HistoryEditingTest {
     private val catalog = ModelCatalog(listOf(model, model.copy(id = "original")), "current", false)
     private val prior = ComposerDraft("before editing", effort = "high")
     private val composer = Composer(draft = prior, catalog = catalog, connected = true)
-    private val record = ChatRecord("title", "waiting", false, null, null, ChatSettings.decode(JSONObject()), owned = true)
+    private val record = ChatRecord("title", ChatStatus.Waiting, false, null, null, ChatSettings.decode(JSONObject()), owned = true)
     private val history = ConversationState("c", listOf(row), emptyList(), false, 1)
     private val view = ConversationView(history, record, composer = composer)
     private val reset = """{"type":"history_reset","snapshot_version":2,"history_reset":{"from_message_id":5}}"""

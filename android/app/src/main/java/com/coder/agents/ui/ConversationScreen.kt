@@ -41,6 +41,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.coder.agents.R
+import com.coder.agents.chats.ChatStatus
 import com.coder.agents.conversation.*
 import com.coder.agents.git.GitPanel
 import com.coder.agents.ui.theme.CoderTheme
@@ -109,12 +110,12 @@ internal fun ConversationRoute(feed: ConversationFeed, onBack: () -> Unit, actio
 }
 
 @Composable
-private fun statusAnnouncement(chatId: String?, status: String): String? {
-    var previous by remember(chatId) { mutableStateOf<String?>(null) }
-    val finished = remember(chatId, status) { previous == "running" && (status == "waiting" || status == "paused") }
+private fun statusAnnouncement(chatId: String?, status: ChatStatus): String? {
+    var previous by remember(chatId) { mutableStateOf<ChatStatus?>(null) }
+    val finished = remember(chatId, status) { previous == ChatStatus.Running && status.finished }
     SideEffect { previous = status }
     return when {
-        status == "requires_action" -> stringResource(R.string.conversation_needs_you)
+        status == ChatStatus.RequiresAction -> stringResource(R.string.conversation_needs_you)
         finished -> stringResource(R.string.conversation_finished)
         else -> null
     }
@@ -175,7 +176,7 @@ internal fun ConversationScreen(view: ConversationView, onBack: (() -> Unit)?, o
                         Text(view.record?.title.orEmpty(), style = type.barTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     view.status?.let { status ->
-                        val label = chatStatus(status) ?: status
+                        val label = chatStatus(status) ?: status.wire
                         val subtitle = view.workspaceName?.let { stringResource(R.string.conversation_workspace, label, it) } ?: label
                         val announcement = statusAnnouncement(feed?.id, status)
                         Text(subtitle, Modifier.semantics {
@@ -184,8 +185,8 @@ internal fun ConversationScreen(view: ConversationView, onBack: (() -> Unit)?, o
                         },
                             style = type.listSupporting, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             color = when (status) {
-                                "running" -> colors.contentSuccess
-                                "error" -> colors.contentDestructive
+                                ChatStatus.Running -> colors.contentSuccess
+                                ChatStatus.Error -> colors.contentDestructive
                                 else -> colors.contentSecondary
                             })
                     }
@@ -219,7 +220,7 @@ private val anchors = setOf(ThreadContent.Row, ThreadContent.Tool)
 
 @Composable
 private fun BoxScope.ConversationThread(view: ConversationView, history: ConversationState, onOlder: () -> Unit, feed: ConversationFeed?, list: LazyListState) {
-    val live = if (view.status == "error") MessageContent() else history.shownLive
+    val live = if (view.status == ChatStatus.Error) MessageContent() else history.shownLive
     val receipts = remember(history.resetVersion) { ReceiptCache() }
     var expandedWork by rememberSaveable(history.resetVersion) { mutableStateOf(emptyMap<String, Boolean>()) }
     var keptWork by rememberSaveable(history.resetVersion) { mutableStateOf(emptyList<String>()) }
@@ -287,10 +288,10 @@ private fun BoxScope.ConversationThread(view: ConversationView, history: Convers
     val notice = when {
         view.notice == StreamNotice.Malformed -> stringResource(R.string.conversation_malformed)
         view.notice == StreamNotice.Reconnecting -> stringResource(R.string.conversation_disconnected)
-        view.status == "error" -> history.error?.message ?: view.record?.error ?: stringResource(R.string.conversation_processing_failed)
+        view.status == ChatStatus.Error -> history.error?.message ?: view.record?.error ?: stringResource(R.string.conversation_processing_failed)
         history.retry != null -> history.retry.error.ifBlank { stringResource(R.string.conversation_retrying) }
-        view.status == "interrupting" -> stringResource(R.string.conversation_interrupting)
-        view.status == "running" && !working && live.blocks.isEmpty() && !transcript.hasPending(live) -> stringResource(R.string.thinking)
+        view.status == ChatStatus.Interrupting -> stringResource(R.string.conversation_interrupting)
+        view.status == ChatStatus.Running && !working && live.blocks.isEmpty() && !transcript.hasPending(live) -> stringResource(R.string.thinking)
         else -> null
     }
     if (rows.isEmpty() && notice == null && view.paging == Paging.Ready) {
@@ -345,10 +346,10 @@ private fun BoxScope.ConversationThread(view: ConversationView, history: Convers
         if (notice != null) item(key = "notice") {
             Column(Modifier.padding(bottom = 12.dp)) {
                 // Thinking or interrupting, not an error or a retry.
-                val active = view.notice == null && history.retry == null && view.status != "error"
-                Text(notice, Modifier.shimmer(active), style = type.bodySmall, color = if (view.status == "error" || view.notice == StreamNotice.Malformed)
+                val active = view.notice == null && history.retry == null && view.status != ChatStatus.Error
+                Text(notice, Modifier.shimmer(active), style = type.bodySmall, color = if (view.status == ChatStatus.Error || view.notice == StreamNotice.Malformed)
                     colors.contentDestructive else colors.contentSecondary)
-                if (history.retry != null && view.notice == null && view.status != "error") RetryInfo(history.retry)
+                if (history.retry != null && view.notice == null && view.status != ChatStatus.Error) RetryInfo(history.retry)
             }
         }
         // A tall last message needs a separate end target. A zero-height target can drop out
@@ -472,7 +473,7 @@ private fun ConversationBlock(group: List<MessageBlock>, messageId: Long?, endsL
         MessageBlock.Citations -> Unit
         is MessageBlock.Text -> CompositionLocalProvider(LocalPortForwardHost provides view.portForwardHost,
             LocalTranscriptMessage provides messageId) {
-            val streaming = block.live && view.notice == null && view.history?.retry == null && view.status != "interrupting"
+            val streaming = block.live && view.notice == null && view.history?.retry == null && view.status != ChatStatus.Interrupting
             if (block.reasoning) ThinkingBlock(block.value, view.preferences.thinking, streaming = streaming && endsLive)
             else MessageMarkdown(block.value, streaming = streaming)
         }

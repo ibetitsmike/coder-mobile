@@ -29,8 +29,8 @@ import com.coder.agents.conversation.boundAgent
 import com.coder.agents.conversation.namedTerminals
 import com.coder.agents.conversation.portForwardHost
 import com.coder.agents.conversation.startAction
-import com.coder.agents.conversation.stoppedStatuses
 import com.coder.agents.ui.theme.CoderTheme
+import com.coder.agents.workspaces.BuildStatus
 
 // The panel's Terminal tab (iOS TerminalPanelView).
 @Composable
@@ -49,7 +49,7 @@ internal fun TerminalPanel(feed: ConversationFeed, view: ConversationView, pane:
         }
         val tab = terminals.active
         when {
-            view.workspace?.status != "running" || agent == null -> WorkspaceState(feed, view)
+            view.workspace?.status != BuildStatus.Running || agent == null -> WorkspaceState(feed, view)
             tab == null -> PanelEmptyState(R.drawable.ic_tool_terminal, stringResource(R.string.panel_terminal_empty)) {
                 PanelButton(R.string.panel_new_terminal, enabled = terminals.canCreate, onClick = terminals::create)
             }
@@ -88,7 +88,7 @@ private fun WorkspaceState(feed: ConversationFeed, view: ConversationView) {
         return
     }
     val action = workspace.startAction()
-    val status = workspace.status.orEmpty()
+    val status = workspace.status
     val transition = workspace.transition.orEmpty()
     when {
         action != null -> {
@@ -103,10 +103,10 @@ private fun WorkspaceState(feed: ConversationFeed, view: ConversationView) {
                 PanelButton(if (update) R.string.terminal_update else R.string.terminal_start, !view.starting, view.starting, feed::startWorkspace)
             }
         }
-        status in stoppedStatuses -> PanelEmptyState(R.drawable.ic_error, stringResource(R.string.terminal_state_failed, transition))
-        status == "deleted" -> PanelEmptyState(R.drawable.ic_trash, stringResource(R.string.terminal_state_deleted))
-        status == "running" -> PanelProgress(stringResource(R.string.terminal_state_no_agent))
-        else -> PanelProgress(stringResource(R.string.terminal_state_transition, status))
+        status?.halted == true -> PanelEmptyState(R.drawable.ic_error, stringResource(R.string.terminal_state_failed, transition))
+        status == BuildStatus.Deleted -> PanelEmptyState(R.drawable.ic_trash, stringResource(R.string.terminal_state_deleted))
+        status == BuildStatus.Running -> PanelProgress(stringResource(R.string.terminal_state_no_agent))
+        else -> PanelProgress(stringResource(R.string.terminal_state_transition, status?.wire.orEmpty()))
     }
 }
 

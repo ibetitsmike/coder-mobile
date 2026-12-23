@@ -16,9 +16,9 @@ import org.junit.Test
 
 class WorkspaceFeedTest {
     private val row = Workspace("1", "dev", "o", "owner", "t", "Linux",
-        WorkspaceBuild("b", "running", "start", "v", "succeeded"))
-    private val failed = row.copy(id = "2", build = row.build.copy(status = "failed"))
-    private val starting = row.copy(id = "3", build = row.build.copy(status = "starting"))
+        WorkspaceBuild("b", BuildStatus.Running, "start", "v", BuildStatus.Succeeded))
+    private val failed = row.copy(id = "2", build = row.build.copy(status = BuildStatus.Failed))
+    private val starting = row.copy(id = "3", build = row.build.copy(status = BuildStatus.Starting))
 
     @Test fun `count and poll speed reflect the loaded snapshot, not just the filtered rows`() = runBlocking {
         val feed = WorkspaceFeed { offset ->
@@ -224,7 +224,7 @@ class WorkspaceFeedTest {
         advanceTimeBy(5_000)
         runCurrent()
         assertEquals(listOf(1, 0), offsets.drop(4))
-        assertEquals("starting", feed.page!!.rows[1].build.status)
+        assertEquals(BuildStatus.Starting, feed.page!!.rows[1].build.status)
         assertEquals(listOf("new-w0", "new-w1", "old-w2", "old-w3"), feed.page!!.rows.map { it.chatId })
         advanceTimeBy(5_000)
         runCurrent()

@@ -13,7 +13,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ChatActionsTest {
-    private val chat = ChatSummary("one", "Title", "waiting", Instant.EPOCH, ownerId = "me", organizationId = "org")
+    private val chat = ChatSummary("one", "Title", ChatStatus.Waiting, Instant.EPOCH, ownerId = "me", organizationId = "org")
     private val requests = ConversationRequests("https://example.org".toHttpUrl(), "chat number")
 
     @Test fun `child owner and non-owner sets are distinct even when parent id is omitted inside a family`() {
@@ -36,11 +36,11 @@ class ChatActionsTest {
     }
 
     @Test fun `an active child takes precedence over paused when deciding whether the family may move`() {
-        val paused = chat.copy(children = listOf(chat.copy(id = "sub", status = "paused")))
+        val paused = chat.copy(children = listOf(chat.copy(id = "sub", status = ChatStatus.Paused)))
         assertTrue(paused.enabled(ChatAction.Move))
         assertFalse(paused.enabled(ChatAction.Archive))
-        assertTrue(chat.copy(status = "error").enabled(ChatAction.Archive))
-        for (status in listOf("running", "requires_action", "interrupting")) {
+        assertTrue(chat.copy(status = ChatStatus.Error).enabled(ChatAction.Archive))
+        for (status in listOf(ChatStatus.Running, ChatStatus.RequiresAction, ChatStatus.Interrupting)) {
             val busy = paused.copy(children = paused.children + chat.copy(id = "busy", status = status))
             assertFalse(busy.enabled(ChatAction.Move))
             assertFalse(busy.enabled(ChatAction.Archive))
@@ -119,7 +119,7 @@ class ChatActionsTest {
     }
 
     @Test fun `the subagent disclosure mirrors expansion state on roots with visible children only`() {
-        val child = chat.copy(id = "sub", status = "running", parentId = "one")
+        val child = chat.copy(id = "sub", status = ChatStatus.Running, parentId = "one")
         val parent = chat.copy(children = listOf(child), unread = true)
         val shared = parent.copy(ownerId = "other")
         val selected = parent.actions("me", current = true, subagentsExpanded = true)

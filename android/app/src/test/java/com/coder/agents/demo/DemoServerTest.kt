@@ -1,5 +1,6 @@
 package com.coder.agents.demo
 
+import com.coder.agents.chats.ChatStatus
 import com.coder.agents.chats.ProjectPins
 import com.coder.agents.chats.decodeProjects
 import com.coder.agents.chats.pinnedIDs
@@ -20,6 +21,7 @@ import com.coder.agents.conversation.*
 import com.coder.agents.conversation.UsageFeed
 import com.coder.agents.conversation.quotaSection
 import com.coder.agents.workspaces.BuildRequests
+import com.coder.agents.workspaces.BuildStatus
 import com.coder.agents.workspaces.EphemeralParameters
 import com.coder.agents.workspaces.NoticeKind
 import com.coder.agents.workspaces.ParametersRequired
@@ -87,7 +89,7 @@ class DemoServerTest {
                 val initial = feed.view.first { it.composer.connected }.history!!.messages
                 session.request(requests.send(TurnInput("Explain the change"), emptyList()))
                 val reply = feed.view.first {
-                    it.history?.status == "waiting" && it.history.messages.size > initial.size + 1
+                    it.history?.status == ChatStatus.Waiting && it.history.messages.size > initial.size + 1
                 }.history!!.messages
                 assertEquals(initial, reply.take(initial.size))
                 assertEquals("assistant", reply.last().role)
@@ -98,7 +100,7 @@ class DemoServerTest {
                 val fresh = ConversationState.seed(chat.id, requests.page(fetch = session::get))
                 assertEquals(compacted.history.messages, fresh.messages)
                 session.request(requests.send(TurnInput("Continue"), emptyList()))
-                feed.view.first { it.history!!.messages.size > fresh.messages.size + 1 && it.history.status == "waiting" }
+                feed.view.first { it.history!!.messages.size > fresh.messages.size + 1 && it.history.status == ChatStatus.Waiting }
                 session.request(requests.command(ChatCommand.Clear))
                 val cleared = feed.view.first { it.history!!.messages.latestUsage(null).used == null && it.history.messages.last().role == "tool" }
                 assertEquals(reply, cleared.history!!.messages.take(reply.size))
@@ -113,16 +115,16 @@ class DemoServerTest {
             val api = WorkspaceRequests(origin)
             val builds = WorkspaceBuilds(origin, send = session::request)
             suspend fun rows() = decodeWorkspacePage(session.get(api.page("owner:me", 0))).rows
-            val running = rows().first { it.build.status == "running" }
+            val running = rows().first { it.build.status == BuildStatus.Running }
             val before = builds.logs(running.build)
             assertTrue(before.isNotEmpty())
             builds.run(running, WorkspaceAction.Restart) {}
             val current = rows().first { it.id == running.id }
-            assertEquals("running", current.build.status)
+            assertEquals(BuildStatus.Running, current.build.status)
             assertNotEquals(running.build.id, current.build.id)
             val history = builds.history(current.id, 0)
             assertEquals(current.build, history.first().build)
-            assertEquals("stopped", history[1].build.status)
+            assertEquals(BuildStatus.Stopped, history[1].build.status)
             assertEquals(before, builds.logs(running.build))
         }
     }
@@ -149,10 +151,10 @@ class DemoServerTest {
                 val builds = WorkspaceBuilds(origin, send = session::request)
                 suspend fun rows() = decodeWorkspacePage(session.get(WorkspaceRequests(origin).page("owner:me", 0))).rows
                 val before = rows()
-                val failed = before.first { it.build.status == "failed" }
+                val failed = before.first { it.build.status == BuildStatus.Failed }
                 assertTrue(failed.canOrphan(builds.access(failed)))
                 val build = builds.delete(failed, true)
-                assertEquals("deleting", build.status)
+                assertEquals(BuildStatus.Deleting, build.status)
                 assertEquals(build, rows().first { it.id == failed.id }.build)
                 // The demo removes a deleted workspace four server seconds later; step the clock.
                 while (rows().any { it.id == failed.id }) {
@@ -238,7 +240,7 @@ class DemoServerTest {
             withTimeout(10_000) {
                 val builds = WorkspaceBuilds(origin, send = session::request)
                 suspend fun rows() = decodeWorkspacePage(session.get(WorkspaceRequests(origin).page("owner:me", 0))).rows
-                val row = rows().first { it.build.status == "running" && it.build.deadline != null }
+                val row = rows().first { it.build.status == BuildStatus.Running && it.build.deadline != null }
                 val next = requireNotNull(row.build.deadline).plusSeconds(3600)
                 builds.extend(row.id, next)
                 val after = rows().first { it.id == row.id }

@@ -17,12 +17,12 @@ class WorkspaceQueryTest {
 
     @Test fun `no owner token means everyone`() {
         assertEquals("", WorkspaceQuery(owner = null).value)
-        assertEquals("status:running", WorkspaceQuery(owner = null, status = "running").value)
+        assertEquals("status:running", WorkspaceQuery(owner = null, status = BuildStatus.Running).value)
     }
 
     @Test fun `each active filter writes its token once and off filters write nothing`() {
         assertEquals("owner:me status:stopped template:docker-go organization:acme outdated:true dormant:true",
-            WorkspaceQuery(status = "stopped", template = "docker-go", organization = "acme",
+            WorkspaceQuery(status = BuildStatus.Stopped, template = "docker-go", organization = "acme",
                 outdated = true, dormant = true).value)
         assertEquals("owner:me", WorkspaceQuery(status = null, outdated = false, dormant = false).value)
     }

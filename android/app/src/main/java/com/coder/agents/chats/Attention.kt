@@ -11,9 +11,10 @@ internal fun attentionRows(chats: List<ChatSummary>, userId: String): List<ChatS
     for (row in chats) {
         if (!row.eligibleForAttention(userId) || !seen.add(row.id)) continue
         when (row.status) {
-            "requires_action" -> needsYou.add(row)
-            "running", "interrupting" -> working.add(row)
-            "error" -> failed.add(row)
+            ChatStatus.RequiresAction -> needsYou.add(row)
+            ChatStatus.Running, ChatStatus.Interrupting -> working.add(row)
+            ChatStatus.Error -> failed.add(row)
+            ChatStatus.Waiting, ChatStatus.Paused, is ChatStatus.Unknown -> Unit
         }
     }
     return needsYou + working + failed

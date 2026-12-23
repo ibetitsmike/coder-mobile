@@ -139,7 +139,7 @@ internal fun ChatQuery.matches(row: ChatSummary): Boolean = (projectId == null |
     when (ChatFilter.presetOf(filters)) {
         ChatFilter.Unread -> row.unread
         ChatFilter.OpenPr -> row.openPr
-        ChatFilter.Working -> row.status == "running" || row.status == "interrupting"
+        ChatFilter.Working -> row.status.working
         else -> true
     }
 

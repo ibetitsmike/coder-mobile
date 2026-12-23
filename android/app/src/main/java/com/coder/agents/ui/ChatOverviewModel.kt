@@ -2,6 +2,7 @@ package com.coder.agents.ui
 
 import com.coder.agents.R
 import com.coder.agents.chats.ChatDiff
+import com.coder.agents.chats.ChatStatus
 import com.coder.agents.chats.ChatSummary
 import com.coder.agents.chats.pullNumber
 import com.coder.agents.chats.pullRepository
@@ -9,6 +10,7 @@ import com.coder.agents.conversation.BoundAgent
 import com.coder.agents.conversation.BoundWorkspace
 import com.coder.agents.git.WorkingTree
 import com.coder.agents.git.repoLabel
+import com.coder.agents.workspaces.BuildStatus
 import java.net.URI
 import java.net.URISyntaxException
 import java.text.Collator
@@ -59,7 +61,7 @@ private fun host(origin: String): String {
 
 // What the chat panel's Overview lists (iOS ChatOverview.swift and
 // OverviewBranches.swift, web ChatOverviewCard.tsx).
-internal class ChatOverview(chat: ChatSummary, working: WorkingTree, liveStatus: Map<String, String> = emptyMap()) {
+internal class ChatOverview(chat: ChatSummary, working: WorkingTree, liveStatus: Map<String, ChatStatus> = emptyMap()) {
     val repositories = working.repositories.values.sortedWith(compareBy(Collator.getInstance()) { it.root })
 
     // Newest first within a priority, after the chat's own branch.
@@ -73,14 +75,14 @@ internal class ChatOverview(chat: ChatSummary, working: WorkingTree, liveStatus:
 
     private val children = chat.children.map { it.copy(status = liveStatus[it.id] ?: it.status) }
     val subagentCount = children.size
-    val activeSubagents = children.count { it.status != "waiting" }
+    val activeSubagents = children.count { it.status != ChatStatus.Waiting }
 
     // The chat list shows every subagent, so Overview has no "Show more" for them.
     val subagents = children.sortedBy {
         when (it.status) {
-            "error", "requires_action" -> 0
-            "waiting" -> 2
-            else -> 1
+            ChatStatus.Error, ChatStatus.RequiresAction -> 0
+            ChatStatus.Waiting -> 2
+            ChatStatus.Running, ChatStatus.Interrupting, ChatStatus.Paused, is ChatStatus.Unknown -> 1
         }
     }.take(5)
 
@@ -93,7 +95,7 @@ internal data class OverviewStatus(val label: Int, val arg: String? = null, val 
 
 // iOS WorkspacePillStatus.overview.
 internal fun overviewStatus(workspace: BoundWorkspace, agent: BoundAgent?, now: Instant): OverviewStatus {
-    if (workspace.status == "running") {
+    if (workspace.status == BuildStatus.Running) {
         if (agent?.lifecycle == "start_error" || agent?.lifecycle == "start_timeout") {
             return OverviewStatus(R.string.overview_startup_failed, warning = true)
         }
@@ -114,9 +116,8 @@ internal fun overviewStatus(workspace: BoundWorkspace, agent: BoundAgent?, now: 
             return OverviewStatus(R.string.overview_preparing)
         }
     }
-    if (workspace.status == "pending" && workspace.queueSize != 0 && workspace.queuePosition != null) {
+    if (workspace.status == BuildStatus.Pending && workspace.queueSize != 0 && workspace.queuePosition != null) {
         return OverviewStatus(R.string.overview_queue, workspace.queuePosition.toString())
     }
-    val label = workspaceStatusRes(workspace.status.orEmpty())
-    return OverviewStatus(if (label == 0) R.string.overview_loading else label, warning = workspace.status == "failed")
+    return OverviewStatus(workspace.status?.label ?: R.string.overview_loading, warning = workspace.status == BuildStatus.Failed)
 }

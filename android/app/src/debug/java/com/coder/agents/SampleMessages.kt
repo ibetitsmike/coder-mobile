@@ -1,5 +1,6 @@
 package com.coder.agents
 
+import com.coder.agents.chats.ChatStatus
 import com.coder.agents.conversation.*
 
 private val markdownSample = """
@@ -68,7 +69,7 @@ internal fun sampleMarkdown() = ConversationView(
         ChatMessage(1, "user", text("Show me everything.\nOne line per kind.")),
         ChatMessage(2, "assistant", text(markdownSample)),
     ), emptyList(), false, 1),
-    record = ChatRecord("Markdown", "waiting", false, "work", null, owned = true),
+    record = ChatRecord("Markdown", ChatStatus.Waiting, false, "work", null, owned = true),
 )
 
 internal fun sampleQuestions(): ConversationView {
@@ -86,7 +87,7 @@ internal fun sampleQuestions(): ConversationView {
             ask(3, """{"header":"Rollout","question":"Who gets it first?","options":[{"label":"Everyone"},{"label":"Admins"}]}"""),
             ChatMessage(4, "assistant", text("Sensitive actions are tools that reach beyond the chat and its workspace.")),
         ), emptyList(), false, 1),
-        record = ChatRecord("Fork maintainer", "waiting", false, "work", null, owned = true),
+        record = ChatRecord("Fork maintainer", ChatStatus.Waiting, false, "work", null, owned = true),
         workspace = BoundWorkspace("fork-maintainer"),
         composer = Composer(catalog = ModelCatalog(models, "Opus", false), connected = true),
     )

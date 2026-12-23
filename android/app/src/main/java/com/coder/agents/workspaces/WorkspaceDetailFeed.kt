@@ -104,7 +104,7 @@ internal class WorkspaceDetailFeed(
             var active = false
             try {
                 val row = find(id)
-                if (row.build.status == "deleted") return show(null)
+                if (row.build.status == BuildStatus.Deleted) return show(null)
                 active = row.build.active
                 show(row)
             } catch (e: HttpFailure) {

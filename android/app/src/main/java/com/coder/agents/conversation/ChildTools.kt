@@ -1,5 +1,6 @@
 package com.coder.agents.conversation
 
+import com.coder.agents.chats.ChatStatus
 import org.json.JSONObject
 
 internal enum class ChildAction { Spawn, Wait, Message, Interrupt }
@@ -83,8 +84,8 @@ internal class ChildTools(
 
 internal data class ChildStatus(val running: Boolean, val failed: Boolean, val timeout: Boolean, val success: Boolean)
 
-internal fun childStatus(result: ToolResult?, output: JSONObject?, running: Boolean, override: String?): ChildStatus {
-    val status = override.orEmpty().ifEmpty { output.string("status").ifEmpty { output.string("subagent_status") } }
+internal fun childStatus(result: ToolResult?, output: JSONObject?, running: Boolean, override: ChatStatus?): ChildStatus {
+    val status = override?.wire.orEmpty().ifEmpty { output.string("status").ifEmpty { output.string("subagent_status") } }
         .trim().lowercase()
     val failed = result?.failed == true || status == "error"
     val success = status == "completed" || status == "reported"

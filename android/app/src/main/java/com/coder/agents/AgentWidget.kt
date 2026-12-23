@@ -37,6 +37,7 @@ import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
 import com.coder.agents.chats.AttentionItem
 import com.coder.agents.chats.AttentionSnapshot
+import com.coder.agents.chats.ChatStatus
 import com.coder.agents.ui.theme.CoderDarkPalette
 import com.coder.agents.ui.theme.CoderLightPalette
 import com.coder.agents.ui.theme.largeTextScale
@@ -144,28 +145,28 @@ private fun AgentCard(snapshot: AttentionSnapshot?) {
 private fun AgentRow(row: AttentionItem, minutes: Long, modifier: GlanceModifier) {
     val context = LocalContext.current
     val status = when (row.status) {
-        "requires_action" -> context.getString(R.string.widget_needs_you)
-        "error" -> context.getString(R.string.error)
+        ChatStatus.RequiresAction -> context.getString(R.string.widget_needs_you)
+        ChatStatus.Error -> context.getString(R.string.error)
         else -> context.getString(R.string.widget_elapsed, minutes)
     }
-    val description = if (row.status == "running" || row.status == "interrupting") {
+    val description = if (row.status.working) {
         "${row.title}, ${context.getString(R.string.working)}, $status"
     } else "${row.title}, $status"
     Row(modifier.clickable(actionStartActivity(context.chatIntent(row.route))).semantics { contentDescription = description },
         verticalAlignment = Alignment.CenterVertically) {
         val icon = GlanceModifier.size(20.dp)
         when (row.status) {
-            "requires_action" -> Image(ImageProvider(R.drawable.ic_agents), null, icon, colorFilter = ColorFilter.tint(foreground))
-            "error" -> Image(ImageProvider(R.drawable.ic_error), null, icon, colorFilter = ColorFilter.tint(destructive))
+            ChatStatus.RequiresAction -> Image(ImageProvider(R.drawable.ic_agents), null, icon, colorFilter = ColorFilter.tint(foreground))
+            ChatStatus.Error -> Image(ImageProvider(R.drawable.ic_error), null, icon, colorFilter = ColorFilter.tint(destructive))
             else -> CircularProgressIndicator(icon, foreground)
         }
         Text(row.title, GlanceModifier.defaultWeight().padding(horizontal = 12.dp),
             style = TextStyle(foreground, 15.sp, FontWeight.Medium), maxLines = 1)
         when (row.status) {
-            "requires_action" -> Text(status,
+            ChatStatus.RequiresAction -> Text(status,
                 GlanceModifier.background(badge).cornerRadius(6.dp).padding(horizontal = 6.dp, vertical = 2.dp),
                 style = caption.copy(color = warning, fontWeight = FontWeight.Medium), maxLines = 1)
-            "error" -> Text(status, style = caption.copy(color = destructive), maxLines = 1)
+            ChatStatus.Error -> Text(status, style = caption.copy(color = destructive), maxLines = 1)
             else -> Text(status, style = caption, maxLines = 1)
         }
     }

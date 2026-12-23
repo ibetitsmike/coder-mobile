@@ -1,7 +1,7 @@
 package com.coder.agents.conversation
 
 import com.coder.agents.workspaces.BuildRequests
-import com.coder.agents.workspaces.isActiveBuild
+import com.coder.agents.workspaces.BuildStatus
 import com.coder.agents.workspaces.validWorkspaceId
 import okhttp3.HttpUrl
 import org.json.JSONObject
@@ -27,7 +27,7 @@ internal data class WorkspaceLogTarget(
 internal fun ConversationView.logTarget(name: String, output: JSONObject?, running: Boolean): WorkspaceLogTarget? {
     if (name != "create_workspace" && output?.opt("no_build") == true) return null
     val callId = if (running) record?.buildId else output.string("build_id").takeIf(::validWorkspaceId)
-    val effective = callId ?: if (running && workspace?.status.isActiveBuild()) workspace?.build else null
+    val effective = callId ?: if (running && workspace?.status?.changing == true) workspace?.build else null
     if (effective == null) return if (running) WorkspaceLogTarget(null) else null
     val latest = workspace?.takeIf { it.build == effective }
     val overflow = when {
@@ -36,7 +36,7 @@ internal fun ConversationView.logTarget(name: String, output: JSONObject?, runni
         record?.workspaceId == null || workspace != null || workspaceFailed -> Overflow.Lookup
         else -> Overflow.None
     }
-    val startup = name != "stop_workspace" && callId != null && latest?.status == "running"
+    val startup = name != "stop_workspace" && callId != null && latest?.status == BuildStatus.Running
     val agent = if (startup) latest?.agents?.get(record?.agent)?.takeIf { validWorkspaceId(it.id) } else null
     return WorkspaceLogTarget(effective, overflow, startup, agent)
 }

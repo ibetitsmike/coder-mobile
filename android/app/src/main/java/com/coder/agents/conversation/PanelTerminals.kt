@@ -7,6 +7,7 @@ import com.coder.agents.git.GitPanel
 import com.coder.agents.terminal.TerminalHost
 import com.coder.agents.terminal.TerminalTarget
 import com.coder.agents.terminal.newTerminalToken
+import com.coder.agents.workspaces.BuildStatus
 import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -70,7 +71,7 @@ internal class PanelTerminals(
     private var selectedId by mutableStateOf(read(activeKey))
     private val hosts = mutableMapOf<String, TerminalHost>()
 
-    val canCreate get() = state.value.let { it.workspace?.status == "running" && it.boundAgent != null }
+    val canCreate get() = state.value.let { it.workspace?.status == BuildStatus.Running && it.boundAgent != null }
 
     // Every terminal needs the workspace and its agent.
     val tabs: List<PanelTerminalTab>

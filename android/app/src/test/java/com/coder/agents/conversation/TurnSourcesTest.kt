@@ -1,5 +1,6 @@
 package com.coder.agents.conversation
 
+import com.coder.agents.chats.ChatStatus
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -45,7 +46,7 @@ class TurnSourcesTest {
             message(4, answer, role = "user"),
             message(5, answer, link),
         )
-        fun links(active: Boolean) = Transcript(history, status = if (active) "running" else "waiting").rows(MessageContent()).map { it.sources }
+        fun links(active: Boolean) = Transcript(history, status = if (active) ChatStatus.Running else ChatStatus.Waiting).rows(MessageContent()).map { it.sources }
         assertEquals(listOf(emptyList(), emptyList(), listOf(link, second), emptyList(), emptyList()), links(true))
         assertEquals(listOf(link), links(false).last())
     }
@@ -53,11 +54,11 @@ class TurnSourcesTest {
     @Test fun `compaction after an answer reveals citations but does not host them`() {
         val history = listOf(message(1, answer, link))
         val summary = MessageBlock.Tool("c", "chat_summarized", null, false)
-        val transcript = Transcript(history + message(2, summary), status = "running")
+        val transcript = Transcript(history + message(2, summary), status = ChatStatus.Running)
         assertEquals(listOf(listOf(link), emptyList()), transcript.rows(MessageContent()).map { it.sources })
-        assertEquals(listOf(link), Transcript(history, status = "running", compacting = true).rows(MessageContent()).single().sources)
+        assertEquals(listOf(link), Transcript(history, status = ChatStatus.Running, compacting = true).rows(MessageContent()).single().sources)
         val work = message(1, answer.copy(narration = true), link)
-        assertTrue(Transcript(listOf(work), status = "running", compacting = true).rows(MessageContent()).single().sources.isEmpty())
+        assertTrue(Transcript(listOf(work), status = ChatStatus.Running, compacting = true).rows(MessageContent()).single().sources.isEmpty())
         assertEquals(listOf(link), Transcript(listOf(work)).rows(MessageContent()).single().sources)
     }
 
@@ -67,7 +68,7 @@ class TurnSourcesTest {
         val folded = Transcript(history).rows(MessageContent()).single()
         assertEquals(1, folded.stepCount)
         assertEquals(listOf(link), folded.sources)
-        val running = Transcript(history, status = "running")
+        val running = Transcript(history, status = ChatStatus.Running)
         assertTrue(running.rows(MessageContent()).all { it.sources.isEmpty() })
     }
 
@@ -83,7 +84,7 @@ class TurnSourcesTest {
         fun file(item: ChatAttachment) = MessageBlock.Reference("file", item.name!!, item)
         val history = listOf(message(1, file(notes), role = "user"), message(2, file(photo)),
             message(3, answer, link), message(4, file(notes)))
-        fun rows(active: Boolean) = Transcript(history, status = if (active) "running" else "waiting").rows(MessageContent())
+        fun rows(active: Boolean) = Transcript(history, status = if (active) ChatStatus.Running else ChatStatus.Waiting).rows(MessageContent())
         assertTrue(rows(true).all { it.attachments.isEmpty() })
         val rows = rows(false)
         assertEquals(listOf(link), rows.last().sources)

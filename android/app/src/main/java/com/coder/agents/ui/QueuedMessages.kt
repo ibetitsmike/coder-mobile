@@ -34,6 +34,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.coder.agents.R
+import com.coder.agents.chats.ChatStatus
 import com.coder.agents.conversation.*
 import com.coder.agents.ui.theme.CoderTheme
 
@@ -105,7 +106,7 @@ private fun QueuedRow(
 @Composable
 private fun QueueActions(view: ConversationView, row: QueuedMessage, editing: Boolean, onChange: (QueueChange) -> Unit) {
     val canEdit = view.editable && view.canChangeQueue && view.composer.draft.files.none { it.uploading }
-    val paused = view.status == "paused"
+    val paused = view.status == ChatStatus.Paused
     val editBlocked = paused && !editing && view.history?.shownQueue?.any { it.editing } == true
     val pending = row.id.isPendingId()
     if (editing && canEdit) {

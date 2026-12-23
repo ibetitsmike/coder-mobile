@@ -1,6 +1,7 @@
 package com.coder.agents.conversation
 
 import com.coder.agents.answer
+import com.coder.agents.chats.ChatStatus
 import com.coder.agents.testAccount
 import com.coder.agents.testSession
 import kotlin.time.Duration.Companion.seconds
@@ -79,7 +80,7 @@ class WorkspaceProxyTest {
         val row = JSONObject("""{"name":"lab","owner_name":"owner","latest_build":{"resources":[{"agents":[
             {"id":"a","name":"other"},{"id":"b","name":"bound"}]}]}}""")
         val workspace = BoundWorkspace.decode(row)
-        val record = ChatRecord("chat", "waiting", false, "work", null, agent = "b")
+        val record = ChatRecord("chat", ChatStatus.Waiting, false, "work", null, agent = "b")
         val host = "*.apps.example.com"
         val view = ConversationView(workspace = workspace, record = record, proxyWildcard = host)
         assertEquals(PortForwardHost(host, "bound", "lab", "owner"), view.portForwardHost)
@@ -96,7 +97,7 @@ class WorkspaceProxyTest {
         val row = JSONObject("""{"name":"lab","owner_name":"owner","latest_build":{"resources":[{"agents":[
             {"id":"a","name":""},{"id":"b","name":"bound"}]}]}}""")
         val workspace = BoundWorkspace.decode(row)
-        val record = ChatRecord("chat", "waiting", false, "work", null, agent = "b")
+        val record = ChatRecord("chat", ChatStatus.Waiting, false, "work", null, agent = "b")
         val view = ConversationView(workspace = workspace, record = record)
         assertEquals("bound", view.portForwardAgent?.name)
         assertNull(view.portForwardHost)
@@ -118,7 +119,7 @@ class WorkspaceProxyTest {
             {"id":"b","name":"bound","status":"connected","display_apps":["port_forwarding_helper"]},
             {"id":"c","name":"plain","status":"connected","display_apps":["web_terminal"]}]}]}}""")
         val view = ConversationView(workspace = BoundWorkspace.decode(row), proxyWildcard = "*.apps.example.com",
-            record = ChatRecord("chat", "waiting", false, "work", null, agent = "b"))
+            record = ChatRecord("chat", ChatStatus.Waiting, false, "work", null, agent = "b"))
         assertTrue(view.offersPorts)
         assertFalse(view.copy(proxyWildcard = null).offersPorts)
         assertFalse(view.copy(record = view.record!!.copy(agent = "c")).offersPorts)

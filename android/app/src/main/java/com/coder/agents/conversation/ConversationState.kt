@@ -1,5 +1,6 @@
 package com.coder.agents.conversation
 
+import com.coder.agents.chats.ChatStatus
 import com.coder.agents.chats.optional
 import org.json.JSONArray
 import org.json.JSONObject
@@ -22,11 +23,11 @@ internal data class ConversationState(
     val hasMore: Boolean,
     val version: Long,
     val resetVersion: Long = version,
-    val status: String? = null,
+    val status: ChatStatus? = null,
     val live: MessageContent = MessageContent(),
     val error: TurnError? = null,
     val retry: TurnRetry? = null,
-    val subagentStatus: Map<String, String> = emptyMap(),
+    val subagentStatus: Map<String, ChatStatus> = emptyMap(),
     val pending: PendingTurns = PendingTurns.seed(messages, queue),
     private val turnCompleted: Boolean = false,
     val promptRevision: Long = 0,
@@ -56,7 +57,7 @@ internal data class ConversationState(
             val event = events.getJSONObject(index)
             val type = event.getString("type")
             val id = event.optional("chat_id")
-            val status = event.optJSONObject("status")?.optional("status")
+            val status = event.optJSONObject("status")?.optional("status")?.let(ChatStatus::of)
             if (!id.isNullOrEmpty() && id != chatId) {
                 if (type == "status" && status != null) state = state.copy(subagentStatus = state.subagentStatus + (id to status))
                 continue
@@ -93,10 +94,10 @@ internal data class ConversationState(
                 }
                 "preview_reset" -> state.copy(live = MessageContent())
                 "status" -> if (status == null) state else state.copy(
-                    status = status, turnCompleted = status == "waiting" || status == "paused",
-                    error = state.error.takeIf { status == "error" }, retry = null,
+                    status = status, turnCompleted = status.finished,
+                    error = state.error.takeIf { status == ChatStatus.Error }, retry = null,
                 )
-                "error" -> state.copy(status = "error", error = TurnError(event.optJSONObject("error")?.optional("message")),
+                "error" -> state.copy(status = ChatStatus.Error, error = TurnError(event.optJSONObject("error")?.optional("message")),
                     live = MessageContent(), retry = null, turnCompleted = false)
                 "retry" -> {
                     val retry = event.optJSONObject("retry") ?: continue

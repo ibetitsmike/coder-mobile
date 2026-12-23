@@ -28,7 +28,7 @@ private class Extend(val buildId: String, val deadline: Instant, val job: Job)
 // the server's `count`, and per-status tallies of the loaded rows, which are
 // only known once every page is loaded, as a partial tally would show false
 // zeroes.
-internal class WorkspaceTally(val base: String, val all: Int, val byStatus: Map<String, Int>?)
+internal class WorkspaceTally(val base: String, val all: Int, val byStatus: Map<BuildStatus, Int>?)
 
 internal class WorkspaceController(
     val userId: String,
