@@ -58,7 +58,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun AgentsHome(signedIn: SignedIn, selection: ChatSelection, avatarApproved: Boolean,
+internal fun AgentsHome(signedIn: SignedIn, savedCount: Int, selection: ChatSelection, avatarApproved: Boolean,
     onSwitch: () -> Unit, onSignOut: () -> Unit) {
     val context = LocalContext.current
     val session = signedIn.session
@@ -113,7 +113,7 @@ internal fun AgentsHome(signedIn: SignedIn, selection: ChatSelection, avatarAppr
                 }, requested = selection.workspaceId, onRequested = { selection.workspaceId = null })
             },
             workspacesHideTabs = signedIn.workspaces.terminal != null || signedIn.workspaces.batch.selecting,
-            settings = { SettingsScreen(signedIn, it, onSwitch, onSignOut) })
+            settings = { SettingsScreen(signedIn, savedCount, it, onSwitch, onSignOut) })
     }
 }
 
