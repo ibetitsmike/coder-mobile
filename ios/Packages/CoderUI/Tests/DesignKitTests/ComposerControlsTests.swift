@@ -33,11 +33,4 @@ struct ComposerControlsTests {
         #expect(ModelChipEffort(option: option(efforts: []), reasoningEffort: "high") == nil)
         #expect(ModelChipEffort(option: nil, reasoningEffort: "high") == nil)
     }
-
-    @Test("The effort moves under the model name from the first accessibility size")
-    func chipStacksEffort() {
-        #expect(!ModelChipLabel.stacksEffort(at: .xxxLarge))
-        #expect(ModelChipLabel.stacksEffort(at: .accessibility1))
-        #expect(ModelChipLabel.stacksEffort(at: .accessibility5))
-    }
 }

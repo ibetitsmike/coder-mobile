@@ -29,10 +29,6 @@ struct ComposerView: View {
     @Environment(\.shellLayout) private var layout
 
     nonisolated static let oneRowWidth: CGFloat = 600
-    /// From here the context ring has room for its percentage. The brief
-    /// says 474 for the Duo's cover display, which the simulator measures
-    /// at 466 (DECISIONS D89).
-    nonisolated static let ringPercentWidth: CGFloat = 466
     /// The web tucks the setup notice behind the composer's top edge.
     static let setupNoticeOverlap: CGFloat = 26
     private static let textID = "composer-text"
@@ -266,13 +262,6 @@ struct ComposerView: View {
                 Group {
                     if model.dictation.isRecording {
                         DictationLevelView(dictation: model.dictation)
-                    } else if (isRegular && !typeSize.isAccessibilitySize) || composerWidth >= Self.ringPercentWidth {
-                        // The percentage yields to the MCP chip (DECISIONS D92).
-                        ViewThatFits(in: .horizontal) {
-                            ContextUsageButton(model: model, showsPercent: true)
-                            ContextUsageButton(model: model)
-                        }
-                        .layoutValue(key: ComposerCompacts.self, value: true)
                     } else {
                         ContextUsageButton(model: model)
                     }
@@ -396,25 +385,32 @@ struct ComposerAttachmentActions: View {
     }
 }
 
+/// How full the context is, as the web's bar shows it, with a marker at the
+/// compaction point.
 private struct ContextMeter: View {
     let percent: Double?
     let compactionPercent: Double?
     let color: Color
+    /// Keeps some fill to carry the color when little or nothing is used.
+    let needsAttention: Bool
+    @ScaledMetric(relativeTo: .body) private var scaledWidth = ComposerMetrics.contextMeter
 
     var body: some View {
-        let track = RoundedRectangle(cornerRadius: 2)
-        let width: CGFloat = 40
+        let width = min(scaledWidth, ComposerMetrics.contextMeter * ComposerMetrics.maxGlyphScale)
+        let scale = width / ComposerMetrics.contextMeter
+        let track = RoundedRectangle(cornerRadius: 2 * scale)
+        let used = min(max(percent ?? 0, 0), 100)
         ZStack(alignment: .leading) {
             track.fill(CoderColor.borderSecondary)
-            if let percent, percent > 0 {
-                track.fill(color).frame(width: max(4, width * min(percent, 100) / 100))
+            if used > 0 || needsAttention {
+                track.fill(color).frame(width: max(4 * scale, width * used / 100))
             }
         }
-        .frame(width: width, height: 8)
+        .frame(width: width, height: 8 * scale)
         .overlay(alignment: .leading) {
             if let compactionPercent {
                 Rectangle().fill(CoderColor.contentPrimary)
-                    .frame(width: 2, height: 12)
+                    .frame(width: 2, height: 12 * scale)
                     .offset(x: width * min(max(compactionPercent, 0), 100) / 100 - 1)
             }
         }
@@ -423,8 +419,6 @@ private struct ContextMeter: View {
 
 struct ContextUsageButton: View {
     @Bindable var model: ComposerModel
-    var showsPercent = false
-    @Environment(\.shellLayout) private var layout
     /// False in the read-only composer.
     var allowsManagingServers = true
     @State private var showsDetails = false
@@ -444,26 +438,15 @@ struct ContextUsageButton: View {
             page = .context
             showsDetails = true
         } label: {
-            HStack(spacing: 6) {
-                if showsPercent && layout == .regular {
-                    ContextMeter(percent: percent, compactionPercent: compaction, color: level.color)
-                } else {
-                    ContextRing(fraction: (percent ?? 0) / 100, color: level.color)
-                }
-                if showsPercent {
-                    Text(verbatim: label)
-                        .coderTextStyle(.meta)
-                        .foregroundStyle(level.color)
-                }
-                if let tone = model.pinnedContextTone {
-                    // The trigger's label carries the note (`ContextUsageIndicator.tsx:468-473`).
-                    PinnedContextGlyph(tone: tone)
-                        .font(.system(size: 12, weight: .semibold))
-                        .accessibilityHidden(true)
-                }
-            }
+            // The fill's color also stands for the web's attention glyph; the
+            // button's label carries the note.
+            let tone = model.pinnedContextTone
+            ContextMeter(
+                percent: percent, compactionPercent: compaction,
+                color: max(level, tone?.level ?? .normal).color, needsAttention: tone != nil
+            )
             .frame(minHeight: ComposerMetrics.roundButton)
-            .contentShape(Rectangle().inset(by: -(CoderMetrics.touchTarget - (showsPercent ? ComposerMetrics.roundButton : ComposerMetrics.ring)) / 2))
+            .contentShape(Rectangle().inset(by: -(CoderMetrics.touchTarget - ComposerMetrics.roundButton) / 2))
         }
         .buttonStyle(.plain)
         .hoverEffect(.highlight)
@@ -492,8 +475,7 @@ struct ContextUsageButton: View {
     }
 
 #if DEBUG
-    /// `-CoderContextSheet <page>` opens the sheet on that page once. Both
-    /// of `ViewThatFits`'s buttons ask; the one on screen presents.
+    /// `-CoderContextSheet <page>` opens the sheet on that page once.
     private func openForHarness() {
         guard !Self.didOpenForHarness,
               let raw = UserDefaults.standard.string(forKey: "CoderContextSheet"),
@@ -780,7 +762,7 @@ private struct PrimaryActionButton: View {
 
 // MARK: - Model and effort
 
-/// The model chip: the selected model's name and effort, and the
+/// The model chip: the selected model's name and effort bars, and the
 /// searchable model picker with the Effort block (composer brief SPEC 4
 /// and 6, DECISIONS D91). While the catalog loads it is a placeholder of
 /// fixed width.
@@ -796,8 +778,8 @@ struct ComposerModelChip: View {
     let onSelectEffort: (String) -> Void
     /// A static chip with no picker (`ReadOnlyChatComposer.tsx:145-159`).
     var isReadOnly = false
-    /// The name's lines over the effort at accessibility sizes.
-    var stackedNameLines = 2
+    /// The most lines the name takes at accessibility sizes.
+    var accessibilityNameLines = 2
 
     /// Keep about five characters of the name beside the effort before
     /// moving controls to another row (DECISIONS P13).
@@ -819,11 +801,7 @@ struct ComposerModelChip: View {
     /// controls to give its two-line name room. New chat keeps one name
     /// line and can shrink beside the controls without growing taller.
     private var nameLimits: ComposerShrinkLimits {
-        // A stacked effort already reserves its full width within the chip.
-        var floor = nameMinimum
-        if typeSize.isAccessibilitySize {
-            floor = stackedNameLines == 1 && effort != nil ? 0 : nameMaximum
-        }
+        let floor = typeSize.isAccessibilitySize && accessibilityNameLines > 1 ? nameMaximum : nameMinimum
         return ComposerShrinkLimits(floor: floor, minimum: floor, maximum: nameMaximum)
     }
 
@@ -839,7 +817,7 @@ struct ComposerModelChip: View {
                 .accessibilityElement()
                 .accessibilityLabel(L10n.string("model.loading"))
         } else if isReadOnly {
-            ModelChipLabel(title: title, effort: effort, showsChevron: false, stackedNameLines: stackedNameLines)
+            ModelChipLabel(title: title, effort: effort, showsChevron: false, accessibilityNameLines: accessibilityNameLines)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(L10n.string("model.chip"))
                 .accessibilityValue(ModelChipLabel.accessibilityValue(title: title, effort: effort))
@@ -854,7 +832,7 @@ struct ComposerModelChip: View {
                 onSelect: onSelect,
                 onSelectEffort: onSelectEffort
             ) {
-                ModelChipLabel(title: title, effort: effort, stackedNameLines: stackedNameLines)
+                ModelChipLabel(title: title, effort: effort, accessibilityNameLines: accessibilityNameLines)
                     .opacity(isDisabled || options.isEmpty ? 0.5 : 1)
             }
             .accessibilityLabel(L10n.string("model.chip"))
@@ -917,6 +895,15 @@ func contextUsageAccessibilityLabel(_ usage: ContextUsage?, percentLabel: String
     ) + status
 }
 
+extension PinnedContextTone {
+    var level: ContextUsageLevel {
+        switch self {
+        case .warning: .warning
+        case .error: .destructive
+        }
+    }
+}
+
 extension ContextUsageLevel {
     /// `getIndicatorToneClassName` (`ContextUsageIndicator.tsx:122-136`).
     var color: Color {
@@ -958,15 +945,10 @@ enum ComposerWraps: LayoutValueKey {
     static let defaultValue = false
 }
 
-/// A control with a narrower form, its width at no proposed width, taken
-/// so that a control that drops can stay (DECISIONS D92).
-enum ComposerCompacts: LayoutValueKey {
-    static let defaultValue = false
-}
-
 /// A control that shows only while every control that shrinks keeps its
 /// natural width; otherwise it is left off the row, proposed no width.
-/// It neither shrinks nor wraps (DECISIONS D92).
+/// It neither shrinks nor wraps (DECISIONS D92), but a `ViewThatFits` in it
+/// can offer narrower forms, which are taken before it leaves.
 enum ComposerDrops: LayoutValueKey {
     static let defaultValue = false
 }
@@ -978,15 +960,16 @@ enum ComposerDrops: LayoutValueKey {
 /// less than `preferredTextWidth`, and only then does the chip go below its
 /// floor, down to its minimum. On two rows the controls that wrap move,
 /// last first, to rows under it while the chip at its minimum still does
-/// not fit. Before any of that, while a control that drops is on the row,
-/// the compact forms are taken and then the controls that drop leave.
+/// not fit. Before any of that, the controls that drop take their narrower
+/// forms and then leave.
 struct ComposerRowWidths: Equatable {
     struct Item: Equatable {
         var width: CGFloat
         var shrinks: ComposerShrinkLimits?
         var wraps = false
         var drops = false
-        var compactWidth: CGFloat?
+        /// A dropping control's narrower forms, widest first.
+        var narrowerWidths: [CGFloat] = []
     }
 
     var leading: [CGFloat]
@@ -998,9 +981,6 @@ struct ComposerRowWidths: Equatable {
     /// The controls that drop are off the row, and absent from `leading`
     /// and `trailing`.
     var drops = false
-    /// The controls with a compact width have it, so the ones that drop
-    /// fit.
-    var compacts = false
 
     var trailingBelow = false
     var wraps: Bool { trailingBelow || !wrapped.isEmpty }
@@ -1016,26 +996,24 @@ struct ComposerRowWidths: Equatable {
     static func resolve(
         total: CGFloat, isOneRow: Bool, hasText: Bool, leading: [Item], trailing: [Item], wrapsTrailing: Bool = false
     ) -> ComposerRowWidths {
-        // The order of giving way: compact forms, then the controls that
-        // drop, then the shrinking ones below their natural width.
+        // The controls that drop give way before the shrinking ones go below
+        // their natural width.
         if (leading + trailing).contains(where: \.drops) {
-            func fitsNaturally(_ leading: [Item], _ trailing: [Item]) -> ComposerRowWidths? {
-                let all = fit(total: total, isOneRow: isOneRow, hasText: hasText, leading: leading, trailing: trailing)
-                let natural = [leading, trailing].map { $0.map { naturalWidth($0, isOneRow: isOneRow) } }
-                let keepsNatural = zip(natural.joined(), all.widths.leading + all.widths.trailing).allSatisfy { $0 - $1 < 0.5 }
-                return all.overflows || !keepsNatural ? nil : all.widths
-            }
-            if let widths = fitsNaturally(leading, trailing) { return widths }
-            func compacted(_ items: [Item]) -> [Item] {
-                items.map { item in
-                    guard let compact = item.compactWidth else { return item }
-                    return Item(width: compact, shrinks: item.shrinks, wraps: item.wraps, drops: item.drops)
+            let forms = (leading + trailing).map(\.narrowerWidths.count).max() ?? 0
+            for form in 0...forms {
+                func narrowed(_ items: [Item]) -> [Item] {
+                    items.map { item in
+                        guard form > 0, let width = item.narrowerWidths.prefix(form).last else { return item }
+                        var item = item
+                        item.width = width
+                        return item
+                    }
                 }
-            }
-            if (leading + trailing).contains(where: { $0.compactWidth != nil }),
-               var widths = fitsNaturally(compacted(leading), compacted(trailing)) {
-                widths.compacts = true
-                return widths
+                let (leading, trailing) = (narrowed(leading), narrowed(trailing))
+                let all = fit(total: total, isOneRow: isOneRow, hasText: hasText, leading: leading, trailing: trailing)
+                let natural = (leading + trailing).map { naturalWidth($0, isOneRow: isOneRow) }
+                let keepsNatural = zip(natural, all.widths.leading + all.widths.trailing).allSatisfy { $0 - $1 < 0.5 }
+                if !all.overflows, keepsNatural { return all.widths }
             }
             var widths = resolve(
                 total: total, isOneRow: isOneRow, hasText: hasText,
@@ -1168,12 +1146,26 @@ struct ComposerRowLayout: Layout {
                 let kept = view.sizeThatFits(ProposedViewSize(width: 0, height: nil)).width
                 return ComposerShrinkLimits(floor: kept + name.floor, minimum: kept + name.minimum, maximum: kept + name.maximum)
             }
+            let width = view.sizeThatFits(.unspecified).width
+            let drops = view[ComposerDrops.self]
             return ComposerRowWidths.Item(
-                width: view.sizeThatFits(.unspecified).width, shrinks: shrinks,
-                wraps: view[ComposerWraps.self], drops: view[ComposerDrops.self],
-                compactWidth: view[ComposerCompacts.self] ? view.sizeThatFits(ProposedViewSize(width: 0, height: nil)).width : nil
+                width: width, shrinks: shrinks, wraps: view[ComposerWraps.self], drops: drops,
+                narrowerWidths: drops ? narrowerWidths(view, than: width) : []
             )
         }
+    }
+
+    /// The widths a `ViewThatFits` takes as it is offered less and less.
+    private func narrowerWidths(_ view: LayoutSubview, than width: CGFloat) -> [CGFloat] {
+        var widths: [CGFloat] = []
+        var last = width
+        while last > 1 {
+            let next = view.sizeThatFits(ProposedViewSize(width: last - 1, height: nil)).width
+            guard next < last, next > 0 else { break }
+            widths.append(next)
+            last = next
+        }
+        return widths
     }
 
     private var outset: CGFloat { isOneRow ? 0 : controlsOutset }

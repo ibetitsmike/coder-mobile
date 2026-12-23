@@ -7,12 +7,11 @@ public enum ComposerMetrics {
     public static let roundButton: CGFloat = 34
     public static let chipHeight: CGFloat = 32
     public static let chipPadding: CGFloat = 10
-    public static let ring: CGFloat = 22
-    public static let ringStroke: CGFloat = 3.5
+    public static let contextMeter: CGFloat = 40
     public static let spacing: CGFloat = 6
     public static let rowSpacing: CGFloat = 8
     public static let chipFontSize: CGFloat = 14
-    /// Round buttons, the ring and glyphs stop growing here, so at
+    /// Round buttons, the context meter and glyphs stop growing here, so at
     /// accessibility sizes the row keeps room for the chips' text.
     public static let maxGlyphScale: CGFloat = 1.4
 }
@@ -119,30 +118,6 @@ public struct EffortBars: View {
     }
 }
 
-/// Context usage as a 22 pt ring.
-public struct ContextRing: View {
-    let fraction: Double
-    let color: Color
-    @ScaledMetric(relativeTo: .body) private var size = ComposerMetrics.ring
-
-    public init(fraction: Double, color: Color) {
-        self.fraction = fraction
-        self.color = color
-    }
-
-    public var body: some View {
-        ZStack {
-            Circle().stroke(Color.white.opacity(0.18), lineWidth: ComposerMetrics.ringStroke)
-            Circle()
-                .trim(from: 0, to: min(max(fraction, 0), 1))
-                .stroke(color, style: StrokeStyle(lineWidth: ComposerMetrics.ringStroke, lineCap: .butt))
-                .rotationEffect(.degrees(-90))
-        }
-        .padding(ComposerMetrics.ringStroke / 2)
-        .frame(width: min(size, ComposerMetrics.ring * ComposerMetrics.maxGlyphScale), height: min(size, ComposerMetrics.ring * ComposerMetrics.maxGlyphScale))
-    }
-}
-
 /// The effort in effect, shown in the model chip (DECISIONS D91): present
 /// only when the selected model lists efforts and the value is one of them.
 public struct ModelChipEffort: Equatable, Sendable {
@@ -158,26 +133,22 @@ public struct ModelChipEffort: Equatable, Sendable {
 }
 
 /// The model chip: the display name as the web's trigger shows it
-/// (`ModelSelector.tsx:127-128`), then the effort in effect. Only the name
-/// truncates. At accessibility sizes the effort goes under the name, so
-/// neither is hidden (DECISIONS D91).
+/// (`ModelSelector.tsx:127-128`), then bars for the effort in effect, which
+/// VoiceOver names (DECISIONS P47). Only the name truncates.
 public struct ModelChipLabel: View {
     let title: String
     let effort: ModelChipEffort?
     var showsChevron = true
-    let stackedNameLines: Int
+    let accessibilityNameLines: Int
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    /// - Parameter stackedNameLines: the name's lines over a stacked effort.
-    public init(title: String, effort: ModelChipEffort? = nil, showsChevron: Bool = true, stackedNameLines: Int = 2) {
+    /// - Parameter accessibilityNameLines: the most lines the name takes at
+    ///   accessibility sizes; it takes one at the others.
+    public init(title: String, effort: ModelChipEffort? = nil, showsChevron: Bool = true, accessibilityNameLines: Int = 2) {
         self.title = title
         self.effort = effort
         self.showsChevron = showsChevron
-        self.stackedNameLines = stackedNameLines
-    }
-
-    nonisolated public static func stacksEffort(at typeSize: DynamicTypeSize) -> Bool {
-        typeSize.isAccessibilitySize
+        self.accessibilityNameLines = accessibilityNameLines
     }
 
     /// VoiceOver reads the chip as one element: the name, then the effort.
@@ -187,16 +158,14 @@ public struct ModelChipLabel: View {
     }
 
     public var body: some View {
-        let stacks = effort != nil && Self.stacksEffort(at: typeSize)
+        let nameLines = typeSize.isAccessibilitySize ? accessibilityNameLines : 1
         HStack(spacing: 6) {
-            if stacks {
-                VStack(alignment: .leading, spacing: 2) {
-                    name(stacks: true)
-                    effortLabel
-                }
-            } else {
-                name(stacks: false)
-                effortLabel
+            Text(verbatim: title)
+                .truncationMode(.tail)
+                .lineLimit(nameLines)
+            if let effort {
+                EffortBars(fraction: effort.fraction)
+                    .fixedSize()
             }
             if showsChevron {
                 Image(systemName: "chevron.down")
@@ -205,24 +174,6 @@ public struct ModelChipLabel: View {
                     .accessibilityHidden(true)
             }
         }
-        .composerChip(isStacked: stacks)
-    }
-
-    /// Two lines only over a stacked effort: a one-line chip keeps its
-    /// height.
-    private func name(stacks: Bool) -> some View {
-        Text(verbatim: title)
-            .truncationMode(.tail)
-            .lineLimit(stacks ? stackedNameLines : 1)
-    }
-
-    @ViewBuilder private var effortLabel: some View {
-        if let effort {
-            HStack(spacing: 6) {
-                EffortBars(fraction: effort.fraction)
-                Text(verbatim: effort.label)
-            }
-            .fixedSize()
-        }
+        .composerChip(isStacked: nameLines > 1)
     }
 }

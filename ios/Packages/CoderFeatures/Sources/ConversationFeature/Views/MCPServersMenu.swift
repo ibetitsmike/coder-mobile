@@ -66,12 +66,14 @@ struct ComposerMCPMenu {
     let onToggle: (_ serverID: String, _ enabled: Bool) -> Void
     /// Nil hides "Manage", as the web does without `onManageConnections`.
     let onManage: (() -> Void)?
-    let activeCount: Int
+    /// The servers that are on.
+    let active: [MCPServerConfig]
+    var activeCount: Int { active.count }
 
     init?(model: some MCPMenuHost, manageTarget: Binding<MCPManageTarget?>?) {
         guard model.offersMCPServers else { return nil }
         rows = model.mcpMenuRows
-        activeCount = activeMCPServerCount(rows)
+        active = activeMCPServers(rows)
         disconnectedCount = model.disconnectedMCPServerCount
         isDisabled = model.isInputDisabled
         onToggle = model.setMCPServer
@@ -141,19 +143,21 @@ struct ComposerMCPMenu {
 
     var chip: some View {
         ViewThatFits(in: .horizontal) {
-            Menu {
-                content(showsTitle: true)
-            } label: {
-                Label(badgeText, systemImage: "point.3.connected.trianglepath.dotted")
-                    .labelStyle(ChipLabelStyle())
-                    .composerChip()
-                    .fixedSize()
+            ForEach((1...max(min(activeCount, MCPChipLabel.maximumIcons), 1)).reversed(), id: \.self) { icons in
+                Menu {
+                    content(showsTitle: true)
+                } label: {
+                    MCPChipLabel(active: active, icons: icons)
+                        .composerChip()
+                        .fixedSize()
+                }
+                .accessibilityLabel(badgeText)
+                .menuActionDismissBehavior(.disabled)
+                .disabled(isDisabled)
             }
-            .menuActionDismissBehavior(.disabled)
-            .disabled(isDisabled)
-            .loadsMCPIcons(rows)
             Color.clear.frame(width: 0, height: 0)
         }
+        .loadsMCPIcons(rows)
     }
 
     /// `ChatToolBadges.tsx:230-234`.
@@ -179,6 +183,44 @@ private struct MCPMenuLabel: View {
             Text(verbatim: server.displayName)
         } icon: {
             MenuImage.tile(name: server.displayName, image: icons?.image(for: server.iconURL), colorScheme: colorScheme, scale: displayScale)
+        }
+    }
+}
+
+/// The icons of the servers that are on, as the web's badge has them
+/// (`MCPServerIconStack.tsx`), without its count (DECISIONS P47). With none
+/// on it offers to add some.
+struct MCPChipLabel: View {
+    static let maximumIcons = 3
+    let active: [MCPServerConfig]
+    /// How many icons show before "+N".
+    var icons = maximumIcons
+    @Environment(\.remoteIcons) private var store
+    @ScaledMetric(relativeTo: .subheadline) private var scaledSize: CGFloat = 18
+
+    var body: some View {
+        if active.isEmpty {
+            Label(L10n.string("mcp.badge.none"), systemImage: "point.3.connected.trianglepath.dotted")
+                .labelStyle(ChipLabelStyle())
+        } else {
+            let size = min(scaledSize, 18 * ComposerMetrics.maxGlyphScale)
+            HStack(spacing: 6) {
+                ForEach(active.prefix(icons)) { server in
+                    if let image = store?.image(for: server.iconURL) {
+                        Image(uiImage: image)
+                            .resizable()
+                            .interpolation(.high)
+                            .scaledToFit()
+                            .frame(width: size, height: size)
+                    } else {
+                        LetterTile(server.displayName, size: size)
+                    }
+                }
+                if active.count > icons {
+                    Text(verbatim: "+\(active.count - icons)")
+                        .foregroundStyle(CoderColor.contentSecondary)
+                }
+            }
         }
     }
 }

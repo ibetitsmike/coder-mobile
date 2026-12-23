@@ -35,7 +35,7 @@ struct ComposerPlusMenuTests {
         let rows = fixture.composer.mcpMenuRows
         #expect(rows.map(\.id) == [chatServerID, "forced", "off"])
         #expect(rows.map(\.isSelected) == [true, true, false])
-        #expect(activeMCPServerCount(fixture.composer.mcpMenuRows) == 2)
+        #expect(activeMCPServers(fixture.composer.mcpMenuRows).count == 2)
         #expect(fixture.composer.disconnectedMCPServerCount == 1)
     }
 

@@ -694,7 +694,7 @@ struct NewChatModelTests {
         try await fixture.start()
         defer { fixture.stop() }
         #expect(fixture.model.mcpMenuRows.map(\.id) == ["b", "c"])
-        #expect(activeMCPServerCount(fixture.model.mcpMenuRows) == 1)
+        #expect(activeMCPServers(fixture.model.mcpMenuRows).count == 1)
         #expect(fixture.model.disconnectedMCPServerCount == 2)
     }
 

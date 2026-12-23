@@ -1,6 +1,7 @@
 import CoderModels
 import CoreGraphics
 import DesignKit
+import Foundation
 import SwiftUI
 import Testing
 import UIKit
@@ -152,18 +153,20 @@ struct ComposerRowWidthsTests {
         #expect(tablet.leading == [52, 130, 150])
     }
 
-    @Test func aCompactFormGivesWayBeforeADroppingChipLeaves() {
-        let leading = [plus, chip(150), Item(width: 78, drops: true)]
-        let trailing = [Item(width: 50, compactWidth: 22), mic, send]
-        // 410 with the full ring, 382 with the compact one, 326 without the MCP chip.
-        let roomy = ComposerRowWidths.resolve(total: 420, isOneRow: false, hasText: false, leading: leading, trailing: trailing)
-        #expect(!roomy.drops && !roomy.compacts)
-        let tight = ComposerRowWidths.resolve(total: 390, isOneRow: false, hasText: false, leading: leading, trailing: trailing)
-        #expect(!tight.drops && tight.compacts)
-        #expect(tight.trailing == [22, 34, 34])
-        let short = ComposerRowWidths.resolve(total: 340, isOneRow: false, hasText: false, leading: leading, trailing: trailing)
-        #expect(short.drops && !short.compacts)
-        #expect(short.trailing == [50, 34, 34])
+    @Test func aDroppingControlTakesItsNarrowerFormsBeforeItLeaves() {
+        func resolve(_ total: CGFloat) -> ComposerRowWidths {
+            ComposerRowWidths.resolve(
+                total: total, isOneRow: false, hasText: false,
+                leading: [plus, chip(150), Item(width: 90, drops: true, narrowerWidths: [66, 50])], trailing: [ring, mic, send]
+            )
+        }
+        // Everything but the dropping control takes 304 with its gaps.
+        #expect(resolve(394).leading == [34, 150, 90])
+        #expect(resolve(393).leading == [34, 150, 66])
+        #expect(resolve(369).leading == [34, 150, 50])
+        #expect(!resolve(354).drops)
+        #expect(resolve(353).drops)
+        #expect(resolve(353).leading == [34, 150])
     }
 
     @Test("New chat keeps Add MCPs beside the model and moves mic and Send together only when necessary")
@@ -197,10 +200,10 @@ struct ComposerRowWidthsTests {
 
 /// The iPhone 17e (390 pt) composers with real chip widths. The open
 /// chat's card is 370 wide and its controls get 344 plus the 8 pt outset
-/// under the text, with the plus, ring, mic and Send buttons at 34, 22, 34
+/// under the text, with the plus, context meter, mic and Send at 34, 40, 34
 /// and 34. New chat's row is 370 wide, with plus, mic and Send and the MCP
-/// chip ("2 MCPs") after the model chip. These lock how many characters of a
-/// long model name stay visible beside its effort (DECISIONS D91).
+/// pill (two icons) after the model chip. These lock how many characters of a
+/// long model name stay visible beside its effort bars (DECISIONS P47).
 @MainActor
 struct ComposerRowWidths390Tests {
     typealias Item = ComposerRowWidths.Item
@@ -231,36 +234,29 @@ struct ComposerRowWidths390Tests {
         )
     }
 
-    private var mcpChip: Item {
-        let chip = HStack(spacing: 6) {
-            Image(systemName: "point.3.connected.trianglepath.dotted").font(.system(size: 12, weight: .semibold))
-            Text(verbatim: "2 MCPs")
+    private func mcpChip(servers count: Int, icons: Int = MCPChipLabel.maximumIcons) -> some View {
+        let servers = (0..<count).map { index in
+            try! JSONDecoder().decode(MCPServerConfig.self, from: Data("""
+            {"id": "\(index)", "organization_id": "o", "display_name": "GitHub", "slug": "github", "description": "", "icon_url": "",
+             "transport": "streamable_http", "url": "https://mcp.example.com", "auth_type": "none", "availability": "default_on",
+             "enabled": true, "model_intent": false, "allow_in_plan_mode": false, "auth_connected": false,
+             "created_at": "2026-06-15T11:00:00Z", "updated_at": "2026-06-15T11:00:00Z"}
+            """.utf8))
         }
-        .composerChip()
-        .fixedSize()
-        return Item(width: width(chip))
+        return MCPChipLabel(active: servers, icons: icons).composerChip().fixedSize()
+    }
+
+    private var mcpChip: Item {
+        Item(width: width(mcpChip(servers: 2)))
     }
 
     /// The open chat's controls under the text in a phone of this width:
     /// the card is 20 narrower, its padding takes 26, and the controls
     /// start 8 left of the text.
-    /// From 466 pt the context ring carries its percentage, which yields to
-    /// the MCP chip.
     private func openChat(width: CGFloat, name: String = longName, effort: String?) -> ComposerRowWidths {
-        let leading = [Item(width: ComposerMetrics.roundButton), modelChip(name, effort: effort), Item(width: mcpChip.width, drops: true)]
-        let ring = width >= ComposerView.ringPercentWidth
-            ? Item(width: ringWithPercent, compactWidth: ComposerMetrics.ring)
-            : Item(width: ComposerMetrics.ring)
-        let trailing = [ring] + [ComposerMetrics.roundButton, ComposerMetrics.roundButton].map { Item(width: $0) }
+        let leading = [Item(width: ComposerMetrics.roundButton), modelChip(name, effort: effort), Item(width: mcpChip.width, drops: true, narrowerWidths: [self.width(mcpChip(servers: 2, icons: 1))])]
+        let trailing = [ComposerMetrics.contextMeter, ComposerMetrics.roundButton, ComposerMetrics.roundButton].map { Item(width: $0) }
         return ComposerRowWidths.resolve(total: width - 38, isOneRow: false, hasText: false, leading: leading, trailing: trailing)
-    }
-
-    /// The ring and a "2%" label, as `ContextUsageButton` lays them out.
-    private var ringWithPercent: CGFloat {
-        width(HStack(spacing: 6) {
-            Color.clear.frame(width: ComposerMetrics.ring, height: ComposerMetrics.ring)
-            Text(verbatim: "2%").coderTextStyle(.meta)
-        }.fixedSize())
     }
 
     /// The width the row leaves the model chip, and whether a chip had to
@@ -271,7 +267,7 @@ struct ComposerRowWidths390Tests {
         leading.append(modelChip(effort: effort))
         // Open chat's MCP chip drops before the name truncates.
         leading.append(newChat ? mcpChip : Item(width: mcpChip.width, drops: true))
-        let trailing = (newChat ? [ComposerMetrics.roundButton] : [ComposerMetrics.ring, ComposerMetrics.roundButton])
+        let trailing = (newChat ? [ComposerMetrics.roundButton] : [ComposerMetrics.contextMeter, ComposerMetrics.roundButton])
             .map { Item(width: $0) } + [Item(width: ComposerMetrics.roundButton)]
         let widths = ComposerRowWidths.resolve(
             total: newChat ? 370 : 344 + 8, isOneRow: false, hasText: !newChat,
@@ -298,10 +294,8 @@ struct ComposerRowWidths390Tests {
     @Test(
         "A 17 character name keeps this many characters at 390 pt beside its effort",
         arguments: [
-            ("low", false, false, 13, false), ("medium", false, false, 9, false), ("high", false, false, 12, false),
-            ("xhigh", false, false, 11, false), (nil, false, false, 17, false), ("high", true, false, 7, false),
-            ("low", false, true, 16, true), ("medium", false, true, 13, true), ("high", false, true, 15, true),
-            ("xhigh", false, true, 14, true), (nil, false, true, 13, false), ("high", true, true, 10, true),
+            ("high", false, false, 14, false), (nil, false, false, 17, false), ("high", true, false, 9, false),
+            ("high", false, true, 14, false), (nil, false, true, 17, false), ("high", true, true, 9, false),
         ] as [(String?, Bool, Bool, Int, Bool)]
     )
     func longNameAt390(effort: String?, planFirst: Bool, newChat: Bool, characters: Int, wraps: Bool) {
@@ -310,22 +304,22 @@ struct ComposerRowWidths390Tests {
         #expect(visibleCharacters(in: chip.width, effort: effort) == characters)
     }
 
-    @Test("On a Duo closed (466 pt) Opus 5.5 at Xhigh shows the MCP chip, and the ring's percentage yields to it")
-    func mcpChipOnDuoClosed() {
-        let widths = openChat(width: 466, name: "Opus 5.5", effort: "xhigh")
-        #expect(!widths.drops)
-        #expect(widths.compacts)
-        #expect(widths.leading == [ComposerMetrics.roundButton, modelChip("Opus 5.5", effort: "xhigh").width, mcpChip.width])
-        #expect(widths.trailing[0] == ComposerMetrics.ring)
+    @Test("The MCP pill grows by an icon up to three, then by the count of the rest")
+    func mcpPillWidths() {
+        let widths = (1...5).map { width(mcpChip(servers: $0)) }
+        #expect(abs(widths[1] - widths[0] - 24) < 1)
+        #expect(abs(widths[2] - widths[1] - 24) < 1)
+        #expect(widths[3] > widths[2])
+        #expect(abs(widths[4] - widths[3]) < 4)
     }
 
-    @Test("Wider, the MCP chip and the ring's percentage both show", arguments: [744, 820] as [CGFloat])
-    func mcpChipAndPercentWithRoom(width: CGFloat) {
+    @Test("The MCP pill shows beside Opus 5.5 from a phone's width", arguments: [390, 466, 744, 820] as [CGFloat])
+    func mcpChipWithRoom(width: CGFloat) {
         let widths = openChat(width: width, name: "Opus 5.5", effort: "xhigh")
         #expect(!widths.drops)
-        #expect(!widths.compacts)
-        #expect(widths.leading[2] == mcpChip.width)
-        #expect(widths.trailing[0] == ringWithPercent)
+        let pill = width == 390 ? self.width(mcpChip(servers: 2, icons: 1)) : mcpChip.width
+        #expect(widths.leading == [ComposerMetrics.roundButton, modelChip("Opus 5.5", effort: "xhigh").width, pill])
+        #expect(widths.trailing[0] == ComposerMetrics.contextMeter)
     }
 
     @Test("At 390 pt a long name keeps its width and the MCP chip drops", arguments: ["high", "xhigh"])
@@ -334,14 +328,6 @@ struct ComposerRowWidths390Tests {
         #expect(widths.drops)
         #expect(widths.leading.count == 2)
         #expect(!widths.wraps)
-        #expect(widths.trailing[0] == ComposerMetrics.ring)
-    }
-
-    @Test("At 466 pt a long name drops the MCP chip and keeps the ring's percentage")
-    func longNameOnDuoClosedKeepsPercent() {
-        let widths = openChat(width: 466, effort: "xhigh")
-        #expect(widths.drops)
-        #expect(!widths.compacts)
-        #expect(widths.trailing[0] == ringWithPercent)
+        #expect(widths.trailing[0] == ComposerMetrics.contextMeter)
     }
 }

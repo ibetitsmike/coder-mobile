@@ -269,7 +269,7 @@ enum ScreenHarness {
                     let isLong = ProcessInfo.processInfo.arguments.contains("-CoderLongModel")
                     return ConversationHarness.composer(for: $0, modelName: isLong ? HarnessDictationEngine.longModelName : "Opus 5.5")
                 }
-            ))
+            ).environment(\.remoteIcons, IconPickerHarness.store))
         },
         Route(ids: ["Debug-ToolMCPIcons"]) { _ in
             AnyView(HarnessConversation(model: ToolMediaHarness.mcpToolsModel()).environment(\.remoteIcons, IconPickerHarness.store))

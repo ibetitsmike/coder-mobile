@@ -29,8 +29,8 @@ func mcpMenuRows(servers: [MCPServerConfig], selectedIDs: [String]) -> [MCPMenuR
 }
 
 /// `getActiveMCPServers`: selected and connected.
-func activeMCPServerCount(_ rows: [MCPMenuRow]) -> Int {
-    rows.filter { $0.isSelected && !$0.isDisconnected }.count
+func activeMCPServers(_ rows: [MCPMenuRow]) -> [MCPServerConfig] {
+    rows.filter { $0.isSelected && !$0.isDisconnected }.map(\.server)
 }
 
 /// `agents.selected-mcp-server-ids.{organizationId}` (`mcpSelection.ts:26-27`).
