@@ -1,5 +1,9 @@
 package com.coder.agents.conversation
 
+import com.coder.agents.answer
+import com.coder.agents.auth.SessionExpired
+import com.coder.agents.testSession
+import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Assert.*
 import org.junit.Test
@@ -36,5 +40,45 @@ class CompactionSettingsTest {
         val active = group.copy(catalog = all.copy(availableProviderIds = setOf("a")))
         assertEquals(Compaction(80.0, organization = true), active.effective(model, 100))
         assertEquals(Compaction(20.0), active.effective(model, 20))
+    }
+
+    private var readStatus = 200
+    private var writeStatus = 204
+    private val org = "11111111-1111-4111-8111-111111111111"
+    private val settings = CompactionModel(testSession { request ->
+        val path = request.url.encodedPath
+        val body = when {
+            path == "/token" -> "{}"
+            path == "/api/v2/organizations" -> """[{"id":"$org","name":"one","display_name":"One","is_default":true}]"""
+            path.endsWith("/user-compaction-thresholds") -> """{"thresholds":[{"model_config_id":"x","threshold_percent":55}]}"""
+            path.endsWith("/models") -> """{"providers":[{"id":"a","type":"provider","available":true}],"models":[
+                {"id":"x","model":"fast","organization_id":"$org","ai_provider_id":"a","enabled":true,"context_limit":1000,"compression_threshold":90}]}"""
+            else -> "{}"
+        }
+        answer(request, if (path == "/token") 400 else if (request.method == "GET") readStatus else writeStatus, body)
+    })
+    private fun personal() = settings.groups!!.values.single()!!.settings.personal
+
+    @Test fun `a confirmed threshold shows at once and does not depend on another load`() = runBlocking {
+        settings.load()
+        assertEquals(mapOf("x" to 55.0), personal())
+        readStatus = 500
+        assertTrue(settings.save("x", 70))
+        assertEquals(mapOf("x" to 70.0), personal())
+        assertTrue(settings.save("x", null))
+        assertEquals(emptyMap<String, Double>(), personal())
+        assertFalse(settings.failed)
+        settings.load()
+        assertTrue(settings.failed)
+    }
+
+    @Test fun `a refused threshold and an expired session keep the stored one`() {
+        runBlocking { settings.load() }
+        writeStatus = 500
+        assertFalse(runBlocking { settings.save("x", 70) })
+        writeStatus = 401
+        assertThrows(SessionExpired::class.java) { runBlocking { settings.save("x", 70) } }
+        assertEquals(mapOf("x" to 55.0), personal())
+        assertFalse(settings.saving)
     }
 }

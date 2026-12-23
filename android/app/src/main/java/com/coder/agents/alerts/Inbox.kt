@@ -1,12 +1,24 @@
 package com.coder.agents.alerts
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.coder.agents.R
+import com.coder.agents.auth.Session
+import com.coder.agents.auth.coderHttp
+import com.coder.agents.auth.readSocket
 import com.coder.agents.chats.webLink
 import com.coder.agents.conversation.jsonBody
 import com.coder.agents.conversation.validResourceId
+import java.io.IOException
 import java.time.Instant
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import okhttp3.HttpUrl
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.WebSocket
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -68,5 +80,67 @@ internal class InboxRequests(private val origin: HttpUrl) {
                     else path.webLink()
                 url?.let { InboxAction(label, it) }
             })
+    }
+}
+
+internal class InboxModel(private val session: Session, private val sockets: WebSocket.Factory = coderHttp) {
+    private val api = InboxRequests(session.account.origin)
+    private val changes = Mutex()
+    var inbox by mutableStateOf<Inbox?>(null)
+        private set
+    var busy by mutableStateOf(false)
+        private set
+    var error by mutableStateOf<Int?>(null)
+        private set
+    var disconnected by mutableStateOf(false)
+        private set
+
+    // Ends with the connection.
+    suspend fun watch() {
+        disconnected = false
+        var connected = false
+        try {
+            session.readSocket(api.watch, sockets, onOpen = {
+                connected = true
+                load()
+            }) { text ->
+                val update = runCatching { api.update(text) }.getOrNull() ?: return@readSocket
+                changes.withLock { inbox = inbox?.receive(update) }
+            }
+        } catch (_: IOException) {
+            if (!connected) load()
+        }
+        disconnected = true
+    }
+
+    private suspend fun load() = change(R.string.inbox_error) { api.page(session.get(api.list())) }
+
+    suspend fun more() = change(R.string.inbox_more_error) {
+        val page = requireNotNull(inbox)
+        page.append(api.page(session.get(api.list(page.items.last().id))))
+    }
+
+    suspend fun mark(id: String) = change(R.string.inbox_mark_error) {
+        val update = api.update(session.request(api.mark(id)))
+        requireNotNull(inbox).marked(update)
+    }
+
+    suspend fun markAll() = change(R.string.inbox_all_error) {
+        session.request(api.markAll())
+        requireNotNull(inbox).markedAll()
+    }
+
+    private suspend fun change(failure: Int, block: suspend () -> Inbox) = changes.withLock {
+        busy = true
+        error = null
+        try {
+            inbox = block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            error = failure
+        } finally {
+            busy = false
+        }
     }
 }
