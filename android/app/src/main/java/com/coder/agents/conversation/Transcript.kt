@@ -39,8 +39,6 @@ internal data class TranscriptRow(
             else blocks.count { it == MessageBlock.Citations }
         return tools.distinctBy { it.id }.size + work.hiddenSteps + citations
     }
-    // An agent session shows output that is still arriving in another row.
-    val readsLive get() = blocks.any { it is MessageBlock.Tool && AcpAction.from(it.name) != null }
     val sources get() = pills?.sources.orEmpty()
     val attachments get() = pills?.attachments.orEmpty()
 }
@@ -54,6 +52,9 @@ private fun ChatMessage.copyText(): String? {
     if (content.blocks.any { it is MessageBlock.Reference && (it.type == "file" || it.type == "workspace-file-reference") }) return null
     return text
 }
+
+// An agent session shows output that is still arriving in another row.
+internal val List<MessageBlock>.readsLive get() = any { it is MessageBlock.Tool && AcpAction.from(it.name) != null }
 
 private fun MessageBlock.isRead() = this is MessageBlock.Tool && name == "read_file"
 
@@ -166,8 +167,8 @@ internal class Transcript(
 
     fun tools(results: Map<String, ToolResult>) = if (results.isEmpty()) durable else Tools(results)
 
-    // The same instance for a row that live results cannot change.
-    fun toolsFor(row: TranscriptRow, current: Tools): Tools = if (row.blocks.any {
+    // The same instance for blocks that live results cannot change.
+    fun toolsFor(blocks: List<MessageBlock>, current: Tools): Tools = if (blocks.any {
         it is MessageBlock.Tool && (it.id !in results || current.children !== durableChildren && childAction(it.name) != null)
     }) current else durable
 
