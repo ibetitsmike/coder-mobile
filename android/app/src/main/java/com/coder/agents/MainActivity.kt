@@ -96,8 +96,7 @@ class MainActivity : ComponentActivity() {
                     if (demo != null) {
                         val selection = rememberSaveable(demo, saver = ChatSelection.saver) { ChatSelection() }
                         AttachmentDownloads(demo.session) {
-                            AgentsHome(demo, selection, false, onExpired = model::exitDemo,
-                                onSwitch = { selection.section = HomeSection.Settings }, onSignOut = model::exitDemo)
+                            AgentsHome(demo, selection, false, onSwitch = { selection.section = HomeSection.Settings }, onSignOut = model::exitDemo)
                         }
                         return@Surface
                     }
@@ -144,8 +143,8 @@ class MainActivity : ComponentActivity() {
                             AttachmentDownloads(session) {
                                 AccountGate(signedIn, onBack = ::signOut) {
                                     val target = entries.pending
-                                    if (target != null) OpenEntry(target, entries, signedIn, selection) { model.expired(session) }
-                                    else AgentsHome(signedIn, selection, avatarApproved, onExpired = { model.expired(session) },
+                                    if (target != null) OpenEntry(target, entries, signedIn, selection)
+                                    else AgentsHome(signedIn, selection, avatarApproved,
                                         onSwitch = switch, onSignOut = ::signOut)
                                     picker()
                                 }
@@ -168,7 +167,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun OpenEntry(target: AppEntry, entries: AppEntries, signedIn: SignedIn, selection: ChatSelection, onExpired: () -> Unit) {
+private fun OpenEntry(target: AppEntry, entries: AppEntries, signedIn: SignedIn, selection: ChatSelection) {
     var failed by retain(target) { mutableStateOf(false) }
     if (failed) {
         AlertDialog(
@@ -214,10 +213,9 @@ private fun OpenEntry(target: AppEntry, entries: AppEntries, signedIn: SignedIn,
                         route?.id?.takeIf { route.build == null }
                     }
                 }
-            } catch (_: SessionExpired) {
+            } catch (e: SessionExpired) {
                 entries.clear()
-                onExpired()
-                return@LaunchedEffect
+                throw e
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {

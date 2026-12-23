@@ -5,7 +5,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.auth.Session
-import com.coder.agents.auth.SessionExpired
 import com.coder.agents.chats.ChatProject
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
@@ -142,8 +141,6 @@ internal class NewChat(
                 state = state.copy(project = it.id, skills = null)
                 entryApplied = true
             }
-        } catch (e: SessionExpired) {
-            throw e
         } catch (e: IOException) {
             loadFailed(e)
         } catch (e: JSONException) {
@@ -290,8 +287,6 @@ internal class NewChat(
                 if (!validResourceId(created)) throw IOException()
                 if (deferred.isNotEmpty()) sendDeferred(created, deferred, input, current.mcpIds)
                 state = NewChatState(created = created, loading = false)
-            } catch (e: SessionExpired) {
-                throw e
             } catch (e: IOException) {
                 state = state.copy(submitting = false, failed = true, error = (e as? HttpFailure)?.apiMessage)
             } catch (_: JSONException) {
@@ -316,13 +311,9 @@ internal class NewChat(
             }
             sending = true
             session.request(requests.firstMessage(chat.chat, input.copy(files = input.files + uploads), mcpIds, state.planning))
-        } catch (e: SessionExpired) {
-            throw e
         } catch (failure: IOException) {
             try {
                 session.request(chat.archive(true))
-            } catch (e: SessionExpired) {
-                throw e
             } catch (error: IOException) {
                 if (sending && error is HttpFailure && error.status == 409) return
             }

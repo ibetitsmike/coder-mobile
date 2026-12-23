@@ -3,7 +3,6 @@ package com.coder.agents.chats
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.coder.agents.auth.SessionExpired
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.withTimeoutOrNull
@@ -81,8 +80,6 @@ internal class ChatFeed(val query: ChatQuery, private val fetch: suspend (Int) -
             pageCount = pages
             nextOffset = if (more) offset else null
         } catch (e: CancellationException) {
-            throw e
-        } catch (e: SessionExpired) {
             throw e
         } catch (e: Exception) {
             failure = e

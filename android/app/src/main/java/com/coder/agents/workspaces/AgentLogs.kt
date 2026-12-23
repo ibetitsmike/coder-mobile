@@ -4,7 +4,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.coder.agents.auth.Session
-import com.coder.agents.auth.SessionExpired
 import com.coder.agents.auth.readSocket
 import okhttp3.WebSocket
 import com.coder.agents.conversation.partTime
@@ -218,7 +217,6 @@ internal class AgentLogsModel(
     private val session: Session,
     private val requests: BuildRequests,
     private val sockets: WebSocket.Factory,
-    private val expired: () -> Unit,
 ) {
     var entries by mutableStateOf<List<AgentLogEntry>>(emptyList())
         private set
@@ -241,9 +239,6 @@ internal class AgentLogsModel(
             }
         } catch (e: CancellationException) {
             throw e
-        } catch (e: SessionExpired) {
-            expired()
-            return
         } catch (_: IOException) {
             // A failed handshake shows the same failure notice as a closed socket.
         }

@@ -5,7 +5,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.auth.Session
-import com.coder.agents.auth.SessionExpired
 import java.math.RoundingMode
 import java.text.NumberFormat
 import java.time.Instant
@@ -284,8 +283,6 @@ internal class UsageFeed(private val session: Session) {
     private suspend fun <T> fetch(url: HttpUrl, decode: (String) -> T): Result<T> = try {
         Result.success(decode(session.get(url)))
     } catch (e: CancellationException) {
-        throw e
-    } catch (e: SessionExpired) {
         throw e
     } catch (e: Exception) {
         Result.failure(e)

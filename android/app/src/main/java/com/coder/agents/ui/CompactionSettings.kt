@@ -14,23 +14,20 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.coder.agents.R
 import com.coder.agents.auth.Session
-import com.coder.agents.auth.SessionExpired
 import com.coder.agents.conversation.*
 import com.coder.agents.ui.theme.CoderTheme
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
 @Composable
-internal fun CompactionSettings(session: Session, onExpired: () -> Unit, onBack: () -> Unit) {
+internal fun CompactionSettings(session: Session, onBack: () -> Unit) {
     var groups by remember(session) { mutableStateOf<Map<Organization, CompactionGroup?>?>(null) }
     var failed by remember { mutableStateOf(false) }
     var revision by remember { mutableIntStateOf(0) }
     LaunchedEffect(session, revision) {
         failed = false
-        try {
-            groups = optionalRequest { session.compactionGroups() }
-            failed = groups == null
-        } catch (_: SessionExpired) { onExpired() }
+        groups = optionalRequest { session.compactionGroups() }
+        failed = groups == null
     }
     SettingsPage(R.string.settings_compaction, onBack, R.string.threshold_help) {
         val loaded = groups
@@ -47,7 +44,7 @@ internal fun CompactionSettings(session: Session, onExpired: () -> Unit, onBack:
                             color = CoderTheme.colors.contentWarning)
                         TextButton(onClick = { revision++ }) { Text(stringResource(R.string.chat_retry)) }
                     }
-                    ThresholdEditor(session, group, onExpired) { personal ->
+                    ThresholdEditor(session, group) { personal ->
                         groups = loaded.mapValues { (_, entry) ->
                             entry?.copy(settings = entry.settings.copy(personal = personal))
                         }
@@ -59,7 +56,7 @@ internal fun CompactionSettings(session: Session, onExpired: () -> Unit, onBack:
 }
 
 @Composable
-private fun ThresholdEditor(session: Session, group: CompactionGroup, onExpired: () -> Unit,
+private fun ThresholdEditor(session: Session, group: CompactionGroup,
     onSaved: (Map<String, Double>) -> Unit) {
     val scope = rememberCoroutineScope()
     val catalog = group.catalog
@@ -89,7 +86,7 @@ private fun ThresholdEditor(session: Session, group: CompactionGroup, onExpired:
                 }
                 if (updated != null) onSaved(updated)
                 else error = if (percent == null) R.string.threshold_reset_failed else R.string.threshold_save_failed
-            } catch (_: SessionExpired) { onExpired() }
+            }
             finally { saving = false }
         }
     }

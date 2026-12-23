@@ -193,7 +193,7 @@ class ChatSharingTest {
             users = listOf(ShareMember("u", "sam", "Sam Ortiz", null)),
             groups = listOf(ShareGroup("g", "release", "Release managers", 4, "org")),
         ), "other" to ChatAcl(users = listOf(ShareMember("u2", "lena", null, null)))))
-        val model = ChatSharingModel(chat, source) {}
+        val model = ChatSharingModel(chat, source)
         assertTrue(model.pending)
         model.load()
         assertFalse(model.pending)
@@ -202,13 +202,13 @@ class ChatSharingTest {
         assertEquals(listOf("u"), model.users.map { it.id })
         assertFalse(model.isEmpty)
         // Switching chats never shows another chat's entries.
-        val other = ChatSharingModel(chat.copy(id = "other"), source) {}
+        val other = ChatSharingModel(chat.copy(id = "other"), source)
         other.load()
         assertEquals(listOf("u2"), other.users.map { it.id })
         assertEquals(listOf("g"), model.groups.map { it.id })
         // A load failure offers Retry and keeps the sheet empty.
         source.aclFailure = java.io.IOException("down")
-        val failed = ChatSharingModel(chat, source) {}
+        val failed = ChatSharingModel(chat, source)
         failed.load()
         assertEquals("down", failed.failure?.message)
         assertTrue(failed.isEmpty)
@@ -222,7 +222,7 @@ class ChatSharingTest {
 
     @Test fun `one change refetches the acl, clears the selection and refuses overlapping changes`() = runBlocking {
         val source = FakeSource(mutableMapOf("chat" to ChatAcl()))
-        val model = ChatSharingModel(chat, source) {}
+        val model = ChatSharingModel(chat, source)
         model.load()
         assertEquals(1, source.refetches)
         var done = 0
@@ -246,7 +246,7 @@ class ChatSharingTest {
         val acl = ChatAcl(users = listOf(ShareMember("u", "sam", "Sam Ortiz", null)))
         val source = FakeSource(mutableMapOf("chat" to acl))
         source.aclFailure = com.coder.agents.auth.HttpFailure(403, "not allowed")
-        val model = ChatSharingModel(chat, source) {}
+        val model = ChatSharingModel(chat, source)
         model.load()
         // The load failed, so the sheet has no entries and Retry is offered.
         assertTrue(model.isEmpty)
@@ -262,7 +262,7 @@ class ChatSharingTest {
 
     @Test fun `a saved change with a failed refetch drops the outdated list and offers Retry`() = runBlocking {
         val source = FakeSource(mutableMapOf("chat" to ChatAcl(users = listOf(ShareMember("u", "sam", null, null)))))
-        val model = ChatSharingModel(chat, source) {}
+        val model = ChatSharingModel(chat, source)
         model.load()
         source.aclFailure = java.io.IOException("down")
         var done = 0
@@ -280,7 +280,7 @@ class ChatSharingTest {
 
     @Test fun `a change waits for the first list so an old answer cannot replace a newer one`() = runBlocking {
         val source = FakeSource()
-        val model = ChatSharingModel(chat, source) {}
+        val model = ChatSharingModel(chat, source)
         model.selection = user("u")
         assertFalse(model.canAdd)
         model.change(user("u"), true, CoroutineScope(coroutineContext)) {}

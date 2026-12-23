@@ -4,7 +4,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.coder.agents.auth.HttpFailure
-import com.coder.agents.auth.SessionExpired
 import com.coder.agents.conversation.jsonBody
 import com.coder.agents.conversation.validResourceId
 import java.text.Collator
@@ -68,7 +67,6 @@ internal class ProjectAccessRequests(origin: HttpUrl, project: ChatProject) {
 internal class ProjectAccessModel(
     private val source: ChatSource,
     val project: ChatProject,
-    private val onExpired: () -> Unit,
     // Refreshes the project list: a change moves its member counts and can
     // revoke the viewer's own permissions.
     private val onChanged: () -> Unit = {},
@@ -111,8 +109,6 @@ internal class ProjectAccessModel(
             }
         } catch (e: CancellationException) {
             throw e
-        } catch (_: SessionExpired) {
-            onExpired()
         } catch (e: Exception) {
             if (load == loads) {
                 failure = e
@@ -129,8 +125,6 @@ internal class ProjectAccessModel(
             directory = source.shareDirectory(organization)
         } catch (e: CancellationException) {
             throw e
-        } catch (_: SessionExpired) {
-            onExpired()
         } catch (e: Exception) {
             directoryFailure = e
         }
@@ -169,10 +163,8 @@ internal class ProjectAccessModel(
             val saved = try {
                 source.changeProjectAccess(project, id, group, role)
                 true
-            } catch (_: SessionExpired) {
-                pending = null
-                onExpired()
-                return@withContext false
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 changeError = e
                 false

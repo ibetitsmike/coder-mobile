@@ -28,7 +28,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.coder.agents.R
 import com.coder.agents.auth.HttpFailure
-import com.coder.agents.auth.SessionExpired
 import com.coder.agents.ui.theme.CoderTheme
 import com.coder.agents.workspaces.*
 import java.time.Instant
@@ -44,7 +43,6 @@ internal fun WorkspaceScreen(
     detail: WorkspaceDetailFeed,
     list: LazyListState,
     host: String,
-    onExpired: () -> Unit,
     onChat: (String) -> Unit,
     openDashboard: (HttpUrl) -> Unit,
     initialActions: String? = null,
@@ -76,8 +74,6 @@ internal fun WorkspaceScreen(
             detailId = requested
         } catch (e: CancellationException) {
             throw e
-        } catch (_: SessionExpired) {
-            onExpired()
         } catch (_: Exception) {
             scope.launch { snackbar.showSnackbar(resources.getString(R.string.ws_open_failed)) }
         }
@@ -102,21 +98,17 @@ internal fun WorkspaceScreen(
         }
     }
     LaunchedEffect(lifecycle, feed) {
-        try {
-            lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                launch {
-                    while (true) {
-                        now = Instant.now()
-                        delay(60_000)
-                    }
-                }
-                feed.run {
-                    val visible = list.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? String }
-                    detailId ?: selected ?: feed.page?.rows?.firstOrNull { it.build.active && it.id in visible }?.id ?: visible.firstOrNull()
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            launch {
+                while (true) {
+                    now = Instant.now()
+                    delay(60_000)
                 }
             }
-        } catch (_: SessionExpired) {
-            onExpired()
+            feed.run {
+                val visible = list.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? String }
+                detailId ?: selected ?: feed.page?.rows?.firstOrNull { it.build.active && it.id in visible }?.id ?: visible.firstOrNull()
+            }
         }
     }
     fun dashboard(row: Workspace?, version: String? = null) {
@@ -145,11 +137,8 @@ internal fun WorkspaceScreen(
             })
         }
         LaunchedEffect(failure) {
-            when (val error = failure.error) {
-                is SessionExpired -> onExpired()
-                else -> snackbar.showSnackbar((error as? HttpFailure)?.apiMessage
-                    ?: resources.getString(failure.message, failure.row.name))
-            }
+            snackbar.showSnackbar((failure.error as? HttpFailure)?.apiMessage
+                ?: resources.getString(failure.message, failure.row.name))
             controller.dismiss(failure)
         }
     }
@@ -168,7 +157,7 @@ internal fun WorkspaceScreen(
     if (filtered && listed != null) LaunchedEffect(listed) { linked = listed }
     if (page != null && listed == null) detailId?.let { id ->
         LaunchedEffect(lifecycle, id) {
-            lifecycle.repeatOnStart(onExpired) {
+            lifecycle.repeatOnStart {
                 // Only the list knows the chat.
                 detail.follow(id) { row -> linked = row?.copy(chatId = linked?.takeIf { it.id == id }?.chatId) }
             }
@@ -177,15 +166,15 @@ internal fun WorkspaceScreen(
     controller.terminal?.let { host ->
         val workspace = (rows + listOfNotNull(linked)).firstOrNull { row -> row.agents.any { it.id == host.agentId } }
         val agent = workspace?.agents?.first { it.id == host.agentId }
-        LaunchedEffect(lifecycle, host) { lifecycle.repeatOnStart(onExpired) { detail.loadHost() } }
-        TerminalPage(host, agent?.lifecycle, agent?.let { detail.forwardHost(workspace, it) }, controller::closeTerminal, onExpired)
+        LaunchedEffect(lifecycle, host) { lifecycle.repeatOnStart { detail.loadHost() } }
+        TerminalPage(host, agent?.lifecycle, agent?.let { detail.forwardHost(workspace, it) }, controller::closeTerminal)
         return
     }
     val row = listed ?: linked?.takeIf { it.id == detailId }
     if (detailId != null && page != null && row == null) LaunchedEffect(detailId) { detailId = null; controller.closeParameters() }
     if (row != null) {
         Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-            WorkspaceActions(controller, detail, detail.current(row), now, icons?.image(row.templateIcon), onExpired, onChat,
+            WorkspaceActions(controller, detail, detail.current(row), now, icons?.image(row.templateIcon), onChat,
                 dashboard = { dashboard(row, it) }, dismiss = { detailId = null }, asPage = true,
                 initialLogs = initialLogs, initialPorts = initialPorts)
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
@@ -253,17 +242,17 @@ internal fun WorkspaceScreen(
         }
     }
     controller.requestedLog?.let { row ->
-        BuildLog(controller.builds, row, now, onExpired) { controller.requestedLog = null }
+        BuildLog(controller.builds, row, now) { controller.requestedLog = null }
     }
     if (filtering) {
-        LaunchedEffect(lifecycle) { lifecycle.repeatOnStart(onExpired) { controller.loadChoices() } }
+        LaunchedEffect(lifecycle) { lifecycle.repeatOnStart { controller.loadChoices() } }
         WorkspaceFilterSheet(query, controller.choices, page?.total, loading = page == null && error == null, ::apply,
             reset = if (filtered || controller.search.isNotBlank()) ::reset else null) { filtering = false }
     }
     if (selected != null && page != null) {
         val row = rows.firstOrNull { it.id == selected }
         if (row == null || error != null) LaunchedEffect(selected) { selected = null }
-        else WorkspaceActions(controller, null, row, now, icons?.image(row.templateIcon), onExpired, onChat,
+        else WorkspaceActions(controller, null, row, now, icons?.image(row.templateIcon), onChat,
             dashboard = { dashboard(row, it) }, dismiss = { selected = null }, initialDelete = initialDelete)
     }
 }

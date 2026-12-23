@@ -4,7 +4,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.coder.agents.auth.Session
-import com.coder.agents.auth.SessionExpired
 import com.coder.agents.auth.coderHttp
 import java.security.SecureRandom
 import java.util.UUID
@@ -60,8 +59,6 @@ internal class TerminalHost(
     val status get() = screen.pty.status
     var control by mutableStateOf(false)
         private set
-    var expired by mutableStateOf(false)
-        private set
     var onCopy: (String) -> Unit = {}
     // The process ended by itself.
     var onExit: (() -> Unit)? = null
@@ -102,15 +99,11 @@ internal class TerminalHost(
         if (connection != null || status is TerminalStatus.Exited) return
         val pty = screen.pty
         connection = scope.launch {
-            try {
-                pty.run()
-                detaching?.cancel()
-                detaching = null
-                connection = null
-                onExit?.invoke()
-            } catch (_: SessionExpired) {
-                expired = true
-            }
+            pty.run()
+            detaching?.cancel()
+            detaching = null
+            connection = null
+            onExit?.invoke()
         }
     }
 

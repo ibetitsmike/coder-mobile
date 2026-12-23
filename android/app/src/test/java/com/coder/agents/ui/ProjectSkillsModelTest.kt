@@ -31,6 +31,7 @@ import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -115,9 +116,9 @@ class ProjectSkillsModelTest {
     private val project = ChatProject("p", "Project", organization = "org", update = true)
     private fun model(source: FakeSource = FakeSource(), id: String = "p", update: Boolean = true) =
         ProjectSkillsModel(source, ChatProject(id, "Project", organization = "org", update = update),
-            onExpired = {}, onChanged = {})
+            onChanged = {})
     private fun editor(source: FakeSource, name: String? = null) =
-        ProjectSkillEditor(ProjectSkillsModel(source, project, onExpired = {}), name)
+        ProjectSkillEditor(ProjectSkillsModel(source, project), name)
 
     @Test fun `a first failed load shows the error and a failed refresh keeps the list`() = runBlocking {
         val source = FakeSource()
@@ -277,7 +278,7 @@ class ProjectSkillsModelTest {
     }
 
     private fun recreate(editor: ProjectSkillEditor, source: FakeSource, name: String?): ProjectSkillEditor {
-        val saver = ProjectSkillEditor.saver(ProjectSkillsModel(source, project, onExpired = {}), name)
+        val saver = ProjectSkillEditor.saver(ProjectSkillsModel(source, project), name)
         val state = with(saver) { SaverScope { true }.save(editor) }
         return requireNotNull(saver.restore(requireNotNull(state)))
     }
@@ -318,7 +319,7 @@ class ProjectSkillsModelTest {
     @Test fun `every change invalidates the composer's skills`() = runBlocking {
         val source = FakeSource()
         var changes = 0
-        val skills = ProjectSkillsModel(source, project, onExpired = {}, onChanged = { changes++ })
+        val skills = ProjectSkillsModel(source, project, onChanged = { changes++ })
         skills.load()
         skills.setEnabled(skills.skills.orEmpty().single(), false)
         assertEquals(1, changes)
@@ -342,12 +343,11 @@ class ProjectSkillsModelTest {
         assertFalse(skills.deleting)
     }
 
-    @Test fun `an expired session calls onExpired`() = runBlocking {
+    @Test fun `an expired session is not a failed load`() {
         val source = FakeSource()
         source.listFailure = SessionExpired()
-        var expired = false
-        val skills = ProjectSkillsModel(source, project, onExpired = { expired = true })
-        skills.load()
-        assertTrue(expired)
+        val skills = ProjectSkillsModel(source, project)
+        assertThrows(SessionExpired::class.java) { runBlocking { skills.load() } }
+        assertFalse(skills.failed)
     }
 }

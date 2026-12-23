@@ -142,8 +142,6 @@ internal class BackgroundChecks(private val context: Context, val account: Accou
         withContext(Dispatchers.Default) { block() }
     } catch (e: CancellationException) {
         throw e
-    } catch (e: SessionExpired) {
-        throw e
     } catch (_: Exception) {
         null
     }
@@ -162,6 +160,8 @@ class AlertWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
                     BackgroundChecks(applicationContext, account).run(id, saved)
                 }
             }
+        } catch (_: SessionExpired) {
+            // The work itself was not cancelled.
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {

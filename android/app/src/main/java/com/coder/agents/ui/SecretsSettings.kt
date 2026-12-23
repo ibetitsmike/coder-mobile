@@ -49,7 +49,6 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import com.coder.agents.R
 import com.coder.agents.auth.Session
-import com.coder.agents.auth.SessionExpired
 import com.coder.agents.auth.SignedIn
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.conversation.ChatModel
@@ -80,7 +79,6 @@ internal class SecretsState(
     private val session: Session,
     private val writes: ProviderKeyWrites,
     private val text: (Int) -> String,
-    private val onExpired: (() -> Unit)? = null,
 ) {
     var keys by mutableStateOf<List<ProviderKeyRow>?>(null)
         private set
@@ -123,24 +121,20 @@ internal class SecretsState(
     fun refresh() {
         writes.launch {
             loading.withLock {
-                try {
-                    val rows = optionalRequest { decodeProviderKeys(session.get(origin.providerKeys())) }
-                    if (rows == null) keysFailed = true else {
-                        keys = rows
-                        keysFailed = false
-                    }
-                    if (keysFailed) return@withLock
-                    if (organizations.isEmpty()) {
-                        organizations = optionalRequest { session.memberOrganizations() }.orEmpty()
-                    }
-                    catalogs.clear()
-                    for (result in session.providerKeyModels(organizations)) {
-                        // A failed organization reports unavailable while the
-                        // others keep their chips (useOrganizationChatModels.ts).
-                        catalogs[result.organization.id] = Pair(result.catalog, result.catalog == null)
-                    }
-                } catch (_: SessionExpired) {
-                    onExpired?.invoke()
+                val rows = optionalRequest { decodeProviderKeys(session.get(origin.providerKeys())) }
+                if (rows == null) keysFailed = true else {
+                    keys = rows
+                    keysFailed = false
+                }
+                if (keysFailed) return@withLock
+                if (organizations.isEmpty()) {
+                    organizations = optionalRequest { session.memberOrganizations() }.orEmpty()
+                }
+                catalogs.clear()
+                for (result in session.providerKeyModels(organizations)) {
+                    // A failed organization reports unavailable while the
+                    // others keep their chips (useOrganizationChatModels.ts).
+                    catalogs[result.organization.id] = Pair(result.catalog, result.catalog == null)
                 }
             }
         }
@@ -158,8 +152,6 @@ internal class SecretsState(
                 done(providerId, text(R.string.secrets_saved))
             } catch (failure: HttpFailure) {
                 fail(providerId, failure, R.string.secrets_save_failed)
-            } catch (_: SessionExpired) {
-                if (onExpired != null) onExpired() else fail(providerId, null, R.string.secrets_save_failed)
             } catch (_: IOException) {
                 fail(providerId, null, R.string.secrets_save_failed)
             } catch (_: JSONException) {
@@ -181,8 +173,6 @@ internal class SecretsState(
                 done(providerId, text(R.string.secrets_removed))
             } catch (failure: HttpFailure) {
                 fail(providerId, failure, R.string.secrets_remove_failed)
-            } catch (_: SessionExpired) {
-                if (onExpired != null) onExpired() else fail(providerId, null, R.string.secrets_remove_failed)
             } catch (_: IOException) {
                 fail(providerId, null, R.string.secrets_remove_failed)
             } catch (_: JSONException) {
@@ -218,15 +208,14 @@ internal class SecretsState(
 }
 
 @Composable
-internal fun SecretsSettings(account: SignedIn, onExpired: () -> Unit, onBack: () -> Unit) {
-    SecretsPage(account.session, account.writes, { onExpired() }, onBack)
+internal fun SecretsSettings(account: SignedIn, onBack: () -> Unit) {
+    SecretsPage(account.session, account.writes, onBack)
 }
 
 @Composable
 internal fun SecretsPage(
     session: Session,
     writes: ProviderKeyWrites,
-    onExpired: (() -> Unit)?,
     onBack: () -> Unit,
 ) {
     SecureWindow()
@@ -240,7 +229,7 @@ internal fun SecretsPage(
         R.string.secrets_remove_failed to stringResource(R.string.secrets_remove_failed),
     )
     val state = remember(session, strings) {
-        SecretsState(session, writes, strings::getValue, onExpired)
+        SecretsState(session, writes, strings::getValue)
     }
     DisposableEffect(state) {
         state.refresh()
@@ -281,7 +270,7 @@ internal fun SecretsDialog(
     Dialog(onDismissRequest = onBack,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Surface(Modifier.fillMaxSize(), color = CoderTheme.colors.surfacePrimary) {
-            SecretsPage(session, writes, onExpired = null, onBack = onBack)
+            SecretsPage(session, writes, onBack = onBack)
         }
     }
 }

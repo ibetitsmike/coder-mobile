@@ -49,19 +49,18 @@ internal fun rememberProjectSetup(
     project: ChatProject,
     onSkillsChanged: suspend () -> Unit,
     refreshProjects: () -> Unit,
-    onExpired: () -> Unit,
 ): ProjectSetupModels {
     // Keyed by what each model reads: another change to the project must not
     // reload it or drop an open draft.
-    val instructions = remember(source, project.id, project.update) { ProjectInstructionsModel(source, project, onExpired) }
-    val skills = remember(source, project.id, project.update) { ProjectSkillsModel(source, project, onExpired, onSkillsChanged) }
-    val access = remember(source, project.id, project.share) { ProjectAccessModel(source, project, onExpired, refreshProjects) }
+    val instructions = remember(source, project.id, project.update) { ProjectInstructionsModel(source, project) }
+    val skills = remember(source, project.id, project.update) { ProjectSkillsModel(source, project, onSkillsChanged) }
+    val access = remember(source, project.id, project.share) { ProjectAccessModel(source, project, refreshProjects) }
     // Returning to the app shows what others changed meanwhile, also on the
     // screens these rows open.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(lifecycle, instructions) { lifecycle.repeatOnStart(onExpired) { instructions.load() } }
-    LaunchedEffect(lifecycle, skills) { lifecycle.repeatOnStart(onExpired) { skills.load() } }
-    LaunchedEffect(lifecycle, access) { lifecycle.repeatOnStart(onExpired) { access.load() } }
+    LaunchedEffect(lifecycle, instructions) { lifecycle.repeatOnStart { instructions.load() } }
+    LaunchedEffect(lifecycle, skills) { lifecycle.repeatOnStart { skills.load() } }
+    LaunchedEffect(lifecycle, access) { lifecycle.repeatOnStart { access.load() } }
     return ProjectSetupModels(instructions, skills, access)
 }
 

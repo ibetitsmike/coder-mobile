@@ -15,7 +15,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.coder.agents.R
 import com.coder.agents.auth.Session
-import com.coder.agents.auth.SessionExpired
 import com.coder.agents.conversation.Organization
 import com.coder.agents.conversation.memberOrganizations
 import com.coder.agents.conversation.optionalRequest
@@ -56,7 +55,6 @@ internal fun SettingsHelp(title: Int, help: Int) {
 @Composable
 internal fun SettingsOrganizations(
     session: Session,
-    onExpired: () -> Unit,
     content: @Composable (List<Organization>) -> Unit,
 ) {
     var organizations by remember(session) { mutableStateOf<List<Organization>?>(null) }
@@ -64,12 +62,8 @@ internal fun SettingsOrganizations(
     var attempt by remember { mutableIntStateOf(0) }
     LaunchedEffect(session, attempt) {
         failed = false
-        try {
-            organizations = optionalRequest { session.memberOrganizations() }
-            failed = organizations == null
-        } catch (_: SessionExpired) {
-            onExpired()
-        }
+        organizations = optionalRequest { session.memberOrganizations() }
+        failed = organizations == null
     }
     val rows = organizations
     when {

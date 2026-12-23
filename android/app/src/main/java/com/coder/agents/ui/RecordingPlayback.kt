@@ -21,7 +21,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import com.coder.agents.R
 import com.coder.agents.auth.HttpFailure
-import com.coder.agents.auth.SessionExpired
 import com.coder.agents.conversation.ConversationFeed
 import com.coder.agents.ui.theme.CoderTheme
 import java.io.File
@@ -31,7 +30,7 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.withContext
 
 @Composable
-internal fun RecordingPlayback(feed: ConversationFeed, id: String, expired: () -> Unit, dismiss: () -> Unit) {
+internal fun RecordingPlayback(feed: ConversationFeed, id: String, dismiss: () -> Unit) {
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     if (!lifecycle.isAtLeast(Lifecycle.State.RESUMED)) return
     Dialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -43,7 +42,7 @@ internal fun RecordingPlayback(feed: ConversationFeed, id: String, expired: () -
                 }
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     if (id in LocalEvictedFiles.current) Text(stringResource(R.string.recording_expired))
-                    else RecordingPlayer(feed, id, expired)
+                    else RecordingPlayer(feed, id)
                 }
             }
         }
@@ -51,11 +50,10 @@ internal fun RecordingPlayback(feed: ConversationFeed, id: String, expired: () -
 }
 
 @Composable
-private fun RecordingPlayer(feed: ConversationFeed, id: String, expired: () -> Unit) {
+private fun RecordingPlayer(feed: ConversationFeed, id: String) {
     val cache = LocalContext.current.cacheDir
     var player by remember { mutableStateOf<MediaPlayer?>(null) }
     var error by remember { mutableStateOf<Int?>(null) }
-    val onExpired by rememberUpdatedState(expired)
     LaunchedEffect(feed, id) {
         val media = MediaPlayer()
         try {
@@ -66,8 +64,6 @@ private fun RecordingPlayer(feed: ConversationFeed, id: String, expired: () -> U
             }
             media.prepareAsync()
             awaitCancellation()
-        } catch (_: SessionExpired) {
-            onExpired()
         } catch (failure: HttpFailure) {
             error = if (failure.status == 404) R.string.recording_expired else R.string.recording_unavailable
         } catch (_: IOException) {

@@ -7,7 +7,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.setValue
 import com.coder.agents.auth.HttpFailure
-import com.coder.agents.auth.SessionExpired
 import com.coder.agents.chats.ChatProject
 import com.coder.agents.chats.ChatSource
 import com.coder.agents.chats.ProjectSkill
@@ -30,7 +29,6 @@ import kotlinx.coroutines.withContext
 internal class ProjectSkillsModel(
     val source: ChatSource,
     val project: ChatProject,
-    val onExpired: () -> Unit,
     // Invalidates the composer's skill directory after any change.
     private val onChanged: suspend () -> Unit = {},
 ) {
@@ -76,8 +74,6 @@ internal class ProjectSkillsModel(
             if (load == loads) skills = loaded
         } catch (e: CancellationException) {
             throw e
-        } catch (_: SessionExpired) {
-            onExpired()
         } catch (_: Exception) {
             if (load == loads && skills == null) failed = true
         }
@@ -96,9 +92,6 @@ internal class ProjectSkillsModel(
             }
         } catch (e: CancellationException) {
             throw e
-        } catch (_: SessionExpired) {
-            onExpired()
-            return
         } catch (e: Exception) {
             notice = Notice(Kind.UpdateFailed, skill.name, e.serverMessage)
         } finally {
@@ -117,9 +110,6 @@ internal class ProjectSkillsModel(
             Kind.Deleted
         } catch (e: CancellationException) {
             throw e
-        } catch (_: SessionExpired) {
-            onExpired()
-            return false
         } catch (e: Exception) {
             if ((e as? HttpFailure)?.status != 404) {
                 deleteError = e
@@ -142,8 +132,6 @@ internal class ProjectSkillsModel(
             save("${skill.name}.md", source.projectSkill(project, skill.name).content.toByteArray())
         } catch (e: CancellationException) {
             throw e
-        } catch (_: SessionExpired) {
-            onExpired()
         } catch (e: Exception) {
             notice = Notice(Kind.DownloadFailed, message = e.serverMessage)
             if ((e as? HttpFailure)?.status == 404) load()
@@ -317,8 +305,6 @@ internal class ProjectSkillEditor(
             opened = loaded
         } catch (e: CancellationException) {
             throw e
-        } catch (_: SessionExpired) {
-            list.onExpired()
         } catch (e: Exception) {
             loadError = e
         }
@@ -346,9 +332,6 @@ internal class ProjectSkillEditor(
             return true
         } catch (e: CancellationException) {
             throw e
-        } catch (_: SessionExpired) {
-            list.onExpired()
-            return false
         } catch (e: Exception) {
             if (!isCreate && (e as? HttpFailure)?.status == 404) {
                 list.changed(ProjectSkillsModel.Kind.DeletedWhileEditing)

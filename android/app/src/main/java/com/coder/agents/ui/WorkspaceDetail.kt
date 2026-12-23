@@ -27,7 +27,6 @@ import com.coder.agents.ui.theme.CoderTheme
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
-import com.coder.agents.auth.SessionExpired
 import com.coder.agents.workspaces.Workspace
 import com.coder.agents.workspaces.WorkspaceAction
 import com.coder.agents.workspaces.WorkspaceNoticeData
@@ -50,7 +49,6 @@ internal fun WorkspaceDetail(
     detail: WorkspaceDetailFeed,
     row: Workspace,
     now: Instant,
-    onExpired: () -> Unit,
     onBack: () -> Unit,
     onChat: (String) -> Unit,
     controls: @Composable () -> Unit,
@@ -79,8 +77,6 @@ internal fun WorkspaceDetail(
                 noticeData = detail.notices(row, noticeData)
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: SessionExpired) {
-                onExpired()
             }
         }
     }
@@ -91,8 +87,6 @@ internal fun WorkspaceDetail(
                 detail.run(row.id)
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: SessionExpired) {
-                onExpired()
             }
         }
     }
@@ -100,7 +94,7 @@ internal fun WorkspaceDetail(
     val wide = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() >= railThreshold }
     val logsAgent = row.agents.firstOrNull { it.id == agentLogs }
     if (logsAgent != null) {
-        val model = remember(logsAgent.id, detail) { detail.startupLogs(logsAgent.id, onExpired) }
+        val model = remember(logsAgent.id, detail) { detail.startupLogs(logsAgent.id) }
         if (wide) AgentLogsSheet(logsAgent, model, onBack = { agentLogs = null })
         else {
             AgentLogsScreen(logsAgent, model, onBack = { agentLogs = null })
@@ -108,7 +102,7 @@ internal fun WorkspaceDetail(
         }
     }
     controller.form?.takeIf { it.row.id == row.id }?.let { form ->
-        WorkspaceParametersPage(controller, form, row, wide, onExpired, dashboard)
+        WorkspaceParametersPage(controller, form, row, wide, dashboard)
         if (!wide) return
     }
     Column(Modifier.fillMaxSize()) {
@@ -173,12 +167,12 @@ internal fun WorkspaceDetail(
     val portsFor = row.agents.firstOrNull { it.id == portsAgent && it.showsPorts(detail.appHost) }
     val portsHost = portsFor?.let { detail.forwardHost(row, it) }
     if (portsFor != null && portsHost != null) {
-        PortsSheet(detail.openPorts(row, portsFor, portsHost), onExpired) {
+        PortsSheet(detail.openPorts(row, portsFor, portsHost)) {
             portsAgent = null
             detail.closePorts(portsFor.id)
         }
     }
-    if (history) BuildHistorySheet(controller.builds, row, now, onExpired) { history = false }
+    if (history) BuildHistorySheet(controller.builds, row, now) { history = false }
 }
 
 // Shown only while the workspace is on and has a deadline

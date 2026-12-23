@@ -37,14 +37,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import okhttp3.HttpUrl
 
-// One lifecycle-bound load: it restarts when the screen returns and a
-// SessionExpired sends the account gate back instead of failing the screen.
-internal suspend fun Lifecycle.repeatOnStart(onExpired: () -> Unit, load: suspend CoroutineScope.() -> Unit) {
-    try {
-        repeatOnLifecycle(Lifecycle.State.STARTED) { load() }
-    } catch (_: SessionExpired) {
-        onExpired()
-    }
+// One lifecycle-bound load: it restarts when the screen returns.
+internal suspend fun Lifecycle.repeatOnStart(load: suspend CoroutineScope.() -> Unit) {
+    repeatOnLifecycle(Lifecycle.State.STARTED) { load() }
 }
 
 internal fun Context.openWebLink(url: HttpUrl?, onFailure: () -> Unit = {
@@ -103,7 +98,6 @@ internal fun ChatActionHost(
     projects: List<ChatProject>?,
     projectError: Boolean,
     onRetry: () -> Unit,
-    onExpired: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -125,7 +119,7 @@ internal fun ChatActionHost(
                     active?.takeIf { it.id == id }?.refresh()
                     if (rename != null) state.dismiss()
                 }
-                is SessionExpired -> onExpired()
+                is SessionExpired -> {}
                 else -> {
                     currentFeed.refresh()
                     page?.refresh()
@@ -161,9 +155,6 @@ internal fun ChatActionHost(
             if (summary.organizationId == null) false else source.shareAllowed(summary)
         } catch (e: CancellationException) {
             throw e
-        } catch (_: SessionExpired) {
-            onExpired()
-            false
         } catch (_: Exception) {
             false
         }
@@ -196,8 +187,6 @@ internal fun ChatActionHost(
                     workspace = source.workspaceName(chat)
                 } catch (e: CancellationException) {
                     throw e
-                } catch (_: SessionExpired) {
-                    onExpired()
                 } catch (_: Exception) {
                     workspace = null
                 }
@@ -217,7 +206,7 @@ internal fun ChatActionHost(
         }
         ChatAction.Rename -> key(id) {
             RenameChatDialog(chat.title, id in state.pending, requireNotNull(state.rename), { write(ChatEdit.Rename(it)) },
-                { source.propose(id) }, onExpired, state::dismiss)
+                { source.propose(id) }, state::dismiss)
         }
         ChatAction.Move -> MoveChatSheet(chat, projects, projectError, onRetry, state::dismiss) { project ->
             if (chat.projectId != project) write(ChatEdit.Move(project))
@@ -233,7 +222,7 @@ internal fun ChatActionHost(
         ChatAction.Share -> {
             // A fresh model every open keeps stale selections and errors out
             // (ChatSharingPopover.tsx:84-93).
-            val model = remember(target) { ChatSharingModel(requireNotNull(chat), source, onExpired) }
+            val model = remember(target) { ChatSharingModel(requireNotNull(chat), source) }
             // No optimistic update: the list refetches after a successful
             // change (docs/06 section 6.2).
             ChatSharingSheet(model, onDismiss = state::dismiss, notify = { message ->

@@ -30,8 +30,6 @@ internal suspend fun Session.watch(
                 backoff = 1000L
                 onOpen(socket)
             }, onText = onText)
-        } catch (e: SessionExpired) {
-            throw e
         } catch (_: IOException) {
             // A failed handshake and a disconnect follow the same retry schedule.
         }

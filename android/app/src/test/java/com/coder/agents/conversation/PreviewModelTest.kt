@@ -73,8 +73,8 @@ class PreviewModelTest {
         }
     }
 
-    private fun TestScope.model(onExpired: () -> Unit = {}, request: suspend (String, JSONObject) -> JSONObject) =
-        PreviewModel(target, deployment, "profile", this, onExpired, request)
+    private fun TestScope.model(request: suspend (String, JSONObject) -> JSONObject) =
+        PreviewModel(target, deployment, "profile", this, request)
 
     @Test fun `a load signs in once, only for its own origin`() = runTest {
         val asked = mutableListOf<String>()
@@ -152,11 +152,11 @@ class PreviewModelTest {
         assertTrue(model.phase is PreviewPhase.Frame)
     }
 
-    @Test fun `an expired session is reported`() = runTest {
-        var expired = 0
-        model({ expired++ }) { _, _ -> throw SessionExpired() }.load()
+    @Test fun `an expired session is not a failed preview`() = runTest {
+        val model = model { _, _ -> throw SessionExpired() }
+        model.load()
         runCurrent()
-        assertEquals(1, expired)
+        assertEquals(PreviewPhase.Loading, model.phase)
     }
 
     @Test fun `each account has its own profile`() {

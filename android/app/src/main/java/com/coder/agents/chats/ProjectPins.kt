@@ -5,7 +5,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.auth.Session
-import com.coder.agents.auth.SessionExpired
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -93,8 +92,6 @@ internal class ProjectPins(private val service: Service) {
             failure = null
             summaries = fetched.maskingUnpins(unpinning.keys)
         } catch (e: CancellationException) {
-            throw e
-        } catch (e: SessionExpired) {
             throw e
         } catch (e: HttpFailure) {
             if (e.status == 404) routesMissing = true else if (load == loads) failure = e
@@ -188,7 +185,7 @@ internal class ProjectPins(private val service: Service) {
                     rollBack()
                     if (e !is HttpFailure || e.status != 404) {
                         if (pending > 1) unsettled = true
-                        else if (e !is SessionExpired) {
+                        else if (e !is CancellationException) {
                             if (refetchAfterFailure || unsettled) settle() else invalidate()
                         }
                         throw e

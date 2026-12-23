@@ -13,6 +13,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -149,7 +150,7 @@ class ProjectFormTest {
         form.description = " Desc "
         form.icon = " /emojis/1f44b.png "
         form.organizationID = "org-b"
-        val saved = form.submit {}
+        val saved = form.submit()
         assertEquals(listOf("org-b", "Name", "Desc", "/emojis/1f44b.png"), source.created)
         assertEquals("p", saved?.id)
         assertFalse(form.saving)
@@ -159,7 +160,7 @@ class ProjectFormTest {
         val source = FakeSource()
         val form = ProjectForm(source, edit, orgs)
         form.description = " New "
-        val saved = form.submit {}
+        val saved = form.submit()
         assertEquals(listOf("Project", "New", "/emojis/1f4c1.png"), source.updated)
         assertEquals("p", saved?.id)
     }
@@ -167,7 +168,7 @@ class ProjectFormTest {
     @Test fun `a form that cannot save makes no request`() = runBlocking {
         val source = FakeSource()
         val form = createForm(source)
-        assertNull(form.submit {})
+        assertNull(form.submit())
         assertNull(source.created)
     }
 
@@ -176,7 +177,7 @@ class ProjectFormTest {
         source.createFailure = HttpFailure(400, fields = mapOf("name" to "taken"))
         val form = createForm(source)
         form.name = "Name"
-        assertNull(form.submit {})
+        assertNull(form.submit())
         assertEquals(ProjectForm.Problem.Api("taken"), form.problem(ProjectForm.Field.Name))
         assertNull(form.alert) // field errors stay on the fields
     }
@@ -186,7 +187,7 @@ class ProjectFormTest {
         source.createFailure = HttpFailure(400, fields = mapOf("icon" to "bad icon"))
         val form = createForm(source)
         form.name = "Name"
-        assertNull(form.submit {})
+        assertNull(form.submit())
         assertEquals(ProjectForm.Problem.Api("bad icon"), form.problem(ProjectForm.Field.Icon))
         form.pickIcon("/emojis/1f44b.png")
         assertNull(form.problem(ProjectForm.Field.Icon))
@@ -198,7 +199,7 @@ class ProjectFormTest {
         source.createFailure = HttpFailure(500, apiMessage = "boom", detail = "no")
         val form = createForm(source)
         form.name = "Name"
-        assertNull(form.submit {})
+        assertNull(form.submit())
         assertEquals("boom" to "no", form.alert)
     }
 
@@ -207,18 +208,17 @@ class ProjectFormTest {
         source.createFailure = IOException("offline")
         val form = createForm(source)
         form.name = "Name"
-        assertNull(form.submit {})
+        assertNull(form.submit())
         assertEquals(null to null, form.alert)
     }
 
-    @Test fun `an expired session calls onExpired`() = runBlocking {
+    @Test fun `an expired session saves nothing and shows no alert`() {
         val source = FakeSource()
         source.createFailure = SessionExpired()
         val form = createForm(source)
         form.name = "Name"
-        var expired = false
-        assertNull(form.submit { expired = true })
-        assertTrue(expired)
+        assertThrows(SessionExpired::class.java) { runBlocking { form.submit() } }
+        assertFalse(form.saving)
         assertNull(form.alert)
     }
 
@@ -227,7 +227,7 @@ class ProjectFormTest {
         source.gate = CompletableDeferred()
         val form = createForm(source)
         form.name = "Name"
-        val job = launch { form.submit {} }
+        val job = launch { form.submit() }
         withTimeout(5000) {
             while (!form.saving) delay(10)
         }

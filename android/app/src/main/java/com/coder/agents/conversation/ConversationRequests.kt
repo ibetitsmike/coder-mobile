@@ -1,6 +1,5 @@
 package com.coder.agents.conversation
 
-import com.coder.agents.auth.SessionExpired
 import java.io.IOException
 import okhttp3.HttpUrl
 import org.json.JSONException
@@ -51,8 +50,6 @@ internal class ConversationRequests(private val origin: HttpUrl, chatId: String)
                 if (extra.length() == 0 || extra.getJSONObject(extra.length() - 1).getLong("id") >= oldest) break
                 for (index in 0 until minOf(limit, extra.length())) rows.put(extra.getJSONObject(index))
                 if (!older.optBoolean("has_more")) break
-            } catch (expired: SessionExpired) {
-                throw expired
             } catch (_: IOException) {
                 break
             } catch (_: JSONException) {

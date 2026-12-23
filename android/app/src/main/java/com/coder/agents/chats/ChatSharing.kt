@@ -5,7 +5,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.coder.agents.auth.Session
-import com.coder.agents.auth.SessionExpired
 import com.coder.agents.conversation.authCheck
 import com.coder.agents.conversation.jsonBody
 import com.coder.agents.conversation.organization
@@ -161,7 +160,6 @@ internal interface SharePicker {
 internal class ChatSharingModel(
     val chat: ChatSummary,
     private val source: ChatSource,
-    private val expired: () -> Unit,
 ) : SharePicker {
     var acl by mutableStateOf<ChatAcl?>(null)
         private set
@@ -198,9 +196,6 @@ internal class ChatSharingModel(
             failure = null
         } catch (e: CancellationException) {
             throw e
-        } catch (e: SessionExpired) {
-            expired()
-            return
         } catch (e: Exception) {
             failure = e
         }
@@ -228,8 +223,6 @@ internal class ChatSharingModel(
             directoryFailure = null
         } catch (e: CancellationException) {
             throw e
-        } catch (e: SessionExpired) {
-            expired()
         } catch (e: Exception) {
             directoryFailure = e
         }
@@ -258,8 +251,8 @@ internal class ChatSharingModel(
                     val fresh = runCatching { source.chatAcl(chat.id) }
                     acl = fresh.getOrNull()
                     fresh.getOrThrow()
-                } catch (_: SessionExpired) {
-                    expired()
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     failure = e
                 } finally {

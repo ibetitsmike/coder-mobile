@@ -59,7 +59,7 @@ class AgentLogsTest {
     private fun frame(vararg lines: String) = "[" + lines.joinToString(",") + "]"
 
     private fun model(vararg frames: String): AgentLogsModel {
-        val model = AgentLogsModel("agent-1", session, BuildRequests(origin), coderHttp, expired = {})
+        val model = AgentLogsModel("agent-1", session, BuildRequests(origin), coderHttp)
         runBlocking { frames.forEach { model.merge(it) } }
         return model
     }
@@ -185,7 +185,7 @@ class AgentLogsTest {
                 return socket
             }
         }
-        val logs = AgentLogsModel("agent-1", session, BuildRequests(origin), sockets, expired = {})
+        val logs = AgentLogsModel("agent-1", session, BuildRequests(origin), sockets)
         withTimeout(3000) { logs.watch() }
         assertTrue(logs.failed)
         assertFalse(logs.loading)

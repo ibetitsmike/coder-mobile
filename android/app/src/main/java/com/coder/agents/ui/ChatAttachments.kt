@@ -25,7 +25,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.coder.agents.R
 import com.coder.agents.auth.HttpFailure
-import com.coder.agents.auth.SessionExpired
 import com.coder.agents.conversation.*
 import com.coder.agents.ui.theme.CoderTheme
 import java.io.IOException
@@ -60,7 +59,6 @@ private class Viewer(
     val feed: ConversationFeed,
     val selection: MutableState<Selection?>,
     private val missing: MutableSet<String>,
-    val expired: () -> Unit,
 ) {
     private val thumbnails = object : LruCache<Pair<String, String>, Bitmap>(4 * 1024 * 1024) {
         override fun sizeOf(key: Pair<String, String>, value: Bitmap) = value.allocationByteCount
@@ -91,9 +89,6 @@ private class Viewer(
                 if (cacheKey != null && bitmap != null) thumbnails.put(cacheKey, bitmap)
                 Preview(if (thumbnail) null else bytes, bitmap, if (file.media.previewText) bytes.decodeToString() else null)
             }
-        } catch (_: SessionExpired) {
-            expired()
-            failed()
         } catch (e: HttpFailure) {
             val failure = AttachmentFailure.fromStatus(image, e.status)
             if (failure.expired && file.id != null) missing.add(file.id)
@@ -117,11 +112,10 @@ internal fun attachmentOpener(): (ChatAttachment) -> Unit {
 }
 
 @Composable
-internal fun ChatAttachments(feed: ConversationFeed, evicted: Set<String>, onExpired: () -> Unit, content: @Composable () -> Unit) {
+internal fun ChatAttachments(feed: ConversationFeed, evicted: Set<String>, content: @Composable () -> Unit) {
     val selected = retain(feed) { mutableStateOf<Selection?>(null) }
-    val expired by rememberUpdatedState(onExpired)
     val missing = retain(feed) { mutableStateSetOf<String>() }
-    val viewer = remember(feed) { Viewer(feed, selected, missing) { expired() } }
+    val viewer = remember(feed) { Viewer(feed, selected, missing) }
     val unavailable = remember(evicted, missing.toSet()) { if (missing.isEmpty()) evicted else evicted + missing }
     CompositionLocalProvider(LocalViewer provides viewer, LocalEvictedFiles provides unavailable) {
         content()
@@ -130,7 +124,7 @@ internal fun ChatAttachments(feed: ConversationFeed, evicted: Set<String>, onExp
             key(selection) {
                 when (selection) {
                     is Selection.File -> PreviewDialog(selection, dismiss)
-                    is Selection.Recording -> RecordingPlayback(feed, selection.id, onExpired, dismiss)
+                    is Selection.Recording -> RecordingPlayback(feed, selection.id, dismiss)
                 }
             }
         }

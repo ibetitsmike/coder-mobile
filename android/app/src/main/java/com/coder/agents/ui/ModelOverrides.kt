@@ -53,7 +53,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.coder.agents.R
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.auth.Session
-import com.coder.agents.auth.SessionExpired
 import com.coder.agents.conversation.ChatModel
 import com.coder.agents.conversation.ModelCatalog
 import com.coder.agents.conversation.models
@@ -91,7 +90,6 @@ internal class ModelOverridesModel(
     private val session: Session,
     val organization: Organization,
     val organizations: List<Organization>,
-    private val onExpired: () -> Unit,
     drafts: Map<String, OverrideValues> = emptyMap(),
     // Tells an open New chat form to load the changed defaults.
     private val onSaved: () -> Unit = {},
@@ -160,8 +158,6 @@ internal class ModelOverridesModel(
             if (attempt == overridesAttempt && !saving) overrides = parsed
         } catch (e: CancellationException) {
             throw e
-        } catch (e: SessionExpired) {
-            onExpired()
         } catch (e: IOException) {
             if (overrides == null) overridesFailed = true
         } catch (_: JSONException) {
@@ -180,8 +176,6 @@ internal class ModelOverridesModel(
             if (attempt == modelsAttempt) catalog = decoded
         } catch (e: CancellationException) {
             throw e
-        } catch (e: SessionExpired) {
-            onExpired()
         } catch (e: IOException) {
             if (catalog == null) modelsFailed = true
         } catch (_: JSONException) {
@@ -334,8 +328,6 @@ internal class ModelOverridesModel(
             confirmed = true
         } catch (e: CancellationException) {
             throw e
-        } catch (e: SessionExpired) {
-            onExpired()
         } catch (e: IOException) {
             // Even without a message the row shows its generic failed notice.
             failed = true
@@ -370,17 +362,17 @@ internal class ModelOverridesModel(
 // MARK Screen
 
 @Composable
-internal fun ModelOverridesScreen(session: Session, writes: ProviderKeyWrites, onExpired: () -> Unit, onBack: () -> Unit) {
+internal fun ModelOverridesScreen(session: Session, writes: ProviderKeyWrites, onBack: () -> Unit) {
     SettingsPage(R.string.agents_title, onBack) {
         Text(stringResource(R.string.agents_description), style = CoderTheme.type.bodySmall,
             color = CoderTheme.colors.contentSecondary)
-        SettingsOrganizations(session, onExpired) { organizations ->
+        SettingsOrganizations(session) { organizations ->
             if (organizations.isEmpty()) {
                 Notice(R.drawable.ic_info, CoderTheme.colors.contentSecondary, R.string.agents_notice_no_organization)
             } else {
                 // The default organization leads, like the web's picker.
                 OrganizationChoice(organizations.sortedByDescending { it.default }) { organization ->
-                    ModelOverridesContent(session, writes, organization, organizations, onExpired)
+                    ModelOverridesContent(session, writes, organization, organizations)
                 }
             }
         }
@@ -389,14 +381,14 @@ internal fun ModelOverridesScreen(session: Session, writes: ProviderKeyWrites, o
 
 @Composable
 private fun ModelOverridesContent(session: Session, writes: ProviderKeyWrites, organization: Organization,
-    organizations: List<Organization>, onExpired: () -> Unit) {
+    organizations: List<Organization>) {
     fun model(drafts: Map<String, OverrideValues> = emptyMap()) =
-        ModelOverridesModel(session, organization, organizations, onExpired, drafts) { writes.version++ }
+        ModelOverridesModel(session, organization, organizations, drafts) { writes.version++ }
     val model = rememberSaveable(organization.id, saver = draftSaver(::model)) { model() }
     val scope = rememberCoroutineScope()
     val colors = CoderTheme.colors
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(lifecycle, model) { lifecycle.repeatOnStart(onExpired) { model.load() } }
+    LaunchedEffect(lifecycle, model) { lifecycle.repeatOnStart { model.load() } }
     if (model.overridesFailed || model.modelsFailed) SettingsLoadError { scope.launch { model.retry() } }
     if (!model.overridesEnabled) Notice(R.drawable.ic_info, colors.contentSecondary, R.string.agents_notice_disabled)
     if (model.showsNoModelsNotice) Notice(R.drawable.ic_info, colors.contentSecondary, R.string.agents_notice_no_models)

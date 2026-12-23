@@ -4,7 +4,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.coder.agents.auth.HttpFailure
-import com.coder.agents.auth.SessionExpired
 import com.coder.agents.conversation.Organization
 import kotlinx.coroutines.CancellationException
 
@@ -187,7 +186,7 @@ internal class ProjectForm(
 
     // Saves the trimmed values. Returns the created or updated project;
     // the caller invalidates the project lists either way.
-    suspend fun submit(onExpired: () -> Unit): ChatProject? {
+    suspend fun submit(): ChatProject? {
         touched = setOf(Field.Name, Field.Description, Field.Icon, Field.Organization)
         if (!canSave) return null
         saving = true
@@ -201,9 +200,6 @@ internal class ProjectForm(
             }
         } catch (e: CancellationException) {
             throw e
-        } catch (e: SessionExpired) {
-            onExpired()
-            return null
         } catch (e: Exception) {
             error = e
             return null

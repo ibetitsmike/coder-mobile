@@ -4,7 +4,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.coder.agents.auth.Session
-import com.coder.agents.auth.SessionExpired
 import com.coder.agents.auth.SocketFrame
 import com.coder.agents.auth.readFrames
 import com.coder.agents.conversation.jsonBody
@@ -85,8 +84,6 @@ internal class PtySession(
         while (true) {
             val closing = try {
                 connect { retry = firstRetry }
-            } catch (e: SessionExpired) {
-                throw e
             } catch (_: IOException) {
                 null
             }
@@ -155,8 +152,6 @@ internal class PtySession(
         while (true) {
             try {
                 session.request(request)
-            } catch (e: SessionExpired) {
-                throw e
             } catch (_: IOException) {
                 // The next report follows in a minute.
             }

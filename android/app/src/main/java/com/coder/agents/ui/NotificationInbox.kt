@@ -22,7 +22,6 @@ import com.coder.agents.alerts.Inbox
 import com.coder.agents.alerts.InboxItem
 import com.coder.agents.alerts.InboxRequests
 import com.coder.agents.auth.Session
-import com.coder.agents.auth.SessionExpired
 import com.coder.agents.auth.coderHttp
 import com.coder.agents.auth.readSocket
 import com.coder.agents.ui.theme.CoderTheme
@@ -34,7 +33,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 @Composable
-internal fun rememberInboxButton(session: Session, onExpired: () -> Unit): @Composable () -> Unit {
+internal fun rememberInboxButton(session: Session): @Composable () -> Unit {
     val api = remember(session) { InboxRequests(session.account.origin) }
     val mutex = remember(api) { Mutex() }
     val scope = rememberCoroutineScope()
@@ -51,8 +50,6 @@ internal fun rememberInboxButton(session: Session, onExpired: () -> Unit): @Comp
             inbox = block()
         } catch (e: CancellationException) {
             throw e
-        } catch (_: SessionExpired) {
-            onExpired()
         } catch (_: Exception) {
             error = failure
         } finally {
@@ -73,9 +70,6 @@ internal fun rememberInboxButton(session: Session, onExpired: () -> Unit): @Comp
                     val update = runCatching { api.update(text) }.getOrNull() ?: return@readSocket
                     mutex.withLock { inbox = inbox?.receive(update) }
                 }
-            } catch (_: SessionExpired) {
-                onExpired()
-                return@repeatOnLifecycle
             } catch (_: IOException) {
                 if (!connected) refresh()
             }

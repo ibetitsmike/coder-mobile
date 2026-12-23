@@ -6,7 +6,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.auth.Session
-import com.coder.agents.auth.SessionExpired
 import com.coder.agents.auth.coderHttp
 import com.coder.agents.auth.watch
 import com.coder.agents.conversation.PortForwardHost
@@ -37,7 +36,7 @@ internal class WorkspaceDetailFeed(
     internal val protocol: PortProtocolPreference = PortProtocolPreference({ null }, { _, _ -> }),
     private val decoding: CoroutineDispatcher = Dispatchers.Default,
 ) {
-    fun startupLogs(agentId: String, expired: () -> Unit) = AgentLogsModel(agentId, session, requests, sockets, expired)
+    fun startupLogs(agentId: String) = AgentLogsModel(agentId, session, requests, sockets)
 
     suspend fun notices(row: Workspace, previous: WorkspaceNoticeData) = loadNotices(session, requests, row, previous)
 
@@ -139,8 +138,6 @@ internal class WorkspaceDetailFeed(
                 failure = null
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: SessionExpired) {
-                throw e
             } catch (e: Exception) {
                 failure = e
             } finally {
@@ -216,8 +213,6 @@ internal class WorkspaceDetailFeed(
     private suspend fun fetchSsh(): SshConfig? = try {
         decodeSshConfig(JSONObject(session.get(requests.sshConfig)))
     } catch (e: CancellationException) {
-        throw e
-    } catch (e: SessionExpired) {
         throw e
     } catch (_: Exception) {
         null

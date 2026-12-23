@@ -43,7 +43,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.coder.agents.R
-import com.coder.agents.auth.SessionExpired
 import com.coder.agents.chats.ChatFeed
 import com.coder.agents.chats.ChatProject
 import com.coder.agents.chats.ChatSource
@@ -78,7 +77,6 @@ internal fun ProjectsScreen(
     onCreate: () -> Unit,
     onEdit: (ChatProject) -> Unit,
     onDelete: (ChatProject) -> Unit,
-    onExpired: () -> Unit,
     onBack: () -> Unit,
 ) {
     val colors = CoderTheme.colors
@@ -90,10 +88,10 @@ internal fun ProjectsScreen(
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     fun reload() {
         refreshProjects()
-        scope.loadPins(pins, onExpired)
+        scope.loadPins(pins)
     }
     LaunchedEffect(pins) {
-        lifecycle.repeatOnStart(onExpired) {
+        lifecycle.repeatOnStart {
             while (true) {
                 delay(30_000)
                 now = Instant.now()
@@ -176,7 +174,7 @@ internal fun ProjectsScreen(
                                         Modifier.padding(start = 52.dp, end = 16.dp),
                                         thickness = Dp.Hairline, color = colors.borderDefault)
                                     ProjectItem(row, section.rows, now, pins, snackbar, onOpen,
-                                        onEdit, onDelete, onExpired)
+                                        onEdit, onDelete)
                                 }
                             }
                         }
@@ -198,7 +196,6 @@ private fun ProjectItem(
     onOpen: (ChatProject) -> Unit,
     onEdit: (ChatProject) -> Unit,
     onDelete: (ChatProject) -> Unit,
-    onExpired: () -> Unit,
 ) {
     val colors = CoderTheme.colors
     val type = CoderTheme.type
@@ -264,7 +261,7 @@ private fun ProjectItem(
                         menu = false
                         if (action == ProjectMenuAction.Edit) onEdit(row.project)
                         else if (action == ProjectMenuAction.Delete) onDelete(row.project)
-                        else scope.launch { action.run(pins, row, rows.map { it.project.id }, message, snackbar, onExpired) }
+                        else scope.launch { action.run(pins, row, rows.map { it.project.id }, message, snackbar) }
                     })
             }
         }
@@ -292,7 +289,6 @@ private enum class ProjectMenuAction(val icon: Int) {
         shown: List<String>,
         message: String,
         snackbar: SnackbarHostState,
-        onExpired: () -> Unit,
     ) {
         pins ?: return
         try {
@@ -305,8 +301,6 @@ private enum class ProjectMenuAction(val icon: Int) {
             }
         } catch (e: CancellationException) {
             throw e
-        } catch (_: SessionExpired) {
-            onExpired()
         } catch (_: Exception) {
             snackbar.showSnackbar(message)
         }
@@ -391,12 +385,10 @@ private fun ProjectMetadata(row: ProjectRow, now: Instant) {
 }
 
 // One summaries load, shared by the pull to refresh and the Retry buttons.
-private fun CoroutineScope.loadPins(pins: ProjectPins?, onExpired: () -> Unit) = launch {
+private fun CoroutineScope.loadPins(pins: ProjectPins?) = launch {
     try {
         pins?.load()
     } catch (e: CancellationException) {
         throw e
-    } catch (_: SessionExpired) {
-        onExpired()
     }
 }

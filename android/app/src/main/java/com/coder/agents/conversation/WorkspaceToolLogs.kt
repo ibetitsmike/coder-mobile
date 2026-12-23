@@ -19,7 +19,6 @@ import org.json.JSONObject
 internal class WorkspaceToolLogs(
     private val session: Session,
     private val builds: WorkspaceBuilds,
-    val expired: () -> Unit,
 ) {
     val requests = builds.requests
     val completed = CompletedLogs(builds)

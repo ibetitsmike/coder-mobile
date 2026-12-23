@@ -8,7 +8,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.core.app.RemoteInput
 import com.coder.agents.R
 import com.coder.agents.auth.Session
-import com.coder.agents.auth.SessionExpired
 import com.coder.agents.auth.appLockKey
 import com.coder.agents.chats.ChatSummary
 import com.coder.agents.conversation.ConversationFeed
@@ -51,7 +50,6 @@ internal class AgentAlerts(
     private val prefs: SharedPreferences,
     parent: CoroutineScope,
     private val workspaces: WorkspaceController,
-    private val expired: () -> Unit,
 ) {
     private val scope = CoroutineScope(parent.coroutineContext + SupervisorJob(parent.coroutineContext[Job]))
     private val account = session.account
@@ -128,9 +126,6 @@ internal class AgentAlerts(
                 load()
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: SessionExpired) {
-                expired()
-                return@launch
             } catch (_: Exception) {
                 null
             }
@@ -241,8 +236,6 @@ internal class AgentAlerts(
             if (resolved != null) remove(shown.getValue(alert.id)) else failure(alert)
         } catch (e: CancellationException) {
             throw e
-        } catch (_: SessionExpired) {
-            expired()
         } catch (_: Exception) {
             if (valid()) failure(alert)
         } finally {

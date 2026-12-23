@@ -25,7 +25,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.coder.agents.R
-import com.coder.agents.auth.SessionExpired
 import com.coder.agents.chats.ChatProject
 import com.coder.agents.conversation.NewChat
 import com.coder.agents.conversation.SkillOption
@@ -62,7 +61,6 @@ internal fun NewChatScreen(
     form: NewChat,
     projects: List<ChatProject>,
     onCreated: (String) -> Unit,
-    onExpired: () -> Unit,
     onBack: () -> Unit,
     entry: ChatProject? = null,
 ) {
@@ -76,13 +74,9 @@ internal fun NewChatScreen(
     val scope = rememberCoroutineScope()
     BackHandler(enabled = state.submitting) {}
     LaunchedEffect(form, revision, entry?.id, form.writes.version) {
-        try {
-            entry?.let(form::enter)
-            if (form.state.loading || form.stale || revision > 0) form.load()
-            form.loadSetup()
-        } catch (_: SessionExpired) {
-            onExpired()
-        }
+        entry?.let(form::enter)
+        if (form.state.loading || form.stale || revision > 0) form.load()
+        form.loadSetup()
     }
     LaunchedEffect(state.enabled) {
         if (firstFocus && state.enabled) {
@@ -94,15 +88,11 @@ internal fun NewChatScreen(
         state.created?.let { form.clear(); onCreated(it) }
     }
     val context = LocalContext.current
-    val pick = rememberFilePicker(state.canDraft, state.draft.files, form::edit, form::upload, onExpired)
+    val pick = rememberFilePicker(state.canDraft, state.draft.files, form::edit, form::upload)
     val send = {
         if (state.canSend) context.warnSkipped(state.draft.files)
         scope.launch {
-            try {
-                form.submit(projects)
-            } catch (_: SessionExpired) {
-                onExpired()
-            }
+            form.submit(projects)
         }
     }
     val menu = remember(state.skills, state.skillScope) { state.skills?.takeIf { it.scope == state.skillScope }?.menu(null) }
@@ -115,11 +105,7 @@ internal fun NewChatScreen(
             val refreshProject = !slash
             slash = false
             if (!form.state.canDraft || (refreshProject && form.state.project == null)) return@repeatOnLifecycle
-            try {
-                form.reloadSkills(refreshProject)
-            } catch (_: SessionExpired) {
-                onExpired()
-            }
+            form.reloadSkills(refreshProject)
         }
     }
     val workspacePicker = if (state.canDraft) ({ showWorkspaces = true }) else null

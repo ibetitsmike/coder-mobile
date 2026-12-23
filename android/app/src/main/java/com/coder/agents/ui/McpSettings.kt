@@ -14,7 +14,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.coder.agents.R
 import com.coder.agents.auth.Session
-import com.coder.agents.auth.SessionExpired
 import com.coder.agents.chats.optional
 import com.coder.agents.conversation.*
 import com.coder.agents.ui.theme.CoderTheme
@@ -22,7 +21,7 @@ import kotlinx.coroutines.launch
 import org.json.JSONObject
 
 @Composable
-internal fun McpSettings(session: Session, organization: Organization, onExpired: () -> Unit) {
+internal fun McpSettings(session: Session, organization: Organization) {
     val origin = session.account.origin
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -39,10 +38,8 @@ internal fun McpSettings(session: Session, organization: Organization, onExpired
     LaunchedEffect(lifecycle, session, organization.id, revision) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             failed = false
-            try {
-                servers = optionalRequest { McpServers.decode(session.get(origin.mcpServers(organization.id)), null).enabled }
-                failed = servers == null
-            } catch (_: SessionExpired) { onExpired() }
+            servers = optionalRequest { McpServers.decode(session.get(origin.mcpServers(organization.id)), null).enabled }
+            failed = servers == null
         }
     }
     val colors = CoderTheme.colors
@@ -104,7 +101,7 @@ internal fun McpSettings(session: Session, organization: Organization, onExpired
                                 servers = null
                                 revision++
                             }
-                        } catch (_: SessionExpired) { onExpired() }
+                        }
                         finally { disconnecting = false }
                     }
                 }) { Text(stringResource(R.string.mcp_disconnect), color = colors.contentDestructive) }
