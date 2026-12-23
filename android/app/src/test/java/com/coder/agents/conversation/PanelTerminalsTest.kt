@@ -84,7 +84,7 @@ class PanelTerminalsTest {
                 agents = mapOf(agentId to BoundAgent(agentId, "main", agentConnected, false,
                     if (agentConnected) "connected" else "connecting"))))
 
-    private fun session() = testSession { throw IOException() }
+    private fun session() = testSession(ownThread = true) { throw IOException() }
 
     private fun terminals(store: Store, state: MutableStateFlow<ConversationView>, pty: Pty = Pty(),
         panel: MutableStateFlow<GitPanel?> = MutableStateFlow(GitPanel(tab = PanelTab.Terminal)), scope: TestScope = TestScope()) =
