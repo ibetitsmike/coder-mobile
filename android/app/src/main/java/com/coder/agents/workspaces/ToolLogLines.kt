@@ -19,6 +19,9 @@ private fun logStage(name: String, lines: List<BuildLogLine>, hasOutput: Boolean
     return LogStage(name, seconds, if (hasOutput) lines else emptyList())
 }
 
+// The web's build-logs.txt (DownloadLogsDialog.tsx:74-83).
+internal fun List<BuildLogLine>.logText() = joinToString("\n") { plainLog(it.output) }
+
 internal class LiveBuildLog {
     private class Group(val index: Int) {
         val lines = mutableStateListOf<BuildLogLine>()

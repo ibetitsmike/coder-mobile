@@ -198,10 +198,13 @@ internal fun WorkspaceFacts(workspace: Workspace, userId: String, ssh: SshConfig
 }
 
 @Composable
-private fun Fact(label: Int, value: String) {
+internal fun Fact(label: Int, value: String) = Fact(stringResource(label), value)
+
+@Composable
+internal fun Fact(label: String, value: String) {
     Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text(stringResource(label), style = CoderTheme.type.bodySmall, color = CoderTheme.colors.contentSecondary)
+        Text(label, style = CoderTheme.type.bodySmall, color = CoderTheme.colors.contentSecondary)
         Text(value, Modifier.weight(1f), style = CoderTheme.type.bodySmall, textAlign = TextAlign.End, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }

@@ -10,6 +10,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
+import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,6 +28,7 @@ import com.coder.agents.ui.theme.CoderTheme
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import com.coder.agents.workspaces.TimelineStage
 import com.coder.agents.workspaces.Workspace
 import com.coder.agents.workspaces.WorkspaceAction
 import com.coder.agents.workspaces.WorkspaceNoticeData
@@ -35,7 +37,9 @@ import com.coder.agents.workspaces.WorkspaceController
 import com.coder.agents.workspaces.WorkspaceDetailFeed
 import com.coder.agents.workspaces.WorkspaceSchedule
 import com.coder.agents.workspaces.autostop
+import com.coder.agents.workspaces.logText
 import com.coder.agents.workspaces.showsPorts
+import com.coder.agents.workspaces.startupScripts
 import com.coder.agents.workspaces.timeLeft
 import java.time.Instant
 import java.time.ZoneId
@@ -64,6 +68,7 @@ internal fun WorkspaceDetail(
     val feed = controller.feed
     val logs = LocalWorkspaceLogs.current
     var history by rememberSaveable(row.id) { mutableStateOf(false) }
+    var stage by retain(row.build.id) { mutableStateOf<TimelineStage?>(null) }
     BackHandler(onBack = onBack)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var noticeData by remember(row.id, detail) { mutableStateOf(WorkspaceNoticeData()) }
@@ -140,6 +145,7 @@ internal fun WorkspaceDetail(
                     onTerminal = if (!controller.hasTerminal) null else { app ->
                         controller.openTerminal(row, agent, app.name ?: app.slug, app.command)
                     }, onPorts = { selection.ports = agent.id })
+                BuildTimelineSection(controller.builds, row.build, row.agents.startupScripts) { stage = it }
                 row.chatId?.let { chat ->
                     DetailSection(stringResource(R.string.ws_chats)) {
                         DetailLink(stringResource(R.string.ws_open_chat), onClick = { onChat(chat) },
@@ -149,6 +155,7 @@ internal fun WorkspaceDetail(
                 val build = row.build
                 var retries by remember(build.id) { mutableIntStateOf(0) }
                 DetailSection(stringResource(R.string.ws_build_log), outlined = true, trailing = {
+                    ShareLogButton(build.logFile(row.name)) { controller.builds.logs(build).logText() }
                     TextButton(onClick = { history = true }) { Text(stringResource(R.string.ws_history), style = type.button) }
                 }) {
                     if (logs != null) key(build.id, retries) {
@@ -169,6 +176,7 @@ internal fun WorkspaceDetail(
             detail.closePorts(portsFor.id)
         }
     }
+    stage?.let { TimelineStageSheet(it) { stage = null } }
     if (history) BuildHistorySheet(controller.builds, row, now) { history = false }
 }
 

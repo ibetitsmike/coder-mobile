@@ -135,6 +135,8 @@ internal class BuildRequests(private val origin: HttpUrl) {
 
     fun buildById(id: String): HttpUrl = api("workspacebuilds", id).build()
 
+    fun timings(id: String): HttpUrl = api("workspacebuilds", id).addPathSegment("timings").build()
+
     fun buildParameters(id: String): HttpUrl = api("workspacebuilds", id).addPathSegment("parameters").build()
 
     fun followBuildLogs(id: String): HttpUrl = logs(id).newBuilder()

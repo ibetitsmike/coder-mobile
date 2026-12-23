@@ -153,7 +153,7 @@ private fun SubmitButton(controller: WorkspaceController, form: ParametersForm, 
 }
 
 @Composable
-private fun NoteCard(border: Color, content: @Composable ColumnScope.() -> Unit) {
+internal fun NoteCard(border: Color, content: @Composable ColumnScope.() -> Unit) {
     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = CoderTheme.colors.surfacePrimary,
         border = BorderStroke(1.dp, border.copy(alpha = 0.6f))) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp), content = content)

@@ -42,7 +42,14 @@ internal data class HistoricalBuild(
     val initiatorName: String?,
     val reason: String?,
     val url: HttpUrl,
+    // The build's agents, for the startup scripts its timeline waits for.
+    val agents: List<WorkspaceAgent> = emptyList(),
 )
+
+internal val List<WorkspaceAgent>.startupScripts get() = sumOf { agent -> agent.scripts.count { it.runOnStart } }
+
+// One parameter value a build ran with. Null when it must not be shown.
+internal data class BuildValue(val title: String, val value: String?)
 
 internal class WorkspaceBuilds(
     origin: HttpUrl,
@@ -94,6 +101,7 @@ internal class WorkspaceBuilds(
                 reason = row.opt("reason") as? String,
                 url = requests.buildPage(row.opt("workspace_owner_name") as? String ?: "",
                     row.opt("workspace_name") as? String ?: "", number),
+                agents = decodeWorkspaceAgents(row),
             )
         }
     }
@@ -143,6 +151,21 @@ internal class WorkspaceBuilds(
 
     suspend fun parameters(buildId: String): Map<String, String> =
         withContext(decoding) { decodeBuildParameters(get(requests.buildParameters(buildId))) }
+
+    // Only the template version knows which values are secret, so a value it
+    // does not describe stays hidden too.
+    suspend fun values(row: Workspace, build: WorkspaceBuild): List<BuildValue> {
+        val values = parameters(build.id)
+        if (values.isEmpty()) return emptyList()
+        val known = build.version?.let { version -> optionalRequest { evaluate(row, version, values) } }?.parameters.orEmpty()
+        val order = known.withIndex().associate { (index, parameter) -> parameter.name to index }
+        return values.entries.sortedBy { order[it.key] ?: known.size }.map { (name, value) ->
+            val parameter = order[name]?.let(known::get)
+            BuildValue(parameter?.title ?: name, parameter?.takeIf { !it.masked }?.display(value))
+        }
+    }
+
+    suspend fun timings(buildId: String): BuildTimeline = withContext(decoding) { decodeBuildTimeline(get(requests.timings(buildId))) }
 
     suspend fun evaluate(row: Workspace, version: String, inputs: Map<String, String>): ParametersAnswer =
         withContext(decoding) { decodeParametersAnswer(JSONObject(send(requests.evaluate(row, version, inputs)))) }

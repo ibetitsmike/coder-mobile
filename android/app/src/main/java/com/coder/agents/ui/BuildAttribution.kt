@@ -1,6 +1,9 @@
 package com.coder.agents.ui
 
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import com.coder.agents.R
+import com.coder.agents.workspaces.HistoricalBuild
 
 internal data class BuildAttribution(
     val byCoder: Boolean,
@@ -29,4 +32,11 @@ internal fun buildAttribution(reason: String, transition: String): BuildAttribut
         reasonLabel = if (transition == "start") reasonLabels[reason] else null,
     )
     else -> null
+}
+
+@Composable
+internal fun buildAuthor(entry: HistoricalBuild, attribution: BuildAttribution?) = when (attribution?.byCoder) {
+    true -> stringResource(R.string.wordmark)
+    false -> entry.initiatorName
+    null -> null
 }

@@ -46,7 +46,8 @@ class WorkspaceHistoryTest {
     @Test fun `history rows keep every field including unknown statuses`() {
         val row = JSONObject("""{"id":"00000000-0000-0000-0000-00000000000b","workspace_id":"$workspaceId",
             "status":"some-new-status","transition":"start","template_version_id":"00000000-0000-0000-0000-00000000000c",
-            "job":{"status":"running","error":"boom"},"has_external_agent":true,
+            "job":{"status":"running","error":"boom","started_at":"2026-06-01T00:00:01Z","completed_at":"2026-06-01T00:00:05Z"},
+            "build_number":7,"has_external_agent":true,
             "initiator_id":"00000000-0000-0000-0000-00000000000d","created_at":"2026-06-01T00:00:00Z"}""")
         val build = decodeWorkspaceBuild(row, workspaceId)
         assertEquals(WorkspaceBuild(
@@ -59,8 +60,27 @@ class WorkspaceHistoryTest {
             external = true,
             initiator = "00000000-0000-0000-0000-00000000000d",
             created = Instant.parse("2026-06-01T00:00:00Z"),
+            number = 7,
+            started = Instant.parse("2026-06-01T00:00:01Z"),
+            completed = Instant.parse("2026-06-01T00:00:05Z"),
         ), build)
         assertFalse(build.active)
+    }
+
+    @Test fun `a build's values follow the version's order and hide what the version masks or does not describe`() = runBlocking {
+        val row = decodeWorkspace(JSONObject("""{"id":"$workspaceId","name":"dev","owner_id":"o","owner_name":"team","template_id":"t",
+            "template_name":"docker","latest_build":{"id":"b1","workspace_id":"$workspaceId","template_version_id":"v1"}}"""))
+        val values = """[{"name":"token","value":"secret"},{"name":"old","value":"x"},{"name":"size","value":"l"}]"""
+        fun parameter(name: String, title: String, mask: Boolean) = """{"name":"$name","display_name":"$title","type":"string",
+            "form_type":"dropdown","styling":{"mask_input":$mask},"options":[{"name":"Large","value":{"value":"l","valid":true}}]}"""
+        val evaluated = """{"parameters":[${parameter("size", "Size", false)},${parameter("token", "Token", true)}]}"""
+        fun builds(evaluate: () -> String) = WorkspaceBuilds(origin) { request ->
+            if (request.url.pathSegments.last() == "parameters") values else evaluate()
+        }
+        assertEquals(listOf(BuildValue("Size", "Large"), BuildValue("Token", null), BuildValue("old", null)),
+            builds { evaluated }.values(row, row.build))
+        assertEquals(listOf(BuildValue("token", null), BuildValue("old", null), BuildValue("size", null)),
+            builds { throw HttpFailure(403) }.values(row, row.build))
     }
 
     @Test fun `history refuses rows for another workspace or with invalid ids`() {
