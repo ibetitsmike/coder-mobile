@@ -91,6 +91,14 @@ internal fun ConversationRoute(feed: ConversationFeed, onBack: () -> Unit, actio
         focus.clearFocus()
         feed.git.panel.update { if (it == null) GitPanel(tab = feed.panelTab) else null }
     }
+    KeyShortcuts {
+        when {
+            it == KeyShortcut.Panel && chat != null -> togglePanel()
+            it == KeyShortcut.Stop && view.canInterrupt -> stop()
+            else -> return@KeyShortcuts false
+        }
+        true
+    }
     val fade = remember { Animatable(if (width >= railThreshold) 0f else 1f) }
     LaunchedEffect(feed) { fade.animateTo(1f, tween(150)) }
     val linked = view.record?.linkedFiles

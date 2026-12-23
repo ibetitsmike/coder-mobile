@@ -12,6 +12,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,6 +49,7 @@ internal fun HomeSections(
     workspaces: (@Composable (LazyListState) -> Unit)?,
     settings: (@Composable (ScrollState) -> Unit)?,
     onCreate: () -> Unit,
+    onSearch: (() -> Unit)?,
     onDetailBack: (() -> Unit)?,
     hidesTabs: Boolean,
     previewChats: @Composable (Dp) -> Unit,
@@ -101,10 +103,13 @@ internal fun HomeSections(
                     horizontalAlignment = Alignment.CenterHorizontally) {
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).selectableGroup(),
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        FilledIconButton(onClick = onCreate, modifier = Modifier.padding(bottom = 18.dp).size(52.dp),
+                        FilledIconButton(onClick = onCreate, modifier = Modifier.padding(bottom = if (onSearch == null) 18.dp else 0.dp).size(52.dp),
                             shape = RoundedCornerShape(12.dp), colors = IconButtonDefaults.filledIconButtonColors(
                                 containerColor = CoderTheme.colors.surfaceInvert, contentColor = CoderTheme.colors.contentInvert)) {
                             Icon(painterResource(R.drawable.ic_queue_edit), stringResource(R.string.new_chat))
+                        }
+                        if (onSearch != null) IconButton(onClick = onSearch) {
+                            Icon(painterResource(R.drawable.ic_search), stringResource(R.string.jump_title))
                         }
                         sections.forEach { section ->
                             SectionItem(section, current, Modifier.fillMaxWidth(), ::select)

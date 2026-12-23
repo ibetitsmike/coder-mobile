@@ -1,0 +1,11 @@
+<resources>
+    <string name="shortcut_find">Search this list</string>
+    <string name="shortcut_settings">Open settings</string>
+    <string name="shortcut_panel">Open or close the panel</string>
+    <string name="shortcut_stop">Stop the agent</string>
+    <string name="jump_title">Search or jump to</string>
+    <string name="jump_chats_failed">Failed to search chats</string>
+    <string name="jump_workspaces_failed">Failed to load workspaces</string>
+    <string name="jump_none">No results for “%1$s”</string>
+    <string name="jump_workspace">%1$s · %2$s · %3$s</string>
+</resources>

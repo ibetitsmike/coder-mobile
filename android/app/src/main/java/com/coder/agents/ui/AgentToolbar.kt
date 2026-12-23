@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.DropdownMenuItem
@@ -49,6 +51,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -80,6 +83,12 @@ internal fun AgentToolbar(
     var filtering by remember { mutableStateOf(false) }
     val colors = CoderTheme.colors
     val search = stringResource(R.string.toolbar_search)
+    val field = remember { FocusRequester() }
+    if (!preview) KeyShortcuts {
+        if (it != KeyShortcut.Find) return@KeyShortcuts false
+        if (searching) field.requestFocus() else searching = true
+        true
+    }
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically) {
         if (searching) {
@@ -91,7 +100,7 @@ internal fun AgentToolbar(
             IconButton(onClick = ::close) {
                 Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back))
             }
-            SearchField(input, onInput, search, Modifier.weight(1f), autofocus = !preview) {
+            SearchField(input, onInput, search, Modifier.weight(1f), autofocus = !preview, requester = field) {
                 if (input.isNotEmpty()) IconButton(onClick = { onInput("") }) {
                     Icon(painterResource(R.drawable.ic_queue_remove), stringResource(R.string.personal_instructions_clear))
                 }
@@ -324,11 +333,12 @@ internal fun SearchField(
     placeholder: String,
     modifier: Modifier,
     autofocus: Boolean = false,
+    requester: FocusRequester = remember { FocusRequester() },
+    onGo: (() -> Unit)? = null,
     trailing: @Composable () -> Unit = {},
 ) {
     val colors = CoderTheme.colors
     val style = CoderTheme.type.body
-    val requester = remember { FocusRequester() }
     LaunchedEffect(autofocus) { if (autofocus) requester.requestFocus() }
     var focused by remember { mutableStateOf(false) }
     Row(
@@ -342,6 +352,8 @@ internal fun SearchField(
             singleLine = true,
             textStyle = style.copy(color = colors.contentPrimary),
             cursorBrush = SolidColor(colors.contentLink),
+            keyboardOptions = if (onGo == null) KeyboardOptions.Default else KeyboardOptions(imeAction = ImeAction.Go),
+            keyboardActions = KeyboardActions(onGo = onGo?.let { go -> { go() } }),
             modifier = Modifier.weight(1f).focusRequester(requester).onFocusChanged { focused = it.isFocused }
                 .semantics { contentDescription = placeholder },
             decorationBox = { inner ->

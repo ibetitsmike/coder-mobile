@@ -20,6 +20,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -226,10 +227,14 @@ internal fun WorkspaceScreen(
         return
     }
     val title = stringResource(R.string.ws_actions)
+    val field = remember { FocusRequester() }
+    if (!batch.selecting) KeyShortcuts { shortcut ->
+        (shortcut == KeyShortcut.Find).also { if (it) field.requestFocus() }
+    }
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets(top = 44.dp)))) {
         if (batch.selecting) BatchHeader(batch)
         else SearchField(controller.search, { controller.search = it }, stringResource(R.string.ws_search),
-            Modifier.padding(horizontal = 16.dp).padding(top = 8.dp)) {
+            Modifier.padding(horizontal = 16.dp).padding(top = 8.dp), requester = field) {
             IconButton(onClick = { batch.begin() }, enabled = rows.isNotEmpty() && error == null) {
                 Icon(painterResource(R.drawable.ic_select), stringResource(R.string.batch_select_workspaces), tint = colors.contentSecondary)
             }

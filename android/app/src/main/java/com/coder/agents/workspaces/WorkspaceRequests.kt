@@ -51,12 +51,13 @@ internal class WorkspaceRequests(private val origin: HttpUrl) {
 
     fun feed(query: WorkspaceQuery, send: suspend (Request) -> String) = WorkspaceFeed(
         links = { ids -> links(ids, send) },
-        fetch = { offset ->
-            withContext(Dispatchers.Default) {
-                decodeWorkspacePage(send(Request.Builder().url(page(query.value, offset)).build()))
-            }
-        },
+        fetch = { offset -> load(query, offset, send) },
     )
+
+    suspend fun load(query: WorkspaceQuery, offset: Int, send: suspend (Request) -> String): WorkspacePage =
+        withContext(Dispatchers.Default) {
+            decodeWorkspacePage(send(Request.Builder().url(page(query.value, offset)).build()))
+        }
 
     suspend fun links(ids: List<String>, send: suspend (Request) -> String): Map<String, String>? =
         withContext(Dispatchers.Default) {

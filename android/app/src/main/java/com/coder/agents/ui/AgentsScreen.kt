@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import com.coder.agents.JumpResult
 import com.coder.agents.R
 import com.coder.agents.SignedIn
 import com.coder.agents.auth.deploymentUnreachable
@@ -91,6 +92,23 @@ internal fun AgentsHome(signedIn: SignedIn, savedCount: Int, selection: ChatSele
         selection.open(id)
         selection.creatingProjectId = null
     }
+    val create = { selection.section = HomeSection.Agents; selection.creating = true }
+    var searching by rememberSaveable { mutableStateOf(false) }
+    fun search() {
+        signedIn.search.reset()
+        searching = true
+    }
+    KeyShortcuts {
+        when (it) {
+            KeyShortcut.Search, KeyShortcut.Find -> search()
+            KeyShortcut.NewChat -> create()
+            KeyShortcut.Agents -> selection.section = HomeSection.Agents
+            KeyShortcut.Workspaces -> selection.section = HomeSection.Workspaces
+            KeyShortcut.Settings, KeyShortcut.OpenSettings -> selection.section = HomeSection.Settings
+            KeyShortcut.Panel, KeyShortcut.Stop -> return@KeyShortcuts false
+        }
+        true
+    }
     CompositionLocalProvider(
         LocalWorkspaceLogs provides signedIn.workspaceLogs,
         LocalImageOrigin provides origin,
@@ -106,7 +124,7 @@ internal fun AgentsHome(signedIn: SignedIn, savedCount: Int, selection: ChatSele
             usage = { UsageRings(signedIn.usage) },
             inbox = rememberInboxButton(session),
             conversation = conversation, newChat = signedIn.newChat,
-            onChat = ::open, onCreate = { selection.section = HomeSection.Agents; selection.creating = true },
+            onChat = ::open, onCreate = create, onSearch = ::search,
             workspaces = { list ->
                 WorkspaceScreen(signedIn.workspaces, signedIn.workspaceDetail, list, host, onChat = ::open, openDashboard = {
                     context.openWebLink(it)
@@ -114,6 +132,19 @@ internal fun AgentsHome(signedIn: SignedIn, savedCount: Int, selection: ChatSele
             },
             workspacesHideTabs = signedIn.workspaces.terminal != null || signedIn.workspaces.batch.selecting,
             settings = { SettingsScreen(signedIn, savedCount, it, onSwitch, onSignOut) })
+        if (searching) JumpSearchSheet(signedIn.search, onOpen = { result ->
+            searching = false
+            when (result) {
+                JumpResult.NewChat -> create()
+                is JumpResult.Chat -> open(result.row.id)
+                is JumpResult.Space -> {
+                    // An open terminal covers the whole section.
+                    signedIn.workspaces.closeTerminal()
+                    selection.workspaceId = result.row.id
+                    selection.section = HomeSection.Workspaces
+                }
+            }
+        }) { searching = false }
     }
 }
 
@@ -210,6 +241,7 @@ internal fun AgentsScreen(
     usage: @Composable () -> Unit = {},
     onChat: (String) -> Unit,
     onCreate: () -> Unit,
+    onSearch: (() -> Unit)? = null,
     conversation: ConversationFeed? = null,
     newChat: NewChat? = null,
     inbox: @Composable () -> Unit = {},
@@ -373,7 +405,7 @@ internal fun AgentsScreen(
         })
     }
     HomeSections(selection, listState, workspaceList, settingsScroll, workspaces, settings,
-        onCreate = onCreate,
+        onCreate = onCreate, onSearch = onSearch,
         onDetailBack = if (form != null || conversation != null || selection.projectPage != null || selection.managingProjects) ::back else null,
         hidesTabs = workspacesHideTabs,
         previewChats = { emptySelection(it, preview = true) },

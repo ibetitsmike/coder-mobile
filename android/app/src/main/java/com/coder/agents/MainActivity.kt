@@ -3,6 +3,9 @@ package com.coder.agents
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Bundle
+import android.view.KeyEvent
+import android.view.KeyboardShortcutGroup
+import android.view.Menu
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -21,6 +24,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -51,6 +55,9 @@ import com.coder.agents.ui.CoderSpinner
 import com.coder.agents.ui.DeploymentPicker
 import com.coder.agents.ui.DeploymentScreen
 import com.coder.agents.ui.HomeSection
+import com.coder.agents.ui.KeyShortcut
+import com.coder.agents.ui.LocalShortcutHandlers
+import com.coder.agents.ui.ShortcutHandlers
 import com.coder.agents.ui.WelcomeScreen
 import com.coder.agents.ui.theme.CoderTheme
 import kotlinx.coroutines.CancellationException
@@ -59,10 +66,20 @@ import net.openid.appauth.AuthorizationService
 class MainActivity : ComponentActivity() {
     private val model by viewModels<SignInModel>()
     private val entries by viewModels<AppEntries>()
+    private val shortcuts = ShortcutHandlers()
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         entries.dispatch(intent)
+    }
+
+    // Android asks here for a Ctrl key that nothing with focus used, so a terminal keeps its own.
+    override fun onKeyShortcut(keyCode: Int, event: KeyEvent): Boolean =
+        KeyShortcut.of(keyCode, event.metaState)?.let(shortcuts::handle) == true || super.onKeyShortcut(keyCode, event)
+
+    override fun onProvideKeyboardShortcuts(data: MutableList<KeyboardShortcutGroup>, menu: Menu?, deviceId: Int) {
+        super.onProvideKeyboardShortcuts(data, menu, deviceId)
+        shortcuts.group(resources)?.let(data::add)
     }
 
     private fun signOut() {
@@ -88,7 +105,7 @@ class MainActivity : ComponentActivity() {
                 bars.isAppearanceLightStatusBars = !dark
                 bars.isAppearanceLightNavigationBars = !dark
             }
-            CoderTheme(dark) {
+            CompositionLocalProvider(LocalShortcutHandlers provides shortcuts) { CoderTheme(dark) {
                 Surface(Modifier.fillMaxSize()) {
                     if (demo != null) {
                         val selection = rememberSaveable(demo, saver = ChatSelection.saver) { ChatSelection() }
@@ -158,7 +175,7 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                 }
-            }
+            } }
         }
     }
 }
