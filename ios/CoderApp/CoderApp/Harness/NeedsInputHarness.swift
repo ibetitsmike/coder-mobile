@@ -12,14 +12,16 @@ enum NeedsInputHarness {
     static let chatID = String(format: "6f1c2a0e-0000-4000-8000-%012d", 3)
 
     /// `expandsSteps` opens the working block (`Agents-NeedsInput-Steps`).
-    static func view(expandsSteps: Bool = false, streaming: Bool = false) -> HarnessConversation {
+    /// `besideCalls` asks the question in the message that also thinks and
+    /// calls other tools (`Debug-QuestionBesideCalls`).
+    static func view(expandsSteps: Bool = false, streaming: Bool = false, besideCalls: Bool = false) -> HarnessConversation {
         let now = Date()
         let chat = AgentsHarness.chat(
             3, "Migrate auth callbacks to OIDC", status: streaming ? "running" : "waiting", ago: 60, now: now, extra: [:]
         )
         let frame = streaming ? ConversationHarness.runningToolFrame(chatID: chatID) : nil
         let page = AgentsHarness.decode(ChatMessagesResponse.self, [
-            "messages": Array(messages(now: now, streaming: streaming).reversed()),
+            "messages": Array(messages(now: now, streaming: streaming, besideCalls: besideCalls).reversed()),
             "queued_messages": [],
             "has_more": false,
         ])
@@ -45,7 +47,7 @@ enum NeedsInputHarness {
         )
     }
 
-    private static func messages(now: Date, streaming: Bool) -> [[String: Any]] {
+    private static func messages(now: Date, streaming: Bool, besideCalls: Bool) -> [[String: Any]] {
         let start = now.addingTimeInterval(-600)
         func at(_ seconds: TimeInterval) -> String { AgentsHarness.stamp(start.addingTimeInterval(seconds)) }
         func message(_ id: Int64, _ role: String, _ seconds: TimeInterval, _ content: [[String: Any]]) -> [String: Any] {
@@ -119,7 +121,27 @@ enum NeedsInputHarness {
                 "result": ["questions": questions],
             ]]).merging(["usage": ["input_tokens": 116_000, "output_tokens": 6_000, "context_limit": 200_000]]) { $1 },
         ]
-        return opening + steps + closing
+        guard besideCalls else { return opening + steps + closing }
+        func call(_ id: String, _ name: String, _ args: [String: Any]) -> [String: Any] {
+            ["type": "tool-call", "tool_call_id": id, "tool_name": name, "args": args, "created_at": at(401)]
+        }
+        func result(_ id: String, _ name: String, _ result: [String: Any]) -> [String: Any] {
+            ["type": "tool-result", "tool_call_id": id, "tool_name": name, "result": result, "created_at": at(403)]
+        }
+        let asked: [[String: Any]] = [
+            message(32, "assistant", 400, [
+                ["type": "reasoning", "text": "**Checking who calls the old route**\n\nTwo integrations may still use it."],
+                call("beside_run", "execute", ["command": "git grep oauth2/callback"]),
+                call("beside_read", "read_file", ["path": "docs/oauth.md"]),
+                call("beside_ask", "ask_user_question", ["questions": questions]),
+            ]),
+            message(33, "tool", 403, [
+                result("beside_run", "execute", ["output": "2 matches", "exit_code": 0]),
+                result("beside_read", "read_file", ["content": "# OAuth"]),
+                result("beside_ask", "ask_user_question", ["questions": questions]),
+            ]),
+        ]
+        return opening + steps + asked
     }
 }
 #endif

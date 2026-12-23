@@ -393,6 +393,10 @@ or running, as in coder/coder#32550. A reply, a question or a plan hides them,
 and the finished block keeps the iOS summary. Consecutive reads share a row.
 Both web changes are newer than the pinned commit.
 
+A question, a plan, a preview or a tool that waits for the user stays outside
+the block, and the thinking and calls in the same message still fold (product
+owner, 2026-12-23). The web leaves that whole message unfolded.
+
 ### O16 The iPhone chat header names the status quietly (2026-12-22)
 
 Under the title, a chat that is working, stopped or failed shows its status

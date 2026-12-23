@@ -430,6 +430,9 @@ enum ScreenHarness {
             let idle = ProcessInfo.processInfo.arguments.contains("-CoderIdle")
             return AnyView(HarnessConversation(model: ConversationHarness.model(queued: !idle, idle: idle)))
         },
+        Route(ids: ["Debug-QuestionBesideCalls"]) { _ in
+            AnyView(NeedsInputHarness.view(besideCalls: true))
+        },
         Route(ids: ["Agents-NeedsInput-Steps"]) { _ in
             AnyView(NeedsInputHarness.view(expandsSteps: true))
         },

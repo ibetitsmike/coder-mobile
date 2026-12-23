@@ -509,6 +509,42 @@ struct WorkingBlocksLiveTests {
         #expect(layout.blocks[0].endedAt == fx.time(2))
     }
 
+    @Test("folds the work beside a tool awaiting a client")
+    func foldsWorkBesideAwaitingTool() throws {
+        let prompt = fx.user("Go")
+        let mixed = fx.message(.assistant, [fx.call("a", fx.at(1)), fx.call("b", fx.at(1), name: "open_editor")])
+        let entries = parseMessagesWithMergedTools(
+            [prompt, mixed, fx.message(.tool, [fx.result("a", fx.at(2))])],
+            options: MergeToolsOptions(pendingToolCallIDs: ["b"])
+        )
+        let rows = assignTimelineRows(buildDisplayMessages(entries), hasLiveAssistant: false)
+        var options = WorkingFixture.defaultOptions
+        options.isTurnParked = true
+        let layout = groupWorkingBlocks(rows, entries: entries, options: options)
+        #expect(GroupedLayout(rows: rows, blocks: layout.blocks, items: layout.items).layout == [
+            "\(prompt.id)", ["\(mixed.id)[0]"], "\(mixed.id)[1]",
+        ])
+        guard case .slice(let waiting)? = layout.items.last, case .message(let entry, _, _) = rows[1] else {
+            Issue.record("expected the tool outside")
+            return
+        }
+        let content = sliceContent(blocks: entry.parsed.blocks, tools: entry.parsed.tools, pieceRange: waiting.pieceRange, hideAttachments: true)
+        #expect(content.tools.map(\.id) == ["b"])
+        #expect(content.endsRow)
+    }
+
+    @Test("keeps the work folded when a question streams beside it")
+    func foldsWorkBesideStreamingQuestion() throws {
+        let prompt = fx.user("Go")
+        let live = fx.groupLive([prompt] + fx.step("a", 1, 2), [
+            fx.reasoning("Think", fx.at(3), fx.at(4)), fx.call("run", fx.at(4)), fx.call("q", fx.at(4), name: "ask_user_question"),
+        ])
+        #expect(live.layout == ["\(prompt.id)", ["2", "live[0]"], "live[1]"])
+        let block = try #require(live.blocks.first)
+        #expect(block.isLive && block.isReplying)
+        #expect(block.stepCount == 2)
+    }
+
     @Test("gives a prompt-less live block a stable head liveKey")
     func givesPromptlessLiveBlockStableHeadLiveKey() {
         let steps = fx.step("a", 1, 2) + fx.step("b", 3, 4)

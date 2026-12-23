@@ -410,6 +410,48 @@ struct WorkingBlocksTests {
         #expect(layout.blocks.flatMap { layout.rowIDs($0.slices) } == ["\(before[0].id)", "\(after[0].id)"])
     }
 
+    @Test("folds the work around $name in the same row", arguments: ["ask_user_question", "propose_plan", "chat_summarized", "chat_cleared", "open_preview"])
+    func foldsWorkBesideSpecialTool(name: String) throws {
+        let prompt = fx.user("Go")
+        let before = fx.step("a", 1, 2)
+        let mixed = fx.message(.assistant, [
+            fx.reasoning("Think", fx.at(3), fx.at(4)), fx.call("run", fx.at(4)), fx.call("q", fx.at(4), name: name), fx.call("later", fx.at(5)),
+            fx.call("q2", fx.at(5), name: name),
+        ])
+        let results = fx.message(.tool, [
+            fx.result("run", fx.at(6)), fx.result("later", fx.at(7)), fx.result("q", fx.at(90), name: name), fx.result("q2", fx.at(90), name: name),
+        ])
+        let after = fx.step("b", 100, 101)
+        for isParked in [false, true] {
+            let layout = fx.group([prompt] + before + [mixed, results] + after) { $0.isTurnParked = isParked }
+            #expect(layout.layout == [
+                "\(prompt.id)", ["\(before[0].id)", "\(mixed.id)[0]"], "\(mixed.id)[1]", ["\(mixed.id)[2]"], "\(mixed.id)[3]", ["\(after[0].id)"],
+            ])
+            // Waiting for the answer is not work.
+            #expect(layout.blocks.map(\.endedAt) == [fx.time(6), fx.time(7), fx.time(101)])
+            let keys = layout.items.map { item in
+                switch item {
+                case .block(let block): block.key
+                case .slice(let slice): slice.key
+                }
+            }
+            #expect(Set(keys).count == keys.count)
+        }
+        guard case .message(let entry, _, _) = fx.group([mixed]).rows[0] else { Issue.record("expected a row"); return }
+        func content(_ index: Int) -> [String] {
+            sliceContent(blocks: entry.parsed.blocks, tools: entry.parsed.tools, pieceRange: PieceRange(start: index, end: index + 1),
+                         hideAttachments: true).tools.map(\.id)
+        }
+        #expect((0..<4).map(content) == [["run"], ["q"], ["later"], ["q2"]])
+    }
+
+    @Test("leaves thinking beside a question when nothing else ran")
+    func leavesLoneThinkingBesideQuestion() {
+        let prompt = fx.user("Go")
+        let asked = fx.message(.assistant, [fx.reasoning("Think"), fx.call("q", fx.at(3), name: "ask_user_question")])
+        #expect(fx.group([prompt, asked]).layout == ["\(prompt.id)", "\(asked.id)"])
+    }
+
     @Test("folds failed steps like any other step")
     func foldsFailedSteps() {
         let prompt = fx.user("Go")
