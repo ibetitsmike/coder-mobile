@@ -132,7 +132,7 @@ private fun BatchProgressBar(progress: BatchProgress, canceling: Boolean, onCanc
 // The banner of a run that did not do everything.
 @Composable
 internal fun BatchSummaryCard(batch: WorkspaceBatch) {
-    val summary = batch.summary ?: return
+    val summary = batch.summary ?: return Spacer(Modifier.height(8.dp))
     val text = listOfNotNull(
         stringResource(summary.action.text.summary, summary.done, summary.total),
         if (summary.failed == 0) null else stringResource(R.string.batch_summary_failed, summary.failed),

@@ -271,9 +271,11 @@ internal fun WorkspaceScreen(
                         row.chatId != null -> R.string.ws_agent
                         else -> null
                     }
+                    val shape = RoundedCornerShape(top, top, bottom, bottom)
+                    val marked = selection.actions == row.id || batch.selecting && row in batch
                     val modifier = Modifier.padding(horizontal = 16.dp).alpha(if (error == null) 1f else 0.6f)
-                        .border(1.dp, colors.borderDefault, RoundedCornerShape(top, top, bottom, bottom))
-                        .background(if (selection.actions == row.id || batch.selecting && row in batch) colors.surfaceSelected else colors.surfacePrimary)
+                        .border(1.dp, colors.borderDefault, shape)
+                        .background(if (marked) colors.surfaceSelected else colors.surfacePrimary, shape)
                     val content = row.rowData(controller.userId, icons?.image(row.templateIcon),
                         caption?.let { stringResource(it) }, caption == R.string.ws_filter_outdated)
                     if (batch.selecting) BatchRow(batch, row, content, now, enabled = error == null, modifier)
