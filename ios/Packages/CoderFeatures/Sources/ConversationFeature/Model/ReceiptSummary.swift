@@ -28,6 +28,7 @@ extension MergedTool {
 struct ReceiptLine: Equatable {
     var id: String
     var icon: String
+    var mcpIcon: String?
     var label: String
     var running = false
     var failed = false
@@ -133,7 +134,7 @@ private struct Fact {
     // Defer potentially expensive diff parsing until an edit wins a line.
     func line(_ context: ToolPresentationContext) -> ReceiptLine {
         let card = presentTool(tool, context: context)
-        var line = ReceiptLine(id: tool.id, icon: card?.icon ?? "wrench", label: card?.label ?? tool.name,
+        var line = ReceiptLine(id: tool.id, icon: card?.icon ?? "wrench", mcpIcon: card?.mcpIcon, label: card?.label ?? tool.name,
                                running: state == .running, failed: state == .failed, policy: tool.hookRewritten == true,
                                exitCode: state == .failed ? tool.positiveExitCode : nil,
                                signal: state == .killed ? tool.stopSignal : nil, duration: duration, startedAt: tool.startedAt?.date)

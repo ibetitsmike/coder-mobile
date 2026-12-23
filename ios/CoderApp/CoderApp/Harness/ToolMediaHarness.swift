@@ -96,6 +96,32 @@ enum ToolMediaHarness {
         return model(n, chat, history)
     }
 
+    /// `Debug-ToolMCPIcons`: calls to two servers with an icon and to one
+    /// without, which keeps the wrench.
+    static func mcpToolsModel() -> ConversationModel {
+        let now = Date()
+        let n = 15
+        let servers = SettingsHarness.mcpServers()
+        let chat = AgentsHarness.chat(n, "Find the sign-in issue", status: "waiting", ago: 20, now: now, extra: [
+            "mcp_server_ids": servers.map(\.id),
+        ])
+        var history: [[String: Any]] = [
+            message(n, 1, "user", now, -300, [["type": "text", "text": "Find the sign-in issue and its docs."]]),
+        ]
+        for (index, (server, tool)) in zip(servers, ["search_issues", "list_issues", "search_docs"]).enumerated() {
+            let name = "\(server.slug)__\(tool)"
+            let id = Int64(2 + index * 2)
+            history.append(message(n, id, "assistant", now, -290 + Double(index * 10), [
+                ["type": "tool-call", "tool_call_id": name, "tool_name": name, "mcp_server_config_id": server.id, "args": ["query": "sign-in"]],
+            ]))
+            history.append(message(n, id + 1, "tool", now, -285 + Double(index * 10), [
+                ["type": "tool-result", "tool_call_id": name, "tool_name": name, "mcp_server_config_id": server.id, "result": ["output": "1 match"]],
+            ]))
+        }
+        history.append(message(n, 8, "assistant", now, -200, [["type": "text", "text": "Issue 42 covers it."]]))
+        return model(n, chat, history)
+    }
+
     /// `Debug-ToolImageSizes`: a tall phone screenshot, a small image and a
     /// wide one, for the web's `max-h-96` cap and its no-upscale rule.
     static func toolImageSizesModel() -> ConversationModel {

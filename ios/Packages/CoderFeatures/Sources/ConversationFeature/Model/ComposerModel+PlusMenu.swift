@@ -17,6 +17,15 @@ extension ComposerModel {
         return cache.data(.mcpServerConfigs(organizationID: organizationID), as: [MCPServerConfig].self)?.filter(\.enabled)
     }
 
+    /// Tool cards look servers up among all of them, not the enabled ones,
+    /// so a call keeps its icon after the server is turned off.
+    var mcpIcons: [String: String] {
+        guard let organizationID,
+              let servers = cache.data(.mcpServerConfigs(organizationID: organizationID), as: [MCPServerConfig].self)
+        else { return [:] }
+        return Dictionary(servers.filter { !$0.iconURL.isEmpty }.map { ($0.id, $0.iconURL) }) { first, _ in first }
+    }
+
     /// The plus menu's MCP row and the MCP chip show once a server is
     /// enabled (`AgentChatInput.tsx:1288`, `:1360-1362`).
     public var offersMCPServers: Bool { !(mcpServers ?? []).isEmpty }

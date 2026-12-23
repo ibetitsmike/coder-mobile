@@ -199,9 +199,11 @@ private struct ReceiptLabel: View {
         let stacked = typeSize.isAccessibilitySize
         let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 8))
         return HStack(spacing: 8) {
-            Image(systemName: line.warning ? "exclamationmark.triangle" : line.icon)
-                .font(.system(size: iconSize))
-                .foregroundStyle(line.warning ? CoderColor.destructive : line.running ? CoderColor.contentLink : CoderColor.contentSecondary)
+            MCPToolIcon(icon: line.warning ? nil : line.mcpIcon, size: iconSize) {
+                Image(systemName: line.warning ? "exclamationmark.triangle" : line.icon)
+                    .font(.system(size: iconSize))
+                    .foregroundStyle(line.warning ? CoderColor.destructive : line.running ? CoderColor.contentLink : CoderColor.contentSecondary)
+            }
                 .frame(width: iconSize)
             layout {
                 Text(verbatim: line.label)

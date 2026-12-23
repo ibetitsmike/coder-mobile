@@ -162,7 +162,7 @@ private struct MCPServerRow<Action: View>: View {
         let stacks = dynamicTypeSize.isAccessibilitySize
         VStack(alignment: .leading, spacing: CoderMetrics.space8) {
             HStack(alignment: stacks ? .top : .center, spacing: CoderMetrics.space12) {
-                LetterTile(server.displayName)
+                ProjectIcon(name: server.displayName, icon: server.iconURL)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: server.displayName)
                         .coderTextStyle(.rowTitle)

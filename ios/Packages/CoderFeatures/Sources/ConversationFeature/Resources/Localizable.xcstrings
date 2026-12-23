@@ -2960,6 +2960,17 @@
         }
       }
     },
+    "mcp.alwaysOn.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Always on"
+          }
+        }
+      }
+    },
     "mcp.badge.many": {
       "extractionState": "manual",
       "localizations": {

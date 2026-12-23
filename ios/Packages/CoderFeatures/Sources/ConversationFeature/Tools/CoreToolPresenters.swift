@@ -374,7 +374,9 @@ func presentGenericTool(_ tool: MergedTool, context: ToolPresentationContext) ->
             label = tool.name
         }
     }
-    return genericCard(tool, label: label, isError: tool.isError)
+    var presentation = genericCard(tool, label: label, isError: tool.isError)
+    presentation.mcpIcon = tool.mcpServerConfigID.flatMap { context.mcpIcons[$0] }
+    return presentation
 }
 
 func genericCard(_ tool: MergedTool, label: String, isError: Bool) -> ToolPresentation {
