@@ -37,7 +37,9 @@ class McpSettingsTest {
 
     private var readStatus = 200
     private var writeStatus = 200
+    private var beforeRead: suspend () -> Unit = {}
     private val connections = McpConnections(testSession { request ->
+        if (request.method == "GET") runBlocking { beforeRead() }
         val body = if (request.method == "DELETE") """{"token_revocation_error":"Still active at the provider"}"""
             else """[{"id":"files","display_name":"Files","enabled":true,"auth_type":"oauth2","auth_connected":true}]"""
         answer(request, if (request.url.encodedPath == "/token") 400 else if (request.method == "GET") readStatus else writeStatus, body)
@@ -55,6 +57,20 @@ class McpSettingsTest {
         assertNull(connections.warning)
         connections.load()
         assertTrue(connections.failed)
+    }
+
+    @Test fun `a load that began before a disconnection does not undo it`() = runBlocking {
+        connections.load()
+        for (status in listOf(200, 500)) {
+            readStatus = status
+            beforeRead = { beforeRead = {}; assertTrue(connections.disconnect(connections.servers!!.single())) }
+            connections.load()
+            assertTrue(connections.servers!!.single().disconnected)
+            assertFalse(connections.failed)
+            readStatus = 200
+            connections.load()
+            assertFalse(connections.servers!!.single().disconnected)
+        }
     }
 
     @Test fun `a refused disconnection and an expired session keep the server connected`() {

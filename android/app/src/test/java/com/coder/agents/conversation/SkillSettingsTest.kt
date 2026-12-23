@@ -68,7 +68,9 @@ class SkillSettingsTest {
     private var readStatus = 200
     private var writeStatus = 200
     private var stored = listOf("one", "two")
+    private var beforeRead: suspend () -> Unit = {}
     private val session = testSession { request ->
+        if (request.method == "GET") runBlocking { beforeRead() }
         val path = request.url.encodedPath
         val list = stored.joinToString(",", "[", "]") { """{"id":"$it","name":"$it","enabled":true}""" }
         val body = when {
@@ -93,6 +95,20 @@ class SkillSettingsTest {
         assertEquals(mapOf("one" to false), list.states())
         assertFalse(list.failed)
         assertNull(list.failure)
+    }
+
+    @Test fun `a load that began before a change does not undo it`() = runBlocking {
+        val list = SkillList(session, directory)
+        list.load()
+        beforeRead = { beforeRead = {}; list.enable(list.skills!![0], false) }
+        list.load()
+        assertEquals(mapOf("one" to false, "two" to true), list.states())
+
+        val shared = SkillList(session, directory, SkillRequests(session.account.origin, SkillScope("team")), list.skills)
+        shared.load()
+        beforeRead = { beforeRead = {}; shared.enable(shared.skills!![0], false) }
+        shared.load()
+        assertEquals(setOf("one"), shared.preferences!!.excluded)
     }
 
     @Test fun `a saved skill closes the editor even when the list fails to load`() = runBlocking {
