@@ -1371,3 +1371,20 @@ huge"). They were 44 pt with 8 to 12 pt between them.
   and body text. That stays for thoughts outside the card.
 - Text between the steps keeps its size and gets 6 pt above and below.
 - A tool card outside the steps card keeps its 44 pt header.
+
+### P47 The iOS composer drops its labels: bars, server icons and a context bar (2026-12-23)
+
+The product owner found the effort label, the "2 MCPs" label and the warning
+glyph unnecessary (2026-12-23). This changes P9, P12, P13 and P14 for iOS:
+
+- The model chip shows the name and the effort bars, without the level's name.
+  The picker and VoiceOver still name it. At accessibility sizes the bars stay
+  beside the name.
+- The MCP chip is a pill with the icons of the servers that are on, side by
+  side as on Android (P45). More than three end in "+N". In an open chat a short
+  row shows two or one before the pill leaves. With none on it reads "Add MCPs".
+- Context usage is the web's bar with its compaction marker at every width, in
+  place of the ring and the percentage. The context sheet has the percentage.
+- The bar's fill also carries the pinned context's state: the warning color for
+  a resource issue, red for an error, and at least a sliver of it when little is
+  used. The web shows a glyph beside the bar. VoiceOver still reads the note.

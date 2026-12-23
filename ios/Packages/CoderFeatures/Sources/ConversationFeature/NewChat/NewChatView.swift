@@ -528,8 +528,8 @@ private struct NewChatPage: View {
                     onSelect: model.selectModel,
                     onSelectEffort: model.selectReasoningEffort,
                     // The keyboard also limits height on wide screens like
-                    // an unfolded Duo. Keep the effort with the name.
-                    stackedNameLines: 1
+                    // an unfolded Duo.
+                    accessibilityNameLines: 1
                 )
                 .layoutValue(key: ComposerSlot.self, value: .leading)
                 .layoutValue(key: ComposerWraps.self, value: true)

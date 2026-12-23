@@ -151,7 +151,7 @@ public func contextUsagePercentLabel(_ percent: Double?) -> String {
 /// (`ContextUsageIndicator.tsx:122-136`): secondary text when unknown or
 /// comfortable, warning at 90 percent of the compaction threshold, destructive
 /// at 95 percent of the limit.
-public enum ContextUsageLevel: Hashable, Sendable {
+public enum ContextUsageLevel: Comparable, Hashable, Sendable {
     case normal
     case warning
     case destructive
