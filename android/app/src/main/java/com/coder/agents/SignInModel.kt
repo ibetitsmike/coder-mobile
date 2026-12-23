@@ -26,6 +26,7 @@ import com.coder.agents.auth.callbackUri
 import com.coder.agents.auth.optionalRequest
 import com.coder.agents.auth.preferences
 import com.coder.agents.auth.send
+import com.coder.agents.chats.ChatQuery
 import com.coder.agents.chats.DeploymentChats
 import com.coder.agents.chats.ProjectPins
 import com.coder.agents.conversation.ChatDraftStore
@@ -46,6 +47,7 @@ import com.coder.agents.terminal.TerminalTarget
 import com.coder.agents.ui.PreviewProfiles
 import com.coder.agents.workspaces.WorkspaceBuilds
 import com.coder.agents.workspaces.WorkspaceController
+import com.coder.agents.workspaces.WorkspaceQuery
 import com.coder.agents.workspaces.WorkspaceRequests
 import com.coder.agents.workspaces.PortProtocolPreference
 import com.coder.agents.workspaces.WorkspaceDetailFeed
@@ -122,6 +124,8 @@ internal class SignedIn(
     val alerts = if (session.demo == null) AgentAlerts(application, session, prefs, scope, workspaces) else null
     val chats = DeploymentChats(session, { chat, kind -> alerts?.observe(chat, kind) })
     val pins = ProjectPins(session)
+    val search = JumpSearch(chats = { chats.page(ChatQuery(search = it), 0).rows },
+        workspaces = { pages.load(WorkspaceQuery(search = it), 0, session::request).rows })
     private val drafts = ConcurrentHashMap<String, Composer>()
     val workspaceDetail = WorkspaceDetailFeed(session, workspaces.builds.requests, regions = proxies.region,
         protocol = PortProtocolPreference(read, save))

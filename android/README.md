@@ -67,6 +67,18 @@ show thinking, shell output and diffs, or change the hardware keyboard
 shortcut. These preferences sync with the deployment.
 Tap the information icons for details about each display option.
 
+On a tablet, foldable or Chromebook with a keyboard, these shortcuts work.
+Android also lists them: press **Meta-/**.
+
+- **Ctrl-K** searches across chats and workspaces. The arrow keys pick a result and Enter opens it. In a wide window, the search button on the left does the same.
+- **Ctrl-F** searches the current list.
+- **Ctrl-N** starts a chat.
+- **Ctrl-1**, **Ctrl-2** and **Ctrl-3** switch to Agents, Workspaces and Settings. **Ctrl-Comma** opens Settings too.
+- **Ctrl-Alt-I** opens or closes a chat's panel. **Ctrl-Period** stops the agent.
+
+A terminal sends the Ctrl keys to its shell. Hold Shift too for the app's
+shortcut there, such as **Ctrl-Shift-K**.
+
 In a chat, tap a work summary to see the agent's steps and their output.
 A single tool gets one line. Longer runs highlight up to two items,
 such as an edit or a failed command. The header counts model steps, while the totals count tool calls. A step can run several commands.

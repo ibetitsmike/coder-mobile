@@ -144,6 +144,7 @@ private fun TerminalSurface(host: TerminalHost, forward: PortForwardHost?, keybo
     val emulator = host.emulator
     val typeface = remember(context) { ResourcesCompat.getFont(context, R.font.geist_mono_regular) ?: Typeface.MONOSPACE }
     val focus = remember { FocusRequester() }
+    val shortcuts = LocalShortcutHandlers.current
     var selection by remember(emulator) { mutableStateOf<SelectionController?>(null) }
     val size = with(LocalDensity.current) { minOf(fontSize * fontScale, largestFontSize) / fontScale }
     fun paste() {
@@ -168,9 +169,14 @@ private fun TerminalSurface(host: TerminalHost, forward: PortForwardHost?, keybo
             onSelectionControllerAvailable = { selection = it },
             onHyperlinkClick = { context.openWebLink(terminalLink(it, forward)) },
             onPasteRequest = ::paste,
-            // The terminal gets Ctrl+C and Ctrl+V, so Shift makes them the
-            // clipboard's, as in desktop terminals.
+            // The terminal gets every Ctrl key, so Shift makes Ctrl+C and Ctrl+V
+            // the clipboard's, as in desktop terminals, and the rest the app's.
             onInterceptKey = { event ->
+                val app = if (event.isShiftPressed) event.nativeKeyEvent.let { KeyShortcut.of(it.keyCode, it.metaState) } else null
+                if (app != null) {
+                    if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) shortcuts.handle(app)
+                    return@Terminal true
+                }
                 val shortcut = event.isCtrlPressed && event.isShiftPressed && (event.key == Key.C || event.key == Key.V)
                 if (shortcut && event.type == KeyEventType.KeyDown) {
                     if (event.key == Key.V) paste()
