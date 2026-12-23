@@ -11,6 +11,7 @@ import org.json.JSONObject
 
 // What several features need to read and write the server's JSON, ids and URLs.
 // Nothing here may import a feature.
+
 internal const val nilUuid = "00000000-0000-0000-0000-000000000000"
 
 internal fun validResourceId(id: String) = id.isNotBlank() && id != "." && id != ".." && id.none { it in "/\\?#" }
