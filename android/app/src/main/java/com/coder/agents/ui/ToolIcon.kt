@@ -1,13 +1,20 @@
 package com.coder.agents.ui
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.coder.agents.R
 import com.coder.agents.conversation.AcpAction
+import com.coder.agents.conversation.McpServer
 import com.coder.agents.conversation.childAction
 import com.coder.agents.ui.theme.CoderTheme
 
@@ -33,8 +40,15 @@ internal fun toolIcon(name: String): Int = when (name) {
 }
 
 @Composable
-internal fun ToolIcon(name: String, running: Boolean = false) {
+internal fun ToolIcon(name: String, running: Boolean = false, server: McpServer? = null) {
     val colors = CoderTheme.colors
-    Icon(painterResource(toolIcon(name)), null, Modifier.size(16.dp),
+    @Composable
+    fun Symbol() = Icon(painterResource(toolIcon(name)), null, Modifier.size(16.dp),
         tint = if (running) colors.contentLink else colors.contentSecondary)
+    if (server == null) return Symbol()
+    // The web flattens the logo to one color, which makes a logo with a background a blank square (DECISIONS P44).
+    Box(Modifier.size(16.dp).clip(RoundedCornerShape(3.dp)).semantics { contentDescription = server.name },
+        contentAlignment = Alignment.Center) {
+        SuppliedIcon(server.iconUrl, 16.dp, emojiShare = 0.8f) { Symbol() }
+    }
 }

@@ -4,10 +4,11 @@ import okhttp3.HttpUrl
 
 private val brightnessPattern = Regex("[0-9]+(?:[.][0-9]+)?%?")
 
-// Only called for same-origin icons. As in theme/externalImages.ts, any nonempty
-// query replaces the built-in mode, even if it contains no recognized options.
-internal fun deploymentIconFilter(url: HttpUrl, dark: Boolean): String? {
+// As in theme/externalImages.ts, any nonempty query replaces the built-in mode, even if it
+// contains no recognized options. The built-in modes are for the deployment's own icons.
+internal fun deploymentIconFilter(url: HttpUrl, dark: Boolean, origin: HttpUrl): String? {
     val parameters = if (url.encodedQuery.isNullOrEmpty()) {
+        if (url.host != origin.host || url.port != origin.port) return null
         val defaults = builtinParameters[url.encodedPath] ?: return null
         url.newBuilder().encodedQuery(defaults).build()
     } else url

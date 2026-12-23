@@ -21,17 +21,19 @@ internal class DeploymentIcons(private val origin: HttpUrl?) {
         var retryAt = 0L
     }
 
-    private val entries = object : LruCache<Key, Entry>(32) {
+    private val entries = object : LruCache<Key, Entry>(64) {
         override fun create(key: Key) = Entry()
     }
 
     @Composable
     fun image(value: String?, load: Boolean = true): ImageBitmap? {
         if (origin == null || value == null) return null
-        val request = remember(this, value) { thumbnailSource(value, origin)?.request(consented = false) } ?: return null
+        // Administrators and sign-in providers choose these images, not messages, so as on the web
+        // another host needs no consent (DECISIONS P44).
+        val request = remember(this, value) { thumbnailSource(value, origin)?.request(consented = true) } ?: return null
         val context = LocalContext.current.applicationContext
         val dark = CoderTheme.colors == CoderDarkPalette
-        val filter = remember(request.url, dark) { deploymentIconFilter(request.url, dark) }
+        val filter = remember(request.url, dark) { deploymentIconFilter(request.url, dark, origin) }
         val entry = remember(this, request.url, filter) { entries.get(Key(request.url, filter)) }
         if (load) LaunchedEffect(entry) {
             // The sheet and many visible rows can all reference the same icon.

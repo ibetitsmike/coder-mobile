@@ -97,7 +97,8 @@ internal fun McpPill(picker: McpPicker, enabled: Boolean) {
     val title = stringResource(R.string.pinned_mcp)
     val label = if (picker.active == 0) title else stringResource(R.string.new_chat_mcp_active, picker.active)
     PickerPill(label, label, Modifier.padding(start = 12.dp, end = 12.dp, bottom = 4.dp), enabled, picker.open) {
-        Icon(painterResource(R.drawable.ic_plug), null, Modifier.size(18.dp), tint = CoderTheme.colors.contentSecondary)
+        if (picker.active > 0) McpIconStack(picker.servers)
+        else Icon(painterResource(R.drawable.ic_plug), null, Modifier.size(18.dp), tint = CoderTheme.colors.contentSecondary)
     }
 }
 

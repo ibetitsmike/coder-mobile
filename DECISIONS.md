@@ -1329,3 +1329,20 @@ beside its tool calls (product owner, 2026-12-23), loaded as project icons are
   and tool calls keep their usual glyph.
 - A system menu row has room for one image, so "Always on" and "Not connected"
   are text under the name instead of the lock and warning glyphs.
+
+### P44 Android shows profile pictures and server logos (2026-12-23)
+
+Android shows the pictures of users and groups and the logos of MCP servers
+wherever the web does (product owner, 2026-12-23). It also shows the account's
+picture in Settings and the deployment switcher, and a workspace owner's
+picture in its details.
+
+- These images load from any HTTPS host without asking, as on the web and as
+  icons do on iOS. The deployment's administrators and its sign-in provider
+  choose them, not messages. Images in messages still wait for **Load** (P3).
+  The requests carry no session credentials.
+- A tool call shows its server's logo in color. The web flattens it to one
+  color, which turns a logo with a background into a blank square.
+- A tool search lists the tools it found. The web shows their names and
+  descriptions, and Android adds the logo of the server each tool is from. A
+  description is cut after three lines until the user taps it.

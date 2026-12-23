@@ -61,7 +61,7 @@ internal fun ComposerToolbar(
             val compact = maxWidth < controlsWidth + 96.dp
             val stacked = showPlan && maxWidth < controlsWidth + 48.dp
             if (mcp != null && !recording && !stacked && (mcp.active > 0 || maxWidth < wideComposer)) {
-                McpToolbarRow(model, { PlanningChip(showPlan, togglePlan) }, { McpChip(mcp) }) { ContextMeter(context, it || compact) }
+                McpToolbarRow(model, { PlanningChip(showPlan, togglePlan) }, { McpChip(mcp, it) }) { ContextMeter(context, it || compact) }
             } else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 if (stacked) {
                     Column(Modifier.weight(1f)) {
@@ -101,19 +101,19 @@ internal fun ComposerToolbar(
 private val wideComposer = 560.dp
 
 // When the row is short the meter's percentage moves under its track first,
-// then the MCP chip leaves, then the model's name shortens (DECISIONS P14).
+// then the MCP chip shows fewer icons, then the chip leaves, then the model's name shortens (DECISIONS P14).
 @Composable
-private fun McpToolbarRow(model: @Composable () -> Unit, plan: @Composable () -> Unit, chip: @Composable () -> Unit,
+private fun McpToolbarRow(model: @Composable () -> Unit, plan: @Composable () -> Unit, chip: @Composable (icons: Int) -> Unit,
     meter: @Composable (compact: Boolean) -> Unit) {
-    Layout(listOf(model, plan, chip, { meter(false) }, { meter(true) }), Modifier.fillMaxWidth()) { slots, constraints ->
-        val (models, plans, chips, wide) = slots
+    Layout(listOf<@Composable () -> Unit>(model, plan, { meter(false) }, { meter(true) }) + listOf(3, 1, 0).map { { chip(it) } }, Modifier.fillMaxWidth()) { slots, constraints ->
+        val (models, plans, wide, narrow) = slots
         fun List<Measurable>.width() = sumOf { it.maxIntrinsicWidth(Constraints.Infinity) }
         val free = constraints.maxWidth - models.width() - plans.width()
-        val showChip = chips.width() + slots[4].width() <= free
-        val meters = if (wide.width() + (if (showChip) chips.width() else 0) <= free) wide else slots[4]
+        val chips = slots.drop(4).firstOrNull { it.width() + narrow.width() <= free }.orEmpty()
+        val meters = if (wide.width() + chips.width() <= free) wide else narrow
         val loose = Constraints(maxWidth = constraints.maxWidth)
         val end = meters.map { it.measure(loose) }
-        val middle = (if (showChip) plans + chips else plans).map { it.measure(loose) }
+        val middle = (plans + chips).map { it.measure(loose) }
         val left = (constraints.maxWidth - (end + middle).sumOf { it.width }).coerceAtLeast(0)
         val start = models.map { it.measure(Constraints(maxWidth = left)) }
         val all = start + middle + end
@@ -134,13 +134,14 @@ private fun McpToolbarRow(model: @Composable () -> Unit, plan: @Composable () ->
 }
 
 @Composable
-private fun McpChip(mcp: McpPicker) {
+private fun McpChip(mcp: McpPicker, icons: Int) {
     val colors = CoderTheme.colors
     val label = if (mcp.active == 0) stringResource(R.string.composer_mcp_add)
         else pluralStringResource(R.plurals.composer_mcp_count, mcp.active, mcp.active)
     Row(Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClick = mcp.open).padding(horizontal = 6.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Icon(painterResource(R.drawable.ic_plug), null, Modifier.size(16.dp), tint = colors.contentSecondary)
+        if (icons == 0 || mcp.active == 0) Icon(painterResource(R.drawable.ic_plug), null, Modifier.size(16.dp), tint = colors.contentSecondary)
+        else McpIconStack(mcp.servers, icons)
         Text(label, style = CoderTheme.type.listSupporting, color = colors.contentSecondary, maxLines = 1, softWrap = false)
     }
 }

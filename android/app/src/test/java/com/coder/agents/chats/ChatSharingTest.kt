@@ -61,11 +61,13 @@ class ChatSharingTest {
 
     @Test fun `the acl decodes users and groups and tolerates missing fields`() {
         val acl = decodeChatAcl("""
-            {"users":[{"id":"u","username":"sam","name":"Sam Ortiz","role":"read"},
+            {"users":[{"id":"u","username":"sam","name":"Sam Ortiz","avatar_url":"/a.png","role":"read"},
                       {"id":"u2","username":"lena","role":"admin"}],
              "groups":[{"id":"g","name":"release","display_name":"Release managers",
-                        "total_member_count":4,"organization_id":"org","role":"read"}]}
+                        "total_member_count":4,"organization_id":"org","avatar_url":"/g.png","role":"read"}]}
         """.trimIndent())
+        assertEquals(listOf("/a.png", null), acl.users.map { ShareOption.User(it).avatarUrl })
+        assertEquals("/g.png", ShareOption.Group(acl.groups.single()).avatarUrl)
         assertEquals(listOf("u", "u2"), acl.users.map { it.id })
         assertEquals("Release managers", acl.groups.single().displayName)
         assertEquals(4, acl.groups.single().totalMemberCount)
@@ -78,11 +80,12 @@ class ChatSharingTest {
 
     @Test fun `the picker directory decodes members and groups`() {
         val directory = decodeShareDirectory(
-            """{"members":[{"user_id":"u","username":"sam","name":"Sam Ortiz","email":"sam@example.com"}],"count":1}""",
+            """{"members":[{"user_id":"u","username":"sam","name":"Sam Ortiz","email":"sam@example.com","avatar_url":"/a.png"}],"count":1}""",
             """[{"id":"g","name":"release","display_name":"Release managers","total_member_count":4,
                 "organization_id":"org"},{"id":"g2","name":"everyone"}]""",
         )
         assertEquals("u", directory.members.single().id)
+        assertEquals("/a.png", directory.members.single().avatarUrl)
         assertEquals("sam@example.com", directory.members.single().email)
         assertEquals("Release managers", directory.groups[0].displayName)
         assertNull(directory.groups[1].displayName.orEmpty().ifBlank { null })

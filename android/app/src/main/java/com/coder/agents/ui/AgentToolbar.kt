@@ -3,7 +3,6 @@ package com.coder.agents.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -30,7 +29,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -39,7 +37,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.inset
@@ -58,7 +55,6 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.coder.agents.R
 import com.coder.agents.chats.ChatFilters
 import com.coder.agents.chats.ChatProject
@@ -240,8 +236,7 @@ internal fun DemoAccountButton(host: String, name: String, onAccount: () -> Unit
         Box(Modifier.size(48.dp).clickable(role = Role.Button, onClickLabel = host, onClick = onAccount),
             contentAlignment = Alignment.Center) { DemoBadge() }
     } else {
-        val initials = name.split(' ').take(2).joinToString("") { it.take(1) }.uppercase()
-        AccountButton(host, initials, onAccount = onAccount)
+        AccountButton(host, initials(name), onAccount = onAccount)
         DemoBadge()
     }
 }
@@ -255,19 +250,10 @@ internal fun DemoBadge() {
 }
 
 @Composable
-internal fun AccountButton(host: String, initials: String, image: ImageBitmap? = null, onAccount: () -> Unit) {
-    val colors = CoderTheme.colors
-    val type = CoderTheme.type
-    val shape = RoundedCornerShape(4.dp)
+internal fun AccountButton(host: String, initials: String, avatar: String? = null, onAccount: () -> Unit) {
     val accountLabel = stringResource(R.string.toolbar_account, host)
     IconButton(onClick = onAccount, modifier = Modifier.semantics { contentDescription = accountLabel }) {
-        Box(
-            Modifier.size(32.dp).clip(shape).background(colors.surfaceSecondary).border(1.dp, colors.borderDefault, shape),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (image != null) Image(image, null, Modifier.matchParentSize())
-            else Text(initials, style = type.label, fontSize = 11.sp, maxLines = 1, color = colors.contentSecondary)
-        }
+        Avatar(host, avatar, 32.dp, initials = initials)
     }
 }
 

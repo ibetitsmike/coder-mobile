@@ -65,8 +65,14 @@ class DeploymentIconFilterTest {
         assertNull("/icon/not-a-builtin.svg".icon(dark = false))
     }
 
-    private fun String.icon(dark: Boolean): String? = deploymentIconFilter(
-        "https://coder.example.com$this".toHttpUrl(),
-        dark,
-    )
+    @Test fun `another host's icon follows its query but never the builtin map`() {
+        val icon = "https://cdn.example.net/icon/widgets.svg".toHttpUrl()
+        assertNull(deploymentIconFilter(icon, true, origin))
+        assertEquals(darkMonochrome, deploymentIconFilter(icon.newBuilder().query("monochrome").build(), true, origin))
+        assertNull(deploymentIconFilter("https://coder.example.com:8443/icon/widgets.svg".toHttpUrl(), true, origin))
+    }
+
+    private val origin = "https://coder.example.com".toHttpUrl()
+
+    private fun String.icon(dark: Boolean): String? = deploymentIconFilter("https://coder.example.com$this".toHttpUrl(), dark, origin)
 }

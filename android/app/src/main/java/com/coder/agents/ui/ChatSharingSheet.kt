@@ -156,7 +156,7 @@ internal fun ChatSharingSheet(
                             is ShareOption.User -> entry.member.name
                         }
                         key(entry.id) {
-                            ShareEntry(entry.title, subtitle, entry is ShareOption.Group, !model.mutating) { change(entry, read = false) }
+                            ShareEntry(entry, subtitle, !model.mutating) { change(entry, read = false) }
                         }
                     }
                 }
@@ -175,7 +175,8 @@ internal fun ShareTargetButton(selection: ShareOption?, enabled: Boolean, modifi
         colors = ButtonDefaults.outlinedButtonColors(
             containerColor = colors.surfaceSecondary, contentColor = colors.contentPrimary),
         contentPadding = PaddingValues(start = 10.dp, end = 12.dp, top = 6.dp, bottom = 6.dp)) {
-        Icon(painterResource(R.drawable.ic_person), null, Modifier.size(18.dp), tint = colors.contentSecondary)
+        if (selection == null) Icon(painterResource(R.drawable.ic_person), null, Modifier.size(18.dp), tint = colors.contentSecondary)
+        else Avatar(selection.title, selection.avatarUrl, 20.dp, selection is ShareOption.Group)
         Spacer(Modifier.width(6.dp))
         val label = selection?.title ?: stringResource(R.string.share_placeholder)
         Text(label, Modifier.clearAndSetSemantics { contentDescription = label },
@@ -198,11 +199,11 @@ private fun shareSubtitle(option: ShareOption): String? = when (option) {
 }
 
 @Composable
-private fun ShareEntry(title: String, subtitle: String?, groupIcon: Boolean, enabled: Boolean, remove: () -> Unit) {
+private fun ShareEntry(entry: ShareOption, subtitle: String?, enabled: Boolean, remove: () -> Unit) {
+    val title = entry.title
     Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(start = 24.dp, end = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(painterResource(if (groupIcon) R.drawable.ic_shared else R.drawable.ic_person), null,
-            Modifier.size(24.dp), tint = CoderTheme.colors.contentSecondary)
+        Avatar(title, entry.avatarUrl, 32.dp, entry is ShareOption.Group)
         Column(Modifier.weight(1f)) {
             Text(title, style = CoderTheme.type.listTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (!subtitle.isNullOrEmpty()) Text(subtitle, style = CoderTheme.type.bodySmall,
@@ -286,8 +287,7 @@ internal fun ShareTargetPicker(model: SharePicker, onDismiss: () -> Unit) {
                         }).padding(horizontal = 24.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        Icon(painterResource(if (option is ShareOption.Group) R.drawable.ic_shared else R.drawable.ic_person),
-                            null, Modifier.size(24.dp), tint = CoderTheme.colors.contentSecondary)
+                        Avatar(option.title, option.avatarUrl, 32.dp, option is ShareOption.Group)
                         Column(Modifier.weight(1f)) {
                             Text(option.title, style = CoderTheme.type.listTitle,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis)

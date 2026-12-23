@@ -132,7 +132,7 @@ private fun ShareRow(model: WorkspaceSharingModel, share: WorkspaceShare) {
         is ShareOption.Group -> groupSubtitle(target.group)
         is ShareOption.User -> target.member.name
     }
-    AccessRow(target.title, subtitle, group = target is ShareOption.Group, saving = model.pending == target.id) {
+    AccessRow(target.title, subtitle, group = target is ShareOption.Group, avatar = target.avatarUrl, saving = model.pending == target.id) {
         val role = roleLabel(share.role)
         when {
             model.canManage -> RoleMenu(share.role, workspaceRoles, { roleLabel(it) },

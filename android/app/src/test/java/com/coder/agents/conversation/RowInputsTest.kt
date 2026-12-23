@@ -32,6 +32,9 @@ class RowInputsTest {
         assertEquals(before, view.typed("ab").streamed("reply").forRows(live = false))
         assertNotEquals(before, view.copy(history = view.history!!.copy(status = ChatStatus.Waiting)).forRows(live = false))
         assertNotEquals(before, view.copy(notice = StreamNotice.Reconnecting).forRows(live = false))
+        // Tool rows draw the icons of their MCP servers.
+        val mcp = McpServers(listOf(McpServer("m", "Linear", false, true, false, true, "", "linear", "/icon/linear.svg")))
+        assertEquals(mcp, view.copy(composer = view.composer.copy(mcp = mcp)).forRows(live = false).composer.mcp)
         assertNotEquals(view.streamed("a").forRows(live = true), view.streamed("ab").forRows(live = true))
     }
 

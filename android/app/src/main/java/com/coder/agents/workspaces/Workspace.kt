@@ -64,6 +64,7 @@ internal data class Workspace(
     // Sorted, since the server returns them in no fixed order.
     val resources: List<WorkspaceResource> = emptyList(),
     val organizationId: String? = null,
+    val ownerAvatarUrl: String? = null,
 )
 
 internal data class WorkspaceResource(val id: String, val type: String, val name: String)
@@ -114,6 +115,7 @@ internal fun decodeWorkspace(row: JSONObject): Workspace {
         name = row.getString("name"),
         ownerId = row.id("owner_id"),
         ownerName = row.getString("owner_name"),
+        ownerAvatarUrl = row.string("owner_avatar_url"),
         templateId = row.id("template_id"),
         template = row.string("template_display_name") ?: row.getString("template_name"),
         templateIcon = row.string("template_icon"),

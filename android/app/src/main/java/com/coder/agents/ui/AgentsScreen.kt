@@ -20,7 +20,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -63,7 +62,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selection: ChatSelection, avatarApproved: Boolean,
+internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selection: ChatSelection,
     onSwitch: () -> Unit, onSignOut: () -> Unit) {
     val context = LocalContext.current
     val session = signedIn.session
@@ -71,12 +70,6 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
     val demo = session.demo != null
     val host = if (demo) stringResource(R.string.demo_deployment) else account.host
     val origin = account.origin.takeUnless { demo }
-    val avatar = account.avatar
-    val picture by key(account) {
-        produceState<ImageBitmap?>(null, avatarApproved) {
-            value = loadThumbnail(avatar?.request(avatarApproved))
-        }
-    }
     val conversation = selection.chatId?.let(signedIn::conversation)
     DisposableEffect(conversation) {
         conversation?.let { it.windows++ }
@@ -138,7 +131,7 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
             onSkillsChanged = signedIn.skills::invalidate,
             account = {
                 if (session.demo != null) DemoAccountButton(host, session.demo.displayName, onSwitch)
-                else AccountButton(host, account.username.take(2).uppercase(), picture, onSwitch)
+                else AccountButton(host, account.username.take(2).uppercase(), account.avatar?.url?.toString(), onSwitch)
             },
             usage = { UsageRings(signedIn.usage) },
             inbox = rememberInboxButton(session),

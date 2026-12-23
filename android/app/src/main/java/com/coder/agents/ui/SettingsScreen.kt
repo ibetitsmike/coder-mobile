@@ -137,7 +137,8 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
             SettingsGroup {
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (demo) DemoBadge()
-                    else AccountButton(host, account.session.account.username.take(2).uppercase(), onAccount = onSwitch)
+                    else AccountButton(host, account.session.account.username.take(2).uppercase(),
+                        account.session.account.avatar?.url?.toString(), onSwitch)
                     Column(Modifier.weight(1f).padding(start = 8.dp)) {
                         Text(account.session.demo?.displayName ?: account.session.account.username, style = type.barTitle)
                         Text(host, style = type.mono, color = colors.contentSecondary,

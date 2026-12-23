@@ -236,10 +236,15 @@ exceeds 50,000 UTF-16 units or takes over ten seconds, the source remains
 available to read and copy. Up to four diagrams per Markdown block receive
 previews; additional diagrams stay as code.
 
-Markdown images on other HTTPS origins wait for you to tap **Load**.
-Loading an external image reveals your IP address to that host. The app
-does not send your session credentials or follow redirects for Markdown
-images. File attachments use the signed-in deployment instead.
+Markdown images on other HTTPS origins wait for you to tap **Load**. Loading
+an external image reveals your IP address to that host. The app does not
+send your session credentials or follow redirects for Markdown images.
+Profile pictures and the icons of MCP servers and projects load without
+asking, also from other hosts, as on the web (`DECISIONS.md` P44). File
+attachments use the signed-in deployment instead.
+
+Expand a tool search to see the tools it found, each with its server's icon
+and description. Tap a long description to read all of it.
 
 Expand a web search to see its queries and found pages. **Sources** on a
 completed answer lists its citations separately. Web links, including bare

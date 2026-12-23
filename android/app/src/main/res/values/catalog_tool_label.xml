@@ -34,6 +34,8 @@
     <string name="catalog_skill_named">skill %1$s</string>
     <string name="catalog_skill_file">skill file</string>
     <string name="catalog_searching_tools">Searching tools%1$s</string>
+    <string name="found_tool_more">Show the whole description</string>
+    <string name="found_tool_less">Show less</string>
     <plurals name="catalog_matched_tools">
         <item quantity="one">Matched %1$d tool: %2$s</item>
         <item quantity="other">Matched %1$d tools: %2$s</item>
