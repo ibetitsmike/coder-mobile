@@ -140,6 +140,7 @@ struct TranscriptCollection: UIViewControllerRepresentable {
         // Hosted cells do not inherit this view's environment.
         viewController.openToolLink = context.environment.openToolLink
         viewController.openToolPreview = context.environment.openToolPreview
+        viewController.remoteIcons = context.environment.remoteIcons
         viewController.attachments = attachments
         viewController.buildLogs = buildLogs
         viewController.markdownImages = markdownImages
@@ -252,6 +253,7 @@ final class TranscriptViewController: UIViewController, UICollectionViewDelegate
     var composer: ComposerModel?
     var openToolLink: OpenToolLinkAction?
     var openToolPreview: OpenToolPreviewAction?
+    var remoteIcons: RemoteIconStore?
     var attachments: AttachmentPresenter?
     var buildLogs: WorkspaceBuildLogStore?
     var markdownImages: MarkdownImageStore?
@@ -654,6 +656,7 @@ final class TranscriptViewController: UIViewController, UICollectionViewDelegate
                 .environment(composer)
                 .environment(\.openToolLink, openToolLink)
                 .environment(\.openToolPreview, openToolPreview)
+                .environment(\.remoteIcons, remoteIcons)
                 .environment(attachments)
                 .environment(attachments?.loader)
                 .environment(buildLogs)

@@ -31,6 +31,19 @@ private func tool(
 /// `ReadFileTool.tsx`, `ToolLabel.tsx` and the generic card in `Tool.tsx`.
 @Suite("Core tool presenters")
 struct CoreToolPresenterTests {
+    @Test("A tool call carries its MCP server's icon to the card and the steps card; other calls carry none")
+    func mcpIcon() throws {
+        var context = ToolPresentationContext()
+        context.mcpIcons = ["github": "/icon/github.svg"]
+        func call(_ serverID: String?) -> MergedTool {
+            MergedTool(id: "call", name: "github__search_issues", args: nil, result: json(#"{"output":"ok"}"#), isError: false, status: .completed, mcpServerConfigID: serverID)
+        }
+        #expect(try #require(presentTool(call("github"), context: context)).mcpIcon == "/icon/github.svg")
+        #expect(ReceiptSummary(tools: [call("github")], context: context).lines.map(\.mcpIcon) == ["/icon/github.svg"])
+        #expect(try #require(presentTool(call("other"), context: context)).mcpIcon == nil)
+        #expect(try #require(presentTool(call(nil), context: context)).mcpIcon == nil)
+    }
+
     @Test("A finished command shows the parsed command summary, then its duration as a suffix")
     func executeCompleted() throws {
         let card = try #require(presentTool(tool(

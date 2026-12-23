@@ -317,9 +317,11 @@ struct ToolCardView: View {
                 .frame(width: 16 * iconScale, height: 16 * iconScale)
                 .foregroundStyle(.white)
         } else {
-            Image(systemName: presentation.icon)
-                .font(.system(size: 15 * iconScale))
-                .foregroundStyle(CoderColor.contentSecondary)
+            MCPToolIcon(icon: presentation.mcpIcon, size: 16 * iconScale) {
+                Image(systemName: presentation.icon)
+                    .font(.system(size: 15 * iconScale))
+                    .foregroundStyle(CoderColor.contentSecondary)
+            }
         }
     }
 

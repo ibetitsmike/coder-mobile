@@ -95,19 +95,19 @@ enum SettingsHarness {
     }
 
     static func mcpServers() -> [MCPServerConfig] {
-        func server(_ n: Int, _ slug: String, _ name: String, auth: String, connected: Bool) -> [String: Any] {
+        func server(_ n: Int, _ slug: String, _ name: String, icon: String = "", auth: String, connected: Bool) -> [String: Any] {
             [
                 "id": String(format: "6f1c2a0e-0000-4000-8000-0000000001c%d", n), "organization_id": organizationID,
-                "display_name": name, "slug": slug, "description": "", "icon_url": "", "transport": "streamable_http",
+                "display_name": name, "slug": slug, "description": "", "icon_url": icon, "transport": "streamable_http",
                 "url": "https://mcp.example.com/\(slug)", "auth_type": auth, "availability": "default_off",
                 "enabled": true, "model_intent": false, "allow_in_plan_mode": false, "auth_connected": connected,
                 "created_at": stamp(), "updated_at": stamp(),
             ]
         }
         return AgentsHarness.decode([MCPServerConfig].self, [
-            server(0, "github", "GitHub", auth: "oauth2", connected: true),
+            server(0, "github", "GitHub", icon: "/icon/github.svg", auth: "oauth2", connected: true),
             server(1, "linear", "Linear", auth: "oauth2", connected: false),
-            server(2, "docs", "Coder Docs", auth: "none", connected: false),
+            server(2, "docs", "Coder Docs", icon: "/icon/coder.svg", auth: "none", connected: false),
         ])
     }
 

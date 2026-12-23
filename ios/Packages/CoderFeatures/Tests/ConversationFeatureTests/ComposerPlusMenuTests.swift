@@ -39,6 +39,21 @@ struct ComposerPlusMenuTests {
         #expect(fixture.composer.disconnectedMCPServerCount == 1)
     }
 
+    @Test("Tool cards get the icons of the servers that have one, turned off or not")
+    func mcpIcons() async throws {
+        let fixture = try ComposerFixture(mcpServers: [
+            ["id": "github", "icon_url": "/icon/github.svg"],
+            ["id": "disabled", "icon_url": "https://example.com/icon.png", "enabled": false],
+            ["id": "plain", "icon_url": ""],
+        ])
+        try await fixture.start()
+        defer { fixture.stop() }
+        let composer = fixture.composer
+        Task { await composer.observeMCPServers() }
+        try await fixture.until { composer.mcpServers != nil }
+        #expect(composer.mcpIcons == ["github": "/icon/github.svg", "disabled": "https://example.com/icon.png"])
+    }
+
     @Test("The MCP chip and the plus menu row show only once an enabled server exists", arguments: [false, true])
     func offersMCPServers(hasEnabled: Bool) async throws {
         var servers: [[String: Any]] = [["id": "disabled", "enabled": false]]

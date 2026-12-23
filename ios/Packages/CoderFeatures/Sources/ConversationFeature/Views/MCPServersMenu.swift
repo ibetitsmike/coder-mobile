@@ -36,6 +36,7 @@ struct ComposerPlusMenu<Actions: View>: View {
         .hoverEffect(.highlight)
         .help(L10n.string("composer.moreOptions"))
         .accessibilityLabel(L10n.string("composer.moreOptions"))
+        .loadsMCPIcons(mcp?.rows ?? [])
     }
 }
 
@@ -89,13 +90,14 @@ struct ComposerMCPMenu {
             ForEach(rows) { row in
                 if row.isDisconnected {
                     Button {} label: {
-                        Label(row.server.displayName, systemImage: "exclamationmark.circle")
+                        MCPMenuLabel(server: row.server)
                         Text(L10n.string("mcp.notConnected"))
                     }
                     .disabled(true)
                 } else if row.server.availability == "force_on" {
                     Toggle(isOn: .constant(true)) {
-                        Label(row.server.displayName, systemImage: "lock")
+                        MCPMenuLabel(server: row.server)
+                        Text(L10n.string("mcp.alwaysOn.detail"))
                     }
                     .disabled(true)
                     .accessibilityLabel(L10n.format("mcp.alwaysOn", row.server.displayName))
@@ -104,7 +106,7 @@ struct ComposerMCPMenu {
                         get: { row.isSelected },
                         set: { onToggle(row.server.id, $0) }
                     )) {
-                        Text(verbatim: row.server.displayName)
+                        MCPMenuLabel(server: row.server)
                     }
                     .disabled(isDisabled)
                     .accessibilityLabel(L10n.format(row.isSelected ? "mcp.disable" : "mcp.enable", row.server.displayName))
@@ -149,6 +151,7 @@ struct ComposerMCPMenu {
             }
             .menuActionDismissBehavior(.disabled)
             .disabled(isDisabled)
+            .loadsMCPIcons(rows)
             Color.clear.frame(width: 0, height: 0)
         }
     }
@@ -159,6 +162,61 @@ struct ComposerMCPMenu {
         case 0: L10n.string("mcp.badge.none")
         case 1: L10n.string("mcp.badge.one")
         default: L10n.format("mcp.badge.many", activeCount)
+        }
+    }
+}
+
+/// A server's tile and name. A system menu row draws one image and no
+/// custom views, so the tile is rendered once.
+private struct MCPMenuLabel: View {
+    let server: MCPServerConfig
+    @Environment(\.remoteIcons) private var icons
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.displayScale) private var displayScale
+
+    var body: some View {
+        Label {
+            Text(verbatim: server.displayName)
+        } icon: {
+            MenuImage.tile(name: server.displayName, image: icons?.image(for: server.iconURL), colorScheme: colorScheme, scale: displayScale)
+        }
+    }
+}
+
+/// Loads the icons before the menu opens.
+private struct MCPIconLoading: ViewModifier {
+    let rows: [MCPMenuRow]
+    @Environment(\.remoteIcons) private var icons
+
+    func body(content: Content) -> some View {
+        content.task(id: rows.map(\.server.iconURL)) {
+            for row in rows { icons?.load(row.server.iconURL) }
+        }
+    }
+}
+
+/// An MCP server's icon beside its tool call, in its own colors as the ACP
+/// harness logos are; `fallback` until it loads, or without one.
+struct MCPToolIcon<Fallback: View>: View {
+    let icon: String?
+    let size: CGFloat
+    @ViewBuilder let fallback: Fallback
+    @Environment(\.remoteIcons) private var icons
+
+    var body: some View {
+        Group {
+            if let icon, let image = icons?.image(for: icon) {
+                Image(uiImage: image)
+                    .resizable()
+                    .interpolation(.high)
+                    .scaledToFit()
+                    .frame(width: size, height: size)
+            } else {
+                fallback
+            }
+        }
+        .task(id: icon) {
+            if let icon { icons?.load(icon) }
         }
     }
 }
@@ -174,6 +232,10 @@ struct ChipLabelStyle: LabelStyle {
 }
 
 extension View {
+    fileprivate func loadsMCPIcons(_ rows: [MCPMenuRow]) -> some View {
+        modifier(MCPIconLoading(rows: rows))
+    }
+
     /// Shows the injected MCP connections page for the target's
     /// organization.
     func mcpConnectionsSheet(_ target: Binding<MCPManageTarget?>, page: MCPConnectionsPage?, onDismiss: (() -> Void)? = nil) -> some View {

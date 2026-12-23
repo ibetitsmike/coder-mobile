@@ -1315,3 +1315,17 @@ differ or are easy to undo by mistake:
   exist.
 - App Shortcuts, the widget and the tile stay as they are. They need no
   assistant.
+
+### P43 MCP server icons on iOS (2026-12-23)
+
+An MCP server's `icon_url` shows in Settings, in the composer's server menu and
+beside its tool calls (product owner, 2026-12-23), loaded as project icons are
+(Q9, P27).
+
+- Tool calls draw the icon in its own colors, as the ACP logos do (P7). The web
+  flattens it to one gray (`ToolIcon.tsx`), which turns an icon with a filled
+  background into a plain square.
+- Without an icon, or until it loads, Settings and the menu show the letter tile
+  and tool calls keep their usual glyph.
+- A system menu row has room for one image, so "Always on" and "Not connected"
+  are text under the name instead of the lock and warning glyphs.

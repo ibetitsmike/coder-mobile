@@ -271,6 +271,9 @@ enum ScreenHarness {
                 }
             ))
         },
+        Route(ids: ["Debug-ToolMCPIcons"]) { _ in
+            AnyView(HarnessConversation(model: ToolMediaHarness.mcpToolsModel()).environment(\.remoteIcons, IconPickerHarness.store))
+        },
         Route(ids: ["Composer-SlashMenu"]) { _ in
             AnyView(HarnessConversation(composer: { ConversationHarness.slashComposer(for: $0, text: "/") }))
         },
@@ -767,7 +770,7 @@ enum ScreenHarness {
             AnyView(HarnessSkillEditor(kind: .organization))
         },
         Route(ids: ["Settings-MCP"]) { _ in
-            AnyView(HarnessSettings(section: .mcpConnections))
+            AnyView(HarnessSettings(section: .mcpConnections).environment(\.remoteIcons, IconPickerHarness.store))
         },
         Route(ids: ["Settings-Compaction"]) { _ in
             AnyView(HarnessSettings(section: .compaction))
