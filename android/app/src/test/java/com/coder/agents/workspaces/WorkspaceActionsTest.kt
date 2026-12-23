@@ -10,7 +10,7 @@ import org.junit.Test
 class WorkspaceActionsTest {
     private val requests = BuildRequests("https://coder.example.com:9443/".toHttpUrl())
     private val full = WorkspaceAccess(start = true, stop = true, update = true, siteOwner = false)
-    private val build = WorkspaceBuild("build", "running", "start", "version", "succeeded")
+    private val build = WorkspaceBuild("build", BuildStatus.Running, "start", "version", BuildStatus.Succeeded)
     private val row = Workspace("w", "dev", "u", "tester", "t", "Linux", build)
 
     @Test fun `required updates replace regular starts but never remove permission to stop`() {
@@ -21,15 +21,15 @@ class WorkspaceActionsTest {
         assertEquals(listOf(Stop, Update), required.actions(full))
         assertEquals(listOf(Stop), outdated.actions(full.copy(start = false)))
         assertTrue(outdated.actions(full.copy(stop = false)).isEmpty())
-        val stopped = build.copy(status = "stopped", transition = "stop")
+        val stopped = build.copy(status = BuildStatus.Stopped, transition = "stop")
         assertEquals(listOf(Start, Update), outdated.copy(build = stopped).actions(full.copy(stop = false)))
         assertEquals(listOf(Update), required.copy(build = stopped).actions(full))
-        assertEquals(listOf(Start, Stop), row.copy(build = stopped.copy(status = "canceled")).actions(full))
+        assertEquals(listOf(Start, Stop), row.copy(build = stopped.copy(status = BuildStatus.Canceled)).actions(full))
         assertTrue(row.copy(build = stopped.copy(version = null)).actions(full).isEmpty())
     }
 
     @Test fun `failed starts require cleanup permission and a failed delete never offers retry`() {
-        val failed = build.copy(status = "failed", jobStatus = "failed")
+        val failed = build.copy(status = BuildStatus.Failed, jobStatus = BuildStatus.Failed)
         assertEquals(listOf(Retry), row.copy(build = failed).actions(full))
         assertTrue(row.copy(build = failed).actions(full.copy(stop = false)).isEmpty())
         val stop = row.copy(build = failed.copy(transition = "stop"))
@@ -41,7 +41,7 @@ class WorkspaceActionsTest {
 
     @Test fun `no build controls for read only external or unknown states`() {
         assertTrue(row.actions(WorkspaceAccess(false, false, false, true)).isEmpty())
-        for (state in listOf("deleted", "canceling", "unknown")) {
+        for (state in listOf(BuildStatus.Deleted, BuildStatus.Canceling, BuildStatus.Unknown("unknown"))) {
             assertTrue(row.copy(build = build.copy(status = state), outdated = true).actions(full).isEmpty())
         }
         assertTrue(row.copy(build = build.copy(external = true)).actions(full).isEmpty())
@@ -49,7 +49,7 @@ class WorkspaceActionsTest {
     }
 
     @Test fun `dormant workspaces offer activation alone and require update permission`() {
-        val dormant = row.copy(build = build.copy(status = "stopped"), dormant = true, outdated = true)
+        val dormant = row.copy(build = build.copy(status = BuildStatus.Stopped), dormant = true, outdated = true)
         assertTrue(dormant.actions(full.copy(update = false)).isEmpty())
         assertEquals(listOf(Activate), dormant.actions(full.copy(start = false, stop = false)))
         assertEquals(listOf(Activate), dormant.copy(deleting = true).actions(full))
@@ -57,8 +57,8 @@ class WorkspaceActionsTest {
     }
 
     @Test fun `cancel depends on update permission and either pending job or template or site owner`() {
-        val active = row.copy(build = build.copy(status = "starting", jobStatus = "running"))
-        val pending = row.copy(build = build.copy(status = "pending", jobStatus = "pending"))
+        val active = row.copy(build = build.copy(status = BuildStatus.Starting, jobStatus = BuildStatus.Running))
+        val pending = row.copy(build = build.copy(status = BuildStatus.Pending, jobStatus = BuildStatus.Pending))
         assertEquals(listOf(Cancel), pending.actions(full))
         assertTrue(pending.actions(full.copy(update = false)).isEmpty())
         assertTrue(active.actions(full).isEmpty())
@@ -69,7 +69,7 @@ class WorkspaceActionsTest {
             val cancel = requests.cancel(candidate.build)
             assertEquals("PATCH", cancel.method)
             assertEquals("/api/v2/workspacebuilds/build/cancel", cancel.url.encodedPath)
-            assertEquals("expect_status=${candidate.build.jobStatus}", cancel.url.query)
+            assertEquals("expect_status=${candidate.build.jobStatus?.wire}", cancel.url.query)
             cancel.assertBody("")
         }
         assertThrows(IllegalArgumentException::class.java) { requests.cancel(build) }
@@ -103,15 +103,16 @@ class WorkspaceActionsTest {
 
     @Test fun `delete waits for active builds and only a failed or canceled build can orphan`() {
         val admin = full.copy(orphan = true)
-        for (state in listOf("pending", "starting", "stopping", "canceling", "deleting", "deleted", "unknown")) {
-            assertFalse(state, row.copy(build = build.copy(status = state), dormant = true).canDelete)
+        for (state in listOf(BuildStatus.Pending, BuildStatus.Starting, BuildStatus.Stopping, BuildStatus.Canceling, BuildStatus.Deleting,
+            BuildStatus.Deleted, BuildStatus.Unknown("unknown"))) {
+            assertFalse(state.wire, row.copy(build = build.copy(status = state), dormant = true).canDelete)
         }
-        for (state in listOf("running", "stopped", "failed", "canceled")) {
+        for (state in listOf(BuildStatus.Running, BuildStatus.Stopped, BuildStatus.Failed, BuildStatus.Canceled)) {
             val workspace = row.copy(build = build.copy(status = state))
-            assertTrue(state, workspace.canDelete)
-            assertEquals(state, state in setOf("failed", "canceled"), workspace.canOrphan(admin))
-            assertFalse(state, workspace.canOrphan(full))
-            assertFalse(state, workspace.canOrphan(null))
+            assertTrue(state.wire, workspace.canDelete)
+            assertEquals(state.wire, state == BuildStatus.Failed || state == BuildStatus.Canceled, workspace.canOrphan(admin))
+            assertFalse(state.wire, workspace.canOrphan(full))
+            assertFalse(state.wire, workspace.canOrphan(null))
         }
     }
 

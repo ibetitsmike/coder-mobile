@@ -9,7 +9,7 @@ internal enum class WorkspaceActivity { Ready, Connected, Inactive, NotRunning }
 
 // WorkspaceActivityStatus (site/src/modules/workspaces/activity.ts:11-45).
 internal fun workspaceActivity(workspace: Workspace, now: Instant): WorkspaceActivity {
-    if (workspace.build.status != "running") return WorkspaceActivity.NotRunning
+    if (workspace.build.status != BuildStatus.Running) return WorkspaceActivity.NotRunning
     val used = workspace.lastUsed
     val usedRecently = used?.isAfter(now.minusSeconds(120)) == true
     val builtRecently = used != null && workspace.build.created?.isAfter(used.minusSeconds(1)) == true
@@ -22,7 +22,7 @@ internal fun workspaceActivity(workspace: Workspace, now: Instant): WorkspaceAct
 
 // isWorkspaceOn (site/src/utils/workspace.tsx:155-159).
 internal fun isWorkspaceOn(workspace: Workspace) =
-    workspace.build.transition == "start" && workspace.build.jobStatus == "succeeded"
+    workspace.build.transition == "start" && workspace.build.jobStatus == BuildStatus.Succeeded
 
 // autostopDisplay (site/src/utils/schedule.tsx:81-175) for a workspace that is
 // on and has a deadline, the only time the row shows.

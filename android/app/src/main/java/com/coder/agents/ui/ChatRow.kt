@@ -25,12 +25,13 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.coder.agents.R
+import com.coder.agents.chats.ChatStatus
 import com.coder.agents.ui.theme.CoderTheme
 import com.coder.agents.ui.theme.largeTextScale
 
 internal data class ChatRowData(
     val title: String,
-    val status: String,
+    val status: ChatStatus,
     val statusLabel: String,
     val activity: String?,
     val time: String,
@@ -45,7 +46,7 @@ internal data class ChatRowData(
     val shared: Boolean = false,
 ) {
     @Composable
-    fun badge(): String? = if (status == "requires_action") stringResource(R.string.widget_needs_you) else null
+    fun badge(): String? = if (status == ChatStatus.RequiresAction) stringResource(R.string.widget_needs_you) else null
 
     @Composable
     fun description(): String {
@@ -69,7 +70,7 @@ internal fun ChatRow(row: ChatRowData, pane: Boolean, hasDisclosure: Boolean) {
     val colors = CoderTheme.colors
     val type = CoderTheme.type
     val largeText = LocalDensity.current.fontScale > largeTextScale
-    val errored = row.status == "error"
+    val errored = row.status == ChatStatus.Error
     val inset = if (pane) 12.dp else 16.dp
 
     Row(
@@ -151,25 +152,26 @@ private fun RowMarker(row: ChatRowData) {
 }
 
 @Composable
-internal fun chatStatus(status: String): String? {
+internal fun chatStatus(status: ChatStatus): String? {
     return when (status) {
-        "running", "interrupting" -> stringResource(R.string.working)
-        "error" -> stringResource(R.string.error)
-        "paused" -> stringResource(R.string.chat_row_paused)
-        "requires_action" -> stringResource(R.string.chat_row_requires_action)
-        "waiting" -> stringResource(R.string.chat_row_idle)
-        else -> null
+        ChatStatus.Running, ChatStatus.Interrupting -> stringResource(R.string.working)
+        ChatStatus.Error -> stringResource(R.string.error)
+        ChatStatus.Paused -> stringResource(R.string.chat_row_paused)
+        ChatStatus.RequiresAction -> stringResource(R.string.chat_row_requires_action)
+        ChatStatus.Waiting -> stringResource(R.string.chat_row_idle)
+        is ChatStatus.Unknown -> null
     }
 }
 
 @Composable
-internal fun ChatStatusSlot(status: String) {
+internal fun ChatStatusSlot(status: ChatStatus) {
     val colors = CoderTheme.colors
-    when {
-        status == "running" || status == "interrupting" -> CoderSpinner()
-        status == "error" -> Icon(painterResource(R.drawable.ic_error), null, Modifier.size(20.dp), tint = colors.contentDestructive)
-        status == "paused" -> Icon(painterResource(R.drawable.ic_pause), null, Modifier.size(20.dp), tint = colors.contentSecondary)
-        status == "requires_action" -> Icon(painterResource(R.drawable.ic_agents), null, Modifier.size(20.dp), tint = colors.contentPrimary)
-        status == "waiting" -> Icon(painterResource(R.drawable.ic_check), null, Modifier.size(20.dp), tint = colors.contentSecondary)
+    when (status) {
+        ChatStatus.Running, ChatStatus.Interrupting -> CoderSpinner()
+        ChatStatus.Error -> Icon(painterResource(R.drawable.ic_error), null, Modifier.size(20.dp), tint = colors.contentDestructive)
+        ChatStatus.Paused -> Icon(painterResource(R.drawable.ic_pause), null, Modifier.size(20.dp), tint = colors.contentSecondary)
+        ChatStatus.RequiresAction -> Icon(painterResource(R.drawable.ic_agents), null, Modifier.size(20.dp), tint = colors.contentPrimary)
+        ChatStatus.Waiting -> Icon(painterResource(R.drawable.ic_check), null, Modifier.size(20.dp), tint = colors.contentSecondary)
+        is ChatStatus.Unknown -> Unit
     }
 }

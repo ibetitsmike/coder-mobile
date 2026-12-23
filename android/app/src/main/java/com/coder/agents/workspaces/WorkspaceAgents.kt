@@ -238,7 +238,7 @@ internal val Workspace.terminalAgent get() = agents.firstOrNull { it.parentId ==
 // "Open terminal" needs a running build and the agent's web_terminal display
 // app (WorkspacesTable.tsx:799-815).
 internal val Workspace.opensTerminal get() =
-    build.status == "running" && terminalAgent?.displayApps?.contains("web_terminal") == true
+    build.status == BuildStatus.Running && terminalAgent?.displayApps?.contains("web_terminal") == true
 
 // getAppHref (site/src/modules/apps/apps.ts:131-168). A command app opens in
 // the terminal and an app with a custom scheme needs a desktop IDE, so neither

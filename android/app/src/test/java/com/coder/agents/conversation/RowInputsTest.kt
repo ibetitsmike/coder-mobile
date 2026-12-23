@@ -1,5 +1,6 @@
 package com.coder.agents.conversation
 
+import com.coder.agents.chats.ChatStatus
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -17,7 +18,7 @@ class RowInputsTest {
     private val model = ChatModel("m", "Model", "p", "Provider", listOf("low"), "low")
     private val view = ConversationView(
         history = ConversationState("c", listOf(message(5, "user", part("""{"type":"text","text":"Go"}"""))), emptyList(), false, 1),
-        record = ChatRecord("title", "running", false, null, null, ChatSettings.decode(JSONObject()), owned = true),
+        record = ChatRecord("title", ChatStatus.Running, false, null, null, ChatSettings.decode(JSONObject()), owned = true),
         composer = Composer(catalog = ModelCatalog(listOf(model), "m", false), connected = true),
     )
 
@@ -29,7 +30,7 @@ class RowInputsTest {
         val before = view.forRows(live = false)
         assertEquals(before, view.typed("a").forRows(live = false))
         assertEquals(before, view.typed("ab").streamed("reply").forRows(live = false))
-        assertNotEquals(before, view.copy(history = view.history!!.copy(status = "waiting")).forRows(live = false))
+        assertNotEquals(before, view.copy(history = view.history!!.copy(status = ChatStatus.Waiting)).forRows(live = false))
         assertNotEquals(before, view.copy(notice = StreamNotice.Reconnecting).forRows(live = false))
         assertNotEquals(view.streamed("a").forRows(live = true), view.streamed("ab").forRows(live = true))
     }
@@ -52,7 +53,7 @@ class RowInputsTest {
     @Test fun `live results reach only the rows they can change`() {
         val messages = listOf(message(6, "assistant", call("done", "execute")), message(7, "tool", result("done")),
             message(8, "assistant", call("open", "execute")))
-        val transcript = Transcript(messages, "running")
+        val transcript = Transcript(messages, ChatStatus.Running)
         val finished = messages[0].content.blocks
         val waiting = messages[2].content.blocks
         val first = transcript.tools(live(result("open")).results)

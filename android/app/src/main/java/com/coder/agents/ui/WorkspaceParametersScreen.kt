@@ -28,6 +28,7 @@ import com.coder.agents.R
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.ui.theme.CoderTheme
 import com.coder.agents.workspaces.*
+import com.coder.agents.workspaces.BuildStatus
 
 // WorkspaceParametersPageView.tsx: a form for a user who may update the
 // workspace, else the values the latest build used (DECISIONS P26, P33).
@@ -116,7 +117,7 @@ private fun ColumnScope.ParametersContent(controller: WorkspaceController, form:
         }
         if (parameters.any { !it.mutable }) BadgeHelp(R.string.parameters_immutable, R.string.parameters_immutable_help)
         if (parameters.any { it.ephemeral }) BadgeHelp(R.string.parameters_ephemeral, R.string.parameters_ephemeral_help)
-        if (form.canUpdate) SubmitButton(controller, form, running = row.build.status == "running", enabled)
+        if (form.canUpdate) SubmitButton(controller, form, running = row.build.status == BuildStatus.Running, enabled)
     }
     if (!form.canUpdate || parameters.any { it.mutable && it.control == ParameterControl.ReadOnly }) SettingsGroup {
         DetailLink(stringResource(R.string.parameters_edit_dashboard), dashboard, icon = { DetailIcon(R.drawable.ic_external) }) {}

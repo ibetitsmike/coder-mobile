@@ -51,10 +51,10 @@ class WorkspaceHistoryTest {
         val build = decodeWorkspaceBuild(row, workspaceId)
         assertEquals(WorkspaceBuild(
             id = "00000000-0000-0000-0000-00000000000b",
-            status = "some-new-status",
+            status = BuildStatus.Unknown("some-new-status"),
             transition = "start",
             version = "00000000-0000-0000-0000-00000000000c",
-            jobStatus = "running",
+            jobStatus = BuildStatus.Running,
             error = "boom",
             external = true,
             initiator = "00000000-0000-0000-0000-00000000000d",
@@ -156,7 +156,7 @@ class WorkspaceHistoryTest {
         }
         val build = builds.buildById(workspaceId)
         assertEquals(workspaceId, build.id)
-        assertEquals("failed", build.status)
+        assertEquals(BuildStatus.Failed, build.status)
         assertTrue(build.logsOverflowed)
         assertEquals("00000000-0000-0000-0000-00000000000c", build.version)
     }

@@ -1,13 +1,15 @@
 package com.coder.agents.conversation
 
+import com.coder.agents.chats.ChatStatus
 import com.coder.agents.workspaces.BuildRequests
+import com.coder.agents.workspaces.BuildStatus
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 
 class WorkspaceToolTest {
-    private val record = ChatRecord("Chat", "running", false, "w", null, agent = "bound", buildId = "current")
+    private val record = ChatRecord("Chat", ChatStatus.Running, false, "w", null, agent = "bound", buildId = "current")
     private val workspace = BoundWorkspace.decode(JSONObject("""{"name":"dev","latest_build":{
         "id":"current","status":"running","job":{"logs_overflowed":true},"resources":[
         {"agents":[{"id":"root","status":"connected"}]},
@@ -39,7 +41,7 @@ class WorkspaceToolTest {
     }
 
     @Test fun `active build fallback never overrides the chat or a completed call`() {
-        val starting = view.copy(workspace = workspace.copy(status = "starting"))
+        val starting = view.copy(workspace = workspace.copy(status = BuildStatus.Starting))
         val unbound = starting.copy(record = record.copy(buildId = null))
         assertEquals(WorkspaceLogTarget("current", Overflow.Truncated), unbound.logTarget("start_workspace", output, true))
         assertEquals(WorkspaceLogTarget(null), unbound.copy(workspace = workspace).logTarget("start_workspace", output, true))

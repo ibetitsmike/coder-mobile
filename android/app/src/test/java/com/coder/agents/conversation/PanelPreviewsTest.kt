@@ -1,7 +1,9 @@
 package com.coder.agents.conversation
 
 import com.coder.agents.R
+import com.coder.agents.chats.ChatStatus
 import com.coder.agents.git.GitPanel
+import com.coder.agents.workspaces.BuildStatus
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -19,8 +21,8 @@ class PanelPreviewsTest {
     private val shown = MutableStateFlow<GitPanel?>(GitPanel(tab = PanelTab.Git))
     private var enabled = true
     private fun view(workspace: String = "w", agent: String = "main", owner: String = "me", archived: Boolean = false) = ConversationView(
-        record = ChatRecord("Chat", "running", archived, workspace, null, agent = "a"),
-        workspace = BoundWorkspace("work", ownerId = owner, status = "running", agents = mapOf("a" to BoundAgent("a", agent, true, false))))
+        record = ChatRecord("Chat", ChatStatus.Running, archived, workspace, null, agent = "a"),
+        workspace = BoundWorkspace("work", ownerId = owner, status = BuildStatus.Running, agents = mapOf("a" to BoundAgent("a", agent, true, false))))
     private val state = MutableStateFlow(view())
     private val saved by lazy { SavedPanelTabs("c", state, values::get, values::set) }
     private val support = PreviewSupport("me", { enabled }, {}) { target ->

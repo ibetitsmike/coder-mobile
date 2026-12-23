@@ -10,8 +10,11 @@ internal enum class PrStatus(val term: String) {
 
 // CHAT_STATUS_FILTER_ORDER (site/src/api/queries/chats.ts:61-67). Interrupting
 // is not its own filter: Working matches it too.
-internal enum class ChatStatusOption(val term: String) {
-    RequiresAction("requires_action"), Error("error"), Running("running"), Waiting("waiting"), Paused("paused")
+internal enum class ChatStatusOption(val status: ChatStatus) {
+    RequiresAction(ChatStatus.RequiresAction), Error(ChatStatus.Error), Running(ChatStatus.Running),
+    Waiting(ChatStatus.Waiting), Paused(ChatStatus.Paused);
+
+    val term get() = status.wire
 }
 
 internal enum class ChatSourceOption(val term: String) {
@@ -40,7 +43,7 @@ internal data class ChatFilters(
             if (unread) add("has_unread:true")
             if (statuses.isNotEmpty() && statuses.size < ChatStatusOption.entries.size) {
                 val expanded = statuses.flatMap { option ->
-                    if (option == ChatStatusOption.Running) listOf("running", "interrupting") else listOf(option.term)
+                    if (option == ChatStatusOption.Running) listOf(option.term, ChatStatus.Interrupting.wire) else listOf(option.term)
                 }
                 add("status:${expanded.joinToString(",")}")
             }
@@ -64,10 +67,10 @@ internal data class ChatFilters(
     val hasStatusFilter: Boolean
         get() = statuses.isNotEmpty() && statuses.size < ChatStatusOption.entries.size
 
-    fun includesStatus(status: String): Boolean {
+    fun includesStatus(status: ChatStatus): Boolean {
         if (!hasStatusFilter) return true
-        val term = if (status == "interrupting") "running" else status
-        return statuses.any { it.term == term }
+        val shown = if (status == ChatStatus.Interrupting) ChatStatus.Running else status
+        return statuses.any { it.status == shown }
     }
 
     fun selectPR(status: PrStatus, selected: Boolean) = copy(

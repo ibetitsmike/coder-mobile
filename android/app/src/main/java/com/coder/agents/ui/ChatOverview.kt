@@ -72,7 +72,7 @@ internal fun ChatOverviewTab(feed: ConversationFeed, view: ConversationView, cha
     val oldest = if (history?.hasMore == true) history.messages.firstOrNull()?.id else null
     var attempt by remember { mutableIntStateOf(0) }
     LaunchedEffect(lifecycle, oldest, attempt) { lifecycle.repeatOnStart { feed.earlierAttachments.load(oldest) } }
-    val idleSince = chat.updatedAt.takeUnless { chat.status == "running" || chat.status == "interrupting" }
+    val idleSince = chat.updatedAt.takeUnless { chat.status.working }
     LaunchedEffect(lifecycle, chat.costTreeId, idleSince) {
         lifecycle.repeatOnStart { feed.cost.load(chat.costTreeId, idleSince) }
     }

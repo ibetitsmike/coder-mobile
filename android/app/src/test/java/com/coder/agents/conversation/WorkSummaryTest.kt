@@ -1,5 +1,6 @@
 package com.coder.agents.conversation
 
+import com.coder.agents.chats.ChatStatus
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -45,8 +46,8 @@ class WorkSummaryTest {
             .rows(MessageContent())
         assertFalse(rows.first().expansionKeys.any { it in expanded })
         assertTrue(rows.last().expansionKeys.any { it in expanded })
-        val live = Transcript(listOf(user.copy(id = 2)), status = "running").rows(original.content).last()
-        val persisted = Transcript(listOf(user.copy(id = 2), original), status = "running").rows(MessageContent()).last()
+        val live = Transcript(listOf(user.copy(id = 2)), status = ChatStatus.Running).rows(original.content).last()
+        val persisted = Transcript(listOf(user.copy(id = 2), original), status = ChatStatus.Running).rows(MessageContent()).last()
         assertTrue(live.expansionKeys.any { it in persisted.expansionKeys })
         assertTrue(live.expansionKeys.any { it in rows.last().expansionKeys })
     }
@@ -63,7 +64,7 @@ class WorkSummaryTest {
     }
 
     @Test fun `streaming reasoning extends durable time and a hidden result counts once until persistence`() {
-        val transcript = Transcript(listOf(user, row(2, call)), status = "running")
+        val transcript = Transcript(listOf(user, row(2, call)), status = ChatStatus.Running)
         val reasoning = JSONObject("""{"type":"reasoning","text":"Check","created_at":"1970-01-01T00:00:03Z"}""")
         val live = MessageContent().append(reasoning, true).append(JSONObject(hidden), true).append(JSONObject(hidden), true)
         val work = transcript.rows(live).last()

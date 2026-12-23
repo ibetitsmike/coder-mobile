@@ -1,5 +1,6 @@
 package com.coder.agents.conversation
 
+import com.coder.agents.chats.ChatStatus
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -61,7 +62,7 @@ class TranscriptTest {
     @Test fun `live reasoning extends only the durable step tail and preserves the user row`() {
         val user = ChatMessage(1, "user", TurnInput("prompt").content().content())
         val tool = MessageBlock.Tool("t", "execute", Payload("""{"command":"test"}""", false), false)
-        val transcript = Transcript(listOf(user, ChatMessage(2, "assistant", MessageContent(listOf(tool)))), status = "running")
+        val transcript = Transcript(listOf(user, ChatMessage(2, "assistant", MessageContent(listOf(tool)))), status = ChatStatus.Running)
         val old = transcript.rows(MessageContent())
         val reasoning = MessageBlock.Text("work", true, false)
         val prose = MessageBlock.Text("answer", false, false)

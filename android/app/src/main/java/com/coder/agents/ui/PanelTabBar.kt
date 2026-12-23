@@ -34,6 +34,7 @@ import com.coder.agents.conversation.optionalRequest
 import com.coder.agents.conversation.portForwardHost
 import com.coder.agents.ui.theme.CoderTheme
 import com.coder.agents.workspaces.AgentApp
+import com.coder.agents.workspaces.BuildStatus
 import com.coder.agents.workspaces.ListeningPort
 import com.coder.agents.workspaces.agentAppUrl
 import com.coder.agents.workspaces.embeddable
@@ -128,7 +129,7 @@ internal fun AddPanelMenu(view: ConversationView, terminals: PanelTerminals?, pa
             Icon(painterResource(R.drawable.ic_plus), label, Modifier.size(22.dp), tint = colors.contentPrimary)
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = colors.surfaceRaised) {
-            val running = view.workspace?.status == "running"
+            val running = view.workspace?.status == BuildStatus.Running
             fun link(app: AgentApp): HttpUrl? {
                 val workspace = view.workspace ?: return null
                 return agentAppUrl(app, workspace.owner, workspace.name, agent?.name ?: return null, origin, view.proxyWildcard)

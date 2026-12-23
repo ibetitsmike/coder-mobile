@@ -297,7 +297,7 @@ private fun LazyListScope.chatItems(
 @Composable
 private fun rowCost(costs: ChatCosts, row: ChatSummary): Pair<String, String?>? {
     val entry = costs.entry(row.parentId ?: row.id)
-    val idleSince = row.updatedAt.takeUnless { row.status == "running" || row.status == "interrupting" }
+    val idleSince = row.updatedAt.takeUnless { row.status.working }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle, entry, idleSince) {
         lifecycle.repeatOnStart { entry.load(idleSince) }

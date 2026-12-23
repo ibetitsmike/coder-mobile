@@ -1,5 +1,7 @@
 package com.coder.agents.conversation
 
+import com.coder.agents.chats.ChatStatus
+
 internal enum class QueuePermission { Checking, Allowed, Denied, Failed }
 
 internal val ConversationView.canChangeQueue get() = owned && composer.connected && composer.pending == null
@@ -17,7 +19,7 @@ internal fun ConversationView.accepts(change: QueueChange): Boolean {
         is QueueChange.Delete -> canManageQueue
         is QueueChange.Promote -> canManageQueue && row.behavior == "queue"
         is QueueChange.Edit -> when {
-            change.editing -> editable && composer.draft.files.none { it.uploading } && row.draft != null && (status != "paused" || row.editing || rows.none { it.editing })
+            change.editing -> editable && composer.draft.files.none { it.uploading } && row.draft != null && (status != ChatStatus.Paused || row.editing || rows.none { it.editing })
             change.input == null -> row.editing
             else -> canSend && composer.editing?.queueId == row.id && row.editing && row.draft != null
         }

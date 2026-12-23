@@ -41,6 +41,7 @@ import com.coder.agents.auth.SignedIn
 import com.coder.agents.auth.deploymentUnreachable
 import com.coder.agents.chats.*
 import com.coder.agents.auth.HttpFailure
+import com.coder.agents.chats.ChatStatus
 import com.coder.agents.conversation.ConversationFeed
 import com.coder.agents.conversation.NewChat
 import com.coder.agents.conversation.Organization
@@ -631,7 +632,7 @@ internal fun ChatItem(row: ChatSummary, now: Instant, onChat: (String) -> Unit, 
         }
     }
     val background = if (current) Modifier.background(CoderTheme.colors.surfaceSelected) else Modifier
-    val content = ChatRowData(row.title, row.status, chatStatus(row.status) ?: row.status,
+    val content = ChatRowData(row.title, row.status, chatStatus(row.status) ?: row.status.wire,
         row.summary?.takeIf { it.isNotBlank() }, relativeTime(row.updatedAt, now), row.unread,
         if (!row.unread && (row.additions > 0 || row.deletions > 0)) lineCountsText(row.additions, row.deletions) else null,
         row.openPr, cost = cost, costNote = costNote, shared = row.shared)
@@ -662,12 +663,12 @@ internal fun ChatItem(row: ChatSummary, now: Instant, onChat: (String) -> Unit, 
 
 // CHAT_STATUS_GROUP_ORDER (site/src/api/queries/chats.ts:70-77).
 private val statusHeadings = linkedMapOf(
-    "requires_action" to R.string.chat_row_requires_action,
-    "error" to R.string.error,
-    "running" to R.string.working,
-    "interrupting" to R.string.conversation_interrupting,
-    "waiting" to R.string.chat_row_idle,
-    "paused" to R.string.chat_row_paused,
+    ChatStatus.RequiresAction to R.string.chat_row_requires_action,
+    ChatStatus.Error to R.string.error,
+    ChatStatus.Running to R.string.working,
+    ChatStatus.Interrupting to R.string.conversation_interrupting,
+    ChatStatus.Waiting to R.string.chat_row_idle,
+    ChatStatus.Paused to R.string.chat_row_paused,
 )
 
 // Pinned, Shared with you, then date or status sections in the web's order. A

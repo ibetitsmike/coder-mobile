@@ -1,5 +1,6 @@
 package com.coder.agents.alerts
 
+import com.coder.agents.workspaces.BuildStatus
 import com.coder.agents.workspaces.Workspace
 import com.coder.agents.workspaces.WorkspaceBuild
 import org.junit.Assert.assertEquals
@@ -8,9 +9,9 @@ import org.junit.Test
 
 class BuildAlertsTest {
     private val alerts = BuildAlerts("owner")
-    private val build = WorkspaceBuild("build", "starting", "start", "v", "running")
+    private val build = WorkspaceBuild("build", BuildStatus.Starting, "start", "v", BuildStatus.Running)
     private val starting = Workspace("ws", "dev", "owner", "demo", "t", "Linux", build)
-    private val failed = starting.copy(build = build.copy(status = "failed", jobStatus = "failed", error = "Build failed"))
+    private val failed = starting.copy(build = build.copy(status = BuildStatus.Failed, jobStatus = BuildStatus.Failed, error = "Build failed"))
 
     @Test fun `initial failures and unrelated polls do not notify or lose previous observations`() {
         assertTrue(alerts.changes(listOf(starting, failed.copy(id = "other"))).isEmpty())
@@ -20,7 +21,7 @@ class BuildAlertsTest {
         val replacement = failed.copy(build = failed.build.copy(id = "new"))
         assertEquals(listOf(replacement), alerts.changes(listOf(replacement)))
         assertEquals(listOf(starting), alerts.changes(listOf(starting)))
-        assertTrue(alerts.changes(listOf(starting.copy(build = build.copy(status = "running")))).isEmpty())
+        assertTrue(alerts.changes(listOf(starting.copy(build = build.copy(status = BuildStatus.Running)))).isEmpty())
     }
 
     @Test fun `shared rows do not count and a transfer removes an existing alert`() {

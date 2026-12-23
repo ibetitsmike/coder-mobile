@@ -1,5 +1,6 @@
 package com.coder.agents.conversation
 
+import com.coder.agents.chats.ChatStatus
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -26,7 +27,7 @@ class WorkingBlocksTest {
     private fun message(id: Long, vararg parts: JSONObject, role: String = "assistant") =
         ChatMessage(id, role, JSONArray(parts.toList()).content())
     private fun live(vararg parts: JSONObject) = parts.fold(MessageContent()) { content, part -> content.append(part, true) }
-    private fun fold(vararg rows: ChatMessage, status: String = "waiting", stream: MessageContent = MessageContent(),
+    private fun fold(vararg rows: ChatMessage, status: ChatStatus = ChatStatus.Waiting, stream: MessageContent = MessageContent(),
         kept: Set<String> = emptySet(), callout: Boolean = false) =
         Transcript(listOf(prompt) + rows, status, kept = kept, callout = callout).rows(stream).drop(1)
 
@@ -46,7 +47,7 @@ class WorkingBlocksTest {
 
     @Test fun `only the last turn stays active across empty prompts and earlier empty prompts still close work`() {
         val rows = fold(message(2, step), message(3, role = "user"), message(4, second),
-            message(5, role = "user"), message(6, note), message(7, call("c")), status = "running")
+            message(5, role = "user"), message(6, note), message(7, call("c")), status = ChatStatus.Running)
         assertEquals(listOf("steps:1", "steps:1", "Next.", "steps:1"), rows.layout())
         assertEquals(listOf("work:1", "work:3", "6", "work:5"), rows.map { it.key })
     }
@@ -66,7 +67,7 @@ class WorkingBlocksTest {
         val empty = call("e", "execute").put("args", JSONObject().put("command", "   "))
         val output = result("e", 5).put("result", JSONObject().put("output", "discard"))
         val rows = listOf(message(2, step), message(3, empty), message(4, output, role = "tool"), message(5, second))
-        val transcript = Transcript(rows, "waiting")
+        val transcript = Transcript(rows, ChatStatus.Waiting)
         val shown = transcript.rows(MessageContent()).single()
         assertEquals(listOf("a", "b"), shown.blocks.map { (it as MessageBlock.Tool).id })
         assertEquals(2, shown.stepCount)
@@ -80,7 +81,7 @@ class WorkingBlocksTest {
 
     @Test fun `a streamed child target or final result reveals a hidden pending call without changing history`() {
         val partial = call("c", "wait_agent")
-        val running = Transcript(listOf(message(2, partial)), "running")
+        val running = Transcript(listOf(message(2, partial)), ChatStatus.Running)
         val target = result("c", 2).apply { remove("result") }.put("result_delta", """{"chat_id":"other"}""")
         val final = result("c", 4)
         assertTrue(running.rows(MessageContent()).isEmpty())
@@ -100,7 +101,7 @@ class WorkingBlocksTest {
         val spawn = call("spawn", "spawn_agent")
         val command = call("exec", "execute").put("args_delta", """{"command":"test"""")
         val args = names.map { call(it, it).put("args", JSONObject().put("chat_id", "c")) }
-        val transcript = Transcript(emptyList(), "running")
+        val transcript = Transcript(emptyList(), ChatStatus.Running)
         assertTrue(transcript.rows(live(*empty.toTypedArray())).isEmpty())
         val initial = transcript.rows(live(*empty.toTypedArray(), spawn, command)).single()
         assertEquals(2, initial.stepCount)
@@ -112,7 +113,7 @@ class WorkingBlocksTest {
     @Test fun `folded narration retains stream ownership when idle precedes the stored reply`() {
         val prior = message(2, text("**Stored").put("narration", true), step)
         val pending = live(text("**Act").put("narration", true), text("ive").put("narration", true), second)
-        val group = fold(prior, status = "waiting", stream = pending).single()
+        val group = fold(prior, status = ChatStatus.Waiting, stream = pending).single()
         assertTrue(group.steps && group.live)
         val text = group.blocks.filterIsInstance<MessageBlock.Text>()
         assertEquals(listOf("**Stored" to false, "**Active" to true), text.map { it.value to it.live })
@@ -120,9 +121,9 @@ class WorkingBlocksTest {
 
     @Test fun `live narration and interleaved answers sit between work until the turn ends`() {
         val content = arrayOf(narration, step, note, second, answer)
-        val stream = fold(status = "running", stream = live(*content))
+        val stream = fold(status = ChatStatus.Running, stream = live(*content))
         val row = message(2, *content)
-        val running = fold(row, status = "running")
+        val running = fold(row, status = ChatStatus.Running)
         assertEquals(listOf("On it.", "steps:1", "Next.", "steps:1", "Done."), stream.layout())
         assertEquals(stream.layout(), running.layout())
         for (rows in listOf(stream, running)) assertEquals(5, rows.distinctBy { it.key }.size)
@@ -141,7 +142,7 @@ class WorkingBlocksTest {
         val recent = message(4, note)
         val history = listOf(prompt, message(2, step), message(3, result("a", 4), role = "tool"), recent)
         val stream = live(second, answer, call("c"))
-        fun work(messages: List<ChatMessage>) = Transcript(messages, "running", hasMore = true, streamAfter = recent.id)
+        fun work(messages: List<ChatMessage>) = Transcript(messages, ChatStatus.Running, hasMore = true, streamAfter = recent.id)
             .rows(stream).filter { it.steps }
         val initial = work(listOf(recent))
         val loaded = work(history)
@@ -158,7 +159,7 @@ class WorkingBlocksTest {
     @Test fun `earlier turns finish even while a later one works or parks`() {
         val history = arrayOf(message(2, step), message(3, note), message(4, second, answer),
             prompt.copy(id = 5), message(6, call("c"), note, call("d")), message(7, answer))
-        for (status in listOf("running", "requires_action", "interrupting")) {
+        for (status in listOf(ChatStatus.Running, ChatStatus.RequiresAction, ChatStatus.Interrupting)) {
             val rows = fold(*history, status = status)
             assertEquals(listOf("steps:2", "Done.", "Go", "steps:1", "Next.", "steps:1", "Done."), rows.layout())
         }
@@ -172,16 +173,16 @@ class WorkingBlocksTest {
         assertEquals(listOf("Checking", "Done."), fold(message(2, thought), message(3, answer)).layout())
         assertEquals(listOf("CheckingDone."), fold(message(2, thought, answer)).layout())
         assertEquals(listOf("steps:0", "Done."), fold(message(2, narration, answer)).layout())
-        val start = fold(status = "running", stream = live(thought)).single()
+        val start = fold(status = ChatStatus.Running, stream = live(thought)).single()
         assertTrue(start.steps)
         assertTrue(start.endsLive)
         val output = live(thought, answer)
-        assertEquals(listOf("CheckingDone."), fold(status = "running", stream = output).layout())
-        val kept = fold(status = "running", stream = output, kept = setOf(start.key))
+        assertEquals(listOf("CheckingDone."), fold(status = ChatStatus.Running, stream = output).layout())
+        val kept = fold(status = ChatStatus.Running, stream = output, kept = setOf(start.key))
         assertEquals(listOf("steps:0", "Done."), kept.layout())
         assertFalse(kept.first().endsLive)
         assertEquals(start.expansionKeys, kept.first().expansionKeys)
-        assertTrue(fold(status = "running").isEmpty())
+        assertTrue(fold(status = ChatStatus.Running).isEmpty())
     }
 
     @Test fun `prompt and action boundaries protect entire messages not just the last tool`() {
@@ -199,11 +200,11 @@ class WorkingBlocksTest {
 
     @Test fun `an unresolved parked call stays outside work and callouts do not swallow streamed blocks`() {
         val waiting = message(2, narration, step)
-        assertEquals(waiting.content.blocks, fold(waiting, status = "requires_action").single().blocks)
+        assertEquals(waiting.content.blocks, fold(waiting, status = ChatStatus.RequiresAction).single().blocks)
         val result = message(3, result("a", 4), role = "tool")
-        assertEquals(listOf("On it.", "steps:1"), fold(waiting, result, status = "requires_action").layout())
+        assertEquals(listOf("On it.", "steps:1"), fold(waiting, result, status = ChatStatus.RequiresAction).layout())
         val parts = live(thought, second)
-        for (rows in listOf(fold(status = "interrupting", stream = parts), fold(status = "running", stream = parts, callout = true))) {
+        for (rows in listOf(fold(status = ChatStatus.Interrupting, stream = parts), fold(status = ChatStatus.Running, stream = parts, callout = true))) {
             assertFalse(rows.single().steps)
             assertEquals(parts.blocks, rows.single().blocks)
         }
@@ -214,7 +215,7 @@ class WorkingBlocksTest {
         val b = JSONObject(thought.toString()).put("created_at", at(6)).put("completed_at", at(7))
         val body = message(2, a, step, note, b, second)
         val results = message(3, result("a", 5), result("b", 9), role = "tool")
-        val split = fold(body, results, status = "requires_action").filter { it.steps }
+        val split = fold(body, results, status = ChatStatus.RequiresAction).filter { it.steps }
         assertEquals(listOf(0L, 6000L), split.map { it.work.start })
         assertEquals(listOf(5000L, 3000L), split.map { it.work.duration })
         assertEquals(9000L, fold(body, results).single().work.duration)
@@ -240,7 +241,7 @@ class WorkingBlocksTest {
 
     @Test fun `a hidden streaming search belongs with the citation and not the earlier tool`() {
         val parts = arrayOf(note, hidden, found, step, text("Next section"), second, answer, source)
-        val rows = fold(status = "running", stream = live(*parts))
+        val rows = fold(status = ChatStatus.Running, stream = live(*parts))
         assertEquals(listOf("Next.", "steps:1", "Next section", "steps:2", "Done."), rows.layout())
         assertEquals(listOf(0, 1), rows.filter { it.steps }.map { it.work.hiddenSteps })
         assertTrue(rows[3].blocks.contains(MessageBlock.Citations))
@@ -250,8 +251,8 @@ class WorkingBlocksTest {
         val search = call("s", "web_search").put("provider_executed", true).put("created_at", at(3))
         val result = result("s", 4).put("tool_name", "web_search").put("provider_executed", true)
         val pieces = arrayOf(note, search, result, source, answer)
-        val stream = fold(status = "running", stream = live(*pieces))
-        val persisted = fold(message(2, *pieces), status = "running")
+        val stream = fold(status = ChatStatus.Running, stream = live(*pieces))
+        val persisted = fold(message(2, *pieces), status = ChatStatus.Running)
         for (rows in listOf(stream, persisted)) {
             assertEquals(listOf("Next.", "steps:1", "Done."), rows.layout())
             assertEquals(3000L, rows[1].work.start)
@@ -266,7 +267,7 @@ class WorkingBlocksTest {
     @Test fun `interrupted detached results join the next step once or extend the previous one`() {
         val separate = message(3, hidden, found)
         val history = arrayOf(message(2, step, note), separate, message(4, second), message(5, answer))
-        val rows = fold(*history, status = "running").filter { it.steps }
+        val rows = fold(*history, status = ChatStatus.Running).filter { it.steps }
         assertEquals(listOf(1, 2), rows.map { it.stepCount })
         assertEquals(3000L, rows.last().work.start)
         val ended = fold(separate, message(4, note), message(5, second), message(6, answer))
@@ -280,8 +281,8 @@ class WorkingBlocksTest {
     @Test fun `provider without citations or visible tools never creates its own work row`() {
         for (parts in listOf(arrayOf(hidden, found, answer), arrayOf(hidden, found))) {
             val live = live(*parts)
-            assertFalse(fold(status = "running", stream = live).any { it.steps })
-            assertEquals(2, fold(message(2, step), status = "running", stream = live).first().stepCount)
+            assertFalse(fold(status = ChatStatus.Running, stream = live).any { it.steps })
+            assertEquals(2, fold(message(2, step), status = ChatStatus.Running, stream = live).first().stepCount)
             assertFalse(fold(message(2, *parts)).any { it.steps })
             val work = fold(message(2, step), message(3, *parts)).first()
             assertEquals(2, work.stepCount)
@@ -292,7 +293,7 @@ class WorkingBlocksTest {
 
     @Test fun `a cited search starts its own clock beside earlier stored work`() {
         val stream = live(note, hidden, found, text("Mid."), source)
-        val rows = fold(message(2, step), status = "running", stream = stream)
+        val rows = fold(message(2, step), status = ChatStatus.Running, stream = stream)
         assertEquals(listOf("steps:1", "Next.", "steps:1", "Mid."), rows.layout())
         val work = rows.filter { it.steps }.map { it.work }
         assertEquals(listOf(1000L, 3000L), work.map { it.start })

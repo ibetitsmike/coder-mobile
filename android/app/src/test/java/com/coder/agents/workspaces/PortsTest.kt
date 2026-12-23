@@ -27,7 +27,7 @@ import org.junit.Test
 
 class PortsTest {
     private val origin = "https://coder.example.com/".toHttpUrl()
-    private val row = Workspace("w", "dev", "me", "demo", "t", "Docker", WorkspaceBuild("b", "running", "start", "v", "succeeded"))
+    private val row = Workspace("w", "dev", "me", "demo", "t", "Docker", WorkspaceBuild("b", BuildStatus.Running, "start", "v", BuildStatus.Succeeded))
     private val agent = WorkspaceAgent("a", "main", "connected", "ready", displayApps = listOf("port_forwarding_helper"))
     private val host = PortForwardHost("*.apps.example.com", "main", "dev", "demo")
 

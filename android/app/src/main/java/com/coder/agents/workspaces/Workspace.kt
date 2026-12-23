@@ -9,10 +9,10 @@ import org.json.JSONObject
 
 internal data class WorkspaceBuild(
     val id: String,
-    val status: String,
+    val status: BuildStatus,
     val transition: String,
     val version: String?,
-    val jobStatus: String?,
+    val jobStatus: BuildStatus?,
     val error: String? = null,
     val queuePosition: Int = 0,
     val queueSize: Int = 0,
@@ -25,12 +25,7 @@ internal data class WorkspaceBuild(
     val maxDeadline: Instant? = null,
     val updated: Instant? = null,
 ) {
-    val active get() = status.isActiveBuild()
-}
-
-internal fun String?.isActiveBuild() = when (this) {
-    "pending", "starting", "stopping", "deleting", "canceling" -> true
-    else -> false
+    val active get() = status.changing
 }
 
 internal data class Workspace(
@@ -75,10 +70,10 @@ internal fun decodeWorkspaceBuild(row: JSONObject, workspaceId: String): Workspa
     val job = row.optJSONObject("job")
     return WorkspaceBuild(
         id = row.id("id"),
-        status = row.string("status").orEmpty(),
+        status = BuildStatus.of(row.string("status").orEmpty()),
         transition = row.string("transition").orEmpty(),
         version = row.string("template_version_id")?.takeIf(::validWorkspaceId),
-        jobStatus = job?.string("status"),
+        jobStatus = job?.string("status")?.let(BuildStatus::of),
         error = job?.string("error"),
         queuePosition = job?.optInt("queue_position") ?: 0,
         queueSize = job?.optInt("queue_size") ?: 0,

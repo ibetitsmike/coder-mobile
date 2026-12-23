@@ -44,6 +44,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.coder.agents.R
 import com.coder.agents.ui.theme.CoderTheme
+import com.coder.agents.workspaces.BuildStatus
 import com.coder.agents.workspaces.WorkspaceFilterChoices
 import com.coder.agents.workspaces.WorkspaceQuery
 import com.coder.agents.workspaces.workspaceStatuses
@@ -170,7 +171,7 @@ private fun NameRow(label: Int, names: List<Pair<String, String>>, current: Stri
 }
 
 @Composable
-private fun StatusRow(status: String, selected: Boolean, onSelect: () -> Unit) {
+private fun StatusRow(status: BuildStatus, selected: Boolean, onSelect: () -> Unit) {
     val (dot, ring) = statusDot(status)
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
         .selectable(selected, onClick = onSelect),
@@ -178,28 +179,20 @@ private fun StatusRow(status: String, selected: Boolean, onSelect: () -> Unit) {
         Box(Modifier.size(16.dp).background(ring, CircleShape), contentAlignment = Alignment.Center) {
             Box(Modifier.size(10.dp).background(dot, CircleShape))
         }
-        Text(statusLabel(status), Modifier.weight(1f), style = CoderTheme.type.listTitle,
+        Text(status.label?.let { stringResource(it) } ?: status.wire, Modifier.weight(1f), style = CoderTheme.type.listTitle,
             maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (selected) Icon(painterResource(R.drawable.ic_check), null, Modifier.size(20.dp))
     }
 }
 
-@Composable
-private fun statusLabel(status: String): String = stringResource(when (status) {
-    "running" -> R.string.conversation_running
-    "stopped" -> R.string.workspace_status_stopped
-    "failed" -> R.string.workspace_status_failed
-    else -> R.string.workspace_status_pending
-})
-
 // The status indicator's variants (WorkspaceStatusBadge.swift dotVariants).
 @Composable
-private fun statusDot(status: String): Pair<Color, Color> {
+private fun statusDot(status: BuildStatus): Pair<Color, Color> {
     val colors = CoderTheme.colors
     return when (status) {
-        "running" -> colors.contentSuccess to colors.badgeGreenSurface
-        "pending" -> colors.badgeSkyContent to colors.badgeSkySurface
-        "failed" -> colors.contentDestructive to colors.badgeRedSurface
+        BuildStatus.Running -> colors.contentSuccess to colors.badgeGreenSurface
+        BuildStatus.Pending -> colors.badgeSkyContent to colors.badgeSkySurface
+        BuildStatus.Failed -> colors.contentDestructive to colors.badgeRedSurface
         else -> colors.contentSecondary to colors.surfaceTertiary
     }
 }

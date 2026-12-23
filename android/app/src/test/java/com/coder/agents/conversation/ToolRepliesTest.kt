@@ -1,6 +1,7 @@
 package com.coder.agents.conversation
 
 import com.coder.agents.auth.HttpFailure
+import com.coder.agents.chats.ChatStatus
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okio.Buffer
 import org.json.JSONObject
@@ -15,7 +16,7 @@ class ToolRepliesTest {
     private val requests = ConversationRequests("https://coder.example.com".toHttpUrl(), "c")
     private val settings = ChatSettings.decode(JSONObject("""{"owner_id":"user","plan_mode":"plan","mcp_server_ids":["a"]}"""))
     private val model = ChatModel("m", "model", "p", "provider", emptyList(), null)
-    private val record = ChatRecord("title", "waiting", false, null, null, settings, owned = true)
+    private val record = ChatRecord("title", ChatStatus.Waiting, false, null, null, settings, owned = true)
     private val editor = Composer(ComposerDraft("existing"), ModelCatalog(listOf(model), null, false), connected = true)
     private fun call(id: String, name: String = "ask_user_question") = ChatMessage(id.toLong(), "assistant",
         MessageContent(listOf(MessageBlock.Tool(id, name, null, false)), mapOf(id to ToolResult(null, false, false, ""))))

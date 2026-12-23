@@ -35,6 +35,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.coder.agents.R
+import com.coder.agents.chats.ChatStatus
 import com.coder.agents.conversation.*
 import com.coder.agents.ui.theme.CoderTheme
 import kotlinx.coroutines.flow.drop
@@ -341,7 +342,7 @@ internal fun EditAndQueue(view: ConversationView, onCancel: (ComposerEdit) -> Un
                 Icon(painterResource(R.drawable.ic_queue_edit), null, Modifier.size(16.dp), tint = colors.contentWarning)
                 Text(stringResource(if (history) R.string.composer_editing_history else R.string.composer_editing),
                     Modifier.weight(1f).padding(vertical = 6.dp), style = type.caption, color = colors.contentWarning)
-                val cancel = stringResource(if (!history && view.status == "paused") R.string.composer_cancel_paused else R.string.composer_cancel)
+                val cancel = stringResource(if (!history && view.status == ChatStatus.Paused) R.string.composer_cancel_paused else R.string.composer_cancel)
                 IconButton(onClick = { onCancel(edit) }, enabled = if (history) state.pending == null else view.canChangeQueue) {
                     Icon(painterResource(R.drawable.ic_queue_remove), cancel, Modifier.size(18.dp), tint = colors.contentSecondary)
                 }

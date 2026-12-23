@@ -100,9 +100,9 @@ class WorkspaceDetailFeedTest {
             "/api/v2/workspaceagents/a1/watch-metadata-ws" to { listener -> openSocket(listener) })))
         val job = launch { feed.run("w") }
         withTimeout(3000) {
-            while (feed.workspace?.build?.status != "stopped") delay(10)
+            while (feed.workspace?.build?.status != BuildStatus.Stopped) delay(10)
         }
-        assertEquals("stopped", feed.workspace!!.build.status)
+        assertEquals(BuildStatus.Stopped, feed.workspace!!.build.status)
         // The initial fetch and the socket open both refresh, frames never do.
         assertEquals(2, workspaceGets.get())
         job.cancelAndJoin()
@@ -111,14 +111,14 @@ class WorkspaceDetailFeedTest {
     @Test fun `following an unlisted workspace survives errors and ends when it is deleted`() = runTest {
         val answers = ArrayDeque(listOf(200 to "stopping", 500 to "", 200 to "stopped", 410 to ""))
         val times = mutableListOf<Long>()
-        val shown = mutableListOf<String?>()
+        val shown = mutableListOf<BuildStatus?>()
         val routing: (Request) -> Response = {
             times += testScheduler.currentTime
             val (code, status) = answers.removeFirst()
             body(code, if (code == 200) workspaceJson(status).toString() else "{}")
         }
         detailFeed(routing, socketFactory(emptyMap())).follow("w") { shown += it?.build?.status }
-        assertEquals(listOf("stopping", "stopped", null), shown)
+        assertEquals(listOf(BuildStatus.Stopping, BuildStatus.Stopped, null), shown)
         assertEquals(listOf(0L, 5_000L, 35_000L, 65_000L), times)
         answers += 200 to "deleted"
         detailFeed(routing, socketFactory(emptyMap())).follow("w") { shown += it?.build?.status }
@@ -134,7 +134,7 @@ class WorkspaceDetailFeedTest {
             })))
         val listed = decodeWorkspace(workspaceJson("running"))
         val job = launch { feed.run("w") }
-        withTimeout(3000) { while (feed.current(listed).build.status != "stopped") delay(10) }
+        withTimeout(3000) { while (feed.current(listed).build.status != BuildStatus.Stopped) delay(10) }
         assertNull(feed.failure)
         job.cancelAndJoin()
     }
@@ -264,7 +264,7 @@ class WorkspaceDetailFeedTest {
         val feed = detailFeed(routing, socketFactory(emptyMap()))
         val job = launch { feed.run("w") }
         withTimeout(3000) { while (feed.workspace == null) delay(10) }
-        assertEquals("running", feed.current(decodeWorkspace(workspaceJson("running"))).build.status)
+        assertEquals(BuildStatus.Running, feed.current(decodeWorkspace(workspaceJson("running"))).build.status)
         job.cancelAndJoin()
     }
 

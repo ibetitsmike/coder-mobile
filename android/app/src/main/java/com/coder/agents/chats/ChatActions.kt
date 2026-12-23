@@ -2,7 +2,6 @@ package com.coder.agents.chats
 
 import com.coder.agents.conversation.ConversationRequests
 import com.coder.agents.conversation.archive
-import com.coder.agents.conversation.isActiveTurn
 import com.coder.agents.conversation.jsonBody
 import com.coder.agents.conversation.nilUuid
 import com.coder.agents.conversation.validResourceId
@@ -20,8 +19,8 @@ internal enum class ChatAction {
 internal enum class FamilyBlock { Active, Paused }
 
 internal val ChatSummary.block: FamilyBlock? get() = when {
-    status.isActiveTurn() || children.any { it.status.isActiveTurn() } -> FamilyBlock.Active
-    status == "paused" || children.any { it.status == "paused" } -> FamilyBlock.Paused
+    status.active || children.any { it.status.active } -> FamilyBlock.Active
+    status == ChatStatus.Paused || children.any { it.status == ChatStatus.Paused } -> FamilyBlock.Paused
     else -> null
 }
 

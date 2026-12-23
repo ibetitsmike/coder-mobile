@@ -87,7 +87,7 @@ internal object WorkspaceNotices {
         val all = buildList {
             val version = data.version?.takeIf { it.id == workspace.activeVersion }
             if (workspace.outdated && version != null) add(update(workspace, version, data.autostartMismatch, format))
-            if (workspace.build.status == "running" && !workspace.health.healthy) {
+            if (workspace.build.status == BuildStatus.Running && !workspace.health.healthy) {
                 add(unhealthy(workspace, format))
             }
             if (data.advancedScheduling) workspace.dormantAt?.let { add(dormant(workspace, it, now, locale, zone, format)) }
@@ -122,7 +122,7 @@ internal object WorkspaceNotices {
 
     // Whether the build waits in a provisioner queue. The notice shows
     // pendingDelaySeconds after the build was created.
-    fun isQueued(workspace: Workspace) = workspace.build.status == "pending" && workspace.build.queueSize > 0
+    fun isQueued(workspace: Workspace) = workspace.build.status == BuildStatus.Pending && workspace.build.queueSize > 0
 
     // Seconds until a queued build's notice shows, zero or less once it shows;
     // null when the build is not queued or has no recorded creation time.

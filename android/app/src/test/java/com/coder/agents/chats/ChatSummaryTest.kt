@@ -24,7 +24,7 @@ class ChatSummaryTest {
         assertEquals(21, chats.size)
         val running = chats.first { it.id == "100000a8-0000-4000-8000-000000000168" }
         assertEquals("[redacted 15 chars]", running.title)
-        assertEquals("running", running.status)
+        assertEquals(ChatStatus.Running, running.status)
         assertEquals(Instant.parse("2026-02-01T19:51:00.001191Z"), running.updatedAt)
         assertFalse(running.unread)
         assertEquals(0, running.pinOrder)
@@ -53,7 +53,7 @@ class ChatSummaryTest {
                 "updated_at":"2026-02-01T05:05:00.000305Z","parent_chat_id":"p1"}""",
         )
         assertEquals(listOf("c1"), chats.map { it.id })
-        assertEquals("brand_new_status", chats[0].status)
+        assertEquals(ChatStatus.Unknown("brand_new_status"), chats[0].status)
         assertEquals(2, chats[0].pinOrder)
         assertNull(chats[0].projectId)
         assertNull(chats[0].summary)

@@ -1,6 +1,7 @@
 package com.coder.agents.conversation
 
 import com.coder.agents.answer
+import com.coder.agents.chats.ChatStatus
 import com.coder.agents.chats.ChatSummary
 import com.coder.agents.testAccount
 import com.coder.agents.testSession
@@ -249,7 +250,7 @@ class ConversationFeedTest {
             if (count.get() == 3) 503 to "" else 200 to chat
         }) { 200 to newest }
         fun event(kind: String, title: String, time: Long): ChatWatch {
-            val summary = ChatSummary("c", title, "waiting", Instant.EPOCH, titleUpdatedAt = Instant.ofEpochSecond(time))
+            val summary = ChatSummary("c", title, ChatStatus.Waiting, Instant.EPOCH, titleUpdatedAt = Instant.ofEpochSecond(time))
             return ChatWatch(kind, summary, null, null, null)
         }
         withTimeout(5000) {
@@ -299,7 +300,7 @@ class ConversationFeedTest {
             assertEquals("snapshot_version=9", third.request().url.query)
             feed.view.first { it.notice == null && it.composer.connected }
             third.listener.onMessage(third, """[{"type":"error","error":{"message":"failed"}}]""")
-            feed.view.first { it.status == "error" }
+            feed.view.first { it.status == ChatStatus.Error }
             third.listener.onFailure(third, IOException(), null)
             assertNull(feed.view.first { !it.composer.connected }.notice)
             job.cancelAndJoin()

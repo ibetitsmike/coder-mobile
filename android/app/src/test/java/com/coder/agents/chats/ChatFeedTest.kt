@@ -25,7 +25,7 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ChatFeedTest {
-    private val first = List(50) { ChatSummary("$it", "Title $it", "running", Instant.EPOCH) }
+    private val first = List(50) { ChatSummary("$it", "Title $it", ChatStatus.Running, Instant.EPOCH) }
 
     @Test fun `pagination uses raw offset and reconnect refetches all pages without duplicates`() = runBlocking {
         val offsets = Channel<Int>(Channel.UNLIMITED)
@@ -209,7 +209,7 @@ class ChatFeedTest {
         }
         // A row that no longer matches Working stays until the refetch, also when it is read or pinned.
         val working = ChatQuery(ChatFilter.Working.apply(ChatFilters.default))
-        val waiting = listOf(rows[0].copy(status = "waiting"))
+        val waiting = listOf(rows[0].copy(status = ChatStatus.Waiting))
         assertEquals(listOf("0"), working.preview(waiting, "0", ChatEdit.Read(true)).map { it.id })
         assertEquals(listOf("0"), working.preview(waiting, "0", ChatEdit.Pin(true)).map { it.id })
     }
@@ -309,7 +309,7 @@ class ChatFeedTest {
     }
 
     @Test fun `accepted inserts follow the archive, unread, chat status and project filters`() {
-        val row = ChatSummary("c", "Title", "waiting", Instant.EPOCH)
+        val row = ChatSummary("c", "Title", ChatStatus.Waiting, Instant.EPOCH)
         assertTrue(ChatQuery().accepts(row))
         assertFalse(ChatQuery().accepts(row.copy(archived = true)))
         assertTrue(ChatQuery(ChatFilters(archived = true)).accepts(row.copy(archived = true)))
@@ -317,8 +317,8 @@ class ChatFeedTest {
         assertTrue(ChatQuery(ChatFilters(unread = true)).accepts(row.copy(unread = true)))
         assertFalse(ChatQuery(ChatFilters(unread = true)).accepts(row))
         val working = ChatQuery(ChatFilter.Working.apply(ChatFilters.default))
-        assertTrue(working.accepts(row.copy(status = "running")))
-        assertTrue(working.accepts(row.copy(status = "interrupting")))
+        assertTrue(working.accepts(row.copy(status = ChatStatus.Running)))
+        assertTrue(working.accepts(row.copy(status = ChatStatus.Interrupting)))
         assertFalse(working.accepts(row))
         assertFalse(ChatQuery(projectId = "p").accepts(row))
         assertTrue(ChatQuery(projectId = "p").accepts(row.copy(projectId = "p")))
@@ -327,7 +327,7 @@ class ChatFeedTest {
     @Test fun `a merged row stays in a filtered list until refetch and a search row drops when it stops matching`() = runBlocking {
         val filters = ChatFilter.Working.apply(ChatFilters.default)
         val row = first[0]
-        val merged = row.copy(status = "waiting", updatedAt = Instant.EPOCH.plusSeconds(60))
+        val merged = row.copy(status = ChatStatus.Waiting, updatedAt = Instant.EPOCH.plusSeconds(60))
         val refetch = CompletableDeferred<ChatPage>()
         val calls = Channel<Int>(Channel.UNLIMITED)
         var n = 0
@@ -340,10 +340,10 @@ class ChatFeedTest {
             assertEquals(1, calls.receive())
             feed.update(ChatWatch("status_change", merged, null, null, null))
             // The event refetches, but until the response lands the row stays in place.
-            assertEquals(listOf("waiting"), feed.rows!!.map { it.status })
+            assertEquals(listOf(ChatStatus.Waiting), feed.rows!!.map { it.status })
             refetch.complete(ChatPage(listOf(row), 1))
             assertEquals(2, calls.receive())
-            assertEquals(listOf("running"), feed.rows!!.map { it.status })
+            assertEquals(listOf(ChatStatus.Running), feed.rows!!.map { it.status })
         }
         job.cancelAndJoin()
 
@@ -361,7 +361,7 @@ class ChatFeedTest {
             assertTrue(searched.rows!!.isEmpty())
             search.complete(ChatPage(listOf(row.copy(title = "fix")), 1))
             assertEquals(102, calls.receive())
-            assertEquals(listOf("running"), searched.rows!!.map { it.status })
+            assertEquals(listOf(ChatStatus.Running), searched.rows!!.map { it.status })
         }
         searchJob.cancelAndJoin()
     }

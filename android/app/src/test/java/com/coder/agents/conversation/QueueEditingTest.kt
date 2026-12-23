@@ -1,6 +1,7 @@
 package com.coder.agents.conversation
 
 import com.coder.agents.auth.HttpFailure
+import com.coder.agents.chats.ChatStatus
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -12,7 +13,7 @@ import org.junit.Test
 class QueueEditingTest {
     private val row = QueuedMessage(5, "queue", TurnInput("original").content().content(), false, "demo", ComposerDraft("original"))
     private val settings = ChatSettings.decode(JSONObject("""{"owner_id":"owner","organization_id":"org"}"""))
-    private val record = ChatRecord("title", "waiting", false, null, null, settings, owned = true)
+    private val record = ChatRecord("title", ChatStatus.Waiting, false, null, null, settings, owned = true)
     private val model = ChatModel("demo", "Name", "p", "Provider", listOf("low", "high"), "low")
     private val history = ConversationState("c", emptyList(), listOf(row), false, 2)
     private val composer = Composer(catalog = ModelCatalog(listOf(model), null, false), connected = true,
@@ -117,7 +118,7 @@ class QueueEditingTest {
     }
 
     @Test fun `remote editing respects existing user input and pauses other edits until finished`() {
-        val updated = history.copy(status = "paused", queue = listOf(row.copy(editing = true), row.copy(id = 7)))
+        val updated = history.copy(status = ChatStatus.Paused, queue = listOf(row.copy(editing = true), row.copy(id = 7)))
         val remote = view.copy(history = updated).followQueue()
         assertEquals(5L, remote.composer.editing?.id)
         assertFalse(remote.accepts(QueueChange.Edit(7, true)))

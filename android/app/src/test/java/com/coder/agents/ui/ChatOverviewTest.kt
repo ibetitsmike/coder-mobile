@@ -2,12 +2,14 @@ package com.coder.agents.ui
 
 import com.coder.agents.R
 import com.coder.agents.chats.ChatDiff
+import com.coder.agents.chats.ChatStatus
 import com.coder.agents.chats.ChatSummary
 import com.coder.agents.chats.DiffRef
 import com.coder.agents.conversation.BoundAgent
 import com.coder.agents.conversation.BoundWorkspace
 import com.coder.agents.git.LocalRepository
 import com.coder.agents.git.WorkingTree
+import com.coder.agents.workspaces.BuildStatus
 import java.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -16,7 +18,7 @@ import org.junit.Test
 
 class ChatOverviewTest {
     private val now = Instant.parse("2026-02-03T10:00:00Z")
-    private val chat = ChatSummary("id", "Chat", "waiting", Instant.EPOCH)
+    private val chat = ChatSummary("id", "Chat", ChatStatus.Waiting, Instant.EPOCH)
     private val pr = ChatDiff(DiffRef("https://github.com/coder/coder.git", "dev"), "open", null, 0, 0, number = 1)
 
     private fun branches(vararg diffs: ChatDiff, primary: ChatDiff? = null) =
@@ -74,25 +76,26 @@ class ChatOverviewTest {
     }
 
     @Test fun `subagents that need the user come first and idle ones last`() {
-        val children = listOf("waiting", "running", "error", "waiting", "requires_action", "running", "paused")
+        val children = listOf(ChatStatus.Waiting, ChatStatus.Running, ChatStatus.Error, ChatStatus.Waiting,
+            ChatStatus.RequiresAction, ChatStatus.Running, ChatStatus.Paused)
             .mapIndexed { index, status -> ChatSummary("$index", "Child", status, Instant.EPOCH) }
-        val overview = ChatOverview(chat.copy(children = children), WorkingTree(), mapOf("0" to "running"))
+        val overview = ChatOverview(chat.copy(children = children), WorkingTree(), mapOf("0" to ChatStatus.Running))
         assertEquals(listOf("2", "4", "0", "1", "5"), overview.subagents.map { it.id })
-        assertEquals("running", overview.subagents[2].status)
+        assertEquals(ChatStatus.Running, overview.subagents[2].status)
         assertEquals(7, overview.subagentCount)
         assertEquals(6, overview.activeSubagents)
     }
 
-    private val running = BoundWorkspace("ws", status = "running")
+    private val running = BoundWorkspace("ws", status = BuildStatus.Running)
     private val agent = BoundAgent("a", "main", true, false, status = "connected", lifecycle = "ready")
     private fun status(workspace: BoundWorkspace, agent: BoundAgent? = this.agent) = overviewStatus(workspace, agent, now)
 
     @Test fun `the workspace row shows the build status`() {
         assertEquals(OverviewStatus(R.string.conversation_running), status(running))
-        assertEquals(OverviewStatus(R.string.workspace_status_stopped), status(running.copy(status = "stopped")))
-        assertEquals(OverviewStatus(R.string.workspace_status_failed, warning = true), status(running.copy(status = "failed")))
+        assertEquals(OverviewStatus(R.string.workspace_status_stopped), status(running.copy(status = BuildStatus.Stopped)))
+        assertEquals(OverviewStatus(R.string.workspace_status_failed, warning = true), status(running.copy(status = BuildStatus.Failed)))
         assertEquals(OverviewStatus(R.string.overview_loading), status(running.copy(status = null)))
-        val pending = running.copy(status = "pending", queuePosition = 2, queueSize = 5)
+        val pending = running.copy(status = BuildStatus.Pending, queuePosition = 2, queueSize = 5)
         assertEquals(OverviewStatus(R.string.overview_queue, "2"), status(pending))
         assertEquals(OverviewStatus(R.string.workspace_status_pending), status(pending.copy(queueSize = 0)))
     }

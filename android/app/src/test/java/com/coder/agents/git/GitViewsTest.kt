@@ -1,6 +1,7 @@
 package com.coder.agents.git
 
 import com.coder.agents.chats.ChatDiff
+import com.coder.agents.chats.ChatStatus
 import com.coder.agents.chats.ChatSummary
 import com.coder.agents.chats.DiffRef
 import java.time.Instant
@@ -14,7 +15,7 @@ class GitViewsTest {
     private val branch = pr.copy(ref = DiffRef("origin", "main"), state = "", url = null)
     private val repo = LocalRepository("/work/api", "dev", "origin", "patch")
     private val working = WorkingTree(mapOf(repo.root to repo))
-    private val chat = ChatSummary("id", "Chat", "waiting", Instant.EPOCH, diffs = listOf(branch, legacy, pr), primary = pr)
+    private val chat = ChatSummary("id", "Chat", ChatStatus.Waiting, Instant.EPOCH, diffs = listOf(branch, legacy, pr), primary = pr)
 
     @Test fun `only the primary can be keyless and a removed working repo falls back to the tracked primary`() {
         val views = GitViews(chat, working)

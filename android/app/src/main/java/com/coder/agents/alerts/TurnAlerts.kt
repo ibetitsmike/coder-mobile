@@ -1,5 +1,6 @@
 package com.coder.agents.alerts
 
+import com.coder.agents.chats.ChatStatus
 import com.coder.agents.chats.ChatSummary
 import com.coder.agents.chats.eligibleForAttention
 import com.coder.agents.chats.toChatSummary
@@ -22,7 +23,7 @@ import org.json.JSONObject
 internal data class Turn(
     val id: String,
     val title: String,
-    val status: String,
+    val status: ChatStatus,
     val updated: Instant,
     val summary: String?,
     val kind: NotificationKind?,
@@ -53,11 +54,11 @@ internal class TurnAlerts(private val user: String) {
             old?.status == chat.status -> old.copy(title = chat.title, updated = chat.updatedAt)
             else -> {
                 val kind = when (chat.status) {
-                    "running", "interrupting" -> NotificationKind.Working
-                    "requires_action" -> NotificationKind.NeedsYou
-                    "waiting", "paused" -> NotificationKind.Finishes.takeIf { old?.status == "running" }
-                    "error" -> NotificationKind.Failures.takeIf { old != null || event == "status_change" }
-                    else -> null
+                    ChatStatus.Running, ChatStatus.Interrupting -> NotificationKind.Working
+                    ChatStatus.RequiresAction -> NotificationKind.NeedsYou
+                    ChatStatus.Waiting, ChatStatus.Paused -> NotificationKind.Finishes.takeIf { old?.status == ChatStatus.Running }
+                    ChatStatus.Error -> NotificationKind.Failures.takeIf { old != null || event == "status_change" }
+                    is ChatStatus.Unknown -> null
                 }
                 val body = when (kind) {
                     NotificationKind.Failures -> chat.error?.trim()?.ifBlank { null }
@@ -74,7 +75,7 @@ internal class TurnAlerts(private val user: String) {
 }
 
 internal fun ConversationView.workingStep(): String? {
-    if (status != "running" || record?.owned != true || record.archived) return null
+    if (status != ChatStatus.Running || record?.owned != true || record.archived) return null
     val block = history?.shownLive?.blocks?.lastOrNull { it is MessageBlock.Text } as? MessageBlock.Text ?: return null
     if (!block.narration || block.reasoning) return null
     return block.value.lineSequence().firstOrNull { it.isNotBlank() }?.trim()?.take(160)
@@ -99,7 +100,7 @@ internal suspend fun Turn.request(
     val chat = raw.toChatSummary(includeChildren = false)
     if (!chat.eligibleForAttention(user) || chat.id != id || chat.status != status || chat.updatedAt != updated) return null
     return when (action) {
-        TurnAction.Stop -> if (status == "running") requests.interrupt() else null
+        TurnAction.Stop -> if (status == ChatStatus.Running) requests.interrupt() else null
         is TurnAction.Answer -> {
             if (kind != NotificationKind.Finishes || action.text.isBlank() || action.question.questions.size != 1) return null
             if (ConversationState.seed(id, requests.page(fetch = get)).question() != action.question) return null

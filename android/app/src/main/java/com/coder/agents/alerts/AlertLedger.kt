@@ -1,7 +1,9 @@
 package com.coder.agents.alerts
 
+import com.coder.agents.chats.ChatStatus
 import com.coder.agents.chats.ChatSummary
 import com.coder.agents.ui.NotificationKind
+import com.coder.agents.workspaces.BuildStatus
 import com.coder.agents.workspaces.Workspace
 import java.time.Instant
 import okio.ByteString.Companion.encodeUtf8
@@ -48,17 +50,17 @@ internal class AlertLedger(encoded: String? = null) {
         val key = chat.key()
         val old = seen[key]
         if (old != null && old.time > chat.updatedAt) return false
-        val announced = old?.announced == true && old.status == chat.status
-        record(key, Mark(chat.status, chat.updatedAt, announced))
+        val announced = old?.announced == true && old.status == chat.status.wire
+        record(key, Mark(chat.status.wire, chat.updatedAt, announced))
         return !announced
     }
 
     fun foreground(row: Workspace): Boolean {
         val key = row.key()
         val previous = seen[key]
-        if (previous?.status == "failed") return !previous.announced
+        if (previous?.status == BuildStatus.Failed.wire) return !previous.announced
         val announced = previous?.announced == true
-        record(key, Mark(row.build.status, Instant.EPOCH, announced))
+        record(key, Mark(row.build.status.wire, Instant.EPOCH, announced))
         return !announced
     }
 
@@ -67,13 +69,13 @@ internal class AlertLedger(encoded: String? = null) {
             val key = row.key()
             val old = seen[key]
             if (old != null && old.time > row.updatedAt) return@mapNotNull null
-            val kind = if (!chatsReady || old?.status == row.status) null else when (row.status) {
-                "requires_action" -> NotificationKind.NeedsYou
-                "error" -> NotificationKind.Failures
-                "waiting", "paused" -> NotificationKind.Finishes.takeIf { old?.status == "running" }
-                else -> null
+            val kind = if (!chatsReady || old?.status == row.status.wire) null else when (row.status) {
+                ChatStatus.RequiresAction -> NotificationKind.NeedsYou
+                ChatStatus.Error -> NotificationKind.Failures
+                ChatStatus.Waiting, ChatStatus.Paused -> NotificationKind.Finishes.takeIf { old?.status == ChatStatus.Running.wire }
+                ChatStatus.Running, ChatStatus.Interrupting, is ChatStatus.Unknown -> null
             }
-            record(key, Mark(row.status, row.updatedAt, kind != null || old?.status == row.status && old.announced))
+            record(key, Mark(row.status.wire, row.updatedAt, kind != null || old?.status == row.status.wire && old.announced))
             kind?.let { row to it }
         }
         chatsReady = true
@@ -84,9 +86,9 @@ internal class AlertLedger(encoded: String? = null) {
         val changes = rows.filter { row ->
             val key = row.key()
             val old = seen[key]
-            if (old?.status == "failed") return@filter false
-            val failed = buildsReady && row.build.status == "failed"
-            record(key, Mark(row.build.status, Instant.EPOCH, failed))
+            if (old?.status == BuildStatus.Failed.wire) return@filter false
+            val failed = buildsReady && row.build.status == BuildStatus.Failed
+            record(key, Mark(row.build.status.wire, Instant.EPOCH, failed))
             failed
         }
         buildsReady = true
