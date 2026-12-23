@@ -30,13 +30,18 @@ internal fun CodeViewport(
     val colors = CoderTheme.colors
     val dark = colors == CoderDarkPalette
     val engine = LocalMarkdownEngine.current
+    val cache = LocalRenderCache.current?.code
     val styled = key(source, language, path, dark, engine, incomplete) {
-        val content by produceState(source) {
-            if (engine == null || language == "text" || language == "mermaid") return@produceState
+        val cacheKey = remember { CodeKey(source.text, language, path, dark) }
+        val cached = remember { cache?.get(cacheKey) }
+        val content by produceState(cached ?: source) {
+            if (cached != null || engine == null || language == "text" || language == "mermaid") return@produceState
             // Keep the new code visible immediately, but wait for a pause before highlighting an open fence.
             if (incomplete) delay(150)
             val tokens = engine.tokens(source.text, language, dark, path) ?: return@produceState
-            value = withContext(Dispatchers.Default) { shikiTokens(source.text, tokens, colors) } ?: source
+            val highlighted = withContext(Dispatchers.Default) { shikiTokens(source.text, tokens, colors) } ?: return@produceState
+            if (!incomplete) cache?.put(cacheKey, highlighted)
+            value = highlighted
         }
         content
     }

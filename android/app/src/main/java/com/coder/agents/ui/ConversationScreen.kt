@@ -94,8 +94,10 @@ internal fun ConversationRoute(feed: ConversationFeed, onExpired: () -> Unit, on
     // Outlives a rotation and a failed first load.
     val questionDraft = retain(feed) { mutableStateOf<QuestionDraft?>(null) }
     val imageConsent = retain(feed) { mutableStateSetOf<MarkdownImageConsent>() }
+    val renders = retain(feed) { RenderCache() }
     ChatAttachments(feed, evicted, onExpired) {
-        CompositionLocalProvider(LocalOpenChat provides onChat, LocalImageConsent provides imageConsent) {
+        CompositionLocalProvider(LocalOpenChat provides onChat, LocalImageConsent provides imageConsent,
+            LocalRenderCache provides renders) {
             AgentPanes(width, true, list, chat = { split ->
                 Box(Modifier.graphicsLayer { alpha = fade.value }) {
                     ConversationScreen(view, onBack.takeUnless { split }, onRetry = { retry++ }, onOlder = feed::older, feed = feed,

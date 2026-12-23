@@ -6,7 +6,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.onVisibilityChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -50,22 +49,25 @@ internal fun MarkdownImage(source: String, alt: String) {
                     Text(stringResource(R.string.markdown_image_load), style = type.label, color = colors.contentLink)
                 }
             }
-            else -> ImagePreview(inline, remote?.request(approved), alt)
+            else -> ImagePreview(inline, remote?.request(approved), remote?.url?.toString() ?: source, alt)
         }
     }
 }
 
 @Composable
-private fun ImagePreview(inline: ChatAttachment?, request: Request?, alt: String) {
-    var appeared by remember { mutableStateOf(false) }
+private fun ImagePreview(inline: ChatAttachment?, request: Request?, cacheKey: String, alt: String) {
+    val cache = LocalRenderCache.current?.images
+    val cached = remember { cache?.get(cacheKey) }
+    var appeared by remember { mutableStateOf(cached != null) }
     Box(Modifier.heightIn(min = 48.dp).onVisibilityChanged { if (it) appeared = true }, contentAlignment = Alignment.Center) {
         if (!appeared) {
             Spacer(Modifier.size(48.dp))
             return@Box
         }
         var loaded by remember { mutableStateOf(false) }
-        val bitmap by produceState<ImageBitmap?>(null) {
-            value = loadPreview(request, chatFileLimit, 512, inline)
+        val bitmap by produceState(cached) {
+            if (cached != null) return@produceState
+            value = loadPreview(request, chatFileLimit, 512, inline)?.also { cache?.put(cacheKey, it) }
             loaded = true
         }
         val image = bitmap
