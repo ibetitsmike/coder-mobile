@@ -97,8 +97,12 @@ internal class McpConnections(private val session: Session, private val organiza
 
     suspend fun load() {
         failed = false
-        servers = optionalRequest { McpServers.decode(session.get(session.account.origin.mcpServers(organization)), null).enabled }
-        failed = servers == null
+        val previous = servers
+        val loaded = optionalRequest { McpServers.decode(session.get(session.account.origin.mcpServers(organization)), null).enabled }
+        // A disconnection that ended in the meantime is newer.
+        if (previous != servers) return
+        servers = loaded
+        failed = loaded == null
     }
 
     fun clearNotice() {
