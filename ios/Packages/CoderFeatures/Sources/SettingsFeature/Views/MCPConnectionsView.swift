@@ -183,7 +183,7 @@ private struct MCPServerRow<Action: View>: View {
 }
 
 /// The sign-in page in a web view with its own cookie store holding the
-/// session cookie: the connect and callback steps keep state in HttpOnly
+/// session cookies: the connect and callback steps keep state in HttpOnly
 /// cookies (docs/05 note 13). It closes itself once the callback answers.
 private struct MCPConnectSheet: View {
     let session: MCPConnectSession
@@ -215,9 +215,10 @@ private struct MCPConnectWebView: UIViewRepresentable {
         configuration.websiteDataStore = .nonPersistent()
         let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = context.coordinator
-        let request = URLRequest(url: session.url)
-        configuration.websiteDataStore.httpCookieStore.setCookie(session.cookie) {
-            webView.load(request)
+        let store = configuration.websiteDataStore.httpCookieStore
+        Task {
+            for cookie in session.cookies { await store.setCookie(cookie) }
+            webView.load(URLRequest(url: session.url))
         }
         return webView
     }

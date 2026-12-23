@@ -72,7 +72,7 @@ struct MCPConnectionsTests {
         let cookie = try #require(HTTPCookie(properties: [.name: "coder_session_token", .value: "x", .domain: "coder.example.com", .path: "/"]))
         let model = try await makeModel(servers: servers) {
             $0.mcpConnectSession = { _, server in
-                MCPConnectSession(server: server, url: URL(string: "https://coder.example.com/connect")!, cookie: cookie)
+                MCPConnectSession(server: server, url: URL(string: "https://coder.example.com/connect")!, cookies: [cookie])
             }
         }
         await model.connect(linear)
@@ -92,7 +92,7 @@ struct MCPConnectionsTests {
         let cookie = try #require(HTTPCookie(properties: [.name: "t", .value: "x", .domain: "coder.example.com", .path: "/"]))
         let model = try await makeModel(servers: Servers(try [server("linear")])) {
             $0.mcpConnectSession = { _, server in
-                MCPConnectSession(server: server, url: URL(string: "https://coder.example.com/connect")!, cookie: cookie)
+                MCPConnectSession(server: server, url: URL(string: "https://coder.example.com/connect")!, cookies: [cookie])
             }
         }
         await model.connect(try server("linear"))
@@ -126,7 +126,7 @@ struct MCPConnectionsTests {
         let session = MCPConnectSession(
             server: try server("10000063"),
             url: URL(string: "http://127.0.0.1:3000/api/v2/organizations/o/mcp-servers/10000063/oauth2/connect")!,
-            cookie: HTTPCookie(properties: [.name: "coder_session_token", .value: "t", .domain: "127.0.0.1", .path: "/"])!
+            cookies: []
         )
         #expect(session.isCallback(URL(string: "http://localhost:3000/api/experimental/mcp/servers/10000063/oauth2/callback?code=c&state=s")))
         #expect(session.isCallback(URL(string: "https://coder.example.com/api/v2/mcp/servers/10000063/oauth2/callback")))

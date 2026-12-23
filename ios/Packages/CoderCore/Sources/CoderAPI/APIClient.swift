@@ -101,24 +101,34 @@ public final class APIClient: Sendable {
         return urlRequest
     }
 
-    /// The `coder_session_token` cookie for a web view that must load a
-    /// deployment page as a browser would. The MCP OAuth2 connect and
+    /// The session cookies for a web view that must load a deployment page
+    /// as a browser would. The MCP OAuth2 connect and
     /// callback routes read the session from the cookie, and an OAuth2 token
     /// is refused in the query string (docs/03 sections 3.1 and 3.2, docs/04
     /// section 13.1). Scoped to the deployment host only.
-    public func sessionCookie() async throws(APIError) -> HTTPCookie {
+    ///
+    /// A deployment with `--host-prefix-cookie` reads only the `__Host-` name
+    /// and drops the plain one; any other reads only the plain one
+    /// (`HTTPCookieConfig.Middleware`, `codersdk/deployment.go`). Nothing
+    /// tells a client which it is, so HTTPS gets both.
+    public func sessionCookies() async throws(APIError) -> [HTTPCookie] {
         guard let credentials else { throw .unauthenticated }
         let token: String
         do { token = try await credentials.accessToken() } catch { throw .unauthenticated }
-        var properties: [HTTPCookiePropertyKey: Any] = [
-            .name: "coder_session_token",
-            .value: token,
-            .domain: baseURL.host() ?? "",
-            .path: "/",
-        ]
-        if baseURL.scheme == "https" { properties[.secure] = "TRUE" }
-        guard let cookie = HTTPCookie(properties: properties) else { throw .unauthenticated }
-        return cookie
+        let isSecure = baseURL.scheme == "https"
+        let names = ["coder_session_token"] + (isSecure ? ["__Host-coder_session_token"] : [])
+        let cookies = names.compactMap { name in
+            var properties: [HTTPCookiePropertyKey: Any] = [
+                .name: name,
+                .value: token,
+                .domain: baseURL.host() ?? "",
+                .path: "/",
+            ]
+            if isSecure { properties[.secure] = "TRUE" }
+            return HTTPCookie(properties: properties)
+        }
+        guard cookies.count == names.count else { throw .unauthenticated }
+        return cookies
     }
 
     /// The token for a request the client does not send itself, such as an
