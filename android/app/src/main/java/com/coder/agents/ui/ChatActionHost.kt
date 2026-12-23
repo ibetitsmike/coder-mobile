@@ -10,6 +10,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.retain.retain
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -85,6 +86,12 @@ internal class ChatActionState(val source: ChatSource, retainedRename: MutableSt
         rename = null
         transient = null
     }
+}
+
+@Composable
+internal fun rememberChatActions(source: ChatSource): ChatActionState {
+    val rename = retain(source) { mutableStateOf<RenameDraft?>(null) }
+    return remember(source) { ChatActionState(source, rename) }
 }
 
 @Composable

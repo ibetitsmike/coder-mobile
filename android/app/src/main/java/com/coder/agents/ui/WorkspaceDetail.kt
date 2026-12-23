@@ -57,15 +57,13 @@ internal fun WorkspaceDetail(
     dashboard: (String?) -> Unit,
     schedule: @Composable () -> Unit,
     links: @Composable () -> Unit,
-    initialLogs: String? = null,
-    initialPorts: String? = null,
+    selection: WorkspaceSelection,
 ) {
     val colors = CoderTheme.colors
     val type = CoderTheme.type
     val feed = controller.feed
     val logs = LocalWorkspaceLogs.current
     var history by rememberSaveable(row.id) { mutableStateOf(false) }
-    var agentLogs by rememberSaveable(row.id) { mutableStateOf(initialLogs) }
     BackHandler(onBack = onBack)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var noticeData by remember(row.id, detail) { mutableStateOf(WorkspaceNoticeData()) }
@@ -90,14 +88,13 @@ internal fun WorkspaceDetail(
             }
         }
     }
-    var portsAgent by rememberSaveable(row.id) { mutableStateOf(initialPorts) }
     val wide = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() >= railThreshold }
-    val logsAgent = row.agents.firstOrNull { it.id == agentLogs }
+    val logsAgent = row.agents.firstOrNull { it.id == selection.logs }
     if (logsAgent != null) {
         val model = remember(logsAgent.id, detail) { detail.startupLogs(logsAgent.id) }
-        if (wide) AgentLogsSheet(logsAgent, model, onBack = { agentLogs = null })
+        if (wide) AgentLogsSheet(logsAgent, model, onBack = { selection.logs = null })
         else {
-            AgentLogsScreen(logsAgent, model, onBack = { agentLogs = null })
+            AgentLogsScreen(logsAgent, model, onBack = { selection.logs = null })
             return
         }
     }
@@ -139,10 +136,10 @@ internal fun WorkspaceDetail(
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 schedule()
                 for (agent in row.agents) AgentSections(detail, row, agent,
-                    onStartupLogs = { agentLogs = agent.id },
+                    onStartupLogs = { selection.logs = agent.id },
                     onTerminal = if (!controller.hasTerminal) null else { app ->
                         controller.openTerminal(row, agent, app.name ?: app.slug, app.command)
-                    }, onPorts = { portsAgent = agent.id })
+                    }, onPorts = { selection.ports = agent.id })
                 row.chatId?.let { chat ->
                     DetailSection(stringResource(R.string.ws_chats)) {
                         DetailLink(stringResource(R.string.ws_open_chat), onClick = { onChat(chat) },
@@ -164,11 +161,11 @@ internal fun WorkspaceDetail(
             }
         }
     }
-    val portsFor = row.agents.firstOrNull { it.id == portsAgent && it.showsPorts(detail.appHost) }
+    val portsFor = row.agents.firstOrNull { it.id == selection.ports && it.showsPorts(detail.appHost) }
     val portsHost = portsFor?.let { detail.forwardHost(row, it) }
     if (portsFor != null && portsHost != null) {
         PortsSheet(detail.openPorts(row, portsFor, portsHost)) {
-            portsAgent = null
+            selection.ports = null
             detail.closePorts(portsFor.id)
         }
     }

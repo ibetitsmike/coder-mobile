@@ -15,6 +15,7 @@ import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.runtime.retain.retain
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,6 +37,46 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import okhttp3.HttpUrl
 
+// What the Workspaces section has open. The delete dialog, startup logs and
+// ports belong to one workspace, so they close when it does.
+@Stable
+internal class WorkspaceSelection(actions: String? = null, page: String? = null, deleting: Boolean = false,
+    logs: String? = null, ports: String? = null, filtering: Boolean = false) {
+    private var actionsId by mutableStateOf(actions)
+    private var pageId by mutableStateOf(page)
+    var actions: String?
+        get() = actionsId
+        set(value) {
+            if (value != actionsId) closeDetails()
+            actionsId = value
+        }
+    var page: String?
+        get() = pageId
+        set(value) {
+            if (value != pageId) closeDetails()
+            pageId = value
+        }
+    var deleting by mutableStateOf(deleting)
+    // The agents whose startup logs and ports show.
+    var logs by mutableStateOf(logs)
+    var ports by mutableStateOf(ports)
+    var filtering by mutableStateOf(filtering)
+
+    private fun closeDetails() {
+        deleting = false
+        logs = null
+        ports = null
+    }
+
+    companion object {
+        val saver = listSaver<WorkspaceSelection, Any?>(
+            save = { listOf(it.actions, it.page, it.deleting, it.logs, it.ports, it.filtering) },
+            restore = { WorkspaceSelection(it[0] as String?, it[1] as String?, it[2] as Boolean, it[3] as String?,
+                it[4] as String?, it[5] as Boolean) },
+        )
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun WorkspaceScreen(
@@ -45,15 +86,10 @@ internal fun WorkspaceScreen(
     host: String,
     onChat: (String) -> Unit,
     openDashboard: (HttpUrl) -> Unit,
-    initialActions: String? = null,
-    initialDetail: String? = null,
-    initialDelete: Boolean = false,
-    initialLogs: String? = null,
-    initialPorts: String? = null,
     // A workspace another section opens, which the loaded rows may not hold.
     requested: String? = null,
     onRequested: () -> Unit = {},
-    initialFiltering: Boolean = false,
+    selection: WorkspaceSelection = rememberSaveable(saver = WorkspaceSelection.saver) { WorkspaceSelection() },
 ) {
     val icons = LocalProjectIcons.current
     val feed = controller.feed
@@ -64,14 +100,12 @@ internal fun WorkspaceScreen(
     val colors = CoderTheme.colors
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
-    var selected by rememberSaveable { mutableStateOf(initialActions) }
-    var detailId by rememberSaveable { mutableStateOf(initialDetail) }
     // The open workspace when the loaded rows may not hold it.
     var linked by retain { mutableStateOf<Workspace?>(null) }
     if (requested != null) LaunchedEffect(requested) {
         try {
             linked = if (page?.rows.orEmpty().any { it.id == requested }) null else detail.find(requested)
-            detailId = requested
+            selection.page = requested
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -79,7 +113,6 @@ internal fun WorkspaceScreen(
         }
         onRequested()
     }
-    var filtering by rememberSaveable { mutableStateOf(initialFiltering) }
     var now by remember { mutableStateOf(Instant.now()) }
     fun apply(next: WorkspaceQuery) {
         if (next != query) {
@@ -107,7 +140,7 @@ internal fun WorkspaceScreen(
             }
             feed.run {
                 val visible = list.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? String }
-                detailId ?: selected ?: feed.page?.rows?.firstOrNull { it.build.active && it.id in visible }?.id ?: visible.firstOrNull()
+                selection.page ?: selection.actions ?: feed.page?.rows?.firstOrNull { it.build.active && it.id in visible }?.id ?: visible.firstOrNull()
             }
         }
     }
@@ -125,8 +158,8 @@ internal fun WorkspaceScreen(
         // The form opens on the workspace's page, so closing it lands there.
         fun openForm(version: String?) {
             dismiss()
-            selected = null
-            detailId = failure.row.id
+            selection.actions = null
+            selection.page = failure.row.id
             controller.openParameters(failure.row, version)
         }
         when (val error = failure.error) {
@@ -152,10 +185,10 @@ internal fun WorkspaceScreen(
     LaunchedEffect(page, query) { controller.recordTally(page) }
     val error = feed.failure
     val filtered = query != WorkspaceQuery()
-    val listed = detailId?.let { id -> rows.firstOrNull { it.id == id } }
+    val listed = selection.page?.let { id -> rows.firstOrNull { it.id == id } }
     // Stopping a workspace drops it from a list of running ones. Its page stays.
     if (filtered && listed != null) LaunchedEffect(listed) { linked = listed }
-    if (page != null && listed == null) detailId?.let { id ->
+    if (page != null && listed == null) selection.page?.let { id ->
         LaunchedEffect(lifecycle, id) {
             lifecycle.repeatOnStart {
                 // Only the list knows the chat.
@@ -170,13 +203,12 @@ internal fun WorkspaceScreen(
         TerminalPage(host, agent?.lifecycle, agent?.let { detail.forwardHost(workspace, it) }, controller::closeTerminal)
         return
     }
-    val row = listed ?: linked?.takeIf { it.id == detailId }
-    if (detailId != null && page != null && row == null) LaunchedEffect(detailId) { detailId = null; controller.closeParameters() }
+    val row = listed ?: linked?.takeIf { it.id == selection.page }
+    if (selection.page != null && page != null && row == null) LaunchedEffect(selection.page) { selection.page = null; controller.closeParameters() }
     if (row != null) {
         Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             WorkspaceActions(controller, detail, detail.current(row), now, icons?.image(row.templateIcon), onChat,
-                dashboard = { dashboard(row, it) }, dismiss = { detailId = null }, asPage = true,
-                initialLogs = initialLogs, initialPorts = initialPorts)
+                dashboard = { dashboard(row, it) }, dismiss = { selection.page = null }, selection, asPage = true)
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
         }
         return
@@ -185,7 +217,7 @@ internal fun WorkspaceScreen(
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets(top = 44.dp)))) {
         SearchField(controller.search, { controller.search = it }, stringResource(R.string.ws_search),
             Modifier.padding(horizontal = 16.dp).padding(top = 8.dp)) {
-            IconButton(onClick = { filtering = true }) {
+            IconButton(onClick = { selection.filtering = true }) {
                 Icon(painterResource(R.drawable.ic_filter), stringResource(R.string.ws_filter),
                     tint = if (query != WorkspaceQuery(search = query.search)) colors.contentLink else colors.contentSecondary)
             }
@@ -226,9 +258,9 @@ internal fun WorkspaceScreen(
                     }
                     val modifier = Modifier.padding(horizontal = 16.dp).alpha(if (error == null) 1f else 0.6f)
                         .border(1.dp, colors.borderDefault, RoundedCornerShape(top, top, bottom, bottom))
-                        .background(if (selected == row.id) colors.surfaceSelected else colors.surfacePrimary)
-                        .combinedClickable(enabled = error == null, onClick = { detailId = row.id },
-                            onLongClick = { selected = row.id }, onLongClickLabel = title)
+                        .background(if (selection.actions == row.id) colors.surfaceSelected else colors.surfacePrimary)
+                        .combinedClickable(enabled = error == null, onClick = { selection.page = row.id },
+                            onLongClick = { selection.actions = row.id }, onLongClickLabel = title)
                     val content = row.rowData(controller.userId, icons?.image(row.templateIcon),
                         caption?.let { stringResource(it) }, caption == R.string.ws_filter_outdated)
                     LiveRow(content, modifier) { WorkspaceRow(it, now) }
@@ -244,16 +276,16 @@ internal fun WorkspaceScreen(
     controller.requestedLog?.let { row ->
         BuildLog(controller.builds, row, now) { controller.requestedLog = null }
     }
-    if (filtering) {
+    if (selection.filtering) {
         LaunchedEffect(lifecycle) { lifecycle.repeatOnStart { controller.loadChoices() } }
         WorkspaceFilterSheet(query, controller.choices, page?.total, loading = page == null && error == null, ::apply,
-            reset = if (filtered || controller.search.isNotBlank()) ::reset else null) { filtering = false }
+            reset = if (filtered || controller.search.isNotBlank()) ::reset else null) { selection.filtering = false }
     }
-    if (selected != null && page != null) {
-        val row = rows.firstOrNull { it.id == selected }
-        if (row == null || error != null) LaunchedEffect(selected) { selected = null }
+    if (selection.actions != null && page != null) {
+        val row = rows.firstOrNull { it.id == selection.actions }
+        if (row == null || error != null) LaunchedEffect(selection.actions) { selection.actions = null }
         else WorkspaceActions(controller, null, row, now, icons?.image(row.templateIcon), onChat,
-            dashboard = { dashboard(row, it) }, dismiss = { selected = null }, initialDelete = initialDelete)
+            dashboard = { dashboard(row, it) }, dismiss = { selection.actions = null }, selection)
     }
 }
 
