@@ -385,10 +385,10 @@ before removing attachments tied to the previous organization.
 The first message uses the deployment's available models and your personal
 root override when applicable. Tap the model name to choose another model.
 The model list stays open so you can adjust **Effort** at the bottom when
-supported. Tap the checkmark to close it. The toolbar shows the effort
-beside the model name. Long names are shortened to leave room for actions.
-You can answer questions in the conversation,
-provide your own answer or review a proposed plan before tapping Implement.
+supported. Tap the checkmark to close it. Bars beside the model name show
+the effort. Long names are shortened to leave room for actions. You can
+answer questions in the conversation, provide your own answer or review a
+proposed plan before tapping Implement.
 
 ## Home screen and sharing
 

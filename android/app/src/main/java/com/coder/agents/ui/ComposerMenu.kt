@@ -67,7 +67,8 @@ internal fun ComposerMenu(
         ComposerOption(R.string.composer_workspace, R.drawable.ic_receipt_monitor, attachWorkspace != null,
             detail = workspace ?: stringResource(R.string.composer_none)) { dismiss(); attachWorkspace?.invoke() }
         ComposerOption(R.string.pinned_mcp, R.drawable.ic_plug, mcp != null,
-            detail = stringResource(R.string.composer_mcp_on, mcp?.active ?: 0)) { dismiss(); mcp?.open?.invoke() }
+            detail = stringResource(R.string.composer_mcp_on, mcp?.active ?: 0),
+            value = mcp?.takeIf { it.active > 0 }?.let { { McpIcons(it.servers) } }) { dismiss(); mcp?.open?.invoke() }
         if (voiceMode != null) ComposerOption(R.string.voice_mode, R.drawable.ic_waveform) { dismiss(); voiceMode() }
         extra(::dismiss)
     }
@@ -89,7 +90,7 @@ internal fun ComposerMenu(
 
 @Composable
 private fun ComposerOption(title: Int, icon: Int, enabled: Boolean = true, checked: Boolean? = null,
-    detail: String? = null, onClick: () -> Unit) {
+    detail: String? = null, value: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
     val colors = CoderTheme.colors
     DropdownMenuItem(
         text = { Text(stringResource(title), style = CoderTheme.type.body.copy(fontSize = CoderTheme.type.listTitle.fontSize)) },
@@ -99,7 +100,8 @@ private fun ComposerOption(title: Int, icon: Int, enabled: Boolean = true, check
         trailingIcon = {
             if (checked == true) Icon(painterResource(R.drawable.ic_check), null, Modifier.size(16.dp))
             if (detail != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(detail, Modifier.widthIn(max = 132.dp), style = CoderTheme.type.listSupporting,
+                if (value != null) Box(Modifier.semantics { contentDescription = detail }) { value() }
+                else Text(detail, Modifier.widthIn(max = 132.dp), style = CoderTheme.type.listSupporting,
                     color = colors.contentSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Icon(painterResource(R.drawable.ic_conversation_chevron), null, Modifier.size(16.dp), tint = colors.contentSecondary)
             }

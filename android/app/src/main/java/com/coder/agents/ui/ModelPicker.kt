@@ -77,14 +77,14 @@ internal fun ModelPicker(
 ) {
     val colors = CoderTheme.colors
     var open by remember(enabled) { mutableStateOf(initiallyOpen) }
-    val level = effort?.takeIf { it in selected.efforts }?.replaceFirstChar(Char::uppercase)
+    val level = effort?.takeIf { it in selected.efforts }
     val label = if (level == null) stringResource(R.string.picker_model_trigger, selected.label)
-        else stringResource(R.string.picker_effort_trigger, selected.label, level)
+        else stringResource(R.string.picker_effort_trigger, selected.label, level.replaceFirstChar(Char::uppercase))
     RestoreComposerKeyboard(open)
     PickerTrigger(description = label, enabled = enabled, onClick = { open = true }) {
         Text(selected.label, Modifier.weight(1f, fill = false), style = CoderTheme.type.listSupporting,
             fontWeight = FontWeight.Medium, color = colors.contentPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (level != null) Text(level, style = CoderTheme.type.listSupporting, color = colors.contentSecondary, maxLines = 1)
+        if (level != null) EffortBars(effortBars(level, selected.efforts))
         Icon(painterResource(R.drawable.ic_conversation_chevron), null, Modifier.size(16.dp).disclosure(expanded = true),
             tint = colors.contentSecondary)
     }

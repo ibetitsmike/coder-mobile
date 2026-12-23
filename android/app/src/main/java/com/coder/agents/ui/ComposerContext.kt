@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,7 +40,6 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -73,6 +71,7 @@ internal data class ComposerContext(
     val percent: Double?,
     val percentLabel: String,
     val compactionPercent: Double?,
+    // The pinned context changed or has a problem.
     val attention: Color?,
     val description: String,
     val open: () -> Unit,
@@ -87,26 +86,26 @@ internal data class ComposerContext(
 /** How full the context is. The number is in the popover and the description (DECISIONS P45). */
 @Composable
 internal fun ContextMeter(usage: ComposerContext) {
-    Row(
+    Box(
         Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClick = usage.open)
             .clearAndSetSemantics { contentDescription = usage.description }.padding(horizontal = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        contentAlignment = Alignment.Center,
     ) {
         ContextTrack(usage, Modifier.width(40.dp), toolbar = true)
-        usage.attention?.let { Icon(painterResource(R.drawable.ic_error), null, Modifier.size(14.dp), tint = it) }
     }
 }
 
 @Composable
 private fun ContextTrack(usage: ComposerContext, modifier: Modifier, toolbar: Boolean = false) {
     val colors = CoderTheme.colors
-    val tone = usage.color
+    val attention = usage.attention.takeIf { toolbar }
+    val tone = if (attention == null || usage.color == colors.contentDestructive) usage.color else attention
     val fraction = ((usage.percent ?: 0.0) / 100).toFloat().coerceIn(0f, 1f)
     Box(modifier.height(8.dp).drawBehind {
         val radius = CornerRadius(2.dp.toPx())
         drawRoundRect(if (toolbar) colors.surfaceTertiary else colors.surfaceQuaternary, cornerRadius = radius)
-        if (fraction > 0f) {
+        // A warning needs a fill to show, even with little or unknown usage.
+        if (fraction > 0f || attention != null) {
             val width = (size.width * fraction).coerceAtLeast(4.dp.toPx()).coerceAtMost(size.width)
             drawRoundRect(tone, size = Size(width, size.height), cornerRadius = radius)
         }
