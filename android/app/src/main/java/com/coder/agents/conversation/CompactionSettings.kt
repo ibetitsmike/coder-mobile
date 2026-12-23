@@ -1,5 +1,8 @@
 package com.coder.agents.conversation
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.coder.agents.auth.Session
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -41,4 +44,40 @@ internal suspend fun Session.compactionGroups(): Map<Organization, CompactionGro
         }
         org to catalog?.let { CompactionGroup(it, ContextSettings.decode(thresholds.await(), overrides.await())) }
     } }.awaitAll().toMap().filterValues { it == null || it.catalog.options.isNotEmpty() }
+}
+
+internal class CompactionModel(private val session: Session) {
+    // An organization without a group failed to load.
+    var groups by mutableStateOf<Map<Organization, CompactionGroup?>?>(null)
+        private set
+    var failed by mutableStateOf(false)
+        private set
+    var saving by mutableStateOf(false)
+        private set
+
+    suspend fun load() {
+        failed = false
+        val previous = groups
+        val loaded = optionalRequest { session.compactionGroups() }
+        // A save that ended in the meantime is newer.
+        if (previous != groups) return
+        groups = loaded
+        failed = loaded == null
+    }
+
+    // Null returns the model to its default. The answer confirms the value, so nothing loads again.
+    suspend fun save(model: String, percent: Int?): Boolean {
+        saving = true
+        try {
+            optionalRequest { session.request(session.account.origin.changeThreshold(model, percent)) } ?: return false
+            groups = groups?.mapValues { (_, group) ->
+                val personal = group?.settings?.personal ?: return@mapValues group
+                group.copy(settings = group.settings.copy(
+                    personal = if (percent == null) personal - model else personal + (model to percent.toDouble())))
+            }
+            return true
+        } finally {
+            saving = false
+        }
+    }
 }

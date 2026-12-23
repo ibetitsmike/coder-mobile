@@ -1,5 +1,9 @@
 package com.coder.agents.conversation
 
+import com.coder.agents.answer
+import com.coder.agents.auth.HttpFailure
+import com.coder.agents.auth.SessionExpired
+import com.coder.agents.testSession
 import java.util.zip.ZipInputStream
 import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -59,5 +63,98 @@ class SkillSettingsTest {
             }
             assertNull(zip.nextEntry)
         }
+    }
+
+    private var readStatus = 200
+    private var writeStatus = 200
+    private var stored = listOf("one", "two")
+    private var beforeRead: suspend () -> Unit = {}
+    private val session = testSession { request ->
+        if (request.method == "GET") runBlocking { beforeRead() }
+        val path = request.url.encodedPath
+        val list = stored.joinToString(",", "[", "]") { """{"id":"$it","name":"$it","enabled":true}""" }
+        val body = when {
+            path.endsWith("/skill-preferences") -> """{"members_can_disable_skills":true,"disabled_skill_ids":[${if (request.method == "GET") "" else "\"one\""}]}"""
+            path.endsWith("/skills") -> list
+            else -> """{"content":"# File"}"""
+        }
+        answer(request, if (path == "/token") 400 else if (request.method == "GET") readStatus else writeStatus, body)
+    }
+    private val directory = SkillDirectory(session)
+    private fun SkillList.states() = skills!!.associate { it.name to it.enabled }
+
+    @Test fun `confirmed changes show without another load`() = runBlocking {
+        val list = SkillList(session, directory)
+        list.load()
+        readStatus = 500
+        list.enable(list.skills!![0], false)
+        assertEquals(mapOf("one" to false, "two" to true), list.states())
+        list.askToRemove("two")
+        list.remove()
+        assertNull(list.removing)
+        assertEquals(mapOf("one" to false), list.states())
+        assertFalse(list.failed)
+        assertNull(list.failure)
+    }
+
+    @Test fun `a load that began before a change does not undo it`() = runBlocking {
+        val list = SkillList(session, directory)
+        list.load()
+        beforeRead = { beforeRead = {}; list.enable(list.skills!![0], false) }
+        list.load()
+        assertEquals(mapOf("one" to false, "two" to true), list.states())
+
+        val shared = SkillList(session, directory, SkillRequests(session.account.origin, SkillScope("team")), list.skills)
+        shared.load()
+        beforeRead = { beforeRead = {}; shared.enable(shared.skills!![0], false) }
+        shared.load()
+        assertEquals(setOf("one"), shared.preferences!!.excluded)
+    }
+
+    @Test fun `a saved skill closes the editor even when the list fails to load`() = runBlocking {
+        val list = SkillList(session, directory)
+        list.load()
+        list.open("one")
+        assertEquals(SkillEditor("one", "# File"), list.editor)
+        writeStatus = 500
+        list.save("# New")
+        assertEquals("one", list.editor?.name)
+        assertTrue(list.failure is HttpFailure)
+        writeStatus = 200
+        readStatus = 500
+        list.save("# New")
+        assertNull(list.editor)
+        assertNull(list.failure)
+        assertTrue(list.failed)
+        assertEquals(setOf("one", "two"), list.states().keys)
+        readStatus = 200
+        stored = listOf("new")
+        list.load()
+        assertEquals(setOf("new"), list.states().keys)
+    }
+
+    @Test fun `organization choices change only the preferences`() = runBlocking {
+        val team = Organization("team", "Team", true)
+        val list = session.organizationSkills(directory, listOf(team)).getValue(team)!!
+        list.load()
+        assertEquals(emptySet<String>(), list.preferences!!.excluded)
+        list.enable(list.skills!![0], false)
+        assertEquals(setOf("one"), list.preferences!!.excluded)
+        assertEquals(mapOf("one" to true, "two" to true), list.states())
+        readStatus = 500
+        assertNull(session.organizationSkills(directory, listOf(team)).getValue(team))
+        readStatus = 200
+        stored = emptyList()
+        assertTrue(session.organizationSkills(directory, listOf(team)).isEmpty())
+    }
+
+    @Test fun `an expired session changes nothing and shows no failure`() {
+        val list = SkillList(session, directory)
+        runBlocking { list.load() }
+        writeStatus = 401
+        assertThrows(SessionExpired::class.java) { runBlocking { list.enable(list.skills!![0], false) } }
+        assertEquals(mapOf("one" to true, "two" to true), list.states())
+        assertNull(list.failure)
+        assertFalse(list.busy)
     }
 }

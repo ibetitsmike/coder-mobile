@@ -1,5 +1,9 @@
 package com.coder.agents.conversation
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.coder.agents.auth.Session
 import okhttp3.HttpUrl
 import okhttp3.Request
 import org.json.JSONObject
@@ -32,3 +36,92 @@ internal fun parsePreferences(json: JSONObject, defaultShell: String = DisplayPr
 )
 
 internal fun parseUserPrompt(json: JSONObject) = json.optString("custom_prompt")
+
+internal class PersonalInstructions(private val session: Session) {
+    private val requests = PersonalSettingsRequests(session.account.origin)
+    var stored by mutableStateOf<String?>(null)
+        private set
+    // Null while the text equals the stored one.
+    var draft by mutableStateOf<String?>(null)
+        private set
+    var failed by mutableStateOf(false)
+        private set
+    var saving by mutableStateOf(false)
+        private set
+    var saveFailed by mutableStateOf(false)
+        private set
+    // The page hides the confirmation after a while.
+    var saved by mutableStateOf(false)
+
+    suspend fun load() {
+        if (saving) return
+        failed = false
+        val previous = stored
+        val loaded = optionalRequest { parseUserPrompt(JSONObject(session.get(requests.userPrompt))) }
+        // A save that ended in the meantime is newer.
+        if (saving || previous != stored) return
+        if (loaded != null) stored = loaded else failed = true
+    }
+
+    fun edit(value: String) {
+        draft = value.takeUnless { it == stored }
+        saved = false
+        saveFailed = false
+    }
+
+    suspend fun save() {
+        val text = draft ?: return
+        if (saving) return
+        saving = true
+        saveFailed = false
+        try {
+            val result = optionalRequest { parseUserPrompt(JSONObject(session.request(requests.prompt(text)))) }
+            if (result == null) saveFailed = true else {
+                stored = result
+                draft = null
+                failed = false
+                saved = true
+            }
+        } finally {
+            saving = false
+        }
+    }
+}
+
+internal class DisplaySettings(private val session: Session) {
+    val requests = PersonalSettingsRequests(session.account.origin)
+    var current by mutableStateOf<DisplayPreferences?>(null)
+        private set
+    var failed by mutableStateOf(false)
+        private set
+    var saving by mutableStateOf(false)
+        private set
+    // The message of the choice that was not saved.
+    var saveError by mutableStateOf<Int?>(null)
+        private set
+
+    suspend fun load() {
+        if (saving) return
+        failed = false
+        val previous = current
+        val loaded = optionalRequest { parsePreferences(JSONObject(session.get(requests.preferences))) }
+        if (saving || previous != current) return
+        if (loaded != null) current = loaded else failed = true
+    }
+
+    // Each answer returns all fields, so overlapping writes could restore an older snapshot.
+    suspend fun save(request: Request, failure: Int) {
+        if (saving) return
+        saving = true
+        saveError = null
+        try {
+            val updated = optionalRequest { parsePreferences(JSONObject(session.request(request))) }
+            if (updated == null) saveError = failure else {
+                current = updated
+                failed = false
+            }
+        } finally {
+            saving = false
+        }
+    }
+}

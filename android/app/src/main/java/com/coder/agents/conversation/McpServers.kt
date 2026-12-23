@@ -1,10 +1,15 @@
 package com.coder.agents.conversation
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.coder.agents.auth.Session
 import com.coder.agents.chats.optional
 import okhttp3.HttpUrl
 import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONException
+import org.json.JSONObject
 
 internal val HttpUrl.mcpConnections get() = resolve("/agents/settings/mcp-connections")!!
 internal fun mcpKey(organization: String) = "agents.selected-mcp-server-ids.$organization"
@@ -75,3 +80,46 @@ internal data class McpServers(val enabled: List<McpServer> = emptyList(), val d
 }
 
 internal val ConversationView.mcpIds get() = composer.pickedMcp ?: record?.settings?.mcp ?: composer.mcp.defaults
+
+// The MCP servers of one organization in Settings.
+internal class McpConnections(private val session: Session, private val organization: String) {
+    var servers by mutableStateOf<List<McpServer>?>(null)
+        private set
+    var failed by mutableStateOf(false)
+        private set
+    var disconnecting by mutableStateOf(false)
+        private set
+    // The name of the server disconnected last, and what the deployment warned about it.
+    var disconnected by mutableStateOf<String?>(null)
+        private set
+    var warning by mutableStateOf<String?>(null)
+        private set
+
+    suspend fun load() {
+        failed = false
+        val previous = servers
+        val loaded = optionalRequest { McpServers.decode(session.get(session.account.origin.mcpServers(organization)), null).enabled }
+        // A disconnection that ended in the meantime is newer.
+        if (previous != servers) return
+        servers = loaded
+        failed = loaded == null
+    }
+
+    fun clearNotice() {
+        disconnected = null
+        warning = null
+    }
+
+    suspend fun disconnect(server: McpServer): Boolean {
+        disconnecting = true
+        try {
+            val result = optionalRequest { JSONObject(session.request(session.account.origin.mcpDisconnect(server.id))) } ?: return false
+            disconnected = server.name
+            warning = result.optional("token_revocation_error")?.takeIf { it.isNotBlank() }
+            servers = servers?.map { if (it.id == server.id) it.copy(connected = false) else it }
+            return true
+        } finally {
+            disconnecting = false
+        }
+    }
+}

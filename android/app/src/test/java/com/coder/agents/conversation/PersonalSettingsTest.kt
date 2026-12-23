@@ -1,8 +1,17 @@
 package com.coder.agents.conversation
 
+import com.coder.agents.answer
+import com.coder.agents.auth.SessionExpired
+import com.coder.agents.testSession
+import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okio.Buffer
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PersonalSettingsTest {
@@ -67,5 +76,77 @@ class PersonalSettingsTest {
     @Test fun `parse reads the saved prompt and tolerates a missing one`() {
         assertEquals("Be brief.", parseUserPrompt(JSONObject().put("custom_prompt", "Be brief.")))
         assertEquals("", parseUserPrompt(JSONObject()))
+    }
+
+    private var readStatus = 200
+    private var writeStatus = 200
+    private var prompt = "Be brief."
+    private val session = testSession { request ->
+        val body = if (request.method != "GET") Buffer().also { request.body!!.writeTo(it) }.readUtf8()
+            else if (request.url.encodedPath.endsWith("/user-prompt")) JSONObject().put("custom_prompt", prompt).toString()
+            else "{}"
+        answer(request, if (request.url.encodedPath == "/token") 400 else if (request.method == "GET") readStatus else writeStatus, body)
+    }
+
+    @Test fun `saved instructions replace the draft and a failed save keeps it`() = runBlocking {
+        val state = PersonalInstructions(session)
+        state.load()
+        state.edit("Be kind.")
+        writeStatus = 500
+        state.save()
+        assertTrue(state.saveFailed)
+        assertEquals("Be kind.", state.draft)
+        assertEquals("Be brief.", state.stored)
+        writeStatus = 200
+        state.save()
+        assertTrue(state.saved)
+        assertFalse(state.saveFailed)
+        assertNull(state.draft)
+        assertEquals("Be kind.", state.stored)
+        state.edit("Be kind.")
+        assertNull(state.draft)
+    }
+
+    @Test fun `a failed reload keeps the instructions and the draft`() = runBlocking {
+        val state = PersonalInstructions(session)
+        state.load()
+        state.edit("Draft")
+        readStatus = 500
+        state.load()
+        assertTrue(state.failed)
+        assertEquals("Be brief.", state.stored)
+        assertEquals("Draft", state.draft)
+        readStatus = 200
+        prompt = "From the web"
+        state.load()
+        assertFalse(state.failed)
+        assertEquals("From the web", state.stored)
+        assertEquals("Draft", state.draft)
+    }
+
+    @Test fun `a display choice shows from its answer and a refused one names its message`() = runBlocking {
+        val state = DisplaySettings(session)
+        state.load()
+        readStatus = 500
+        state.save(state.requests.thinking("preview"), 1)
+        assertEquals("preview", state.current!!.thinking)
+        assertFalse(state.failed)
+        writeStatus = 500
+        state.save(state.requests.thinking("auto"), 2)
+        assertEquals(2, state.saveError)
+        assertEquals("preview", state.current!!.thinking)
+    }
+
+    @Test fun `an expired session saves nothing and shows no failure`() {
+        val state = PersonalInstructions(session)
+        val display = DisplaySettings(session)
+        runBlocking { state.load(); display.load() }
+        state.edit("Be kind.")
+        writeStatus = 401
+        assertThrows(SessionExpired::class.java) { runBlocking { state.save() } }
+        assertThrows(SessionExpired::class.java) { runBlocking { display.save(display.requests.shell("auto"), 1) } }
+        assertEquals("Be kind.", state.draft)
+        assertFalse(state.saveFailed || state.saved || state.saving || display.saving)
+        assertNull(display.saveError)
     }
 }

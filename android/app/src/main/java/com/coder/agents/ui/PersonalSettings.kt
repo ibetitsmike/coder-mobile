@@ -11,9 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.repeatOnLifecycle
 import com.coder.agents.R
 import com.coder.agents.auth.Session
 import com.coder.agents.conversation.*
@@ -21,68 +19,29 @@ import com.coder.agents.ui.theme.CoderTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import okhttp3.Request
-import org.json.JSONObject
 
 @Composable
 internal fun PersonalSettings(session: Session, onBack: () -> Unit) {
-    val requests = remember(session) { PersonalSettingsRequests(session.account.origin) }
+    val instructions = retain(session) { PersonalInstructions(session) }
+    val display = remember(session) { DisplaySettings(session) }
     SettingsPage(R.string.personal_settings_title, onBack, R.string.personal_footer) {
-        PersonalInstructions(session, requests)
-        PreferenceControls(session, requests)
+        InstructionsEditor(instructions)
+        PreferenceControls(display)
     }
 }
 
 @Composable
-private fun PersonalInstructions(session: Session, requests: PersonalSettingsRequests) {
+private fun InstructionsEditor(state: PersonalInstructions) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val scope = rememberCoroutineScope()
     val colors = CoderTheme.colors
     val type = CoderTheme.type
     var revision by remember { mutableIntStateOf(0) }
-    var prompt by remember { mutableStateOf<String?>(null) }
-    var draft by retain(session) { mutableStateOf<String?>(null) }
-    var failed by remember { mutableStateOf(false) }
-    var saving by remember { mutableStateOf(false) }
-    var saveFailed by remember { mutableStateOf(false) }
-    var saved by remember { mutableStateOf(false) }
-    LaunchedEffect(session, lifecycle, revision) {
-        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            if (saving) return@repeatOnLifecycle
-            failed = false
-            val previous = prompt
-            val loaded = optionalRequest { parseUserPrompt(JSONObject(session.get(requests.userPrompt))) }
-            if (!saving && previous == prompt) {
-                if (loaded != null) prompt = loaded else failed = true
-            }
-        }
-    }
-    LaunchedEffect(saved) {
-        if (saved) {
+    LaunchedEffect(state, lifecycle, revision) { lifecycle.repeatOnStart { state.load() } }
+    LaunchedEffect(state.saved) {
+        if (state.saved) {
             delay(2500)
-            saved = false
-        }
-    }
-    fun edit(value: String) {
-        draft = value.takeUnless { it == prompt }
-        saved = false
-        saveFailed = false
-    }
-    fun save() {
-        val text = draft ?: return
-        if (saving) return
-        saving = true
-        saveFailed = false
-        scope.launch {
-            try {
-                val result = optionalRequest { parseUserPrompt(JSONObject(session.request(requests.prompt(text)))) }
-                if (result == null) saveFailed = true else {
-                    prompt = result
-                    draft = null
-                    saved = true
-                }
-            } finally {
-                saving = false
-            }
+            state.saved = false
         }
     }
     Column(Modifier.fillMaxWidth().border(1.dp, colors.borderDefault, RoundedCornerShape(8.dp)).padding(16.dp),
@@ -91,14 +50,14 @@ private fun PersonalInstructions(session: Session, requests: PersonalSettingsReq
             Text(stringResource(R.string.personal_instructions_title), Modifier.weight(1f), style = type.listTitle)
             SettingsHelp(R.string.personal_instructions_title, R.string.personal_instructions_help)
         }
-        if (failed) SettingsLoadError { revision++ }
-        val loaded = prompt
+        if (state.failed) SettingsLoadError { revision++ }
+        val loaded = state.stored
         if (loaded == null) {
-            if (!failed) Text(stringResource(R.string.personal_instructions_loading), style = type.caption)
+            if (!state.failed) Text(stringResource(R.string.personal_instructions_loading), style = type.caption)
             return@Column
         }
-        val text = draft ?: loaded
-        OutlinedTextField(value = text, onValueChange = ::edit, enabled = !saving,
+        val text = state.draft ?: loaded
+        OutlinedTextField(value = text, onValueChange = state::edit, enabled = !state.saving,
             placeholder = { Text(stringResource(R.string.personal_instructions_placeholder), style = type.body) },
             textStyle = type.body, minLines = 3, maxLines = 10,
             modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(8.dp),
@@ -107,60 +66,35 @@ private fun PersonalInstructions(session: Session, requests: PersonalSettingsReq
         val invisible = remember(text) { countInvisibleCharacters(text) }
         if (invisible > 0) Text(pluralStringResource(R.plurals.personal_invisible, invisible, invisible),
             style = type.caption, color = colors.contentWarning)
-        if (saved) Text(stringResource(R.string.personal_instructions_saved), style = type.bodySmall, color = colors.contentSuccess)
+        if (state.saved) Text(stringResource(R.string.personal_instructions_saved), style = type.bodySmall, color = colors.contentSuccess)
         if (text != loaded) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-            TextButton(onClick = { edit("") }, enabled = !saving && text.isNotEmpty()) {
+            TextButton(onClick = { state.edit("") }, enabled = !state.saving && text.isNotEmpty()) {
                 Text(stringResource(R.string.personal_instructions_clear))
             }
-            Button(onClick = ::save, enabled = !saving) { Text(stringResource(R.string.personal_instructions_save)) }
+            Button(onClick = { scope.launch { state.save() } }, enabled = !state.saving) { Text(stringResource(R.string.personal_instructions_save)) }
         }
-        if (saveFailed) SaveFailed(R.string.personal_instructions_failed)
+        if (state.saveFailed) SaveFailed(R.string.personal_instructions_failed)
     }
 }
 
 @Composable
-private fun PreferenceControls(session: Session, requests: PersonalSettingsRequests) {
+private fun PreferenceControls(state: DisplaySettings) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val scope = rememberCoroutineScope()
     var revision by remember { mutableIntStateOf(0) }
-    var prefs by remember { mutableStateOf<DisplayPreferences?>(null) }
-    var failed by remember { mutableStateOf(false) }
-    var saving by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<Int?>(null) }
-    // Each PUT returns all fields, so overlapping writes could restore an older snapshot.
-    LaunchedEffect(session, lifecycle, revision) {
-        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            if (saving) return@repeatOnLifecycle
-            failed = false
-            val previous = prefs
-            val result = optionalRequest { parsePreferences(JSONObject(session.get(requests.preferences))) }
-            if (!saving && previous == prefs) {
-                if (result != null) prefs = result else failed = true
-            }
-        }
-    }
+    LaunchedEffect(state, lifecycle, revision) { lifecycle.repeatOnStart { state.load() } }
     fun save(request: Request, failure: Int) {
-        if (saving) return
-        saving = true
-        error = null
-        scope.launch {
-            try {
-                val updated = optionalRequest { parsePreferences(JSONObject(session.request(request))) }
-                if (updated == null) error = failure else {
-                    prefs = updated
-                    revision++
-                }
-            } finally {
-                saving = false
-            }
-        }
+        scope.launch { state.save(request, failure) }
     }
+    val requests = state.requests
+    val saving = state.saving
+    val error = state.saveError
     val colors = CoderTheme.colors
     val type = CoderTheme.type
-    if (failed) SettingsLoadError { revision++ }
-    val current = prefs
+    if (state.failed) SettingsLoadError { revision++ }
+    val current = state.current
     if (current == null) {
-        if (!failed) CoderSpinner()
+        if (!state.failed) CoderSpinner()
         return
     }
     Text(stringResource(R.string.personal_display_label), style = type.label, color = colors.contentSecondary)

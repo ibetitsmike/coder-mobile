@@ -17,22 +17,16 @@ import com.coder.agents.auth.Session
 import com.coder.agents.conversation.*
 import com.coder.agents.ui.theme.CoderTheme
 import kotlinx.coroutines.launch
-import org.json.JSONObject
 
 @Composable
 internal fun CompactionSettings(session: Session, onBack: () -> Unit) {
-    var groups by remember(session) { mutableStateOf<Map<Organization, CompactionGroup?>?>(null) }
-    var failed by remember { mutableStateOf(false) }
+    val settings = remember(session) { CompactionModel(session) }
     var revision by remember { mutableIntStateOf(0) }
-    LaunchedEffect(session, revision) {
-        failed = false
-        groups = optionalRequest { session.compactionGroups() }
-        failed = groups == null
-    }
+    LaunchedEffect(settings, revision) { settings.load() }
     SettingsPage(R.string.settings_compaction, onBack, R.string.threshold_help) {
-        val loaded = groups
+        val loaded = settings.groups
         when {
-            failed -> SettingsLoadError { revision++ }
+            settings.failed -> SettingsLoadError { revision++ }
             loaded == null -> CoderSpinner()
             loaded.isEmpty() -> Text(stringResource(R.string.threshold_empty))
             else -> {
@@ -44,11 +38,7 @@ internal fun CompactionSettings(session: Session, onBack: () -> Unit) {
                             color = CoderTheme.colors.contentWarning)
                         TextButton(onClick = { revision++ }) { Text(stringResource(R.string.chat_retry)) }
                     }
-                    ThresholdEditor(session, group) { personal ->
-                        groups = loaded.mapValues { (_, entry) ->
-                            entry?.copy(settings = entry.settings.copy(personal = personal))
-                        }
-                    }
+                    ThresholdEditor(settings, group)
                 }
             }
         }
@@ -56,8 +46,7 @@ internal fun CompactionSettings(session: Session, onBack: () -> Unit) {
 }
 
 @Composable
-private fun ThresholdEditor(session: Session, group: CompactionGroup,
-    onSaved: (Map<String, Double>) -> Unit) {
+private fun ThresholdEditor(settings: CompactionModel, group: CompactionGroup) {
     val scope = rememberCoroutineScope()
     val catalog = group.catalog
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
@@ -66,7 +55,7 @@ private fun ThresholdEditor(session: Session, group: CompactionGroup,
     val initial = stored?.toString().orEmpty()
     val default = model.compressionThreshold?.toInt()
     var draft by rememberSaveable(model.id, initial) { mutableStateOf(initial) }
-    var saving by remember { mutableStateOf(false) }
+    val saving = settings.saving
     var error by remember(model.id) { mutableStateOf<Int?>(null) }
     val value = parseThreshold(draft)
     val dirty = draft != initial
@@ -74,20 +63,11 @@ private fun ThresholdEditor(session: Session, group: CompactionGroup,
     val colors = CoderTheme.colors
     val type = CoderTheme.type
     fun save(percent: Int?) {
-        saving = true
         error = null
         scope.launch {
-            try {
-                val request = session.account.origin.changeThreshold(model.id, percent)
-                val updated = optionalRequest {
-                    session.request(request)
-                    val result = JSONObject(session.get(session.account.origin.compactionThresholds))
-                    ContextSettings.decode(result, null).personal
-                }
-                if (updated != null) onSaved(updated)
-                else error = if (percent == null) R.string.threshold_reset_failed else R.string.threshold_save_failed
+            if (!settings.save(model.id, percent)) {
+                error = if (percent == null) R.string.threshold_reset_failed else R.string.threshold_save_failed
             }
-            finally { saving = false }
         }
     }
     var choosing by remember { mutableStateOf(false) }

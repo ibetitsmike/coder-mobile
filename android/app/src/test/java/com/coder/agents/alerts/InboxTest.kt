@@ -1,7 +1,17 @@
 package com.coder.agents.alerts
 
+import com.coder.agents.R
+import com.coder.agents.TestSocket
+import com.coder.agents.answer
+import com.coder.agents.auth.SessionExpired
 import com.coder.agents.conversation.assertBody
+import com.coder.agents.openSocket
+import com.coder.agents.socketFactory
+import com.coder.agents.testSession
+import java.io.IOException
+import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.Request
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -47,5 +57,67 @@ class InboxTest {
         assertTrue(read.items[0].unread)
         assertTrue(read.markedAll().items.none { it.unread })
         assertEquals(0, read.markedAll().unread)
+    }
+
+    private var readStatus = 200
+    private var writeStatus = 200
+    private fun model(open: Boolean = true) = InboxModel(testSession { request ->
+        val body = when {
+            request.url.encodedPath.endsWith("/read-status") -> """{"notification":${row(1, true)},"unread_count":1}"""
+            request.url.queryParameter("starting_before") != null -> """{"notifications":[${row(3)}],"unread_count":2}"""
+            else -> """{"notifications":[${row(1)},${row(2)}],"unread_count":2}"""
+        }
+        answer(request, if (request.url.encodedPath == "/token") 400 else if (request.method == "GET") readStatus else writeStatus, body)
+    }, socketFactory(mapOf("/watch" to { listener ->
+        if (open) openSocket(listener, "not json", """{"notification":${row(0)},"unread_count":3}""")
+        listener.onFailure(TestSocket(Request.Builder().url(root).build()), IOException(), null)
+    })))
+
+    @Test fun `the connection loads the list and adds live notifications`() = runBlocking {
+        val model = model()
+        model.watch()
+        assertEquals(listOf("0", "1", "2"), model.inbox!!.items.map { it.id })
+        assertEquals(3, model.inbox!!.unread)
+        assertTrue(model.disconnected)
+        assertNull(model.error)
+    }
+
+    @Test fun `the list loads without a connection and a failure keeps the last one`() = runBlocking {
+        val model = model(open = false)
+        model.watch()
+        assertEquals(2, model.inbox!!.items.size)
+        readStatus = 500
+        model.watch()
+        assertEquals(R.string.inbox_error, model.error)
+        assertEquals(2, model.inbox!!.items.size)
+        model.more()
+        assertEquals(R.string.inbox_more_error, model.error)
+        readStatus = 200
+        model.more()
+        assertEquals(listOf("1", "2", "3"), model.inbox!!.items.map { it.id })
+        assertNull(model.error)
+    }
+
+    @Test fun `only a confirmed mark changes the list`() {
+        val model = model(open = false)
+        runBlocking { model.watch() }
+        writeStatus = 500
+        runBlocking { model.mark("1") }
+        assertEquals(R.string.inbox_mark_error, model.error)
+        writeStatus = 401
+        assertThrows(SessionExpired::class.java) { runBlocking { model.markAll() } }
+        assertNull(model.error)
+        assertFalse(model.busy)
+        assertEquals(2, model.inbox!!.unread)
+    }
+
+    @Test fun `marks show from their answers`() = runBlocking {
+        val model = model(open = false)
+        model.watch()
+        model.mark("1")
+        assertEquals(listOf(false, true), model.inbox!!.items.map { it.unread })
+        assertEquals(1, model.inbox!!.unread)
+        model.markAll()
+        assertEquals(0, model.inbox!!.unread)
     }
 }

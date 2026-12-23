@@ -24,140 +24,87 @@ import androidx.compose.ui.unit.dp
 import com.coder.agents.R
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.auth.SignedIn
-import com.coder.agents.chats.SKILLS_MAX_PER_OWNER
 import com.coder.agents.chats.SKILL_MAX_SIZE_BYTES
 import com.coder.agents.conversation.*
 import com.coder.agents.ui.theme.CoderTheme
 import kotlinx.coroutines.*
-import okhttp3.Request
-import org.json.JSONObject
 
 @Composable
 internal fun SkillSettings(account: SignedIn, onBack: () -> Unit) {
     val session = account.session
-    val origin = session.account.origin
+    val personal = retain(session) { SkillList(session, account.skills) }
+    // Kept here, because the organizations load again after a rotation.
+    var shared by retain(session) { mutableStateOf<Map<Organization, SkillList?>?>(null) }
     SettingsPage(R.string.pinned_skills, onBack) {
-        var personal by remember { mutableStateOf<List<ManagedSkill>?>(null) }
-        var attempt by remember { mutableIntStateOf(0) }
-        var failed by remember { mutableStateOf(false) }
-        LaunchedEffect(attempt) {
-            failed = false
-            personal = optionalRequest { managedSkills(session.get(origin.personalSkills)) }
-            failed = personal == null
-        }
         Text(stringResource(R.string.skills_personal), style = CoderTheme.type.heading)
-        when {
-            failed -> SettingsLoadError { attempt++ }
-            personal == null -> CoderSpinner()
-            else -> SkillSection(account, personal.orEmpty(), null) { attempt++ }
-        }
+        SkillSection(personal)
         SettingsOrganizations(session) { organizations ->
-            var lists by remember { mutableStateOf<Map<Organization, List<ManagedSkill>?>?>(null) }
             var retry by remember { mutableIntStateOf(0) }
             LaunchedEffect(organizations, retry) {
-                // A failed child of the effect itself would escape this catch.
-                lists = coroutineScope {
-                    organizations.map { org -> async {
-                        val url = SkillRequests(origin, SkillScope(org.id)).skills
-                        org to optionalRequest { managedSkills(session.get(url)).filter { it.enabled } }
-                    } }.awaitAll()
-                }.toMap().filterValues { it == null || it.isNotEmpty() }
+                if (shared?.containsValue(null) != false) shared = session.organizationSkills(account.skills, organizations)
             }
-            val rows = lists
+            val rows = shared
             if (rows == null) CoderSpinner() else if (rows.isNotEmpty()) {
                 HorizontalDivider(color = CoderTheme.colors.borderDefault)
                 Text(stringResource(R.string.skills_org), style = CoderTheme.type.heading)
                 OrganizationChoice(rows.keys.toList()) { org ->
-                    val enabled = rows[org]
-                    if (enabled == null) SettingsLoadError { retry++ }
-                    else SkillSection(account, enabled, SkillRequests(origin, SkillScope(org.id))) { retry++ }
+                    val list = rows[org]
+                    if (list == null) SettingsLoadError { retry++ } else key(list) { SkillSection(list) }
                 }
             }
         }
     }
 }
 
-private data class SkillEditor(val name: String?, val content: String)
-
 @Composable
-private fun SkillSection(account: SignedIn, skills: List<ManagedSkill>, org: SkillRequests?,
-    refresh: () -> Unit) {
-    val session = account.session
-    val personal = remember(session) { PersonalSkillRequests(session.account.origin) }
+private fun SkillSection(list: SkillList) {
     val scope = rememberCoroutineScope()
     val download = LocalAttachmentDownload.current
-    val fallback = stringResource(R.string.chat_load_failed)
-    var editor by retain(session) { mutableStateOf<SkillEditor?>(null) }
-    var removing by remember { mutableStateOf<String?>(null) }
-    var busy by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var preferences by remember { mutableStateOf<SkillPreferences?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
-    var prefsFailed by remember { mutableStateOf(false) }
-    if (org != null) LaunchedEffect(org.preferences, attempt) {
-        prefsFailed = false
-        preferences = optionalRequest { SkillPreferences.decode(session.get(org.preferences)) }
-        prefsFailed = preferences == null
+    LaunchedEffect(list, attempt) { list.load() }
+    if (list.failed) SettingsLoadError { attempt++ }
+    val skills = list.skills
+    if (skills == null) {
+        if (!list.failed) CoderSpinner()
+        return
     }
-    suspend fun content(name: String) = JSONObject(session.get((org?.skills ?: personal.list).skillDetail(name))).getString("content")
-    fun runAction(block: suspend () -> Unit) {
-        if (busy) return
-        busy = true
-        error = null
-        scope.launch {
-            try {
-                block()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                error = (e as? HttpFailure)?.apiMessage ?: fallback
-            } finally { busy = false }
-        }
-    }
-    fun update(request: Request) = runAction {
-        val result = session.request(request)
-        account.skills.invalidate()
-        editor = null
-        removing = null
-        if (org == null) refresh() else preferences = SkillPreferences.decode(result)
-    }
-    val prefs = preferences?.takeIf { it.editable }
+    val busy = list.busy
+    val error = list.failure?.let { (it as? HttpFailure)?.apiMessage ?: stringResource(R.string.chat_load_failed) }
+    val prefs = list.preferences?.takeIf { it.editable }
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (org == null) Button(enabled = !busy && skills.size < SKILLS_MAX_PER_OWNER, onClick = {
-            error = null
-            editor = SkillEditor(null, "")
-        }) { Text(stringResource(R.string.skills_add)) }
+        if (!list.shared) Button(enabled = !busy && !list.full, onClick = list::create) { Text(stringResource(R.string.skills_add)) }
         if (skills.isNotEmpty()) OutlinedButton(enabled = !busy && download != null, onClick = {
-            runAction {
-                val bytes = withContext(Dispatchers.IO) { skillArchive(skills, ::content) }
-                download?.invoke(if (org == null) "personal-skills.zip" else "organization-skills.zip", bytes)
+            scope.launch {
+                list.run {
+                    val bytes = withContext(Dispatchers.IO) { skillArchive(skills, list::content) }
+                    download?.invoke(if (list.shared) "organization-skills.zip" else "personal-skills.zip", bytes)
+                }
             }
         }) { Text(stringResource(R.string.skills_export)) }
     }
-    if (org == null && skills.isEmpty()) Text(stringResource(R.string.skills_none))
-    if (org == null && skills.size >= SKILLS_MAX_PER_OWNER) Text(stringResource(R.string.skills_max))
-    if (prefsFailed) SettingsLoadError { attempt++ }
-    if (org != null && prefs != null) Row(Modifier.heightIn(min = 48.dp).toggleable(!prefs.disabled,
-        enabled = !busy, role = Role.Switch, onValueChange = { update(org.useInChats(null, it)) }),
+    if (!list.shared && skills.isEmpty()) Text(stringResource(R.string.skills_none))
+    if (!list.shared && list.full) Text(stringResource(R.string.skills_max))
+    if (prefs != null) Row(Modifier.heightIn(min = 48.dp).toggleable(!prefs.disabled,
+        enabled = !busy, role = Role.Switch, onValueChange = { scope.launch { list.useAll(it) } }),
         verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(R.string.skills_use_all), Modifier.weight(1f), style = CoderTheme.type.body)
         Switch(!prefs.disabled, onCheckedChange = null, enabled = !busy, colors = coderSwitchColors())
     }
     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-    if (editor == null && removing == null) error?.let { Text(it, color = CoderTheme.colors.contentDestructive) }
+    if (list.editor == null && list.removing == null) error?.let { Text(it, color = CoderTheme.colors.contentDestructive) }
     for (skill in skills) key(skill.id) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).heightIn(min = 48.dp).clickable(enabled = !busy, role = Role.Button) {
-                runAction { editor = SkillEditor(skill.name, content(skill.name)) }
+                scope.launch { list.open(skill.name) }
             }) {
                 Text(skill.name, style = CoderTheme.type.listTitle)
                 Text(skill.description, style = CoderTheme.type.listSupporting, color = CoderTheme.colors.contentSecondary,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            if (org == null || prefs != null) {
-                val label = stringResource(if (org == null) R.string.skills_enable else R.string.skills_use, skill.name)
+            if (!list.shared || prefs != null) {
+                val label = stringResource(if (list.shared) R.string.skills_use else R.string.skills_enable, skill.name)
                 Switch(if (prefs == null) skill.enabled else skill.id !in prefs.excluded,
-                    { update(org?.useInChats(skill.id, it) ?: personal.enable(skill.name, it)) },
+                    { scope.launch { list.enable(skill, it) } },
                     Modifier.semantics { contentDescription = label }, enabled = !busy && prefs?.disabled != true, colors = coderSwitchColors())
             }
             var menu by remember { mutableStateOf(false) }
@@ -169,33 +116,26 @@ private fun SkillSection(account: SignedIn, skills: List<ManagedSkill>, org: Ski
                     DropdownMenuItem(text = { Text(stringResource(R.string.skills_download)) }, enabled = download != null,
                         onClick = {
                             menu = false
-                            runAction { download?.invoke("${skill.name}.md", content(skill.name).toByteArray()) }
+                            scope.launch { list.run { download?.invoke("${skill.name}.md", list.content(skill.name).toByteArray()) } }
                         })
-                    if (org == null) DropdownMenuItem(text = { Text(stringResource(R.string.skills_delete),
+                    if (!list.shared) DropdownMenuItem(text = { Text(stringResource(R.string.skills_delete),
                         color = CoderTheme.colors.contentDestructive) }, onClick = {
                         menu = false
-                        error = null
-                        removing = skill.name
+                        list.askToRemove(skill.name)
                     })
                 }
             }
         }
     }
-    fun close() {
-        if (busy) return
-        error = null
-        removing = null
-        editor = null
+    list.editor?.let { initial ->
+        SkillFile(initial, list.shared, busy, error, list::close) { scope.launch { list.save(it) } }
     }
-    editor?.let { initial ->
-        SkillFile(initial, org != null, busy, error, ::close) { update(personal.save(initial.name, it)) }
-    }
-    removing?.let { name ->
-        AlertDialog(onDismissRequest = ::close, title = { Text(stringResource(R.string.skills_delete)) },
+    list.removing?.let { name ->
+        AlertDialog(onDismissRequest = list::close, title = { Text(stringResource(R.string.skills_delete)) },
             text = { Text(error ?: stringResource(R.string.skills_confirm_delete, name)) },
-            confirmButton = { TextButton(enabled = !busy, onClick = { update(personal.delete(name)) }) {
+            confirmButton = { TextButton(enabled = !busy, onClick = { scope.launch { list.remove() } }) {
                 Text(stringResource(R.string.skills_delete), color = CoderTheme.colors.contentDestructive)
-            } }, dismissButton = { TextButton(enabled = !busy, onClick = ::close) { Text(stringResource(android.R.string.cancel)) } })
+            } }, dismissButton = { TextButton(enabled = !busy, onClick = list::close) { Text(stringResource(android.R.string.cancel)) } })
     }
 }
 

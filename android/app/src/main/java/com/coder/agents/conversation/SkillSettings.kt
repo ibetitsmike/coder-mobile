@@ -1,7 +1,13 @@
 package com.coder.agents.conversation
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.coder.agents.auth.Session
+import com.coder.agents.chats.SKILLS_MAX_PER_OWNER
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import okhttp3.HttpUrl
 import okhttp3.Request
@@ -73,4 +79,116 @@ internal suspend fun skillArchive(skills: List<ManagedSkill>, content: suspend (
         }
     }
     return bytes.toByteArray()
+}
+
+// An organization is null when its skills failed to load, and missing when it has none enabled.
+internal suspend fun Session.organizationSkills(directory: SkillDirectory, organizations: List<Organization>): Map<Organization, SkillList?> =
+    coroutineScope {
+        organizations.map { org -> async {
+            val requests = SkillRequests(account.origin, SkillScope(org.id))
+            val skills = optionalRequest { managedSkills(get(requests.skills)).filter { it.enabled } }
+            org to skills?.let { SkillList(this@organizationSkills, directory, requests, it) }
+        } }.awaitAll()
+    }.toMap().filterValues { it == null || it.skills.orEmpty().isNotEmpty() }
+
+internal data class SkillEditor(val name: String?, val content: String)
+
+// One list of the skills page: the personal skills, or those of the organization [org] belongs to.
+internal class SkillList(private val session: Session, private val directory: SkillDirectory, private val org: SkillRequests? = null,
+    skills: List<ManagedSkill>? = null) {
+    private val personal = PersonalSkillRequests(session.account.origin)
+    val shared get() = org != null
+    var skills by mutableStateOf(skills)
+        private set
+    var failed by mutableStateOf(false)
+        private set
+    // What the member excluded, for an organization that allows it.
+    var preferences by mutableStateOf<SkillPreferences?>(null)
+        private set
+    var busy by mutableStateOf(false)
+        private set
+    var failure by mutableStateOf<Exception?>(null)
+        private set
+    var editor by mutableStateOf<SkillEditor?>(null)
+        private set
+    var removing by mutableStateOf<String?>(null)
+        private set
+    val full get() = skills.orEmpty().size >= SKILLS_MAX_PER_OWNER
+
+    // A failed load keeps the last list. A change that ended in the meantime is newer than the loaded list.
+    suspend fun load() {
+        failed = false
+        if (org != null) {
+            val previous = preferences
+            val loaded = optionalRequest { SkillPreferences.decode(session.get(org.preferences)) }
+            if (previous != preferences) return
+            if (loaded == null) failed = true else preferences = loaded
+        } else {
+            val previous = skills
+            val loaded = optionalRequest { managedSkills(session.get(personal.list)) }
+            if (previous != skills) return
+            if (loaded == null) failed = true else skills = loaded
+        }
+    }
+
+    suspend fun content(name: String): String =
+        JSONObject(session.get((org?.skills ?: personal.list).skillDetail(name))).getString("content")
+
+    suspend fun run(action: suspend () -> Unit) {
+        if (busy) return
+        busy = true
+        failure = null
+        try {
+            action()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            failure = e
+        } finally {
+            busy = false
+        }
+    }
+
+    fun create() {
+        failure = null
+        editor = SkillEditor(null, "")
+    }
+
+    suspend fun open(name: String) = run { editor = SkillEditor(name, content(name)) }
+
+    fun askToRemove(name: String) {
+        failure = null
+        removing = name
+    }
+
+    fun close() {
+        if (busy) return
+        failure = null
+        removing = null
+        editor = null
+    }
+
+    suspend fun save(content: String) = change(personal.save(editor?.name, content)) { load() }
+
+    suspend fun remove() {
+        val name = removing ?: return
+        change(personal.delete(name)) { skills = skills?.filterNot { it.name == name } }
+    }
+
+    suspend fun enable(skill: ManagedSkill, enabled: Boolean) =
+        if (org != null) change(org.useInChats(skill.id, enabled)) { preferences = SkillPreferences.decode(it) }
+        else change(personal.enable(skill.name, enabled)) {
+            skills = skills?.map { if (it.id == skill.id) it.copy(enabled = enabled) else it }
+        }
+
+    suspend fun useAll(enabled: Boolean) =
+        change(requireNotNull(org).useInChats(null, enabled)) { preferences = SkillPreferences.decode(it) }
+
+    private suspend fun change(request: Request, apply: suspend (String) -> Unit) = run {
+        val answer = session.request(request)
+        directory.invalidate()
+        editor = null
+        removing = null
+        apply(answer)
+    }
 }
