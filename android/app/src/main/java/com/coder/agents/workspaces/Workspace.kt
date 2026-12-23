@@ -24,8 +24,16 @@ internal data class WorkspaceBuild(
     val deadline: Instant? = null,
     val maxDeadline: Instant? = null,
     val updated: Instant? = null,
+    val number: Long = 0,
+    val started: Instant? = null,
+    val completed: Instant? = null,
 ) {
     val active get() = status.changing
+
+    // The transition as a title: the web capitalizes it with CSS.
+    val action get() = transition.replaceFirstChar { it.uppercase() }
+
+    fun logFile(workspace: String) = "$workspace-build-$number-logs.txt"
 }
 
 internal data class Workspace(
@@ -85,6 +93,9 @@ internal fun decodeWorkspaceBuild(row: JSONObject, workspaceId: String): Workspa
         deadline = row.time("deadline"),
         maxDeadline = row.time("max_deadline"),
         updated = row.time("updated_at"),
+        number = row.optLong("build_number"),
+        started = job?.time("started_at"),
+        completed = job?.time("completed_at"),
     )
 }
 

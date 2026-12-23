@@ -28,6 +28,7 @@ import com.coder.agents.workspaces.ParametersRequired
 import com.coder.agents.workspaces.WorkspaceAction
 import com.coder.agents.workspaces.loadNotices
 import com.coder.agents.workspaces.WorkspaceBuilds
+import com.coder.agents.workspaces.startupScripts
 import com.coder.agents.workspaces.WorkspaceNotices
 import com.coder.agents.workspaces.WorkspaceRequests
 import com.coder.agents.workspaces.canOrphan
@@ -126,6 +127,23 @@ class DemoServerTest {
             assertEquals(current.build, history.first().build)
             assertEquals(BuildStatus.Stopped, history[1].build.status)
             assertEquals(before, builds.logs(running.build))
+        }
+    }
+
+    @Test fun `every demo build opens with its details and every start has a timeline`() = runBlocking {
+        demo { session ->
+            val builds = WorkspaceBuilds(origin, send = session::request)
+            suspend fun rows() = decodeWorkspacePage(session.get(WorkspaceRequests(origin).page("owner:me", 0))).rows
+            builds.run(rows().first { it.build.status == BuildStatus.Running }, WorkspaceAction.Restart) {}
+            for (row in rows()) for (entry in builds.history(row.id, 0)) {
+                assertNotNull(entry.build.completed)
+                assertTrue(builds.values(row, entry.build).isNotEmpty())
+                builds.logs(entry.build)
+                val timeline = builds.timings(entry.build.id)
+                val start = entry.build.transition == "start" && entry.build.jobStatus == BuildStatus.Succeeded
+                assertEquals(start, timeline.drawable)
+                if (start) assertTrue(timeline.reported >= entry.agents.startupScripts)
+            }
         }
     }
 

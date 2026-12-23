@@ -1,8 +1,5 @@
 package com.coder.agents.ui
 
-import android.content.ClipData
-import android.content.Context
-import android.content.Intent
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -43,21 +40,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.FileProvider
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.coder.agents.R
 import com.coder.agents.ui.theme.CoderTheme
 import com.coder.agents.workspaces.*
-import java.io.File
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 // determineScriptDisplayColor (AgentLogs.tsx:385-396), so a source keeps the
 // web's dot color.
@@ -145,25 +137,10 @@ internal fun agentLogsView(agent: WorkspaceAgent, entries: List<AgentLogEntry>, 
     }
 }
 
-// A file, because a long log does not fit in an intent. Only the last one stays.
-private suspend fun Context.shareText(name: String, text: String, title: String) {
-    val uri = withContext(Dispatchers.IO) {
-        val directory = File(cacheDir, "logs").apply { deleteRecursively(); mkdirs() }
-        val file = File(directory, name.replace('/', '-')).apply { writeText(text) }
-        FileProvider.getUriForFile(this@shareText, "$packageName.camera", file)
-    }
-    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_STREAM, uri)
-        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    send.clipData = ClipData.newRawUri(name, uri)
-    startActivity(Intent.createChooser(send, title))
-}
-
 @Composable
 private fun LogsActions(view: AgentLogsView, onCopied: () -> Unit) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val copy = stringResource(R.string.agent_logs_copy)
-    val share = stringResource(R.string.agent_logs_share)
     IconButton(enabled = view.lines.isNotEmpty(), onClick = {
         try {
             context.copySensitive(copy, agentLogsText(view.lines))
@@ -175,20 +152,7 @@ private fun LogsActions(view: AgentLogsView, onCopied: () -> Unit) {
         Icon(painterResource(R.drawable.ic_copy_message), copy, Modifier.size(20.dp),
             tint = CoderTheme.colors.contentSecondary)
     }
-    IconButton(enabled = view.lines.isNotEmpty(), onClick = {
-        scope.launch {
-            try {
-                context.shareText(agentLogsFileName(view.agent.name, view.selected), agentLogsText(view.lines), share)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                Toast.makeText(context, R.string.agent_logs_share_failed, Toast.LENGTH_SHORT).show()
-            }
-        }
-    }) {
-        Icon(painterResource(R.drawable.ic_action_share), share, Modifier.size(20.dp),
-            tint = CoderTheme.colors.contentSecondary)
-    }
+    ShareLogButton(agentLogsFileName(view.agent.name, view.selected), enabled = view.lines.isNotEmpty()) { agentLogsText(view.lines) }
 }
 
 @Composable

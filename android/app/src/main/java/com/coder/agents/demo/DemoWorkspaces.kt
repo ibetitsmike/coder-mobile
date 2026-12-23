@@ -17,6 +17,10 @@ internal class DemoWorkspaces(fixture: (String) -> String, private val now: () -
     private val versions = JSONObject(fixture("template-versions"))
     private val histories = JSONObject(fixture("workspace-builds"))
     private val buildLogs = JSONObject(fixture("build-logs"))
+    private val buildTimings = JSONObject(fixture("build-timings"))
+    // The fixture has no timings for most builds, so other starts repeat these.
+    private val startTimings = buildTimings.keys().asSequence().map(buildTimings::getJSONObject)
+        .first { it.getJSONArray("agent_script_timings").length() > 0 }
     private val agentLogs = JSONObject(fixture("agent-logs"))
     private val agents = JSONObject(fixture("stopped-agents"))
     private val parameters = DemoParameters(fixture)
@@ -63,15 +67,17 @@ internal class DemoWorkspaces(fixture: (String) -> String, private val now: () -
                 JSONObject().put("id", body.getInt("id")).put("parameters", parameters.evaluate(id, body.getJSONObject("inputs"))).toString()
             } else versions.optJSONObject(id)?.toString()
             "workspacebuilds" -> when (segments.last()) {
-                "parameters" -> workspaces.values.firstOrNull { it.getJSONObject("latest_build").getString("id") == id }
-                    ?.let { parameters.values(it.getString("name")).toString() }
+                "parameters" -> buildRow(id)?.let { parameters.values(it.getString("workspace_name")).toString() }
+                "timings" -> buildRow(id)?.let { build ->
+                    val sample = startTimings.takeIf { build.getString("transition") == "start" }
+                    (buildTimings.optJSONObject(id) ?: sample ?: JSONObject()).toString()
+                }
                 "logs" -> {
                     val after = url.queryParameter("after")?.toLongOrNull() ?: 0
                     JSONArray(buildLogs.getJSONArray(id).rows().filter { it.getLong("id") > after }).toString()
                 }
                 "cancel" -> throw HttpFailure(400, "Job has already completed!")
-                else -> workspaces.keys.asSequence().flatMap { histories.getJSONArray(it).rows() }
-                    .firstOrNull { it.getString("id") == id }?.toString()
+                else -> buildRow(id)?.toString()
             }
             "workspaces" -> when {
                 id.isEmpty() -> {
@@ -97,6 +103,9 @@ internal class DemoWorkspaces(fixture: (String) -> String, private val now: () -
             else -> null
         }
     }
+
+    private fun buildRow(id: String) = workspaces.keys.asSequence().flatMap { histories.getJSONArray(it).rows() }
+        .firstOrNull { it.getString("id") == id }
 
     fun frames(url: HttpUrl): List<String>? {
         val id = url.pathSegments.getOrNull(3) ?: return null
