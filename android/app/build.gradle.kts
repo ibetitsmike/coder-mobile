@@ -1,8 +1,7 @@
 import java.util.Properties
 
 plugins {
-    id("com.android.application") version "8.13.2"
-    id("org.jetbrains.kotlin.android") version "2.2.21"
+    id("com.android.application") version "9.1.1"
     id("org.jetbrains.kotlin.plugin.compose") version "2.2.21"
 }
 
@@ -33,7 +32,7 @@ tasks.named("preBuild") { dependsOn(copyEmojiPickerData) }
 
 android {
     namespace = "com.coder.agents"
-    compileSdk = 36
+    compileSdk = 37
     buildToolsVersion = "36.0.0"
 
     defaultConfig {
@@ -73,12 +72,13 @@ android {
         buildTypes.getByName("release").signingConfig = releaseSigning
     }
 
-    sourceSets.getByName("main").assets.srcDirs(
-        "../../shared/rendering/assets", "../../shared/demo/assets", emojiDataDir,
-    )
-    sourceSets.getByName("test").resources.srcDirs(
-        "../../shared/fixtures", "../../shared/goldens", "../../shared/demo/assets", "src/main/assets", emojiDataDir,
-    )
+    val emojiData = emojiDataDir.get().asFile.path
+    sourceSets.getByName("main").assets.directories.addAll(listOf(
+        "../../shared/rendering/assets", "../../shared/demo/assets", emojiData,
+    ))
+    sourceSets.getByName("test").resources.directories.addAll(listOf(
+        "../../shared/fixtures", "../../shared/goldens", "../../shared/demo/assets", "src/main/assets", emojiData,
+    ))
     buildFeatures {
         compose = true
         buildConfig = true
