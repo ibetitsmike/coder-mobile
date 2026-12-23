@@ -185,17 +185,44 @@ class WorkingBlocksTest {
         assertTrue(fold(status = ChatStatus.Running).isEmpty())
     }
 
-    @Test fun `prompt and action boundaries protect entire messages not just the last tool`() {
+    @Test fun `a question asked beside other calls leaves them in the work`() {
+        val parts = arrayOf(thought, call("run", "execute").put("args", JSONObject().put("command", "date")),
+            call("agents", "list_agents"), call("q", "ask_user_question"))
+        val results = message(4, result("run", 4), result("agents", 5), role = "tool")
+        val shape = { rows: List<TranscriptRow> -> rows.map { row ->
+            if (row.steps) "work" else row.blocks.joinToString("+") { if (it is MessageBlock.Tool) it.id else (it as MessageBlock.Text).value } } }
+        // As it streams, while it waits, and after the turn ends with the question open.
+        val streamed = fold(message(2, step), status = ChatStatus.Running, stream = live(*parts))
+        assertEquals(listOf("work", "q"), shape(streamed))
+        assertEquals(4, streamed.first().blocks.size)
+        assertEquals(listOf("work", "q"), shape(fold(message(2, step), message(3, result("a", 2), role = "tool"),
+            status = ChatStatus.RequiresAction, stream = live(*parts, result("run", 4), result("agents", 5)))))
+        for (status in listOf(ChatStatus.RequiresAction, ChatStatus.Waiting)) {
+            val rows = fold(message(2, step), message(3, *parts), results, status = status)
+            assertEquals(listOf("work", "q"), shape(rows))
+            assertEquals(streamed.first().expansionKeys.first(), rows.first().expansionKeys.first())
+        }
+        val done = fold(message(3, *parts, answer), results)
+        assertEquals(listOf("work", "q+Done."), shape(done))
+        assertEquals("Done.", done.last().copyText)
+    }
+
+    @Test fun `prompts, actions and notices stay outside the work around them`() {
         val boundaries = listOf("ask_user_question", "propose_plan", "open_preview", "chat_summarized", "chat_cleared").map { call("q", it) } +
             JSONObject("""{"type":"hook-notice","text":"Notice"}""")
         for (boundary in boundaries) {
-            val special = message(4, thought, call("other"), boundary)
+            val special = message(4, thought, call("other"), boundary, call("after"), note,
+                JSONObject(boundary.toString()).apply { if (has("tool_call_id")) put("tool_call_id", "again") })
             val rows = fold(message(2, step), message(3, note), special, message(5, second), message(6, answer))
-            assertEquals(listOf(true, false, false, true, false), rows.map { it.steps })
-            assertEquals(special.content.blocks, rows[2].blocks)
-            assertEquals(listOf("Next."), rows[1].texts())
-            assertEquals(5, rows.distinctBy { it.key }.size)
+            assertEquals(listOf(true, false, true, false, true, false), rows.map { it.steps })
+            assertEquals(listOf("a", "other"), rows[0].blocks.filterIsInstance<MessageBlock.Tool>().map { it.id })
+            assertEquals(special.content.blocks[2], rows[1].blocks.single())
+            assertEquals(listOf("Next."), rows[3].texts())
+            assertEquals(6, rows.distinctBy { it.key }.size)
         }
+        // Thinking alone is no step, so it stays beside the question.
+        val asked = message(2, thought, boundaries.first())
+        assertEquals(asked.content.blocks, fold(asked).single().blocks)
     }
 
     @Test fun `an unresolved parked call stays outside work and callouts do not swallow streamed blocks`() {

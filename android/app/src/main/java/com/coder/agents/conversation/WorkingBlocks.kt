@@ -5,13 +5,14 @@ private val MessageBlock.narrated get() = this is MessageBlock.Text && narration
 private val MessageBlock.work get() = this is MessageBlock.Tool || this == MessageBlock.Citations || isFile ||
     this is MessageBlock.Text && reasoning
 
-private fun MessageBlock.preventsFold() = when (this) {
+// Needs the user or marks a place in the history, so it stays in view. The work beside it still folds.
+private fun MessageBlock.staysOut() = when (this) {
     is MessageBlock.Tool -> contextBoundary || name == "ask_user_question" || name == "propose_plan" || name == "open_preview"
     is MessageBlock.Reference -> type == "hook-notice"
     else -> false
 }
 
-private class FoldPart(val row: TranscriptRow, val block: MessageBlock) {
+private class FoldPart(val row: TranscriptRow, val block: MessageBlock, val stays: Boolean) {
     var key = row.key
     var last = false
     var draft: WorkGroup? = null
@@ -52,11 +53,15 @@ private fun List<FoldPart>.inDisplayOrder(): List<FoldPart> {
     }
     var work = 0
     var output = 0
+    var outside = 0
     var previous: FoldPart? = null
     for (part in parts) {
         val before = previous
-        if (before != null && before.block.work == part.block.work && before.block.narrated == part.block.narrated) {
+        if (before != null && before.stays == part.stays && before.block.work == part.block.work &&
+            before.block.narrated == part.block.narrated) {
             part.key = before.key
+        } else if (part.stays) {
+            part.key = "${part.row.key}:outside:${outside++}"
         } else {
             val ordinal = if (part.block.work) work++ else output++
             if (ordinal > 0) part.key = "${part.row.key}:$ordinal"
@@ -84,7 +89,8 @@ internal class WorkingBlocks(
     private val detachedSteps = mutableListOf<String>()
     private val clocks = mutableListOf<PartTiming>()
 
-    fun add(row: TranscriptRow, times: Map<Int, WorkSummary>, boundary: Boolean) {
+    /** A [boundary] shows the whole row outside the work. [waits] tells which of its calls wait for the user. */
+    fun add(row: TranscriptRow, times: Map<Int, WorkSummary>, boundary: Boolean, waits: (MessageBlock.Tool) -> Boolean) {
         if (!boundary && row.blocks.isEmpty() && !row.live && row.pills == null) {
             val hidden = times[-1] ?: return
             if (hidden.hiddenSteps > 0) {
@@ -93,8 +99,7 @@ internal class WorkingBlocks(
             } else open?.include(hidden)
             return
         }
-        if (boundary || row.role != "assistant" || row.blocks.any { it.preventsFold() } ||
-            row.blocks.isEmpty() && row.pills != null) {
+        if (boundary || row.role != "assistant" || row.blocks.isEmpty() && row.pills != null) {
             flush()
             if (row.role != "assistant") {
                 anchor = row.key
@@ -104,7 +109,7 @@ internal class WorkingBlocks(
             return
         }
         val before = open
-        val parsed = row.blocks.map { FoldPart(row, it) }
+        val parsed = row.blocks.map { FoldPart(row, it, it.staysOut() || it is MessageBlock.Tool && waits(it)) }
         val pieces = parsed.inDisplayOrder()
         for (part in pieces) assign(part)
         if (detached != WorkSummary.Empty) {
@@ -124,8 +129,8 @@ internal class WorkingBlocks(
 
     private fun assign(part: FoldPart) {
         parts.add(part)
-        if (!part.block.work && (!ended || !part.block.narrated)) {
-            if (!ended) {
+        if (part.stays || !part.block.work && (!ended || !part.block.narrated)) {
+            if (part.stays || !ended) {
                 open = null
                 pending = parts.size
                 partial = false
@@ -141,7 +146,7 @@ internal class WorkingBlocks(
 
     private fun includeStream(time: WorkSummary, pieces: List<FoldPart>, parsed: List<FoldPart>, before: WorkGroup?) {
         val lead = parsed.indexOfLast { it.block is MessageBlock.Text && it.block.beforeTool }
-        val first = pieces.firstOrNull { it.block.work }?.draft ?: before.takeIf { lead == -1 }
+        val first = pieces.firstOrNull { it.block.work && !it.stays }?.draft ?: before.takeIf { lead == -1 }
         if (time.start != null) first?.include(time.copy(hiddenSteps = 0))
         if (time.hiddenSteps > 0) {
             val cited = pieces.firstOrNull { it.block == MessageBlock.Citations }?.draft
