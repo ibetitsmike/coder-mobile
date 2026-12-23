@@ -22,6 +22,7 @@ import okhttp3.WebSocketListener
 import okio.ByteString
 import org.json.JSONArray
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
@@ -284,6 +285,24 @@ class PanelTerminalsTest {
         assertEquals(restarted.reconnectionToken, pty.requests.last().url.queryParameter("reconnect"))
         assertEquals(restarted.reconnectionToken, savedTabs(store)!!.getJSONObject(0).getString("reconnectionToken"))
         panel.disconnect()
+    }
+
+    @Test fun `a terminal stays connected while one of two windows shows it`() = runTest {
+        val pty = Pty()
+        val panel = terminals(Store(), MutableStateFlow(view()), pty, scope = this)
+        val host = panel.host(panel.tabs.first())!!
+        host.attach()
+        settle()
+        pty.open()
+        runCurrent()
+        host.attach()
+        host.detach()
+        advanceTimeBy(60_000)
+        assertEquals(1, pty.requests.size)
+        assertFalse(pty.socket.cancelled)
+        host.detach()
+        advanceTimeBy(60_000)
+        assertTrue(pty.socket.cancelled)
     }
 
     @Test fun `leaving the session closes every socket`() = runTest {

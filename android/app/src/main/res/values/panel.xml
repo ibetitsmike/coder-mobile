@@ -2,6 +2,9 @@
 <resources>
     <string name="pane_resize">Resize pane</string>
     <string name="pane_reset">Reset width</string>
+    <string name="window_open">Open in new window</string>
+    <string name="window_elsewhere">Open in another window.</string>
+    <string name="window_show_here">Show here</string>
     <string name="panel_terminal">Terminal</string>
     <string name="panel_terminal_numbered">Terminal %1$d</string>
     <string name="panel_terminals">Terminals</string>

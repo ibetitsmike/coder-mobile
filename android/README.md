@@ -71,6 +71,14 @@ In a wide window, drag the handle between two panes to resize them, and
 double-tap it to go back to the default width. The app remembers the widths on
 this device. When a fold separates the panes, they keep to the fold.
 
+On a tablet or an open foldable, hold a chat or a workspace in its list and
+choose **Open in new window**. The same choice later goes back to that window.
+Each window has its own selection, filters, new chat and workspace terminal. A
+chat that two windows show has one stream and one draft, and its panel opens in
+both. A terminal or preview in that panel shows in one window at a time.
+**Show here** moves it. The app lock asks in each window you return to. The extra
+windows close when you sign out, switch deployment or leave the demo.
+
 On a tablet, foldable or Chromebook with a keyboard, these shortcuts work.
 Android also lists them: press **Meta-/**.
 

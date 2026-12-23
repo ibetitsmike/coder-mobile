@@ -3,7 +3,6 @@ package com.coder.agents
 import android.app.Application
 import android.content.Intent
 import android.content.SharedPreferences
-import android.util.LruCache
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -56,6 +55,7 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import kotlinx.coroutines.flow.collectLatest
@@ -66,12 +66,27 @@ import net.openid.appauth.AuthorizationResponse
 import net.openid.appauth.AuthorizationServiceConfiguration
 import net.openid.appauth.ResponseTypeValues
 
+private const val keptFeeds = 4
+
 internal enum class Appearance { System, Light, Dark }
+
+/**
+ * What one window shows and edits on its own. The windows of an account share the rest: a chat
+ * open in two windows has one stream and one draft.
+ */
+internal class Home(
+    val workspaces: WorkspaceController,
+    val workspaceDetail: WorkspaceDetailFeed,
+    val newChat: NewChat,
+    val search: JumpSearch,
+) {
+    var alerts: Job? = null
+}
 
 internal class SignedIn(
     val session: Session,
     val prefs: SharedPreferences,
-    scope: CoroutineScope,
+    private val scope: CoroutineScope,
     application: Application,
     val savedDrafts: ChatDraftStore,
 ) {
@@ -81,6 +96,9 @@ internal class SignedIn(
 
     var lockEnabled by mutableStateOf(prefs.getBoolean(appLockKey, false))
         private set
+
+    /** Windows on screen past the app lock. One opened from them needs no second unlock. */
+    var unlockedWindows = 0
 
     fun lock(value: Boolean) {
         if (lockEnabled == value) return
@@ -104,7 +122,6 @@ internal class SignedIn(
     val proxies = WorkspaceProxies(session, read, save)
     val settingsRows = SettingsRows(session)
     val skills = SkillDirectory(session)
-    val newChat = NewChat(session, read, skills, writes, save)
     private val pages = WorkspaceRequests(session.account.origin)
     private val terminalFor: ((String, TerminalTarget) -> TerminalHost)? =
         if (session.demo != null) null else { title, target -> TerminalHost(title, target, session, scope, proxies = proxies) }
@@ -116,38 +133,59 @@ internal class SignedIn(
                 (0 until enabled.length()).any { enabled.opt(it) == "open-preview" }
             }
         }) { target -> previewModel(session, scope, target) }
-    val workspaces = WorkspaceController(session.account.id, WorkspaceBuilds(session.account.origin, send = session::request), scope,
-        terminalFor, { pages.choices(session::request) }) { query ->
-        pages.feed(query, session::request)
-    }
-    val workspaceLogs = WorkspaceToolLogs(session, workspaces.builds)
-    val alerts = if (session.demo == null) AgentAlerts(application, session, prefs, scope, workspaces) else null
+    private val builds = WorkspaceBuilds(session.account.origin, send = session::request)
+    private val portProtocol = PortProtocolPreference(read, save)
+    private val homes = mutableListOf<Home>()
+    /** The main window's. */
+    val home = newHome()
+    val workspaceLogs = WorkspaceToolLogs(session, builds)
+    val alerts = if (session.demo == null) AgentAlerts(application, session, prefs, scope, home.workspaces) else null
     val chats = DeploymentChats(session, { chat, kind -> alerts?.observe(chat, kind) })
     val pins = ProjectPins(session)
-    val search = JumpSearch(chats = { chats.page(ChatQuery(search = it), 0).rows },
-        workspaces = { pages.load(WorkspaceQuery(search = it), 0, session::request).rows })
     private val drafts = ConcurrentHashMap<String, Composer>()
-    val workspaceDetail = WorkspaceDetailFeed(session, workspaces.builds.requests, regions = proxies.region,
-        protocol = PortProtocolPreference(read, save))
-    private val feeds = object : LruCache<String, ConversationFeed>(4) {
-        override fun create(key: String) = ConversationFeed(session, key, drafts = drafts, preference = read,
-            save = save, proxies = proxies, skillDirectory = skills, savedDrafts = savedDrafts, writes = writes,
-            costVisible = chats::showsCost, chatCost = chats::chatCost,
-            terminalFor = terminalFor, portProtocol = workspaceDetail.protocol, previewSupport = previewSupport)
+    // The chats used last, which is the order of the map.
+    private val feeds = LinkedHashMap<String, ConversationFeed>(16, 0.75f, true)
 
-        override fun entryRemoved(evicted: Boolean, key: String, oldValue: ConversationFeed, newValue: ConversationFeed?) {
-            oldValue.terminals?.disconnect()
-            oldValue.previews?.disconnect()
+    fun conversation(id: String): ConversationFeed = feeds[id] ?: ConversationFeed(session, id, drafts = drafts, preference = read,
+        save = save, proxies = proxies, skillDirectory = skills, savedDrafts = savedDrafts, writes = writes,
+        costVisible = chats::showsCost, chatCost = chats::chatCost,
+        terminalFor = terminalFor, portProtocol = portProtocol, previewSupport = previewSupport).also {
+        // A chat that a window shows stays, or that window and the next one to open it would each have their own.
+        feeds.values.filter { feed -> feed.windows == 0 }.dropLast(keptFeeds - 1).forEach(::drop)
+        feeds[id] = it
+    }
+
+    private fun drop(feed: ConversationFeed) {
+        feeds.remove(feed.id)
+        feed.terminals?.disconnect()
+        feed.previews?.disconnect()
+    }
+
+    fun openHome() = newHome().also { it.alerts = alerts?.watch(it.workspaces) }
+
+    private fun newHome(): Home = Home(
+        WorkspaceController(session.account.id, builds, scope, terminalFor, { pages.choices(session::request) }) { query ->
+            pages.feed(query, session::request)
+        },
+        WorkspaceDetailFeed(session, builds.requests, regions = proxies.region, protocol = portProtocol),
+        NewChat(session, read, skills, writes, save),
+        JumpSearch(chats = { chats.page(ChatQuery(search = it), 0).rows },
+            workspaces = { pages.load(WorkspaceQuery(search = it), 0, session::request).rows }),
+    ).also(homes::add)
+
+    fun closeHome(home: Home) {
+        home.alerts?.cancel()
+        scope.launch {
+            home.workspaces.finish()
+            homes -= home
         }
     }
 
-    fun conversation(id: String): ConversationFeed = feeds.get(id)
-
     fun close() {
         alerts?.close()
-        workspaces.cancel()
+        homes.toList().forEach { it.workspaces.cancel() }
         writes.cancel()
-        feeds.evictAll()
+        feeds.values.toList().forEach(::drop)
     }
 }
 

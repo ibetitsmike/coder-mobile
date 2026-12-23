@@ -64,7 +64,7 @@ internal data class ActionTarget(
     val fromList: Boolean = false,
 )
 
-internal class ChatActionState(val source: ChatSource, retainedRename: MutableState<RenameDraft?>) {
+internal class ChatActionState(val source: ChatSource, retainedRename: MutableState<RenameDraft?>, val window: Any) {
     var rename by retainedRename
         private set
     private var transient by mutableStateOf<ActionTarget?>(null)
@@ -91,7 +91,8 @@ internal class ChatActionState(val source: ChatSource, retainedRename: MutableSt
 @Composable
 internal fun rememberChatActions(source: ChatSource): ChatActionState {
     val rename = retain(source) { mutableStateOf<RenameDraft?>(null) }
-    return remember(source) { ChatActionState(source, rename) }
+    val window = retain(source) { Any() }
+    return remember(source) { ChatActionState(source, rename, window) }
 }
 
 @Composable
@@ -113,10 +114,12 @@ internal fun ChatActionHost(
     val page by rememberUpdatedState(pageFeed)
     val active by rememberUpdatedState(conversation)
     val source = state.source
+    val openWindow = LocalOpenWindow.current
     for ((id, write) in state.pending) key(write) {
         LaunchedEffect(write) {
             val failure = write.result.await()
-            if (!source.writes.consume(id, write)) return@LaunchedEffect
+            // Every window settles its own lists and dialog.
+            source.writes.consume(id, write)
             val rename = state.rename?.takeIf { it.id == id }
             when (failure) {
                 null -> {
@@ -132,7 +135,7 @@ internal fun ChatActionHost(
                     page?.refresh()
                     val message = (failure as? HttpFailure)?.apiMessage ?: resources.getString(write.edit.failure())
                     if (rename != null) rename.error = message
-                    else scope.launch { state.snackbar.showSnackbar(message) }
+                    else if (write.window === state.window) scope.launch { state.snackbar.showSnackbar(message) }
                 }
             }
         }
@@ -166,7 +169,8 @@ internal fun ChatActionHost(
             false
         }
     }
-    val options = chat?.actions(source.userId, current != null, expanded, target.fromList, shareAllowed)
+    val options = chat?.actions(source.userId, current != null, expanded, target.fromList, shareAllowed,
+        windows = openWindow != null)
         .orEmpty().withPinMoves(moves)
     if (chat == null || action != null && (action !in options || !chat.enabled(action))) {
         LaunchedEffect(target) { state.dismiss() }
@@ -175,7 +179,7 @@ internal fun ChatActionHost(
     fun write(edit: ChatEdit) {
         if (edit !is ChatEdit.Rename) state.dismiss()
         state.rename?.error = null
-        source.writes.submit(scope, id, edit)
+        source.writes.submit(scope, id, edit, state.window)
     }
     val links = chat.diffs.filter { it.pullRequest != null }
     fun open(link: ChatDiff) {
@@ -221,6 +225,10 @@ internal fun ChatActionHost(
         ChatAction.ViewPullRequest -> if (links.size == 1) {
             LaunchedEffect(target) { open(links.single()) }
         } else PullRequestSheet(links, state::dismiss, ::open)
+        ChatAction.OpenWindow -> LaunchedEffect(target) {
+            state.dismiss()
+            openWindow?.invoke(HomeSection.Agents, id)
+        }
         ChatAction.CopyBranch, ChatAction.CopyId -> LaunchedEffect(target) {
             state.dismiss()
             val message = context.copyChatValue(chat, action)

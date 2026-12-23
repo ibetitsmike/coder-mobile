@@ -8,9 +8,11 @@ import com.coder.agents.testSession
 import com.coder.agents.chats.ChatWatch
 import com.coder.agents.chats.DiffRef
 import com.coder.agents.chats.decodeWatch
+import com.coder.agents.git.GitPanel
 import java.io.IOException
 import java.time.Instant
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.delay
@@ -22,6 +24,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Request
@@ -275,6 +278,30 @@ class ConversationFeedTest {
         }
     }
 
+    @Test fun `two windows on a chat share one stream and its draft, and the second keeps it going`() = runBlocking {
+        withTimeout(6000) {
+            val feed = feed(record = """{"id":"c","title":"Chat","status":"waiting","owner_id":"user","organization_id":"o"}""") { 200 to newest }
+            feed.windows = 2
+            val first = launch { feed.run() }
+            val socket = opened.receive()
+            val second = launch { feed.run() }
+            feed.view.first { it.editable }
+            feed.edit { it.copy(text = "typed once") }
+            feed.git.panel.value = GitPanel()
+            feed.endVisit()
+            assertNotNull(feed.git.panel.value)
+            assertNull(opened.tryReceive().getOrNull())
+            first.cancelAndJoin()
+            socket.cancelled.await()
+            opened.receive()
+            assertEquals("typed once", feed.view.value.composer.draft.text)
+            feed.windows = 1
+            feed.endVisit()
+            assertNull(feed.git.panel.value)
+            second.cancelAndJoin()
+        }
+    }
+
     @Test fun `initial record 404 is missing and never starts either stream`() = runBlocking {
         val feed = feed(loadRecord = { 404 to "" }) { 200 to newest }
         withTimeout(3000) { feed.run() }
@@ -500,6 +527,38 @@ class ConversationFeedTest {
             opened.receive()
             assertEquals(UploadedFile.Chat("attachment"), feed.view.value.composer.draft.files.single().result)
             next.cancelAndJoin()
+        }
+    }
+
+    @Test fun `two windows upload a file once, and the second takes over when the first closes`() = runBlocking {
+        val asked = Channel<Unit>(Channel.UNLIMITED)
+        val release = Semaphore(0)
+        val feed = feed(titled("Chat"), write = {
+            asked.trySend(Unit)
+            release.tryAcquire(5, TimeUnit.SECONDS)
+            201 to """{"id":"attachment"}"""
+        }) { 200 to newest }
+        withTimeout(6000) {
+            val job = launch { feed.run() }
+            opened.receive()
+            feed.view.first { it.canAttach }
+            val file = DraftFile(TestFile("text/plain"))
+            feed.edit { it.copy(files = listOf(file)) }
+            val first = launch { feed.upload(file) }
+            asked.receive()
+            val second = launch { feed.upload(file) }
+            yield()
+            assertNull(asked.tryReceive().getOrNull())
+            first.cancel()
+            release.release()
+            asked.receive()
+            val third = launch { feed.upload(file) }
+            release.release()
+            second.join()
+            third.join()
+            assertEquals(UploadedFile.Chat("attachment"), feed.view.value.composer.draft.files.single().result)
+            assertNull(asked.tryReceive().getOrNull())
+            job.cancelAndJoin()
         }
     }
 

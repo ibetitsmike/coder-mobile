@@ -113,8 +113,10 @@ internal fun TerminalScreenBody(host: TerminalHost, lifecycle: String?, forward:
         }
     }
     DisposableEffect(host, context) {
-        host.onCopy = context::copyTerminalText
-        onDispose { host.onCopy = {} }
+        val copy = context::copyTerminalText
+        host.onCopy = copy
+        // Another window can have it by now.
+        onDispose { if (host.onCopy === copy) host.onCopy = {} }
     }
     val imeVisible = WindowInsets.isImeVisible
     var keyboard by remember(host) { mutableStateOf(imeVisible) }

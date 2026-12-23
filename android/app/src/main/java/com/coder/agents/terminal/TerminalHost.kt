@@ -3,6 +3,7 @@ package com.coder.agents.terminal
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.coder.agents.WindowHolder
 import com.coder.agents.auth.Session
 import com.coder.agents.auth.coderHttp
 import com.coder.agents.workspaces.WorkspaceProxies
@@ -61,6 +62,7 @@ internal class TerminalHost(
     val status get() = screen.pty.status
     var control by mutableStateOf(false)
         private set
+    val holder = WindowHolder()
     var onCopy: (String) -> Unit = {}
     // The process ended by itself.
     var onExit: (() -> Unit)? = null
@@ -95,7 +97,15 @@ internal class TerminalHost(
         return screen
     }
 
+    // The windows that show it. One can attach before the other lets go.
+    private var screens = 0
+
     fun attach() {
+        screens++
+        connect()
+    }
+
+    private fun connect() {
         detaching?.cancel()
         detaching = null
         if (connection != null || status is TerminalStatus.Exited) return
@@ -112,6 +122,7 @@ internal class TerminalHost(
     // A hidden terminal stays connected for a while, then drops its screen.
     // The agent sends the screen again on the next attach.
     fun detach() {
+        if (--screens > 0) return
         if (connection == null || detaching != null) return
         detaching = scope.launch {
             delay(idleDetach)
@@ -136,7 +147,7 @@ internal class TerminalHost(
     // The web reloads the page, which attaches to the same session.
     fun refresh() {
         reset()
-        attach()
+        connect()
     }
 
     // The agent keeps an exited session for a while, so the old token would

@@ -46,6 +46,7 @@ internal fun ChatAction.label(childCount: Int): String = when (this) {
     ChatAction.Share -> stringResource(R.string.action_share)
     ChatAction.ShowSubagents -> stringResource(R.string.chat_show_subagents, childCount)
     ChatAction.HideSubagents -> stringResource(R.string.chat_hide_subagents)
+    ChatAction.OpenWindow -> stringResource(R.string.window_open)
     ChatAction.ViewPullRequest -> stringResource(R.string.action_view_pull_request)
     ChatAction.CopyId -> stringResource(R.string.action_copy_id)
     ChatAction.CopyBranch -> stringResource(R.string.action_copy_branch)
@@ -190,6 +191,7 @@ private fun ChatActionRow(
                     ChatAction.Move -> R.drawable.ic_action_move
                     ChatAction.Share -> R.drawable.ic_action_share
                     ChatAction.ShowSubagents, ChatAction.HideSubagents -> R.drawable.ic_bot
+                    ChatAction.OpenWindow -> R.drawable.ic_window
                     ChatAction.ViewPullRequest -> R.drawable.ic_pull_request
                     ChatAction.CopyId -> R.drawable.ic_action_copy_id
                     ChatAction.CopyBranch -> R.drawable.ic_action_copy_branch

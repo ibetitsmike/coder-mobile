@@ -13,7 +13,7 @@ import org.json.JSONObject
 
 internal enum class ChatAction {
     Pin, Unpin, MoveUp, MoveDown, MarkRead, MarkUnread, Rename, Move, Share,
-    ShowSubagents, HideSubagents, ViewPullRequest, CopyId, CopyBranch, Archive, Unarchive
+    ShowSubagents, HideSubagents, OpenWindow, ViewPullRequest, CopyId, CopyBranch, Archive, Unarchive
 }
 
 internal enum class FamilyBlock { Active, Paused }
@@ -35,6 +35,7 @@ internal fun ChatSummary.actions(
     subagentsExpanded: Boolean? = null,
     listRow: Boolean = true,
     canShare: Boolean? = null,
+    windows: Boolean = false,
 ): List<ChatAction> = buildList {
     val owned = canActAsOwner(userId)
     val root = parentId == null
@@ -51,6 +52,7 @@ internal fun ChatSummary.actions(
     if (listRow && root && children.isNotEmpty() && subagentsExpanded != null) {
         add(if (subagentsExpanded) ChatAction.HideSubagents else ChatAction.ShowSubagents)
     }
+    if (listRow && windows && validResourceId(id)) add(ChatAction.OpenWindow)
     if (listRow && diffs.any { it.pullRequest != null }) add(ChatAction.ViewPullRequest)
     add(ChatAction.CopyId)
     if (headBranch != null) add(ChatAction.CopyBranch)
