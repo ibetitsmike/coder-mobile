@@ -860,7 +860,7 @@ struct TimelineRowView: View {
             blocks: entry.parsed.blocks, tools: entry.parsed.tools, pieceRange: pieceRange,
             hideAttachments: !inWorkingBlock && !transcript.inlineAttachmentRows.contains(row.id)
         )
-        return VStack(alignment: .leading, spacing: 12) {
+        return VStack(alignment: .leading, spacing: inWorkingBlock ? 0 : 12) {
             BlockList(
                 blocks: content.blocks,
                 tools: content.tools,
@@ -873,6 +873,7 @@ struct TimelineRowView: View {
             if content.endsRow {
                 ForEach(entry.parsed.hookNotices, id: \.self) { notice in
                     SystemNotice(title: L10n.string("system.hookNotice"), text: notice)
+                        .stepContentPadding(inWorkingBlock)
                 }
                 if !inWorkingBlock {
                     TurnPills(
@@ -910,6 +911,7 @@ struct LiveAssistantRow: View {
     var pieceRange: PieceRange?
     let transcript: TranscriptRef
     let context: ToolPresentationContext
+    @Environment(\.insideReceipt) private var insideReceipt
 
     var body: some View {
         let content = sliceContent(
@@ -918,7 +920,7 @@ struct LiveAssistantRow: View {
         )
         let blocks = content.blocks
         let tools = content.tools
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: insideReceipt ? 0 : 12) {
             if !blocks.isEmpty {
                 BlockList(
                     blocks: blocks,
@@ -934,9 +936,9 @@ struct LiveAssistantRow: View {
             if content.endsRow {
                 switch transcript.liveStatus.phase {
                 case .retrying(let retry):
-                    StatusCallout(content: .retry(retry))
+                    StatusCallout(content: .retry(retry)).stepContentPadding(insideReceipt)
                 case .reconnecting(let schedule):
-                    StatusCallout(content: .reconnect(schedule))
+                    StatusCallout(content: .reconnect(schedule)).stepContentPadding(insideReceipt)
                 default:
                     EmptyView()
                 }

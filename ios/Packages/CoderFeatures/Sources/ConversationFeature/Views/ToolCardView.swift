@@ -31,6 +31,24 @@ extension EnvironmentValues {
     @Entry public var openToolPreview: OpenToolPreviewAction?
 }
 
+/// The rows of an open steps card: one tight list, with thoughts and calls
+/// on the same columns. A row is shorter than 44 pt, but the rows touch, so
+/// the whole list takes taps.
+enum StepRowMetrics {
+    static let minHeight: CGFloat = 34
+    static let verticalPadding: CGFloat = 5
+    static let iconWidth: CGFloat = 18
+    static let iconSpacing: CGFloat = 10
+}
+
+extension View {
+    /// Space around what is not a one-line row in an open steps card, such
+    /// as text between the steps.
+    func stepContentPadding(_ insideReceipt: Bool) -> some View {
+        padding(.vertical, insideReceipt ? 6 : 0)
+    }
+}
+
 /// One tool card (`k-tool`; `tools/ToolCall.tsx`). The header toggles
 /// between collapsed and expanded; preview shows the body height-capped.
 struct ToolCardView: View {
@@ -61,6 +79,7 @@ struct ToolCardView: View {
     }
 
     private var hasContent: Bool { cardBody != nil }
+    private var rowHeight: CGFloat { insideReceipt ? StepRowMetrics.minHeight : CoderMetrics.touchTarget }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -82,6 +101,7 @@ struct ToolCardView: View {
         )
         .clipShape(RoundedRectangle(cornerRadius: CoderMetrics.cardRadius, style: .continuous))
         .modifier(ToolCopyMenu(copy: presentation.copy))
+        .padding(.bottom, insideReceipt && cardBody != nil && current != .collapsed ? CoderMetrics.space8 : 0)
         .environment(\.markdownPortForward, nil)
     }
 
@@ -121,7 +141,7 @@ struct ToolCardView: View {
                 Image(systemName: "arrow.up.right.square")
                     .font(.system(size: 14 * iconScale))
                     .foregroundStyle(CoderColor.contentSecondary)
-                    .frame(width: 36, height: CoderMetrics.touchTarget)
+                    .frame(width: 36, height: rowHeight)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -148,7 +168,7 @@ struct ToolCardView: View {
                     .padding(.horizontal, 10)
                     .frame(minHeight: 28)
                     .overlay(Capsule().strokeBorder(CoderColor.borderSecondary))
-                    .frame(minHeight: CoderMetrics.touchTarget)
+                    .frame(minHeight: rowHeight)
                     .padding(.leading, stacksPreviewAction ? CoderMetrics.space12 : CoderMetrics.space8)
                     .padding(.trailing, CoderMetrics.space12)
                     .contentShape(Rectangle())
@@ -290,9 +310,10 @@ struct ToolCardView: View {
                     .accessibilityHidden(true)
             }
         }
-        .padding(.leading, CoderMetrics.space12)
-        .padding(.trailing, shownLink == nil && (stacksPreviewAction || !showsPreviewAction) ? CoderMetrics.space12 : 0)
-        .frame(minHeight: CoderMetrics.touchTarget)
+        .padding(.vertical, insideReceipt ? StepRowMetrics.verticalPadding : 0)
+        .padding(.leading, insideReceipt ? 0 : CoderMetrics.space12)
+        .padding(.trailing, !insideReceipt && shownLink == nil && (stacksPreviewAction || !showsPreviewAction) ? CoderMetrics.space12 : 0)
+        .frame(minHeight: rowHeight)
         // A row sized under a short height proposal squeezes its most
         // flexible part; that is the preview body, never the label.
         .fixedSize(horizontal: false, vertical: true)

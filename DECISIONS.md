@@ -1359,3 +1359,15 @@ unnecessary (2026-12-23). This changes P14 for Android:
 - The context meter is the track alone, with the warning sign when the context
   needs attention. Its popover has the percentage and the token counts.
 - Screen readers still hear the number of servers and the percentage.
+
+### P46 The open steps card on iOS is one tight list (2026-12-23)
+
+Inside an open steps card, thoughts, calls and the live status are rows of at
+least 34 pt that touch (product owner, 2026-12-23: the old spacing was "extremely
+huge"). They were 44 pt with 8 to 12 pt between them.
+
+- A thought looks like a call: a light bulb, gray text, its time and a trailing
+  chevron, on the same columns. The web and the handoff draw a leading chevron
+  and body text. That stays for thoughts outside the card.
+- Text between the steps keeps its size and gets 6 pt above and below.
+- A tool card outside the steps card keeps its 44 pt header.
