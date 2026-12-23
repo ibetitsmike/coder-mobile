@@ -53,12 +53,13 @@ class ProjectAccessTest {
 
     @Test fun `the list has the owner first, then sorted users and groups`() {
         val entries = decodeProjectAccess("""{
-            "owner":{"id":"o","username":"zoe","name":"Zoe"},
+            "owner":{"id":"o","username":"zoe","name":"Zoe","avatar_url":"/z.png"},
             "users":[{"id":"b","username":"sam","name":"","role":"use"},{"id":"a","username":"x","name":"émile","role":"admin"},
                      {"id":"c","username":"y","name":"Eric","role":"later"}],
             "groups":[{"id":"g","name":"release","display_name":"Release","organization_id":"org","total_member_count":4,"role":"use"},
                       {"id":"org","name":"Everyone","display_name":"","organization_id":"org","total_member_count":9,"role":"use"}]}""")
         assertEquals(listOf("Zoe", "émile", "Eric", "sam", "Everyone", "Release"), entries.map { it.name })
+        assertEquals("/z.png", entries.first().avatarUrl)
         assertEquals(listOf("zoe", "x", "y", null, null, null), entries.map { it.username })
         assertEquals(listOf(null, "admin", "later", "use", "use", "use"), entries.map { it.role })
         assertEquals(listOf("org"), entries.filter { it.isEveryone }.map { it.id })

@@ -29,8 +29,6 @@ private val imageSlots = Semaphore(2)
 private const val thumbnailLimit = 512 * 1024
 private val iconSlot = Semaphore(1)
 
-internal suspend fun loadThumbnail(request: Request?) = loadPreview(request, maxBytes = thumbnailLimit, edge = 128)
-
 // Even a deployment-relative URL is supplied content, not an authenticated attachment ID.
 internal suspend fun loadPreview(request: Request?, maxBytes: Int, edge: Int, inline: ChatAttachment? = null): ImageBitmap? {
     if (request == null && inline == null) return null

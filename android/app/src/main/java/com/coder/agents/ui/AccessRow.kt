@@ -34,13 +34,13 @@ import com.coder.agents.ui.theme.CoderTheme
 
 // A user or group in an access list, with its role at the end.
 @Composable
-internal fun AccessRow(title: String, subtitle: String?, group: Boolean, saving: Boolean, role: @Composable () -> Unit) {
+internal fun AccessRow(title: String, subtitle: String?, group: Boolean, avatar: String?, saving: Boolean,
+    role: @Composable () -> Unit) {
     val colors = CoderTheme.colors
     val type = CoderTheme.type
     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Icon(painterResource(if (group) R.drawable.ic_shared else R.drawable.ic_person), null,
-            Modifier.size(20.dp), tint = colors.contentSecondary)
+        Avatar(title, avatar, 32.dp, group)
         Column(Modifier.weight(1f)) {
             Text(title, style = type.listTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (!subtitle.isNullOrEmpty()) Text(subtitle, style = type.bodySmall, color = colors.contentSecondary,

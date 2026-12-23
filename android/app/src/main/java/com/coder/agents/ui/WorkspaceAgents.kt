@@ -180,7 +180,7 @@ private fun MetadataTile(item: AgentMetadata, modifier: Modifier) {
 internal fun WorkspaceFacts(workspace: Workspace, userId: String, ssh: SshConfig?, now: Instant) {
     val rule = @Composable { HorizontalDivider(color = CoderTheme.colors.borderDefault) }
     DetailSection(stringResource(R.string.ws_details)) {
-        Fact(R.string.ws_detail_owner, workspace.ownerName)
+        Fact(stringResource(R.string.ws_detail_owner), workspace.ownerName) { Avatar(workspace.ownerName, workspace.ownerAvatarUrl, 20.dp) }
         rule()
         Fact(R.string.ws_detail_template, workspace.template)
         workspace.build.versionName?.let { rule(); Fact(R.string.ws_detail_version, it) }
@@ -201,10 +201,14 @@ internal fun WorkspaceFacts(workspace: Workspace, userId: String, ssh: SshConfig
 internal fun Fact(label: Int, value: String) = Fact(stringResource(label), value)
 
 @Composable
-internal fun Fact(label: String, value: String) {
+internal fun Fact(label: String, value: String, icon: (@Composable () -> Unit)? = null) {
     Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Text(label, style = CoderTheme.type.bodySmall, color = CoderTheme.colors.contentSecondary)
-        Text(value, Modifier.weight(1f), style = CoderTheme.type.bodySmall, textAlign = TextAlign.End, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Row(Modifier.weight(1f), Arrangement.spacedBy(8.dp, Alignment.End), Alignment.CenterVertically) {
+            icon?.invoke()
+            Text(value, Modifier.weight(1f, fill = false), style = CoderTheme.type.bodySmall, textAlign = TextAlign.End, maxLines = 2,
+                overflow = TextOverflow.Ellipsis)
+        }
     }
 }

@@ -38,7 +38,8 @@ internal fun decodeWorkspaceShares(body: String): List<WorkspaceShare> {
     val acl = JSONObject(body)
     return acl.optJSONArray("group").rows { WorkspaceShare(ShareOption.Group(it.toShareGroup()), it.optString("role")) } +
         acl.optJSONArray("users").rows {
-            WorkspaceShare(ShareOption.User(ShareMember(it.getString("id"), it.getString("username"), it.optional("name"), null)),
+            WorkspaceShare(ShareOption.User(ShareMember(it.getString("id"), it.getString("username"), it.optional("name"), null,
+                it.optional("avatar_url"))),
                 it.optString("role"))
         }
 }

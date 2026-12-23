@@ -91,6 +91,16 @@ class ComposerCatalogTest {
         assertEquals(listOf("a", "d"), McpServers.decode(servers, null).defaults)
     }
 
+    @Test fun `MCP servers keep their icon and own the tools named after their slug`() {
+        val servers = McpServers.decode("""[{"id":"a","enabled":true,"slug":"super","icon_url":"/icon/super.svg"},
+            {"id":"b","enabled":true,"slug":"super__link","icon_url":""},{"id":"c","enabled":true,"slug":""},{"id":"d","enabled":true}]""", null).enabled
+        assertEquals(listOf("/icon/super.svg", "", null, null), servers.map { it.iconUrl })
+        assertEquals("a", servers.owning("super__chat_start")?.id)
+        assertEquals("b", servers.owning("super__link__open")?.id)
+        assertNull(servers.owning("superblink__chat_start"))
+        assertNull(servers.owning("execute"))
+    }
+
     @Test fun `saved MCP choices are filtered in order before merging forced ids and disconnected switches are locked`() {
         val body = """[{"id":"a","enabled":true,"availability":"force_on"},
             {"id":"b","enabled":false,"availability":"default_on"},

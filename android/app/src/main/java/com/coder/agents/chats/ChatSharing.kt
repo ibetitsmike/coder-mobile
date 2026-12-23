@@ -34,7 +34,7 @@ internal data class ChatAcl(
 internal fun decodeChatAcl(body: String): ChatAcl {
     val acl = JSONObject(body)
     return ChatAcl(
-        users = acl.optJSONArray("users").rows { ShareMember(it.getString("id"), it.getString("username"), it.optional("name"), null) },
+        users = acl.optJSONArray("users").rows { ShareMember(it.getString("id"), it.getString("username"), it.optional("name"), null, it.optional("avatar_url")) },
         groups = acl.optJSONArray("groups").rows { it.toShareGroup() },
     )
 }
@@ -43,7 +43,7 @@ internal fun <T> JSONArray?.rows(decode: (JSONObject) -> T): List<T> =
     if (this == null) emptyList() else List(length()) { decode(getJSONObject(it)) }
 
 internal fun JSONObject.toShareGroup() = ShareGroup(getString("id"), getString("name"),
-    optional("display_name").orEmpty(), optInt("total_member_count"), optional("organization_id").orEmpty())
+    optional("display_name").orEmpty(), optInt("total_member_count"), optional("organization_id").orEmpty(), optional("avatar_url"))
 
 // The picker's directory (UserOrGroupAutocomplete.tsx:65-78): the
 // organization's members with user data and its groups.
@@ -52,6 +52,7 @@ internal data class ShareMember(
     val username: String,
     val name: String?,
     val email: String?,
+    val avatarUrl: String? = null,
 )
 
 internal data class ShareGroup(
@@ -60,6 +61,7 @@ internal data class ShareGroup(
     val displayName: String,
     val totalMemberCount: Int,
     val organizationId: String,
+    val avatarUrl: String? = null,
 )
 
 internal data class ShareDirectory(
@@ -69,7 +71,7 @@ internal data class ShareDirectory(
 
 internal fun decodeShareDirectory(members: String, groups: String) = ShareDirectory(
     members = JSONObject(members).getJSONArray("members").rows {
-        ShareMember(it.getString("user_id"), it.getString("username"), it.optional("name"), it.optional("email"))
+        ShareMember(it.getString("user_id"), it.getString("username"), it.optional("name"), it.optional("email"), it.optional("avatar_url"))
     },
     groups = JSONArray(groups).rows { it.toShareGroup() },
 )
@@ -77,13 +79,16 @@ internal fun decodeShareDirectory(members: String, groups: String) = ShareDirect
 internal sealed interface ShareOption {
     val id: String
     val title: String
+    val avatarUrl: String?
     data class Group(val group: ShareGroup) : ShareOption {
         override val id = group.id
         override val title = group.displayName.ifBlank { group.name }
+        override val avatarUrl get() = group.avatarUrl
     }
     data class User(val member: ShareMember) : ShareOption {
         override val id = member.id
         override val title = member.username
+        override val avatarUrl get() = member.avatarUrl
     }
 }
 

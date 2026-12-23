@@ -24,6 +24,9 @@ internal data class McpServer(
     val oauth: Boolean,
     val connected: Boolean,
     val description: String,
+    // Its tools are named slug__tool.
+    val slug: String? = null,
+    val iconUrl: String? = null,
 ) {
     val disconnected get() = oauth && !connected
 }
@@ -38,6 +41,9 @@ internal fun HttpUrl.mcpDisconnect(server: String): Request {
     val url = resolve("/api/v2/mcp/servers")!!.newBuilder().addPathSegment(server).addPathSegments("oauth2/disconnect").build()
     return Request.Builder().url(url).delete().build()
 }
+
+internal fun List<McpServer>.owning(tool: String): McpServer? =
+    filter { !it.slug.isNullOrEmpty() && tool.startsWith("${it.slug}__") }.maxByOrNull { it.slug!!.length }
 
 internal data class McpServers(val enabled: List<McpServer> = emptyList(), val defaults: List<String> = emptyList()) {
     fun toggle(id: String, selected: List<String>): List<String>? {
@@ -58,7 +64,8 @@ internal data class McpServers(val enabled: List<McpServer> = emptyList(), val d
                     add(McpServer(id, row.optional("display_name") ?: id,
                         availability == "force_on", availability == "default_on",
                         row.optional("auth_type") == "oauth2", row.optBoolean("auth_connected"),
-                        row.optional("description").orEmpty()))
+                        row.optional("description").orEmpty(),
+                        row.optional("slug"), row.optional("icon_url")))
                 }
             }.distinctBy { it.id }
             val stored = try {

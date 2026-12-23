@@ -14,7 +14,9 @@ import com.coder.agents.conversation.mcpConnect
 import com.coder.agents.wire.validResourceId
 import okhttp3.HttpUrl
 
-internal data class McpPicker(val active: Int, val open: () -> Unit)
+internal data class McpPicker(val servers: List<McpRow>, val open: () -> Unit) {
+    val active get() = servers.size
+}
 
 @Composable
 internal fun rememberComposerDashboard(onReturn: () -> Unit): (HttpUrl) -> Unit {
@@ -45,7 +47,7 @@ internal fun rememberMcpPicker(
     val rows = remember(servers, ids) {
         servers.enabled.map { server ->
             val selected = server.forced || server.id in ids
-            McpRow(server.id, server.name, server.forced, selected, server.disconnected)
+            McpRow(server.id, server.name, server.forced, selected, server.disconnected, server.iconUrl)
         }
     }
     if (expanded) McpSheet(rows, servers.enabled.count { it.disconnected }, toggle, onManage = {
@@ -55,5 +57,5 @@ internal fun rememberMcpPicker(
         expanded = false
         open(if (organization != null && validResourceId(organization)) connections.mcpConnect(organization, id) else connections)
     }, onDismiss = { expanded = false })
-    return remember(rows) { McpPicker(rows.count { it.selected && !it.disconnected }) { expanded = true } }
+    return remember(rows) { McpPicker(rows.filter { it.selected && !it.disconnected }) { expanded = true } }
 }

@@ -49,7 +49,8 @@ internal fun McpSettings(session: Session, organization: Organization) {
                 if (rows.isEmpty()) continue
                 Text(stringResource(label), style = type.label, color = colors.contentSecondary)
                 for (server in rows) Row(Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    McpTile(server.iconUrl)
                     Column(Modifier.weight(1f)) {
                         Text(server.name, style = type.listTitle)
                         if (server.description.isNotBlank()) Text(server.description, style = type.listSupporting,

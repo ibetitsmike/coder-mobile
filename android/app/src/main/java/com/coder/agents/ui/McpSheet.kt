@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -45,6 +46,7 @@ internal data class McpRow(
     val forced: Boolean,
     val selected: Boolean,
     val disconnected: Boolean,
+    val iconUrl: String? = null,
 )
 
 @Composable
@@ -129,6 +131,8 @@ private fun McpRowItem(row: McpRow, onToggle: ((String) -> Unit)?, onConnect: ()
             .padding(horizontal = 24.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        McpIcon(row.iconUrl, 20.dp)
+        Spacer(Modifier.width(12.dp))
         Text(
             row.name,
             style = type.listTitle,

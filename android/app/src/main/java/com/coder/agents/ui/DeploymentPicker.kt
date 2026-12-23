@@ -2,9 +2,11 @@ package com.coder.agents.ui
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
@@ -16,6 +18,8 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -32,7 +36,7 @@ import com.coder.agents.ui.theme.CoderTheme
 
 @Composable
 internal fun DeploymentPicker(deployments: Deployments, select: (Account) -> Unit, add: (Account?) -> Unit,
-    dismiss: () -> Unit, approveAvatar: (() -> Unit)?) {
+    dismiss: () -> Unit) {
     val title = stringResource(R.string.deployments)
     AgentSheet(onDismissRequest = dismiss, modifier = Modifier.semantics { paneTitle = title }) {
         Text(title, Modifier.padding(horizontal = 24.dp, vertical = 12.dp), style = CoderTheme.type.heading)
@@ -45,7 +49,12 @@ internal fun DeploymentPicker(deployments: Deployments, select: (Account) -> Uni
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     RadioButton(selected = active, onClick = null)
-                    Column(Modifier.weight(1f).padding(start = 16.dp)) {
+                    Spacer(Modifier.width(12.dp))
+                    // The switcher also opens outside the signed-in screens.
+                    CompositionLocalProvider(LocalProjectIcons provides remember(account) { DeploymentIcons(account.origin) }) {
+                        Avatar(account.username, account.avatar?.url?.toString(), 32.dp)
+                    }
+                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
                         Text(account.host, style = CoderTheme.type.listTitle, maxLines = 2, overflow = TextOverflow.MiddleEllipsis)
                         Text(account.username, style = CoderTheme.type.bodySmall, color = CoderTheme.colors.contentSecondary)
                     }
@@ -56,13 +65,6 @@ internal fun DeploymentPicker(deployments: Deployments, select: (Account) -> Uni
             }
         }
         HorizontalDivider(color = CoderTheme.colors.borderDefault)
-        val avatar = deployments.active?.avatar
-        if (avatar?.external == true && approveAvatar != null) {
-            TextButton(onClick = approveAvatar) {
-                val origin = avatar.url.resolve("/")!!.toString().removeSuffix("/")
-                Text(stringResource(R.string.markdown_image_load_from, origin))
-            }
-        }
         TextButton(onClick = { add(null) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
             Text(stringResource(R.string.add_deployment))
         }

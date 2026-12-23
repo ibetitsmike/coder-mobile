@@ -141,12 +141,7 @@ private fun findToolsLabel(
     val suffix = terms.joinToString(", ").let { if (it.isEmpty()) it else ": $it" }
     if (running) return stringResource(R.string.catalog_searching_tools, suffix)
     if (failed) return stringResource(R.string.catalog_failed_search_tools, suffix)
-    val matches = result?.array("matches") ?: return null
-    val names = List(matches.length()) {
-        val item = matches.optJSONObject(it) ?: return null
-        if (item.opt("description") !is String) return null
-        item.opt("name") as? String ?: return null
-    }
+    val names = foundTools(result)?.map { it.name } ?: return null
     return when (names.size) {
         0 -> stringResource(R.string.catalog_no_tools_matched, suffix)
         else -> pluralStringResource(R.plurals.catalog_matched_tools, names.size, names.size, names.joinToString(", "))

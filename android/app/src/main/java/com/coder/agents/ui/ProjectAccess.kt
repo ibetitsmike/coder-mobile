@@ -80,7 +80,7 @@ internal fun ProjectAccessScreen(model: ProjectAccessModel, onBack: () -> Unit) 
 private fun EntryRow(model: ProjectAccessModel, entry: ProjectAccessEntry) {
     val scope = rememberCoroutineScope()
     val subtitle = entry.group?.let { groupSubtitle(it) } ?: entry.username
-    AccessRow(entry.name, subtitle, group = entry.group != null, saving = model.pending == entry.id) {
+    AccessRow(entry.name, subtitle, group = entry.group != null, avatar = entry.avatarUrl, saving = model.pending == entry.id) {
         val role = entry.role
         if (role == null) AccessBadge(stringResource(R.string.project_access_owner))
         else if (!model.isEditable(entry)) AccessBadge(roleLabel(role))

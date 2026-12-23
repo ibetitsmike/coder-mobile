@@ -28,6 +28,7 @@ internal data class ProjectAccessEntry(
     val username: String? = null,
     val group: ShareGroup? = null,
     val role: String? = null,
+    val avatarUrl: String? = null,
 ) {
     // The organization's Everyone group, which reaches every member.
     val isEveryone get() = group != null && group.id == group.organizationId
@@ -40,12 +41,14 @@ internal fun decodeProjectAccess(body: String): List<ProjectAccessEntry> {
     fun user(row: JSONObject, role: String?): ProjectAccessEntry {
         val username = row.getString("username")
         val name = row.optional("name")?.ifEmpty { null }
-        return ProjectAccessEntry(row.getString("id"), name ?: username, username.takeIf { name != null }, role = role)
+        return ProjectAccessEntry(row.getString("id"), name ?: username, username.takeIf { name != null }, role = role,
+            avatarUrl = row.optional("avatar_url"))
     }
     val users = acl.optJSONArray("users").rows { user(it, it.optString("role")) }
     val groups = acl.optJSONArray("groups").rows {
         val group = it.toShareGroup()
-        ProjectAccessEntry(group.id, group.displayName.ifEmpty { group.name }, group = group, role = it.optString("role"))
+        ProjectAccessEntry(group.id, group.displayName.ifEmpty { group.name }, group = group, role = it.optString("role"),
+            avatarUrl = group.avatarUrl)
     }
     val collator = Collator.getInstance(Locale.US).apply { strength = Collator.PRIMARY }
     val order = compareBy<ProjectAccessEntry, String>(collator) { it.name }.thenBy { it.id }

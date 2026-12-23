@@ -18,13 +18,12 @@ internal fun AccountHome(model: SignInModel, signedIn: SignedIn, home: Home, sel
     entry: (@Composable () -> Unit)? = null) {
     val session = signedIn.session
     if (session.demo != null) return AttachmentDownloads(session) {
-        AgentsHome(signedIn, home, 0, selection, false, onSwitch = { selection.section = HomeSection.Settings }, onSignOut = {
+        AgentsHome(signedIn, home, 0, selection, onSwitch = { selection.section = HomeSection.Settings }, onSignOut = {
             model.exitDemo()
             onLeave()
         })
     }
     var switching by remember(signedIn) { mutableStateOf(false) }
-    var avatarApproved by remember(signedIn) { mutableStateOf(false) }
     fun signOut() {
         model.signOut()
         onLeave()
@@ -36,16 +35,15 @@ internal fun AccountHome(model: SignInModel, signedIn: SignedIn, home: Home, sel
     AttachmentDownloads(session) {
         AccountGate(signedIn, onBack = ::signOut) {
             if (entry != null) entry()
-            else AgentsHome(signedIn, home, model.deployments.accounts.size, selection, avatarApproved,
+            else AgentsHome(signedIn, home, model.deployments.accounts.size, selection,
                 onSwitch = { switching = true }, onSignOut = ::signOut)
-            if (switching) DeploymentSwitcher(model, onLeave, { switching = false },
-                approveAvatar = if (avatarApproved) null else ({ avatarApproved = true; switching = false }))
+            if (switching) DeploymentSwitcher(model, onLeave, { switching = false })
         }
     }
 }
 
 @Composable
-internal fun DeploymentSwitcher(model: SignInModel, onLeave: () -> Unit, dismiss: () -> Unit, approveAvatar: (() -> Unit)? = null) =
+internal fun DeploymentSwitcher(model: SignInModel, onLeave: () -> Unit, dismiss: () -> Unit) =
     DeploymentPicker(model.deployments, select = {
         dismiss()
         model.select(it)
@@ -54,4 +52,4 @@ internal fun DeploymentSwitcher(model: SignInModel, onLeave: () -> Unit, dismiss
         dismiss()
         model.addDeployment(true, it?.host)
         onLeave()
-    }, dismiss = dismiss, approveAvatar = approveAvatar)
+    }, dismiss = dismiss)
