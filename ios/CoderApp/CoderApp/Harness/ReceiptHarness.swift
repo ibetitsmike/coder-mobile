@@ -8,6 +8,63 @@ import QueryCache
 extension ConversationHarness {
     /// Separate blocks within one active turn, including a recovered failure
     /// and a pending check. All timestamps are part timestamps.
+    /// `Debug-StepRows`: a finished turn whose open steps mix thoughts,
+    /// commands, an edit, a workspace with its link, text and a failure.
+    static func stepRows() -> ConversationModel {
+        let now = Date()
+        let chat = AgentsHarness.chat(2, "Check the gateway sign-in", status: "waiting", ago: 10, now: now, extra: [:])
+        func stamp(_ seconds: Int) -> String { AgentsHarness.stamp(now.addingTimeInterval(Double(seconds - 300))) }
+        var history: [[String: Any]] = [[
+            "id": 1, "chat_id": chatID, "created_at": stamp(0), "role": "user",
+            "content": [["type": "text", "text": "Can the agents sign in to the gateway without raw API keys?"]],
+        ]]
+        func message(_ role: String, _ parts: [[String: Any]], at time: Int) {
+            history.append(["id": history.count + 1, "chat_id": chatID, "created_at": stamp(time), "role": role, "content": parts])
+        }
+        func thought(_ text: String, _ time: Int, _ seconds: Int) -> [String: Any] {
+            ["type": "reasoning", "text": text, "created_at": stamp(time), "completed_at": stamp(time + seconds)]
+        }
+        func step(_ time: Int, thought first: [String: Any]? = nil, _ calls: [(name: String, args: [String: Any], result: [String: Any])]) {
+            var parts = first.map { [$0] } ?? []
+            for (index, call) in calls.enumerated() {
+                var part: [String: Any] = [
+                    "type": "tool-call", "tool_call_id": "row-\(time)-\(index)", "tool_name": call.name, "args": call.args, "created_at": stamp(time),
+                ]
+                if let command = call.args["command"] as? String {
+                    part["parsed_commands"] = command.components(separatedBy: " && ").map { $0.components(separatedBy: " ") }
+                }
+                parts.append(part)
+            }
+            message("assistant", parts, at: time)
+            for (index, call) in calls.enumerated() {
+                message("tool", [["type": "tool-result", "tool_call_id": "row-\(time)-\(index)", "tool_name": call.name, "result": call.result,
+                                  "created_at": stamp(time + 2)]], at: time + 2)
+            }
+        }
+        let ok: [String: Any] = ["exit_code": 0, "output": "ok\nHTTP/2 200", "wall_duration_ms": 2_000]
+        step(1, thought: thought("The agents should sign in to the gateway with their own tokens, so I will check what it accepts today.", 1, 4), [
+            ("execute", ["command": "cd gateway && ls && grep -rn token && head auth.go && curl -I localhost"], ok),
+        ])
+        step(10, thought: thought("The gateway is up and signs requests in. Next I want to check the token scopes.", 10, 2), [
+            ("execute", ["command": "cd gateway && sed -n 1,80p auth.go && grep scope"], ok),
+            ("execute", ["command": "grep -rn lifetime && head tokens.go"], ["exit_code": 1, "output": "no match", "wall_duration_ms": 1_000]),
+        ])
+        message("assistant", [["type": "text", "text": "A short token works. I am adding the scope check now."]], at: 20)
+        step(21, thought: thought("A read-only scope is enough here.", 21, 3), [
+            ("edit_files", ["files": [["path": "gateway/auth.go", "edits": [["search": "old\n", "replace": "new\nnew\n"]]]]], ["ok": true]),
+            ("read_file", ["path": "gateway/auth.go"], ["content": "package gateway"]),
+        ])
+        step(30, [("create_workspace", ["template": "docker-dev"], ["created": true, "workspace_name": "gateway-check"])])
+        message("assistant", [["type": "text", "text": "Yes. The gateway accepts short-lived tokens with a read-only scope."]], at: 40)
+        let page = AgentsHarness.decode(ChatMessagesResponse.self, [
+            "messages": Array(history.reversed()), "queued_messages": [], "has_more": false,
+        ])
+        let service = ConversationService(getChat: { chat }, fetchMessages: { _, _, _ in page }, streamEvents: { _, _ in
+            AsyncStream { continuation in continuation.yield(.open) }
+        })
+        return ConversationModel(chatID: chatID, service: service, cache: QueryCache(), registry: ChatStoreRegistry())
+    }
+
     static func receipts() -> ConversationModel {
         let now = Date()
         let chat = AgentsHarness.chat(2, "Check the error handling", status: "running", ago: 10, now: now, extra: [:])

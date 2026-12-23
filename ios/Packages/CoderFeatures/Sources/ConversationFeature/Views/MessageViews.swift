@@ -185,11 +185,12 @@ struct BlockList: View {
     /// The live row draws a running foreground command as the working row.
     var workingCommandToolID: String?
     @Environment(\.shellLayout) private var layout
+    @Environment(\.insideReceipt) private var insideReceipt
 
     var body: some View {
         let toolsByID = Dictionary(tools.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
         let grouped = groupSequentialReadFileBlocks(blocks, tools: tools)
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: insideReceipt ? 0 : 12) {
             ForEach(Array(grouped.enumerated()), id: \.offset) { index, group in
                 switch group {
                 case .block(let block):
@@ -215,6 +216,7 @@ struct BlockList: View {
                 let response = SmoothStreamingText(text: text, isStreaming: isLive) { visible in
                     MessageMarkdown(text: visible, isStreaming: isLive)
                 }
+                .stepContentPadding(insideReceipt)
                 if layout == .regular {
                     response.contextMenu { MessageActions(text: text) }
                 } else {
@@ -249,6 +251,7 @@ struct BlockList: View {
             }
         case .file(let file):
             MessageAttachmentView(file: file)
+                .stepContentPadding(insideReceipt)
         case .fileReference(let reference):
             Text(verbatim: fileReferenceLabel(reference))
                 .coderTextStyle(.code)
@@ -256,6 +259,7 @@ struct BlockList: View {
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
                 .background(RoundedRectangle(cornerRadius: 6).fill(CoderColor.surfaceSecondary))
+                .stepContentPadding(insideReceipt)
         // Citations collect into the turn's pill (`MessageBlocks.tsx:273-274`).
         case .workspaceFileReference, .skillInvocation, .sources:
             EmptyView()
@@ -304,6 +308,11 @@ struct ThinkingDisclosure: View {
     @RowState("open") private var override: Bool? = nil
     @Environment(\.transcriptLayoutIntent) private var layoutIntent
     @Environment(\.transcriptResizeIntent) private var resizeIntent
+    @Environment(\.insideReceipt) private var insideReceipt
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// Grows with the text, up to 1.5x, as the tool card icons do.
+    @ScaledMetric(relativeTo: .subheadline) private var scaledIcon: CGFloat = 1
+    private var iconScale: CGFloat { min(scaledIcon, 1.5) }
 
     private var isOpen: Bool { override ?? thinkingOpensByDefault(mode, isStreaming: isStreaming) }
 
@@ -324,29 +333,33 @@ struct ThinkingDisclosure: View {
     private func disclosure(_ text: String) -> some View {
         let defaultTitle = L10n.string("live.thinking")
         let display = thinkingDisclosureDisplay(text, isStreaming: isStreaming, defaultTitle: defaultTitle)
-        return VStack(alignment: .leading, spacing: 8) {
+        return VStack(alignment: .leading, spacing: insideReceipt ? 2 : 8) {
             Button {
                 layoutIntent?()
                 withoutDisclosureAnimation { override = !isOpen }
             } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 13, weight: .semibold))
-                        .disclosureRotation(isExpanded: isOpen)
-                        .accessibilityHidden(true)
-                    Text(verbatim: display.title)
-                        .lineLimit(1, atAccessibilitySizes: 3)
-                    if let durationText {
-                        Text(verbatim: "\u{00B7} \(durationText)")
-                            .fixedSize()
+                if insideReceipt {
+                    stepHeader(display.title)
+                } else {
+                    HStack(spacing: 6) {
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 13, weight: .semibold))
+                            .disclosureRotation(isExpanded: isOpen)
+                            .accessibilityHidden(true)
+                        Text(verbatim: display.title)
+                            .lineLimit(1, atAccessibilitySizes: 3)
+                        if let durationText {
+                            Text(verbatim: "\u{00B7} \(durationText)")
+                                .fixedSize()
+                        }
                     }
+                    // The design's button inherits the thread's body text
+                    // (`.k-screen button` overrides `.k-xs` in ios.css).
+                    .coderTextStyle(.body)
+                    .foregroundStyle(CoderColor.contentPrimary)
+                    .frame(minHeight: 28)
+                    .contentShape(Rectangle())
                 }
-                // The design's button inherits the thread's body text
-                // (`.k-screen button` overrides `.k-xs` in ios.css).
-                .coderTextStyle(.body)
-                .foregroundStyle(CoderColor.contentPrimary)
-                .frame(minHeight: 28)
-                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             // `ariaLabel` (`thinkingTitle.ts:322-326`): a preview title is
@@ -361,16 +374,46 @@ struct ThinkingDisclosure: View {
                 .accessibilityValue(durationText ?? "")
             }
             if isOpen, !isBlank(display.body) {
-                if isCapped {
-                    ThinkingPreviewBox(text: display.body, isStreaming: isStreaming)
-                        .padding(.leading, 18)
-                } else {
-                    // `MessageText.tsx:113-116`.
-                    MessageMarkdown(text: display.body, style: .secondary, isStreaming: isStreaming)
-                        .padding(.leading, 18)
+                Group {
+                    if isCapped {
+                        ThinkingPreviewBox(text: display.body, isStreaming: isStreaming)
+                    } else {
+                        // `MessageText.tsx:113-116`.
+                        MessageMarkdown(text: display.body, style: .secondary, isStreaming: isStreaming)
+                    }
                 }
+                .padding(.leading, insideReceipt ? StepRowMetrics.iconWidth * iconScale + StepRowMetrics.iconSpacing : 18)
+                .padding(.bottom, insideReceipt ? CoderMetrics.space8 : 0)
             }
         }
+    }
+
+    /// A thought among the steps, on the tool rows' columns.
+    private func stepHeader(_ title: String) -> some View {
+        HStack(alignment: dynamicTypeSize.isAccessibilitySize ? .toolHeaderFirstLine : .center, spacing: StepRowMetrics.iconSpacing) {
+            Image(systemName: "lightbulb")
+                .font(.system(size: 15 * iconScale))
+                .frame(width: StepRowMetrics.iconWidth * iconScale)
+            Text(verbatim: title)
+                .coderTextStyle(.callout)
+                .lineLimit(1, atAccessibilitySizes: 3)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .alignmentGuide(.toolHeaderFirstLine) { [capMiddle = 14 * scaledIcon * 0.36] in $0[.firstTextBaseline] - capMiddle }
+            if let durationText {
+                Text(verbatim: durationText)
+                    .coderTextStyle(.meta)
+                    .monospacedDigit()
+                    .fixedSize()
+            }
+            Image(systemName: "chevron.right")
+                .font(.footnote.weight(.semibold))
+                .disclosureRotation(isExpanded: isOpen)
+        }
+        .foregroundStyle(CoderColor.contentSecondary)
+        .padding(.vertical, StepRowMetrics.verticalPadding)
+        .frame(minHeight: StepRowMetrics.minHeight)
+        .fixedSize(horizontal: false, vertical: true)
+        .contentShape(Rectangle())
     }
 
     private var isCapped: Bool { thinkingPreviewIsCapped(mode, isStreaming: isStreaming, override: override) }
@@ -427,6 +470,7 @@ private struct ThinkingPreviewBox: View {
 struct WorkingRow: View {
     let command: String
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.insideReceipt) private var insideReceipt
 
     var body: some View {
         // At accessibility sizes the command goes under "Running", with
@@ -437,6 +481,7 @@ struct WorkingRow: View {
         layout {
             HStack(spacing: 10) {
                 WorkingSpinner(color: CoderColor.contentLink, size: 16)
+                    .frame(width: insideReceipt ? StepRowMetrics.iconWidth : nil)
                 Text(L10n.string("live.running"))
                     .coderTextStyle(.callout)
                     .foregroundStyle(CoderColor.contentSecondary)
@@ -446,6 +491,7 @@ struct WorkingRow: View {
                 .foregroundStyle(CoderColor.contentPrimary)
                 .lineLimit(1, atAccessibilitySizes: 3)
         }
+        .frame(minHeight: insideReceipt ? StepRowMetrics.minHeight : nil)
         .accessibilityElement(children: .combine)
     }
 }
@@ -456,11 +502,13 @@ struct LiveActivitySlot: View {
     let interrupting: Bool
     /// Grows with the text, up to 1.5x, as the tool card icons do.
     @ScaledMetric(relativeTo: .subheadline) private var iconSize: CGFloat = 14
+    @Environment(\.insideReceipt) private var insideReceipt
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: insideReceipt ? StepRowMetrics.iconSpacing : 8) {
             Image(systemName: interrupting ? "pause" : "lightbulb")
                 .font(.system(size: min(iconSize, 14 * 1.5)))
+                .frame(width: insideReceipt ? StepRowMetrics.iconWidth * min(iconSize / 14, 1.5) : nil)
                 .accessibilityHidden(true)
             // The web shimmers this label (`AssistantOutput.tsx:22-24`).
             Text(L10n.string(interrupting ? "live.interrupting" : "live.thinking"))
@@ -468,7 +516,7 @@ struct LiveActivitySlot: View {
                 .shimmer(true)
         }
         .foregroundStyle(CoderColor.contentSecondary)
-        .frame(minHeight: 24)
+        .frame(minHeight: insideReceipt ? StepRowMetrics.minHeight : 24)
     }
 }
 

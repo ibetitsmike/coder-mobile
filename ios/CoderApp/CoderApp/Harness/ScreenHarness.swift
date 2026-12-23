@@ -425,6 +425,9 @@ enum ScreenHarness {
         Route(ids: ["Agents-Conversation-Receipts"]) { _ in
             AnyView(HarnessConversation(model: ConversationHarness.receipts()))
         },
+        Route(ids: ["Debug-StepRows"]) { _ in
+            AnyView(HarnessConversation(model: ConversationHarness.stepRows()))
+        },
         Route(ids: ["Debug-WorkingPeek"]) { _ in
             AnyView(HarnessConversation(model: ConversationHarness.workingPeek()))
         },

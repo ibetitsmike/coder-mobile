@@ -70,7 +70,7 @@ struct WorkingBlockView: View {
     }
 
     private var steps: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 0) {
             ForEach(item.slices, id: \.slice.key) { member in
                 TimelineRowView(row: member.row, pieceRange: member.slice.pieceRange, inWorkingBlock: true,
                                 transcript: transcript, context: context)
@@ -78,7 +78,7 @@ struct WorkingBlockView: View {
             }
         }
         .environment(\.insideReceipt, true)
-        .padding(.leading, CoderMetrics.space8)
+        .padding(.leading, CoderMetrics.space12)
         .overlay(alignment: .leading) { Rectangle().fill(CoderColor.borderSecondary).frame(width: 1) }
         .padding(.leading, 20)
         .padding([.bottom, .trailing], 12)
