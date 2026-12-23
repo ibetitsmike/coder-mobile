@@ -472,6 +472,10 @@ without uploading it:
 ./gradlew :app:bundleRelease -PcoderVersionCode=2 -PcoderVersionName=0.1.1
 ```
 
+R8 shrinks and renames the code of release builds, so test them apart from the
+debug build. The bundle carries its mapping file for the crash reports in Play.
+For an APK, keep `app/build/outputs/mapping/release/mapping.txt`.
+
 ## Compare the designs
 
 Only the debug build includes the offline design activity. Use a 412 by
