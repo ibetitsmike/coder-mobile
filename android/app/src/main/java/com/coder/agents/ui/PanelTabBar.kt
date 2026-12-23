@@ -55,10 +55,10 @@ internal fun ConversationFeed.panelTabs(view: ConversationView) = PanelTab.entri
 
 @Composable
 internal fun PanelTabBar(feed: ConversationFeed, view: ConversationView, pane: Boolean, tab: PanelTab,
-    onExpired: () -> Unit, onSelect: (PanelTab) -> Unit) {
+    onSelect: (PanelTab) -> Unit) {
     val tabs = @Composable { modifier: Modifier -> PanelTabs(pane, tab, feed.panelTabs(view), modifier, onSelect) }
     val menu = @Composable {
-        AddPanelMenu(view, feed.terminals, pane, feed.origin, { feed.portProtocol.value(it) }, feed::listeningPorts, onExpired)
+        AddPanelMenu(view, feed.terminals, pane, feed.origin, { feed.portProtocol.value(it) }, feed::listeningPorts)
     }
     // Without a terminal, an app or a port the menu would be empty.
     val offers = feed.terminals != null || view.offersPorts || view.boundAgent?.apps.orEmpty().any { !it.hidden }
@@ -102,7 +102,7 @@ internal fun PanelTabs(pane: Boolean, tab: PanelTab, tabs: List<PanelTab>, modif
 @Composable
 internal fun AddPanelMenu(view: ConversationView, terminals: PanelTerminals?, pane: Boolean, origin: HttpUrl,
     protocol: (workspaceId: String) -> String, listeningPorts: suspend (agentId: String) -> List<ListeningPort>,
-    onExpired: () -> Unit, initiallyOpen: Boolean = false) {
+    initiallyOpen: Boolean = false) {
     var open by remember { mutableStateOf(initiallyOpen) }
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -111,7 +111,7 @@ internal fun AddPanelMenu(view: ConversationView, terminals: PanelTerminals?, pa
     val portsAgent = agent?.takeIf { view.offersPorts && it.connected }?.id
     var ports by remember(portsAgent) { mutableStateOf<List<ListeningPort>?>(null) }
     if (open && portsAgent != null) LaunchedEffect(portsAgent, lifecycle) {
-        lifecycle.repeatOnStart(onExpired) {
+        lifecycle.repeatOnStart {
             while (true) {
                 optionalRequest { listeningPorts(portsAgent) }?.let { ports = it }
                 delay(portsInterval)

@@ -24,7 +24,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.coder.agents.R
 import com.coder.agents.auth.HttpFailure
-import com.coder.agents.auth.SessionExpired
 import com.coder.agents.auth.deploymentUnreachable
 import com.coder.agents.ui.theme.CoderTheme
 import com.coder.agents.workspaces.*
@@ -56,7 +55,6 @@ internal fun WorkspaceActions(
     row: Workspace,
     now: Instant,
     icon: ImageBitmap?,
-    onExpired: () -> Unit,
     onChat: (String) -> Unit,
     // Opens the workspace, or its parameters page on a version.
     dashboard: (String?) -> Unit,
@@ -84,8 +82,6 @@ internal fun WorkspaceActions(
                 access = builds.access(row)
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: SessionExpired) {
-                onExpired()
             } catch (e: Exception) {
                 error = e
             }
@@ -177,11 +173,11 @@ internal fun WorkspaceActions(
     }
     if (asPage) {
         check(detail != null)
-        WorkspaceDetail(controller, detail, row, now, onExpired, dismiss, onChat, controls,
+        WorkspaceDetail(controller, detail, row, now, dismiss, onChat, controls,
             available, ::choose, dashboard, schedule, links,
             initialLogs = initialLogs, initialPorts = initialPorts)
     } else if (log) {
-        key(row.build.id) { BuildLog(builds, row, now, onExpired) { log = false } }
+        key(row.build.id) { BuildLog(builds, row, now) { log = false } }
     } else {
         AgentSheet(onDismissRequest = dismiss, modifier = Modifier.semantics { paneTitle = title }) {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
@@ -194,7 +190,7 @@ internal fun WorkspaceActions(
         }
     }
     confirming?.takeIf { it in available }?.let { action ->
-        BuildConfirmation(builds, row, action, onExpired, { confirming = null }) { submit(action) }
+        BuildConfirmation(builds, row, action, { confirming = null }) { submit(action) }
     }
     if (deleting) DeleteWorkspaceDialog(row, row.canOrphan(access), now, { deleting = false }) { orphan ->
         deleting = false
@@ -233,7 +229,6 @@ private fun BuildConfirmation(
     builds: WorkspaceBuilds,
     row: Workspace,
     action: WorkspaceAction,
-    onExpired: () -> Unit,
     dismiss: () -> Unit,
     submit: () -> Unit,
 ) {
@@ -253,8 +248,6 @@ private fun BuildConfirmation(
             notes = builds.releaseNotes(row)
         } catch (e: CancellationException) {
             throw e
-        } catch (_: SessionExpired) {
-            onExpired()
         } catch (e: Exception) {
             error = e
         }
@@ -283,7 +276,7 @@ private fun BuildConfirmation(
 }
 
 @Composable
-internal fun BuildLog(builds: WorkspaceBuilds, row: Workspace, now: Instant, onExpired: () -> Unit, dismiss: () -> Unit) {
+internal fun BuildLog(builds: WorkspaceBuilds, row: Workspace, now: Instant, dismiss: () -> Unit) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val title = stringResource(R.string.ws_build_log)
     val build = row.build
@@ -293,7 +286,7 @@ internal fun BuildLog(builds: WorkspaceBuilds, row: Workspace, now: Instant, onE
     var error by remember { mutableStateOf<Exception?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
     if (history) {
-        BuildHistorySheet(builds, row, now, onExpired) { history = false }
+        BuildHistorySheet(builds, row, now) { history = false }
         return
     }
     LaunchedEffect(lifecycle, build.active, attempt) {
@@ -308,8 +301,6 @@ internal fun BuildLog(builds: WorkspaceBuilds, row: Workspace, now: Instant, onE
                 } while (build.active)
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: SessionExpired) {
-                onExpired()
             } catch (e: Exception) {
                 error = e
             }

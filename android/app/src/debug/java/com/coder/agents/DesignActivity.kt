@@ -216,8 +216,8 @@ class DesignActivity : ComponentActivity() {
                             val host = "coder.example.com"
                             AgentsScreen(host, SampleSource, selection,
                                 account = { AccountButton(host, "JL", onAccount = ::finish) },
-                                usage = { UsageRings(remember { sampleUsage(45_000_000, organizations = true) }) {} },
-                                onExpired = ::finish, onChat = chat, onCreate = { screen = "08-composer-model-picker" },
+                                usage = { UsageRings(remember { sampleUsage(45_000_000, organizations = true) }) },
+                                onChat = chat, onCreate = { screen = "08-composer-model-picker" },
                                 initialActions = when (screen) {
                                     "05-chat-actions" -> "3"
                                     "05-chat-actions-pinned" -> "6"
@@ -235,7 +235,7 @@ class DesignActivity : ComponentActivity() {
                                 },
                                 workspacesHideTabs = workspaces.terminal != null,
                                 workspaces = { list ->
-                                    WorkspaceScreen(workspaces, remember(screen) { sampleDetailFeed(workspaces, screen.orEmpty()) }, list, host, ::finish,
+                                    WorkspaceScreen(workspaces, remember(screen) { sampleDetailFeed(workspaces, screen.orEmpty()) }, list, host,
                                         chat, openDashboard = { finish() },
                                         initialActions = when (screen) {
                                             "10-workspace-actions" -> "quota-api"
@@ -274,7 +274,7 @@ class DesignActivity : ComponentActivity() {
                             LaunchedEffect(pins) { pins.load() }
                             AgentsScreen("coder.example.com", SampleSource, selection, pins = pins,
                                 account = { AccountButton("coder.example.com", "JL", onAccount = ::finish) },
-                                onExpired = ::finish, onChat = { screen = "04-chats" },
+                                onChat = { screen = "04-chats" },
                                 onCreate = { screen = "08-composer-model-picker" })
                         }
                         "project-form" -> {
@@ -283,17 +283,17 @@ class DesignActivity : ComponentActivity() {
                                 model = ProjectForm(SampleSource, null, SampleSource.organizations())
                             }
                             model?.let {
-                                ProjectFormSheet(it, onSaved = {}, onExpired = ::finish, onDismiss = ::finish)
+                                ProjectFormSheet(it, onSaved = {}, onDismiss = ::finish)
                             }
                         }
                         "project-instructions", "project-access" -> {
                             val project = ChatProject("p", "Platform API", "org", update = true, share = true)
                             if (screen == "project-access") {
-                                val model = remember { ProjectAccessModel(SampleSource, project, ::finish) }
+                                val model = remember { ProjectAccessModel(SampleSource, project) }
                                 LaunchedEffect(model) { model.load() }
                                 ProjectAccessScreen(model, ::finish)
                             } else {
-                                val model = remember { ProjectInstructionsModel(SampleSource, project, ::finish) }
+                                val model = remember { ProjectInstructionsModel(SampleSource, project) }
                                 LaunchedEffect(model) { model.load() }
                                 ProjectInstructionsScreen(model, ::finish)
                             }
@@ -302,7 +302,7 @@ class DesignActivity : ComponentActivity() {
                             val model = remember {
                                 ProjectSkillsModel(SampleSource, ChatProject("p", "Platform API", "org",
                                     owner = SampleSource.userId, description = "coderd endpoints and database.",
-                                    memberCount = 3, update = true, delete = true), onExpired = ::finish)
+                                    memberCount = 3, update = true, delete = true))
                             }
                             LaunchedEffect(model) { model.load() }
                             CompositionLocalProvider(LocalAttachmentDownload provides null) {
@@ -338,7 +338,7 @@ class DesignActivity : ComponentActivity() {
                         "28-chat-overview", "28-chat-overview-empty" -> SampleOverview(screen == "28-chat-overview")
                         "chat-sharing", "chat-sharing-picker" -> {
                             val chat = remember { sampleChats().first { it.id == "3" } }
-                            val model = remember { ChatSharingModel(chat, SampleSource, expired = {}) }
+                            val model = remember { ChatSharingModel(chat, SampleSource) }
                             LaunchedEffect(model.attempt) { model.load() }
                             if (screen == "chat-sharing-picker") {
                                 ShareTargetPicker(model, onDismiss = { screen = "chat-sharing" })
@@ -374,17 +374,17 @@ class DesignActivity : ComponentActivity() {
                                 "usage-exceeded" -> 52_100_000
                                 else -> 18_420_000
                             }, organizations = screen == "usage-organizations")
-                        }, ::finish) {}
+                        }, ::finish)
                         "08-composer-model-picker", "new-chat-organization" -> composer.NewChat { screen = "04-chats" }
                         "model-overrides" -> {
                             val session = remember {
                                 DemoServer { name -> assets.open("demo/$name.json").bufferedReader().use { it.readText() } }.session()
                             }
-                            ModelOverridesScreen(session, remember { ProviderKeyWrites() }, ::finish, ::finish)
+                            ModelOverridesScreen(session, remember { ProviderKeyWrites() }, ::finish)
                         }
                         "secrets", "secrets-remove", "secrets-empty" -> {
                             val session = remember { sampleSecretsSession(screen == "secrets-empty") }
-                            SecretsPage(session, remember { ProviderKeyWrites() }, onExpired = null, onBack = ::finish)
+                            SecretsPage(session, remember { ProviderKeyWrites() }, onBack = ::finish)
                             if (screen == "secrets-remove") {
                                 val row = remember { decodeProviderKeys(sampleSecretsRows(false)).first { it.hasUserKey } }
                                 SecretsRemoveDialog(row, busy = false, onConfirm = {}, onDismiss = {})
@@ -634,13 +634,13 @@ private fun SampleThread(composer: SampleComposer, back: (() -> Unit)?, panel: B
         }, onDismiss = { menu = false })
     }
     if (sharing) {
-        val model = remember { ChatSharingModel(row, SampleSource, expired = {}) }
+        val model = remember { ChatSharingModel(row, SampleSource) }
         LaunchedEffect(model.attempt) { model.load() }
         ChatSharingSheet(model, onDismiss = { sharing = false }, notify = {})
     }
     if (rename) RenameChatDialog(row.title, saving = false, draft = remember(row.id) { RenameDraft(row.id) },
         onSave = { row = row.copy(title = it); rename = false }, onPropose = { SampleSource.propose(row.id) },
-        onExpired = {}, onDismiss = { rename = false })
+        onDismiss = { rename = false })
 }
 
 // Matches the iOS OverviewHarness. The empty variant has nothing to list.
@@ -808,10 +808,10 @@ private fun SamplePanelTerminal(screen: String) {
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp)) {
                 PanelTabs(false, PanelTab.Terminal, tabs = PanelTab.entries - PanelTab.Preview, modifier = Modifier.weight(1f)) {}
                 AddPanelMenu(remember { samplePanelMenuView() }, terminals, pane = false, feed.origin, { "http" },
-                    { listOf(ListeningPort("storefront-server", 8080), ListeningPort("metrics", 9090)) }, {}, initiallyOpen = true)
+                    { listOf(ListeningPort("storefront-server", 8080), ListeningPort("metrics", 9090)) }, initiallyOpen = true)
             }
-        } else PanelTabBar(feed, view, pane = false, tab = PanelTab.Terminal, onExpired = {}) {}
-        Box(Modifier.fillMaxHeight(0.86f)) { TerminalPanel(feed, view, pane = false, onExpired = {}) }
+        } else PanelTabBar(feed, view, pane = false, tab = PanelTab.Terminal) {}
+        Box(Modifier.fillMaxHeight(0.86f)) { TerminalPanel(feed, view, pane = false) }
     }
 }
 
@@ -844,7 +844,7 @@ private fun rememberSamplePreviews(screen: String): ConversationFeed {
     return remember(screen) {
         val session = DemoServer { name -> context.assets.open("demo/$name.json").bufferedReader().use { it.readText() } }.session()
         ConversationFeed(session, "c27b3f26-8151-5236-863e-3db86343f3d1", previewSupport = PreviewSupport(sampleOwner, { true }, {}) { target ->
-            PreviewModel(target, session.account.origin, "sample", scope, {}) { _, _ ->
+            PreviewModel(target, session.account.origin, "sample", scope) { _, _ ->
                 when (screen) {
                     "07-panel-preview-loading" -> awaitCancellation()
                     "07-panel-preview-failed" -> throw HttpFailure(500, "The preview host is unreachable.")
@@ -867,7 +867,7 @@ private fun SamplePanelPreview(screen: String) {
     }
     val view by feed.view.collectAsState()
     AgentSheet(onDismissRequest = {}) {
-        PanelTabBar(feed, view, pane = false, tab = PanelTab.Preview, onExpired = {}) {}
+        PanelTabBar(feed, view, pane = false, tab = PanelTab.Preview) {}
         Box(Modifier.fillMaxHeight(0.86f)) {
             PreviewPanel(previews, view) { _, _, title ->
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(title, color = CoderTheme.colors.contentSecondary) }

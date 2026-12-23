@@ -3,7 +3,6 @@ package com.coder.agents.conversation
 import androidx.compose.runtime.Immutable
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.auth.Session
-import com.coder.agents.auth.SessionExpired
 import com.coder.agents.auth.coderHttp
 import com.coder.agents.auth.watch
 import com.coder.agents.chats.ChatCost
@@ -189,8 +188,6 @@ internal class ConversationFeed(
         scope.launch {
             try {
                 session.request(builds.start(workspaceId, version, update))
-            } catch (e: SessionExpired) {
-                throw e
             } catch (e: IOException) {
                 val failure = e as? HttpFailure
                 val parameters = failure?.status == 400 && failure.validations > 0
@@ -352,8 +349,6 @@ internal class ConversationFeed(
                 try {
                     session.request(submission.request(requests))
                     state.update { submission.finish(it) }
-                } catch (e: SessionExpired) {
-                    throw e
                 } catch (e: IOException) {
                     state.update { submission.finish(it, e) }
                 }
@@ -445,8 +440,6 @@ internal class ConversationFeed(
             visitScope = this
             state.value = initial
             fresh.complete(Unit)
-        } catch (e: SessionExpired) {
-            throw e
         } catch (e: IOException) {
             state.value = ConversationView(failure = if (e is HttpFailure && e.status == 404) LoadFailure.Missing else LoadFailure.Failed)
             return@coroutineScope
@@ -762,8 +755,6 @@ internal class ConversationFeed(
 
 internal suspend fun <T> optionalRequest(allowMissing: Boolean = true, request: suspend () -> T): T? = try {
     request()
-} catch (e: SessionExpired) {
-    throw e
 } catch (error: IOException) {
     if (!allowMissing && error is HttpFailure && error.status == 404) throw error
     null

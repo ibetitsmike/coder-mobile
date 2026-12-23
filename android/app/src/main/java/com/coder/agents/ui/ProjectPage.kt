@@ -34,7 +34,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.coder.agents.R
-import com.coder.agents.auth.SessionExpired
 import com.coder.agents.auth.deploymentUnreachable
 import com.coder.agents.chats.ChatCost
 import com.coder.agents.chats.ChatCosts
@@ -72,7 +71,6 @@ internal fun ProjectPage(
     onDelete: (ChatProject) -> Unit,
     // Invalidates the shared skill directory after any skills change.
     onSkillsChanged: suspend () -> Unit = {},
-    onExpired: () -> Unit,
     onBack: () -> Unit,
 ) {
     val colors = CoderTheme.colors
@@ -84,14 +82,14 @@ internal fun ProjectPage(
     var now by remember { mutableStateOf(Instant.now()) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle) {
-        lifecycle.repeatOnStart(onExpired) {
+        lifecycle.repeatOnStart {
             while (true) {
                 delay(30_000)
                 now = Instant.now()
             }
         }
     }
-    val setup = project?.let { rememberProjectSetup(source, it, onSkillsChanged, refreshProjects, onExpired) }
+    val setup = project?.let { rememberProjectSetup(source, it, onSkillsChanged, refreshProjects) }
     var setupScreen by rememberSaveable(feed?.query?.projectId) { mutableStateOf<SetupScreen?>(null) }
     setupScreen?.takeIf { setup != null }?.let { screen ->
         ProjectSetupScreen(screen, setup!!) { setupScreen = null }
@@ -138,8 +136,6 @@ internal fun ProjectPage(
                                             if (pinned) pinState.unpin(project) else pinState.pin(project)
                                         } catch (e: CancellationException) {
                                             throw e
-                                        } catch (_: SessionExpired) {
-                                            onExpired()
                                         } catch (_: Exception) {
                                             snackbar.showSnackbar(failureText)
                                         }
@@ -177,7 +173,7 @@ internal fun ProjectPage(
                 project == null || setup == null -> Text(stringResource(R.string.projects_page_not_found),
                     Modifier.fillMaxSize().wrapContentSize(Alignment.Center), style = type.listTitle)
                 else -> Page(host, project, source, actions, feed, now, onChat, onNewChat, setup,
-                    onSetup = { setupScreen = it }, onExpired)
+                    onSetup = { setupScreen = it })
             }
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).safeDrawingPadding())
         }
@@ -196,7 +192,6 @@ private fun Page(
     onNewChat: (ChatProject) -> Unit,
     setup: ProjectSetupModels,
     onSetup: (SetupScreen) -> Unit,
-    onExpired: () -> Unit,
 ) {
     val colors = CoderTheme.colors
     val type = CoderTheme.type
@@ -213,8 +208,6 @@ private fun Page(
             showsCost = source.showsCost()
         } catch (e: CancellationException) {
             throw e
-        } catch (_: SessionExpired) {
-            onExpired()
         } catch (_: Exception) {
             showsCost = false
         }
@@ -255,7 +248,7 @@ private fun Page(
         }
         if (pinned.isNotEmpty()) {
             item(key = "pinned-label") { CardLabel(stringResource(R.string.projects_pinned)) }
-            chatItems(pinned, now, showsCost == true, costs, actions, onChat, onExpired)
+            chatItems(pinned, now, showsCost == true, costs, actions, onChat)
         }
         item(key = "chats-label") { CardLabel(stringResource(R.string.projects_chats_title)) }
         when {
@@ -268,7 +261,7 @@ private fun Page(
                         style = type.bodySmall, color = colors.contentSecondary)
                 }
             }
-            else -> chatItems(chats, now, showsCost == true, costs, actions, onChat, onExpired)
+            else -> chatItems(chats, now, showsCost == true, costs, actions, onChat)
         }
         if (feed.failed && rows != null) item(key = "chats-error-late") { ChatsError(feed, host) }
         if (feed.nextOffset != null && !feed.failed && !feed.refreshing) {
@@ -288,11 +281,10 @@ private fun LazyListScope.chatItems(
     costs: ChatCosts,
     actions: ChatActionState,
     onChat: (String) -> Unit,
-    onExpired: () -> Unit,
 ) {
     itemsIndexed(rows, key = { _, row -> row.id }) { index, row ->
         ChatCardRow(index, rows.size, pane = false) {
-            val badge = if (showsCost) rowCost(costs, row, onExpired) else null
+            val badge = if (showsCost) rowCost(costs, row) else null
             ChatItem(row, now, onChat, actions, expansion = null, pane = false, selectedId = null,
                 cost = badge?.first, costNote = badge?.second, listRow = false)
         }
@@ -303,12 +295,12 @@ private fun LazyListScope.chatItems(
 // some requests were unpriced, the note that says the cost may be
 // underreported (ChatCostTooltip).
 @Composable
-private fun rowCost(costs: ChatCosts, row: ChatSummary, onExpired: () -> Unit): Pair<String, String?>? {
+private fun rowCost(costs: ChatCosts, row: ChatSummary): Pair<String, String?>? {
     val entry = costs.entry(row.parentId ?: row.id)
     val idleSince = row.updatedAt.takeUnless { row.status == "running" || row.status == "interrupting" }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle, entry, idleSince) {
-        lifecycle.repeatOnStart(onExpired) { entry.load(idleSince) }
+        lifecycle.repeatOnStart { entry.load(idleSince) }
     }
     val cost = entry.cost ?: return null
     return formatCostMicros(cost.totalCostMicros) to unpricedNote(cost)

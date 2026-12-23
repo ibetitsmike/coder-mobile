@@ -3,7 +3,6 @@ package com.coder.agents.workspaces
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.coder.agents.auth.SessionExpired
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -165,8 +164,6 @@ internal class WorkspaceFeed(
                 else -> publish(mapOf(start to fetch(start)), replace = false)
             }
         } catch (e: CancellationException) {
-            throw e
-        } catch (e: SessionExpired) {
             throw e
         } catch (e: Exception) {
             failure = e

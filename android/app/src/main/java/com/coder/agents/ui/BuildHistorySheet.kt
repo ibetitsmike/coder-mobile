@@ -20,7 +20,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.coder.agents.R
-import com.coder.agents.auth.SessionExpired
 import com.coder.agents.ui.theme.CoderTheme
 import com.coder.agents.workspaces.BuildHistory
 import com.coder.agents.workspaces.HistoricalBuild
@@ -30,16 +29,12 @@ import java.time.Instant
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun BuildHistorySheet(builds: WorkspaceBuilds, row: Workspace, now: Instant, onExpired: () -> Unit, back: () -> Unit) {
+internal fun BuildHistorySheet(builds: WorkspaceBuilds, row: Workspace, now: Instant, back: () -> Unit) {
     val id = row.id
     val history = retain(builds, id, row.build.id, row.build.status) { BuildHistory { builds.history(id, it) } }
     val scope = rememberCoroutineScope()
     suspend fun next() {
-        try {
-            history.load()
-        } catch (_: SessionExpired) {
-            onExpired()
-        }
+        history.load()
     }
     LaunchedEffect(history) {
         if (history.entries.isEmpty() && history.failure == null) next()

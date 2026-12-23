@@ -26,7 +26,7 @@ class WorkspaceBuildsTest {
     private var startedJob = "succeeded"
     private var allowed = true
     private var evaluated = "{}"
-    private var evaluationError: IOException? = null
+    private var evaluationError: Exception? = null
     private var startError: HttpFailure? = null
     private var refreshes = 0
     private val builds = WorkspaceBuilds(origin) { request ->

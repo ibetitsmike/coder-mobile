@@ -3,7 +3,6 @@ package com.coder.agents.chats
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.coder.agents.auth.SessionExpired
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Semaphore
@@ -42,8 +41,6 @@ internal class ChatCosts(
                 fetched = now()
                 version = idleSince
             } catch (e: CancellationException) {
-                throw e
-            } catch (e: SessionExpired) {
                 throw e
             } catch (_: Exception) {
                 failed = true

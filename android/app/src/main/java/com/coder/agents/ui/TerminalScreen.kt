@@ -82,8 +82,7 @@ private val alertTextWidth = 200.dp
 private const val keyboardSettle = 400L
 
 @Composable
-internal fun TerminalPage(host: TerminalHost, lifecycle: String?, forward: PortForwardHost?, onClose: () -> Unit,
-    onExpired: () -> Unit) {
+internal fun TerminalPage(host: TerminalHost, lifecycle: String?, forward: PortForwardHost?, onClose: () -> Unit) {
     BackHandler(onBack = onClose)
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -92,7 +91,7 @@ internal fun TerminalPage(host: TerminalHost, lifecycle: String?, forward: PortF
             }
             Text(host.title, Modifier.weight(1f), style = CoderTheme.type.listTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        TerminalScreenBody(host, lifecycle, forward, onExpired, Modifier.weight(1f)) { host.restart() }
+        TerminalScreenBody(host, lifecycle, forward, Modifier.weight(1f)) { host.restart() }
     }
 }
 
@@ -100,10 +99,9 @@ internal fun TerminalPage(host: TerminalHost, lifecycle: String?, forward: PortF
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun TerminalScreenBody(host: TerminalHost, lifecycle: String?, forward: PortForwardHost?,
-    onExpired: () -> Unit, modifier: Modifier, onRestart: () -> Unit) {
+    modifier: Modifier, onRestart: () -> Unit) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current.lifecycle
-    if (host.expired) LaunchedEffect(host) { onExpired() }
     LaunchedEffect(host, owner) {
         owner.repeatOnLifecycle(Lifecycle.State.STARTED) {
             host.attach()

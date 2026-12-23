@@ -5,7 +5,6 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.coder.agents.auth.Session
-import com.coder.agents.auth.SessionExpired
 import com.coder.agents.conversation.PortForwardHost
 import com.coder.agents.conversation.optionalRequest
 import kotlinx.coroutines.CancellationException
@@ -139,8 +138,6 @@ internal class PortsModel(
             request()
         } catch (e: CancellationException) {
             throw e
-        } catch (e: SessionExpired) {
-            throw e
         } catch (e: Exception) {
             failure = e
         }
@@ -232,8 +229,6 @@ internal class PortsModel(
             }
             return true
         } catch (e: CancellationException) {
-            throw e
-        } catch (e: SessionExpired) {
             throw e
         } catch (e: Exception) {
             changeError = e

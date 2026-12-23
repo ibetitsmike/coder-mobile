@@ -2,7 +2,6 @@ package com.coder.agents.conversation
 
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.auth.Session
-import com.coder.agents.auth.SessionExpired
 import java.io.IOException
 import java.io.InputStream
 import kotlinx.coroutines.Dispatchers
@@ -88,8 +87,6 @@ internal suspend fun Session.upload(
                 current.copy(result = UploadedFile.decode(request(upload), workspace))
             }
         }
-    } catch (e: SessionExpired) {
-        throw e
     } catch (e: HttpFailure) {
         current.copy(issue = UploadIssue.Failed(e.apiMessage, e.detail))
     } catch (_: IOException) {

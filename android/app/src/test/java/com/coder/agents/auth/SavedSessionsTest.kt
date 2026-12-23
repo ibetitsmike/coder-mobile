@@ -58,7 +58,7 @@ class SavedSessionsTest {
         assertFalse(late.await())
         assertEquals(listOf(other), removed)
         assertThrows(SessionExpired::class.java) { runBlocking { saved.session(other) } }
-        assertThrows(SessionExpired::class.java) { runBlocking { saved.select(other, existing = true) } }
+        assertThrows(IllegalStateException::class.java) { runBlocking { saved.select(other, existing = true) } }
         assertSame(accounts.active, saved.deployments.others.single())
     }
 

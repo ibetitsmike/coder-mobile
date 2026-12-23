@@ -24,7 +24,7 @@ class PanelPreviewsTest {
     private val state = MutableStateFlow(view())
     private val saved by lazy { SavedPanelTabs("c", state, values::get, values::set) }
     private val support = PreviewSupport("me", { enabled }, {}) { target ->
-        PreviewModel(target, "https://coder.example.com/".toHttpUrl(), "p", TestScope(), {}) { _, _ -> error("not asked") }.also {
+        PreviewModel(target, "https://coder.example.com/".toHttpUrl(), "p", TestScope()) { _, _ -> error("not asked") }.also {
             it.slot = object : PreviewWebViewSlot { override fun release() { released += target.slug } }
         }
     }

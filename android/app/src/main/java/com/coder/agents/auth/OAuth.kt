@@ -3,8 +3,8 @@ package com.coder.agents.auth
 import com.coder.agents.demo.DemoServer
 import com.coder.agents.conversation.RemoteImageSource
 import com.coder.agents.conversation.thumbnailSource
-import java.io.IOException
 import java.io.OutputStream
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -133,7 +133,9 @@ internal class Account(
     }
 }
 
-internal class SessionExpired : IOException()
+// Ends the coroutine that needed the session like a cancellation, without an error on its
+// screen. SignInModel returns to sign-in when the account is removed.
+internal class SessionExpired : CancellationException()
 
 internal class Session(
     val account: Account,

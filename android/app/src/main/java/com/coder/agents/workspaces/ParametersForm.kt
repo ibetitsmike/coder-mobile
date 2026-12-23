@@ -4,7 +4,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.coder.agents.auth.SessionExpired
 import com.coder.agents.conversation.optionalRequest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -200,6 +199,4 @@ internal class ParametersForm(
         // A submit still waits for it.
         if (submitting == null) evaluation?.cancel()
     }
-
-    val expired get() = failure is SessionExpired || evaluationFailure is SessionExpired
 }

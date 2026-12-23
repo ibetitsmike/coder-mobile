@@ -16,7 +16,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.coder.agents.R
 import com.coder.agents.auth.Session
-import com.coder.agents.auth.SessionExpired
 import com.coder.agents.conversation.*
 import com.coder.agents.ui.theme.CoderTheme
 import kotlinx.coroutines.delay
@@ -25,16 +24,16 @@ import okhttp3.Request
 import org.json.JSONObject
 
 @Composable
-internal fun PersonalSettings(session: Session, onExpired: () -> Unit, onBack: () -> Unit) {
+internal fun PersonalSettings(session: Session, onBack: () -> Unit) {
     val requests = remember(session) { PersonalSettingsRequests(session.account.origin) }
     SettingsPage(R.string.personal_settings_title, onBack, R.string.personal_footer) {
-        PersonalInstructions(session, requests, onExpired)
-        PreferenceControls(session, requests, onExpired)
+        PersonalInstructions(session, requests)
+        PreferenceControls(session, requests)
     }
 }
 
 @Composable
-private fun PersonalInstructions(session: Session, requests: PersonalSettingsRequests, onExpired: () -> Unit) {
+private fun PersonalInstructions(session: Session, requests: PersonalSettingsRequests) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val scope = rememberCoroutineScope()
     val colors = CoderTheme.colors
@@ -50,14 +49,10 @@ private fun PersonalInstructions(session: Session, requests: PersonalSettingsReq
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             if (saving) return@repeatOnLifecycle
             failed = false
-            try {
-                val previous = prompt
-                val loaded = optionalRequest { parseUserPrompt(JSONObject(session.get(requests.userPrompt))) }
-                if (!saving && previous == prompt) {
-                    if (loaded != null) prompt = loaded else failed = true
-                }
-            } catch (_: SessionExpired) {
-                onExpired()
+            val previous = prompt
+            val loaded = optionalRequest { parseUserPrompt(JSONObject(session.get(requests.userPrompt))) }
+            if (!saving && previous == prompt) {
+                if (loaded != null) prompt = loaded else failed = true
             }
         }
     }
@@ -85,8 +80,6 @@ private fun PersonalInstructions(session: Session, requests: PersonalSettingsReq
                     draft = null
                     saved = true
                 }
-            } catch (_: SessionExpired) {
-                onExpired()
             } finally {
                 saving = false
             }
@@ -126,7 +119,7 @@ private fun PersonalInstructions(session: Session, requests: PersonalSettingsReq
 }
 
 @Composable
-private fun PreferenceControls(session: Session, requests: PersonalSettingsRequests, onExpired: () -> Unit) {
+private fun PreferenceControls(session: Session, requests: PersonalSettingsRequests) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val scope = rememberCoroutineScope()
     var revision by remember { mutableIntStateOf(0) }
@@ -139,14 +132,10 @@ private fun PreferenceControls(session: Session, requests: PersonalSettingsReque
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             if (saving) return@repeatOnLifecycle
             failed = false
-            try {
-                val previous = prefs
-                val result = optionalRequest { parsePreferences(JSONObject(session.get(requests.preferences))) }
-                if (!saving && previous == prefs) {
-                    if (result != null) prefs = result else failed = true
-                }
-            } catch (_: SessionExpired) {
-                onExpired()
+            val previous = prefs
+            val result = optionalRequest { parsePreferences(JSONObject(session.get(requests.preferences))) }
+            if (!saving && previous == prefs) {
+                if (result != null) prefs = result else failed = true
             }
         }
     }
@@ -161,8 +150,6 @@ private fun PreferenceControls(session: Session, requests: PersonalSettingsReque
                     prefs = updated
                     revision++
                 }
-            } catch (_: SessionExpired) {
-                onExpired()
             } finally {
                 saving = false
             }

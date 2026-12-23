@@ -35,7 +35,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.coder.agents.R
 import com.coder.agents.auth.HttpFailure
-import com.coder.agents.auth.SessionExpired
 import com.coder.agents.ui.theme.CoderTheme
 import com.coder.agents.workspaces.PortShare
 import com.coder.agents.workspaces.PortsModel
@@ -48,19 +47,15 @@ import kotlinx.coroutines.launch
 import okhttp3.HttpUrl
 
 @Composable
-internal fun PortsSheet(model: PortsModel, onExpired: () -> Unit, onDismiss: () -> Unit) {
+internal fun PortsSheet(model: PortsModel, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var form by rememberSaveable { mutableStateOf(false) }
     var attempt by remember { mutableIntStateOf(0) }
-    LaunchedEffect(lifecycle, model, attempt) { lifecycle.repeatOnStart(onExpired) { model.load() } }
+    LaunchedEffect(lifecycle, model, attempt) { lifecycle.repeatOnStart { model.load() } }
     fun change(block: suspend PortsModel.() -> Unit) {
         scope.launch {
-            try {
-                model.block()
-            } catch (_: SessionExpired) {
-                onExpired()
-            }
+            model.block()
         }
     }
     val title = stringResource(if (form) R.string.ports_share else R.string.ports_title)

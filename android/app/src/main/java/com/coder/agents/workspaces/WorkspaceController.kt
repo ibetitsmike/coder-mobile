@@ -6,7 +6,6 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.coder.agents.R
-import com.coder.agents.auth.SessionExpired
 import com.coder.agents.terminal.TerminalHost
 import com.coder.agents.terminal.TerminalTarget
 import com.coder.agents.terminal.newTerminalToken
@@ -142,7 +141,7 @@ internal class WorkspaceController(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (this.form !== form || e is SessionExpired) throw e
+                if (this.form !== form) throw e
                 form.failed(e, stopped)
             }
         }

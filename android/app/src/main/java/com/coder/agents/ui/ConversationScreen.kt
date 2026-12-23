@@ -41,7 +41,6 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.coder.agents.R
-import com.coder.agents.auth.SessionExpired
 import com.coder.agents.conversation.*
 import com.coder.agents.git.GitPanel
 import com.coder.agents.ui.theme.CoderTheme
@@ -56,21 +55,17 @@ internal val LocalOpenChat = compositionLocalOf<((String) -> Unit)?> { null }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun ConversationRoute(feed: ConversationFeed, onExpired: () -> Unit, onBack: () -> Unit, actions: ChatActionState,
+internal fun ConversationRoute(feed: ConversationFeed, onBack: () -> Unit, actions: ChatActionState,
     width: Dp, list: @Composable (Boolean) -> Unit, unread: Int, onChat: (String) -> Unit,
     onOpenWorkspace: (String) -> Unit) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var retry by remember { mutableIntStateOf(0) }
     LaunchedEffect(feed, lifecycle, retry) {
-        try {
-            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { feed.run() }
-        } catch (_: SessionExpired) {
-            onExpired()
-        }
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { feed.run() }
     }
     val view by feed.view.collectAsState()
     val pick = rememberFilePicker(view.canAttach, view.composer.draft.files,
-        feed::edit, feed::upload, onExpired)
+        feed::edit, feed::upload)
     var focusAfterGit by remember { mutableStateOf(false) }
     val panel = feed.git.panel.collectAsState().value
     val chat = view.record?.summary
@@ -79,7 +74,7 @@ internal fun ConversationRoute(feed: ConversationFeed, onExpired: () -> Unit, on
     val keyboard by rememberUpdatedState(WindowInsets.isImeVisible)
     LifecycleResumeEffect(feed) { onPauseOrDispose { if (!keyboard) focus.clearFocus() } }
     val panelContent = if (panel == null || chat == null) null else {
-        gitPanelContent(feed, view, chat, panel, onExpired, onOpenWorkspace) { focusAfterGit = true }
+        gitPanelContent(feed, view, chat, panel, onOpenWorkspace) { focusAfterGit = true }
     }
     fun togglePanel() {
         focus.clearFocus()
@@ -95,7 +90,7 @@ internal fun ConversationRoute(feed: ConversationFeed, onExpired: () -> Unit, on
     val questionDraft = retain(feed) { mutableStateOf<QuestionDraft?>(null) }
     val imageConsent = retain(feed) { mutableStateSetOf<MarkdownImageConsent>() }
     val renders = retain(feed) { RenderCache() }
-    ChatAttachments(feed, evicted, onExpired) {
+    ChatAttachments(feed, evicted) {
         CompositionLocalProvider(LocalOpenChat provides onChat, LocalImageConsent provides imageConsent,
             LocalRenderCache provides renders) {
             AgentPanes(width, true, list, chat = { split ->

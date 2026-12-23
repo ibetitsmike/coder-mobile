@@ -40,8 +40,8 @@ internal fun usageSummary(feed: UsageFeed): UsageSummary? {
 // UserDropdownAISpend.tsx with its organization select, and the quota as the
 // ring's menu shows it (DECISIONS P1).
 @Composable
-internal fun UsageSettings(feed: UsageFeed, onBack: () -> Unit, onExpired: () -> Unit) {
-    ObserveUsage(feed, onExpired)
+internal fun UsageSettings(feed: UsageFeed, onBack: () -> Unit) {
+    ObserveUsage(feed)
     SettingsPage(R.string.usage_title, onBack) {
         val menu = feed.menuSpend
         menu?.organizationSelection?.let { selection ->

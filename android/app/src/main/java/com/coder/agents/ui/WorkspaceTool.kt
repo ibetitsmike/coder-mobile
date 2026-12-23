@@ -15,7 +15,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.coder.agents.R
-import com.coder.agents.auth.SessionExpired
 import com.coder.agents.conversation.*
 import com.coder.agents.ui.theme.CoderTheme
 import com.coder.agents.workspaces.BuildLogLine
@@ -59,11 +58,7 @@ private fun WorkspaceToolLogs.LogEffect(request: Any, block: suspend () -> Unit)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val current by rememberUpdatedState(block)
     LaunchedEffect(this, lifecycle, request) {
-        try {
-            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { current() }
-        } catch (_: SessionExpired) {
-            expired()
-        }
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { current() }
     }
 }
 

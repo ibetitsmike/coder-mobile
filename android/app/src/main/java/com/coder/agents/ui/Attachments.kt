@@ -34,7 +34,6 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.coder.agents.R
-import com.coder.agents.auth.SessionExpired
 import com.coder.agents.conversation.*
 import com.coder.agents.ui.theme.CoderTheme
 import java.io.IOException
@@ -49,7 +48,6 @@ internal fun rememberFilePicker(
     files: List<DraftFile>,
     edit: ((ComposerDraft) -> ComposerDraft) -> Unit,
     upload: suspend (DraftFile) -> Unit,
-    onExpired: () -> Unit,
 ): AttachmentPicker {
     val resolver = LocalContext.current.applicationContext.contentResolver
     var selected by remember { mutableStateOf(emptyList<Uri>()) }
@@ -67,11 +65,7 @@ internal fun rememberFilePicker(
     }
     for (file in files) if (file.uploading) key(file.source) {
         LaunchedEffect(file.source) {
-            try {
-                upload(file)
-            } catch (_: SessionExpired) {
-                onExpired()
-            }
+            upload(file)
         }
     }
     return AttachmentPicker(

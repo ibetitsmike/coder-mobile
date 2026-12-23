@@ -6,7 +6,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.auth.Session
-import com.coder.agents.auth.SessionExpired
 import java.io.IOException
 import java.net.URI
 import java.net.URISyntaxException
@@ -133,7 +132,6 @@ internal class PreviewModel(
     val deployment: HttpUrl,
     val profile: String,
     private val scope: CoroutineScope,
-    private val onExpired: () -> Unit,
     private val request: suspend (path: String, body: JSONObject) -> JSONObject,
 ) {
     private var address by mutableStateOf<AppPreviewSignInResponse?>(null)
@@ -201,9 +199,6 @@ internal class PreviewModel(
     private suspend fun ask(path: String): AppPreviewSignInResponse? = try {
         AppPreviewSignInResponse.decode(request(path, target.request()), deployment)
             .also { if (it == null) failure = PreviewPhase.Failed(null) }
-    } catch (_: SessionExpired) {
-        onExpired()
-        null
     } catch (e: IOException) {
         failure = PreviewPhase.Failed((e as? HttpFailure)?.apiMessage)
         null
@@ -213,9 +208,9 @@ internal class PreviewModel(
     }
 }
 
-internal fun previewModel(session: Session, scope: CoroutineScope, target: AppPreviewTarget, onExpired: () -> Unit): PreviewModel {
+internal fun previewModel(session: Session, scope: CoroutineScope, target: AppPreviewTarget): PreviewModel {
     val origin = session.account.origin
-    return PreviewModel(target, origin, previewProfileName(origin, session.account.id), scope, onExpired) { path, body ->
+    return PreviewModel(target, origin, previewProfileName(origin, session.account.id), scope) { path, body ->
         val url = origin.newBuilder().encodedPath("/api/experimental/workspaces").addPathSegment(target.workspaceId)
             .addPathSegment("app-previews").addPathSegment(path).build()
         JSONObject(session.request(Request.Builder().url(url).post(body.jsonBody()).build()))

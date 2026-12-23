@@ -2,7 +2,6 @@ package com.coder.agents.workspaces
 
 import com.coder.agents.TestSocket
 import com.coder.agents.answer
-import com.coder.agents.auth.SessionExpired
 import com.coder.agents.openSocket
 import com.coder.agents.socketFactory
 import com.coder.agents.testSession
@@ -14,6 +13,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -197,14 +197,19 @@ class WorkspaceDetailFeedTest {
         job.cancelAndJoin()
     }
 
-    @Test fun `an expired session leaves run`() {
-        assertThrows(SessionExpired::class.java) {
-            runTest {
-                val routing: (Request) -> Response = { body(401, """{"message":"expired"}""") }
-                val feed = detailFeed(routing, socketFactory(emptyMap()))
-                feed.run("w")
-            }
-        }
+    @Test fun `an expired session stops the requests without a failure`() = runTest {
+        val requests = AtomicInteger()
+        val routing: (Request) -> Response = { requests.incrementAndGet(); body(401, """{"message":"expired"}""") }
+        val feed = detailFeed(routing, socketFactory(emptyMap()))
+        val job = launch { feed.run("w") }
+        advanceTimeBy(10_000)
+        val sent = requests.get()
+        assertTrue(sent > 0)
+        advanceTimeBy(600_000)
+        assertEquals(sent, requests.get())
+        assertNull(feed.failure)
+        assertFalse(feed.loading)
+        job.cancelAndJoin()
     }
 
     @Test fun `another workspace never sees the previous one`() = runTest {

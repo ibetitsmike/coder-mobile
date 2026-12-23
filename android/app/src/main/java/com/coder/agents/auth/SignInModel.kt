@@ -70,7 +70,6 @@ internal class SignedIn(
     scope: CoroutineScope,
     application: Application,
     val savedDrafts: ChatDraftStore,
-    expired: () -> Unit,
 ) {
     val writes = ProviderKeyWrites()
     var appearance by mutableStateOf(Appearance.entries.firstOrNull { it.name == prefs.getString("theme", null) } ?: Appearance.System)
@@ -111,13 +110,13 @@ internal class SignedIn(
                 val enabled = JSONArray(session.get(session.account.origin.resolve("/api/v2/experiments")!!))
                 (0 until enabled.length()).any { enabled.opt(it) == "open-preview" }
             }
-        }) { target -> previewModel(session, scope, target, expired) }
+        }) { target -> previewModel(session, scope, target) }
     val workspaces = WorkspaceController(session.account.id, WorkspaceBuilds(session.account.origin, send = session::request), scope,
         terminalFor, { pages.choices(session::request) }) { query ->
         pages.feed(query, session::request)
     }
-    val workspaceLogs = WorkspaceToolLogs(session, workspaces.builds, expired)
-    val alerts = if (session.demo == null) AgentAlerts(application, session, prefs, scope, workspaces, expired) else null
+    val workspaceLogs = WorkspaceToolLogs(session, workspaces.builds)
+    val alerts = if (session.demo == null) AgentAlerts(application, session, prefs, scope, workspaces) else null
     val chats = DeploymentChats(session, { chat, kind -> alerts?.observe(chat, kind) })
     val pins = ProjectPins(session)
     private val drafts = ConcurrentHashMap<String, Composer>()
@@ -203,11 +202,7 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
                     .collect { if (it != null) expired(it) }
             }
             snapshotFlow { signedIn?.takeUnless { busy || it.lockEnabled } }.collectLatest { active ->
-                try {
-                    Launcher.sync(application, active)
-                } catch (_: SessionExpired) {
-                    active?.let { expired(it.session) }
-                }
+                Launcher.sync(application, active)
             }
         }
     }
@@ -219,7 +214,7 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
         val current = saved.session(account)
         val draftKey = "drafts:${account.preferenceKey}:${account.clientId}"
         val drafts = ChatDraftStore({ store.read(draftKey) }, { store.write(draftKey, it) })
-        signedIn = SignedIn(current, prefs, viewModelScope, getApplication(), drafts) { expired(current) }
+        signedIn = SignedIn(current, prefs, viewModelScope, getApplication(), drafts)
     }
 
     private fun closeActive() {
@@ -374,7 +369,7 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
                 }
                 val current = server.session()
                 demo = SignedIn(current, app.preferences(current.account), viewModelScope, app,
-                    ChatDraftStore({ null }, {}), ::exitDemo)
+                    ChatDraftStore({ null }, {}))
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -417,7 +412,7 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
-    fun expired(current: Session) {
+    private fun expired(current: Session) {
         if (current === session && !busy) {
             forgetActive()
             adding = false

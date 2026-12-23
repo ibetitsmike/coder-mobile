@@ -34,7 +34,7 @@ import com.coder.agents.ui.theme.CoderTheme
 
 // The panel's Terminal tab (iOS TerminalPanelView).
 @Composable
-internal fun TerminalPanel(feed: ConversationFeed, view: ConversationView, pane: Boolean, onExpired: () -> Unit) {
+internal fun TerminalPanel(feed: ConversationFeed, view: ConversationView, pane: Boolean) {
     val terminals = feed.terminals ?: return
     val agent = view.boundAgent
     val items = namedTerminals(terminals.tabs) { number ->
@@ -55,7 +55,7 @@ internal fun TerminalPanel(feed: ConversationFeed, view: ConversationView, pane:
             }
             else -> key(tab.id) {
                 terminals.host(tab)?.let { host ->
-                    TerminalScreenBody(host, agent.lifecycle, view.portForwardHost, onExpired, Modifier.weight(1f)) {
+                    TerminalScreenBody(host, agent.lifecycle, view.portForwardHost, Modifier.weight(1f)) {
                         terminals.restart(tab.id)
                     }
                 }

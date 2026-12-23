@@ -38,7 +38,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.coder.agents.R
 import com.coder.agents.auth.SignedIn
-import com.coder.agents.auth.SessionExpired
 import com.coder.agents.auth.deploymentUnreachable
 import com.coder.agents.chats.*
 import com.coder.agents.auth.HttpFailure
@@ -58,7 +57,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun AgentsHome(signedIn: SignedIn, selection: ChatSelection, avatarApproved: Boolean, onExpired: () -> Unit,
+internal fun AgentsHome(signedIn: SignedIn, selection: ChatSelection, avatarApproved: Boolean,
     onSwitch: () -> Unit, onSignOut: () -> Unit) {
     val context = LocalContext.current
     val session = signedIn.session
@@ -80,7 +79,7 @@ internal fun AgentsHome(signedIn: SignedIn, selection: ChatSelection, avatarAppr
     }
     // Settings opens complete when these are here before it.
     LaunchedEffect(signedIn, lifecycle) {
-        lifecycle.repeatOnStart(onExpired) { if (!signedIn.settingsRows.known) signedIn.settingsRows.load() }
+        lifecycle.repeatOnStart { if (!signedIn.settingsRows.known) signedIn.settingsRows.load() }
     }
     fun open(id: String) {
         if (!validResourceId(id)) return
@@ -100,17 +99,17 @@ internal fun AgentsHome(signedIn: SignedIn, selection: ChatSelection, avatarAppr
                 if (session.demo != null) DemoAccountButton(host, session.demo.displayName, onSwitch)
                 else AccountButton(host, account.username.take(2).uppercase(), picture, onSwitch)
             },
-            usage = { UsageRings(signedIn.usage, onExpired) },
-            inbox = rememberInboxButton(session, onExpired),
-            onExpired = onExpired, conversation = conversation, newChat = signedIn.newChat,
+            usage = { UsageRings(signedIn.usage) },
+            inbox = rememberInboxButton(session),
+            conversation = conversation, newChat = signedIn.newChat,
             onChat = ::open, onCreate = { selection.section = HomeSection.Agents; selection.creating = true },
             workspaces = { list ->
-                WorkspaceScreen(signedIn.workspaces, signedIn.workspaceDetail, list, host, onExpired, onChat = ::open, openDashboard = {
+                WorkspaceScreen(signedIn.workspaces, signedIn.workspaceDetail, list, host, onChat = ::open, openDashboard = {
                     context.openWebLink(it)
                 }, requested = selection.workspaceId, onRequested = { selection.workspaceId = null })
             },
             workspacesHideTabs = signedIn.workspaces.terminal != null,
-            settings = { SettingsScreen(signedIn, it, onExpired, onSwitch, onSignOut) })
+            settings = { SettingsScreen(signedIn, it, onSwitch, onSignOut) })
     }
 }
 
@@ -203,7 +202,6 @@ internal fun AgentsScreen(
     onSkillsChanged: suspend () -> Unit = {},
     account: @Composable () -> Unit,
     usage: @Composable () -> Unit = {},
-    onExpired: () -> Unit,
     onChat: (String) -> Unit,
     onCreate: () -> Unit,
     conversation: ConversationFeed? = null,
@@ -263,7 +261,7 @@ internal fun AgentsScreen(
     }
     val currentPageFeed by rememberUpdatedState(pageFeed)
     LaunchedEffect(lifecycle, source) {
-        lifecycle.repeatOnStart(onExpired) {
+        lifecycle.repeatOnStart {
             launch {
                 while (true) {
                     now = Instant.now()
@@ -283,20 +281,20 @@ internal fun AgentsScreen(
             })
         }
     }
-    LaunchedEffect(lifecycle, feed) { lifecycle.repeatOnStart(onExpired) { feed.run() } }
+    LaunchedEffect(lifecycle, feed) { lifecycle.repeatOnStart { feed.run() } }
     LaunchedEffect(lifecycle, currentPageFeed) {
         val page = currentPageFeed ?: return@LaunchedEffect
-        lifecycle.repeatOnStart(onExpired) { page.run() }
+        lifecycle.repeatOnStart { page.run() }
     }
     val showsProjects = selection.managingProjects || selection.projectPage != null
     LaunchedEffect(lifecycle, pins, showsProjects) {
-        if (showsProjects) lifecycle.repeatOnStart(onExpired) { pins?.run() }
+        if (showsProjects) lifecycle.repeatOnStart { pins?.run() }
     }
     LaunchedEffect(currentPageFeed, selection.chatId) { currentPageFeed?.viewing(selection.chatId) }
     // Opening and leaving a chat reads it, which no watch event reports.
     LaunchedEffect(selection.chatId) { pins?.invalidate() }
     LaunchedEffect(lifecycle, source, revision) {
-        lifecycle.repeatOnStart(onExpired) {
+        lifecycle.repeatOnStart {
             try {
                 val loaded = source.projects()
                 loadedProjects = loaded
@@ -304,20 +302,16 @@ internal fun AgentsScreen(
                 if (loaded.none { it.id == selection.projectId }) selection.projectId = null
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: SessionExpired) {
-                throw e
             } catch (_: Exception) {
                 projectError = true
             }
         }
     }
     LaunchedEffect(lifecycle, source) {
-        lifecycle.repeatOnStart(onExpired) {
+        lifecycle.repeatOnStart {
             try {
                 projectOrgs = source.organizations()
             } catch (e: CancellationException) {
-                throw e
-            } catch (e: SessionExpired) {
                 throw e
             } catch (_: Exception) {
                 // Without the organizations the create form stays closed.
@@ -332,7 +326,7 @@ internal fun AgentsScreen(
         if (projectDelete !in ids) projectDelete = null
     }
     if (initialActions != null && feed.rows != null) LaunchedEffect(initialActions) { actions.show(initialActions, fromList = true) }
-    ChatActionHost(actions, feed, pageFeed, pins, expansion, conversation, loadedProjects, projectError, { revision++ }, onExpired)
+    ChatActionHost(actions, feed, pageFeed, pins, expansion, conversation, loadedProjects, projectError, { revision++ })
     val listState = key(query) { rememberLazyListState() }
     val workspaceList = rememberLazyListState()
     val settingsScroll = rememberScrollState()
@@ -389,11 +383,11 @@ internal fun AgentsScreen(
                     onCreated = {
                         feed.refresh()
                         onChat(it)
-                    }, onExpired = onExpired, onBack = ::back)
+                    }, onBack = ::back)
                 conversation != null -> {
                     val unread = remember(feed.rows) { feed.rows.orEmpty().count { it.unread } }
                     key(conversation.id) {
-                        ConversationRoute(conversation, onExpired, ::back, actions, width, list, unread, onChat,
+                        ConversationRoute(conversation, ::back, actions, width, list, unread, onChat,
                             onOpenWorkspace = { id ->
                                 selection.workspaceId = id
                                 selection.section = HomeSection.Workspaces
@@ -408,14 +402,14 @@ internal fun AgentsScreen(
                         }, onEdit = { project -> projectForm = project.id },
                         onDelete = { project -> projectDelete = project.id },
                         onSkillsChanged = onSkillsChanged,
-                        onExpired = onExpired, onBack = ::back)
+                        onBack = ::back)
                 }
                 selection.managingProjects -> ProjectsScreen(source, pins, loadedProjects, projectError,
                     feed, { revision++ }, onOpen = { selection.projectPage = it.id },
                     canCreate = canCreateProject, onCreate = { projectForm = FORM_CREATE },
                     onEdit = { project -> projectForm = project.id },
                     onDelete = { project -> projectDelete = project.id },
-                    onExpired = onExpired, onBack = ::back)
+                    onBack = ::back)
                 detail != null -> detail(width, list)
                 else -> emptySelection(width, preview = false)
             }
@@ -434,7 +428,7 @@ internal fun AgentsScreen(
                     if (selection.managingProjects) selection.projectPage = saved.id
                     else selection.projectId = saved.id
                 }
-            }, onExpired = onExpired, onDismiss = { projectForm = null })
+            }, onDismiss = { projectForm = null })
         }
         loadedProjects?.firstOrNull { it.id == projectDelete }?.let { project ->
             val deleted = stringResource(R.string.projects_deleted)
@@ -452,8 +446,6 @@ internal fun AgentsScreen(
                         launch { actions.snackbar.showSnackbar(deleted) }
                     } catch (e: CancellationException) {
                         throw e
-                    } catch (_: SessionExpired) {
-                        onExpired()
                     } catch (e: Exception) {
                         error = (e as? HttpFailure)?.apiMessage ?: failed
                     } finally {

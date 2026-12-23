@@ -3,7 +3,6 @@ package com.coder.agents.workspaces
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.coder.agents.auth.SessionExpired
 import kotlinx.coroutines.CancellationException
 
 internal class BuildHistory(private val fetch: suspend (offset: Int) -> List<HistoricalBuild>) {
@@ -28,8 +27,6 @@ internal class BuildHistory(private val fetch: suspend (offset: Int) -> List<His
             entries = (entries + page).distinctBy { it.build.id }
             offset += buildPageSize
         } catch (e: CancellationException) {
-            throw e
-        } catch (e: SessionExpired) {
             throw e
         } catch (e: Exception) {
             failure = e

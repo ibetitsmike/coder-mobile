@@ -60,7 +60,7 @@ internal fun ProjectSkillsScreen(model: ProjectSkillsModel, onBack: () -> Unit) 
     var now by remember { mutableStateOf(Instant.now()) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle) {
-        lifecycle.repeatOnStart(model.onExpired) {
+        lifecycle.repeatOnStart {
             while (true) {
                 now = Instant.now()
                 delay(30_000)

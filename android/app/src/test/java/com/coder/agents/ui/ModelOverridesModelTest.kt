@@ -1,6 +1,7 @@
 package com.coder.agents.ui
 
 import com.coder.agents.answer
+import com.coder.agents.auth.SessionExpired
 import com.coder.agents.testSession
 import com.coder.agents.conversation.Organization
 import com.coder.agents.conversation.OverrideValues
@@ -19,11 +20,11 @@ import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ModelOverridesModelTest {
-    private val expired = AtomicInteger()
     // Rows for all three contexts; the organization defaults differ per context.
     private var overridesBody =
         """{"enabled":true,
@@ -84,7 +85,7 @@ class ModelOverridesModelTest {
             answer(request, status, response)
         }
         val organizations = listOf(Organization("a", "One", true), Organization("b", "Two", false))
-        return ModelOverridesModel(session, organizations.first(), organizations, { expired.incrementAndGet() }, drafts) { saves++ }
+        return ModelOverridesModel(session, organizations.first(), organizations, drafts) { saves++ }
     }
 
     @Test fun `load fetches rows and models and options keep available providers`() = runBlocking {
@@ -311,12 +312,15 @@ class ModelOverridesModelTest {
         assertFalse(model.overridesFailed)
     }
 
-    @Test fun `session expiry calls onExpired`() = runBlocking {
-        val model = model().also { it.load() }
+    @Test fun `an expired session neither saves nor reports a failure`() {
+        val model = model().also { runBlocking { it.load() } }
+        val saved = model.savedValues(overrideRoot)
         updateStatus = 401
         model.select(overrideRoot, "deep")
-        model.save(overrideRoot)
-        assertEquals(1, expired.get())
+        assertThrows(SessionExpired::class.java) { runBlocking { model.save(overrideRoot) } }
+        assertEquals(saved, model.savedValues(overrideRoot))
+        assertNull(model.saveFailure)
+        assertEquals(0, saves)
     }
 }
 

@@ -8,7 +8,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.coder.agents.R
-import com.coder.agents.auth.SessionExpired
 import com.coder.agents.chats.ChatDiff
 import com.coder.agents.chats.ChatSummary
 import com.coder.agents.chats.pullRequest
@@ -23,18 +22,14 @@ import kotlinx.coroutines.withContext
 
 @Composable
 internal fun gitPanelContent(feed: ConversationFeed, view: ConversationView, chat: ChatSummary, panel: GitPanel,
-    onExpired: () -> Unit, onOpenWorkspace: (String) -> Unit, focus: () -> Unit): @Composable (Boolean) -> Unit {
+    onOpenWorkspace: (String) -> Unit, focus: () -> Unit): @Composable (Boolean) -> Unit {
     val git = feed.git
     // A tab this chat cannot show right now stays saved.
     val tab = if (panel.tab in feed.panelTabs(view)) panel.tab else PanelTab.Summary
     val workspace = view.record?.workspaceId.takeIf { view.workspaceConnected }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     if (workspace != null) LaunchedEffect(workspace, lifecycle) {
-        try {
-            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { git.watch(workspace) }
-        } catch (_: SessionExpired) {
-            onExpired()
-        }
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { git.watch(workspace) }
     }
     val tree by git.working.collectAsState()
     val views = remember(chat.diffs, chat.primary, tree, workspace) {
@@ -52,7 +47,7 @@ internal fun gitPanelContent(feed: ConversationFeed, view: ConversationView, cha
     var revision by remember { mutableIntStateOf(0) }
     val result = when {
         local != null -> Result.success(local.files)
-        remote != null && tab == PanelTab.Git && !(waiting && panel.target != null) -> remoteFiles(git, remote, revision, onExpired)
+        remote != null && tab == PanelTab.Git && !(waiting && panel.target != null) -> remoteFiles(git, remote, revision)
         else -> null
     }
     val files = result?.getOrNull()
@@ -84,15 +79,15 @@ internal fun gitPanelContent(feed: ConversationFeed, view: ConversationView, cha
     return { pane ->
         GitPanelView(views, selected, panel, result, waiting, editable, pane, view.composer.draft.comments,
             tab = tab,
-            tabs = { PanelTabBar(feed, view, pane, tab, onExpired) { navigate(panel.copy(tab = it)) } },
+            tabs = { PanelTabBar(feed, view, pane, tab) { navigate(panel.copy(tab = it)) } },
             content = when (tab) {
                 PanelTab.Git -> null
                 PanelTab.Summary -> ({
-                    ChatOverviewTab(feed, view, chat, if (workspace == null) WorkingTree() else tree, onExpired, onOpenWorkspace) {
+                    ChatOverviewTab(feed, view, chat, if (workspace == null) WorkingTree() else tree, onOpenWorkspace) {
                         navigate(GitPanel(it))
                     }
                 })
-                PanelTab.Terminal -> ({ TerminalPanel(feed, view, pane, onExpired) })
+                PanelTab.Terminal -> ({ TerminalPanel(feed, view, pane) })
                 PanelTab.Preview -> ({ feed.previews?.let { PreviewPanel(it, view) } })
             },
             onNavigate = ::navigate, onRefresh = ::refresh, onCommit = {
@@ -110,7 +105,7 @@ internal fun gitPanelContent(feed: ConversationFeed, view: ConversationView, cha
 }
 
 @Composable
-private fun remoteFiles(git: GitFeed, remote: ChatDiff, revision: Int, onExpired: () -> Unit): Result<List<DiffFile>>? =
+private fun remoteFiles(git: GitFeed, remote: ChatDiff, revision: Int): Result<List<DiffFile>>? =
     key(git, remote, revision) {
         produceState<Result<List<DiffFile>>?>(null) {
             value = try {
@@ -118,9 +113,6 @@ private fun remoteFiles(git: GitFeed, remote: ChatDiff, revision: Int, onExpired
                 Result.success(withContext(Dispatchers.Default) { parseUnifiedDiff(diff) })
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: SessionExpired) {
-                onExpired()
-                return@produceState
             } catch (e: Exception) {
                 Result.failure(e)
             }

@@ -38,13 +38,11 @@ internal fun WorkspaceParametersPage(
     // The workspace as it is now; the form keeps the one it was opened for.
     row: Workspace,
     wide: Boolean,
-    onExpired: () -> Unit,
     dashboard: (String?) -> Unit,
 ) {
     var discarding by rememberSaveable { mutableStateOf(false) }
     val editing = form.edited && form.submitting == null
     fun leave() { if (editing) discarding = true else controller.closeParameters() }
-    if (form.expired) LaunchedEffect(form) { onExpired() }
     val content: @Composable ColumnScope.() -> Unit = { ParametersContent(controller, form, row) { dashboard(form.version) } }
     if (wide) {
         val title = stringResource(R.string.parameters_title)

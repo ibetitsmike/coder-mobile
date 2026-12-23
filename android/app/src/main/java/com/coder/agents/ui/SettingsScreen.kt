@@ -39,7 +39,6 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.coder.agents.R
 import com.coder.agents.alerts.backgroundMinutesKey
 import com.coder.agents.auth.Appearance
-import com.coder.agents.auth.SessionExpired
 import com.coder.agents.auth.SignedIn
 import com.coder.agents.ui.theme.CoderTheme
 import kotlinx.coroutines.delay
@@ -52,30 +51,30 @@ private const val settingsWait = 3_000L
 private enum class SettingsRoute { General, Agents, Skills, Compaction, Mcp, Secrets, Notifications, Usage }
 
 @Composable
-internal fun SettingsScreen(account: SignedIn, scroll: ScrollState, onExpired: () -> Unit,
+internal fun SettingsScreen(account: SignedIn, scroll: ScrollState,
     onSwitch: () -> Unit, onSignOut: () -> Unit) {
     var route by rememberSaveable { mutableStateOf<SettingsRoute?>(null) }
     route?.let { page ->
         val back = { route = null }
         BackHandler(onBack = back)
         when (page) {
-            SettingsRoute.General -> PersonalSettings(account.session, onExpired, back)
-            SettingsRoute.Agents -> ModelOverridesScreen(account.session, account.writes, onExpired, back)
-            SettingsRoute.Skills -> SkillSettings(account, onExpired, back)
-            SettingsRoute.Compaction -> CompactionSettings(account.session, onExpired, back)
+            SettingsRoute.General -> PersonalSettings(account.session, back)
+            SettingsRoute.Agents -> ModelOverridesScreen(account.session, account.writes, back)
+            SettingsRoute.Skills -> SkillSettings(account, back)
+            SettingsRoute.Compaction -> CompactionSettings(account.session, back)
             SettingsRoute.Mcp -> SettingsPage(R.string.settings_mcp, back) {
-                SettingsOrganizations(account.session, onExpired) { organizations ->
+                SettingsOrganizations(account.session) { organizations ->
                     if (organizations.isEmpty()) Text(stringResource(R.string.settings_no_memberships))
-                    else OrganizationChoice(organizations) { org -> McpSettings(account.session, org, onExpired) }
+                    else OrganizationChoice(organizations) { org -> McpSettings(account.session, org) }
                 }
             }
-            SettingsRoute.Secrets -> SecretsSettings(account, onExpired, back)
+            SettingsRoute.Secrets -> SecretsSettings(account, back)
             SettingsRoute.Notifications -> NotificationSettings(account.prefs, account.session.account.origin, back)
-            SettingsRoute.Usage -> UsageSettings(account.usage, back, onExpired)
+            SettingsRoute.Usage -> UsageSettings(account.usage, back)
         }
         return
     }
-    ObserveUsage(account.usage, onExpired)
+    ObserveUsage(account.usage)
     val demo = account.session.demo != null
     val host = if (demo) stringResource(R.string.demo_deployment) else account.session.account.host
     val exit = if (demo) R.string.demo_exit else R.string.sign_out
@@ -99,11 +98,7 @@ internal fun SettingsScreen(account: SignedIn, scroll: ScrollState, onExpired: (
     var waited by remember(account) { mutableStateOf(false) }
     LaunchedEffect(account) {
         launch {
-            try {
-                rows.load()
-            } catch (_: SessionExpired) {
-                onExpired()
-            }
+            rows.load()
         }
         delay(settingsWait)
         waited = true

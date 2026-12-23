@@ -3,7 +3,6 @@ package com.coder.agents.conversation
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.coder.agents.auth.SessionExpired
 import com.coder.agents.chats.ChatCost
 import com.coder.agents.chats.ChatCosts
 import java.time.Instant
@@ -48,8 +47,6 @@ internal class EarlierAttachments(private val fetch: suspend (before: Long) -> S
             failed = false
         } catch (e: CancellationException) {
             throw e
-        } catch (e: SessionExpired) {
-            throw e
         } catch (_: Exception) {
             failed = true
         } finally {
@@ -85,8 +82,6 @@ internal class OverviewCost(
         if (visible == null) visible = try {
             entitled()
         } catch (e: CancellationException) {
-            throw e
-        } catch (e: SessionExpired) {
             throw e
         } catch (_: Exception) {
             null

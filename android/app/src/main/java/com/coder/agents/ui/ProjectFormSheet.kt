@@ -64,7 +64,6 @@ import kotlinx.coroutines.withContext
 internal fun ProjectFormSheet(
     model: ProjectForm,
     onSaved: (ChatProject) -> Unit,
-    onExpired: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val colors = CoderTheme.colors
@@ -124,7 +123,7 @@ internal fun ProjectFormSheet(
             Button(
                 onClick = {
                     scope.launch {
-                        model.submit(onExpired)?.let {
+                        model.submit()?.let {
                             onSaved(it)
                             onDismiss()
                         }

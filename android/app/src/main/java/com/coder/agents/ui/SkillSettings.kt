@@ -23,7 +23,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.coder.agents.R
 import com.coder.agents.auth.HttpFailure
-import com.coder.agents.auth.SessionExpired
 import com.coder.agents.auth.SignedIn
 import com.coder.agents.chats.SKILLS_MAX_PER_OWNER
 import com.coder.agents.chats.SKILL_MAX_SIZE_BYTES
@@ -34,7 +33,7 @@ import okhttp3.Request
 import org.json.JSONObject
 
 @Composable
-internal fun SkillSettings(account: SignedIn, onExpired: () -> Unit, onBack: () -> Unit) {
+internal fun SkillSettings(account: SignedIn, onBack: () -> Unit) {
     val session = account.session
     val origin = session.account.origin
     SettingsPage(R.string.pinned_skills, onBack) {
@@ -43,30 +42,26 @@ internal fun SkillSettings(account: SignedIn, onExpired: () -> Unit, onBack: () 
         var failed by remember { mutableStateOf(false) }
         LaunchedEffect(attempt) {
             failed = false
-            try {
-                personal = optionalRequest { managedSkills(session.get(origin.personalSkills)) }
-                failed = personal == null
-            } catch (_: SessionExpired) { onExpired() }
+            personal = optionalRequest { managedSkills(session.get(origin.personalSkills)) }
+            failed = personal == null
         }
         Text(stringResource(R.string.skills_personal), style = CoderTheme.type.heading)
         when {
             failed -> SettingsLoadError { attempt++ }
             personal == null -> CoderSpinner()
-            else -> SkillSection(account, personal.orEmpty(), null, onExpired) { attempt++ }
+            else -> SkillSection(account, personal.orEmpty(), null) { attempt++ }
         }
-        SettingsOrganizations(session, onExpired) { organizations ->
+        SettingsOrganizations(session) { organizations ->
             var lists by remember { mutableStateOf<Map<Organization, List<ManagedSkill>?>?>(null) }
             var retry by remember { mutableIntStateOf(0) }
             LaunchedEffect(organizations, retry) {
-                try {
-                    // A failed child of the effect itself would escape this catch.
-                    lists = coroutineScope {
-                        organizations.map { org -> async {
-                            val url = SkillRequests(origin, SkillScope(org.id)).skills
-                            org to optionalRequest { managedSkills(session.get(url)).filter { it.enabled } }
-                        } }.awaitAll()
-                    }.toMap().filterValues { it == null || it.isNotEmpty() }
-                } catch (_: SessionExpired) { onExpired() }
+                // A failed child of the effect itself would escape this catch.
+                lists = coroutineScope {
+                    organizations.map { org -> async {
+                        val url = SkillRequests(origin, SkillScope(org.id)).skills
+                        org to optionalRequest { managedSkills(session.get(url)).filter { it.enabled } }
+                    } }.awaitAll()
+                }.toMap().filterValues { it == null || it.isNotEmpty() }
             }
             val rows = lists
             if (rows == null) CoderSpinner() else if (rows.isNotEmpty()) {
@@ -75,7 +70,7 @@ internal fun SkillSettings(account: SignedIn, onExpired: () -> Unit, onBack: () 
                 OrganizationChoice(rows.keys.toList()) { org ->
                     val enabled = rows[org]
                     if (enabled == null) SettingsLoadError { retry++ }
-                    else SkillSection(account, enabled, SkillRequests(origin, SkillScope(org.id)), onExpired) { retry++ }
+                    else SkillSection(account, enabled, SkillRequests(origin, SkillScope(org.id))) { retry++ }
                 }
             }
         }
@@ -86,7 +81,7 @@ private data class SkillEditor(val name: String?, val content: String)
 
 @Composable
 private fun SkillSection(account: SignedIn, skills: List<ManagedSkill>, org: SkillRequests?,
-    onExpired: () -> Unit, refresh: () -> Unit) {
+    refresh: () -> Unit) {
     val session = account.session
     val personal = remember(session) { PersonalSkillRequests(session.account.origin) }
     val scope = rememberCoroutineScope()
@@ -101,10 +96,8 @@ private fun SkillSection(account: SignedIn, skills: List<ManagedSkill>, org: Ski
     var prefsFailed by remember { mutableStateOf(false) }
     if (org != null) LaunchedEffect(org.preferences, attempt) {
         prefsFailed = false
-        try {
-            preferences = optionalRequest { SkillPreferences.decode(session.get(org.preferences)) }
-            prefsFailed = preferences == null
-        } catch (_: SessionExpired) { onExpired() }
+        preferences = optionalRequest { SkillPreferences.decode(session.get(org.preferences)) }
+        prefsFailed = preferences == null
     }
     suspend fun content(name: String) = JSONObject(session.get((org?.skills ?: personal.list).skillDetail(name))).getString("content")
     fun runAction(block: suspend () -> Unit) {
@@ -116,8 +109,6 @@ private fun SkillSection(account: SignedIn, skills: List<ManagedSkill>, org: Ski
                 block()
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: SessionExpired) {
-                onExpired()
             } catch (e: Exception) {
                 error = (e as? HttpFailure)?.apiMessage ?: fallback
             } finally { busy = false }

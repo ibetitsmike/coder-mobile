@@ -29,20 +29,15 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.coder.agents.R
-import com.coder.agents.auth.SessionExpired
 import com.coder.agents.conversation.*
 import com.coder.agents.ui.theme.CoderTheme
 import kotlin.math.roundToInt
 
 @Composable
-internal fun ObserveUsage(feed: UsageFeed, onExpired: () -> Unit) {
+internal fun ObserveUsage(feed: UsageFeed) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(feed, lifecycle) {
-        try {
-            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { feed.observe() }
-        } catch (_: SessionExpired) {
-            onExpired()
-        }
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { feed.observe() }
     }
 }
 
@@ -127,8 +122,8 @@ internal fun refreshError(feed: UsageFeed): String? = feed.spendError?.let {
 
 // Above the account button in the rail, so only on wide layouts (DECISIONS P1).
 @Composable
-internal fun UsageRings(feed: UsageFeed, onExpired: () -> Unit) {
-    ObserveUsage(feed, onExpired)
+internal fun UsageRings(feed: UsageFeed) {
+    ObserveUsage(feed)
     val sections = listOfNotNull(spendSection(feed), quotaSection(feed))
     if (sections.isEmpty()) return
     var expanded by remember { mutableStateOf(false) }

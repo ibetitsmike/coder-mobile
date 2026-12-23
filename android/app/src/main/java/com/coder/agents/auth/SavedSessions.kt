@@ -46,7 +46,7 @@ internal class SavedSessions(
     }
 
     suspend fun select(account: Account, existing: Boolean) = file.withLock {
-        if (existing && account !in deployments.accounts) throw SessionExpired()
+        check(!existing || account in deployments.accounts)
         val next = deployments.select(account)
         write(next.encode())
         loaded = true

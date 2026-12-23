@@ -9,7 +9,6 @@ import androidx.glance.appwidget.updateAll
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.auth.OAuth
 import com.coder.agents.auth.SavedSessions
-import com.coder.agents.auth.SessionExpired
 import com.coder.agents.auth.SignedIn
 import com.coder.agents.auth.appLockKey
 import com.coder.agents.auth.configuredKey
@@ -101,8 +100,6 @@ internal object Launcher {
             val rows = loadAttention(account.origin, account.id, signedIn.session::get)
             AttentionSnapshot.create(account.preferenceKey, account.host, rows)
         }
-    } catch (e: SessionExpired) {
-        throw e
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {

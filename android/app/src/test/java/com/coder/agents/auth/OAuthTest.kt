@@ -11,6 +11,8 @@ import kotlinx.coroutines.async
 import com.coder.agents.answer
 import com.coder.agents.testAccount
 import com.coder.agents.testClient
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import okhttp3.FormBody
@@ -28,6 +30,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 
 class OAuthTest {
@@ -311,6 +315,17 @@ class OAuthTest {
         status = 400
         assertThrows(SessionExpired::class.java) { runBlocking { session.get(origin) } }
         assertEquals(true, retired)
+    }
+
+    @Test fun `expiry ends the work that needed the session without failing its scope`() = runBlocking {
+        val session = Session(account, oauth { (if (it.url == endpoints.token) 400 else 401) to "" }) {}
+        val work = launch {
+            session.get(origin)
+            fail("used an expired session")
+        }
+        work.join()
+        assertTrue(work.isCancelled)
+        assertTrue(isActive)
     }
 
     @Test fun `a second 401 retires the session rather than refreshing on every retry`() {

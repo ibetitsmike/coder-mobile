@@ -13,6 +13,7 @@ import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -39,7 +40,7 @@ class ProjectInstructionsTest {
         }
     }
 
-    private fun model(source: Source) = ProjectInstructionsModel(source, project, onExpired = {})
+    private fun model(source: Source) = ProjectInstructionsModel(source, project)
 
     @Test fun `the requests put the raw draft and delete the instructions`() {
         val requests = ProjectInstructionsRequests("https://coder.example.com".toHttpUrl(), project)
@@ -160,22 +161,21 @@ class ProjectInstructionsTest {
         assertEquals("New", model.saved)
     }
 
-    @Test fun `a first failed load can be retried and an expired session is reported`() = runBlocking {
+    @Test fun `a first failed load can be retried and an expired session is not a failure`() {
         val source = Source()
-        var expired = false
-        val model = ProjectInstructionsModel(source, project, onExpired = { expired = true })
+        val model = ProjectInstructionsModel(source, project)
         source.failure = IOException("offline")
-        model.load()
+        runBlocking { model.load() }
         assertTrue(model.failed)
         source.failure = null
-        model.load()
+        runBlocking { model.load() }
         assertFalse(model.failed)
         source.failure = IOException("offline")
-        model.load()
+        runBlocking { model.load() }
         assertEquals("Saved", model.saved)
         assertFalse(model.failed)
         source.failure = SessionExpired()
-        model.load()
-        assertTrue(expired)
+        assertThrows(SessionExpired::class.java) { runBlocking { model.load() } }
+        assertFalse(model.failed)
     }
 }

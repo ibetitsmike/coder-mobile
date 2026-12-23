@@ -34,7 +34,6 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
 import com.coder.agents.R
 import com.coder.agents.auth.HttpFailure
-import com.coder.agents.auth.SessionExpired
 import com.coder.agents.chats.maxChatTitle
 import com.coder.agents.ui.theme.CoderTheme
 import kotlinx.coroutines.CancellationException
@@ -53,7 +52,6 @@ internal fun RenameChatDialog(
     draft: RenameDraft,
     onSave: (String) -> Unit,
     onPropose: suspend () -> String,
-    onExpired: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val fieldLabel = stringResource(R.string.rename_chat_field)
@@ -103,8 +101,6 @@ internal fun RenameChatDialog(
                             }
                         } catch (e: CancellationException) {
                             throw e
-                        } catch (_: SessionExpired) {
-                            onExpired()
                         } catch (e: Exception) {
                             val api = e as? HttpFailure
                             failure = listOfNotNull(api?.apiMessage ?: proposalFailed,

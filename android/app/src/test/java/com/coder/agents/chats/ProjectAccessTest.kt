@@ -48,7 +48,7 @@ class ProjectAccessTest {
     }
 
     private fun model(source: Source, project: ChatProject = this.project, onChanged: () -> Unit = {}) =
-        ProjectAccessModel(source, project, onExpired = {}, onChanged = onChanged)
+        ProjectAccessModel(source, project, onChanged = onChanged)
 
     @Test fun `the list has the owner first, then sorted users and groups`() {
         val entries = decodeProjectAccess("""{

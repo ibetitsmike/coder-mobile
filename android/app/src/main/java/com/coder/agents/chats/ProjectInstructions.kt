@@ -5,7 +5,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.setValue
-import com.coder.agents.auth.SessionExpired
 import com.coder.agents.conversation.isInvisible
 import com.coder.agents.conversation.jsonBody
 import kotlinx.coroutines.CancellationException
@@ -40,7 +39,6 @@ private fun isGoSpace(char: Char) = char in '\t'..'\r' || char == '\u0085' || Ch
 internal class ProjectInstructionsModel(
     val source: ChatSource,
     val project: ChatProject,
-    val onExpired: () -> Unit,
 ) {
     // Null while nothing loaded yet; a failed refresh keeps the last text.
     var saved by mutableStateOf<String?>(null)
@@ -58,8 +56,6 @@ internal class ProjectInstructionsModel(
             if (load == loads) saved = loaded
         } catch (e: CancellationException) {
             throw e
-        } catch (_: SessionExpired) {
-            onExpired()
         } catch (_: Exception) {
             if (load == loads && saved == null) failed = true
         }
@@ -157,9 +153,6 @@ internal class ProjectInstructionsEditor(
         true
     } catch (e: CancellationException) {
         throw e
-    } catch (_: SessionExpired) {
-        model.onExpired()
-        false
     } catch (e: Exception) {
         onError(e)
         false
