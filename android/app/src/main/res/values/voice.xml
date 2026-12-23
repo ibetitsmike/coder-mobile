@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="voice_mode">Voice mode</string>
-    <string name="voice_mode_start">Start voice mode</string>
     <string name="voice_mode_close">Close voice mode</string>
     <string name="voice_mode_keyboard">Use the keyboard</string>
     <string name="voice_mode_mute">Mute</string>

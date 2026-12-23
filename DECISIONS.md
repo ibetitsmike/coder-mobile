@@ -1270,3 +1270,21 @@ setting or other rendering for it (product owner, 2026-12-22). It ignores
 `collapse_assistant_steps` from older servers. The web dropped the setting in
 coder/coder#33939, which is newer than the pinned commit. The display settings
 for thinking, shell output and diffs stay, as they apply inside opened steps.
+
+### P40 Android voice mode (2026-12-23)
+
+Voice mode on Android follows iOS (O2). These parts differ:
+
+- The microphone is off while an answer is read. Android gives a speech
+  recognizer no echo cancellation, so it would hear the answer as the user's
+  words. **Stop speaking** interrupts it. iOS stops when the user talks.
+- Answers are read only by voices that work offline, as other voices send the
+  text to a server. Without one, the answer stays on screen.
+- Leaving the app or turning the screen off turns the microphone off until the
+  user taps Unmute. The screen stays on while the microphone is on. A call also
+  turns the microphone off, and unplugged headphones stop the reading.
+- Settings also has a speed. A new voice or speed plays a sample, because
+  Android's voices have no readable names.
+- A Bluetooth headset plays the answers. Which microphone listens is up to the
+  system's recognizer.
+- The Quick Settings tile takes the place of the iOS Control Center control.
