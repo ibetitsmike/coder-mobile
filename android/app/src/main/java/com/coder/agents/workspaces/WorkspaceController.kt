@@ -17,6 +17,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.job
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 
 // A null action is a delete.
@@ -263,6 +264,17 @@ internal class WorkspaceController(
         extends[row.id] = Extend(row.build.id, next, job)
         job.start()
         return job
+    }
+
+    /** Closes what a window shows, and returns once what it started is done, such as a restart. */
+    suspend fun finish() {
+        closeTerminal()
+        closeParameters()
+        batch.join()
+        do {
+            val jobs = writes.values + favorites.values + extends.values.map { it.job }
+            jobs.joinAll()
+        } while (jobs.isNotEmpty())
     }
 
     fun cancel() {

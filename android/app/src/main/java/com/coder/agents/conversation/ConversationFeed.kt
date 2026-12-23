@@ -41,6 +41,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
@@ -274,7 +275,20 @@ internal class ConversationFeed(
         }
     }
 
+    private val uploads = MutableStateFlow(emptySet<LocalFile>())
+
+    // Every window that shows the draft asks. If the one that uploads closes, the next takes over.
     suspend fun upload(file: DraftFile) {
+        val source = file.source ?: return
+        while (source in uploads.getAndUpdate { it + source }) uploads.first { source !in it }
+        try {
+            if (state.value.composer.draft.files.any { it.source === source && it.uploading }) send(file)
+        } finally {
+            uploads.update { it - source }
+        }
+    }
+
+    private suspend fun send(file: DraftFile) {
         val snapshot = state.value
         val organization = snapshot.record?.settings?.organization ?: return
         if (!snapshot.canAttach) return

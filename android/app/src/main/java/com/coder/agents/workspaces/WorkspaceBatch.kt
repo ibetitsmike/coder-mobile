@@ -195,6 +195,10 @@ internal class WorkspaceBatch(private val controller: WorkspaceController, priva
         canceling = true
     }
 
+    suspend fun join() {
+        job?.join()
+    }
+
     fun cancel() {
         job?.cancel()
     }

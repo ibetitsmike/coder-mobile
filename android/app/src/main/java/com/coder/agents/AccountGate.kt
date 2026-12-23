@@ -10,15 +10,18 @@ import android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDEN
 import android.hardware.biometrics.BiometricPrompt
 import android.os.CancellationSignal
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -58,11 +61,15 @@ internal fun AccountGate(account: SignedIn, onBack: () -> Unit, content: @Compos
     val prefs = account.prefs
     val context = LocalContext.current
     var configured by remember(prefs) { mutableStateOf(prefs.getBoolean(configuredKey, false)) }
-    var locked by remember(prefs) { mutableStateOf(account.lockEnabled && account.unlockedWindows == 0) }
+    // Only a window that just opened can go in with one that is unlocked. A rotation or a new window size keeps the lock as it is.
+    var opened by rememberSaveable { mutableStateOf(false) }
+    var locked by retain(prefs) { mutableStateOf(account.lockEnabled && (opened || account.unlockedWindows == 0)) }
+    SideEffect { opened = true }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val activity = LocalActivity.current
     DisposableEffect(prefs, lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP && account.lockEnabled) locked = true
+            if (event == Lifecycle.Event.ON_STOP && account.lockEnabled && activity?.isChangingConfigurations != true) locked = true
         }
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
