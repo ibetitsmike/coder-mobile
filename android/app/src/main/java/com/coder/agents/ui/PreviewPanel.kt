@@ -73,12 +73,14 @@ private fun PreviewNotice(text: String, retry: (() -> Unit)? = null) {
 @Composable
 private fun PreviewFrame(model: PreviewModel, phase: PreviewPhase.Frame, title: String) {
     if (!remember { previewsSupported() }) return PreviewNotice(stringResource(R.string.preview_unsupported))
-    val owner = remember(model) { Any() }
-    AndroidView(modifier = Modifier.fillMaxSize(),
-        factory = { context ->
-            val web = model.slot as? PreviewWebView ?: PreviewWebView(context, model).also { model.slot = it }
-            web.attach(context, owner)
-        },
-        update = { (model.slot as? PreviewWebView)?.show(phase.address, model.mount, title) },
-        onRelease = { (model.slot as? PreviewWebView)?.detach(owner) })
+    OneWindow(model.holder) {
+        val owner = remember(model) { Any() }
+        AndroidView(modifier = Modifier.fillMaxSize(),
+            factory = { context ->
+                val web = model.slot as? PreviewWebView ?: PreviewWebView(context, model).also { model.slot = it }
+                web.attach(context, owner)
+            },
+            update = { (model.slot as? PreviewWebView)?.show(phase.address, model.mount, title) },
+            onRelease = { (model.slot as? PreviewWebView)?.detach(owner) })
+    }
 }

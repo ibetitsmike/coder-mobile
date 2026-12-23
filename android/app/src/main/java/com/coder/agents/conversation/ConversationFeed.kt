@@ -287,7 +287,11 @@ internal class ConversationFeed(
         update(session.upload(file, organization, provider, workspace, requests, ::update))
     }
 
+    /** How many windows show this chat. They share its stream, which one of them runs at a time. */
+    var windows = 0
+
     fun endVisit() {
+        if (windows > 1) return
         visitMcp = null
         git.panel.value = null
     }

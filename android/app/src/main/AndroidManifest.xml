@@ -56,6 +56,12 @@
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>
         <activity
+            android:name=".WindowActivity"
+            android:autoRemoveFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:windowSoftInputMode="adjustResize" />
+        <activity
             android:name=".ShortcutActivity"
             android:excludeFromRecents="true"
             android:exported="true"

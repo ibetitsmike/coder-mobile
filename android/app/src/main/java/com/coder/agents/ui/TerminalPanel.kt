@@ -55,8 +55,10 @@ internal fun TerminalPanel(feed: ConversationFeed, view: ConversationView, pane:
             }
             else -> key(tab.id) {
                 terminals.host(tab)?.let { host ->
-                    TerminalScreenBody(host, agent.lifecycle, view.portForwardHost, Modifier.weight(1f)) {
-                        terminals.restart(tab.id)
+                    OneWindow(host.holder) {
+                        TerminalScreenBody(host, agent.lifecycle, view.portForwardHost, Modifier.weight(1f)) {
+                            terminals.restart(tab.id)
+                        }
                     }
                 }
             }

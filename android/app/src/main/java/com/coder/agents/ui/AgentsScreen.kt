@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -36,15 +37,18 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import com.coder.agents.Home
 import com.coder.agents.JumpResult
 import com.coder.agents.R
 import com.coder.agents.SignedIn
+import com.coder.agents.WindowTarget
 import com.coder.agents.auth.deploymentUnreachable
 import com.coder.agents.chats.*
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.chats.ChatStatus
 import com.coder.agents.conversation.ConversationFeed
 import com.coder.agents.conversation.NewChat
+import com.coder.agents.openWindow
 import com.coder.agents.ui.theme.CoderTheme
 import com.coder.agents.wire.Organization
 import com.coder.agents.wire.validResourceId
@@ -59,7 +63,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun AgentsHome(signedIn: SignedIn, savedCount: Int, selection: ChatSelection, avatarApproved: Boolean,
+internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selection: ChatSelection, avatarApproved: Boolean,
     onSwitch: () -> Unit, onSignOut: () -> Unit) {
     val context = LocalContext.current
     val session = signedIn.session
@@ -74,6 +78,10 @@ internal fun AgentsHome(signedIn: SignedIn, savedCount: Int, selection: ChatSele
         }
     }
     val conversation = selection.chatId?.let(signedIn::conversation)
+    DisposableEffect(conversation) {
+        conversation?.let { it.windows++ }
+        onDispose { conversation?.let { it.windows-- } }
+    }
     val visible = selection.visible(conversation)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(visible, lifecycle) {
@@ -95,7 +103,7 @@ internal fun AgentsHome(signedIn: SignedIn, savedCount: Int, selection: ChatSele
     val create = { selection.section = HomeSection.Agents; selection.creating = true }
     var searching by rememberSaveable { mutableStateOf(false) }
     fun search() {
-        signedIn.search.reset()
+        home.search.reset()
         searching = true
     }
     KeyShortcuts {
@@ -114,6 +122,9 @@ internal fun AgentsHome(signedIn: SignedIn, savedCount: Int, selection: ChatSele
         LocalImageOrigin provides origin,
         LocalProjectIcons provides remember(account) { DeploymentIcons(origin) },
         LocalMarkdownEngine provides rememberMarkdownEngine(),
+        LocalOpenWindow provides if (LocalConfiguration.current.smallestScreenWidthDp < railThreshold.value) null else { section, id ->
+            context.openWindow(WindowTarget.of(account, section, id))
+        },
         LocalPaneWidths provides remember(context) { PaneWidths(context.panePreferences()) },
     ) {
         AgentsScreen(host, signedIn.chats, selection, pins = signedIn.pins,
@@ -124,23 +135,23 @@ internal fun AgentsHome(signedIn: SignedIn, savedCount: Int, selection: ChatSele
             },
             usage = { UsageRings(signedIn.usage) },
             inbox = rememberInboxButton(session),
-            conversation = conversation, newChat = signedIn.newChat,
+            conversation = conversation, newChat = home.newChat,
             onChat = ::open, onCreate = create, onSearch = ::search,
             workspaces = { list ->
-                WorkspaceScreen(signedIn.workspaces, signedIn.workspaceDetail, list, host, onChat = ::open, openDashboard = {
+                WorkspaceScreen(home.workspaces, home.workspaceDetail, list, host, onChat = ::open, openDashboard = {
                     context.openWebLink(it)
                 }, requested = selection.workspaceId, onRequested = { selection.workspaceId = null })
             },
-            workspacesHideTabs = signedIn.workspaces.terminal != null || signedIn.workspaces.batch.selecting,
+            workspacesHideTabs = home.workspaces.terminal != null || home.workspaces.batch.selecting,
             settings = { SettingsScreen(signedIn, savedCount, it, onSwitch, onSignOut) })
-        if (searching) JumpSearchSheet(signedIn.search, onOpen = { result ->
+        if (searching) JumpSearchSheet(home.search, onOpen = { result ->
             searching = false
             when (result) {
                 JumpResult.NewChat -> create()
                 is JumpResult.Chat -> open(result.row.id)
                 is JumpResult.Space -> {
                     // An open terminal covers the whole section.
-                    signedIn.workspaces.closeTerminal()
+                    home.workspaces.closeTerminal()
                     selection.workspaceId = result.row.id
                     selection.section = HomeSection.Workspaces
                 }
@@ -148,6 +159,9 @@ internal fun AgentsHome(signedIn: SignedIn, savedCount: Int, selection: ChatSele
         }) { searching = false }
     }
 }
+
+/** Opens a chat or a workspace in another window. Null in a narrow window. */
+internal val LocalOpenWindow = staticCompositionLocalOf<((HomeSection, String) -> Unit)?> { null }
 
 // The project form's target when it creates one.
 private const val FORM_CREATE = "create"

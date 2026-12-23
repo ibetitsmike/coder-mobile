@@ -28,6 +28,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.core.content.edit
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.coder.agents.alerts.NotificationChoices
 import com.coder.agents.alerts.NotificationKind
@@ -57,7 +58,7 @@ internal fun AccountGate(account: SignedIn, onBack: () -> Unit, content: @Compos
     val prefs = account.prefs
     val context = LocalContext.current
     var configured by remember(prefs) { mutableStateOf(prefs.getBoolean(configuredKey, false)) }
-    var locked by remember(prefs) { mutableStateOf(account.lockEnabled) }
+    var locked by remember(prefs) { mutableStateOf(account.lockEnabled && account.unlockedWindows == 0) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(prefs, lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
@@ -65,6 +66,10 @@ internal fun AccountGate(account: SignedIn, onBack: () -> Unit, content: @Compos
         }
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
+    }
+    if (!locked) LifecycleStartEffect(account) {
+        account.unlockedWindows++
+        onStopOrDispose { account.unlockedWindows-- }
     }
     when {
         locked -> Unlock(onSuccess = { locked = false }, onSignOut = onBack)

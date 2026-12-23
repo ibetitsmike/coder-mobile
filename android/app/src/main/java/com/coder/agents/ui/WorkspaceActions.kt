@@ -66,6 +66,7 @@ internal fun WorkspaceActions(
     val colors = CoderTheme.colors
     val title = stringResource(R.string.ws_actions)
     val builds = controller.builds
+    val openWindow = LocalOpenWindow.current
     var log by rememberSaveable(row.id) { mutableStateOf(false) }
     var confirming by remember(row.build, row.activeVersion) { mutableStateOf<WorkspaceAction?>(null) }
     var access by remember(row.build) { mutableStateOf<WorkspaceAccess?>(null) }
@@ -135,6 +136,10 @@ internal fun WorkspaceActions(
                 }
             }
             ActionRow(R.drawable.ic_build_log, R.string.ws_build_log) { log = true }
+            if (openWindow != null) ActionRow(R.drawable.ic_window, R.string.window_open) {
+                dismiss()
+                openWindow(HomeSection.Workspaces, row.id)
+            }
             if (row.selectable) ActionRow(R.drawable.ic_select, R.string.batch_select) {
                 dismiss()
                 controller.batch.begin(row)

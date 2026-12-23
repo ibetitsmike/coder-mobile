@@ -31,6 +31,8 @@ class ChatActionsTest {
         assertEquals(listOf(ChatAction.MarkRead, ChatAction.Rename, ChatAction.CopyId), root.children.single().actions("me", false))
         assertEquals(listOf(ChatAction.CopyId), chat.copy(ownerId = null).actions("me", false))
         assertEquals(listOf(ChatAction.CopyId), chat.copy(id = "..").actions("me", false))
+        assertEquals(listOf(ChatAction.OpenWindow, ChatAction.CopyId), chat.actions("someone", false, windows = true))
+        assertEquals(listOf(ChatAction.CopyId), chat.actions("someone", false, listRow = false, windows = true))
         assertEquals(listOf(ChatAction.CopyId, ChatAction.Unarchive), chat.copy(archived = true).actions("me", true))
         assertEquals(listOf(ChatAction.MarkUnread, ChatAction.CopyId, ChatAction.Unarchive), chat.copy(archived = true).actions("me", false))
     }

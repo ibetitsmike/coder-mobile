@@ -8,6 +8,7 @@ import com.coder.agents.testSession
 import com.coder.agents.chats.ChatWatch
 import com.coder.agents.chats.DiffRef
 import com.coder.agents.chats.decodeWatch
+import com.coder.agents.git.GitPanel
 import java.io.IOException
 import java.time.Instant
 import java.util.concurrent.CountDownLatch
@@ -272,6 +273,30 @@ class ConversationFeedTest {
             assertEquals("New", feed.view.value.record!!.title)
             assertEquals(3, count.get())
             job.cancelAndJoin()
+        }
+    }
+
+    @Test fun `two windows on a chat share one stream and its draft, and the second keeps it going`() = runBlocking {
+        withTimeout(6000) {
+            val feed = feed(record = """{"id":"c","title":"Chat","status":"waiting","owner_id":"user","organization_id":"o"}""") { 200 to newest }
+            feed.windows = 2
+            val first = launch { feed.run() }
+            val socket = opened.receive()
+            val second = launch { feed.run() }
+            feed.view.first { it.editable }
+            feed.edit { it.copy(text = "typed once") }
+            feed.git.panel.value = GitPanel()
+            feed.endVisit()
+            assertNotNull(feed.git.panel.value)
+            assertNull(opened.tryReceive().getOrNull())
+            first.cancelAndJoin()
+            socket.cancelled.await()
+            opened.receive()
+            assertEquals("typed once", feed.view.value.composer.draft.text)
+            feed.windows = 1
+            feed.endVisit()
+            assertNull(feed.git.panel.value)
+            second.cancelAndJoin()
         }
     }
 

@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.coder.agents.WindowHolder
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.auth.Session
 import com.coder.agents.wire.jsonBody
@@ -142,6 +143,7 @@ internal class PreviewModel(
     private var loading: Job? = null
     private var signIn: Job? = null
     var slot: PreviewWebViewSlot? = null
+    val holder = WindowHolder()
 
     // Counts the loads. Each may sign in once.
     var mount by mutableIntStateOf(0)
