@@ -72,11 +72,11 @@ internal fun MessageMarkdown(
         formatMarkdown(text, code, colors.contentLink, host, preserveBreaks = preserveBreaks)
     } else key(host) {
         val initial = if (streaming) emptyList() else listOf(MarkdownBlock.Section(AnnotatedString(text)))
-        val stream = if (streaming) remember(code, colors, preserveBreaks) {
+        val stream = if (streaming) remember(code, colors, preserveBreaks, engine) {
             MarkdownStream(code, colors.contentLink, host, preserveBreaks)
         } else null
         rememberRenderedText(text, streaming, initial, colors, engine, preserveBreaks, smooth = smooth) { source ->
-            stream?.render(source) { engine?.repair(it) ?: it } ?: withContext(Dispatchers.Default) {
+            stream?.render(source) { part, finished -> engine?.repair(part, finished) ?: part } ?: withContext(Dispatchers.Default) {
                 formatMarkdown(source, code, colors.contentLink, host, preserveBreaks = preserveBreaks)
             }
         }.value

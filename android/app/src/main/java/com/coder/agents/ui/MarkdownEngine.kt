@@ -45,6 +45,10 @@ internal fun rememberMarkdownEngine(): MarkdownEngine? {
 private val markdownDispatcher = Dispatchers.IO.limitedParallelism(1)
 private const val maxScriptInput = 16 * 1024
 
+// The other steps of remend read a finished block as the end of the text and would close it there.
+private const val finishedRepair = "{htmlTags: false, setextHeadings: false, links: false, images: false, boldItalic: false, " +
+    "bold: false, italic: false, inlineCode: false, strikethrough: false, katex: false, inlineKatex: false}"
+
 internal class MarkdownEngine(private val context: Context) {
     private val manifest by lazy { JSONObject(asset("shiki/languages.json")) }
     private val fileTypes by lazy { JSONObject(asset("filetypes.json")).getJSONObject("types") }
@@ -56,14 +60,15 @@ internal class MarkdownEngine(private val context: Context) {
     private var shikiLoaded = false
     private var remendLoaded = false
 
-    suspend fun repair(source: String): String = evaluate(source) {
+    /** Closes what the end of [source] leaves open, unless it is [finished], and escapes comparisons and single tildes. */
+    suspend fun repair(source: String, finished: Boolean = false): String = evaluate(source) {
         val js = engine() ?: return@evaluate null
         if (!remendLoaded) {
             js.eval(asset("remend/remend.js"))
             remendLoaded = true
         }
         ensureActive()
-        js.applyTo(source, "CoderRemend(s)")
+        js.applyTo(source, if (finished) "CoderRemend(s, $finishedRepair)" else "CoderRemend(s)")
     } ?: source
 
     suspend fun tokens(source: String, language: String?, dark: Boolean, path: String? = null): String? = evaluate(source) {
