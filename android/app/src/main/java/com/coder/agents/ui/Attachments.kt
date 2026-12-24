@@ -3,6 +3,7 @@ package com.coder.agents.ui
 import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
+import android.text.format.Formatter
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -23,6 +24,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -83,6 +85,8 @@ internal fun Attachments(
     files: List<DraftFile>,
     creating: Boolean,
     enabled: Boolean,
+    // The composer explains files that wait for the workspace, so they show no problem of their own.
+    waits: Boolean,
     edit: ((ComposerDraft) -> ComposerDraft) -> Unit,
 ) {
     if (files.isEmpty()) return
@@ -91,7 +95,8 @@ internal fun Attachments(
     LazyRow(contentPadding = PaddingValues(start = 12.dp, top = 8.dp, end = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         itemsIndexed(files) { index, file ->
-            AttachmentChip(file, shown[index], creating, enabled,
+            AttachmentChip(if (waits && file.issue == UploadIssue.NoWorkspace) file.copy(issue = null, deferred = true) else file,
+                shown[index], creating, enabled,
                 onPreview = { shown[index]?.let { open(shown.filterNotNull().filter { row -> row !is WorkspaceViewerFile }, it) } },
                 retry = { edit { it.replace(file, DraftFile(file.source)) } }, remove = { edit { it.replace(file, null) } })
         }
@@ -110,7 +115,7 @@ private fun viewerFile(file: DraftFile, edit: ((ComposerDraft) -> ComposerDraft)
     return remember(source, info, stored, storedFile) {
         val inline = { text: String ->
             val draft = current
-            change { if (it.files.none { row -> row === draft }) it else it.replace(draft, null).copy(text = it.text + text) }
+            change { if (it.files.none { row -> row.sameFile(draft) }) it else it.replace(draft, null).copy(text = it.text + text) }
         }
         val attachment = ChatAttachment(info?.name ?: "file", info?.media.orEmpty(), stored)
         when {
@@ -155,12 +160,16 @@ private fun AttachmentChip(
                     media.rasterImage && !file.workspace -> FileTile(shown, preview, 56.dp, shape)
                     else -> FileCardContent(shown, preview, when {
                         !file.workspace || file.issue != null -> if (viewable) null else shown.badge
+                        file.moving && (file.source?.sent ?: 0) > 0 -> file.progressLabel()
                         file.deferred -> stringResource(R.string.attach_deferred)
                         file.uploading -> stringResource(R.string.attach_workspace_progress)
                         else -> stringResource(R.string.attach_workspace_ready)
                     }, Modifier.padding(start = 8.dp, end = 20.dp, top = 8.dp, bottom = 8.dp))
                 }
-                if (file.uploading) Box(Modifier.matchParentSize().background(colors.surfacePrimary.copy(alpha = 0.5f)),
+                // A workspace upload can take minutes. Its label counts, and the screen stays on for it.
+                if (file.moving) LinearProgressIndicator({ file.progress }, Modifier.matchParentSize()
+                    .wrapContentHeight(Alignment.Bottom).height(3.dp).keepScreenOn(), color = colors.contentLink, trackColor = colors.surfaceQuaternary)
+                else if (file.uploading) Box(Modifier.matchParentSize().background(colors.surfacePrimary.copy(alpha = 0.5f)),
                     contentAlignment = Alignment.Center) { CoderSpinner(16.dp) }
             }
             Box(Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = (-6).dp).size(20.dp)
@@ -174,16 +183,29 @@ private fun AttachmentChip(
             val label = stringResource(R.string.attach_error)
             Text(error, style = type.caption, color = colors.contentDestructive,
                 modifier = Modifier.semantics { contentDescription = label; liveRegion = LiveRegionMode.Polite })
-            if (file.issue is UploadIssue.Failed || file.issue == UploadIssue.NoWorkspace) {
+            if (file.issue !is UploadIssue.TooLarge) {
                 TextButton(retry, enabled = enabled) { Text(stringResource(R.string.chat_retry)) }
             }
         }
     }
 }
 
+private val DraftFile.progress: Float get() {
+    val size = info?.size?.takeIf { it > 0 } ?: return 0f
+    return ((source?.sent ?: 0).toFloat() / size).coerceIn(0f, 1f)
+}
+
+@Composable
+private fun DraftFile.progressLabel(): String {
+    if (progress > 0) return stringResource(R.string.attach_workspace_percent, (progress * 100).toInt())
+    return stringResource(R.string.attach_workspace_sent, Formatter.formatShortFileSize(LocalContext.current, source?.sent ?: 0))
+}
+
 @Composable
 private fun UploadIssue.label(creating: Boolean): String = when (this) {
     UploadIssue.NoWorkspace -> stringResource(if (creating) R.string.attach_select_workspace else R.string.attach_no_workspace)
+    UploadIssue.Disconnected -> stringResource(R.string.attach_disconnected)
+    UploadIssue.RefusedSize -> stringResource(R.string.attach_refused_size)
     is UploadIssue.TooLarge -> if (budget == null) stringResource(R.string.attach_large, bytes / 1048576.0) else {
         val name = providerLabelResource(provider)?.let { stringResource(it) }
             ?: provider.orEmpty().trim().lowercase().replaceFirstChar { it.uppercase() }

@@ -155,14 +155,15 @@ internal class SignedIn(
     fun conversation(id: String): ConversationFeed = feeds[id] ?: ConversationFeed(session, id, drafts = drafts, preference = read,
         save = save, proxies = proxies, skillDirectory = skills, savedDrafts = savedDrafts, writes = writes,
         costVisible = chats::showsCost, chatCost = chats::chatCost,
-        terminalFor = terminalFor, portProtocol = portProtocol, previewSupport = previewSupport).also {
+        terminalFor = terminalFor, portProtocol = portProtocol, previewSupport = previewSupport, uploadScope = scope).also {
         // A chat that a window shows stays, or that window and the next one to open it would each have their own.
-        feeds.values.filter { feed -> feed.windows == 0 }.dropLast(keptFeeds - 1).forEach(::drop)
+        feeds.values.filter { feed -> feed.windows == 0 && !feed.uploading }.dropLast(keptFeeds - 1).forEach(::drop)
         feeds[id] = it
     }
 
     private fun drop(feed: ConversationFeed) {
         feeds.remove(feed.id)
+        feed.cancelUploads()
         feed.terminals?.disconnect()
         feed.previews?.disconnect()
     }

@@ -50,6 +50,12 @@
     <string name="attach_provider_vercel">Vercel AI Gateway</string>
     <string name="attach_deferred" tools:ignore="TypographyEllipsis">Waiting to upload...</string>
     <string name="attach_workspace_progress" tools:ignore="TypographyEllipsis">Uploading to workspace...</string>
+    <string name="attach_workspace_percent">Uploading, %1$d%%</string>
+    <string name="attach_workspace_sent">Uploading, %1$s sent</string>
+    <string name="attach_disconnected">The connection was lost before the upload finished.</string>
+    <string name="attach_refused_size">A proxy in front of the deployment refused this file because of its size.</string>
+    <string name="attach_workspace_stopped">The workspace is stopped. Start it to upload this file.</string>
+    <string name="attach_workspace_starting">The workspace is starting. The upload begins when it is ready.</string>
     <string name="attach_workspace_ready">In workspace</string>
     <string name="attach_workspace_remove">Removes the reference. Uploaded bytes stay in the workspace.</string>
     <plurals name="attach_skipped">

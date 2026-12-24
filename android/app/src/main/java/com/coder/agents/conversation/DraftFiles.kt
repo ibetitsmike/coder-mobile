@@ -2,6 +2,7 @@ package com.coder.agents.conversation
 
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.auth.Session
+import com.coder.agents.auth.deploymentUnreachable
 import java.io.IOException
 import java.io.InputStream
 import kotlinx.coroutines.Dispatchers
@@ -17,12 +18,19 @@ internal interface LocalFile {
     fun describe(): FileInfo
     fun open(): InputStream
     fun resize(budget: Int): ByteArray? = null
+
+    /** How many bytes of a workspace upload have left the device. */
+    var sent: Long
+        get() = 0
+        set(_) {}
 }
 
 internal data class FileInfo(val name: String, val media: String, val size: Long? = null)
 
 internal sealed interface UploadIssue {
     data object NoWorkspace : UploadIssue
+    data object Disconnected : UploadIssue
+    data object RefusedSize : UploadIssue
     data class TooLarge(val bytes: Long, val budget: Int? = null, val provider: String? = null) : UploadIssue
     data class Failed(val message: String? = null, val detail: String? = null) : UploadIssue
 }
@@ -38,6 +46,8 @@ internal data class DraftFile(
 
     val staged get() = deferred && !workspace
     val uploading get() = !deferred && issue == null && result == null
+    /** On its way into the workspace. New chat's files stay deferred while it creates the chat. */
+    val moving get() = workspace && issue == null && result == null && (uploading || (source?.sent ?: 0) > 0)
     val workspace get() = result is UploadedFile.Workspace || (result == null && info?.media?.routesToWorkspace == true)
 }
 
@@ -51,8 +61,11 @@ internal fun ComposerDraft.interruptedUploads() = copy(files = files.map {
 })
 
 internal fun ComposerDraft.replace(file: DraftFile, next: DraftFile?) = copy(files = files.mapNotNull {
-    if (it === file || file.source != null && it.source === file.source) next else it
+    if (it.sameFile(file)) next else it
 })
+
+// Uploads replace a draft's files, and a saved draft restores equal copies of them, so identity is not enough.
+internal fun DraftFile.sameFile(other: DraftFile) = if (other.source == null) this == other else source === other.source
 
 internal fun LocalFile.readBounded(limit: Int = chatFileLimit): ByteArray? = open().source().buffer().use {
     if (it.request(limit + 1L)) null else it.readByteArray()
@@ -71,6 +84,7 @@ internal suspend fun Session.upload(
 ): DraftFile {
     val source = file.source ?: return file
     var current = file
+    source.sent = 0
     return try {
         val info = withContext(Dispatchers.IO) { source.describe() }
         if (info.media.routesToWorkspace) info.media.toMediaType()
@@ -83,14 +97,15 @@ internal suspend fun Session.upload(
             workspace == null -> current.copy(issue = UploadIssue.NoWorkspace)
             requests == null -> current.copy(deferred = true)
             else -> workspaceSlots.withPermit {
-                val upload = requests.uploadWorkspace(info.name, info.media, source::open)
+                val upload = requests.uploadWorkspace(info, source)
                 current.copy(result = UploadedFile.decode(request(upload), workspace))
             }
         }
     } catch (e: HttpFailure) {
-        current.copy(issue = UploadIssue.Failed(e.apiMessage, e.detail))
-    } catch (_: IOException) {
-        current.copy(issue = UploadIssue.Failed())
+        // The server itself takes any size, so this comes from a proxy in front of it.
+        current.copy(issue = if (e.status == 413 && e.apiMessage == null) UploadIssue.RefusedSize else UploadIssue.Failed(e.apiMessage, e.detail))
+    } catch (e: IOException) {
+        current.copy(issue = if (e.deploymentUnreachable) UploadIssue.Disconnected else UploadIssue.Failed())
     } catch (_: JSONException) {
         current.copy(issue = UploadIssue.Failed())
     } catch (_: SecurityException) {

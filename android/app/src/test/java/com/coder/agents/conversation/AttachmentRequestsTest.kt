@@ -1,6 +1,7 @@
 package com.coder.agents.conversation
 
 import java.io.IOException
+import java.io.InputStream
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okio.Buffer
 import org.json.JSONException
@@ -53,14 +54,23 @@ class AttachmentRequestsTest {
 
     @Test fun `workspace upload reopens the stream for auth replay and handles revoked read grants`() {
         var count = 0
-        val request = requests.uploadWorkspace("file.zip", "application/zip") {
-            if (++count == 3) throw SecurityException()
-            "data".byteInputStream()
+        val file = object : LocalFile {
+            override var sent = 0L
+            override fun describe() = FileInfo("file.zip", "application/zip")
+            override fun open(): InputStream {
+                if (++count == 3) throw SecurityException()
+                return "data".byteInputStream()
+            }
         }
+        val request = requests.uploadWorkspace(file.describe(), file)
         assertEquals("${origin}api/v2/chats/c/workspace-files", request.url.toString())
         assertEquals(0, count)
         assertEquals("application/zip", request.body!!.contentType().toString())
-        repeat(2) { assertEquals("data", Buffer().apply { request.body!!.writeTo(this) }.readUtf8()) }
+        repeat(2) {
+            file.sent = 0
+            assertEquals("data", Buffer().apply { request.body!!.writeTo(this) }.readUtf8())
+            assertEquals(4L, file.sent)
+        }
         assertThrows(IOException::class.java) { request.body!!.writeTo(Buffer()) }
     }
 
