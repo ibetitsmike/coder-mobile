@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import com.coder.agents.R
 import com.coder.agents.conversation.ChatModel
 import com.coder.agents.conversation.ModelCatalog
+import com.coder.agents.conversation.recent
 import com.coder.agents.ui.theme.CoderTheme
 
 @Composable
@@ -68,6 +69,7 @@ internal fun ModelPlaceholder(catalog: ModelCatalog?) {
 @Composable
 internal fun ModelPicker(
     options: List<ChatModel>,
+    recent: List<String>,
     selected: ChatModel,
     effort: String?,
     enabled: Boolean,
@@ -88,7 +90,7 @@ internal fun ModelPicker(
         Icon(painterResource(R.drawable.ic_conversation_chevron), null, Modifier.size(16.dp).disclosure(expanded = true),
             tint = colors.contentSecondary)
     }
-    if (open) ModelPickerSheet(options, selected, onModel, onDismiss = { open = false }) {
+    if (open) ModelPickerSheet(options, selected, onModel, onDismiss = { open = false }, recent = recent) {
         HorizontalDivider(Modifier.padding(vertical = 8.dp), color = colors.borderDefault)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -113,17 +115,19 @@ internal fun ModelPickerSheet(
     selected: ChatModel,
     onModel: (String) -> Unit,
     onDismiss: () -> Unit,
+    recent: List<String> = emptyList(),
     footer: (@Composable () -> Unit)? = null,
 ) {
     val title = stringResource(R.string.picker_title)
     AgentSheet(onDismissRequest = onDismiss, modifier = Modifier.semantics { paneTitle = title }) {
-        PickerContent(options, selected, onModel, footer)
+        PickerContent(options, recent, selected, onModel, footer)
     }
 }
 
 @Composable
 private fun PickerContent(
     options: List<ChatModel>,
+    recent: List<String>,
     selected: ChatModel,
     onModel: (String) -> Unit,
     footer: (@Composable () -> Unit)?,
@@ -140,18 +144,9 @@ private fun PickerContent(
         }
         val scroll = key(search) { rememberScrollState() }
         Column(Modifier.weight(1f, fill = false).heightIn(max = 520.dp).verticalScroll(scroll).selectableGroup()) {
-            for (models in groups.values) {
-                Text(models.first().provider, style = type.listSupporting.copy(fontWeight = FontWeight.Medium),
-                    color = colors.contentSecondary, modifier = Modifier.semantics { heading() }
-                        .padding(start = 4.dp, top = 18.dp, bottom = 6.dp))
-                val shape = RoundedCornerShape(8.dp)
-                Column(Modifier.fillMaxWidth().clip(shape).border(1.dp, colors.borderDefault, shape)) {
-                    models.forEachIndexed { index, model ->
-                        if (index > 0) HorizontalDivider(color = colors.borderDefault)
-                        ModelRow(model, model.id == selected.id) { onModel(model.id) }
-                    }
-                }
-            }
+            val recents = if (search.isBlank()) options.recent(recent) else emptyList()
+            if (recents.isNotEmpty()) ModelGroup(stringResource(R.string.picker_recent), recents, selected, onModel, showsProvider = true)
+            for (models in groups.values) ModelGroup(models.first().provider, models, selected, onModel)
             if (groups.isEmpty()) Text(stringResource(R.string.picker_empty), style = type.caption,
                 color = colors.contentSecondary, textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(12.dp))
@@ -163,7 +158,22 @@ private fun PickerContent(
 }
 
 @Composable
-private fun ModelRow(model: ChatModel, isSelected: Boolean, onSelect: () -> Unit) {
+private fun ModelGroup(title: String, models: List<ChatModel>, selected: ChatModel, onModel: (String) -> Unit, showsProvider: Boolean = false) {
+    val colors = CoderTheme.colors
+    Text(title, style = CoderTheme.type.listSupporting.copy(fontWeight = FontWeight.Medium),
+        color = colors.contentSecondary, modifier = Modifier.semantics { heading() }
+            .padding(start = 4.dp, top = 18.dp, bottom = 6.dp))
+    val shape = RoundedCornerShape(8.dp)
+    Column(Modifier.fillMaxWidth().clip(shape).border(1.dp, colors.borderDefault, shape)) {
+        models.forEachIndexed { index, model ->
+            if (index > 0) HorizontalDivider(color = colors.borderDefault)
+            ModelRow(model, if (showsProvider) model.provider else null, model.id == selected.id) { onModel(model.id) }
+        }
+    }
+}
+
+@Composable
+private fun ModelRow(model: ChatModel, provider: String?, isSelected: Boolean, onSelect: () -> Unit) {
     val colors = CoderTheme.colors
     Row(
         Modifier.fillMaxWidth()
@@ -173,12 +183,10 @@ private fun ModelRow(model: ChatModel, isSelected: Boolean, onSelect: () -> Unit
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            model.label,
-            style = CoderTheme.type.listTitle,
-            color = colors.contentPrimary,
-            modifier = Modifier.weight(1f),
-        )
+        Column(Modifier.weight(1f)) {
+            Text(model.label, style = CoderTheme.type.listTitle, color = colors.contentPrimary)
+            if (provider != null) Text(provider, style = CoderTheme.type.listSupporting, color = colors.contentSecondary)
+        }
         if (isSelected) {
             Icon(painterResource(R.drawable.ic_check), null, Modifier.size(20.dp), tint = colors.contentPrimary)
         }

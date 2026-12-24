@@ -83,6 +83,7 @@ internal class NewChat(
     private val savedDrafts: ChatDraftStore? = null,
     // Outlives the screen, whose last change is saved as it closes.
     private val scope: CoroutineScope = CoroutineScope(Dispatchers.Unconfined),
+    val recentModels: RecentModels = RecentModels(),
     private val save: (String, String?) -> Unit,
 ) {
     private val origin = session.account.origin
@@ -463,6 +464,7 @@ internal class NewChat(
                 val created = JSONObject(session.request(request)).getString("id")
                 if (!validResourceId(created)) throw IOException()
                 if (deferred.isNotEmpty()) sendDeferred(created, deferred, input, current.mcpIds)
+                recentModels.record(model.id)
                 state = NewChatState(created = created, loading = false)
                 keepDraft()
             } catch (e: IOException) {

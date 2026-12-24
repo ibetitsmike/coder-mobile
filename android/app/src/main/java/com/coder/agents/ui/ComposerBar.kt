@@ -129,7 +129,7 @@ internal fun ComposerBar(view: ConversationView, feed: ConversationFeed, pick: A
                 }
             }, model = {
                 if (model == null) ModelPlaceholder(state.catalog)
-                else ModelPicker(state.catalog!!.options, model, view.effort, typing,
+                else ModelPicker(state.catalog!!.options, feed.recentModels.ids, model, view.effort, typing,
                     onModel = { id ->
                         if (id != model.id) feed.edit { it.copy(model = id, effort = state.catalog.model(id)?.effort(null)) }
                     },

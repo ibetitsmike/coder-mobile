@@ -250,11 +250,13 @@ class NewChatTest {
         assertEquals("s", created.single().getJSONArray("mcp_server_ids").getString(0))
         assertEquals("Denied", form.state.error)
         assertEquals("request", form.state.draft.text)
+        assertTrue(form.recentModels.ids.isEmpty())
         refuse = false
         form.submit(emptyList())
         form.submit(emptyList())
         assertEquals(2, created.size)
         assertEquals("created", form.state.created)
+        assertEquals(listOf("second"), form.recentModels.ids)
         assertEquals("", form.state.draft.text)
         form.clear()
         form.load()

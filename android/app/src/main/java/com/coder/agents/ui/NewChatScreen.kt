@@ -204,7 +204,7 @@ internal fun NewChatScreen(
                     }
                 }, model = {
                     val model = state.model
-                    if (catalog != null && model != null) ModelPicker(catalog.options, model, state.effort, typing,
+                    if (catalog != null && model != null) ModelPicker(catalog.options, form.recentModels.ids, model, state.effort, typing,
                         form::chooseModel, form::chooseEffort)
                     else ModelPlaceholder(catalog)
                 })
