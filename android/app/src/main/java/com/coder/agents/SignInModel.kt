@@ -37,6 +37,7 @@ import com.coder.agents.conversation.previewProfileName
 import com.coder.agents.conversation.UsageFeed
 import com.coder.agents.conversation.WorkspaceToolLogs
 import com.coder.agents.conversation.NewChat
+import com.coder.agents.conversation.NewChatRequests
 import com.coder.agents.conversation.ProviderKeyWrites
 import com.coder.agents.conversation.SettingsRows
 import com.coder.agents.conversation.SkillDirectory
@@ -59,6 +60,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
+import org.json.JSONObject
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
@@ -126,14 +128,12 @@ internal class SignedIn(
     private val pages = WorkspaceRequests(session.account.origin)
     private val terminalFor: ((String, TerminalTarget) -> TerminalHost)? =
         if (session.demo != null) null else { title, target -> TerminalHost(title, target, session, scope, proxies = proxies) }
-    private var openPreview by mutableStateOf<Boolean?>(null)
-    private val previewSupport = if (session.demo != null) null else PreviewSupport(session.account.id, { openPreview == true },
-        load = {
-            if (openPreview == null) openPreview = optionalRequest {
-                val enabled = JSONArray(session.get(session.account.origin.resolve("/api/v2/experiments")!!))
-                (0 until enabled.length()).any { enabled.opt(it) == "open-preview" }
-            }
-        }) { target -> previewModel(session, scope, target) }
+    private var experiments by mutableStateOf<Set<Any>?>(null)
+    private val previewSupport = if (session.demo != null) null else PreviewSupport(session.account.id,
+        { experiments?.contains("open-preview") == true }, ::loadExperiments) { target -> previewModel(session, scope, target) }
+    private var createsChats by mutableStateOf<Boolean?>(null)
+    /** Whether a failed build offers an agent (canDebugWithAgents, WorkspaceBuildFailedAlert.tsx:22-23). */
+    val debugsBuilds get() = createsChats == true && experiments?.contains("enable-ai-workspace-debug") == true
     val pendingStarts = PendingStarts(session.account.id, read, save)
     private val builds = WorkspaceBuilds(session.account.origin, starts = pendingStarts, send = session::request)
     private val portProtocol = PortProtocolPreference(read, save)
@@ -150,6 +150,26 @@ internal class SignedIn(
 
     init {
         home.workspaces.resume()
+    }
+
+    private suspend fun loadExperiments() {
+        if (experiments == null) experiments = optionalRequest {
+            val enabled = JSONArray(session.get(session.account.origin.resolve("/api/v2/experiments")!!))
+            List(enabled.length(), enabled::get).toSet()
+        }
+    }
+
+    suspend fun loadBuildDebug() {
+        if (session.demo != null) return
+        loadExperiments()
+        if (createsChats == null) createsChats = optionalRequest {
+            JSONObject(session.request(NewChatRequests(session.account.origin).permissions())).getBoolean("createChat")
+        }
+    }
+
+    /** The deployment counts these. Nothing waits for it. */
+    fun reportBuildDebug(build: String) {
+        scope.launch { optionalRequest { session.request(builds.requests.debugEvent(build)) } }
     }
 
     fun conversation(id: String): ConversationFeed = feeds[id] ?: ConversationFeed(session, id, drafts = drafts, preference = read,

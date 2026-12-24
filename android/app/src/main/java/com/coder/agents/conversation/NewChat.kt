@@ -133,8 +133,15 @@ internal class NewChat(
     private var beforeEntry: String? = null
     private var entryApplied = false
 
+    /** The failed build the form opened for. */
+    private var debugged: String? = null
+    var debug by mutableStateOf<BuildDebug?>(null)
+        private set
+    private val debugs get() = debug == BuildDebug.Loading || debug == BuildDebug.Ready
+
     // The form has one draft of its own and one for each project it opens from (NewChatModel.swift, draftStorageKey).
-    private val slot get() = entry?.let { "new-chat:${it.id}" } ?: "new-chat"
+    // A build's prompt has a slot that is never saved, so it does not replace the user's own draft.
+    private val slot get() = if (debugs) "debug-build" else entry?.let { "new-chat:${it.id}" } ?: "new-chat"
     /** The drafts read so far, with the local files that cannot be saved. */
     private val drafts = mutableMapOf<String, SavedDraft>()
 
@@ -162,7 +169,7 @@ internal class NewChat(
         val kept = SavedDraft(draft.parked(), state.organization)
         drafts[slot] = kept
         val key = slot
-        if (savedDrafts != null) scope.launch { savedDrafts.save(key, kept.draft, kept.organization) }
+        if (savedDrafts != null && !debugs) scope.launch { savedDrafts.save(key, kept.draft, kept.organization) }
     }
 
     suspend fun saveDrafts() {
@@ -255,10 +262,49 @@ internal class NewChat(
         if (state.submitting || entry?.id == project.id) return
         keepDraft()
         if (entry == null) beforeEntry = state.organization
+        leaveBuild()
         entry = project
         entryApplied = false
         if (state.organization == organization) state = state.copy(loading = true) else switchOrganization(organization)
         showDraft()
+    }
+
+    private fun leaveBuild() {
+        debugged = null
+        debug = null
+    }
+
+    fun enter(build: String) {
+        if (state.submitting || debugged == build) return
+        clear()
+        debugged = build
+        debug = BuildDebug.Loading
+        drafts[slot] = SavedDraft()
+        showDraft()
+    }
+
+    /** Fills the form with the build's prompt and logs (AgentCreatePage.tsx:185-273). Without them the form is the usual one. */
+    suspend fun loadBuild() {
+        val id = debugged?.takeIf { debug == BuildDebug.Loading } ?: return
+        var filled: ComposerDraft? = null
+        val result = try {
+            withContext(Dispatchers.Default) {
+                val build = JSONObject(session.get(builds.buildById(id)))
+                buildNotFailed(build) ?: BuildDebug.Ready.also { filled = buildDebugDraft(build, JSONArray(session.get(builds.logs(id)))) }
+            }
+        } catch (e: IOException) {
+            BuildDebug.Unavailable((e as? HttpFailure)?.apiMessage)
+        } catch (_: JSONException) {
+            BuildDebug.Unavailable(null)
+        }
+        if (debugged != id) return
+        debug = result
+        val draft = filled
+        if (draft != null) state = state.copy(draft = state.draft.copy(text = draft.text, files = draft.files))
+        else {
+            restoreDraft()
+            showDraft()
+        }
     }
 
     private fun switchOrganization(id: String) {
@@ -447,6 +493,7 @@ internal class NewChat(
         keepDraft()
         state = NewChatState(organization = if (entry != null) beforeEntry else state.organization)
         entry = null
+        leaveBuild()
         showDraft()
     }
 }

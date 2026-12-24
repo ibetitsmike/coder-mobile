@@ -62,6 +62,7 @@ internal fun WorkspaceActions(
     dismiss: () -> Unit,
     selection: WorkspaceSelection,
     asPage: Boolean = false,
+    onDebug: ((String) -> Unit)? = null,
 ) {
     val colors = CoderTheme.colors
     val title = stringResource(R.string.ws_actions)
@@ -191,7 +192,7 @@ internal fun WorkspaceActions(
     if (asPage) {
         check(detail != null)
         WorkspaceDetail(controller, detail, row, now, dismiss, onChat, controls,
-            available, ::choose, dashboard, schedule, links, selection)
+            available, ::choose, dashboard, schedule, links, selection, onDebug)
     } else if (log) {
         key(row.build.id) { BuildLog(builds, row, now) { log = false } }
     } else {
@@ -216,7 +217,7 @@ internal fun WorkspaceActions(
 }
 
 @Composable
-private fun PageAction(icon: Int, label: String, filled: Boolean, onClick: () -> Unit) {
+internal fun PageAction(icon: Int, label: String, filled: Boolean, onClick: () -> Unit) {
     val content: @Composable RowScope.() -> Unit = {
         Icon(painterResource(icon), null, Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))

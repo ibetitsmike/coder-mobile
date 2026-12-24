@@ -64,6 +64,7 @@ internal fun WorkspaceDetail(
     schedule: @Composable () -> Unit,
     links: @Composable () -> Unit,
     selection: WorkspaceSelection,
+    onDebug: ((String) -> Unit)?,
 ) {
     val colors = CoderTheme.colors
     val type = CoderTheme.type
@@ -136,7 +137,10 @@ internal fun WorkspaceDetail(
                     if (row.outdated) Text(stringResource(R.string.ws_filter_outdated), style = type.label, color = colors.contentLink)
                 }
                 WorkspaceNoticesView(row, noticeData, available, controller.busy(row.id), now, onNotice)
-                row.build.error?.let { Text(it, style = type.bodySmall, color = colors.contentDestructive) }
+                row.build.error?.let {
+                    Text(it, style = type.bodySmall, color = colors.contentDestructive)
+                    if (onDebug != null) PageAction(R.drawable.ic_agents, stringResource(R.string.ws_debug), filled = false) { onDebug(row.build.id) }
+                }
                 detail.failure?.let { WorkspaceError(it, retry = { attempt++ }) }
                 controls()
             }

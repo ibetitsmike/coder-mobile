@@ -93,6 +93,9 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
         selection.open(id)
         selection.creatingProjectId = null
     }
+    if (selection.section == HomeSection.Workspaces) LaunchedEffect(signedIn, lifecycle) {
+        lifecycle.repeatOnStart { signedIn.loadBuildDebug() }
+    }
     val create = { selection.section = HomeSection.Agents; selection.creating = true }
     var searching by rememberSaveable { mutableStateOf(false) }
     fun search(text: String = "") {
@@ -140,7 +143,14 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
             workspaces = { list ->
                 WorkspaceScreen(home.workspaces, home.workspaceDetail, list, host, onChat = ::open, openDashboard = {
                     context.openWebLink(it)
-                }, requested = selection.workspaceId, onRequested = { selection.workspaceId = null })
+                }, requested = selection.workspaceId, onRequested = { selection.workspaceId = null },
+                    onDebug = if (!signedIn.debugsBuilds) null else ({ build ->
+                        signedIn.reportBuildDebug(build)
+                        selection.creatingProjectId = null
+                        selection.debugBuild = build
+                        home.newChat.enter(build)
+                        create()
+                    }))
             },
             workspacesHideTabs = home.workspaces.terminal != null || home.workspaces.batch.selecting,
             settings = { SettingsScreen(signedIn, savedCount, it, onSwitch, onSignOut) })
@@ -182,6 +192,8 @@ internal class ChatSelection {
     var projectPage by mutableStateOf<String?>(null)
     // The project a New Chat from a project page locks to.
     var creatingProjectId by mutableStateOf<String?>(null)
+    /** The failed build New chat explains to an agent. */
+    var debugBuild by mutableStateOf<String?>(null)
     // What an assistant asked for that is not one chat.
     var requestedSearch by mutableStateOf<String?>(null)
     // The workspace the chat overview opens.
@@ -205,6 +217,7 @@ internal class ChatSelection {
         fromWorkspace = section == HomeSection.Workspaces
         section = HomeSection.Agents
         creating = false
+        debugBuild = null
         chatId = id
     }
 
@@ -228,6 +241,7 @@ internal class ChatSelection {
                 it.filters.saved(), it.projectId.orEmpty(), it.chatId.orEmpty(), it.creating.toString(),
                 it.section.name, it.fromWorkspace.toString(), it.managingProjects.toString(),
                 it.projectPage.orEmpty(), it.creatingProjectId.orEmpty(), it.workspaceId.orEmpty(),
+                it.debugBuild.orEmpty(),
             ) },
             restore = { saved -> ChatSelection().apply {
                 filters = ChatFilters.restore(saved[0])
@@ -239,6 +253,7 @@ internal class ChatSelection {
                 projectPage = saved.getOrNull(7)?.takeIf(::validResourceId)
                 creatingProjectId = saved.getOrNull(8)?.takeIf(::validResourceId)
                 workspaceId = saved.getOrNull(9)?.takeIf(::validResourceId)
+                debugBuild = saved.getOrNull(10)?.takeIf(::validResourceId)
                 section = HomeSection.entries.firstOrNull { it.name == saved.getOrNull(4) } ?: HomeSection.Agents
             } },
         )
@@ -390,6 +405,7 @@ internal fun AgentsScreen(
                 form.clear()
                 selection.creating = false
                 selection.creatingProjectId = null
+                selection.debugBuild = null
             }
             conversation != null -> {
                 conversation.endVisit()
@@ -432,6 +448,7 @@ internal fun AgentsScreen(
             when {
                 form != null -> NewChatScreen(form, projects,
                     entry = selection.creatingProjectId?.let { id -> loadedProjects.orEmpty().firstOrNull { it.id == id } },
+                    build = selection.debugBuild,
                     onCreated = { id, speaking ->
                         feed.refresh()
                         onChat(id)
