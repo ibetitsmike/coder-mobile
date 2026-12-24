@@ -280,7 +280,10 @@ for each chat. Branches start collapsed. The button beside a heading moves the
 section up or down, and the order is saved to your account. The **Git** tab lists tracked branches, pull requests and
 working changes from a connected workspace. A chat reopens on the tab you used
 last. Tap a file to read its diff or
-open it directly from a file edit card. In your own chat, tap a source line
+open it directly from a file edit card. Changed words stand out within
+their lines. Where the diff is at least 600 dp wide, **Show both sides** puts
+the old and the new lines next to each other, and the app remembers the choice.
+In your own chat, tap a source line
 or hold and drag across lines to comment. **Add to chat** puts the selection
 and note in your draft. **Commit** adds a request for the agent to commit and
 push. Neither action sends a message. Review the draft before tapping Send.
