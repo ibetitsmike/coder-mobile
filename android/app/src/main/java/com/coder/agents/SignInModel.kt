@@ -42,6 +42,7 @@ import com.coder.agents.conversation.ProviderKeyWrites
 import com.coder.agents.conversation.SettingsRows
 import com.coder.agents.conversation.SkillDirectory
 import com.coder.agents.demo.DemoServer
+import com.coder.agents.git.DiffStyle
 import com.coder.agents.terminal.TerminalHost
 import com.coder.agents.terminal.TerminalTarget
 import com.coder.agents.ui.PreviewProfiles
@@ -138,6 +139,7 @@ internal class SignedIn(
     val pendingStarts = PendingStarts(session.account.id, read, save)
     private val builds = WorkspaceBuilds(session.account.origin, starts = pendingStarts, send = session::request)
     private val portProtocol = PortProtocolPreference(read, save)
+    private val diffStyle = DiffStyle(read, save)
     private val homes = mutableListOf<Home>()
     /** The main window's. */
     val home = newHome()
@@ -176,7 +178,7 @@ internal class SignedIn(
     fun conversation(id: String): ConversationFeed = feeds[id] ?: ConversationFeed(session, id, drafts = drafts, preference = read,
         save = save, proxies = proxies, skillDirectory = skills, savedDrafts = savedDrafts, writes = writes,
         costVisible = chats::showsCost, chatCost = chats::chatCost,
-        terminalFor = terminalFor, portProtocol = portProtocol, previewSupport = previewSupport, uploadScope = scope).also {
+        terminalFor = terminalFor, portProtocol = portProtocol, diffStyle = diffStyle, previewSupport = previewSupport, uploadScope = scope).also {
         // A chat that a window shows stays, or that window and the next one to open it would each have their own.
         feeds.values.filter { feed -> feed.windows == 0 && !feed.uploading }.dropLast(keptFeeds - 1).forEach(::drop)
         feeds[id] = it

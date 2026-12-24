@@ -41,6 +41,22 @@ class GitPanelTest {
         assertEquals(emptySet<Int>(), file.markedLines(listOf(LineComment(range.copy(path = "other")))))
     }
 
+    @Test fun `a comment keeps the side it was made on`() {
+        val moved = parseUnifiedDiff("--- a/a.go\n+++ b/a.go\n@@ -10,4 +10,5 @@\n+first\n-old\n+new\n same\n+more\n last\n end\n").single()
+        // Lines: header, +first, -old, +new, same, +more, last, end.
+        val same = moved.reference(4, 4, old = true)!!
+        assertEquals(FileReference("a.go", 11, 11, "same"), same)
+        assertEquals(FileReference("a.go", 12, 12, "same"), moved.reference(4, 4, old = false))
+        assertEquals(moved.reference(4, 4, old = false), moved.reference(4, 4))
+        val before = moved.reference(2, 6, old = true)!!
+        assertEquals(FileReference("a.go", 10, 12, "old\nsame\nlast"), before)
+        assertEquals(before, moved.reference(6, 2, old = true))
+        assertEquals(FileReference("a.go", 12, 14, "same\nmore\nlast"), moved.reference(4, 6, old = false))
+        assertNull(moved.reference(5, 5, old = true))
+        assertEquals(setOf(4), moved.markedLines(listOf(LineComment(same))))
+        assertEquals(setOf(2, 4, 6), moved.markedLines(listOf(LineComment(before))))
+    }
+
     @Test fun `back dismisses the current comment then file then panel without changing roots`() {
         val working = GitPanel(GitView.Working(repo.root))
         val diff = working.copy(path = file.path)

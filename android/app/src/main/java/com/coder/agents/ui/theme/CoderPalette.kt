@@ -36,6 +36,8 @@ data class CoderPalette(
     val gitMerged: Color,
     val gitAddedSurface: Color,
     val gitDeletedSurface: Color,
+    val gitAddedEmphasis: Color,
+    val gitDeletedEmphasis: Color,
 ) {
     internal val surfaceRaised: Color get() = if (this == CoderDarkPalette) surfaceSecondary else surfacePrimary
 }
@@ -74,6 +76,8 @@ val CoderDarkPalette = CoderPalette(
     gitMerged = Color(0xFFBF83FC),
     gitAddedSurface = Color(0xFF1F2F1F),
     gitDeletedSurface = Color(0xFF382423),
+    gitAddedEmphasis = Color(0xFF1F4F28),
+    gitDeletedEmphasis = Color(0xFF5F2F2E),
 )
 
 val CoderLightPalette = CoderPalette(
@@ -110,4 +114,6 @@ val CoderLightPalette = CoderPalette(
     gitMerged = Color(0xFF7E22CE),
     gitAddedSurface = Color(0xFFE2F7E2),
     gitDeletedSurface = Color(0xFFFFEBE9),
+    gitAddedEmphasis = Color(0xFFBDE8BC),
+    gitDeletedEmphasis = Color(0xFFFFCDCA),
 )
