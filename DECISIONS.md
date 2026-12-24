@@ -1551,5 +1551,5 @@ The product owner chose this over keeping the app open. It amends P53.
 - After three seconds a silent notification counts the files and shows the
   percentage. It names no file, because it also shows on the lock screen.
 - The upload itself stays in the app. Closing the app from the recent apps ends
-  it, and the file then offers Retry.
+  it, and the file leaves the draft, which never keeps unfinished uploads.
 - Android 13 has no such job, so uploads there still need the open app.

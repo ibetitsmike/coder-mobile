@@ -367,7 +367,8 @@ files upload to the workspace immediately. In a new chat they wait until
 creation. Removing a reference does not delete a file from the workspace.
 
 On Android 14 and later an upload goes on after you leave the app, and a
-notification shows its progress. Closing the app from the recent apps ends it.
+notification shows its progress. Closing the app from the recent apps ends it
+and drops the file from the draft.
 On Android 13, keep the app open while a big file uploads.
 
 Choose **+ > Workspace** to bind a workspace from the same organization.
