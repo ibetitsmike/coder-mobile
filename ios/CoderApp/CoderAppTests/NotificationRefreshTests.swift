@@ -15,6 +15,9 @@ actor RefreshServer: HTTPTransport {
     var offline: String?
     var backoff = false
     var paused = false
+    var answered = false
+    var workspace: Workspace
+    var bodies: [String] = []
     private var response: CheckedContinuation<Void, Never>?
 
     init() async throws {
@@ -28,6 +31,20 @@ actor RefreshServer: HTTPTransport {
         row.status = .running
         row.hasUnread = false
         chat = row
+        var space = try await demo.makeClient().send(API.getWorkspaces(q: "", limit: 1, offset: 0)).workspaces[0]
+        space.id = "workspace"
+        space.ownerID = user.id
+        space.dormantAt = nil
+        space.latestBuild.status = .failed
+        space.latestBuild.transition = .start
+        space.latestBuild.hasExternalAgent = nil
+        workspace = space
+    }
+
+    func answer() { answered = true }
+    func build(_ transition: WorkspaceTransition, at date: Date) {
+        workspace.latestBuild.transition = transition
+        workspace.latestBuild.createdAt = Timestamp(date: date)
     }
 
     func finish(at date: Date) {
@@ -57,7 +74,16 @@ actor RefreshServer: HTTPTransport {
             return (Data(), HTTPURLResponse(url: url, statusCode: 429, httpVersion: nil, headerFields: ["Retry-After": "7200"])!)
         }
         let data: Data
+        if request.httpMethod == "POST" { bodies.append(url.path() + " " + String(decoding: request.httpBody ?? Data(), as: UTF8.self)) }
         switch url.path() {
+        case "/api/v2/workspaces/workspace": data = try WireJSON.encoder.encode(workspace)
+        case "/api/v2/workspaces/workspace/builds": data = try WireJSON.encoder.encode(workspace.latestBuild)
+        case "/api/v2/chats/same/messages" where request.httpMethod == "POST": data = Data("{}".utf8)
+        case "/api/v2/chats/same/messages" where answered:
+            data = Data(#"""
+            {"messages":[{"id":10,"chat_id":"same","created_at":"2026-11-20T10:01:00Z","role":"user","content":[{"type":"text","text":"Postgres"}]}],
+            "queued_messages":[],"has_more":false}
+            """#.utf8)
         case "/api/v2/users/me": data = try WireJSON.encoder.encode(user)
         case "/api/v2/chats/same": data = try WireJSON.encoder.encode(chat)
         case "/api/v2/chats": data = try WireJSON.encoder.encode([chat])
@@ -129,6 +155,10 @@ struct NotificationRefreshTests {
         #expect(await h.run(2700))
         #expect(h.alerts.map { $0.0.kind } == [.question, .buildFailed])
         #expect(h.alerts.first?.0.body == "Which database?")
+        #expect(h.alerts.first?.0.action == .answer(chatID: "same", toolID: "q", choices: ["Postgres"]))
+        guard case .retryBuild("workspace", let failedAt)? = h.alerts.last?.0.action else { Issue.record("no retry"); return }
+        // The wire rounds the time.
+        #expect(abs(failedAt.timeIntervalSince(h.start.addingTimeInterval(1000))) < 1)
         let requests = await h.server.requests
         #expect(requests.count == 7)
         #expect(requests.allSatisfy { $0.httpMethod == "GET" })

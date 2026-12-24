@@ -22,14 +22,37 @@ public struct LocalAlert: Hashable, Sendable {
     public var link: URL?
     /// The completion sound is on.
     public var playsSound: Bool
+    public var action: AlertAction?
 
-    public init(identifier: String, kind: Kind, title: String, body: String, link: URL?, playsSound: Bool = false) {
+    public init(
+        identifier: String, kind: Kind, title: String, body: String, link: URL?, playsSound: Bool = false, action: AlertAction? = nil
+    ) {
         self.identifier = identifier
         self.kind = kind
         self.title = title
         self.body = body
         self.link = link
         self.playsSound = playsSound
+        self.action = action
+    }
+}
+
+/// What the user can do from the notification, without the app.
+public enum AlertAction: Codable, Hashable, Sendable {
+    /// Answers the question of one `ask_user_question` call.
+    case answer(chatID: String, toolID: String, choices: [String])
+    /// Repeats the build that had failed by that time.
+    case retryBuild(workspaceID: String, failedAt: Date)
+}
+
+/// The open question or plan a turn ended with.
+public struct PendingAlert: Hashable, Sendable {
+    public var body: String
+    public var action: AlertAction?
+
+    public init(body: String, action: AlertAction? = nil) {
+        self.body = body
+        self.action = action
     }
 }
 
@@ -65,9 +88,9 @@ public final class Notifier {
         public var settings: @MainActor () -> NotificationSettings
         /// True while the app is active and the chat is open on screen.
         public var isOnScreen: @MainActor (String) -> Bool
-        /// The notification body when the chat's last turn ended with an
-        /// open question or plan, else nil.
-        public var pendingInput: @Sendable (Chat) async -> String?
+        /// Set when the chat's last turn ended with an open question or
+        /// plan.
+        public var pendingInput: @Sendable (Chat) async -> PendingAlert?
         public var post: @MainActor (LocalAlert) -> Void
         /// Plays the completion sound in the app.
         public var chime: @MainActor () -> Void
@@ -80,7 +103,7 @@ public final class Notifier {
         public init(
             settings: @escaping @MainActor () -> NotificationSettings,
             isOnScreen: @escaping @MainActor (String) -> Bool,
-            pendingInput: @escaping @Sendable (Chat) async -> String?,
+            pendingInput: @escaping @Sendable (Chat) async -> PendingAlert?,
             post: @escaping @MainActor (LocalAlert) -> Void,
             chime: @escaping @MainActor () -> Void = {},
             pushActive: @escaping @MainActor (Date) -> Bool = { _ in false }
@@ -225,7 +248,7 @@ public final class Notifier {
 
     public func receiveSnapshot(
         _ chats: [Chat], announce: Bool, readAt: Timestamp = Timestamp(date: Date()),
-        questions: [String: String]? = nil, deferred: Set<String> = []
+        questions: [String: PendingAlert]? = nil, deferred: Set<String> = []
     ) {
         guard !stopped else { return }
         revision += 1
@@ -258,12 +281,14 @@ public final class Notifier {
         save()
     }
 
+    private static let autobuildFailureTemplate = "381df2a9-c0c0-4749-420f-80a9280c66f9"
+
     /// The inbox templates for a failed workspace build
     /// (`coderd/notifications/events.go:14-19`). The autobuild one goes to
     /// the workspace owner, the manual one to template admins
     /// (`provisionerdserver.go:1546-1594`).
     public static let buildFailureTemplates = [
-        "381df2a9-c0c0-4749-420f-80a9280c66f9",
+        autobuildFailureTemplate,
         "2faeee0f-26cb-4e96-821c-85ccb9f71513",
     ]
 
@@ -340,10 +365,15 @@ public final class Notifier {
         let settings = dependencies.settings()
         let kind: LocalAlert.Kind
         let link: URL?
+        var action: AlertAction?
         if Self.buildFailureTemplates.contains(notification.templateID) {
             guard settings.buildFailures, let workspaceID = notification.targets.first else { return }
             kind = .buildFailed
             link = AlertLink.workspace(workspaceID)
+            // The other template tells admins about someone else's workspace.
+            if notification.templateID == Self.autobuildFailureTemplate {
+                action = .retryBuild(workspaceID: workspaceID, failedAt: notification.createdAt.date)
+            }
         } else if notification.templateID == Self.agentMessageTemplate {
             guard settings.questions else { return }
             kind = .agentMessage
@@ -357,7 +387,8 @@ public final class Notifier {
             title: Self.plainText(fromMarkdown: notification.title),
             body: Self.plainText(fromMarkdown: notification.content),
             link: link,
-            playsSound: settings.completionSound
+            playsSound: settings.completionSound,
+            action: action
         ))
     }
 
@@ -403,12 +434,15 @@ public final class Notifier {
         present(chat, outcome, previousSummary: previousSummary, live: live, question: question)
     }
 
-    private func present(_ chat: Chat, _ outcome: TurnOutcome, previousSummary: String?, live: Bool, question: String?) {
+    private func present(_ chat: Chat, _ outcome: TurnOutcome, previousSummary: String?, live: Bool, question: PendingAlert?) {
         guard !stopped, !dependencies.pushActive(chat.updatedAt.date) else { return }
         let settings = dependencies.settings()
         var alert: LocalAlert?
         if settings.questions, let question {
-            alert = LocalAlert(identifier: Self.identifier(chat), kind: .question, title: chat.title, body: question, link: AlertLink.chat(chat.id))
+            alert = LocalAlert(
+                identifier: Self.identifier(chat), kind: .question, title: chat.title, body: question.body,
+                link: AlertLink.chat(chat.id), action: question.action
+            )
         } else if outcome == .failed ? settings.agentErrors : settings.finishedTurns {
             alert = LocalAlert(
                 identifier: Self.identifier(chat),
