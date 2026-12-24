@@ -94,8 +94,12 @@ public final class ComposerModel {
     }
     /// The compose draft's attachments survive an edit; an edit has its own
     /// (`ChatPageContent.tsx:544-668`).
-    var draftAttachments: [ComposerAttachment] = []
-    var editAttachments: [ComposerAttachment] = []
+    var draftAttachments: [ComposerAttachment] = [] {
+        didSet { cancelUploads(leaving: oldValue, for: draftAttachments) }
+    }
+    var editAttachments: [ComposerAttachment] = [] {
+        didSet { cancelUploads(leaving: oldValue, for: editAttachments) }
+    }
     public var notice: CoderToast?
     /// `refreshContextMutation.isPending` (`ChatPageContent.tsx:741`).
     public internal(set) var isRefreshingContext = false
@@ -150,6 +154,8 @@ public final class ComposerModel {
     private var isEditReasoningEffortDirty = false
     @ObservationIgnored private var mutationTail: Task<Void, Never>?
     @ObservationIgnored var uploadTasks: [UUID: Task<Void, Never>] = [:]
+    /// Starts a workspace file's upload again, by attachment.
+    @ObservationIgnored var uploadRetries: [UUID: @MainActor () -> Void] = [:]
     @ObservationIgnored var scrollToEnd: () -> Void = {}
     @ObservationIgnored private var promptCycle: PromptCycle?
     @ObservationIgnored private var dictationSnapshot: EditorContent?

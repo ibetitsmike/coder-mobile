@@ -443,7 +443,11 @@ private struct NewChatPage: View {
                 }
             }
             ForEach(model.attachments) { attachment in
-                AttachmentChip(attachment: attachment, onRemove: { model.removeAttachment(attachment.id) }) {
+                AttachmentChip(
+                    attachment: attachment,
+                    onRemove: { model.removeAttachment(attachment.id) },
+                    onRetry: model.canRetryAttachment(attachment) ? { model.retryAttachment(attachment.id) } : nil
+                ) {
                     await model.pasteInline(attachment.id, loading: $0) { selection }
                 }
             }

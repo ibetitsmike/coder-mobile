@@ -710,6 +710,16 @@ public final class NewChatModel {
         }
     }
 
+    /// Queues a workspace file for the next send after its upload failed.
+    public func retryAttachment(_ id: UUID) {
+        guard !isSubmitting, queuedWorkspaceFiles[id] != nil else { return }
+        updateAttachment(id) { $0.status = .uploaded }
+    }
+
+    public func canRetryAttachment(_ attachment: ComposerAttachment) -> Bool {
+        attachment.isFailed && queuedWorkspaceFiles[attachment.id] != nil
+    }
+
     public func removeAttachment(_ id: UUID) {
         uploadTasks[id]?.cancel()
         uploadTasks[id] = nil
@@ -972,8 +982,15 @@ public final class NewChatModel {
                 failedCount += 1
                 continue
             }
+            let id = file.id
+            updateAttachment(id) { $0.beginUpload() }
             do {
-                let response = try await service.uploadWorkspaceFile(chatID, file.name, file.mediaType, data)
+                let response = try await service.uploadWorkspaceFile(chatID, file.name, file.mediaType, data) { fraction in
+                    Task { @MainActor in self.updateAttachment(id) { $0.reportUploaded(fraction) } }
+                }
+                // Queued again: a failed send archives this chat, and the
+                // next one uploads the file to its own.
+                updateAttachment(id) { $0.status = .uploaded }
                 references.append(.workspaceFileReference(
                     path: response.path,
                     name: response.name,
@@ -983,7 +1000,7 @@ public final class NewChatModel {
                 ))
             } catch {
                 failedCount += 1
-                updateAttachment(file.id) { $0.status = .failed(attachmentUploadError(error)) }
+                updateAttachment(id) { $0.status = .failed(workspaceUploadError(error)) }
             }
         }
         guard failedCount > 0 else { return references }

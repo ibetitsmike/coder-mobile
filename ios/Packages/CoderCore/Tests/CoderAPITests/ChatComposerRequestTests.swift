@@ -296,6 +296,13 @@ struct ChatComposerRequestTests {
         )
     }
 
+    @Test("A workspace file upload waits longer for its answer")
+    func workspaceFileIdleTimeout() {
+        let upload = API.uploadChatWorkspaceFile(chatID: chatID, fileName: "a.zip", contentType: "", data: Data())
+        #expect(upload.urlRequest(baseURL: URL(string: "https://coder.example.com")!).timeoutInterval == 300)
+        #expect(API.getChatFile(fileID: "f1").urlRequest(baseURL: URL(string: "https://coder.example.com")!).timeoutInterval == 60)
+    }
+
     @Test("getChatFile decodes the raw body as data")
     func getChatFile() {
         let request = API.getChatFile(fileID: "f1")

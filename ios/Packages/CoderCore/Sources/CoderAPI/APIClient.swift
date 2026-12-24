@@ -144,34 +144,46 @@ public final class APIClient: Sendable {
         do { return try await credentials.refreshedToken(after: failedToken) } catch { throw .unauthenticated }
     }
 
+    /// `onBodySent` gets the count of body bytes sent so far. It starts over
+    /// when the request is sent again after a 401.
     @discardableResult
-    public func send<R: Decodable & Sendable>(_ request: APIRequest<R>) async throws(APIError) -> R {
-        let (data, _) = try await perform(request)
+    public func send<R: Decodable & Sendable>(
+        _ request: APIRequest<R>,
+        onBodySent: (@Sendable (_ bytes: Int64) -> Void)? = nil
+    ) async throws(APIError) -> R {
+        let (data, _) = try await perform(request, onBodySent: onBodySent)
         return try decode(request, data: data)
     }
 
     /// Sends the request and returns the raw body and response, applying the
     /// 401 refresh-and-retry once.
-    public func perform<R>(_ request: APIRequest<R>) async throws(APIError) -> (Data, HTTPURLResponse) {
+    public func perform<R>(
+        _ request: APIRequest<R>,
+        onBodySent: (@Sendable (_ bytes: Int64) -> Void)? = nil
+    ) async throws(APIError) -> (Data, HTTPURLResponse) {
         var token: String?
         if request.requiresAuth {
             guard let credentials else { throw .unauthenticated }
             do { token = try await credentials.accessToken() } catch { throw .unauthenticated }
         }
-        let first = try await transmit(prepare(request, token: token))
+        let first = try await transmit(prepare(request, token: token), onBodySent)
         if first.1.statusCode == 401, request.requiresAuth, let credentials, let token {
             let refreshed: String
             do { refreshed = try await credentials.refreshedToken(after: token) } catch {
                 throw Self.httpError(first.0, first.1)
             }
-            let second = try await transmit(prepare(request, token: refreshed))
+            let second = try await transmit(prepare(request, token: refreshed), onBodySent)
             return try Self.checked(second)
         }
         return try Self.checked(first)
     }
 
-    private func transmit(_ urlRequest: URLRequest) async throws(APIError) -> (Data, HTTPURLResponse) {
+    private func transmit(
+        _ urlRequest: URLRequest,
+        _ onBodySent: (@Sendable (_ bytes: Int64) -> Void)?
+    ) async throws(APIError) -> (Data, HTTPURLResponse) {
         do {
+            if let onBodySent { return try await transport.send(urlRequest, onBodySent: onBodySent) }
             return try await transport.send(urlRequest)
         } catch let error as APIError {
             throw error

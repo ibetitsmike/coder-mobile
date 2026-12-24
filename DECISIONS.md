@@ -1472,3 +1472,17 @@ stack of thumbnails, the expired state and the workspace file chip follow
   disk. Nothing of an attachment stays on the device unless it is saved.
 - A video the user sends goes into the workspace, as before. The server has no
   route to read it back, so it has a preview only before it is sent.
+
+### P54 iOS: large files upload to the workspace (2026-12-24)
+
+A file that goes to the chat's workspace has no size cap in the app.
+
+- The app maps a copy of a picked file instead of reading it into memory.
+- The chip shows the percent sent and a thin bar.
+- The connection may stay silent for 5 minutes, where the system's default is
+  60 seconds: the server answers only once the workspace has the whole file.
+- A 413 without a server message says that a proxy refused the file, and a
+  dropped connection says so. A failed file has a Retry button. In New chat it
+  queues the file for the next send.
+- A file queued in New chat reads "Waiting to upload...", not "In workspace".
+- An upload does not go on while iOS suspends the app.
