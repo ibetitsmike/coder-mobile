@@ -175,7 +175,7 @@ internal class SignedIn(
             pages.feed(query, session::request)
         },
         WorkspaceDetailFeed(session, builds.requests, regions = proxies.region, protocol = portProtocol),
-        NewChat(session, read, skills, writes, save),
+        NewChat(session, read, skills, writes, savedDrafts, scope, save),
         JumpSearch(chats = { chats.page(ChatQuery(search = it), 0).rows },
             workspaces = { pages.load(WorkspaceQuery(search = it), 0, session::request).rows }),
     ).also(homes::add)

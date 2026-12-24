@@ -3,6 +3,7 @@ package com.coder.agents.conversation
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.auth.Session
 import com.coder.agents.auth.optionalRequest
@@ -12,10 +13,14 @@ import com.coder.agents.wire.decodeOrganizations
 import com.coder.agents.wire.validResourceId
 import java.io.IOException
 import com.coder.agents.workspaces.BuildRequests
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONException
@@ -74,6 +79,9 @@ internal class NewChat(
     private val preference: (String) -> String?,
     private val skillDirectory: SkillDirectory = SkillDirectory(session),
     internal val writes: ProviderKeyWrites = ProviderKeyWrites(),
+    private val savedDrafts: ChatDraftStore? = null,
+    // Outlives the screen, whose last change is saved as it closes.
+    private val scope: CoroutineScope = CoroutineScope(Dispatchers.Unconfined),
     private val save: (String, String?) -> Unit,
 ) {
     private val origin = session.account.origin
@@ -125,6 +133,45 @@ internal class NewChat(
     private var beforeEntry: String? = null
     private var entryApplied = false
 
+    // The form has one draft of its own and one for each project it opens from (NewChatModel.swift, draftStorageKey).
+    private val slot get() = entry?.let { "new-chat:${it.id}" } ?: "new-chat"
+    /** The drafts read so far, with the local files that cannot be saved. */
+    private val drafts = mutableMapOf<String, SavedDraft>()
+
+    suspend fun restoreDraft() {
+        val key = slot
+        if (key in drafts) return
+        val saved = savedDrafts?.find(key) ?: SavedDraft()
+        if (key in drafts) return
+        drafts[key] = saved
+        if (key == slot) showDraft()
+    }
+
+    private fun showDraft() {
+        val saved = drafts[slot] ?: SavedDraft()
+        val organization = state.organization ?: preference("agents.selected-organization-id") ?: saved.organization
+        state = state.copy(organization = organization,
+            draft = if (organization == saved.organization) saved.draft else saved.draft.withoutOrganization())
+    }
+
+    private fun keepDraft() {
+        // Before it is read, the saved draft must not be replaced by an empty one.
+        if (state.submitting || slot !in drafts) return
+        val ownProject = entry != null && (!entryApplied || state.project == entry?.id)
+        val draft = if (ownProject) state.draft else state.draft.dropSkills(setOf(SkillSource.Project))
+        val kept = SavedDraft(draft.parked(), state.organization)
+        drafts[slot] = kept
+        val key = slot
+        if (savedDrafts != null) scope.launch { savedDrafts.save(key, kept.draft, kept.organization) }
+    }
+
+    suspend fun saveDrafts() {
+        snapshotFlow { state.takeUnless { it.submitting }?.let { SavedDraft(it.draft, it.organization) } }.filterNotNull().collect {
+            keepDraft()
+            delay(250)
+        }
+    }
+
     /** A provider key or model override change can move the models while the form keeps its draft. */
     val stale get() = keysVersion != writes.version
     private var keysVersion = writes.version
@@ -132,6 +179,7 @@ internal class NewChat(
     suspend fun load() {
         keysVersion = writes.version
         if (state.submitting || state.created != null) return
+        restoreDraft()
         state = state.copy(loading = true, setup = null, failed = false, denied = false, error = null)
         try {
             // The draft can change while this loads, so only the loaded values go in.
@@ -205,10 +253,12 @@ internal class NewChat(
     fun enter(project: ChatProject) {
         val organization = project.organization ?: return
         if (state.submitting || entry?.id == project.id) return
+        keepDraft()
         if (entry == null) beforeEntry = state.organization
         entry = project
         entryApplied = false
         if (state.organization == organization) state = state.copy(loading = true) else switchOrganization(organization)
+        showDraft()
     }
 
     private fun switchOrganization(id: String) {
@@ -286,9 +336,10 @@ internal class NewChat(
         if (state.canDraft) state = state.copy(draft = change(state.draft))
     }
 
-    fun share(text: String, images: List<DraftFile>) {
+    suspend fun share(text: String, images: List<DraftFile>) {
         if (state.submitting) return
         if (state.created != null) clear()
+        restoreDraft()
         val draft = state.draft
         val prompt = when {
             text.isBlank() -> draft.text
@@ -353,6 +404,7 @@ internal class NewChat(
                 if (!validResourceId(created)) throw IOException()
                 if (deferred.isNotEmpty()) sendDeferred(created, deferred, input, current.mcpIds)
                 state = NewChatState(created = created, loading = false)
+                keepDraft()
             } catch (e: IOException) {
                 state = state.copy(submitting = false, failed = true, error = (e as? HttpFailure)?.apiMessage)
             } catch (_: JSONException) {
@@ -392,10 +444,9 @@ internal class NewChat(
     fun clear() {
         if (state.submitting) return
         speak(false)
-        val draft = state.draft.interruptedUploads().dropSkills(setOf(SkillSource.Project))
-        val organization = if (entry != null) beforeEntry else state.organization
-        state = NewChatState(organization = organization,
-            draft = if (organization == state.organization) draft else draft.withoutOrganization())
+        keepDraft()
+        state = NewChatState(organization = if (entry != null) beforeEntry else state.organization)
         entry = null
+        showDraft()
     }
 }
