@@ -1385,8 +1385,11 @@ glyph unnecessary (2026-12-23). This changes P9, P12, P13 and P14 for iOS:
   The picker and VoiceOver still name it. At accessibility sizes the bars stay
   beside the name.
 - The MCP chip is a pill with the icons of the servers that are on, side by
-  side as on Android (P45). More than three end in "+N". In an open chat a short
-  row shows two or one before the pill leaves. With none on it reads "Add MCPs".
+  side as on Android (P45). More than three end in "+N". With none on it reads
+  "Add MCPs", which an open chat shows only with room.
+- In an open chat the pill always shows while a server is on (product owner,
+  2026-12-24): first the model name truncates, to about five characters, then
+  the pill shows two icons or one, then it moves to a row under the controls.
 - Context usage is the web's bar with its compaction marker at every width, in
   place of the ring and the percentage. The context sheet has the percentage.
 - The bar's fill also carries the pinned context's state: the warning color for
