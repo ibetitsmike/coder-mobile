@@ -10,6 +10,8 @@
     <string name="conversation_retry_older">Retry loading earlier messages</string>
     <string name="conversation_edit">Edit message</string>
     <string name="conversation_copy">Copy message</string>
+    <string name="conversation_previous">Jump to previous user message</string>
+    <string name="conversation_next">Jump to next user message</string>
     <string name="conversation_end">Scroll to bottom</string>
     <string name="conversation_malformed">Failed to parse a chat stream update. Reconnecting.</string>
     <string name="conversation_disconnected">Chat stream disconnected. Reconnecting…</string>
