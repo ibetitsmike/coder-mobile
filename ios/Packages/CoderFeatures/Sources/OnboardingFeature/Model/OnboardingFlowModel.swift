@@ -58,7 +58,8 @@ public final class OnboardingFlowModel {
     private let defaults: UserDefaults
 
     /// `startAtURL` makes 02 the root, for adding a deployment or signing in
-    /// again, so Welcome is not reachable.
+    /// again, so Welcome is not reachable. `onOpenSaved` enters a recent
+    /// deployment that is still signed in, or returns false.
     public init(
         auth: AuthService,
         startAtURL: Bool,
@@ -66,6 +67,7 @@ public final class OnboardingFlowModel {
         onCancel: (@MainActor () -> Void)? = nil,
         onTryDemo: (@MainActor () -> Void)? = nil,
         onForget: @escaping @MainActor (SavedAccount) -> Void = { _ in },
+        onOpenSaved: @escaping @MainActor (DeploymentID) -> Bool = { _ in false },
         onSessionExpired: @escaping @Sendable (DeploymentID) async -> Void,
         defaults: UserDefaults = .standard,
         onFinish: @escaping @MainActor (OnboardingResult, _ requireBiometry: Bool) -> Void
@@ -85,6 +87,7 @@ public final class OnboardingFlowModel {
             input: DeploymentAddress(prefill)?.fieldText ?? prefill,
             recents: Self.recents(auth.accounts),
             check: { address in await owner.model?.check(address) },
+            openSaved: { recent in DeploymentID(baseURL: recent.address.baseURL).map(onOpenSaved) ?? false },
             removeRecent: { recent in owner.model?.removeRecent(recent) }
         )
         owner.model = self

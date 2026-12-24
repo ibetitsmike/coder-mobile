@@ -101,6 +101,15 @@ struct OnboardingFlowModelTests {
         #expect(reachable.detail?.hasSuffix(" ms") == true)
     }
 
+    @Test(arguments: [(signedOut: false, opens: true), (true, true), (false, false)])
+    func aRecentDeploymentOpensWithoutACheckWhileSignedIn(signedOut: Bool, opens: Bool) async throws {
+        let address = try #require(DeploymentAddress("https://coder.example.com"))
+        var checks = 0
+        let model = DeploymentURLModel(check: { _ in checks += 1; return nil }, openSaved: { _ in opens })
+        await model.choose(RecentDeployment(address: address, lastUsedAt: .now, signedOut: signedOut))
+        #expect(checks == (opens && !signedOut ? 0 : 1))
+    }
+
     @Test func aMetadata404ReportsOAuthDisabledWithDiagnostics() async throws {
         let server = StubTransport()
         try scriptHappyDeployment(server)

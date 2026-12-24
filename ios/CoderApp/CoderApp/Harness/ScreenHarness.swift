@@ -752,7 +752,7 @@ enum ScreenHarness {
                 "Debug-Lock-TouchID": .biometry(.touchID),
                 "Debug-Lock-Passcode": .passcode,
             ]
-            return methods[id].map { AnyView(AppLockScreen(method: $0, isEvaluating: false, onUnlock: {})) }
+            return methods[id].map { AnyView(AppLockScreen(method: $0, host: "dev.coder.com", isEvaluating: false, onUnlock: {}, onSignOut: {})) }
         },
         Route(ids: ["Agents-SettingsGeneral"]) { _ in
             AnyView(HarnessSettings(section: .general))

@@ -39,7 +39,10 @@ struct AppRootView: View {
                 .environment(\.remoteIcons, session.icons)
                 .environment(\.agentPreferences, session.agentPreferences)
                 .id(session.id)
-                .modifier(AppLockModifier(isEnabled: model.requireBiometry, isLocked: $model.isLocked))
+                .modifier(AppLockModifier(
+                    isEnabled: model.requireBiometry, host: session.account.deployment.displayHost,
+                    isSigningOut: model.isSigningOut, onSignOut: { Task { await model.signOut() } }, isLocked: $model.isLocked
+                ))
         }
     }
 

@@ -220,7 +220,7 @@ struct SignedInShell: View {
             }
         }
         .onChange(of: session.areExperimentsSettled) { openPendingLink() }
-        .onChange(of: session.externalRoute, initial: true) { _, route in
+        .onChange(of: app.isLocked ? nil : session.externalRoute, initial: true) { _, route in
             guard let route else { return }
             session.externalRoute = nil
             follow(route)
@@ -263,7 +263,10 @@ struct SignedInShell: View {
                 Task { await session.refreshNotifications() }
                 Task { await session.inbox.refresh() }
             }
-            if new == .background { recordForBackground() }
+            if new == .background {
+                recordForBackground()
+                QuickActions.shared.refresh(app)
+            }
         }
         .onAppear {
             app.bootstrapIfNeeded()
@@ -735,9 +738,12 @@ struct SignedInShell: View {
     // MARK: Shortcuts
 
     /// A destination asked for by Siri, a shortcut, a control or a
-    /// notification. Only a workspace opens without access to Agents.
+    /// notification. Only workspaces open without access to Agents.
     private func follow(_ route: ExternalRoute) {
-        let needsAgents = if case .workspace = route { false } else { true }
+        let needsAgents = switch route {
+        case .workspace, .workspaces: false
+        default: true
+        }
         guard !needsAgents || session.canUseAgents != false else { return }
         switch route {
         case .chat(let id, let voiceMode):
@@ -751,6 +757,9 @@ struct SignedInShell: View {
         case .agents:
             showsNewChat = false
             selection = .agents
+        case .workspaces:
+            showsNewChat = false
+            selection = .workspaces
         case .newChatLink(let link):
             pendingLink = link
             openPendingLink()
