@@ -340,6 +340,7 @@ private fun ComposerNotices(view: ConversationView, feed: ConversationFeed) {
             is EditMessage -> state.editing?.historyId == error.action.id && view.canSend
             is Spoken -> view.canSpeak
             is WorkspaceChange -> view.accepts(error.action)
+            is ContextAction -> view.accepts(error.action)
             Submission.Plan -> view.editable && state.connected
             Submission.Interrupt -> view.canInterrupt
             is QueueChange, is ToolReply -> false
@@ -388,7 +389,8 @@ internal fun EditAndQueue(view: ConversationView, onCancel: (ComposerEdit) -> Un
     QueuedMessages(view, onChange)
 }
 
-private fun Submission.failureLabel() = when (this) {
+private fun Submission.failureLabel(): Int = when (this) {
+    is ContextAction -> command.failureLabel()
     is WorkspaceChange -> R.string.workspace_binding_failed
     Submission.Plan -> R.string.composer_plan_failed
     ChatCommand.Clear -> R.string.command_clear_failed
