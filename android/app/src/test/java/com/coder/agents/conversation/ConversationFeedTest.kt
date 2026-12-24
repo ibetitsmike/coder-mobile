@@ -9,6 +9,7 @@ import com.coder.agents.chats.ChatWatch
 import com.coder.agents.chats.DiffRef
 import com.coder.agents.chats.decodeWatch
 import com.coder.agents.git.GitPanel
+import com.coder.agents.workspaces.BuildStatus
 import java.io.IOException
 import java.time.Instant
 import java.util.concurrent.CountDownLatch
@@ -703,14 +704,15 @@ class ConversationFeedTest {
         withTimeout(6000) {
             val job = launch { feed.run() }
             opened.receive()
-            feed.view.first { it.canAttach && it.uploadGate == UploadGate.Closed }
-            val file = DraftFile(TestFile("application/zip"), FileInfo("a.zip", "application/zip"), deferred = true)
-            feed.edit { it.copy(text = "Look", files = listOf(file)) }
-            assertFalse(feed.view.value.canSend)
             val workspace = workspaces.receive()
+            // The first read of the workspace has no build yet and must not come after this.
+            feed.view.first { it.canAttach && it.workspace != null }
             workspace.listener.onMessage(workspace, """{"type":"data","data":{"id":"work","name":"example",
                 "latest_build":{"status":"starting","transition":"start"}}}""")
-            feed.view.first { it.uploadGate == UploadGate.Starting }
+            feed.view.first { it.workspace?.status == BuildStatus.Starting }
+            val file = DraftFile(TestFile("application/zip"), FileInfo("a.zip", "application/zip"), issue = UploadIssue.NoWorkspace)
+            feed.edit { it.copy(text = "Look", files = listOf(file)) }
+            assertFalse(feed.view.first { it.composer.draft.files.single().deferred }.canSend)
             current.set(record(""))
             feed.refresh()
             val view = feed.view.first { it.uploadGate == null && !it.composer.draft.files.single().deferred }
