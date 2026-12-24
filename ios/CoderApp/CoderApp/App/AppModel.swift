@@ -352,6 +352,9 @@ final class AppModel {
     private(set) var accounts: [SavedAccount] = []
     /// Another app's share waits for a new chat page to take it.
     private(set) var hasShares = false
+    /// The lock covers an open page without removing it, so the page must
+    /// not take a share, and upload its files, before the app is unlocked.
+    var canTakeShares: Bool { hasShares && !isLocked }
     /// Set by a share until a shell has gone to the new chat page for it.
     var opensShare = false
     var requireBiometry: Bool {

@@ -692,15 +692,18 @@ public final class NewChatModel {
         }
     }
 
-    private func queueWorkspaceFile(
+    /// With `keepsWithoutWorkspace` the file stays, as failed, until the
+    /// user picks a workspace; without it the file is refused.
+    func queueWorkspaceFile(
         name: String,
         mediaType: String,
         size: Int,
+        keepsWithoutWorkspace: Bool = false,
         load: @escaping @Sendable (Int?) async throws -> AttachmentBytes
     ) {
-        guard canUploadWorkspaceFiles || canHoldWorkspaceFiles else {
+        if !canUploadWorkspaceFiles, !canHoldWorkspaceFiles {
             notice = CoderToast(style: .error, text: L10n.string("newChat.workspaceFile.unavailable"))
-            return
+            guard keepsWithoutWorkspace else { return }
         }
         let attachment = ComposerAttachment(name: name, mediaType: mediaType, size: Int64(size), route: .workspace, status: .processing)
         attachments.append(attachment)
@@ -713,7 +716,8 @@ public final class NewChatModel {
                 self.queuedWorkspaceFiles[id] = bytes.data
                 self.updateAttachment(id) {
                     $0.size = Int64(bytes.data.count)
-                    $0.status = .uploaded
+                    $0.status = self.canUploadWorkspaceFiles || self.canHoldWorkspaceFiles
+                        ? .uploaded : .failed(L10n.string("newChat.workspaceFile.unavailable"))
                 }
                 self.settleQueuedWorkspaceFiles()
             } catch {
@@ -795,6 +799,8 @@ public final class NewChatModel {
         let queued = attachments.filter { $0.route == .workspace }
         guard !queued.isEmpty else { return }
         guard !canUploadWorkspaceFiles, !canHoldWorkspaceFiles else {
+            // One that failed, or came without a workspace, goes to this one.
+            for file in queued where canRetryAttachment(file) { updateAttachment(file.id) { $0.status = .uploaded } }
             settleQueuedWorkspaceFiles()
             return
         }

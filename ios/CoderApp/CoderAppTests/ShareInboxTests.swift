@@ -62,6 +62,11 @@ struct ShareInboxTests {
         app.open(URL(string: "\(try #require(Bundle.main.bundleIdentifier))://share")!)
         #expect(app.opensShare)
 
+        app.isLocked = true
+        #expect(!app.canTakeShares)
+        app.isLocked = false
+        #expect(app.canTakeShares)
+
         app.select(try h.add("one.test", .init()))
         let model = try #require(app.accountSession).makeNewChat()
         model.text = ""

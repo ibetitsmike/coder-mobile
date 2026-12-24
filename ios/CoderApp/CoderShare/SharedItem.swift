@@ -29,8 +29,15 @@ enum SharedItem {
             let base = provider.suggestedName.map { ($0 as NSString).deletingPathExtension }
             return .file(try place(ShareInbox.fileName(suggested: base, file: URL(filePath: "image.png")), in: directory) { try data.write(to: $0) })
         }
-        guard let type = types.first else { throw CocoaError(.fileReadUnknown) }
-        return .file(try await copyFile(provider, type, into: directory))
+        if let type = types.first { return .file(try await copyFile(provider, type, into: directory)) }
+        // A file known only by where it is.
+        return .file(try await loadItem(provider, .fileURL) { item in
+            guard let url = item as? URL ?? (item as? Data).flatMap({ URL(dataRepresentation: $0, relativeTo: nil) }) else { return nil }
+            let hasAccess = url.startAccessingSecurityScopedResource()
+            defer { if hasAccess { url.stopAccessingSecurityScopedResource() } }
+            guard (try? url.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true else { return nil }
+            return try? place(url.lastPathComponent, in: directory) { try FileManager.default.copyItem(at: url, to: $0) }
+        })
     }
 
     /// `loadObject` refuses the strings and images that apps put in a share

@@ -1541,6 +1541,8 @@ A stopped workspace also takes files, in a chat and in New chat.
   files. It has no form of its own. It opens the app on New chat, where the
   text joins the draft on a new line and the files attach as picked ones do.
 - A page's title goes above its link.
+- A file that can only go to a workspace stays on the draft without one, and
+  joins the workspace the user picks.
 - The share waits for sign-in, for the app lock and for the page to load, for
   up to a day. Closing New chat before the page takes it drops it. The demo
   does not take it.

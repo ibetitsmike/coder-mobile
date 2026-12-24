@@ -122,7 +122,7 @@ extension View {
     /// Adds what other apps share to `model`'s draft once the page has
     /// loaded and takes files.
     func takesShares(from app: AppModel?, into model: NewChatModel) -> some View {
-        onChange(of: app?.hasShares == true && !model.isInputDisabled, initial: true) { _, takes in
+        onChange(of: app?.canTakeShares == true && !model.isInputDisabled, initial: true) { _, takes in
             if takes { app?.takeShares(into: model) }
         }
     }
