@@ -40,6 +40,7 @@ import com.coder.agents.conversation.NewChat
 import com.coder.agents.conversation.NewChatRequests
 import com.coder.agents.conversation.ProviderKeyWrites
 import com.coder.agents.conversation.RecentModels
+import com.coder.agents.conversation.RunningUploads
 import com.coder.agents.conversation.SettingsRows
 import com.coder.agents.conversation.SkillDirectory
 import com.coder.agents.demo.DemoServer
@@ -251,6 +252,7 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
     private var launched: AuthorizationRequest? = null
 
     init {
+        RunningUploads.onBegin = { scheduleUploadJob(application) }
         viewModelScope.launch {
             try {
                 val accounts = saved.load()

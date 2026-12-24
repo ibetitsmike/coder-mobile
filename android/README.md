@@ -362,9 +362,13 @@ a screenshot, shows in the tool's step and opens the same way.
 Chat attachments upload as soon as you select them. Other file types, such
 as ZIP archives, require a running workspace. If the attached workspace is
 stopped, choose **Start workspace** under the file, and it uploads when the
-workspace is ready. There is no size limit in the app. Keep the app open while a
-big file uploads. In an existing chat they upload to that workspace immediately. In a new chat the upload waits until
+workspace is ready. There is no size limit in the app. In an existing chat,
+files upload to the workspace immediately. In a new chat they wait until
 creation. Removing a reference does not delete a file from the workspace.
+
+On Android 14 and later an upload goes on after you leave the app, and a
+notification shows its progress. Closing the app from the recent apps ends it.
+On Android 13, keep the app open while a big file uploads.
 
 Choose **+ > Workspace** to bind a workspace from the same organization.
 Select it again to detach. A draft's uploaded workspace files are available

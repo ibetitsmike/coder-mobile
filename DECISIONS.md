@@ -1540,3 +1540,16 @@ A stopped workspace also takes files, in a chat and in New chat.
 - There is no Stop: iOS has no notification for a working chat.
 - A notification the server pushes has no buttons, as the server would have to
   name them.
+
+### P57 Android uploads go on in the background (2026-12-24)
+
+The product owner chose this over keeping the app open. It amends P53.
+
+- On Android 14 and later a user-initiated data transfer job runs while files
+  upload, so the system does not freeze the app. It has no time limit, unlike a
+  `dataSync` foreground service, and needs no declaration in Play.
+- After three seconds a silent notification counts the files and shows the
+  percentage. It names no file, because it also shows on the lock screen.
+- The upload itself stays in the app. Closing the app from the recent apps ends
+  it, and the file then offers Retry.
+- Android 13 has no such job, so uploads there still need the open app.

@@ -449,28 +449,30 @@ internal class NewChat(
         val deferred = draft.files.filter { it.deferred && it.workspace }
         state = current.copy(submitting = true, failed = false, error = null)
         withContext(NonCancellable) {
-            try {
-                for (file in draft.files.filter { it.staged }) {
-                    val result = session.upload(file.copy(deferred = false), options.organization, model.providerType, null, null)
-                    state = state.copy(draft = state.draft.replace(file, result))
-                    if (result.issue != null) {
-                        state = state.copy(submitting = false)
-                        return@withContext
+            RunningUploads.track(draft.files.filter { it.deferred }) {
+                try {
+                    for (file in draft.files.filter { it.staged }) {
+                        val result = session.upload(file.copy(deferred = false), options.organization, model.providerType, null, null)
+                        state = state.copy(draft = state.draft.replace(file, result))
+                        if (result.issue != null) {
+                            state = state.copy(submitting = false)
+                            return@track
+                        }
                     }
+                    val input = TurnInput(draft.text, model.id, current.effort, state.draft.uploaded, draft.skills)
+                    val request = requests.create(options.organization, input, current.mcpIds, current.workspace, project, current.planning,
+                        deferred = deferred.isNotEmpty())
+                    val created = JSONObject(session.request(request)).getString("id")
+                    if (!validResourceId(created)) throw IOException()
+                    if (deferred.isNotEmpty()) sendDeferred(created, deferred, input, current.mcpIds)
+                    recentModels.record(model.id)
+                    state = NewChatState(created = created, loading = false)
+                    keepDraft()
+                } catch (e: IOException) {
+                    state = state.copy(submitting = false, failed = true, error = (e as? HttpFailure)?.apiMessage)
+                } catch (_: JSONException) {
+                    state = state.copy(submitting = false, failed = true)
                 }
-                val input = TurnInput(draft.text, model.id, current.effort, state.draft.uploaded, draft.skills)
-                val request = requests.create(options.organization, input, current.mcpIds, current.workspace, project, current.planning,
-                    deferred = deferred.isNotEmpty())
-                val created = JSONObject(session.request(request)).getString("id")
-                if (!validResourceId(created)) throw IOException()
-                if (deferred.isNotEmpty()) sendDeferred(created, deferred, input, current.mcpIds)
-                recentModels.record(model.id)
-                state = NewChatState(created = created, loading = false)
-                keepDraft()
-            } catch (e: IOException) {
-                state = state.copy(submitting = false, failed = true, error = (e as? HttpFailure)?.apiMessage)
-            } catch (_: JSONException) {
-                state = state.copy(submitting = false, failed = true)
             }
         }
     }
