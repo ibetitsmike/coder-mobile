@@ -97,6 +97,9 @@ A single tool gets one line. Longer runs highlight up to two items,
 such as an edit or a failed command. The header counts model steps, while the totals count tool calls. A step can run several commands.
 Retried failures still count in the total. Canceled commands do not.
 
+The arrows below your messages jump to your previous or next message, and
+load earlier messages when needed.
+
 In **Settings > Skills**, tap a personal skill to edit its `SKILL.md` or
 choose **Add skill** to paste or import a file. Use the switches to control
 which skills are available to agents. Organization skills are read-only;

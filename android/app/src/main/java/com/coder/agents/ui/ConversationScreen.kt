@@ -7,6 +7,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -289,6 +290,7 @@ private fun BoxScope.ConversationThread(view: ConversationView, history: Convers
     val items = remember(rows, expandedWork) {
         rows.threadItems { row -> row.expansionKeys.asReversed().firstNotNullOfOrNull { expandedWork[it] } == true }
     }
+    val neighbors = remember(rows) { rows.messageNeighbors() }
     val working = rows.any { it.working }
     val quietView = remember(view) { view.forRows(live = false) }
     val liveView = remember(view) { view.forRows(live = true) }
@@ -300,9 +302,11 @@ private fun BoxScope.ConversationThread(view: ConversationView, history: Convers
     val openedWork by rememberUpdatedState(opened?.let { items.openedWork(it, view.active) })
     var lastScroll by rememberSaveable { mutableIntStateOf(0) }
     var anchor by remember(history.resetVersion) { mutableStateOf<ThreadAnchor?>(null) }
+    // The message whose previous one is still on an older page.
+    var jumpFrom by remember(history.resetVersion) { mutableStateOf<String?>(null) }
     fun earlier() {
         // A prepend can grow the first read group upward. Pin a later visible row instead.
-        anchor = if (list.canScrollForward) {
+        anchor = if (jumpFrom == null && list.canScrollForward) {
             list.layoutInfo.visibleItemsInfo.lastOrNull { it.contentType in anchors }
                 ?.let { ThreadAnchor(it.key, it.offset) }
         } else null
@@ -336,6 +340,7 @@ private fun BoxScope.ConversationThread(view: ConversationView, history: Convers
     LaunchedEffect(view.composer.scroll) {
         if (view.composer.scroll > lastScroll) {
             opened = null
+            jumpFrom = null
             follow = true
             list.requestScrollToItem(Int.MAX_VALUE)
         }
@@ -353,6 +358,43 @@ private fun BoxScope.ConversationThread(view: ConversationView, history: Convers
             withFrameNanos { }
             snapshotFlow { list.canScrollBackward }.collect { canScroll -> if (!canScroll) earlier() }
         }
+    }
+    val messageIndex by rememberUpdatedState { key: String ->
+        val index = items.indexOfFirst { it.key == key }
+        if (index < 0 || view.paging == Paging.Ready) index else index + 1
+    }
+    fun jumpTo(key: String) {
+        jumpFrom = null
+        follow = false
+        scope.launch {
+            val index = messageIndex(key)
+            if (index < 0) return@launch
+            list.animateScrollToItem(index)
+            // An older page can land during the animation.
+            val moved = messageIndex(key)
+            if (moved >= 0 && moved != index) list.scrollToItem(moved)
+        }
+    }
+    fun jumpToOlder(from: String) {
+        jumpFrom = from
+        anchor = null
+        follow = false
+        scope.launch { list.animateScrollToItem(0) }
+    }
+    LaunchedEffect(jumpFrom, neighbors, start, view.paging) {
+        val from = jumpFrom ?: return@LaunchedEffect
+        val previous = neighbors[from]?.previous
+        when {
+            previous != null -> {
+                list.scrollToItem(messageIndex(previous))
+                jumpFrom = null
+            }
+            view.paging == Paging.Ready && history.hasMore -> earlier()
+            view.paging != Paging.Loading -> jumpFrom = null
+        }
+    }
+    LaunchedEffect(list) {
+        list.interactionSource.interactions.collect { if (it is DragInteraction.Start) jumpFrom = null }
     }
     val colors = CoderTheme.colors
     val type = CoderTheme.type
@@ -403,7 +445,11 @@ private fun BoxScope.ConversationThread(view: ConversationView, history: Convers
                     is ThreadItem.Row -> {
                         val row = item.row
                         val keep = { if (row.key !in keptWork) keptWork = keptWork + row.key }
-                        ConversationRow(item, rowView, transcript, rowTools, feed, receipts, keep) {
+                        val near = neighbors[row.key]
+                        val previous = near?.previous?.let { { jumpTo(it) } }
+                            ?: if (near != null && history.hasMore) ({ jumpToOlder(row.key) }) else null
+                        val next = near?.next?.let { { jumpTo(it) } }
+                        ConversationRow(item, rowView, transcript, rowTools, feed, receipts, keep, previous, next) {
                             if (!item.expanded) follow = false
                             opened = if (item.expanded) null else row.expansionKeys.first()
                             keep()
@@ -431,6 +477,7 @@ private fun BoxScope.ConversationThread(view: ConversationView, history: Convers
     // Growing text can overflow for one layout pass before the follow scroll lands.
     if (!follow && list.canScrollForward) {
         FilledIconButton(onClick = { scope.launch {
+            jumpFrom = null
             list.animateScrollToItem(list.layoutInfo.totalItemsCount - 1)
             follow = true
             list.requestScrollToItem(Int.MAX_VALUE)
@@ -474,7 +521,7 @@ private fun RetryInfo(retry: TurnRetry) {
 
 @Composable
 private fun ConversationRow(item: ThreadItem.Row, view: ConversationView, transcript: Transcript, tools: Transcript.Tools,
-    feed: ConversationFeed?, receipts: ReceiptCache, keep: () -> Unit, toggle: () -> Unit) {
+    feed: ConversationFeed?, receipts: ReceiptCache, keep: () -> Unit, onPrevious: (() -> Unit)?, onNext: (() -> Unit)?, toggle: () -> Unit) {
     val row = item.row
     val colors = CoderTheme.colors
     val style = if (row.role == "system") Modifier.border(1.dp, colors.borderDefault, RoundedCornerShape(8.dp)).padding(12.dp)
@@ -503,7 +550,8 @@ private fun ConversationRow(item: ThreadItem.Row, view: ConversationView, transc
         if (row.role == "user") UserAttachments(row.blocks)
         val editId = row.editableId?.takeIf { feed != null && view.historyDraft(it) != null }
         val pills = row.pills.takeIf { !item.joined }
-        if (row.copyText != null || pills != null || editId != null) {
+        val jumps = onPrevious != null || onNext != null
+        if (row.copyText != null || pills != null || editId != null || jumps) {
             FlowRow(Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp, if (row.role == "user") Alignment.End else Alignment.Start)) {
                 if (editId != null && feed != null) IconButton(onClick = { feed.editHistory(editId) }) {
@@ -511,9 +559,22 @@ private fun ConversationRow(item: ThreadItem.Row, view: ConversationView, transc
                         Modifier.size(20.dp), tint = colors.contentSecondary)
                 }
                 row.copyText?.let { CopyButton(it, stringResource(R.string.conversation_copy)) }
+                if (jumps) {
+                    JumpButton(R.string.conversation_previous, up = true, onPrevious)
+                    JumpButton(R.string.conversation_next, up = false, onNext)
+                }
                 if (pills != null) TurnPillButtons(row.attachments, row.sources)
             }
         }
+    }
+}
+
+@Composable
+private fun JumpButton(label: Int, up: Boolean, onClick: (() -> Unit)?) {
+    IconButton(onClick = { onClick?.invoke() }, enabled = onClick != null) {
+        Icon(painterResource(R.drawable.ic_chevron_up), stringResource(label),
+            Modifier.size(20.dp).graphicsLayer { rotationZ = if (up) 0f else 180f },
+            tint = CoderTheme.colors.contentSecondary.copy(alpha = if (onClick == null) 0.38f else 1f))
     }
 }
 

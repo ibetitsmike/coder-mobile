@@ -52,3 +52,11 @@ private fun TranscriptRow.threadSteps(): List<ThreadItem.Step> {
             working = working, pills = pills.takeIf { index == end })
     }
 }
+
+// The user messages before and after a user message, by row key.
+internal data class MessageNeighbors(val previous: String?, val next: String?)
+
+internal fun List<TranscriptRow>.messageNeighbors(): Map<String, MessageNeighbors> {
+    val keys = filter { it.role == "user" }.map { it.key }
+    return keys.withIndex().associate { (index, key) -> key to MessageNeighbors(keys.getOrNull(index - 1), keys.getOrNull(index + 1)) }
+}
