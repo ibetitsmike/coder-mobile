@@ -401,19 +401,6 @@ struct AttachmentChip: View {
                 .foregroundStyle(CoderColor.contentSecondary)
                 .accessibilityLabel(L10n.format("composer.attachment.retry", attachment.name))
             }
-            if case .workspaceStopped(_, let updates) = attachment.status {
-                Button(action: onStartWorkspace) {
-                    Text(verbatim: L10n.string(updates ? "composer.workspace.updateAndStart" : "composer.workspace.start"))
-                        .coderTextStyle(.label)
-                        .foregroundStyle(CoderColor.contentLink)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background(Capsule().fill(CoderColor.contentLink.opacity(0.16)))
-                        .frame(minHeight: 32)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-            }
             Button(action: onRemove) {
                 Image(systemName: "xmark").scaledGlyph(size: 11, weight: .semibold, side: 32)
             }
@@ -545,6 +532,19 @@ struct AttachmentChip: View {
                         .foregroundStyle(showsError ? CoderColor.destructive : CoderColor.contentSecondary)
                         .lineLimit(statusWraps ? 4 : 2)
                         .fixedSize(horizontal: false, vertical: true)
+                }
+                if case .workspaceStopped(_, let updates) = attachment.status {
+                    Button(action: onStartWorkspace) {
+                        Text(verbatim: L10n.string(updates ? "composer.workspace.updateAndStart" : "composer.workspace.start"))
+                            .coderTextStyle(.caption)
+                            .foregroundStyle(CoderColor.contentLink)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 4)
+                            .background(Capsule().fill(CoderColor.contentLink.opacity(0.16)))
+                            .frame(minHeight: 36)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
                 }
             }
             .frame(width: statusWraps ? 200 * nameScale : nil, alignment: .leading)
