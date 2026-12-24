@@ -7788,6 +7788,28 @@
           }
         }
       }
+    },
+    "tool.findTools.more": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shows the whole description."
+          }
+        }
+      }
+    },
+    "tool.findTools.less": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shows less of the description."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

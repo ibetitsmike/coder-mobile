@@ -16,7 +16,7 @@ struct WorkspaceBuildDetailModelTests {
         let log: CallLog
     }
 
-    func harness(_ build: WorkspaceBuild, latest workspace: Workspace? = nil) throws -> Harness {
+    func harness(_ build: WorkspaceBuild, latest workspace: Workspace? = nil, configure: (inout WorkspacesService) -> Void = { _ in }) throws -> Harness {
         let log = CallLog()
         var service = WorkspacesService(
             workspaces: { _, _, _ in WorkspacesResponse(workspaces: [], count: 0) },
@@ -34,6 +34,7 @@ struct WorkspaceBuildDetailModelTests {
             log.append("timings \(id)")
             return WorkspaceBuildTimings()
         }
+        configure(&service)
         let cache = QueryCache()
         let key = QueryKey.workspaceByOwnerAndName(owner: build.workspaceOwnerName, name: build.workspaceName)
         if let workspace { cache.setData(key, as: Workspace.self) { _ in workspace } }
@@ -131,6 +132,51 @@ struct WorkspaceBuildDetailModelTests {
         h.cache.setData(h.key, as: Workspace.self) { _ in workspace }
         await until { h.log.calls.contains("logs \(build.id)") && h.log.calls.contains("timings \(build.id)") }
         #expect(h.model.stats().first { $0.label == "Duration" }?.value == "5 seconds")
+        h.model.stop()
+    }
+
+    @Test("Parameters follow the version's order and hide what it masks or does not know", arguments: [true, false])
+    func parameters(evaluates: Bool) async throws {
+        let build = try finished()
+        let h = try harness(build) { service in
+            service.buildParameters = { _ in
+                [("region", "eu"), ("token", "secret"), ("gone", "1")].map { WorkspaceBuildParameter(name: $0.0, value: $0.1) }
+            }
+            service.evaluateParameters = { version, owner, values in
+                guard evaluates, version == build.templateVersionID, owner == build.workspaceOwnerID, values.count == 3 else {
+                    throw URLError(.timedOut)
+                }
+                return DynamicParametersResponse(id: 0, parameters: [
+                    PreviewParameter(name: "token", ephemeral: false, order: 2, styling: PreviewParameterStyling(maskInput: true)),
+                    PreviewParameter(
+                        name: "region", displayName: "Region", ephemeral: false,
+                        options: [PreviewParameterOption(name: "Frankfurt", value: NullHCLString(value: "eu", valid: true))], order: 1
+                    ),
+                ])
+            }
+        }
+        h.model.start()
+        await until { !h.model.parameters.isEmpty }
+        #expect(h.model.parameters.map(\.title) == (evaluates ? ["Region", "token", "gone"] : ["region", "token", "gone"]))
+        #expect(h.model.parameters.map(\.value) == (evaluates ? ["Frankfurt", nil, nil] : [nil, nil, nil]))
+        h.model.stop()
+    }
+
+    @Test("Parameters that fail to load can be retried")
+    func parametersRetry() async throws {
+        let calls = CallLog()
+        let h = try harness(try finished()) { service in
+            service.buildParameters = { id in
+                calls.append(id)
+                if calls.calls.count == 1 { throw URLError(.timedOut) }
+                return [WorkspaceBuildParameter(name: "region", value: "eu")]
+            }
+        }
+        h.model.start()
+        await until { h.model.parametersFailed }
+        h.model.loadParameters()
+        await until { !h.model.parameters.isEmpty }
+        #expect(!h.model.parametersFailed)
         h.model.stop()
     }
 
