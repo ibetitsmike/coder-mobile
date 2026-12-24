@@ -168,6 +168,24 @@ class PanelTerminalsTest {
         assertEquals(panel.tabs[1].id, panel.active?.id)
     }
 
+    @Test fun `showing the terminals keeps the active tab and reopens a closed one`() {
+        val store = Store()
+        val shown = MutableStateFlow<GitPanel?>(null)
+        val panel = terminals(store, MutableStateFlow(view()), panel = shown)
+        panel.show()
+        assertEquals(PanelTab.Terminal, shown.value?.tab)
+        assertEquals(1, panel.tabs.size)
+        panel.create()
+        val second = panel.active?.id
+        shown.value = null
+        panel.show()
+        assertEquals(PanelTab.Terminal, shown.value?.tab)
+        assertEquals(second, panel.active?.id)
+        panel.tabs.forEach { panel.close(it.id) }
+        panel.show()
+        assertEquals(listOf(PanelTerminalTab.builtInId), panel.tabs.map { it.id })
+    }
+
     @Test fun `the hidden built-in terminal reopens with its token`() {
         val store = Store()
         store.values["agents.default-terminal-hidden.$chatId"] = "true"

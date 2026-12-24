@@ -91,6 +91,14 @@ internal fun AgentSections(feed: WorkspaceDetailFeed, workspace: Workspace, agen
             Chevron(false)
         }
     }
+    AgentApps(feed, workspace, agent, onTerminal, onPorts)
+}
+
+@Composable
+internal fun AgentApps(feed: WorkspaceDetailFeed, workspace: Workspace, agent: WorkspaceAgent,
+    onTerminal: ((AgentApp) -> Unit)?, onPorts: () -> Unit) {
+    val colors = CoderTheme.colors
+    val type = CoderTheme.type
     val apps = agent.apps.filter(AgentApp::offered)
     val showsPorts = agent.showsPorts(feed.appHost)
     val listening = feed.ports[agent.id]

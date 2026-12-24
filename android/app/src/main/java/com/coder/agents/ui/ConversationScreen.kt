@@ -1,9 +1,11 @@
 package com.coder.agents.ui
 
+import android.content.Context
 import android.widget.Toast
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -29,6 +31,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
@@ -83,6 +86,8 @@ internal fun ConversationRoute(feed: ConversationFeed, onBack: () -> Unit, actio
         voice.open?.invoke()
         onSpeaking()
     }
+    // The workspace whose sheet is open. A chat that moves to another one closes it.
+    var openWorkspace by rememberSaveable { mutableStateOf<String?>(null) }
     val stop = { feed.submit(Submission.Interrupt) }
     val keyboard = {
         voice.close()
@@ -117,7 +122,11 @@ internal fun ConversationRoute(feed: ConversationFeed, onBack: () -> Unit, actio
                 Box(Modifier.graphicsLayer { alpha = fade.value }) {
                     ConversationScreen(view, onBack.takeUnless { split }, onRetry = { retry++ }, onOlder = feed::older, feed = feed,
                         onPanel = if (chat == null) null else ::togglePanel, panelOpen = panelContent != null, unread = unread,
-                        onActions = if (chat != null && feed.id !in actions.pending) ({ actions.show(feed.id) }) else null) {
+                        onActions = if (chat != null && feed.id !in actions.pending) ({ actions.show(feed.id) }) else null,
+                        onWorkspace = {
+                            focus.clearFocus()
+                            openWorkspace = view.record?.workspaceId
+                        }) {
                         view.capacity?.takeIf { view.queuedForCapacity }?.let { CapacityCallout(it, feed.origin) }
                         if (voice.mode != null && width >= railThreshold) {
                             VoiceModePanel(voice.mode, view, stop, voice.close, keyboard)
@@ -128,6 +137,9 @@ internal fun ConversationRoute(feed: ConversationFeed, onBack: () -> Unit, actio
                     }
                 }
             }, panel = panelContent)
+            openWorkspace?.takeIf { it == view.record?.workspaceId }?.let { id ->
+                ChatWorkspaceSheet(feed, view, id, onView = { onOpenWorkspace(id) }) { openWorkspace = null }
+            }
             if (voice.mode != null && width < railThreshold) VoiceModeDialog(voice.mode, view, stop, voice.close, keyboard)
         }
     }
@@ -149,7 +161,7 @@ private fun statusAnnouncement(chatId: String?, status: ChatStatus): String? {
 @Composable
 internal fun ConversationScreen(view: ConversationView, onBack: (() -> Unit)?, onRetry: () -> Unit, onOlder: () -> Unit,
     onPanel: (() -> Unit)? = null, panelOpen: Boolean = false, unread: Int = 0,
-    feed: ConversationFeed? = null, onActions: (() -> Unit)? = null, composer: @Composable () -> Unit) {
+    feed: ConversationFeed? = null, onActions: (() -> Unit)? = null, onWorkspace: () -> Unit = {}, composer: @Composable () -> Unit) {
     val colors = CoderTheme.colors
     val type = CoderTheme.type
     // Keep composition in reading order. LazyColumn clamps the initial index to the last item.
@@ -201,18 +213,29 @@ internal fun ConversationScreen(view: ConversationView, onBack: (() -> Unit)?, o
                     }
                     view.status?.let { status ->
                         val label = chatStatus(status) ?: status.wire
-                        val subtitle = view.workspaceName?.let { stringResource(R.string.conversation_workspace, label, it) } ?: label
                         val announcement = statusAnnouncement(feed?.id, status)
-                        Text(subtitle, Modifier.semantics {
-                            liveRegion = LiveRegionMode.Polite
-                            if (announcement != null) stateDescription = announcement
-                        },
-                            style = type.listSupporting, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            color = when (status) {
-                                ChatStatus.Running -> colors.contentSuccess
-                                ChatStatus.Error -> colors.contentDestructive
-                                else -> colors.contentSecondary
-                            })
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(label, Modifier.semantics {
+                                liveRegion = LiveRegionMode.Polite
+                                if (announcement != null) stateDescription = announcement
+                            },
+                                style = type.listSupporting, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                color = when (status) {
+                                    ChatStatus.Running -> colors.contentSuccess
+                                    ChatStatus.Error -> colors.contentDestructive
+                                    else -> colors.contentSecondary
+                                })
+                            view.workspaceName?.let { name ->
+                                Text(" · ", Modifier.clearAndSetSemantics {}, style = type.listSupporting, color = colors.contentSecondary)
+                                Row(Modifier.clickable(role = Role.Button, onClickLabel = stringResource(R.string.ws_actions),
+                                    onClick = onWorkspace), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(name, Modifier.weight(1f, fill = false), style = type.listSupporting,
+                                        color = colors.contentSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Icon(painterResource(R.drawable.ic_conversation_chevron), null,
+                                        Modifier.size(12.dp).graphicsLayer { rotationZ = 90f }, tint = colors.contentSecondary)
+                                }
+                            }
+                        }
                     }
                 }
             },
@@ -538,16 +561,18 @@ private fun ConversationBlock(group: List<MessageBlock>, messageId: Long?, endsL
     }
 }
 
+internal fun Context.copyOrTell(label: String, text: String) {
+    try {
+        copySensitive(label, text)
+    } catch (_: RuntimeException) {
+        Toast.makeText(this, R.string.action_copy_failed, Toast.LENGTH_SHORT).show()
+    }
+}
+
 @Composable
 internal fun CopyButton(text: String, label: String) {
     val context = LocalContext.current
-    IconButton(onClick = {
-        try {
-            context.copySensitive(label, text)
-        } catch (_: RuntimeException) {
-            Toast.makeText(context, R.string.action_copy_failed, Toast.LENGTH_SHORT).show()
-        }
-    }) {
+    IconButton(onClick = { context.copyOrTell(label, text) }) {
         Icon(painterResource(R.drawable.ic_copy_message), label, Modifier.size(20.dp), tint = CoderTheme.colors.contentSecondary)
     }
 }

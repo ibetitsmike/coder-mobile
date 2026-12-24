@@ -288,6 +288,11 @@ there. **Add panel** (the plus button on a phone) opens a new terminal, the
 workspace's apps and its listening ports. Apps and ports open in the browser,
 and an app that runs a command opens in a terminal tab.
 
+Tap the workspace name below the chat's title for the workspace's apps, ports
+and terminal, its SSH command and its page. **Open ports** also manages port
+sharing. In a chat you own, **Detach workspace** removes the workspace from the
+chat and keeps the messages.
+
 On deployments with the `open-preview` experiment, **Open preview** on the
 agent's preview card shows the page in the **Preview** tab. Only the workspace's
 owner can open it. The page has its own cookies and storage, apart from the app

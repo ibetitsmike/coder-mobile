@@ -1,7 +1,6 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <string name="conversation_needs_you">Agent needs you</string>
     <string name="conversation_finished">Agent finished</string>
-    <string name="conversation_workspace">%1$s · %2$s</string>
     <string name="conversation_missing">Chat not found</string>
     <string name="conversation_failed">Failed to load chat</string>
     <string name="conversation_error">The chat could not be loaded.</string>
