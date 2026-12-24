@@ -15,7 +15,8 @@ internal class RecentModels(userId: String = "", read: (String) -> String? = { n
     var ids by mutableStateOf(read(key).orEmpty().split('\n').filter { it.isNotEmpty() })
         private set
 
-    /** Call only once a message went out with the model. */
+    /** Call only once a message went out with the model. Every open chat calls this, from its own thread. */
+    @Synchronized
     fun record(id: String?) {
         if (id.isNullOrEmpty()) return
         ids = (listOf(id) + ids.filter { it != id }).take(keptModels)

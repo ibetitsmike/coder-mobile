@@ -429,7 +429,7 @@ internal class ConversationFeed(
             withContext(NonCancellable) {
                 try {
                     session.request(submission.request(requests))
-                    if (resolved == Submission.Send || resolved is Spoken) recentModels.record(view.selectedModel?.id)
+                    if (resolved == Submission.Send || resolved is Spoken || resolved is ToolReply) recentModels.record(view.selectedModel?.id)
                     state.update { submission.finish(it) }
                 } catch (e: IOException) {
                     state.update { submission.finish(it, e) }
