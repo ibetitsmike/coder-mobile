@@ -52,6 +52,8 @@ struct SignedInShell: View {
     /// Bumped by each link so a link that arrives while the page shows
     /// builds a new one (the web remounts the form by key).
     @State private var newChatGeneration = 0
+    /// Bumped to replace the regular layout's inline new chat page.
+    @State private var startPageGeneration = 0
     /// A debug link waiting for the experiments.
     @State private var pendingLink: NewChatLink?
     /// Open conversations, kept above the layout (docs/11).
@@ -622,10 +624,19 @@ struct SignedInShell: View {
         if count > 0, let root = agentsPath.prefix(count).last, root != .projects {
             agentsDestination(root).id(root)
         } else {
-            ChatStartPage(session: session, sharesFrom: showsNewChat ? nil : shares, openChat: { agentsPath = [.chat($0)] },
+            ChatStartPage(session: session, sharesFrom: showsNewChat ? nil : shares, openChat: { id in
+                              // One that came in while the page was sending gets a
+                              // new page; the sent one takes nothing more.
+                              if shares?.hasShares == true {
+                                  startPageGeneration += 1
+                              } else {
+                                  agentsPath = [.chat(id)]
+                              }
+                          },
                           openSearch: { showsJump = true }, showFirstMessage: chatScreens.showFirstMessage)
                 .environment(\.openAPIKeysSettings, openAPIKeysSettings)
                 .id(session.agentsList.scopedProject?.id)
+                .id(startPageGeneration)
         }
     }
 
