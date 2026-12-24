@@ -2,6 +2,7 @@ package com.coder.agents.conversation
 
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.auth.Session
+import com.coder.agents.auth.deploymentUnreachable
 import java.io.IOException
 import java.io.InputStream
 import kotlinx.coroutines.Dispatchers
@@ -17,12 +18,19 @@ internal interface LocalFile {
     fun describe(): FileInfo
     fun open(): InputStream
     fun resize(budget: Int): ByteArray? = null
+
+    /** How many bytes of a workspace upload have left the device. */
+    var sent: Long
+        get() = 0
+        set(_) {}
 }
 
 internal data class FileInfo(val name: String, val media: String, val size: Long? = null)
 
 internal sealed interface UploadIssue {
     data object NoWorkspace : UploadIssue
+    data object Disconnected : UploadIssue
+    data object RefusedSize : UploadIssue
     data class TooLarge(val bytes: Long, val budget: Int? = null, val provider: String? = null) : UploadIssue
     data class Failed(val message: String? = null, val detail: String? = null) : UploadIssue
 }
@@ -71,6 +79,7 @@ internal suspend fun Session.upload(
 ): DraftFile {
     val source = file.source ?: return file
     var current = file
+    source.sent = 0
     return try {
         val info = withContext(Dispatchers.IO) { source.describe() }
         if (info.media.routesToWorkspace) info.media.toMediaType()
@@ -83,14 +92,15 @@ internal suspend fun Session.upload(
             workspace == null -> current.copy(issue = UploadIssue.NoWorkspace)
             requests == null -> current.copy(deferred = true)
             else -> workspaceSlots.withPermit {
-                val upload = requests.uploadWorkspace(info.name, info.media, source::open)
+                val upload = requests.uploadWorkspace(info, source)
                 current.copy(result = UploadedFile.decode(request(upload), workspace))
             }
         }
     } catch (e: HttpFailure) {
-        current.copy(issue = UploadIssue.Failed(e.apiMessage, e.detail))
-    } catch (_: IOException) {
-        current.copy(issue = UploadIssue.Failed())
+        // The server itself takes any size, so this comes from a proxy in front of it.
+        current.copy(issue = if (e.status == 413 && e.apiMessage == null) UploadIssue.RefusedSize else UploadIssue.Failed(e.apiMessage, e.detail))
+    } catch (e: IOException) {
+        current.copy(issue = if (e.deploymentUnreachable) UploadIssue.Disconnected else UploadIssue.Failed())
     } catch (_: JSONException) {
         current.copy(issue = UploadIssue.Failed())
     } catch (_: SecurityException) {

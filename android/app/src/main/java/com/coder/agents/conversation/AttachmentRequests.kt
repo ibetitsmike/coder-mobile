@@ -1,9 +1,9 @@
 package com.coder.agents.conversation
 
+import com.coder.agents.auth.forUpload
 import com.coder.agents.wire.optional
 import com.coder.agents.wire.validResourceId
 import java.io.IOException
-import java.io.InputStream
 import java.net.URLEncoder
 import okhttp3.HttpUrl
 import okhttp3.MediaType.Companion.toMediaType
@@ -55,7 +55,7 @@ internal sealed interface UploadedFile {
 private fun HttpUrl.upload(name: String, body: RequestBody): Request {
     val encoded = URLEncoder.encode(uploadName(name), "UTF-8").replace("%21", "!").replace("%7E", "~")
     return Request.Builder().url(this).header("Content-Disposition", "attachment; filename=\"file\"; filename*=UTF-8''$encoded")
-        .post(body).build()
+        .forUpload().post(body).build()
 }
 
 internal fun HttpUrl.uploadFile(organization: String, name: String, media: String, data: ByteArray): Request {
@@ -64,18 +64,28 @@ internal fun HttpUrl.uploadFile(organization: String, name: String, media: Strin
         .upload(name, data.toRequestBody(media.ifEmpty { unknownMedia }.toMediaType()))
 }
 
-internal fun ConversationRequests.uploadWorkspace(name: String, media: String, open: () -> InputStream): Request {
+internal fun ConversationRequests.uploadWorkspace(info: FileInfo, source: LocalFile): Request {
+    val media = info.media
     require(media.routesToWorkspace)
     val type = media.toMediaType()
     val body = object : RequestBody() {
         override fun contentType() = type
         override fun writeTo(sink: BufferedSink) {
             try {
-                open().source().use { sink.writeAll(it) }
+                source.open().source().use { file ->
+                    var sent = 0L
+                    while (true) {
+                        val count = file.read(sink.buffer, 64 * 1024)
+                        if (count == -1L) break
+                        sink.emitCompleteSegments()
+                        sent += count
+                        source.sent = sent
+                    }
+                }
             } catch (error: RuntimeException) {
                 throw IOException(error)
             }
         }
     }
-    return chat.newBuilder().addPathSegment("workspace-files").build().upload(name, body)
+    return chat.newBuilder().addPathSegment("workspace-files").build().upload(info.name, body)
 }

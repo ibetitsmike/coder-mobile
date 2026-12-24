@@ -3,6 +3,7 @@ package com.coder.agents.ui
 import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
+import android.text.format.Formatter
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -23,6 +24,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -154,12 +156,16 @@ private fun AttachmentChip(
                     media.rasterImage && !file.workspace -> FileTile(shown, preview, 56.dp, shape)
                     else -> FileCardContent(shown, preview, when {
                         !file.workspace || file.issue != null -> if (viewable) null else shown.badge
+                        file.result == null && (file.source?.sent ?: 0) > 0 -> file.progressLabel()
                         file.deferred -> stringResource(R.string.attach_deferred)
                         file.uploading -> stringResource(R.string.attach_workspace_progress)
                         else -> stringResource(R.string.attach_workspace_ready)
                     }, Modifier.padding(start = 8.dp, end = 20.dp, top = 8.dp, bottom = 8.dp))
                 }
-                if (file.uploading) Box(Modifier.matchParentSize().background(colors.surfacePrimary.copy(alpha = 0.5f)),
+                // A workspace upload can take minutes. Its label counts, and the screen stays on for it.
+                if (file.uploading && file.workspace) LinearProgressIndicator({ file.progress }, Modifier.matchParentSize()
+                    .wrapContentHeight(Alignment.Bottom).height(3.dp).keepScreenOn(), color = colors.contentLink, trackColor = colors.surfaceQuaternary)
+                else if (file.uploading) Box(Modifier.matchParentSize().background(colors.surfacePrimary.copy(alpha = 0.5f)),
                     contentAlignment = Alignment.Center) { CoderSpinner(16.dp) }
             }
             Box(Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = (-6).dp).size(20.dp)
@@ -173,16 +179,29 @@ private fun AttachmentChip(
             val label = stringResource(R.string.attach_error)
             Text(error, style = type.caption, color = colors.contentDestructive,
                 modifier = Modifier.semantics { contentDescription = label; liveRegion = LiveRegionMode.Polite })
-            if (file.issue is UploadIssue.Failed || file.issue == UploadIssue.NoWorkspace) {
+            if (file.issue !is UploadIssue.TooLarge) {
                 TextButton(retry, enabled = enabled) { Text(stringResource(R.string.chat_retry)) }
             }
         }
     }
 }
 
+private val DraftFile.progress: Float get() {
+    val size = info?.size?.takeIf { it > 0 } ?: return 0f
+    return ((source?.sent ?: 0).toFloat() / size).coerceIn(0f, 1f)
+}
+
+@Composable
+private fun DraftFile.progressLabel(): String {
+    if (progress > 0) return stringResource(R.string.attach_workspace_percent, (progress * 100).toInt())
+    return stringResource(R.string.attach_workspace_sent, Formatter.formatShortFileSize(LocalContext.current, source?.sent ?: 0))
+}
+
 @Composable
 private fun UploadIssue.label(creating: Boolean): String = when (this) {
     UploadIssue.NoWorkspace -> stringResource(if (creating) R.string.attach_select_workspace else R.string.attach_no_workspace)
+    UploadIssue.Disconnected -> stringResource(R.string.attach_disconnected)
+    UploadIssue.RefusedSize -> stringResource(R.string.attach_refused_size)
     is UploadIssue.TooLarge -> if (budget == null) stringResource(R.string.attach_large, bytes / 1048576.0) else {
         val name = providerLabelResource(provider)?.let { stringResource(it) }
             ?: provider.orEmpty().trim().lowercase().replaceFirstChar { it.uppercase() }

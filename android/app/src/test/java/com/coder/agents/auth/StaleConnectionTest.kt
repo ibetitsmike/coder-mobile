@@ -43,6 +43,7 @@ class StaleConnectionTest {
             while (input.readLine().orEmpty().isNotEmpty()) Unit
             requests += request.substringBeforeLast(' ')
             if ("/drop" in request) return
+            if ("/slow" in request) Thread.sleep(600)
             if ("/pair" in request) together.await(5, TimeUnit.SECONDS)
             socket.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok".toByteArray())
         }
@@ -65,5 +66,12 @@ class StaleConnectionTest {
         }
         assertEquals(listOf("GET /read", "POST /drop"), requests)
         assertEquals(1, sockets.size)
+    }
+
+    @Test fun `only files may take longer than the limit for a request`() = runBlocking {
+        val http = coderHttp.newBuilder().callTimeout(200, TimeUnit.MILLISECONDS).build()
+        assertThrows(IOException::class.java) { runBlocking { http.send(request("/slow").post("".toRequestBody()).build()) } }
+        assertEquals("ok", http.send(request("/slow").forUpload().post("".toRequestBody()).build()))
+        assertEquals("ok", http.forFiles().download(request("/slow").build(), 2).decodeToString())
     }
 }

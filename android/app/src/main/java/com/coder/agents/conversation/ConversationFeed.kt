@@ -26,11 +26,14 @@ import java.io.IOException
 import java.io.OutputStream
 import java.time.Instant
 import java.time.format.DateTimeParseException
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.cancelAndJoin
@@ -41,7 +44,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
@@ -154,6 +156,8 @@ internal class ConversationFeed(
     terminalFor: ((title: String, TerminalTarget) -> TerminalHost)? = null,
     previewSupport: PreviewSupport? = null,
     val portProtocol: PortProtocolPreference = PortProtocolPreference({ null }, { _, _ -> }),
+    // Outlives the screen, so a big file keeps uploading through a rotation or a look at another chat.
+    private val uploadScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
 ) : ChatFiles {
     val origin get() = session.account.origin
     val mcpConnections = session.account.origin.mcpConnections
@@ -275,18 +279,39 @@ internal class ConversationFeed(
         }
     }
 
-    private val uploads = MutableStateFlow(emptySet<LocalFile>())
+    private val uploads = ConcurrentHashMap<LocalFile, Job>()
+    val uploading get() = uploads.isNotEmpty()
 
-    // Every window that shows the draft asks. If the one that uploads closes, the next takes over.
+    // Every window that shows the draft asks, and one upload answers them all.
     suspend fun upload(file: DraftFile) {
         val source = file.source ?: return
-        while (source in uploads.getAndUpdate { it + source }) uploads.first { source !in it }
-        try {
-            if (state.value.composer.draft.files.any { it.source === source && it.uploading }) send(file)
-        } finally {
-            uploads.update { it - source }
+        val job = uploads.computeIfAbsent(source) {
+            uploadScope.launch(start = CoroutineStart.LAZY) {
+                try {
+                    uploadWhileDrafted(file, source)
+                } finally {
+                    uploads.remove(source)
+                }
+            }
         }
+        job.start()
+        job.join()
     }
+
+    private suspend fun uploadWhileDrafted(file: DraftFile, source: LocalFile) = coroutineScope {
+        fun ConversationView.waits() = composer.draft.files.any { it.source === source && it.uploading }
+        if (!state.value.waits()) return@coroutineScope
+        val sending = launch(start = CoroutineStart.LAZY) { send(file) }
+        val removed = launch {
+            state.first { !it.waits() }
+            sending.cancel()
+        }
+        sending.start()
+        sending.join()
+        removed.cancel()
+    }
+
+    fun cancelUploads() = uploads.values.forEach { it.cancel() }
 
     private suspend fun send(file: DraftFile) {
         val snapshot = state.value

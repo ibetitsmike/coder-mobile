@@ -318,7 +318,7 @@ internal class NewChat(
         try {
             val uploads = files.map { file ->
                 val info = requireNotNull(file.info)
-                val upload = chat.uploadWorkspace(info.name, info.media, requireNotNull(file.source)::open)
+                val upload = chat.uploadWorkspace(info, requireNotNull(file.source))
                 val response = session.request(upload)
                 try {
                     UploadedFile.decode(response, requireNotNull(state.workspace))

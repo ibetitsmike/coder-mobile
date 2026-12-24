@@ -6,6 +6,9 @@ import android.graphics.ImageDecoder
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.setValue
 import androidx.core.graphics.scale
 import com.coder.agents.conversation.DraftFile
 import com.coder.agents.conversation.FileInfo
@@ -106,6 +109,8 @@ internal fun AttachmentFile.snapshotImage(remaining: Int): DraftFile? {
 }
 
 internal abstract class ImageFile : LocalFile {
+    override var sent by mutableLongStateOf(0)
+
     protected abstract fun imageSource(): ImageDecoder.Source
 
     fun bitmap(edge: Int, expected: String? = null): Bitmap = ImageDecoder.decodeBitmap(imageSource()) { decoder, info, _ ->

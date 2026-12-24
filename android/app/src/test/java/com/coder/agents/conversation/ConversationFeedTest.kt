@@ -598,7 +598,7 @@ class ConversationFeedTest {
         }
     }
 
-    @Test fun `two windows upload a file once, and the second takes over when the first closes`() = runBlocking {
+    @Test fun `two windows upload a file once, and it goes on when the first closes`() = runBlocking {
         val asked = Channel<Unit>(Channel.UNLIMITED)
         val release = Semaphore(0)
         val feed = feed(titled("Chat"), write = {
@@ -617,15 +617,38 @@ class ConversationFeedTest {
             val second = launch { feed.upload(file) }
             yield()
             assertNull(asked.tryReceive().getOrNull())
-            first.cancel()
-            release.release()
-            asked.receive()
-            val third = launch { feed.upload(file) }
+            first.cancelAndJoin()
+            assertTrue(feed.uploading)
             release.release()
             second.join()
-            third.join()
+            feed.upload(file)
             assertEquals(UploadedFile.Chat("attachment"), feed.view.value.composer.draft.files.single().result)
             assertNull(asked.tryReceive().getOrNull())
+            job.cancelAndJoin()
+        }
+    }
+
+    @Test fun `removing a file stops its upload`() = runBlocking {
+        val asked = CompletableDeferred<Unit>()
+        val release = CountDownLatch(1)
+        val feed = feed(titled("Chat"), write = {
+            asked.complete(Unit)
+            release.await(5, TimeUnit.SECONDS)
+            201 to """{"id":"attachment"}"""
+        }) { 200 to newest }
+        withTimeout(6000) {
+            val job = launch { feed.run() }
+            opened.receive()
+            feed.view.first { it.canAttach }
+            val file = DraftFile(TestFile("text/plain"))
+            feed.edit { it.copy(files = listOf(file)) }
+            val upload = launch { feed.upload(file) }
+            asked.await()
+            feed.edit { it.copy(files = emptyList()) }
+            upload.join()
+            assertFalse(feed.uploading)
+            assertTrue(feed.view.value.composer.draft.files.isEmpty())
+            release.countDown()
             job.cancelAndJoin()
         }
     }
