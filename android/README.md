@@ -337,7 +337,8 @@ lines of a text and, before you send it, a frame of a video. Tap one to open it
 on the whole screen, and swipe to reach the others in the same message, answer
 or draft. Pinch or double tap to zoom into pictures and PDFs. Other files
 download when tapped, and the download button saves any of them. An answer's
-files are behind its **Attachments** button.
+files are behind its **Attachments** button. A picture that a tool returns, such as
+a screenshot, shows in the tool's step and opens the same way.
 
 Chat attachments upload as soon as you select them. Other file types, such
 as ZIP archives, require a running workspace. If the attached workspace is
