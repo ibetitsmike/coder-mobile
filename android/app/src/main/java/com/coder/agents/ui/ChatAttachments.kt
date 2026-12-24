@@ -28,6 +28,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -95,7 +96,7 @@ private class Viewer(
     }
 
     private inner class Stored(private val file: ChatAttachment, override val inline: ((String) -> Unit)?) : ViewerFile {
-        private val key = file.id?.let { it to file.media }
+        private val key = file.cacheKey?.let { it to file.media }
         override val name get() = file.name
         override val media get() = file.media
         override val badge get() = file.badge
@@ -343,21 +344,25 @@ private fun FileCard(file: ViewerFile, files: List<ViewerFile>, fill: Boolean = 
     }
 }
 
-// A picture alone keeps its shape. One of several is a square.
+// A picture alone keeps its shape. One of several is a square. A tool's picture, which has a label, shows whole.
 @Composable
-private fun ImageAttachment(file: ViewerFile, files: List<ViewerFile>, alone: Boolean) {
+private fun ImageAttachment(file: ViewerFile, files: List<ViewerFile>, alone: Boolean, label: String? = null) {
     val viewer = LocalViewer.current ?: return
     val colors = CoderTheme.colors
     var attempt by remember(file) { mutableIntStateOf(0) }
     val preview = if (file.expired) null else rememberPreview(file, thumbnail = true, attempt)
     val failure = if (file.expired) AttachmentFailure(image = true, expired = true) else preview?.failure
     val image = preview?.image
-    val action = stringResource(R.string.attach_view, file.displayName())
+    val action = label ?: stringResource(R.string.attach_view, file.displayName())
     val retries = failure?.retryable == true
     Surface(onClick = { if (retries) attempt++ else viewer.open(files, file) }, enabled = failure == null || retries,
         shape = RoundedCornerShape(8.dp), color = colors.surfaceTertiary, contentColor = colors.contentSecondary,
         border = BorderStroke(1.dp, colors.borderDefault), modifier = Modifier.semantics { if (failure == null) contentDescription = action }) {
         when {
+            // ToolResultImage.tsx: its own size, at most max-h-96.
+            image != null && label != null -> Image(image.asImageBitmap(), null,
+                Modifier.sizeIn(maxWidth = image.width.dp, maxHeight = minOf(image.height, 384).dp)
+                    .aspectRatio(image.width.toFloat() / image.height))
             image != null && alone -> Image(image.asImageBitmap(), null, Modifier.sizeIn(maxWidth = 240.dp, maxHeight = 200.dp)
                 .aspectRatio((image.width.toFloat() / image.height).coerceIn(0.4f, 3f)), contentScale = ContentScale.Crop)
             image != null -> Image(image.asImageBitmap(), null, Modifier.size(112.dp), contentScale = ContentScale.Crop)
@@ -371,6 +376,16 @@ private fun ImageAttachment(file: ViewerFile, files: List<ViewerFile>, alone: Bo
             }
         }
     }
+}
+
+@Composable
+internal fun ToolMediaContent(media: ToolMedia, label: String) {
+    val files = rememberStoredFiles(remember(media.file) { listOfNotNull(media.file) })
+    val inset = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+    if (media.file == null) Text(stringResource(R.string.tool_media_unavailable, media.type), inset,
+        style = CoderTheme.type.bodySmall, color = CoderTheme.colors.contentSecondary)
+    else files.forEach { Box(inset) { ImageAttachment(it, files, alone = true, label) } }
+    if (media.text.isNotBlank()) ToolDetail(AnnotatedString(media.text))
 }
 
 // A file in the live answer, before the answer's files move into the turn's pill.

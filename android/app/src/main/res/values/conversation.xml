@@ -21,6 +21,9 @@
     <string name="conversation_interrupting">Interrupting</string>
     <string name="conversation_running">Running</string>
     <string name="tool_policy">Modified by policy</string>
+    <string name="tool_media_image">Image from tool result</string>
+    <string name="tool_media_unavailable">%1$s content is not previewable.</string>
+    <string name="tool_screenshot_image">Screenshot from computer tool</string>
     <string name="tool_input_heading">Input</string>
     <string name="tool_output_heading">Output</string>
     <string name="tool_asked">Asked: %1$s</string>

@@ -67,6 +67,8 @@ internal data class ChatAttachment(
     val id: String?,
     private val data: String? = null,
     private val dataStart: Int = 0,
+    /** Names the preview of a file without an [id]. */
+    val cacheKey: String? = id,
 ) {
     private val suggested = name?.substringAfterLast('/')?.substringAfterLast('\\')?.replace(unsafeName, "")
         ?.trim()?.take(200)?.takeUnless { it.isBlank() || it == "." || it == ".." }
