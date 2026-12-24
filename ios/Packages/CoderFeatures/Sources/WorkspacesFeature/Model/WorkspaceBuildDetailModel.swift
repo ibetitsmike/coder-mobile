@@ -14,6 +14,12 @@ public final class WorkspaceBuildDetailModel: Identifiable, Hashable {
     public let log: BuildLogModel
     public let timings: BuildTimingsModel
 
+    /// The values the build ran with. Empty until they load.
+    public private(set) var parameters: [Parameter] = []
+    public private(set) var parametersFailed = false
+
+    @ObservationIgnored private let service: WorkspacesService
+    @ObservationIgnored private var parametersTask: Task<Void, Never>?
     @ObservationIgnored private let initial: WorkspaceBuild
     @ObservationIgnored private let workspaceKey: QueryKey
     @ObservationIgnored private let cache: QueryCache
@@ -30,12 +36,14 @@ public final class WorkspaceBuildDetailModel: Identifiable, Hashable {
         initial = build
         self.workspaceKey = workspaceKey
         self.cache = cache
+        self.service = service
         log = BuildLogModel(service: service, sleep: sleep)
         timings = BuildTimingsModel(service: service, sleep: sleep)
     }
 
     isolated deinit {
         task?.cancel()
+        parametersTask?.cancel()
         log.stop()
         timings.stop()
     }
@@ -55,6 +63,7 @@ public final class WorkspaceBuildDetailModel: Identifiable, Hashable {
     public func start() {
         guard task == nil else { return }
         sync()
+        loadParameters()
         task = Task { [weak self] in
             for await _ in Observations({ [weak self] in self?.build.job.completedAt }) {
                 guard !Task.isCancelled else { break }
@@ -66,6 +75,8 @@ public final class WorkspaceBuildDetailModel: Identifiable, Hashable {
     public func stop() {
         task?.cancel()
         task = nil
+        parametersTask?.cancel()
+        parametersTask = nil
         log.stop()
         timings.stop()
     }
@@ -74,6 +85,51 @@ public final class WorkspaceBuildDetailModel: Identifiable, Hashable {
         let build = build
         log.show(buildID: build.id, jobFinished: build.job.completedAt != nil)
         timings.follow(build)
+    }
+
+    // MARK: Parameters
+
+    /// One value, nil when it is not to be shown.
+    public struct Parameter: Hashable, Sendable, Identifiable {
+        public var name: String
+        public var title: String
+        public var value: String?
+        public var id: String { name }
+    }
+
+    public func loadParameters() {
+        guard parametersTask == nil, parameters.isEmpty else { return }
+        parametersFailed = false
+        let build = build
+        let service = service
+        parametersTask = Task { [weak self] in
+            let loaded = try? await Self.parameters(of: build, service: service)
+            guard let self, !Task.isCancelled else { return }
+            parametersTask = nil
+            parameters = loaded ?? []
+            parametersFailed = loaded == nil
+        }
+    }
+
+    /// Only the template version knows which values are secret, so a value
+    /// it does not describe, or that it cannot be asked about, stays hidden.
+    private nonisolated static func parameters(of build: WorkspaceBuild, service: WorkspacesService) async throws -> [Parameter] {
+        let values = try await service.buildParameters(build.id)
+        guard !values.isEmpty else { return [] }
+        let evaluated = try? await service.evaluateParameters(build.templateVersionID, build.workspaceOwnerID, values)
+        let known = await WorkspaceParametersModel.sorted(evaluated?.parameters ?? [])
+        var rows: [Parameter] = []
+        for parameter in known {
+            guard let value = values.first(where: { $0.name == parameter.name })?.value else { continue }
+            let shown = await WorkspaceParametersModel.displayValue(value, parameter: parameter)
+            rows.append(Parameter(
+                name: parameter.name,
+                title: parameter.displayName.isEmpty ? parameter.name : parameter.displayName,
+                value: parameter.styling.maskInput == true ? nil : shown
+            ))
+        }
+        let names = Set(rows.map(\.name))
+        return rows + values.filter { !names.contains($0.name) }.map { Parameter(name: $0.name, title: $0.name, value: nil) }
     }
 
     // MARK: Stats (`WorkspaceBuildPageView.tsx:131-150`)
