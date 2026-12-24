@@ -15,6 +15,12 @@ public struct SavedAccount: Codable, Hashable, Sendable, Identifiable {
 
     public var id: DeploymentID { deployment }
 
+    /// `avatarURL` against the account's own deployment, as the switcher
+    /// also draws accounts of the others.
+    public var picture: String? {
+        avatarURL.flatMap { URL(string: $0.relativeString, relativeTo: deployment.baseURL)?.absoluteString }
+    }
+
     public init(
         deployment: DeploymentID,
         userID: String,

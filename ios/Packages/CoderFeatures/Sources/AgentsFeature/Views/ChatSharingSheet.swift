@@ -69,9 +69,9 @@ struct ChatSharingSheet: View {
     private var selectionLabel: some View {
         switch model.selection {
         case .group(let group):
-            ShareRowLabel(title: group.displayName.isEmpty ? group.name : group.displayName, subtitle: ChatSharingModel.subtitle(for: group), isGroup: true)
+            ShareRowLabel(title: group.displayName.isEmpty ? group.name : group.displayName, subtitle: ChatSharingModel.subtitle(for: group), isGroup: true, picture: group.avatarURL)
         case .user(let member):
-            ShareRowLabel(title: member.username, subtitle: member.email, isGroup: false)
+            ShareRowLabel(title: member.username, subtitle: member.email, isGroup: false, picture: member.avatarURL)
         case nil:
             Text(L10n.string("share.placeholder")).foregroundStyle(CoderColor.contentSecondary)
         }
@@ -100,11 +100,11 @@ struct ChatSharingSheet: View {
             Section {
                 ForEach(model.groups) { group in
                     entry(
-                        ShareRowLabel(title: group.displayName.isEmpty ? group.name : group.displayName, subtitle: ChatSharingModel.subtitle(for: group), isGroup: true)
+                        ShareRowLabel(title: group.displayName.isEmpty ? group.name : group.displayName, subtitle: ChatSharingModel.subtitle(for: group), isGroup: true, picture: group.avatarURL)
                     ) { model.remove(group) }
                 }
                 ForEach(model.users) { user in
-                    entry(ShareRowLabel(title: user.username, subtitle: user.name, isGroup: false)) { model.remove(user) }
+                    entry(ShareRowLabel(title: user.username, subtitle: user.name, isGroup: false, picture: user.avatarURL)) { model.remove(user) }
                 }
             } header: {
                 HStack {
@@ -146,6 +146,7 @@ struct ShareRowLabel: View {
     let title: String
     let subtitle: String?
     let isGroup: Bool
+    let picture: String?
 
     var body: some View {
         Label {
@@ -159,8 +160,7 @@ struct ShareRowLabel: View {
                 }
             }
         } icon: {
-            Image(systemName: isGroup ? "person.2" : "person.crop.circle")
-                .foregroundStyle(CoderColor.contentSecondary)
+            AvatarView(name: title, picture: picture, isGroup: isGroup, size: 32)
         }
     }
 }
@@ -189,9 +189,9 @@ struct ShareTargetPicker: View {
                     HStack {
                         switch option {
                         case .group(let group):
-                            ShareRowLabel(title: group.displayName.isEmpty ? group.name : group.displayName, subtitle: ChatSharingModel.subtitle(for: group), isGroup: true)
+                            ShareRowLabel(title: group.displayName.isEmpty ? group.name : group.displayName, subtitle: ChatSharingModel.subtitle(for: group), isGroup: true, picture: group.avatarURL)
                         case .user(let member):
-                            ShareRowLabel(title: member.username, subtitle: member.email, isGroup: false)
+                            ShareRowLabel(title: member.username, subtitle: member.email, isGroup: false, picture: member.avatarURL)
                         }
                         Spacer()
                         if option == model.selection {

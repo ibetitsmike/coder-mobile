@@ -15,6 +15,7 @@ public struct ProjectAccessEntry: Identifiable, Hashable, Sendable {
     public let id: String
     public let name: String
     public let subtitle: String?
+    public let picture: String?
     /// The organization's Everyone group, which reaches every member.
     public var isEveryone = false
 
@@ -34,14 +35,16 @@ public struct ProjectAccessEntry: Identifiable, Hashable, Sendable {
             kind: .owner,
             id: acl.owner.id,
             name: displayName(name: acl.owner.name, username: acl.owner.username),
-            subtitle: userSubtitle(name: acl.owner.name, username: acl.owner.username)
+            subtitle: userSubtitle(name: acl.owner.name, username: acl.owner.username),
+            picture: acl.owner.avatarURL
         )
         let users = acl.users.map { user in
             ProjectAccessEntry(
                 kind: .user(user.role),
                 id: user.id,
                 name: displayName(name: user.name, username: user.username),
-                subtitle: userSubtitle(name: user.name, username: user.username)
+                subtitle: userSubtitle(name: user.name, username: user.username),
+                picture: user.avatarURL
             )
         }
         let groups = acl.groups.map { group in
@@ -50,6 +53,7 @@ public struct ProjectAccessEntry: Identifiable, Hashable, Sendable {
                 id: group.id,
                 name: group.displayName.isEmpty ? group.name : group.displayName,
                 subtitle: groupSubtitle(id: group.id, organizationID: group.organizationID, total: group.totalMemberCount),
+                picture: group.avatarURL,
                 isEveryone: group.id == group.organizationID
             )
         }

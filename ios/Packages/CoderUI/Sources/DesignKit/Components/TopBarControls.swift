@@ -18,11 +18,13 @@ extension View {
 public struct AccountButtonContext {
     public let name: String
     public let host: String
+    public let picture: String?
     public let open: @MainActor () -> Void
 
-    public init(name: String, host: String, open: @escaping @MainActor () -> Void) {
+    public init(name: String, host: String, picture: String? = nil, open: @escaping @MainActor () -> Void) {
         self.name = name
         self.host = host
+        self.picture = picture
         self.open = open
     }
 }
@@ -62,7 +64,7 @@ public struct AccountButton: View {
 #endif
             Button(action: context.open) {
                 HStack(spacing: CoderMetrics.space8) {
-                    AvatarView(name: context.name, size: CoderMetrics.topBarAvatar)
+                    AvatarView(name: context.name, picture: context.picture, size: CoderMetrics.topBarAvatar)
                     if detail != .avatar { AccountBadge() }
                     if detail == .host, badge == nil {
                         Text(verbatim: context.host)
