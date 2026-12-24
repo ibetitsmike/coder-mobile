@@ -280,7 +280,8 @@ struct SignedInShell: View {
             if let archivedID { leaveArchivedChat(archivedID, cache: session.cache) }
         }
         .environment(\.accountButton, AccountButtonContext(
-            name: accountName, host: session.account.deployment.displayHost, open: { showingSwitcher = true }
+            name: accountName, host: session.account.deployment.displayHost, picture: session.account.picture,
+            open: { showingSwitcher = true }
         ))
         .environment(\.mcpConnectionsPage, MCPConnectionsPage { [settings = session.agentSettings] organizationID, isPushed in
             AnyView(MCPConnectionsSheet(settings: settings, organizationID: organizationID, isPushed: isPushed))

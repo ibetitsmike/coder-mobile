@@ -184,6 +184,17 @@ struct SessionReplacementTests {
     }
 
     /// Bootstrap's profile arrives after the user signed out.
+    @Test(arguments: [
+        ("/icon/me.svg", "https://coder.example.com/icon/me.svg"), ("https://cdn.example.com/a.png", "https://cdn.example.com/a.png"),
+    ])
+    func aPictureResolvesAgainstItsOwnDeployment(avatar: String, picture: String) throws {
+        let deployment = try #require(DeploymentID(baseURL: URL(string: "https://coder.example.com")!))
+        let account = SavedAccount(
+            deployment: deployment, userID: "u", username: "a", name: "", avatarURL: URL(string: avatar), lastUsedAt: .now, signedOut: false
+        )
+        #expect(account.picture == picture)
+    }
+
     @Test func aProfileUpdateKeepsTheSignOut() throws {
         try seed(server.issue(family: "A"))
         auth.accounts.markSignedOut(localDeployment)

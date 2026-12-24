@@ -24,10 +24,22 @@ enum IconPickerHarness {
         let fetcher = try? ImageFetcher.live(client: DemoServer().makeClient())
         return RemoteIconStore(deployment: DemoServer.baseURL) { url in
             if url.lastPathComponent == "broken.svg" { return Data("<svg><rect".utf8) }
+            if url.lastPathComponent == "portrait.png" { return portrait() }
             guard let fetcher else { throw URLError(.fileDoesNotExist) }
             return try await fetcher.fetchSameOrigin(url)
         }
     }()
+
+    /// A stand-in photo, wider than it is tall.
+    nonisolated private static func portrait() -> Data {
+        UIGraphicsImageRenderer(size: CGSize(width: 240, height: 160)).pngData { context in
+            UIColor.systemTeal.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 240, height: 160))
+            UIColor.systemOrange.setFill()
+            context.cgContext.fillEllipse(in: CGRect(x: 90, y: 30, width: 60, height: 60))
+            context.cgContext.fillEllipse(in: CGRect(x: 60, y: 100, width: 120, height: 120))
+        }
+    }
 
     static let tileIcons = [
         "Platform API": "/icon/go.svg", "Dashboard": "/icon/github.svg", "Reliability": "/emojis/1f9ea.png",

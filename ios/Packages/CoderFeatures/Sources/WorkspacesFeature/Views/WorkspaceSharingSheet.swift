@@ -91,7 +91,7 @@ struct WorkspaceSharingSheet: View {
                             label: SharingRowLabel(
                                 title: WorkspaceSharingModel.title(for: group),
                                 subtitle: WorkspaceSharingModel.subtitle(for: group),
-                                isGroup: true
+                                isGroup: true, picture: group.avatarURL
                             ),
                             name: WorkspaceSharingModel.title(for: group),
                             role: group.role,
@@ -102,7 +102,7 @@ struct WorkspaceSharingSheet: View {
                     ForEach(acl.users) { user in
                         row(
                             id: user.id,
-                            label: SharingRowLabel(title: user.username, subtitle: user.name, isGroup: false),
+                            label: SharingRowLabel(title: user.username, subtitle: user.name, isGroup: false, picture: user.avatarURL),
                             name: user.username,
                             role: user.role,
                             setRole: { role in Task { await model.setRole(role, for: user) } },
@@ -168,9 +168,9 @@ struct WorkspaceSharingSheet: View {
     private var selectionLabel: some View {
         switch model.selection {
         case .group(let group):
-            SharingRowLabel(title: WorkspaceSharingModel.title(for: group), subtitle: WorkspaceSharingModel.subtitle(for: group), isGroup: true)
+            SharingRowLabel(title: WorkspaceSharingModel.title(for: group), subtitle: WorkspaceSharingModel.subtitle(for: group), isGroup: true, picture: group.avatarURL)
         case .user(let member):
-            SharingRowLabel(title: member.username, subtitle: member.email, isGroup: false)
+            SharingRowLabel(title: member.username, subtitle: member.email, isGroup: false, picture: member.avatarURL)
         case nil:
             Text(L10n.string("sharing.placeholder")).foregroundStyle(CoderColor.contentSecondary)
         }
@@ -281,6 +281,7 @@ struct SharingRowLabel: View {
     let title: String
     let subtitle: String?
     let isGroup: Bool
+    let picture: String?
 
     var body: some View {
         Label {
@@ -294,8 +295,7 @@ struct SharingRowLabel: View {
                 }
             }
         } icon: {
-            Image(systemName: isGroup ? "person.2" : "person.crop.circle")
-                .foregroundStyle(CoderColor.contentSecondary)
+            AvatarView(name: title, picture: picture, isGroup: isGroup, size: 32)
         }
     }
 }
@@ -324,9 +324,9 @@ struct SharingTargetPicker: View {
                     HStack {
                         switch option {
                         case .group(let group):
-                            SharingRowLabel(title: WorkspaceSharingModel.title(for: group), subtitle: WorkspaceSharingModel.subtitle(for: group), isGroup: true)
+                            SharingRowLabel(title: WorkspaceSharingModel.title(for: group), subtitle: WorkspaceSharingModel.subtitle(for: group), isGroup: true, picture: group.avatarURL)
                         case .user(let member):
-                            SharingRowLabel(title: member.username, subtitle: member.email, isGroup: false)
+                            SharingRowLabel(title: member.username, subtitle: member.email, isGroup: false, picture: member.avatarURL)
                         }
                         Spacer()
                         if option == model.selection {

@@ -94,7 +94,7 @@ internal fun Attachments(
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         itemsIndexed(files) { index, file ->
             AttachmentChip(file, shown[index], creating, enabled,
-                onPreview = { shown[index]?.let { open(shown.filterNotNull(), it) } },
+                onPreview = { shown[index]?.let { open(shown.filterNotNull().filter { row -> row !is WorkspaceViewerFile }, it) } },
                 retry = { edit { it.replace(file, DraftFile(file.source)) } }, remove = { edit { it.replace(file, null) } })
         }
     }
@@ -118,6 +118,7 @@ private fun viewerFile(file: DraftFile, edit: ((ComposerDraft) -> ComposerDraft)
         when {
             stored != null -> storedFile?.invoke(attachment, inline)
             source != null && info != null -> LocalViewerFile(source, info, attachment.badge, cache, inline)
+            file.result is UploadedFile.Workspace -> WorkspaceViewerFile(info?.name, info?.media.orEmpty(), attachment.badge)
             else -> null
         }
     }
@@ -138,7 +139,7 @@ private fun AttachmentChip(
     val colors = CoderTheme.colors
     val type = CoderTheme.type
     val view = stringResource(R.string.attach_view, name)
-    val viewable = shown != null && media.viewable && !shown.expired
+    val viewable = shown != null && shown !is WorkspaceViewerFile && media.viewable && !shown.expired
     val button = if (viewable) Modifier.clickable(enabled, role = Role.Button, onClick = onPreview)
         .semantics { contentDescription = view } else Modifier
     val shape = RoundedCornerShape(8.dp)

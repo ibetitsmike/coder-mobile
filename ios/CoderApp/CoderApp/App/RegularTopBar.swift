@@ -451,7 +451,7 @@ struct AccountMenu: View {
     var body: some View {
         if let account {
             AccountButton(drawsGlass: true)
-                .environment(\.accountButton, AccountButtonContext(name: account.name, host: account.host) {
+                .environment(\.accountButton, AccountButtonContext(name: account.name, host: account.host, picture: account.picture) {
                     presented = true
                 })
                 .popover(isPresented: $presented) {

@@ -72,7 +72,7 @@ enum HarnessFixtures {
         SavedAccount(
             deployment: DeploymentID(baseURL: URL(string: "https://coder.example.com")!)!,
             userID: "00000000-0000-0000-0000-000000000001", username: "jordan", name: "Jordan Lee",
-            avatarURL: nil, lastUsedAt: .now, signedOut: false
+            avatarURL: URL(string: "https://example.com/portrait.png"), lastUsedAt: .now, signedOut: false
         ),
         SavedAccount(
             deployment: DeploymentID(baseURL: URL(string: "https://staging.coder.example.com")!)!,
