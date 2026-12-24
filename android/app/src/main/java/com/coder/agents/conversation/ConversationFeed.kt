@@ -154,7 +154,7 @@ internal class ConversationFeed(
     terminalFor: ((title: String, TerminalTarget) -> TerminalHost)? = null,
     previewSupport: PreviewSupport? = null,
     val portProtocol: PortProtocolPreference = PortProtocolPreference({ null }, { _, _ -> }),
-) {
+) : ChatFiles {
     val origin get() = session.account.origin
     val mcpConnections = session.account.origin.mcpConnections
     @Volatile private var visitMcp: List<String>? = null
@@ -246,9 +246,9 @@ internal class ConversationFeed(
 
     fun retryPermissions() { permissions.trySend(Unit) }
 
-    suspend fun download(file: ChatAttachment): ByteArray = file.bytes { session.download(requests.file(it), chatFileLimit) }
+    override suspend fun download(file: ChatAttachment): ByteArray = file.bytes { session.download(requests.file(it), chatFileLimit) }
 
-    suspend fun recording(id: String, target: OutputStream) =
+    override suspend fun recording(id: String, target: OutputStream) =
         session.downloadTo(requests.file(id), 100L * 1024 * 1024, target)
 
     tailrec fun loadSpawnModel(organization: String, model: String) {

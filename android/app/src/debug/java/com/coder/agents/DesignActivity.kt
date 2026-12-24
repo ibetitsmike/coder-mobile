@@ -239,6 +239,7 @@ class DesignActivity : ComponentActivity() {
                         "07-panel-preview-loading", "07-panel-preview-failed", "07-panel-preview-frame" ->
                             SamplePanelPreview(screen.orEmpty())
                         "tool-open-preview" -> SampleOpenPreviewTool()
+                        "33-attachments", "33-attachments-viewer" -> SampleAttachments(open = screen == "33-attachments-viewer")
                         "28-chat-overview", "28-chat-overview-empty" -> SampleOverview(screen == "28-chat-overview")
                         "chat-sharing", "chat-sharing-picker" -> {
                             val chat = remember { sampleChats().first { it.id == "3" } }

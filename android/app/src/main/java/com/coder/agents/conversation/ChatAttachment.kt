@@ -1,11 +1,45 @@
 package com.coder.agents.conversation
 
 import com.coder.agents.wire.validResourceId
+import java.io.OutputStream
 import java.util.Base64
 import org.json.JSONObject
 
 private val textTypes = setOf("text/plain", "text/markdown", "text/csv", "application/json")
 internal val String.previewText get() = this in textTypes
+internal val String.pdf get() = this == "application/pdf"
+internal val String.video get() = startsWith("video/")
+
+// What the app can show. The web only downloads PDFs and videos.
+internal val String.viewable get() = rasterImage || previewText || pdf || video
+
+private val spaces = Regex("\\s+")
+
+// formatTextAttachmentPreview (fetchTextAttachment.ts:16-25).
+internal fun textSnippet(text: String, length: Int = 150): String {
+    val line = text.take(length * 4).replace(spaces, " ").trim()
+    return line.substring(0, line.offsetByCodePoints(0, minOf(length, line.codePointCount(0, line.length))))
+}
+
+// Parts of a long text for a lazy list, split after a line where one ends in time.
+internal fun textParts(text: String, limit: Int = 4096): List<String> = buildList {
+    var start = 0
+    while (start < text.length) {
+        if (text.length - start <= limit) {
+            add(text.substring(start))
+            break
+        }
+        val line = text.lastIndexOf('\n', start + limit - 1)
+        if (line > start) {
+            add(text.substring(start, line))
+            start = line + 1
+        } else {
+            val end = start + limit - if (text[start + limit].isLowSurrogate()) 1 else 0
+            add(text.substring(start, end))
+            start = end
+        }
+    }
+}
 
 private val extensions = mapOf(
     "application/json" to "json", unknownMedia to "bin", "application/pdf" to "pdf",
@@ -20,6 +54,12 @@ private val unsafeName = Regex("[\\p{Cc}\\p{Cf}]")
 private val unsafeExtension = Regex("[^a-zA-Z0-9]")
 
 internal const val inlineEncodedLimit = (chatFileLimit + 2) / 3 * 4
+
+/** Where the bytes of a chat's files come from. */
+internal interface ChatFiles {
+    suspend fun download(file: ChatAttachment): ByteArray
+    suspend fun recording(id: String, target: OutputStream)
+}
 
 internal data class ChatAttachment(
     val name: String?,
