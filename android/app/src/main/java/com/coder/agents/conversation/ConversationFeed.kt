@@ -379,6 +379,8 @@ internal class ConversationFeed(
 
     fun reloadSkills() { skillMenus.trySend(Unit) }
 
+    fun reloadContextSettings() { visitScope?.launch { loadContextSettings() } }
+
     fun reloadCatalog() { catalogs.trySend(Unit) }
 
     fun editHistory(id: Long) { state.update { it.beginHistory(id) } }
@@ -412,6 +414,7 @@ internal class ConversationFeed(
             is ChatCommand, is EditMessage -> view.sendAction() == resolved
             is QueueChange -> view.accepts(resolved)
             is WorkspaceChange -> view.accepts(resolved)
+            is ContextAction -> view.accepts(resolved)
             is ToolReply -> view.accepts(resolved)
             Submission.Send -> view.canSend
             is Spoken -> view.canSpeak

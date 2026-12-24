@@ -392,6 +392,8 @@ Type `/` to find available skills. If multiple sources share a skill name,
 choose the qualified entry, such as `/project/review`. In an existing chat,
 `/compact` and `/clear` act on conversation context when sent alone and
 when no enabled skill has the same name.
+Tap the context meter to compact or clear the context without typing, or to
+change when it compacts. Your draft stays.
 
 If your project offers actions, tap one in the plus menu to insert a skill
 at the cursor or replace selected text. Long press an action to check its
