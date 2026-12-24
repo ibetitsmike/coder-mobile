@@ -403,13 +403,19 @@ final class AppModel {
         return auth.restore(account.deployment, onExpired: expiryHandler(account.deployment))
     }
 
+    /// The account a notification was posted for.
+    func notificationAccount(_ accountID: String) -> (SavedAccount, SessionCredentials)? {
+        guard let account = auth.accounts.accounts.first(where: {
+            NotificationSchedule(scope: $0.notificationScope, defaults: defaults).identifier == accountID
+        }), let credentials = notificationCredentials(account) else { return nil }
+        return (account, credentials)
+    }
+
     @discardableResult
     func openNotification(_ route: ExternalRoute, accountID: String) -> Task<Void, Never>? {
         tapTask?.cancel()
         guard !isSigningOut, currentSession?.isDemo != true else { return nil }
-        guard let account = auth.accounts.accounts.first(where: {
-            NotificationSchedule(scope: $0.notificationScope, defaults: defaults).identifier == accountID
-        }), let credentials = notificationCredentials(account) else { return nil }
+        guard let (account, credentials) = notificationAccount(accountID) else { return nil }
         if requireBiometry && currentSession == nil {
             isLocked = true
             guard enter(account) else { return nil }

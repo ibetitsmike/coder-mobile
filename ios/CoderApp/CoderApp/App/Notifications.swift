@@ -19,7 +19,7 @@ import UserNotifications
 final class LocalNotifications: NSObject, UNUserNotificationCenterDelegate {
     static let shared = LocalNotifications()
     static let refreshTaskID = "com.coder.ios.refresh"
-    nonisolated private static let accountKey = "localAccount"
+    nonisolated static let accountKey = "localAccount"
     private var scheduling: Task<Void, Never>?
     private lazy var refresh = NotificationRefresh(
         authorized: { [center] in
@@ -42,6 +42,9 @@ final class LocalNotifications: NSObject, UNUserNotificationCenterDelegate {
         var deployment: @MainActor () -> DeploymentID?
         var activeChatID: @MainActor () -> String?
         var open: @MainActor (ExternalRoute) -> Void
+        var perform: @MainActor (NotificationActions.Choice, UNNotificationContent) async -> NotificationActions.FailureNote? = {
+            await NotificationActions.perform($0, content: $1, in: .shared)
+        }
 
         static let session = Routing(
             deployment: { AppModel.shared.accountSession?.account.deployment },
@@ -60,7 +63,8 @@ final class LocalNotifications: NSObject, UNUserNotificationCenterDelegate {
 
     private let center = UNUserNotificationCenter.current()
     private var chimePlayer: AVAudioPlayer?
-    private var posting: [UUID: Task<Void, Never>] = [:]
+    /// The newest post, which waits for the ones before it.
+    private var posting: Task<Void, Never>?
 
     /// Call before launch finishes, so a tap that launched the app arrives
     /// and the refresh task is registered in time.
@@ -96,12 +100,26 @@ final class LocalNotifications: NSObject, UNUserNotificationCenterDelegate {
         if alert.playsSound {
             content.sound = UNNotificationSound(named: UNNotificationSoundName("chime.caf"))
         }
-        let key = UUID()
-        let request = UNNotificationRequest(identifier: identifier, content: content, trigger: nil)
-        posting[key] = Task {
-            defer { posting[key] = nil }
+        // The app lock covers what a chat asks and changes to a workspace.
+        if !AppModel.shared.requireBiometry { NotificationActions.set(alert.action, on: content) }
+        add(content, identifier: identifier)
+    }
+
+    /// One at a time: registering a category replaces the whole set.
+    private func add(_ content: UNNotificationContent, identifier: String) {
+        posting = Task { [posting] in
+            await posting?.value
+            if let category = NotificationActions.category(for: content) {
+                let delivered = await Set(center.deliveredNotifications().map(\.request.content.categoryIdentifier))
+                let kept = await center.notificationCategories().filter {
+                    $0.identifier != category.identifier && delivered.contains($0.identifier)
+                }
+                center.setNotificationCategories(kept.union([category]))
+                // Reading them back waits until the new set applies.
+                _ = await center.notificationCategories()
+            }
             do {
-                try await center.add(request)
+                try await center.add(UNNotificationRequest(identifier: identifier, content: content, trigger: nil))
             } catch {
                 Self.log.error("Posting a notification failed")
             }
@@ -109,7 +127,21 @@ final class LocalNotifications: NSObject, UNUserNotificationCenterDelegate {
     }
 
     private func finishPosting() async {
-        for task in posting.values { await task.value }
+        await posting?.value
+    }
+
+    /// Runs a notification's button. The system has already removed the
+    /// notification, so one that did not work comes back and says so.
+    private func perform(_ choice: NotificationActions.Choice, on request: UNNotificationRequest) async {
+        let end = SignedInSession.beginBackgroundTask("Notification action")
+        defer { end() }
+        guard let failure = await routing.perform(choice, request.content),
+              let content = request.content.mutableCopy() as? UNMutableNotificationContent else { return }
+        content.subtitle = failure.message
+        content.sound = .default
+        if !failure.canRepeat { NotificationActions.set(nil, on: content) }
+        add(content, identifier: request.identifier)
+        await finishPosting()
     }
 
     /// The web's chime: `/chime.mp3` at volume 0.5 (docs/07 section 9.1).
@@ -204,12 +236,19 @@ final class LocalNotifications: NSObject, UNUserNotificationCenterDelegate {
         let userInfo = response.notification.request.content.userInfo
         let local = !(response.notification.request.trigger is UNPushNotificationTrigger)
         let accountID = userInfo[Self.accountKey] as? String
+        let choice = NotificationActions.Choice(response)
+        // Immutable, and only read on the main actor from here on.
+        nonisolated(unsafe) let request = response.notification.request
         let route = (userInfo[Self.linkKey] as? String).flatMap(URL.init(string:)).flatMap(ExternalRoute.init(url:))
         let deployment = (userInfo[Self.deploymentKey] as? String).flatMap(URL.init(string:)).flatMap(DeploymentID.init(baseURL:))
         // Called once, on the main actor.
         nonisolated(unsafe) let completionHandler = completionHandler
         Task { @MainActor in
             defer { completionHandler() }
+            if let choice {
+                await LocalNotifications.shared.perform(choice, on: request)
+                return
+            }
             if local {
                 if let accountID { AppModel.shared.openNotification(route ?? .agents, accountID: accountID) }
                 return
@@ -294,14 +333,6 @@ extension ExternalRoute {
     }
 }
 
-func pendingInputBody(_ input: PendingInput?) -> String? {
-    switch input {
-    case .question(let text): text.isEmpty ? String(localized: "notifications.question.fallback") : text
-    case .plan: String(localized: "notifications.plan.ready")
-    case nil: nil
-    }
-}
-
 extension SignedInSession {
     static func makeNotifier(
         notificationID: String, defaults: UserDefaults,
@@ -319,7 +350,7 @@ extension SignedInSession {
             },
             pendingInput: { chat in
                 let fetch = ConversationService.live(client: client, chatID: chat.id).fetchMessages
-                return pendingInputBody(try? await fetchPendingInput(fetch))
+                return PendingAlert(try? await fetchPendingInput(fetch), chatID: chat.id)
             },
             post: { LocalNotifications.shared.post($0, accountID: notificationID) },
             chime: { LocalNotifications.shared.chime() },
