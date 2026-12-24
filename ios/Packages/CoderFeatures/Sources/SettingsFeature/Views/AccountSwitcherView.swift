@@ -146,7 +146,7 @@ public struct AccountSwitcherView: View {
             if stacks {
                 VStack(alignment: .leading, spacing: CoderMetrics.space8) {
                     HStack {
-                        AvatarView(name: account.displayName, size: 36)
+                        AvatarView(name: account.displayName, picture: account.picture, size: 36)
                         Spacer(minLength: 0)
                         checkmark(account)
                     }
@@ -155,7 +155,7 @@ public struct AccountSwitcherView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 HStack(spacing: CoderMetrics.space12) {
-                    AvatarView(name: account.displayName, size: 36)
+                    AvatarView(name: account.displayName, picture: account.picture, size: 36)
                     details
                     Spacer(minLength: 0)
                     checkmark(account)

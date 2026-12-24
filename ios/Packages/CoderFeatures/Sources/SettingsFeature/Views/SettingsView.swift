@@ -456,7 +456,7 @@ public struct SettingsView: View {
             if dynamicTypeSize.isAccessibilitySize {
                 // Stacked, so the name wraps by words and nothing is cut.
                 VStack(alignment: .leading, spacing: CoderMetrics.space8) {
-                    AvatarView(name: account.displayName, size: 44)
+                    AvatarView(name: account.displayName, picture: account.picture, size: 44)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: account.displayName)
                             .coderTextStyle(.rowTitle)
@@ -477,7 +477,7 @@ public struct SettingsView: View {
                 .padding(.vertical, CoderMetrics.space8)
             } else {
                 HStack(spacing: CoderMetrics.space12) {
-                    AvatarView(name: account.displayName, size: 44)
+                    AvatarView(name: account.displayName, picture: account.picture, size: 44)
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: CoderMetrics.space8) {
                             Text(verbatim: account.displayName)

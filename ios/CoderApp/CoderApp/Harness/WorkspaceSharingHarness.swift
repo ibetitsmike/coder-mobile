@@ -70,7 +70,7 @@ struct HarnessSharing {
                     if let index = acl.users.firstIndex(where: { $0.id == id }) {
                         acl.users[index].role = role
                     } else if role != .none, let member = members.first(where: { $0.userID == id }) {
-                        acl.users.append(WorkspaceUser(id: member.userID, username: member.username, name: member.name, role: role))
+                        acl.users.append(WorkspaceUser(id: member.userID, username: member.username, name: member.name, avatarURL: member.avatarURL, role: role))
                     }
                 }
             }
@@ -99,7 +99,7 @@ struct HarnessSharing {
     private static func group(_ id: String, _ name: String, display: String, members: Int) -> Group {
         AgentsHarness.decode(Group.self, [
             "id": id, "name": name, "display_name": display, "organization_id": organizationID,
-            "members": [], "total_member_count": members, "avatar_url": "", "quota_allowance": 0,
+            "members": [], "total_member_count": members, "avatar_url": name == "platform" ? "/icon/docker.svg" : "", "quota_allowance": 0,
             "source": "user", "organization_name": "example-corp", "organization_display_name": "Example Corp",
         ])
     }
@@ -114,7 +114,7 @@ struct HarnessSharing {
         AgentsHarness.decode(OrganizationMemberWithUserData.self, [
             "user_id": "6f1c2a0e-0000-4000-8000-00000000030\(n)", "organization_id": organizationID,
             "created_at": "2026-01-05T10:00:00Z", "updated_at": "2026-01-05T10:00:00Z", "roles": [],
-            "username": username, "name": name, "avatar_url": "", "email": "\(username)@example.com",
+            "username": username, "name": name, "avatar_url": username == "alex" ? "https://example.com/portrait.png" : "", "email": "\(username)@example.com",
             "status": "active", "login_type": "password", "user_created_at": "2026-01-05T10:00:00Z",
             "user_updated_at": "2026-01-05T10:00:00Z", "global_roles": [], "has_ai_seat": false,
         ])
@@ -129,7 +129,7 @@ struct HarnessSharing {
 
     private static let sampleACL = WorkspaceACL(
         users: [
-            WorkspaceUser(id: members[0].userID, username: "alex", name: "Alex Rivera", role: .admin),
+            WorkspaceUser(id: members[0].userID, username: "alex", name: "Alex Rivera", avatarURL: members[0].avatarURL, role: .admin),
             WorkspaceUser(id: members[1].userID, username: "sam", name: "Sam Okafor", role: .use),
         ],
         groups: [

@@ -479,8 +479,10 @@ Other operations depend on your permissions, the template and the current build.
 A running workspace with a deadline shows when it stops. With permission to
 update it, move that time an hour earlier or later on its page.
 Activation alone does not start a build. Restart waits for
-the stop to succeed before starting. Keep the app running until the new build
-starts. Parameter changes and settings stay in the dashboard.
+the stop to succeed before starting. If the app closes in between, it starts
+the workspace when you open it again, unless someone else has built the
+workspace since. A restart with changed parameters does not do this, because
+values stay in memory only. Parameter changes and settings stay in the dashboard.
 
 **Delete** on the page or in the quick actions asks for the workspace name.
 The page follows the delete build and closes when the workspace is gone. After

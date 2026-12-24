@@ -16,6 +16,7 @@ import com.coder.agents.conversation.rasterImage
 import com.coder.agents.conversation.readBounded
 import com.coder.agents.conversation.textSnippet
 import com.coder.agents.conversation.video
+import com.coder.agents.conversation.viewable
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -77,7 +78,7 @@ internal class LocalViewerFile(private val source: LocalFile, private val info: 
     override val expired get() = false
     override val cached get() = null
 
-    override suspend fun preview() = read(thumbnail = true)
+    override suspend fun preview() = if (media.viewable) read(thumbnail = true) else FilePreview()
     override suspend fun load() = read(thumbnail = false)
 
     private suspend fun read(thumbnail: Boolean): FilePreview = withContext(Dispatchers.IO) {
@@ -102,6 +103,17 @@ internal class LocalViewerFile(private val source: LocalFile, private val info: 
     override suspend fun openVideo(cache: File): ParcelFileDescriptor = withContext(Dispatchers.IO) {
         (source as? AttachmentFile)?.descriptor() ?: privateFile(cache) { sink -> source.open().use { it.copyTo(sink) } }
     }
+}
+
+/** A draft's file that is only in the workspace. */
+internal class WorkspaceViewerFile(override val name: String?, override val media: String, override val badge: String) : ViewerFile {
+    override val downloadName get() = null
+    override val inline get() = null
+    override val expired get() = false
+    override val cached get() = FilePreview()
+    override suspend fun preview() = FilePreview()
+    override suspend fun load() = FilePreview()
+    override suspend fun openVideo(cache: File) = throw IOException()
 }
 
 /** A file only this process can open: its name is gone before the content arrives. */

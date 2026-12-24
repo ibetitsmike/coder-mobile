@@ -1434,7 +1434,23 @@ The product owner wants the model and the MCP pill to always fit in the composer
 - Settings links to the dashboard's account and security pages, and Notifications
   to its notification settings. The demo has none of them.
 
-### P51 Android opens attachments in the app (2026-12-24)
+### P51 iOS shows profile pictures (2026-12-24)
+
+iOS shows the pictures of users and groups where Android does (P44): the account
+button, Settings, the deployment switcher and the sharing sheets of chats,
+projects and workspaces.
+
+- They load as project and server icons do, from any host without asking. Only
+  the current deployment's own host gets the session's credentials.
+- Avatars stay round on iOS. A photo fills the circle. A deployment's own icon or
+  emoji is drawn inside it, so its corners are not cut.
+- Without a picture, or until it loads, a user has initials and a group a glyph.
+  In sharing sheets this replaces the person glyph.
+- The usage menu draws an organization's icon the same way.
+- Screen 06 after sign-in keeps the initials: no icon loader exists before the
+  account opens.
+
+### P52 Android opens attachments in the app (2026-12-24)
 
 The product owner wants attachments to look as good as on the web, with quick
 previews of pictures, videos, PDFs and text (2026-12-24). Cards, the pill's
