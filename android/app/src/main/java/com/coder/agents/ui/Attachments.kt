@@ -10,14 +10,12 @@ import androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDoc
 import androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.annotation.StringRes
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -25,8 +23,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -36,9 +32,6 @@ import androidx.compose.ui.unit.dp
 import com.coder.agents.R
 import com.coder.agents.conversation.*
 import com.coder.agents.ui.theme.CoderTheme
-import java.io.IOException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 internal class AttachmentPicker(val files: () -> Unit, val photos: () -> Unit, val camera: (() -> Unit)?)
 
@@ -93,25 +86,45 @@ internal fun Attachments(
     edit: ((ComposerDraft) -> ComposerDraft) -> Unit,
 ) {
     if (files.isEmpty()) return
-    var preview by remember { mutableStateOf<LocalFile?>(null) }
+    val shown = files.map { file -> key(file.source ?: file.result) { viewerFile(file, edit) } }
+    val open = rememberFileOpener()
     LazyRow(contentPadding = PaddingValues(start = 12.dp, top = 8.dp, end = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(files) { file ->
-            AttachmentChip(file, creating, enabled, onPreview = { preview = file.source },
+        itemsIndexed(files) { index, file ->
+            AttachmentChip(file, shown[index], creating, enabled,
+                onPreview = { shown[index]?.let { open(shown.filterNotNull(), it) } },
                 retry = { edit { it.replace(file, DraftFile(file.source)) } }, remove = { edit { it.replace(file, null) } })
         }
     }
-    if (preview == null) return
-    val file = files.find { it.source === preview } ?: return
-    AttachmentPreview(file, dismiss = { preview = null }, inline = { text ->
-        edit { it.replace(file, null).copy(text = it.text + text) }
-        preview = null
-    })
+}
+
+@Composable
+private fun viewerFile(file: DraftFile, edit: ((ComposerDraft) -> ComposerDraft) -> Unit): ViewerFile? {
+    val cache = LocalContext.current.cacheDir
+    val storedFile = rememberStoredFile()
+    val current by rememberUpdatedState(file)
+    val change by rememberUpdatedState(edit)
+    val source = file.source
+    val info = file.info
+    val stored = (file.result as? UploadedFile.Chat)?.id?.takeIf { source == null }
+    return remember(source, info, stored, storedFile) {
+        val inline = { text: String ->
+            val draft = current
+            change { if (it.files.none { row -> row === draft }) it else it.replace(draft, null).copy(text = it.text + text) }
+        }
+        val attachment = ChatAttachment(info?.name ?: "file", info?.media.orEmpty(), stored)
+        when {
+            stored != null -> storedFile?.invoke(attachment, inline)
+            source != null && info != null -> LocalViewerFile(source, info, attachment.badge, cache, inline)
+            else -> null
+        }
+    }
 }
 
 @Composable
 private fun AttachmentChip(
     file: DraftFile,
+    shown: ViewerFile?,
     creating: Boolean,
     enabled: Boolean,
     onPreview: () -> Unit,
@@ -122,32 +135,29 @@ private fun AttachmentChip(
     val media = file.info?.media.orEmpty()
     val colors = CoderTheme.colors
     val type = CoderTheme.type
-    val canPreview = file.source != null && !file.workspace && (media.rasterImage || media.previewText)
     val view = stringResource(R.string.attach_view, name)
-    val button = if (canPreview) Modifier.clickable(enabled, role = Role.Button, onClick = onPreview)
+    val viewable = shown != null && media.viewable && !shown.expired
+    val button = if (viewable) Modifier.clickable(enabled, role = Role.Button, onClick = onPreview)
         .semantics { contentDescription = view } else Modifier
     val shape = RoundedCornerShape(8.dp)
-    val image = media.rasterImage && !file.workspace
     val error = file.issue?.label(creating)
     val note = if (file.result is UploadedFile.Workspace) stringResource(R.string.attach_workspace_remove) else null
     Column(Modifier.widthIn(max = 206.dp)) {
         Box {
-            val size = if (image || file.info == null) Modifier.size(56.dp) else Modifier.heightIn(min = 56.dp)
-            Box(size.clip(shape).background(colors.surfaceTertiary)
+            Box(Modifier.heightIn(min = 56.dp).widthIn(min = 56.dp).clip(shape).background(colors.surfaceTertiary)
                 .border(1.dp, if (error == null) colors.borderSecondary else colors.contentDestructive, shape)
                 .then(button), contentAlignment = Alignment.Center) {
+                val preview = if (shown == null) FilePreview() else rememberPreview(shown, thumbnail = true)
                 when {
-                    file.source == null && file.result is UploadedFile.Chat ->
-                        ChatFileCard(ChatAttachment(name, media, file.result.id), draft = file, enabled = enabled)
-                    image && file.source != null -> Picture(file.source, thumbnail = true)
-                    file.info != null -> Column(Modifier.padding(start = 10.dp, end = 20.dp, top = 6.dp, bottom = 6.dp)) {
-                        Text(name, style = type.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (file.workspace) Text(stringResource(when {
-                            file.deferred -> R.string.attach_deferred
-                            file.uploading -> R.string.attach_workspace_progress
-                            else -> R.string.attach_workspace_ready
-                        }), style = type.caption, color = colors.contentSecondary)
-                    }
+                    shown == null -> if (file.info != null) Text(name, Modifier.padding(horizontal = 20.dp), style = type.bodySmall,
+                        maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
+                    media.rasterImage && !file.workspace -> FileTile(shown, preview, 56.dp, shape)
+                    else -> FileCardContent(shown, preview, when {
+                        !file.workspace || file.issue != null -> if (viewable) null else shown.badge
+                        file.deferred -> stringResource(R.string.attach_deferred)
+                        file.uploading -> stringResource(R.string.attach_workspace_progress)
+                        else -> stringResource(R.string.attach_workspace_ready)
+                    }, Modifier.padding(start = 8.dp, end = 20.dp, top = 8.dp, bottom = 8.dp))
                 }
                 if (file.uploading) Box(Modifier.matchParentSize().background(colors.surfacePrimary.copy(alpha = 0.5f)),
                     contentAlignment = Alignment.Center) { CoderSpinner(16.dp) }
@@ -193,67 +203,4 @@ internal fun providerLabelResource(provider: String?): Int? = when (provider?.tr
     "openrouter" -> R.string.attach_provider_openrouter
     "vercel" -> R.string.attach_provider_vercel
     else -> null
-}
-
-@Composable
-private fun AttachmentPreview(file: DraftFile, dismiss: () -> Unit, inline: (String) -> Unit) {
-    val source = file.source ?: return
-    val plain = file.info?.media?.previewText == true
-    var text by remember(file.source) { mutableStateOf<String?>(null) }
-    var failed by remember(file.source) { mutableStateOf(false) }
-    LaunchedEffect(file.source) {
-        if (plain) {
-            text = readPreview { source.readBounded()?.decodeToString() }
-            failed = text == null
-        }
-    }
-    AlertDialog(onDismissRequest = dismiss, title = { Text(file.info?.name.orEmpty(), style = CoderTheme.type.heading) },
-        text = {
-            when {
-                !plain -> Picture(source, thumbnail = false)
-                failed -> Text(stringResource(R.string.attach_failed_read))
-                text == null -> CoderSpinner()
-                else -> AttachmentText(text.orEmpty())
-            }
-        }, confirmButton = {
-            text?.let { body -> TextButton({ inline(body) }) { Text(stringResource(R.string.attach_inline)) } }
-        }, dismissButton = { TextButton(dismiss) { Text(stringResource(R.string.back)) } })
-}
-
-@Composable
-internal fun AttachmentText(body: String) {
-    LazyColumn {
-        items((body.length + 4095) / 4096) { index ->
-            fun boundary(at: Int) = when {
-                at >= body.length -> body.length
-                body[at].isLowSurrogate() -> at - 1
-                else -> at
-            }
-            Text(body.substring(boundary(index * 4096), boundary((index + 1) * 4096)))
-        }
-    }
-}
-
-@Composable
-private fun Picture(source: LocalFile, thumbnail: Boolean) {
-    var failed by remember(source) { mutableStateOf(false) }
-    val bitmap by produceState<android.graphics.Bitmap?>(null, source, thumbnail) {
-        value = readPreview { (source as? ImageFile)?.bitmap(if (thumbnail) 128 else 2048) }
-        failed = value == null
-    }
-    if (failed && !thumbnail) Text(stringResource(R.string.attach_failed_read))
-    bitmap?.let { Image(it.asImageBitmap(), null, if (thumbnail) Modifier.fillMaxSize() else Modifier.fillMaxWidth(),
-        contentScale = if (thumbnail) ContentScale.Crop else ContentScale.Fit) }
-}
-
-private suspend fun <T> readPreview(load: () -> T?): T? = withContext(Dispatchers.IO) {
-    try {
-        load()
-    } catch (_: IOException) {
-        null
-    } catch (_: SecurityException) {
-        null
-    } catch (_: IllegalArgumentException) {
-        null
-    }
 }

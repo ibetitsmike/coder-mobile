@@ -14,8 +14,12 @@ internal sealed interface MessageBlock {
         val providerExecuted: Boolean = false, val pages: List<SourceLink> = emptyList(),
         val commandSummary: String = "", val startedAt: Instant? = null, val live: Boolean = false,
         val workspaceAlias: String? = null, val mcpServerConfigId: String? = null) : MessageBlock
-    data class Reference(val type: String, val label: String, val attachment: ChatAttachment? = null) : MessageBlock
+    data class Reference(val type: String, val label: String, val attachment: ChatAttachment? = null,
+        val upload: WorkspaceUpload? = null) : MessageBlock
 }
+
+// A file the user sent into the chat's workspace.
+internal data class WorkspaceUpload(val name: String, val path: String, val size: Long)
 
 internal data class Payload(val raw: String, val acceptsDelta: Boolean)
 
@@ -72,10 +76,15 @@ internal data class MessageContent(
                 val label = FileReference.decode(part)?.title ?: part.optional("file_name") ?: type
                 copy(blocks = blocks + MessageBlock.Reference(type, label))
             }
+            "workspace-file-reference" -> if (streaming) this else {
+                val path = part.optional("workspace_file_path").orEmpty()
+                val name = part.optional("workspace_file_name")?.takeIf { it.isNotBlank() } ?: path.substringAfterLast('/').ifEmpty { type }
+                copy(blocks = blocks + MessageBlock.Reference(type, name, upload = WorkspaceUpload(name, path, part.optLong("workspace_file_size"))))
+            }
             "context-file", "skill", "hook-context" -> this
             else -> {
                 if (streaming && type in durableOnly) return this
-                val label = sequenceOf("file_name", "workspace_file_name", "skill_name", "text")
+                val label = sequenceOf("file_name", "skill_name", "text")
                     .mapNotNull { part.optional(it) }.firstOrNull { it.isNotBlank() } ?: type
                 copy(blocks = blocks + MessageBlock.Reference(type, label))
             }
@@ -173,7 +182,7 @@ internal data class MessageContent(
 
 private val workspaceAliases = listOf("execute", "process_output", "process_signal", "read_file", "edit_files", "write_file")
     .associateBy { "coder_workspace_$it" }
-private val durableOnly = setOf("workspace-file-reference", "skill-invocation", "hook-notice")
+private val durableOnly = setOf("skill-invocation", "hook-notice")
 
 private fun JSONObject.toolFailed(name: String?): Boolean {
     (opt("is_error") as? Boolean)?.let { return it }

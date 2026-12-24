@@ -1409,3 +1409,26 @@ The product owner wants the model and the MCP pill to always fit in the composer
   Planning on in a very short row, Planning moves under the model.
 - New chat's message field starts 120 dp tall instead of 52 dp, at most 40
   percent of the window as before.
+
+### P49 Android opens attachments in the app (2026-12-24)
+
+The product owner wants attachments to look as good as on the web, with quick
+previews of pictures, videos, PDFs and text (2026-12-24). Cards, the pill's
+stack of thumbnails, the expired state and the workspace file chip follow
+`AttachmentBlocks.tsx`, `MessageAttachmentCard.tsx`, `TurnAttachments.tsx` and
+`WorkspaceFileChip.tsx`. The app goes further than the web in these points:
+
+- PDFs and videos open in the viewer. The web only downloads them. SVG and
+  every other type stay a download, as on the web.
+- Cards load a preview without a tap: a PDF's first page and the first 150
+  characters of a text. A stored video shows only a play symbol, because a frame
+  would need the whole file, which can be 100 MB.
+- A single picture keeps its shape, up to 240 by 200 dp. Several in one message
+  are 112 dp squares.
+- One viewer replaces the dialogs. A swipe goes through the files of the same
+  message, answer, draft or overview, like the arrow keys of newer web versions
+  (coder/coder #33759). It skips expired files and downloads.
+- PDFs are drawn from memory, and videos play from a file that has no name on
+  disk. Nothing of an attachment stays on the device unless it is saved.
+- A video the user sends goes into the workspace, as before. The server has no
+  route to read it back, so it has a preview only before it is sent.

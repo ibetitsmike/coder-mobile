@@ -470,7 +470,7 @@ private fun ConversationRow(item: ThreadItem.Row, view: ConversationView, transc
                             LocalTranscriptMessage provides row.messageId) {
                             UserBubble(block.value, row.editableId != null && row.editableId == view.composer.editing?.historyId)
                         }
-                    } else if (row.role != "user" || block !is MessageBlock.Reference || block.attachment == null) {
+                    } else if (row.role != "user" || block !is MessageBlock.Reference || block.attachment == null && block.upload == null) {
                         ConversationBlock(group, row.messageId, row.endsLive && index == groups.lastIndex, view, transcript, tools, feed)
                     }
                 }
@@ -528,7 +528,7 @@ private fun ConversationBlock(group: List<MessageBlock>, messageId: Long?, endsL
         }
         is MessageBlock.Reference -> if (block.attachment == null) {
             Text(block.label, style = CoderTheme.type.code, color = CoderTheme.colors.contentSecondary)
-        } else ChatFileCard(block.attachment)
+        } else AnswerAttachment(block.attachment)
         is MessageBlock.Tool -> {
             val calls = remember(group) { group.filterIsInstance<MessageBlock.Tool>() }
             ConversationTools(calls, transcript, tools, view, feed)
