@@ -83,6 +83,7 @@ internal fun NewChatScreen(
         if (form.state.loading || form.stale || revision > 0) form.load()
         form.loadSetup()
     }
+    LaunchedEffect(form) { form.saveDrafts() }
     LaunchedEffect(state.enabled) {
         if (firstFocus && state.enabled) {
             focus.requestFocus()

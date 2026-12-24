@@ -303,8 +303,9 @@ The plus menu holds attachments, **Plan first**, workspace and MCP controls.
 Where the row has room, the number of active MCP servers also shows beside the
 model. Tap it to change them.
 Tap **Planning** in the toolbar to turn plan mode off.
-In existing chats the app saves draft text, skill and comment references,
-and completed upload references in encrypted local storage outside backups.
+The app saves draft text, skill and comment references, and completed upload
+references in encrypted local storage outside backups. New chat has one draft
+of its own and one for each project it opens from.
 These drafts survive a process restart. The app does not save local file
 bytes or unfinished uploads. Switching deployments or signing out discards
 the drafts. During a message edit the saved draft is the one from before

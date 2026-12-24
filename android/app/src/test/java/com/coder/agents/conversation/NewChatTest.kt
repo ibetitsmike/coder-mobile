@@ -46,8 +46,13 @@ class NewChatTest {
     private var idle: String? = null
     private var startStatus = 201
     private val builds = mutableListOf<JSONObject>()
+    private var disk: String? = null
+    private val photo = DraftFile(null, FileInfo("photo.png", "image/png"), UploadedFile.Chat("photo"))
 
-    private fun form(preferences: String = "{}"): NewChat {
+    // Each form reads the disk again, as after a restart of the app.
+    private fun store() = ChatDraftStore({ disk?.let(::JSONObject) }, { disk = it?.toString() })
+
+    private fun form(preferences: String = "{}", drafts: ChatDraftStore? = null): NewChat {
         val origin = "https://coder.example.com".toHttpUrl()
         val account = Account(origin, "client", origin, origin, "user", "tester", Tokens("auth", "refresh"))
         val oauth = OAuth(OkHttpClient.Builder().addInterceptor { chain ->
@@ -106,7 +111,7 @@ class NewChatTest {
             Response.Builder().request(request).code(status).protocol(Protocol.HTTP_1_1).message("")
                 .body(response.toResponseBody()).build()
         }.build())
-        return NewChat(Session(account, oauth) {}, prefs::get) { key, value ->
+        return NewChat(Session(account, oauth) {}, prefs::get, savedDrafts = drafts) { key, value ->
             if (value == null) prefs.remove(key) else prefs[key] = value
         }
     }
@@ -280,23 +285,98 @@ class NewChatTest {
         assertEquals("project-a", form.state.project)
     }
 
-    @Test fun `leaving a project's form drops what belongs to its organization and keeps the text`() = runBlocking {
-        val uploaded = DraftFile(null, FileInfo("photo.png", "image/png"), UploadedFile.Chat("photo"))
+    @Test fun `each project keeps its own draft apart from the general one`() = runBlocking {
         val form = form()
+        val project = ChatProject("project-b", "B", "b")
+        val image = sharedImage()
+        val review = SkillInvocation(0, "/review", SkillSource.Project, "review")
         form.load()
-        form.enter(ChatProject("project-b", "B", "b"))
+        form.edit { it.changed("general").copy(files = listOf(photo, image), model = "first") }
+        form.enter(project)
+        assertEquals(ComposerDraft(), form.state.draft)
         form.load()
-        form.edit { it.changed("request").copy(files = listOf(uploaded), model = "second", effort = "high") }
+        form.edit { it.copy("/review this", files = listOf(photo), skills = listOf(review)) }
         form.clear()
         assertEquals("a", form.state.organization)
+        assertEquals("general", form.state.draft.text)
+        assertEquals(listOf(photo, image), form.state.draft.files)
+        assertEquals("first", form.state.draft.model)
+        form.enter(project)
+        form.load()
+        assertEquals("/review this", form.state.draft.text)
+        assertEquals(listOf(photo), form.state.draft.files)
+        assertEquals(listOf(review), form.state.draft.skills)
+        // Another project's form would not have the action.
+        form.chooseProject(null)
+        form.clear()
+        form.enter(project)
+        assertTrue(form.state.draft.skills.isEmpty())
+        form.enter(ChatProject("project-a", "A", "a"))
+        assertEquals(ComposerDraft(), form.state.draft)
+    }
+
+    @Test fun `a restart restores the drafts until their chats are created`() = runBlocking {
+        val project = ChatProject("project-b", "B", "b")
+        form(drafts = store()).run {
+            load()
+            edit { it.changed("general").copy(files = listOf(photo, sharedImage())) }
+            enter(project)
+            load()
+            edit { it.changed("for the project") }
+            clear()
+        }
+        form(drafts = store()).run {
+            enter(project)
+            load()
+            assertEquals("for the project", state.draft.text)
+            refuse = true
+            submit(listOf(project))
+            clear()
+        }
+        form(drafts = store()).run {
+            enter(project)
+            load()
+            assertEquals("for the project", state.draft.text)
+            refuse = false
+            submit(listOf(project))
+            assertEquals("created", state.created)
+        }
+        form(drafts = store()).run {
+            enter(project)
+            load()
+            assertEquals("", state.draft.text)
+            clear()
+            load()
+            assertEquals("general", state.draft.text)
+            assertEquals(listOf(photo), state.draft.files)
+            submit(emptyList())
+        }
+        assertNull(disk)
+    }
+
+    @Test fun `a restored draft leaves its uploads behind in another organization`() = runBlocking {
+        store().save("new-chat", ComposerDraft("request", files = listOf(photo)), "a")
+        prefs["agents.selected-organization-id"] = "b"
+        val form = form(drafts = store())
+        form.load()
+        assertEquals("b", form.state.organization)
         assertEquals("request", form.state.draft.text)
         assertTrue(form.state.draft.files.isEmpty())
-        assertNull(form.state.draft.model)
-        // Without a change of organization the attachment stays.
+    }
+
+    @Test fun `shared text joins the saved draft before the form loads`() = runBlocking {
+        store().save("new-chat", ComposerDraft("saved"), "a")
+        val form = form(drafts = store())
+        form.share("shared", emptyList())
+        assertEquals("saved\nshared", form.state.draft.text)
         form.load()
-        form.edit { it.copy(files = listOf(uploaded)) }
-        form.clear()
-        assertEquals(listOf(uploaded), form.state.draft.files)
+        assertEquals("saved\nshared", form.state.draft.text)
+    }
+
+    @Test fun `closing the form before its draft is read keeps the saved one`() = runBlocking {
+        store().save("new-chat", ComposerDraft("saved"), "a")
+        form(drafts = store()).clear()
+        assertEquals("saved", store().load("new-chat")?.text)
     }
 
     @Test fun `a project in an organization without permission is refused, not moved elsewhere`() = runBlocking {
