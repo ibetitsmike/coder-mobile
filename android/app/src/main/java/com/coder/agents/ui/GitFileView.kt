@@ -53,7 +53,6 @@ import com.coder.agents.ui.theme.CoderTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
@@ -67,15 +66,19 @@ internal fun GitFileView(file: DiffFile, comment: LineComment?, pending: List<Li
     val horizontal = rememberScrollState()
     var expanded by rememberSaveable { mutableStateOf(false) }
     val rows = file.computed<List<SplitRow>?>(null) { splitRows() }
-    val scope = rememberCoroutineScope()
-    fun choose(split: Boolean) {
-        // Keep the line at the top.
-        val top = list.firstVisibleItemIndex
-        val target = if (split) rows?.indexOfFirst { it.left == top || it.right == top } else rows?.getOrNull(top)?.let { it.left ?: it.right }
-        style.choose(split)
-        if (target != null && target >= 0) scope.launch { list.scrollToItem(target) }
-    }
+    // The layout that the list's position is for.
+    var placed by rememberSaveable { mutableStateOf(false) }
     val content: @Composable ColumnScope.(Boolean) -> Unit = { wide ->
+        val split = wide && style.split
+        // The button, a resize and a rotation all change the layout. Keep the line at the top.
+        if (rows != null) SideEffect {
+            if (placed != split) {
+                val top = list.firstVisibleItemIndex
+                val target = if (split) rows.indexOfFirst { it.left == top || it.right == top } else rows.getOrNull(top)?.let { it.left ?: it.right }
+                if (target != null && target >= 0) list.requestScrollToItem(target)
+                placed = split
+            }
+        }
         Row(Modifier.fillMaxWidth().padding(end = 16.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back)) }
@@ -86,7 +89,7 @@ internal fun GitFileView(file: DiffFile, comment: LineComment?, pending: List<Li
                     maxLines = 3, overflow = TextOverflow.Ellipsis)
                 if (file.additions != 0 || file.deletions != 0) LineCounts(file.additions, file.deletions)
             }
-            if (wide && file.lines.isNotEmpty()) IconToggleButton(checked = style.split, onCheckedChange = ::choose,
+            if (wide && file.lines.isNotEmpty()) IconToggleButton(checked = style.split, onCheckedChange = style::choose,
                 colors = IconButtonDefaults.iconToggleButtonColors(checkedContainerColor = colors.surfaceSelected,
                     checkedContentColor = colors.contentPrimary)) {
                 Icon(painterResource(R.drawable.ic_columns), stringResource(R.string.git_split_diff), Modifier.size(20.dp))
@@ -99,7 +102,7 @@ internal fun GitFileView(file: DiffFile, comment: LineComment?, pending: List<Li
                 !expanded && file.large -> OutlinedButton(onClick = { expanded = true }) {
                     Text(stringResource(R.string.git_show_diff))
                 }
-                !wide || !style.split -> GitDiff(file, null, pending, comment, editable && comment == null, list, horizontal, onChange)
+                !split -> GitDiff(file, null, pending, comment, editable && comment == null, list, horizontal, onChange)
                 rows != null -> GitDiff(file, rows, pending, comment, editable && comment == null, list, horizontal, onChange)
             }
         }
@@ -170,7 +173,7 @@ private fun GitDiff(file: DiffFile, split: List<SplitRow>?, pending: List<LineCo
         }, onDragCancel = { drag = null }, onDragEnd = {
             val from = start
             val to = end
-            if (from != null && to != null) file.reference(from, to)?.let { select(LineComment(it)) }
+            if (from != null && to != null) file.reference(from, to, left.takeIf { split != null })?.let { select(LineComment(it)) }
             drag = null
         }) { change, _ ->
             val from = start ?: return@detectDragGesturesAfterLongPress
@@ -193,11 +196,13 @@ private fun GitDiff(file: DiffFile, split: List<SplitRow>?, pending: List<LineCo
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val width = maxWidth
             @Composable
-            fun side(index: Int, modifier: Modifier, wraps: Boolean = false, number: Int? = file.lines[index].number) {
+            fun side(index: Int, modifier: Modifier, wraps: Boolean = false, old: Boolean? = null) {
+                val line = file.lines[index]
+                val number = when (old) { true -> line.oldNumber; false -> line.newNumber; null -> line.number }
                 val click = if (editable && number != null) Modifier.clickable {
-                    file.reference(index, index)?.let { onSelect(LineComment(it)) }
+                    file.reference(index, index, old)?.let { onSelect(LineComment(it)) }
                 } else Modifier
-                GitLine(file.lines[index], index in markers, index in selection || drag?.contains(index) == true,
+                GitLine(line, index in markers, index in selection || drag?.contains(index) == true,
                     modifier.heightIn(min = height).then(click), words[index].orEmpty(), wraps, number)
             }
             if (split == null) LazyColumn(Modifier.fillMaxSize().horizontalScroll(horizontal).then(range), state = list) {
@@ -208,9 +213,9 @@ private fun GitDiff(file: DiffFile, split: List<SplitRow>?, pending: List<LineCo
                     else Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
                         val half = Modifier.weight(1f).fillMaxHeight()
                         val missing = half.background(CoderTheme.colors.surfaceSecondary)
-                        if (left == null) Spacer(missing) else side(left, half, wraps = true, file.lines[left].oldNumber)
+                        if (left == null) Spacer(missing) else side(left, half, wraps = true, old = true)
                         VerticalDivider(color = CoderTheme.colors.borderDefault)
-                        if (right == null) Spacer(missing) else side(right, half, wraps = true, file.lines[right].newNumber)
+                        if (right == null) Spacer(missing) else side(right, half, wraps = true, old = false)
                     }
                 }
             }
