@@ -29,6 +29,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.coder.agents.R
 import com.coder.agents.conversation.*
@@ -62,6 +63,7 @@ internal fun SkillEditor(
     prompts: List<String>? = null,
     sending: Boolean = false,
     onEscape: () -> Boolean = { false },
+    minHeight: Dp = editorHeight,
     onSend: (Boolean) -> Unit,
 ) {
     val context = LocalContext.current
@@ -127,7 +129,7 @@ internal fun SkillEditor(
             focus.requestFocus()
         }
     }
-    ChatEditor(field, draft, enabled, focus, modifierEnter, busy, muted,
+    ChatEditor(field, draft, enabled, focus, modifierEnter, busy, muted, minHeight,
         focusChanged = { focused = it },
         attach = { files ->
             if (sending) Toast.makeText(context, R.string.attach_pending, Toast.LENGTH_SHORT).show()

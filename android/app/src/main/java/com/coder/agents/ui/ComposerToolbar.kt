@@ -31,7 +31,8 @@ import com.coder.agents.ui.theme.CoderTheme
 internal fun ComposerToolbar(
     draft: ComposerDraft,
     voice: VoiceInput,
-    context: ComposerContext,
+    // Null in New chat, where nothing is in the context yet.
+    context: ComposerContext?,
     planning: Boolean,
     togglePlan: (() -> Unit)?,
     canSend: Boolean,
@@ -58,9 +59,16 @@ internal fun ComposerToolbar(
         BoxWithConstraints(Modifier.weight(1f)) {
             val showPlan = planning && !recording
             val controlsWidth = (if (showPlan) 180.dp else 110.dp) * LocalDensity.current.fontScale
-            val stacked = showPlan && maxWidth < controlsWidth + 48.dp
-            if (mcp != null && !recording && !stacked && (mcp.active > 0 || maxWidth < wideComposer)) {
-                McpToolbarRow(model, { PlanningChip(showPlan, togglePlan) }, { McpChip(mcp, it) }) { ContextMeter(context) }
+            val showMcp = mcp != null && !recording && (mcp.active > 0 || context == null || maxWidth < wideComposer)
+            val stacked = showPlan && maxWidth < controlsWidth + (if (context == null) 0.dp else 48.dp) + (if (showMcp) 72.dp else 0.dp)
+            if (mcp != null && showMcp) {
+                val plan = @Composable { PlanningChip(showPlan, togglePlan) }
+                McpToolbarRow({
+                    if (stacked) Column {
+                        model()
+                        plan()
+                    } else model()
+                }, { if (!stacked) plan() }, { McpChip(mcp, it) }) { if (context != null) ContextMeter(context) }
             } else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 if (stacked) {
                     Column(Modifier.weight(1f)) {
@@ -71,7 +79,7 @@ internal fun ComposerToolbar(
                     Box(Modifier.weight(1f, fill = false)) { model() }
                     PlanningChip(showPlan, togglePlan)
                 }
-                if (!recording) ContextMeter(context)
+                if (!recording && context != null) ContextMeter(context)
             }
         }
         if (recording) {
@@ -99,16 +107,19 @@ internal fun ComposerToolbar(
 // A wide composer keeps inactive servers in the plus menu (DECISIONS P14).
 private val wideComposer = 560.dp
 
-// When the row is short the MCP chip shows fewer icons first, then it leaves, then the
-// model's name shortens (DECISIONS P14, P45).
+// The MCP chip always stays. In a short row the model's name shortens first, down to this
+// width, and then the chip shows fewer icons (DECISIONS P48).
+private val shortModel = 104.dp
+
 @Composable
 private fun McpToolbarRow(model: @Composable () -> Unit, plan: @Composable () -> Unit, chip: @Composable (icons: Int) -> Unit,
     meter: @Composable () -> Unit) {
     Layout(listOf(model, plan, meter, { chip(3) }, { chip(2) }, { chip(1) }), Modifier.fillMaxWidth()) { slots, constraints ->
         val (models, plans, meters) = slots
         fun List<Measurable>.width() = sumOf { it.maxIntrinsicWidth(Constraints.Infinity) }
-        val free = constraints.maxWidth - models.width() - plans.width()
-        val chips = slots.drop(3).firstOrNull { it.width() + meters.width() <= free }.orEmpty()
+        val model = minOf(models.width(), (shortModel * fontScale).roundToPx())
+        val free = constraints.maxWidth - model - plans.width() - meters.width()
+        val chips = slots.drop(3).firstOrNull { it.width() <= free } ?: slots.last()
         val loose = Constraints(maxWidth = constraints.maxWidth)
         val end = meters.map { it.measure(loose) }
         val middle = (plans + chips).map { it.measure(loose) }

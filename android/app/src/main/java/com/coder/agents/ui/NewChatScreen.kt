@@ -56,6 +56,8 @@ internal fun NewChatLayout(
     }
 }
 
+internal val newChatEditorHeight = 120.dp
+
 @Composable
 internal fun NewChatScreen(
     form: NewChat,
@@ -147,7 +149,6 @@ internal fun NewChatScreen(
             form.dictationStarted()
             voice.start()
         }
-        val usage = rememberComposerContext()
         val projectAction = remember(state.skillScope) { mutableStateOf<SkillOption?>(null) }
         if (org != null) NewChatPickers(state.organizations, org, available, state.project,
             enabled = !state.submitting && !state.loading, removesAttachments = state.draft.files.any { !it.staged },
@@ -157,10 +158,10 @@ internal fun NewChatScreen(
             ComposerAttachments(state.draft.files, creating = true, enabled = typing, edit = form::edit)
             SkillEditor(voice.preview ?: state.draft, menu, false, typing, focus, state.modifierEnter,
                 projectAction = projectAction, muted = state.submitting || voice.partial,
-                edit = form::edit, reload = { skillsRevision++ }, onSend = { send() })
+                edit = form::edit, reload = { skillsRevision++ }, minHeight = newChatEditorHeight, onSend = { send() })
         }) {
-            ComposerToolbar(state.draft, voice, usage, state.planning, if (typing) form::plan else null,
-                state.canSend, state.submitting, onSend = { send() }, menu = {
+            ComposerToolbar(state.draft, voice, context = null, state.planning, if (typing) form::plan else null,
+                state.canSend, state.submitting, onSend = { send() }, mcp = mcp, menu = {
                     ComposerMenu(typing, pick.takeIf { typing }, workspace?.name, workspacePicker, mcp,
                         state.planning, form::plan) { dismiss ->
                         if (typing && !menu?.projectActions.isNullOrEmpty()) ProjectSkillActions(menu.projectActions) {
@@ -175,7 +176,6 @@ internal fun NewChatScreen(
                     else ModelPlaceholder(catalog)
                 })
         }
-        if (mcp != null) McpPill(mcp, enabled = !state.submitting && !state.loading)
     }
     if (showWorkspaces) {
         val title = stringResource(R.string.new_chat_workspace)

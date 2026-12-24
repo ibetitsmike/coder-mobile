@@ -343,8 +343,8 @@ screen or allow a persistent background connection.
 ### O11 Android's new chat keeps its scope in view (2026-12-21)
 
 New chat on Android shows organization and project pills above the message
-field and an MCP servers pill below it. The organization pill stays when
-there is only one organization, where the web hides its selector, so people
+field and an MCP servers pill in its toolbar (P48). The organization pill stays
+when there is only one organization, where the web hides its selector, so people
 can always see where a chat will run. The MCP pill shows even when no server
 is available and opens **Manage** from there. The plus menu keeps its MCP
 entry and no longer lists the project.
@@ -1353,9 +1353,8 @@ The product owner found the "2 MCPs" label and the context percentage
 unnecessary (2026-12-23). This changes P14 for Android:
 
 - The MCP chip is a pill with the logos of the servers that are on, side by
-  side. More than three end in "+N", and a short row shows two or one before the
-  chip leaves. With none on it still reads "Add MCPs". New chat's pill shows the
-  logos the same way.
+  side. More than three end in "+N". With none on it still reads "Add MCPs".
+  P48 says what gives way in a short row.
 - The context meter is the track alone. Its fill takes the warning or error
   color when the context needs attention, and is then never empty. Its popover
   has the percentage and the token counts.
@@ -1392,3 +1391,18 @@ glyph unnecessary (2026-12-23). This changes P9, P12, P13 and P14 for iOS:
 - The bar's fill also carries the pinned context's state: the warning color for
   a resource issue, red for an error, and at least a sliver of it when little is
   used. The web shows a glyph beside the bar. VoiceOver still reads the note.
+
+### P48 Android's MCP pill always stays in the composer (2026-12-24)
+
+The product owner wants the model and the MCP pill to always fit in the composer
+(2026-12-24). This changes O11 and P14 for Android:
+
+- New chat's MCP pill sits beside the model, as in an open chat, and no longer
+  below the composer.
+- New chat has no context meter, because nothing is in the context yet. An open
+  chat keeps it.
+- In a short row the model's name is cut with an ellipsis first. When it is down
+  to a few letters the pill shows two logos or one, but it never leaves. With
+  Planning on in a very short row, Planning moves under the model.
+- New chat's message field starts 120 dp tall instead of 52 dp, at most 40
+  percent of the window as before.

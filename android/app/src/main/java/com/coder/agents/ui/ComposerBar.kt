@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.coder.agents.R
@@ -203,6 +204,8 @@ internal fun PendingComment(comment: LineComment, enabled: Boolean, remove: () -
     HorizontalDivider(color = CoderTheme.colors.borderDefault)
 }
 
+internal val editorHeight = 52.dp
+
 @Composable
 internal fun ChatEditor(
     field: TextFieldValue,
@@ -212,6 +215,7 @@ internal fun ChatEditor(
     modifierEnter: Boolean,
     busy: Boolean = false,
     muted: Boolean = false,
+    minHeight: Dp = editorHeight,
     focusChanged: (Boolean) -> Unit,
     attach: (List<DraftFile>) -> Unit,
     insert: (String) -> Unit,
@@ -223,7 +227,7 @@ internal fun ChatEditor(
     val colors = CoderTheme.colors
     val type = CoderTheme.type
     val name = stringResource(R.string.composer_label)
-    val maxHeight = with(LocalDensity.current) { (LocalWindowInfo.current.containerSize.height.toDp() * 0.4f).coerceAtLeast(52.dp) }
+    val maxHeight = with(LocalDensity.current) { (LocalWindowInfo.current.containerSize.height.toDp() * 0.4f).coerceAtLeast(editorHeight) }
     val style = type.prose.copy(lineHeight = 23.sp)
     val focusManager = LocalFocusManager.current
     BasicTextField(
@@ -231,7 +235,7 @@ internal fun ChatEditor(
         visualTransformation = skillStyles(draft, colors.surfaceQuaternary, colors.contentPrimary),
         textStyle = style.copy(color = if (muted) colors.contentSecondary else colors.contentPrimary),
         cursorBrush = SolidColor(colors.contentPrimary),
-        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp, max = maxHeight).focusRequester(focus)
+        modifier = Modifier.fillMaxWidth().heightIn(min = minHeight.coerceAtMost(maxHeight), max = maxHeight).focusRequester(focus)
             .onFocusChanged { focusChanged(it.isFocused) }.semantics { contentDescription = name }
             .composerPaste(enabled, attach, insert)
             .onPreviewKeyEvent { event ->
