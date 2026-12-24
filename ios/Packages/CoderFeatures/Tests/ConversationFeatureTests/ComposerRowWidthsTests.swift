@@ -153,20 +153,23 @@ struct ComposerRowWidthsTests {
         #expect(tablet.leading == [52, 130, 150])
     }
 
-    @Test func aDroppingControlTakesItsNarrowerFormsBeforeItLeaves() {
+    @Test func theModelChipShrinksThenAControlNarrowsThenItWraps() {
         func resolve(_ total: CGFloat) -> ComposerRowWidths {
             ComposerRowWidths.resolve(
                 total: total, isOneRow: false, hasText: false,
-                leading: [plus, chip(150), Item(width: 90, drops: true, narrowerWidths: [66, 50])], trailing: [ring, mic, send]
+                leading: [plus, chip(150), Item(width: 90, wraps: true, narrowerWidths: [66, 50])], trailing: [ring, mic, send]
             )
         }
-        // Everything but the dropping control takes 304 with its gaps.
+        // The other controls take 154 with the gaps, and the chip 64 at least.
         #expect(resolve(394).leading == [34, 150, 90])
-        #expect(resolve(393).leading == [34, 150, 66])
-        #expect(resolve(369).leading == [34, 150, 50])
-        #expect(!resolve(354).drops)
-        #expect(resolve(353).drops)
-        #expect(resolve(353).leading == [34, 150])
+        #expect(resolve(350).leading == [34, 106, 90])
+        #expect(resolve(308).leading == [34, 64, 90])
+        #expect(resolve(307).leading == [34, 87, 66])
+        #expect(resolve(283).leading == [34, 79, 50])
+        #expect(resolve(268).leading == [34, 64, 50])
+        let short = resolve(267)
+        #expect(short.leading == [34, 119])
+        #expect(short.wrapped == [[90]])
     }
 
     @Test("New chat keeps Add MCPs beside the model and moves mic and Send together only when necessary")
@@ -250,11 +253,16 @@ struct ComposerRowWidths390Tests {
         Item(width: width(mcpChip(servers: 2)))
     }
 
+    /// The open chat's pill with two servers on.
+    private var activePill: Item {
+        Item(width: mcpChip.width, wraps: true, narrowerWidths: [width(mcpChip(servers: 2, icons: 1))])
+    }
+
     /// The open chat's controls under the text in a phone of this width:
     /// the card is 20 narrower, its padding takes 26, and the controls
     /// start 8 left of the text.
     private func openChat(width: CGFloat, name: String = longName, effort: String?) -> ComposerRowWidths {
-        let leading = [Item(width: ComposerMetrics.roundButton), modelChip(name, effort: effort), Item(width: mcpChip.width, drops: true, narrowerWidths: [self.width(mcpChip(servers: 2, icons: 1))])]
+        let leading = [Item(width: ComposerMetrics.roundButton), modelChip(name, effort: effort), activePill]
         let trailing = [ComposerMetrics.contextMeter, ComposerMetrics.roundButton, ComposerMetrics.roundButton].map { Item(width: $0) }
         return ComposerRowWidths.resolve(total: width - 38, isOneRow: false, hasText: false, leading: leading, trailing: trailing)
     }
@@ -265,8 +273,7 @@ struct ComposerRowWidths390Tests {
         var leading = [Item(width: ComposerMetrics.roundButton)]
         if planFirst { leading.append(Item(width: ComposerMetrics.chipHeight)) }
         leading.append(modelChip(effort: effort))
-        // Open chat's MCP chip drops before the name truncates.
-        leading.append(newChat ? mcpChip : Item(width: mcpChip.width, drops: true))
+        leading.append(newChat ? mcpChip : activePill)
         let trailing = (newChat ? [ComposerMetrics.roundButton] : [ComposerMetrics.contextMeter, ComposerMetrics.roundButton])
             .map { Item(width: $0) } + [Item(width: ComposerMetrics.roundButton)]
         let widths = ComposerRowWidths.resolve(
@@ -294,7 +301,7 @@ struct ComposerRowWidths390Tests {
     @Test(
         "A 17 character name keeps this many characters at 390 pt beside its effort",
         arguments: [
-            ("high", false, false, 14, false), (nil, false, false, 17, false), ("high", true, false, 9, false),
+            ("high", false, false, 6, false), (nil, false, false, 9, false), ("high", true, false, 9, true),
             ("high", false, true, 14, false), (nil, false, true, 17, false), ("high", true, true, 9, false),
         ] as [(String?, Bool, Bool, Int, Bool)]
     )
@@ -313,21 +320,16 @@ struct ComposerRowWidths390Tests {
         #expect(abs(widths[4] - widths[3]) < 4)
     }
 
-    @Test("The MCP pill shows beside Opus 5.5 from a phone's width", arguments: [390, 466, 744, 820] as [CGFloat])
-    func mcpChipWithRoom(width: CGFloat) {
-        let widths = openChat(width: width, name: "Opus 5.5", effort: "xhigh")
-        #expect(!widths.drops)
-        let pill = width == 390 ? self.width(mcpChip(servers: 2, icons: 1)) : mcpChip.width
-        #expect(widths.leading == [ComposerMetrics.roundButton, modelChip("Opus 5.5", effort: "xhigh").width, pill])
-        #expect(widths.trailing[0] == ComposerMetrics.contextMeter)
-    }
-
-    @Test("At 390 pt a long name keeps its width and the MCP chip drops", arguments: ["high", "xhigh"])
-    func mcpChipDropsForALongName(effort: String) {
-        let widths = openChat(width: 390, effort: effort)
-        #expect(widths.drops)
-        #expect(widths.leading.count == 2)
-        #expect(!widths.wraps)
-        #expect(widths.trailing[0] == ComposerMetrics.contextMeter)
+    @Test("In an open chat the MCP pill always shows and a long name truncates", arguments: [390, 402, 430] as [CGFloat])
+    func mcpPillStaysWithALongName(width: CGFloat) {
+        for name in ["Opus 5.5", Self.longName, "Claude Opus 5.6 (dogfood)"] {
+            let chip = modelChip(name, effort: "high")
+            let widths = openChat(width: width, name: name, effort: "high")
+            #expect(widths.leading.count == 3)
+            // 390 pt is a few points short of both icons.
+            #expect(widths.leading[2] == (width == 390 ? activePill.narrowerWidths[0] : mcpChip.width))
+            #expect(widths.leading[1] >= min(chip.width, chip.shrinks!.minimum) - 0.5)
+            #expect(!widths.wraps)
+        }
     }
 }

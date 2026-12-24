@@ -257,7 +257,10 @@ struct ComposerView: View {
                 if let mcpMenu, !isRegular || mcpMenu.activeCount > 0 {
                     mcpMenu.chip
                         .layoutValue(key: ComposerSlot.self, value: chipSlot)
-                        .layoutValue(key: ComposerDrops.self, value: true)
+                        // The servers that are on always show; "Add MCPs" only with room.
+                        .layoutValue(key: ComposerDrops.self, value: mcpMenu.activeCount == 0)
+                        .layoutValue(key: ComposerNarrows.self, value: mcpMenu.activeCount > 0)
+                        .layoutValue(key: ComposerWraps.self, value: mcpMenu.activeCount > 0)
                 }
                 Group {
                     if model.dictation.isRecording {
@@ -947,9 +950,15 @@ enum ComposerWraps: LayoutValueKey {
 
 /// A control that shows only while every control that shrinks keeps its
 /// natural width; otherwise it is left off the row, proposed no width.
-/// It neither shrinks nor wraps (DECISIONS D92), but a `ViewThatFits` in it
-/// can offer narrower forms, which are taken before it leaves.
+/// It neither shrinks nor wraps (DECISIONS D92).
 enum ComposerDrops: LayoutValueKey {
+    static let defaultValue = false
+}
+
+/// A control whose `ViewThatFits` offers narrower forms. They are taken
+/// once the controls that shrink are at their minimum and before any
+/// control wraps.
+enum ComposerNarrows: LayoutValueKey {
     static let defaultValue = false
 }
 
@@ -960,15 +969,15 @@ enum ComposerDrops: LayoutValueKey {
 /// less than `preferredTextWidth`, and only then does the chip go below its
 /// floor, down to its minimum. On two rows the controls that wrap move,
 /// last first, to rows under it while the chip at its minimum still does
-/// not fit. Before any of that, the controls that drop take their narrower
-/// forms and then leave.
+/// not fit, after the controls that narrow have taken their narrower forms.
+/// Before any of that, the controls that drop leave.
 struct ComposerRowWidths: Equatable {
     struct Item: Equatable {
         var width: CGFloat
         var shrinks: ComposerShrinkLimits?
         var wraps = false
         var drops = false
-        /// A dropping control's narrower forms, widest first.
+        /// The narrower forms the control offers, widest first.
         var narrowerWidths: [CGFloat] = []
     }
 
@@ -999,22 +1008,10 @@ struct ComposerRowWidths: Equatable {
         // The controls that drop give way before the shrinking ones go below
         // their natural width.
         if (leading + trailing).contains(where: \.drops) {
-            let forms = (leading + trailing).map(\.narrowerWidths.count).max() ?? 0
-            for form in 0...forms {
-                func narrowed(_ items: [Item]) -> [Item] {
-                    items.map { item in
-                        guard form > 0, let width = item.narrowerWidths.prefix(form).last else { return item }
-                        var item = item
-                        item.width = width
-                        return item
-                    }
-                }
-                let (leading, trailing) = (narrowed(leading), narrowed(trailing))
-                let all = fit(total: total, isOneRow: isOneRow, hasText: hasText, leading: leading, trailing: trailing)
-                let natural = (leading + trailing).map { naturalWidth($0, isOneRow: isOneRow) }
-                let keepsNatural = zip(natural, all.widths.leading + all.widths.trailing).allSatisfy { $0 - $1 < 0.5 }
-                if !all.overflows, keepsNatural { return all.widths }
-            }
+            let all = fit(total: total, isOneRow: isOneRow, hasText: hasText, leading: leading, trailing: trailing)
+            let natural = (leading + trailing).map { naturalWidth($0, isOneRow: isOneRow) }
+            let keepsNatural = zip(natural, all.widths.leading + all.widths.trailing).allSatisfy { $0 - $1 < 0.5 }
+            if !all.overflows, keepsNatural { return all.widths }
             var widths = resolve(
                 total: total, isOneRow: isOneRow, hasText: hasText,
                 leading: leading.filter { !$0.drops }, trailing: trailing.filter { !$0.drops }, wrapsTrailing: wrapsTrailing
@@ -1023,6 +1020,19 @@ struct ComposerRowWidths: Equatable {
             return widths
         }
         var (widths, overflows) = fit(total: total, isOneRow: isOneRow, hasText: hasText, leading: leading, trailing: trailing)
+        let forms = (leading + trailing).map(\.narrowerWidths.count).max() ?? 0
+        for form in 0..<forms where overflows {
+            func narrowed(_ items: [Item]) -> [Item] {
+                items.map { item in
+                    guard let width = item.narrowerWidths.prefix(form + 1).last else { return item }
+                    var item = item
+                    item.width = width
+                    return item
+                }
+            }
+            let narrow = fit(total: total, isOneRow: isOneRow, hasText: hasText, leading: narrowed(leading), trailing: narrowed(trailing))
+            if !narrow.overflows { return narrow.widths }
+        }
         guard !isOneRow else { return widths }
         // In New chat, keep MCPs beside the model and move the actions as a group.
         if overflows, wrapsTrailing, !trailing.isEmpty {
@@ -1147,10 +1157,9 @@ struct ComposerRowLayout: Layout {
                 return ComposerShrinkLimits(floor: kept + name.floor, minimum: kept + name.minimum, maximum: kept + name.maximum)
             }
             let width = view.sizeThatFits(.unspecified).width
-            let drops = view[ComposerDrops.self]
             return ComposerRowWidths.Item(
-                width: width, shrinks: shrinks, wraps: view[ComposerWraps.self], drops: drops,
-                narrowerWidths: drops ? narrowerWidths(view, than: width) : []
+                width: width, shrinks: shrinks, wraps: view[ComposerWraps.self], drops: view[ComposerDrops.self],
+                narrowerWidths: view[ComposerNarrows.self] ? narrowerWidths(view, than: width) : []
             )
         }
     }
