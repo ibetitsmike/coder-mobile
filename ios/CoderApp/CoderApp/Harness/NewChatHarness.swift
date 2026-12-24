@@ -100,7 +100,7 @@ enum NewChatHarness {
             modelOverrides: { _ in overrides },
             uploadFile: { _, _, _, _ in uploaded },
             createChat: createChat ?? { _ in throw CancellationError() },
-            uploadWorkspaceFile: { _, _, _, _ in throw CancellationError() },
+            uploadWorkspaceFile: { _, _, _, _, _ in throw CancellationError() },
             sendMessage: { _, _ in },
             archiveChat: { _ in },
             skills: skillService(

@@ -240,7 +240,12 @@ struct AttachmentStrip: View {
                         chipView(chip, index: index)
                     }
                     ForEach(model.attachments) { attachment in
-                        AttachmentChip(attachment: attachment, onRemove: { model.removeAttachment(attachment.id) }) {
+                        AttachmentChip(
+                            attachment: attachment,
+                            onRemove: { model.removeAttachment(attachment.id) },
+                            onRetry: model.canRetryAttachment(attachment) ? { model.retryAttachment(attachment.id) } : nil,
+                            onStartWorkspace: { model.workspaceStart.start() }
+                        ) {
                             await model.pasteInline(attachment.id, loading: $0, replacing: selection)
                         }
                     }
@@ -354,6 +359,9 @@ struct LineCommentChip: View {
 struct AttachmentChip: View {
     let attachment: ComposerAttachment
     let onRemove: () -> Void
+    /// Nil when the file cannot upload again.
+    var onRetry: (() -> Void)?
+    var onStartWorkspace: () -> Void = {}
     /// Inserts a `text/plain` file's text into the editor, given a loader
     /// of the text that returns nil when it cannot be read.
     var onPasteInline: (@MainActor (_ load: @MainActor () async -> String?) async -> Void)?
@@ -386,6 +394,13 @@ struct AttachmentChip: View {
             } else {
                 summary
             }
+            if let onRetry {
+                Button(action: onRetry) {
+                    Image(systemName: "arrow.clockwise").scaledGlyph(size: 11, weight: .semibold, side: 32)
+                }
+                .foregroundStyle(CoderColor.contentSecondary)
+                .accessibilityLabel(L10n.format("composer.attachment.retry", attachment.name))
+            }
             Button(action: onRemove) {
                 Image(systemName: "xmark").scaledGlyph(size: 11, weight: .semibold, side: 32)
             }
@@ -394,7 +409,17 @@ struct AttachmentChip: View {
         }
         .padding(.leading, 6)
         .padding(.vertical, 4)
-        .background(RoundedRectangle(cornerRadius: CoderMetrics.tileRadius).fill(CoderColor.surfaceTertiary))
+        .background(CoderColor.surfaceTertiary)
+        .overlay(alignment: .bottom) {
+            if attachment.status == .uploading, let fraction = attachment.uploadedFraction {
+                Rectangle()
+                    .fill(CoderColor.contentSecondary)
+                    .frame(height: 2)
+                    .scaleEffect(x: fraction, anchor: .leading)
+                    .accessibilityHidden(true)
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: CoderMetrics.tileRadius))
     }
 
     // MARK: Text tile
@@ -504,11 +529,26 @@ struct AttachmentChip: View {
                 if let status = statusLine {
                     Text(verbatim: status)
                         .coderTextStyle(.meta)
-                        .foregroundStyle(attachment.isFailed ? CoderColor.destructive : CoderColor.contentSecondary)
-                        .lineLimit(2)
+                        .foregroundStyle(showsError ? CoderColor.destructive : CoderColor.contentSecondary)
+                        .lineLimit(statusWraps ? 4 : 2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if case .workspaceStopped(_, let updates) = attachment.status {
+                    Button(action: onStartWorkspace) {
+                        Text(verbatim: L10n.string(updates ? "composer.workspace.updateAndStart" : "composer.workspace.start"))
+                            .coderTextStyle(.caption)
+                            .foregroundStyle(CoderColor.contentLink)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 4)
+                            .background(Capsule().fill(CoderColor.contentLink.opacity(0.16)))
+                            .frame(minHeight: 36)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
                 }
             }
-            .frame(maxWidth: 160 * nameScale, alignment: .leading)
+            .frame(width: statusWraps ? 200 * nameScale : nil, alignment: .leading)
+            .frame(maxWidth: statusWraps ? nil : 160 * nameScale, alignment: .leading)
         }
         .contentShape(Rectangle())
         .accessibilityShowsLargeContentViewer {
@@ -548,6 +588,16 @@ struct AttachmentChip: View {
         return badge.isEmpty ? L10n.string("composer.attachment.file") : badge
     }
 
+    /// The row scrolls sideways, so text only wraps at a set width.
+    private var statusWraps: Bool {
+        attachment.isFailed || attachment.status == .waitingForWorkspace || (attachment.route == .workspace && dynamicTypeSize.isAccessibilitySize)
+    }
+
+    private var showsError: Bool {
+        if case .workspaceStopped(let error, _) = attachment.status { return error != nil }
+        return attachment.isFailed
+    }
+
     private var statusLine: String? {
         switch attachment.route {
         case .chatFile:
@@ -557,8 +607,14 @@ struct AttachmentChip: View {
             return nil
         case .workspace:
             switch attachment.status {
-            case .processing, .uploading: return L10n.string("composer.workspace.uploading")
-            case .uploaded: return L10n.string("composer.workspace.uploaded")
+            case .processing, .uploading:
+                guard let fraction = attachment.uploadedFraction else { return L10n.string("composer.workspace.uploading") }
+                return L10n.format("composer.workspace.uploadingPercent", Int((fraction * 100).rounded()))
+            case .waitingForWorkspace: return L10n.string("composer.workspace.starting")
+            case .workspaceStopped(let error, _): return error ?? L10n.string("composer.workspace.stopped")
+            case .uploaded:
+                // New chat uploads once the chat exists.
+                return L10n.string(attachment.workspaceFile == nil ? "composer.workspace.waiting" : "composer.workspace.uploaded")
             case .failed(let message): return message.isEmpty ? L10n.string("composer.attachment.uploadFailed") : message
             }
         }

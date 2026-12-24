@@ -16,7 +16,8 @@ public struct ComposerService: Sendable {
     public var updateChat: @Sendable (UpdateChatRequest) async throws -> Void
     public var getModels: @Sendable (_ organizationID: String) async throws -> OrganizationChatModelsResponse
     public var uploadFile: @Sendable (_ organizationID: String, _ name: String, _ contentType: String, Data) async throws -> UploadChatFileResponse
-    public var uploadWorkspaceFile: @Sendable (_ name: String, _ contentType: String, Data) async throws -> UploadChatWorkspaceFileResponse
+    public var uploadWorkspaceFile: @Sendable (_ name: String, _ contentType: String, Data, _ progress: @escaping @Sendable (_ fraction: Double) -> Void) async throws -> UploadChatWorkspaceFileResponse
+    public var startWorkspace: @Sendable (_ workspaceID: String, _ templateVersionID: String) async throws -> WorkspaceBuild
     /// A stored plan's text (`getChatFileText`).
     public var fetchFileText: @Sendable (_ fileID: String) async throws -> String
     /// The Return key preference (docs/07 section 3.2).
@@ -53,7 +54,7 @@ public struct ComposerService: Sendable {
         updateChat: @escaping @Sendable (UpdateChatRequest) async throws -> Void,
         getModels: @escaping @Sendable (String) async throws -> OrganizationChatModelsResponse,
         uploadFile: @escaping @Sendable (String, String, String, Data) async throws -> UploadChatFileResponse,
-        uploadWorkspaceFile: @escaping @Sendable (String, String, Data) async throws -> UploadChatWorkspaceFileResponse,
+        uploadWorkspaceFile: @escaping @Sendable (String, String, Data, @escaping @Sendable (Double) -> Void) async throws -> UploadChatWorkspaceFileResponse,
         fetchFileText: @escaping @Sendable (String) async throws -> String,
         getPreferences: @escaping @Sendable () async throws -> UserPreferenceSettings,
         getPrompts: @escaping @Sendable () async throws -> ChatPromptsResponse,
@@ -65,8 +66,10 @@ public struct ComposerService: Sendable {
         getModelOverrides: @escaping @Sendable (String) async throws -> ChatModelOverridesResponse = { _ in throw CancellationError() },
         updateCompactionThreshold: @escaping @Sendable (String, Int) async throws -> Void = { _, _ in throw CancellationError() },
         deleteCompactionThreshold: @escaping @Sendable (String) async throws -> Void = { _ in throw CancellationError() },
-        canUpdateChat: @escaping @Sendable (AuthorizationRequest) async throws -> Bool = { _ in true }
+        canUpdateChat: @escaping @Sendable (AuthorizationRequest) async throws -> Bool = { _ in true },
+        startWorkspace: @escaping @Sendable (String, String) async throws -> WorkspaceBuild = { _, _ in throw CancellationError() }
     ) {
+        self.startWorkspace = startWorkspace
         self.canUpdateChat = canUpdateChat
         self.getCompactionThresholds = getCompactionThresholds
         self.getModelOverrides = getModelOverrides
@@ -107,8 +110,11 @@ public struct ComposerService: Sendable {
             uploadFile: { organizationID, name, type, data in
                 try await client.send(API.uploadChatFile(organizationID: organizationID, fileName: name, contentType: type, data: data))
             },
-            uploadWorkspaceFile: { name, type, data in
-                try await client.send(API.uploadChatWorkspaceFile(chatID: chatID, fileName: name, contentType: type, data: data))
+            uploadWorkspaceFile: { name, type, data, progress in
+                try await client.send(
+                    API.uploadChatWorkspaceFile(chatID: chatID, fileName: name, contentType: type, data: data),
+                    onBodySent: uploadPercentReporter(total: data.count, progress)
+                )
             },
             fetchFileText: { String(decoding: try await client.send(API.getChatFile(fileID: $0)), as: UTF8.self) },
             getPreferences: { try await client.send(API.getUserPreferenceSettings()) },
@@ -127,7 +133,8 @@ public struct ComposerService: Sendable {
                 ))
             },
             deleteCompactionThreshold: { _ = try await client.send(API.deleteUserChatCompactionThreshold(modelID: $0)) },
-            canUpdateChat: { try await client.send(API.checkAuthorization($0))[AuthorizationRequest.updateChatKey] ?? false }
+            canUpdateChat: { try await client.send(API.checkAuthorization($0))[AuthorizationRequest.updateChatKey] ?? false },
+            startWorkspace: { try await client.send(API.startWorkspace(workspaceID: $0, templateVersionID: $1)) }
         )
     }
 }

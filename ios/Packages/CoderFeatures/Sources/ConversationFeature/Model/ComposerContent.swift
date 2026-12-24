@@ -64,6 +64,33 @@ func attachmentUploadError(_ error: any Error) -> String {
     return "\(message)\(separator)\(detail)"
 }
 
+/// `attachmentUploadError` for a file that goes to the workspace. It has no
+/// size cap in the app, so a proxy may refuse it or the connection may drop
+/// partway, and neither comes with a server message.
+func workspaceUploadError(_ error: any Error) -> String {
+    switch error as? APIError {
+    case .http(status: 413, response: nil, _):
+        return L10n.string("composer.workspace.refusedBySize")
+    case .transport(code: NSURLErrorNetworkConnectionLost, _), .transport(code: NSURLErrorTimedOut, _):
+        return L10n.string("composer.workspace.connectionLost")
+    default:
+        return attachmentUploadError(error)
+    }
+}
+
+/// Reports each whole percent of `total` once.
+func uploadPercentReporter(total: Int, _ report: @escaping @Sendable (_ fraction: Double) -> Void) -> @Sendable (_ bytes: Int64) -> Void {
+    let last = LockedValue(-1)
+    return { bytes in
+        let percent = total > 0 ? min(100, Int(bytes * 100 / Int64(total))) : 100
+        let isNew = last.withLock { last in
+            defer { last = percent }
+            return last != percent
+        }
+        if isNew { report(Double(percent) / 100) }
+    }
+}
+
 private extension APIError {
     /// The envelope's `detail` only: upload errors render on compact chips,
     /// so they never get the validation fallback.
@@ -108,6 +135,10 @@ public struct ComposerAttachment: Identifiable, Hashable, Sendable {
     public enum Status: Hashable, Sendable {
         /// An image is shrinking to the provider's inline budget.
         case processing
+        /// The workspace is starting; the upload begins once it can.
+        case waitingForWorkspace
+        /// The workspace is stopped, with why its last start failed.
+        case workspaceStopped(error: String?, updates: Bool)
         case uploading
         case uploaded
         case failed(String)
@@ -119,6 +150,9 @@ public struct ComposerAttachment: Identifiable, Hashable, Sendable {
     public var size: Int64
     public var route: Route
     public var status: Status
+    /// How much of the file has left the device, 0 to 1. Only workspace
+    /// uploads report it.
+    public var uploadedFraction: Double?
     public var fileID: String?
     public var workspaceFile: WorkspaceFileRef?
     public var previewData: Data?
@@ -188,11 +222,35 @@ public struct ComposerAttachment: Identifiable, Hashable, Sendable {
     }
 
     public var isUploaded: Bool { status == .uploaded }
-    public var isInProgress: Bool { status == .processing || status == .uploading }
+    public var isInProgress: Bool { status == .processing || status == .uploading || status == .waitingForWorkspace }
+    /// A send leaves the file out.
     public var isFailed: Bool {
         if case .failed = status { return true }
+        return needsWorkspaceStart
+    }
+    public var needsWorkspaceStart: Bool {
+        if case .workspaceStopped = status { return true }
         return false
     }
+    /// Shows what the file waits for; nothing once the workspace is ready.
+    mutating func hold(_ readiness: WorkspaceStartModel.Readiness) {
+        switch readiness {
+        case .ready: break
+        case .starting: status = .waitingForWorkspace
+        case .stopped(let error, let updates): status = .workspaceStopped(error: error, updates: updates)
+        }
+    }
+
+    mutating func beginUpload() {
+        status = .uploading
+        uploadedFraction = nil
+    }
+
+    /// A report may arrive after the upload settled.
+    mutating func reportUploaded(_ fraction: Double) {
+        if status == .uploading { uploadedFraction = fraction }
+    }
+
     public var failure: String? {
         if case .failed(let message) = status { return message }
         return nil
@@ -364,7 +422,18 @@ extension ComposerModel {
             appendAttachment(plan.attachment)
         }
         guard !plan.attachment.isFailed else { return }
+        startUpload(plan, load: load)
+    }
+
+    private func startUpload(
+        _ plan: AttachmentUploadPlan,
+        load: @escaping @Sendable (_ imageBudgetBytes: Int?) async throws -> AttachmentBytes
+    ) {
         let id = plan.attachment.id
+        let route = plan.attachment.route
+        if route == .workspace {
+            uploadRetries[id] = { [weak self] in self?.startUpload(plan, load: load) }
+        }
         let service = service
         let organizationID = organizationID ?? ""
         let providerLabel = selectedModel.map { $0.providerLabel ?? $0.provider }
@@ -376,7 +445,10 @@ extension ComposerModel {
                     let response = try await service.uploadFile(organizationID, name, mediaType, data)
                     return .chatFile(fileID: response.id)
                 case .workspace:
-                    let response = try await service.uploadWorkspaceFile(name, mediaType, data)
+                    try await self.holdUntilWorkspaceReady(id)
+                    let response = try await service.uploadWorkspaceFile(name, mediaType, data) { fraction in
+                        Task { @MainActor in self.updateAttachment(id) { $0.reportUploaded(fraction) } }
+                    }
                     return .workspace(WorkspaceFileRef(
                         path: response.path,
                         name: response.name,
@@ -386,6 +458,8 @@ extension ComposerModel {
                     ))
                 }
             }, update: { self.updateAttachment(id, $0) })
+            // The retry holds the file's bytes.
+            if (self.draftAttachments + self.editAttachments).contains(where: { $0.id == id && $0.isUploaded }) { self.uploadRetries[id] = nil }
         }
     }
 
@@ -424,9 +498,46 @@ extension ComposerModel {
         return .workspace
     }
 
+    private func holdUntilWorkspaceReady(_ id: UUID) async throws {
+        for await readiness in Observations({ [workspaceStart] in workspaceStart.readiness }) {
+            if readiness == .ready {
+                updateAttachment(id) { $0.beginUpload() }
+                return
+            }
+            updateAttachment(id) { $0.hold(readiness) }
+        }
+        throw CancellationError()
+    }
+
+    /// Stops the uploads of files no longer attached and drops the bytes
+    /// kept for their retries.
+    func cancelUploads(leaving old: [ComposerAttachment], for new: [ComposerAttachment]) {
+        cancelUploads(Set(old.map(\.id)).subtracting(new.map(\.id)))
+    }
+
+    func cancelUploads(_ ids: some Sequence<UUID>) {
+        for id in ids {
+            uploadTasks.removeValue(forKey: id)?.cancel()
+            uploadRetries[id] = nil
+        }
+    }
+
+    /// Uploads a workspace file again after a failure.
+    public func retryAttachment(_ id: UUID) {
+        guard let retry = uploadRetries[id], attachments.first(where: { $0.id == id })?.isFailed == true else { return }
+        guard !isSubmissionPending else {
+            showNotice(L10n.string("composer.attachment.waitForSend"), style: .error)
+            return
+        }
+        updateAttachment(id) { $0.beginUpload() }
+        retry()
+    }
+
+    public func canRetryAttachment(_ attachment: ComposerAttachment) -> Bool {
+        attachment.failure != nil && uploadRetries[attachment.id] != nil
+    }
+
     public func removeAttachment(_ id: UUID) {
-        uploadTasks[id]?.cancel()
-        uploadTasks[id] = nil
         draftAttachments.removeAll { $0.id == id }
         editAttachments.removeAll { $0.id == id }
     }
@@ -550,7 +661,7 @@ func runAttachmentUpload(
         $0.name = name
         $0.mediaType = mediaType
         $0.size = Int64(data.count)
-        $0.status = .uploading
+        $0.beginUpload()
     }
     do {
         let result = try await upload(name, mediaType, data)
@@ -564,6 +675,6 @@ func runAttachmentUpload(
         }
     } catch {
         if Task.isCancelled { return }
-        update { $0.status = .failed(attachmentUploadError(error)) }
+        update { $0.status = .failed(route == .workspace ? workspaceUploadError(error) : attachmentUploadError(error)) }
     }
 }

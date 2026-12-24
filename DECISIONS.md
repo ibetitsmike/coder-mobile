@@ -1493,3 +1493,27 @@ iOS follows with the same wording. The web has no such offer.
   Send skips the file while the workspace is stopped and waits while it starts.
 - New chat works the same for its selected workspace. The file still goes up when
   the chat is created.
+
+### P54 iOS: large files upload to the workspace (2026-12-24)
+
+A file that goes to the chat's workspace has no size cap in the app.
+
+- The app maps a copy of a picked file instead of reading it into memory.
+- The chip shows the percent sent and a thin bar.
+- The connection may stay silent for 5 minutes, where the system's default is
+  60 seconds: the server answers only once the workspace has the whole file.
+- A 413 without a server message says that a proxy refused the file, and a
+  dropped connection says so. A failed file has a Retry button. In New chat it
+  queues the file for the next send.
+- A file queued in New chat reads "Waiting to upload...", not "In workspace".
+- An upload does not go on while iOS suspends the app.
+
+A stopped workspace also takes files, in a chat and in New chat.
+
+- The chip offers "Start workspace", or "Update and start" when the template
+  requires its active version. It starts at once, without the workspace page's
+  question about one-time parameters. A start that fails shows why on the chip.
+- The upload begins by itself once an agent connects, whoever started the
+  workspace. In New chat the file then waits for the chat, as before.
+- Send leaves a file out while its workspace is stopped, with the usual notice,
+  and waits while the workspace starts.

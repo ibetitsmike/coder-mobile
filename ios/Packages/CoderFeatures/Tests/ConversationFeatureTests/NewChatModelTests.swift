@@ -79,7 +79,8 @@ final class NewChatFixture {
         debugBuildID: String? = nil,
         linkPrompt: String? = nil,
         workspaceBuild: @escaping @Sendable (String) async throws -> WorkspaceBuild = { _ in throw CancellationError() },
-        workspaceBuildLogs: @escaping @Sendable (String) async throws -> [ProvisionerJobLog] = { _ in throw CancellationError() }
+        workspaceBuildLogs: @escaping @Sendable (String) async throws -> [ProvisionerJobLog] = { _ in throw CancellationError() },
+        startWorkspace: @escaping @Sendable (String, String) async throws -> WorkspaceBuild = { _, _ in throw CancellationError() }
     ) throws {
         var organizations = try JSONSerialization.jsonObject(with: Fixture.data("organizations", "captured-local")) as! [[String: Any]]
         for org in extra {
@@ -130,7 +131,7 @@ final class NewChatFixture {
                 try server.handle("create \(wireBody(request))", "create")
                 return chat
             },
-            uploadWorkspaceFile: { chatID, name, _, _ in
+            uploadWorkspaceFile: { chatID, name, _, _, _ in
                 try server.handle("workspaceUpload \(chatID) \(name)", "workspaceUpload")
                 return workspaceUpload
             },
@@ -143,7 +144,8 @@ final class NewChatFixture {
             },
             preferences: preferences,
             workspaceBuild: workspaceBuild,
-            workspaceBuildLogs: workspaceBuildLogs
+            workspaceBuildLogs: workspaceBuildLogs,
+            startWorkspace: startWorkspace
         )
         let inner = storage
         let access = storageAccess
@@ -158,7 +160,8 @@ final class NewChatFixture {
             entryProject: entryProject,
             debugBuildID: debugBuildID,
             linkPrompt: linkPrompt,
-            dictationEngine: dictation
+            dictationEngine: dictation,
+            heldFilesInterval: .milliseconds(5)
         )
     }
 
@@ -1057,16 +1060,91 @@ struct NewChatModelTests {
         #expect(fixture.server.calls.last?.hasPrefix("archive ") == true)
         #expect(model.text == "Read it")
         #expect(model.notice?.text.contains("1 file failed to upload") == true)
+
+        // Retry queues the file for the next send.
+        let failed = try #require(model.attachments.first)
+        #expect(failed.isFailed)
+        #expect(model.canRetryAttachment(failed))
+        model.retryAttachment(failed.id)
+        #expect(model.attachments.first?.isUploaded == true)
+        #expect(await model.send() == nil)
+        #expect(fixture.server.calls.filter { $0.hasPrefix("workspaceUpload ") }.count == 2)
     }
 
     @Test("A workspace file needs a workspace with a connected agent")
     func workspaceFileNeedsAgent() async throws {
-        let fixture = try NewChatFixture(storage: [NewChatModel.workspaceKey: stoppedWorkspace])
+        var listed = try NewChatFixture.capturedWorkspaces()
+        let index = try #require(listed.workspaces.firstIndex { $0.id == runningWorkspace })
+        listed.workspaces[index].setAgents(.disconnected)
+        let workspaces = listed
+        let fixture = try NewChatFixture(storage: [NewChatModel.workspaceKey: runningWorkspace], workspaces: { workspaces })
         try await fixture.start()
         defer { fixture.stop() }
         fixture.model.attach(name: "notes.zip", mediaType: "application/zip", size: 3) { _ in AttachmentBytes(data: Data("abc".utf8)) }
         #expect(fixture.model.attachments.isEmpty)
         #expect(fixture.model.notice?.text == L10n.string("newChat.workspaceFile.unavailable"))
+    }
+
+    @Test("A file for a stopped workspace waits for its start, then uploads with the chat")
+    func workspaceFileStartsWorkspace() async throws {
+        let list = LockedValue(try NewChatFixture.capturedWorkspaces())
+        let index = try #require(list.value.workspaces.firstIndex { $0.id == stoppedWorkspace })
+        let running = try #require(list.value.workspaces.first { $0.id == runningWorkspace }).latestBuild
+        let number = list.value.workspaces[index].latestBuild.buildNumber + 1
+        let fixture = try NewChatFixture(
+            storage: [NewChatModel.workspaceKey: stoppedWorkspace],
+            workspaces: { list.value },
+            startWorkspace: { _, _ in
+                list.withLock {
+                    var build = $0.workspaces[index].latestBuild
+                    build.id = "started"
+                    build.buildNumber = number
+                    build.transition = .start
+                    build.status = .starting
+                    $0.workspaces[index].latestBuild = build
+                    return build
+                }
+            }
+        )
+        try await fixture.start()
+        defer { fixture.stop() }
+        let model = fixture.model
+        model.attach(name: "notes.zip", mediaType: "application/zip", size: 3) { _ in AttachmentBytes(data: Data("abc".utf8)) }
+        try await fixture.until { model.attachments.first?.needsWorkspaceStart == true }
+        #expect(!model.hasActiveUploads)
+
+        model.startWorkspace()
+        #expect(model.attachments.first?.status == .waitingForWorkspace)
+        model.text = "Read it"
+        #expect(!model.canSend)
+        try await fixture.until { list.value.workspaces[index].latestBuild.id == "started" }
+
+        list.withLock {
+            var build = running
+            build.id = "started"
+            build.buildNumber = number
+            build.workspaceID = stoppedWorkspace
+            $0.workspaces[index].latestBuild = build
+            $0.workspaces[index].setAgents(.connected)
+        }
+        try await fixture.until { model.attachments.first?.isUploaded == true }
+        #expect(await model.send() != nil)
+        #expect(fixture.server.calls.contains { $0.hasPrefix("workspaceUpload ") })
+    }
+
+    @Test("A send leaves out a file whose workspace is stopped, and says so")
+    func stoppedWorkspaceFileSkipped() async throws {
+        let fixture = try NewChatFixture(storage: [NewChatModel.workspaceKey: stoppedWorkspace])
+        try await fixture.start()
+        defer { fixture.stop() }
+        let model = fixture.model
+        model.attach(name: "notes.zip", mediaType: "application/zip", size: 3) { _ in AttachmentBytes(data: Data("abc".utf8)) }
+        try await fixture.until { model.attachments.first?.needsWorkspaceStart == true }
+        #expect(!model.canRetryAttachment(try #require(model.attachments.first)))
+        model.text = "Read it"
+        #expect(await model.send() != nil)
+        #expect(!fixture.server.calls.contains { $0.hasPrefix("workspaceUpload ") })
+        #expect(model.notice?.text == L10n.format("composer.workspaceFilesSkipped.one", 1))
     }
 }
 
