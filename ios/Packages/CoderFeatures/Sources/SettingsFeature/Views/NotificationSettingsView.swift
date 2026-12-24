@@ -7,11 +7,13 @@ import UIKit
 /// completion sound (docs/10 screen 17, D21).
 public struct NotificationSettingsView: View {
     let model: NotificationSettingsModel
+    let dashboardURL: URL
     @Environment(\.openURL) private var openURL
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    public init(model: NotificationSettingsModel) {
+    public init(model: NotificationSettingsModel, dashboardURL: URL) {
         self.model = model
+        self.dashboardURL = dashboardURL
     }
 
     public var body: some View {
@@ -45,6 +47,11 @@ public struct NotificationSettingsView: View {
                 toggle(\.completionSound, icon: Image(systemName: "speaker.wave.2").font(.system(size: 20)).foregroundStyle(CoderColor.contentSecondary).frame(width: 24), title: "notifications.sound", caption: nil)
             } footer: {
                 footer(L10n.string("notifications.sound.footer"))
+            }
+            Section {
+                DashboardLinkRow(title: L10n.string("settings.dashboard.notifications"), url: dashboardURL)
+            } footer: {
+                footer(L10n.string("settings.dashboard.notifications.footer"))
             }
         }
         .listStyle(.insetGrouped)

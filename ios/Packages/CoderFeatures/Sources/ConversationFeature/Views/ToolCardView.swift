@@ -645,7 +645,7 @@ struct ToolBodyView: View {
                 .textSelection(.enabled)
         case .rows(let rows):
             VStack(alignment: .leading, spacing: 6) {
-                ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
                     switch row.link {
                     case .page(let url)?:
                         Link(destination: url) { linkedRow(row) }
@@ -653,6 +653,8 @@ struct ToolBodyView: View {
                     case .app(let link)? where openToolLink != nil:
                         Button { openToolLink?.open(link) } label: { linkedRow(row) }
                             .buttonStyle(.plain)
+                    case nil where row.toolIcon != nil:
+                        FoundToolRow(row: row).rowStateScope("tool-\(index)")
                     default:
                         rowText(row)
                             .textSelection(.enabled)
@@ -714,6 +716,79 @@ struct ToolBodyView: View {
                     .foregroundStyle(CoderColor.contentSecondary)
             }
         }
+    }
+}
+
+/// A tool `find_tools` matched (`FindToolsTool.tsx`): its server's icon,
+/// name and description. A description past three lines opens on a tap.
+private struct FoundToolRow: View {
+    let row: ToolRow
+    @RowState("description") private var isExpanded = false
+    @State private var isLong = false
+    @Environment(\.transcriptLayoutIntent) private var layoutIntent
+    @ScaledMetric(relativeTo: .subheadline) private var iconSize: CGFloat = 16
+
+    var body: some View {
+        if isLong || isExpanded {
+            Button {
+                layoutIntent?()
+                isExpanded.toggle()
+            } label: {
+                content.contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(L10n.string(isExpanded ? "tool.findTools.less" : "tool.findTools.more"))
+        } else {
+            content.textSelection(.enabled)
+        }
+    }
+
+    private var content: some View {
+        HStack(alignment: .top, spacing: 8) {
+            let size = min(iconSize, 24)
+            MCPToolIcon(icon: row.toolIcon?.mcpIcon, size: size) {
+                Image(systemName: row.toolIcon?.symbol ?? "wrench")
+                    .font(.system(size: size * 0.85))
+                    .foregroundStyle(CoderColor.contentSecondary)
+            }
+            .frame(width: size)
+            .padding(.top, 2)
+            .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: row.title)
+                    .coderTextStyle(.callout)
+                    .foregroundStyle(CoderColor.contentPrimary)
+                if let detail = row.detail { description(detail) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    @ViewBuilder
+    private func description(_ detail: String) -> some View {
+        if isExpanded {
+            text(detail)
+        } else {
+            // Without its paragraph breaks the preview shows more of it.
+            let preview = detail.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            text(preview)
+                .lineLimit(3)
+                .background {
+                    // The whole text fits the preview's height, or it is cut.
+                    ViewThatFits(in: .vertical) {
+                        text(preview).hidden().onAppear { isLong = false }
+                        Color.clear.onAppear { isLong = true }
+                    }
+                    .accessibilityHidden(true)
+                }
+        }
+    }
+
+    private func text(_ value: String) -> some View {
+        Text(verbatim: value)
+            .coderTextStyle(.caption)
+            .foregroundStyle(CoderColor.contentSecondary)
+            .multilineTextAlignment(.leading)
     }
 }
 

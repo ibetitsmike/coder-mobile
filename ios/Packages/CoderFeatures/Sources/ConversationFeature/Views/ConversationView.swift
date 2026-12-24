@@ -716,6 +716,7 @@ public struct ConversationView: View {
         let isEmpty = transcript.rows.isEmpty && transcript.liveStatus.phase == .idle
         var context = context
         context.mcpIcons = composer?.mcpIcons ?? [:]
+        context.mcpSlugIcons = composer?.mcpSlugIcons ?? [:]
         return TranscriptCollection(
             content: TranscriptContent(
                 transcript: transcript,

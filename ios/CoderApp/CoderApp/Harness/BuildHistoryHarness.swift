@@ -70,6 +70,18 @@ struct HarnessBuilds {
             guard id == latest.workspaceID else { return [] }
             return await Array(Self.history(latest: latest).dropFirst(offset).prefix(limit))
         }
+        service.buildParameters = { _ in
+            [("region", "eu"), ("token", "secret"), ("retired", "1")].map { WorkspaceBuildParameter(name: $0.0, value: $0.1) }
+        }
+        service.evaluateParameters = { _, _, _ in
+            DynamicParametersResponse(id: 0, parameters: [
+                PreviewParameter(name: "token", displayName: "API token", ephemeral: false, order: 2, styling: PreviewParameterStyling(maskInput: true)),
+                PreviewParameter(
+                    name: "region", displayName: "Region", ephemeral: false,
+                    options: [PreviewParameterOption(name: "Frankfurt", value: NullHCLString(value: "eu", valid: true))], order: 1
+                ),
+            ])
+        }
         service.timings = { id in
             let latest = edit(try await workspace("jordan", "coder-dev-jordan")).latestBuild
             guard let build = await Self.history(latest: latest).first(where: { $0.id == id }) else { return WorkspaceBuildTimings() }

@@ -97,6 +97,8 @@ public struct SettingsView: View {
         self.selection = selection
     }
 
+    private func dashboardURL(_ path: String) -> URL { account.deployment.baseURL.appending(path: path) }
+
     public var body: some View {
         List {
             Section {
@@ -121,6 +123,10 @@ public struct SettingsView: View {
                 }
                 if let usage, usage.hasUsage {
                     usageRow(usage)
+                }
+                if onExitDemo == nil {
+                    DashboardLinkRow(title: L10n.string("settings.dashboard.account"), url: dashboardURL("settings/account"))
+                    DashboardLinkRow(title: L10n.string("settings.dashboard.security"), url: dashboardURL("settings/security"))
                 }
                 Button {
                     if onExitDemo == nil { confirmingSignOut = true } else { confirmingExitDemo = true }
@@ -291,7 +297,7 @@ public struct SettingsView: View {
             VoiceSettingsView(model: voice)
         case .notifications:
             if let notifications {
-                NotificationSettingsView(model: notifications)
+                NotificationSettingsView(model: notifications, dashboardURL: dashboardURL("settings/notifications"))
             }
         case .workspaceProxy:
             if let proxies {
@@ -575,4 +581,28 @@ extension AgentSettingsSection {
 extension SavedAccount {
     /// `name` may be empty; fall back to `username`.
     var displayName: String { name.isEmpty ? username : name }
+}
+
+/// Opens a page of the web dashboard in the browser.
+struct DashboardLinkRow: View {
+    let title: String
+    let url: URL
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        Button { openURL(url) } label: {
+            HStack {
+                Text(title)
+                    .coderTextStyle(.rowTitle, size: 15)
+                    .foregroundStyle(CoderColor.contentPrimary)
+                Spacer(minLength: 0)
+                Image(systemName: "arrow.up.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(CoderColor.contentSecondary)
+                    .accessibilityHidden(true)
+            }
+        }
+        .accessibilityHint(L10n.string("settings.manage_agents.hint"))
+        .surfaceListRow(minHeight: 48)
+    }
 }

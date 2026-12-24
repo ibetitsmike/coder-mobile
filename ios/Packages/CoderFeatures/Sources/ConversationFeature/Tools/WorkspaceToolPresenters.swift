@@ -359,6 +359,13 @@ private func parseFindToolsMatches(_ value: JSONValue?) -> [(name: String, descr
     return matches
 }
 
+/// A result names no server, so the longest slug that starts the tool's
+/// name is taken, as one slug can start another.
+private func mcpIcon(owning tool: String, _ context: ToolPresentationContext) -> String? {
+    let owner = context.mcpSlugIcons.filter { !$0.key.isEmpty && tool.hasPrefix("\($0.key)__") }.max { $0.key.count < $1.key.count }
+    return nonEmpty(owner?.value)
+}
+
 /// `FindToolsTool.tsx:29-65`, `Tool.tsx:1060-1108`. The search terms lead
 /// the failure and no-match labels; matched tool names lead the success
 /// label and absorb any overflow.
@@ -401,7 +408,10 @@ func presentFindTools(_ tool: MergedTool, _ context: ToolPresentationContext) ->
             label = L10n.format("tool.findTools.matchedMany", matches.count, matchedNames)
         }
         rows = matches.map { match in
-            ToolRow(title: match.name, detail: match.description.isEmpty ? nil : match.description)
+            ToolRow(
+                title: match.name, detail: nonEmpty(trimmed(match.description)),
+                toolIcon: ToolRowIcon(symbol: toolIconNames[match.name] ?? "wrench", mcpIcon: mcpIcon(owning: match.name, context))
+            )
         }
     }
     let parsedResult = parseArgs(tool.result)

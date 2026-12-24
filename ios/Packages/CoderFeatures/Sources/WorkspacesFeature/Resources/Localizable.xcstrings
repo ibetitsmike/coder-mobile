@@ -5775,6 +5775,28 @@
           }
         }
       }
+    },
+    "buildDetail.parameters": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parameters"
+          }
+        }
+      }
+    },
+    "buildDetail.parametersFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't load the parameters."
+          }
+        }
+      }
     }
   },
   "version": "1.0"
