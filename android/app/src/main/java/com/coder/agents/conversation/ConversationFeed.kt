@@ -511,8 +511,8 @@ internal class ConversationFeed(
         }
         launch {
             // Files that wait for the workspace go up by themselves, whoever starts it.
-            state.map { it.uploadGate }.distinctUntilChanged().collect { gate ->
-                if (gate != null) state.update { view ->
+            state.map { it.uploadGate ?: UploadGate.Closed }.distinctUntilChanged().collect { gate ->
+                state.update { view ->
                     view.copy(composer = view.composer.copy(draft = view.composer.draft.passed(gate) { DraftFile(it.source, it.info) }))
                 }
             }

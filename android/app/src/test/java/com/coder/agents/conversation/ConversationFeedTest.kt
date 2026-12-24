@@ -664,6 +664,30 @@ class ConversationFeedTest {
         }
     }
 
+    @Test fun `detaching the workspace a file waits for does not hold the message back`() = runBlocking {
+        fun record(workspace: String) = """{"id":"c","title":"Chat","status":"waiting","owner_id":"user","organization_id":"o"$workspace}"""
+        var current = record(""","workspace_id":"work"""")
+        val feed = feed(loadRecord = { 200 to current }) { 200 to newest }
+        withTimeout(6000) {
+            val job = launch { feed.run() }
+            opened.receive()
+            feed.view.first { it.canAttach && it.uploadGate == UploadGate.Closed }
+            val file = DraftFile(TestFile("application/zip"), FileInfo("a.zip", "application/zip"), deferred = true)
+            feed.edit { it.copy(text = "Look", files = listOf(file)) }
+            assertFalse(feed.view.value.canSend)
+            val workspace = workspaces.receive()
+            workspace.listener.onMessage(workspace, """{"type":"data","data":{"id":"work","name":"example",
+                "latest_build":{"status":"starting","transition":"start"}}}""")
+            feed.view.first { it.uploadGate == UploadGate.Starting }
+            current = record("")
+            feed.refresh()
+            val view = feed.view.first { it.uploadGate == null && !it.composer.draft.files.single().deferred }
+            assertEquals(UploadIssue.NoWorkspace, view.composer.draft.files.single().issue)
+            assertTrue(view.canSend)
+            job.cancelAndJoin()
+        }
+    }
+
     @Test fun `removing a file stops its upload`() = runBlocking {
         val asked = CompletableDeferred<Unit>()
         val release = CountDownLatch(1)
