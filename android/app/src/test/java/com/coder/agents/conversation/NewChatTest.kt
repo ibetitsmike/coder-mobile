@@ -5,6 +5,9 @@ import com.coder.agents.auth.OAuth
 import com.coder.agents.auth.Session
 import com.coder.agents.auth.Tokens
 import com.coder.agents.chats.ChatProject
+import com.coder.agents.workspaces.BuildStatus
+import com.coder.agents.workspaces.Workspace
+import com.coder.agents.workspaces.WorkspaceBuild
 import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -380,6 +383,34 @@ class NewChatTest {
         form.enter(ChatProject("project-b", "B", "b"))
         assertNull(form.debug)
         assertEquals(ComposerDraft(), form.state.draft)
+    }
+
+    private fun workspace(id: String, organization: String) = Workspace(id, id, "user", "tester", "t", "T",
+        WorkspaceBuild("b", BuildStatus.Running, "start", null, null), organizationId = organization)
+
+    @Test fun `a workspace opens the general form in its organization`() = runBlocking {
+        store().save("new-chat", ComposerDraft("saved", files = listOf(photo)), "a")
+        val form = form(drafts = store())
+        form.enter(workspace("wa", "a"))
+        form.load()
+        assertEquals("wa", form.state.workspace)
+        assertEquals("saved", form.state.draft.text)
+        assertEquals(listOf(photo), form.state.draft.files)
+        form.enter(ChatProject("project-a", "A", "a"))
+        form.load()
+        form.enter(workspace("wb", "b"))
+        assertFalse(form.state.enabled)
+        form.load()
+        assertEquals("b", form.state.organization)
+        assertEquals("wb", form.state.workspace)
+        assertEquals("wb", prefs["agents.selected-workspace-id"])
+        assertEquals("saved", form.state.draft.text)
+        assertNull(form.state.project)
+        form.enter("b1")
+        form.loadBuild()
+        form.enter(workspace("wa", "a"))
+        assertNull(form.debug)
+        assertEquals("saved", form.state.draft.text)
     }
 
     @Test fun `a restart restores the drafts until their chats are created`() = runBlocking {

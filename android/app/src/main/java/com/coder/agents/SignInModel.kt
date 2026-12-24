@@ -131,7 +131,8 @@ internal class SignedIn(
     private var experiments by mutableStateOf<Set<Any>?>(null)
     private val previewSupport = if (session.demo != null) null else PreviewSupport(session.account.id,
         { experiments?.contains("open-preview") == true }, ::loadExperiments) { target -> previewModel(session, scope, target) }
-    private var createsChats by mutableStateOf<Boolean?>(null)
+    var createsChats by mutableStateOf<Boolean?>(null)
+        private set
     /** Whether a failed build offers an agent (canDebugWithAgents, WorkspaceBuildFailedAlert.tsx:22-23). */
     val debugsBuilds get() = createsChats == true && experiments?.contains("enable-ai-workspace-debug") == true
     val pendingStarts = PendingStarts(session.account.id, read, save)
@@ -159,12 +160,12 @@ internal class SignedIn(
         }
     }
 
-    suspend fun loadBuildDebug() {
-        if (session.demo != null) return
-        loadExperiments()
+    /** What the workspaces offer for chats. */
+    suspend fun loadChatAccess() {
         if (createsChats == null) createsChats = optionalRequest {
             JSONObject(session.request(NewChatRequests(session.account.origin).permissions())).getBoolean("createChat")
         }
+        if (session.demo == null) loadExperiments()
     }
 
     /** The deployment counts these. Nothing waits for it. */

@@ -13,6 +13,7 @@ import com.coder.agents.wire.decodeOrganizations
 import com.coder.agents.wire.validResourceId
 import java.io.IOException
 import com.coder.agents.workspaces.BuildRequests
+import com.coder.agents.workspaces.Workspace
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -272,6 +273,19 @@ internal class NewChat(
     private fun leaveBuild() {
         debugged = null
         debug = null
+    }
+
+    /** Opens the general form with this workspace, whose organization the chat must share. */
+    fun enter(workspace: Workspace) {
+        if (state.submitting) return
+        if (entry != null || debug != null || state.created != null) clear()
+        val organization = workspace.organizationId
+        if (organization != null && organization != state.organization) {
+            save("agents.selected-organization-id", organization)
+            switchOrganization(organization)
+        }
+        save("agents.selected-workspace-id", workspace.id)
+        state = state.copy(workspace = workspace.id, startError = null, loading = true)
     }
 
     fun enter(build: String) {
