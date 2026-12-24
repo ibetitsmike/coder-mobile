@@ -91,14 +91,16 @@ internal suspend fun Session.upload(
         current = file.copy(info = info)
         describe(current)
         when {
-            !info.media.routesToWorkspace -> chatSlot.withPermit {
-                withContext(Dispatchers.IO) { uploadChat(current, info, organization, provider) }
+            !info.media.routesToWorkspace -> RunningUploads.track(listOf(current)) {
+                chatSlot.withPermit { withContext(Dispatchers.IO) { uploadChat(current, info, organization, provider) } }
             }
             workspace == null -> current.copy(issue = UploadIssue.NoWorkspace)
             requests == null -> current.copy(deferred = true)
-            else -> workspaceSlots.withPermit {
-                val upload = requests.uploadWorkspace(info, source)
-                current.copy(result = UploadedFile.decode(request(upload), workspace))
+            else -> RunningUploads.track(listOf(current)) {
+                workspaceSlots.withPermit {
+                    val upload = requests.uploadWorkspace(info, source)
+                    current.copy(result = UploadedFile.decode(request(upload), workspace))
+                }
             }
         }
     } catch (e: HttpFailure) {
