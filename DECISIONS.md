@@ -1501,7 +1501,8 @@ A stopped workspace also takes files, in a chat and in New chat.
 
 - A chat's single question shows its choices as buttons, and Reply takes other
   text. The answer is the message the question card sends, with the chat's own
-  model and tools. Several questions in one call still open the chat.
+  model and tools. Several questions in one call, or more than nine choices,
+  still open the chat.
 - A failed automatic build has "Retry build", which repeats the build without
   the workspace page's question about one-time parameters. Only the owner's
   notification has it, and it never repeats a delete.

@@ -1,6 +1,7 @@
 import CoderAPI
 import CoderModels
 import CoderNotifications
+import ConversationFeature
 import Foundation
 import Testing
 import UserNotifications
@@ -37,6 +38,22 @@ struct NotificationActionsTests {
         NotificationActions.set(nil, on: content)
         #expect(NotificationActions.category(for: content) == nil)
         #expect(content.categoryIdentifier.isEmpty)
+    }
+
+    @Test(arguments: [(9, true), (10, false)])
+    func aQuestionWithMoreChoicesThanFitOpensTheChat(count: Int, hasAction: Bool) throws {
+        let args = JSONValue.object(["questions": .array([.object([
+            "question": .string("Which?"), "options": .array((0..<count).map { .object(["label": .string("\($0)")]) }),
+        ])])])
+        let call = try JSONSerialization.jsonObject(with: JSONEncoder().encode(args))
+        let row: [String: Any] = [
+            "id": 1, "chat_id": "same", "created_at": "2026-11-20T10:00:00Z", "role": "assistant",
+            "content": [["type": "tool-call", "tool_call_id": "q", "tool_name": "ask_user_question", "args": call]],
+        ]
+        let message = try WireJSON.decoder.decode(ChatMessage.self, from: JSONSerialization.data(withJSONObject: row))
+        let alert = try #require(PendingAlert(pendingInput([message]), chatID: "same"))
+        #expect(alert.body == "Which?")
+        #expect((alert.action != nil) == hasAction)
     }
 
     @Test(arguments: [(NotificationActions.Choice.option(0), "Postgres"), (.reply(" MySQL "), "Other: MySQL")])

@@ -6,14 +6,17 @@ import UserNotifications
 import WorkspacesFeature
 
 extension PendingAlert {
+    /// A notification shows ten buttons, and Reply is one of them. With more
+    /// choices it has none, as the ones left out would go unseen.
+    private static let maxChoices = 9
+
     init?(_ input: PendingInput?, chatID: String) {
         switch input {
         case .question(let asked):
+            let choices = asked.single?.options.map(\.label).filter { !$0.isEmpty }
             self.init(
                 body: asked.text.isEmpty ? String(localized: "notifications.question.fallback") : asked.text,
-                action: asked.single.map {
-                    .answer(chatID: chatID, toolID: asked.toolID, choices: $0.options.map(\.label).filter { !$0.isEmpty })
-                }
+                action: choices.flatMap { $0.count > Self.maxChoices ? nil : .answer(chatID: chatID, toolID: asked.toolID, choices: $0) }
             )
         case .plan: self.init(body: String(localized: "notifications.plan.ready"))
         case nil: return nil
