@@ -30,6 +30,8 @@ enum ExternalRoute: Equatable {
     case workspace(id: String)
     /// The Agents tab, from a notification without a link.
     case agents
+    /// The Workspaces tab, from the app icon's quick action.
+    case workspaces
     /// `coder-ios://agents?prompt=...` or `?debug_workspace_build=...`, the
     /// web's `/agents` deep link. It names no deployment, so it opens on the
     /// current one.
@@ -88,7 +90,7 @@ final class SignedInSession: Identifiable {
     let drafts: DraftStorage
     @ObservationIgnored var inboxWatch: Task<Void, Never>?
     /// Where Siri, a shortcut or a control asked to go; the shell follows
-    /// it and clears it.
+    /// it once the app is unlocked and clears it.
     var externalRoute: ExternalRoute?
 
     nonisolated let id: DeploymentID
@@ -315,6 +317,7 @@ final class AppModel {
                 // next one registers this device after the old one let go.
                 if let push = old.push { lastHandoff = Task { await push.unregister() } }
             }
+            if accountSession == nil { QuickActions.shared.clear() }
             // Also from onboarding, which a sign-out or a switch whose DELETE
             // is still on its way can lead to.
             if let lastHandoff { currentSession?.push?.wait(for: lastHandoff) }
@@ -335,7 +338,9 @@ final class AppModel {
     private(set) var removingAccounts: Set<DeploymentID> = []
     @ObservationIgnored private var pendingNotification: (ExternalRoute, String)?
     @ObservationIgnored private var tapTask: Task<Void, Never>?
-    /// The app lock covers the app at launch and after backgrounding.
+    /// The app lock covers the app at launch and after backgrounding. It
+    /// stays set through onboarding while another account is signed in, so
+    /// leaving one account on the lock screen does not open the others.
     var isLocked = false {
         didSet {
             if !isLocked, let (route, id) = pendingNotification {
@@ -376,7 +381,10 @@ final class AppModel {
             return
         }
         phase = .onboarding(makeOnboarding(startAtURL: !accounts.isEmpty, prefill: prefill))
+        isLocked = requireBiometry && hasSignedInAccount
     }
+
+    private var hasSignedInAccount: Bool { accounts.contains { !$0.signedOut } }
 
     var currentSession: SignedInSession? {
         if case .signedIn(let session) = phase { return session }
@@ -499,6 +507,20 @@ final class AppModel {
         }
     }
 
+    /// A deployment chosen on screen 02 that is still signed in opens as it
+    /// does from the switcher, but behind the app lock. False when it has to
+    /// sign in.
+    func openSaved(_ deployment: DeploymentID) -> Bool {
+        guard !isSigningOut, let account = auth.accounts.account(for: deployment), !account.signedOut else { return false }
+        if deployment != currentSession?.account.deployment {
+            let locks = requireBiometry && currentSession == nil
+            guard enter(account) else { return false }
+            if locks { isLocked = true }
+        }
+        addingDeployment = nil
+        return true
+    }
+
     func addDeployment() {
         guard !isSigningOut else { return }
         addingDeployment = makeOnboarding(startAtURL: true, prefill: "", onCancel: { [weak self] in
@@ -528,7 +550,9 @@ final class AppModel {
         purgeAccountData(session.account)
         reloadAccounts()
         expiredAccount = nil
+        pendingNotification = nil
         phase = .onboarding(makeOnboarding(startAtURL: true, prefill: ""))
+        isLocked = isLocked && hasSignedInAccount
     }
 
     /// Signs out of a saved deployment that is not current, then forgets it.
@@ -622,6 +646,7 @@ final class AppModel {
             onCancel: onCancel,
             onTryDemo: tryDemo,
             onForget: { [weak self] in self?.forgetNotifications($0) },
+            onOpenSaved: { [weak self] in self?.openSaved($0) ?? false },
             onSessionExpired: { [weak self] deployment in await self?.sessionExpired(deployment) },
             onFinish: { [weak self] result, requireBiometry in
                 self?.finishOnboarding(result, requireBiometry: requireBiometry)
@@ -631,7 +656,8 @@ final class AppModel {
 
     private func finishOnboarding(_ result: OnboardingResult, requireBiometry: Bool) {
         addingDeployment = nil
-        self.requireBiometry = requireBiometry
+        // Signing in to one account must not unlock the others.
+        if !isLocked { self.requireBiometry = requireBiometry }
         enter(SignedInSession(
             account: result.account, client: result.client,
             sequences: workspaceSequences(for: result.account.deployment), defaults: defaults

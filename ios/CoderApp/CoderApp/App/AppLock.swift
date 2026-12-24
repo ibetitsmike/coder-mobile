@@ -8,6 +8,9 @@ import SwiftUI
 /// authenticates. The token stays where it is.
 struct AppLockModifier: ViewModifier {
     let isEnabled: Bool
+    let host: String
+    let isSigningOut: Bool
+    let onSignOut: () -> Void
     @Binding var isLocked: Bool
     @Environment(\.scenePhase) private var scenePhase
     @State private var isEvaluating = false
@@ -16,7 +19,10 @@ struct AppLockModifier: ViewModifier {
         content
             .overlay {
                 if isEnabled && isLocked {
-                    AppLockScreen(method: BiometryStatus.current.unlockMethod, isEvaluating: isEvaluating, onUnlock: unlock)
+                    AppLockScreen(
+                        method: BiometryStatus.current.unlockMethod, host: host, isEvaluating: isEvaluating,
+                        isSigningOut: isSigningOut, onUnlock: unlock, onSignOut: onSignOut
+                    )
                         .onAppear(perform: unlock)
                 }
             }
@@ -61,8 +67,12 @@ struct AppLockModifier: ViewModifier {
 /// What covers the app while it is locked.
 struct AppLockScreen: View {
     let method: UnlockMethod
+    let host: String
     let isEvaluating: Bool
+    var isSigningOut = false
     let onUnlock: () -> Void
+    let onSignOut: () -> Void
+    @State private var confirmsSignOut = false
 
     var body: some View {
         VStack(spacing: CoderMetrics.space24) {
@@ -73,7 +83,15 @@ struct AppLockScreen: View {
                 ActionLabel(title: String(localized: "Unlock"), systemImage: method.systemImage, isLoading: isEvaluating)
             }
             .primaryActionStyle()
-            .disabled(isEvaluating)
+            .disabled(isEvaluating || isSigningOut)
+            Button { confirmsSignOut = true } label: {
+                ActionLabel(title: String(localized: "Sign Out"), isLoading: isSigningOut)
+            }
+            .outlineActionStyle(border: CoderColor.borderSecondary)
+            .disabled(isEvaluating || isSigningOut)
+            .confirmationDialog("Sign out of \(host)?", isPresented: $confirmsSignOut, titleVisibility: .visible) {
+                Button("Sign Out", role: .destructive, action: onSignOut)
+            }
         }
         .padding(CoderMetrics.onboardingMargin)
         .frame(maxWidth: .infinity, maxHeight: .infinity)

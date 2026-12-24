@@ -53,6 +53,9 @@ public final class DeploymentURLModel {
     /// Runs the capability check. Returns nil on success (the flow moves on)
     /// or the failure to show.
     private let check: @MainActor (DeploymentAddress) async -> ConnectFailureReport?
+    /// Enters a deployment that is still signed in. False when it has to
+    /// sign in again.
+    private let openSaved: @MainActor (RecentDeployment) -> Bool
     private let removeRecent: @MainActor (RecentDeployment) -> Void
 
     public init(
@@ -60,12 +63,14 @@ public final class DeploymentURLModel {
         phase: Phase = .editing,
         recents: [RecentDeployment] = [],
         check: @escaping @MainActor (DeploymentAddress) async -> ConnectFailureReport?,
+        openSaved: @escaping @MainActor (RecentDeployment) -> Bool = { _ in false },
         removeRecent: @escaping @MainActor (RecentDeployment) -> Void = { _ in }
     ) {
         self.input = input
         self.phase = phase
         self.recents = recents
         self.check = check
+        self.openSaved = openSaved
         self.removeRecent = removeRecent
     }
 
@@ -95,6 +100,7 @@ public final class DeploymentURLModel {
     }
 
     public func choose(_ recent: RecentDeployment) async {
+        if !recent.signedOut, openSaved(recent) { return }
         input = recent.address.fieldText
         await submit()
     }

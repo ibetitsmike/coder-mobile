@@ -7,7 +7,7 @@ import Foundation
 import Testing
 @testable import CoderApp
 
-private actor RefreshServer: HTTPTransport {
+actor RefreshServer: HTTPTransport {
     let user: User
     var chat: Chat
     var failures: [InboxNotification] = []
@@ -76,7 +76,7 @@ private actor RefreshServer: HTTPTransport {
 }
 
 @MainActor
-private final class RefreshHarness {
+final class RefreshHarness {
     let defaults = UserDefaults(suiteName: UUID().uuidString)!
     let server: RefreshServer
     let app: AppModel
