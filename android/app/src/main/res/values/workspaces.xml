@@ -40,6 +40,7 @@
     <string name="ws_dashboard_detail">Parameters and settings</string>
     <string name="ws_build_log">Build log</string>
     <string name="ws_job_succeeded">Succeeded</string>
+    <string name="ws_debug">Debug with Coder Agents</string>
     <string name="ws_history">History</string>
     <string name="ws_history_more">Show more builds</string>
     <string name="ws_history_empty">No results found</string>

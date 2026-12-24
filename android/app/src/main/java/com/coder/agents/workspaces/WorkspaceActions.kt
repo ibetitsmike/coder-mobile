@@ -6,6 +6,7 @@ import com.coder.agents.wire.authCheck
 import com.coder.agents.wire.jsonBody
 import com.coder.agents.wire.validResourceId
 import java.time.Instant
+import java.util.UUID
 import okhttp3.HttpUrl
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -143,6 +144,10 @@ internal class BuildRequests(private val origin: HttpUrl) {
     }
 
     fun buildById(id: String): HttpUrl = api("workspacebuilds", id).build()
+
+    // reportWorkspaceBuildDebugClick (api.ts:1352-1360).
+    fun debugEvent(id: String): Request = Request.Builder().url(api("workspacebuilds", id).addPathSegment("debug-events").build())
+        .post(JSONObject().put("id", UUID.randomUUID().toString()).jsonBody()).build()
 
     fun timings(id: String): HttpUrl = api("workspacebuilds", id).addPathSegment("timings").build()
 

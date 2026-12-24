@@ -92,6 +92,8 @@ internal fun WorkspaceScreen(
     // A workspace another section opens, which the loaded rows may not hold.
     requested: String? = null,
     onRequested: () -> Unit = {},
+    /** Asks an agent about a failed build. Null hides the button. */
+    onDebug: ((String) -> Unit)? = null,
     selection: WorkspaceSelection = rememberSaveable(saver = WorkspaceSelection.saver) { WorkspaceSelection() },
 ) {
     val icons = LocalProjectIcons.current
@@ -221,7 +223,7 @@ internal fun WorkspaceScreen(
     if (row != null) {
         Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             WorkspaceActions(controller, detail, detail.current(row), now, icons?.image(row.templateIcon), onChat,
-                dashboard = { dashboard(row, it) }, dismiss = { selection.page = null }, selection, asPage = true)
+                dashboard = { dashboard(row, it) }, dismiss = { selection.page = null }, selection, asPage = true, onDebug = onDebug)
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
         }
         return

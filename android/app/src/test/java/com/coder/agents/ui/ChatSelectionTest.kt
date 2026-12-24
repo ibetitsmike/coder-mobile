@@ -38,6 +38,15 @@ class ChatSelectionTest {
         assertEquals("created", selection.chatId)
     }
 
+    @Test fun `a build's new chat survives a restart and ends with the chat it created`() {
+        val selection = ChatSelection().apply { creating = true; debugBuild = "build" }
+        val saved = with(ChatSelection.saver) { SaverScope { true }.save(selection) }
+        val restored = ChatSelection.saver.restore(requireNotNull(saved))!!
+        assertEquals("build", restored.debugBuild)
+        restored.open("created")
+        assertNull(restored.debugBuild)
+    }
+
     @Test fun `new chat above the list can return to it without a selected chat`() {
         val selection = ChatSelection()
         assertFalse(selection.backToChats)
