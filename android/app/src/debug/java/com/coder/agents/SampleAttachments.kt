@@ -20,6 +20,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.createBitmap
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.conversation.ChatAttachment
 import com.coder.agents.conversation.ChatFiles
@@ -52,7 +53,7 @@ internal object SampleFiles : ChatFiles {
     override suspend fun recording(id: String, target: OutputStream) = throw HttpFailure(404)
 
     private fun picture(width: Int, height: Int, color: Int): ByteArray {
-        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val bitmap = createBitmap(width, height)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         paint.shader = LinearGradient(0f, 0f, width.toFloat(), height.toFloat(), color, Color.BLACK, Shader.TileMode.CLAMP)
         val canvas = Canvas(bitmap)

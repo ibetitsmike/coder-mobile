@@ -207,6 +207,7 @@ private fun rememberDownload(file: ViewerFile, loaded: FilePreview? = null): Fil
     val save = LocalAttachmentDownload.current ?: return null
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val failed = stringResource(R.string.attach_download_failed, name)
     var busy by remember(file) { mutableStateOf(false) }
     return FileDownload(busy) {
         if (!busy) {
@@ -214,8 +215,7 @@ private fun rememberDownload(file: ViewerFile, loaded: FilePreview? = null): Fil
             scope.launch {
                 try {
                     val bytes = loaded?.bytes ?: file.load().bytes
-                    if (bytes != null) save(name, bytes)
-                    else Toast.makeText(context, context.getString(R.string.attach_download_failed, name), Toast.LENGTH_LONG).show()
+                    if (bytes != null) save(name, bytes) else Toast.makeText(context, failed, Toast.LENGTH_LONG).show()
                 } finally {
                     busy = false
                 }
@@ -312,8 +312,7 @@ internal fun FileCardContent(file: ViewerFile, preview: FilePreview?, status: St
 
 // `files` are the ones a swipe in the viewer reaches.
 @Composable
-private fun FileCard(file: ViewerFile, files: List<ViewerFile>, modifier: Modifier = Modifier.widthIn(max = 320.dp),
-    fill: Boolean = false, downloads: Boolean = true) {
+private fun FileCard(file: ViewerFile, files: List<ViewerFile>, fill: Boolean = false, downloads: Boolean = true) {
     val viewer = LocalViewer.current ?: return
     val colors = CoderTheme.colors
     var attempt by remember(file) { mutableIntStateOf(0) }
@@ -334,7 +333,7 @@ private fun FileCard(file: ViewerFile, files: List<ViewerFile>, modifier: Modifi
             viewable -> viewer.open(files, file)
             else -> download?.start()
         }
-    }, modifier = modifier, enabled = !file.expired && (viewable || download?.busy == false), shape = RoundedCornerShape(8.dp),
+    }, modifier = if (fill) Modifier.fillMaxWidth() else Modifier.widthIn(max = 320.dp), enabled = !file.expired && (viewable || download?.busy == false), shape = RoundedCornerShape(8.dp),
         color = colors.surfaceTertiary, contentColor = colors.contentPrimary, border = BorderStroke(1.dp, colors.borderDefault)) {
         Row(Modifier.heightIn(min = 64.dp).padding(start = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             FileCardContent(file, preview, failure?.let { stringResource(it.label) },
@@ -444,7 +443,7 @@ internal fun TurnAttachments(attachments: List<ChatAttachment>) {
     if (expanded) AgentSheet({ expanded = false }) {
         Text(stringResource(R.string.attach_title), Modifier.padding(horizontal = 16.dp), style = CoderTheme.type.barTitle)
         LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(files) { FileCard(it, files, Modifier.fillMaxWidth(), fill = true) }
+            items(files) { FileCard(it, files, fill = true) }
             if (files.any { it.expired }) item {
                 Text(stringResource(R.string.attach_expiration_reason), style = CoderTheme.type.caption, color = colors.contentSecondary)
             }
