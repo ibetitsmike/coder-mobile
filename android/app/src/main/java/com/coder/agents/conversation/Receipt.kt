@@ -20,7 +20,11 @@ internal data class ReceiptInput(
     val calls: List<ReceiptCall>,
     val newest: List<LiveStep>?,
     val signals: Map<String, String>,
+    val activity: Activity? = null,
 )
+
+/** Which step started last: the newest call, or a later thought by its place after that call. */
+internal data class Activity(val call: String?, val thoughts: Int)
 
 private const val newestSteps = 3
 
@@ -28,7 +32,13 @@ internal fun TranscriptRow.receiptInput(tools: Transcript.Tools, signals: Map<St
     val calls = blocks.filterIsInstance<MessageBlock.Tool>().distinctBy { it.id }.map {
         ReceiptCall(it, tools.result(it), working && tools.running(it))
     }
-    return if (working) ReceiptInput(emptyList(), newestSteps(calls), signals) else ReceiptInput(calls, null, signals)
+    return if (working) ReceiptInput(emptyList(), newestSteps(calls), signals, activity(calls)) else ReceiptInput(calls, null, signals)
+}
+
+private fun TranscriptRow.activity(calls: List<ReceiptCall>): Activity {
+    val call = calls.lastOrNull()?.tool?.id
+    val later = blocks.drop(blocks.indexOfFirst { it is MessageBlock.Tool && it.id == call } + 1)
+    return Activity(call, later.count { it is MessageBlock.Text && it.reasoning })
 }
 
 // WorkingBlockPeek.tsx in coder/coder#32550, and init(newest:) in ReceiptSummary.swift.
@@ -58,7 +68,7 @@ private fun TranscriptRow.newestSteps(calls: List<ReceiptCall>): List<LiveStep> 
 private val LiveStep.Calls.isRead get() = calls.first().tool.name == "read_file"
 
 internal data class Receipt(val shape: ReceiptShape, val lines: List<ReceiptLine>,
-    val tally: Map<ReceiptGroup, Int> = emptyMap(), val failures: Int = 0)
+    val tally: Map<ReceiptGroup, Int> = emptyMap(), val failures: Int = 0, val activity: Activity? = null)
 
 internal data class ReceiptLine(
     val call: ReceiptCall? = null,
@@ -164,7 +174,7 @@ private fun LiveStep.line(signals: Map<String, String>, previous: List<ReceiptLi
 internal fun ReceiptInput.summarize(previous: Receipt? = null): Receipt {
     if (newest != null) {
         val known = previous?.takeIf { it.shape == ReceiptShape.Card && it.tally.isEmpty() }?.lines.orEmpty()
-        return Receipt(ReceiptShape.Card, newest.map { it.line(signals, known) })
+        return Receipt(ReceiptShape.Card, newest.map { it.line(signals, known) }, activity = activity)
     }
     if (calls.isEmpty()) return Receipt(ReceiptShape.Header, emptyList())
     val facts = calls.map { Fact(it, signals) }

@@ -114,6 +114,22 @@ class ReceiptTest {
         assertEquals(listOf("a", "r2", "waiting"), live(content(read("r1"), call("a"), read("r2"))).shown())
     }
 
+    @Test fun `only the start of a step changes the announced activity`() {
+        fun read(id: String, done: Boolean = true) = call(id, "read_file").let { if (done) it else it.copy(result = null) }
+        fun thought(live: Boolean) = MessageBlock.Text("Hm", reasoning = true, narration = false, live = live)
+        val first = live(content(read("r1"))).activity
+        val second = live(content(read("r1")), content(read("r2", done = false))).activity
+        assertNotEquals(first, second)
+        assertEquals(second, live(content(read("r1"), read("r2"))).activity)
+        val thinking = live(content(read("r1"), read("r2")), content(thought(live = true))).activity
+        assertNotEquals(second, thinking)
+        assertEquals(thinking, live(content(read("r1"), read("r2"), thought(live = false))).activity)
+        assertNotEquals(thinking, live(content(read("r1"), read("r2"), thought(live = false)), content(thought(live = true))).activity)
+        // Older steps that load later are not new.
+        assertEquals(thinking, live(content(thought(live = false), call("a"), read("r1"), read("r2"), thought(live = false))).activity)
+        assertNull(summary(read("r1")).activity)
+    }
+
     @Test fun `a finished edit is counted once while a thought streams`() {
         val edit = call("edit", "edit_files", """{"files":[{"path":"a","edits":[{"search":"old","replace":"new"}]}]}""")
         val first = live(content(edit))

@@ -112,14 +112,14 @@ internal fun ReceiptCard(item: ThreadItem.Row, receipt: Receipt, transcript: Tra
         val lines = if (expanded) emptyList() else receipt.lines
         val labels = lines.map { it.label(transcript, tools, live) }
         val tally = if (expanded) emptyList() else receipt.tallyLabels()
-        ReceiptButton(row, lines, labels, tally, receipt.failures > 0, !expanded && receipt.shape == ReceiptShape.Line,
+        ReceiptButton(row, lines, labels, tally, receipt.activity.takeUnless { expanded }, receipt.failures > 0, !expanded && receipt.shape == ReceiptShape.Line,
             expanded, servers, toggle, modifier)
     }
 }
 
 @Composable
 private fun ReceiptButton(row: TranscriptRow, lines: List<ReceiptLine>, labels: List<String>, tally: List<String>,
-    failures: Boolean, single: Boolean, expanded: Boolean, servers: List<McpServer>, toggle: () -> Unit, modifier: Modifier) {
+    activity: Activity?, failures: Boolean, single: Boolean, expanded: Boolean, servers: List<McpServer>, toggle: () -> Unit, modifier: Modifier) {
     val now = if (row.working) receiptNow() else 0L
     val header = row.receiptHeader(now)
     val state = stringResource(if (expanded) R.string.receipt_expanded else R.string.receipt_collapsed)
@@ -127,7 +127,6 @@ private fun ReceiptButton(row: TranscriptRow, lines: List<ReceiptLine>, labels: 
     val name = (listOfNotNull(header.spoken.takeUnless { single }) + descriptions + listOfNotNull(
         tally.takeIf { it.isNotEmpty() }?.joinToString(", "))).joinToString(". ", postfix = ".")
     // Only a new step changes the live region, not a clock tick, a step that ends or the wait for the next one.
-    val activity = if (row.working) lines.lastOrNull { it.call != null }?.call?.tool?.id else null
     var previous by remember { mutableStateOf(activity) }
     val announce = previous != activity
     SideEffect { previous = activity }
