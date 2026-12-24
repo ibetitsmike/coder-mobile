@@ -56,7 +56,7 @@ private func parseAskUserQuestionResult(_ result: JSONValue?) -> [QuestionPrompt
 
 /// `filterQuestionOptions` (`AskUserQuestionTool.tsx:53-58`): an option the
 /// model labelled "other" is dropped because the UI provides one.
-private func filterOtherOptions(_ question: QuestionPrompt) -> QuestionPrompt {
+func filterOtherOptions(_ question: QuestionPrompt) -> QuestionPrompt {
     var filtered = question
     filtered.options = question.options.filter { $0.label.trimmingCharacters(in: .whitespaces).lowercased() != "other" }
     return filtered

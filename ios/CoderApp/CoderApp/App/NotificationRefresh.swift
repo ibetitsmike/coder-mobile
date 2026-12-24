@@ -128,7 +128,7 @@ final class NotificationRefresh {
         let readAt = Timestamp(date: now)
         var chats: [Chat]?
         var inbox: [InboxNotification]?
-        var questions: [String: String] = [:]
+        var questions: [String: PendingAlert] = [:]
         var deferred: Set<String> = []
         if plan.chats {
             chats = try? await client.send(Self.chatList)
@@ -143,7 +143,7 @@ final class NotificationRefresh {
                 guard valid(), notifier.revision == revision else { break }
                 // Unlike conversation history, never fill a partial turn with older pages.
                 guard let page = try? await client.send(API.getChatMessages(chatID: chat.id, limit: 50)) else { continue }
-                questions[chat.id] = pendingInputBody(pendingInput(page.messages.reversed()))
+                questions[chat.id] = PendingAlert(pendingInput(page.messages.reversed()), chatID: chat.id)
                 deferred.remove(chat.id)
             }
         }

@@ -91,7 +91,7 @@ private final class Harness {
             dependencies: .init(
                 settings: { [unowned self] in settings },
                 isOnScreen: { [unowned self] in onScreen.contains($0) },
-                pendingInput: { questions[$0.id] },
+                pendingInput: { questions[$0.id].map { PendingAlert(body: $0) } },
                 post: { [unowned self] in posted.append($0) },
                 chime: { [unowned self] in chimes += 1 },
                 pushActive: { [unowned self] _ in pushActive }
@@ -317,7 +317,7 @@ private final class CountingDefaults: UserDefaults {
         #expect(harness.posted.isEmpty)
         let resumed = harness.notifier()
         #expect(resumed.questionCandidates(in: [waiting]).count == 1)
-        resumed.receiveSnapshot([waiting], announce: true, questions: [waiting.id: "Approve?"])
+        resumed.receiveSnapshot([waiting], announce: true, questions: [waiting.id: PendingAlert(body: "Approve?")])
         resumed.receive(event(.statusChange, waiting))
         let next = harness.notifier()
         #expect(next.questionCandidates(in: [waiting]).isEmpty)
@@ -381,7 +381,8 @@ private final class CountingDefaults: UserDefaults {
         ], readAt: stamp(500))
         #expect(harness.posted == [LocalAlert(
             identifier: "inbox.new", kind: .buildFailed, title: "Workspace \"dev\" automatic build failed",
-            body: "The workspace failed to start.", link: URL(string: "coder-ios://workspace/ws-new")!
+            body: "The workspace failed to start.", link: URL(string: "coder-ios://workspace/ws-new")!,
+            action: .retryBuild(workspaceID: "ws-new", failedAt: Date(timeIntervalSince1970: 200))
         )])
         notifier.receiveInboxPage([notification("new", created: 200)], readAt: stamp(600))
         #expect(harness.posted.count == 1)

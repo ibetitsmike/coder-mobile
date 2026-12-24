@@ -6,9 +6,16 @@ import Foundation
 /// `waiting`, like any other turn (docs/10 screen 11), so the chat's status
 /// cannot tell them apart.
 public enum PendingInput: Hashable, Sendable {
-    /// The first question's text, empty when the call has none.
-    case question(String)
+    case question(AskedQuestion)
     case plan
+}
+
+public struct AskedQuestion: Hashable, Sendable {
+    public var toolID: String
+    /// The first question's text, empty when the call has none.
+    public var text: String
+    /// Set when one answer is the whole reply: the call asks one question.
+    public var single: QuestionPrompt?
 }
 
 /// `messages` are oldest first. Only the turn after the last user message
@@ -23,8 +30,11 @@ public func pendingInput(_ messages: [ChatMessage]) -> PendingInput? {
     guard let tool, !tool.isError else { return nil }
     if tool.name == "propose_plan" { return .plan }
     guard buildAskUserQuestionTimeline(entries).isLatest(tool.id) else { return nil }
-    let first = parseAskUserQuestions(parseArgs(tool.args)?["questions"])?.first
-    return .question(first?.question.trimmingCharacters(in: .whitespacesAndNewlines) ?? "")
+    let questions = parseAskUserQuestions(parseArgs(tool.args)?["questions"]) ?? []
+    let text = questions.first?.question ?? ""
+    return .question(AskedQuestion(
+        toolID: tool.id, text: text, single: questions.count == 1 && !text.isEmpty ? filterOtherOptions(questions[0]) : nil
+    ))
 }
 
 /// Reads the newest page of the chat's messages. It does not open the chat

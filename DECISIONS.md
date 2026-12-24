@@ -1517,3 +1517,20 @@ A stopped workspace also takes files, in a chat and in New chat.
   workspace. In New chat the file then waits for the chat, as before.
 - Send leaves a file out while its workspace is stopped, with the usual notice,
   and waits while the workspace starts.
+
+### P55 iOS: answer a question or retry a build from the notification (2026-12-24)
+
+- A chat's single question shows its choices as buttons, and Reply takes other
+  text. The answer is the message the question card sends, with the chat's own
+  model and tools. Several questions in one call, or more than nine choices,
+  still open the chat.
+- A failed automatic build has "Retry build", which repeats the build without
+  the workspace page's question about one-time parameters. Only the owner's
+  notification has it, and it never repeats a delete.
+- The buttons need an unlocked device. With the app lock on there are none.
+- Before it sends, the app checks that the question is still open or that the
+  failed build is still the latest. When nothing went out, the notification
+  comes back and says so.
+- There is no Stop: iOS has no notification for a working chat.
+- A notification the server pushes has no buttons, as the server would have to
+  name them.

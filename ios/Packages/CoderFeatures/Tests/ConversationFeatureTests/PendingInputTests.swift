@@ -23,14 +23,32 @@ private func result(_ id: String, _ name: String, _ value: String = "{}", error:
 
 private let question = #"{"questions":[{"header":"Store","question":"Which database?","options":[{"label":"Postgres","description":""}]}]}"#
 
+private let asked = PendingInput.question(AskedQuestion(
+    toolID: "q", text: "Which database?",
+    single: QuestionPrompt(header: "Store", question: "Which database?", options: [QuestionOption(label: "Postgres", description: "")])
+))
+
 @Suite struct PendingInputTests {
+    @Test func severalQuestionsHaveNoSingleAnswer() throws {
+        let two = #"{"questions":[{"question":"Which database?","options":[]},{"question":"Which region?","options":[]}]}"#
+        let rows = try messages([message(1, "assistant", call("q", "ask_user_question", two))])
+        #expect(pendingInput(rows) == .question(AskedQuestion(toolID: "q", text: "Which database?", single: nil)))
+    }
+
+    @Test func aSingleQuestionDropsTheModelsOtherOption() throws {
+        let args = #"{"questions":[{"question":"Which?","options":[{"label":"A"},{"label":"Other"}]}]}"#
+        let rows = try messages([message(1, "assistant", call("q", "ask_user_question", args))])
+        guard case .question(let question)? = pendingInput(rows) else { Issue.record("no question"); return }
+        #expect(question.single?.options.map(\.label) == ["A"])
+    }
+
     @Test func anUnansweredQuestionAtTheEndOfTheTurnWaitsOnTheUser() throws {
         let rows = try messages([
             message(1, "user", text("Add storage")),
             message(2, "assistant", text("One thing first."), call("q", "ask_user_question", question)),
             message(3, "tool", result("q", "ask_user_question")),
         ])
-        #expect(pendingInput(rows) == .question("Which database?"))
+        #expect(pendingInput(rows) == asked)
     }
 
     @Test func aQuestionWithoutAResultStillWaits() throws {
@@ -38,7 +56,7 @@ private let question = #"{"questions":[{"header":"Store","question":"Which datab
             message(1, "user", text("Ask me")),
             message(2, "assistant", call("q", "ask_user_question", question)),
         ])
-        #expect(pendingInput(rows) == .question("Which database?"))
+        #expect(pendingInput(rows) == asked)
     }
 
     @Test func anAnsweredQuestionDoesNot() throws {
@@ -115,6 +133,6 @@ private let question = #"{"questions":[{"header":"Store","question":"Which datab
             #expect(beforeID == nil && afterID == nil && limit == 50)
             return ChatMessagesResponse(messages: newestFirst, queuedMessages: [], hasMore: false)
         }
-        #expect(pending == .question("Which database?"))
+        #expect(pending == asked)
     }
 }
