@@ -16,7 +16,7 @@ public struct ComposerService: Sendable {
     public var updateChat: @Sendable (UpdateChatRequest) async throws -> Void
     public var getModels: @Sendable (_ organizationID: String) async throws -> OrganizationChatModelsResponse
     public var uploadFile: @Sendable (_ organizationID: String, _ name: String, _ contentType: String, Data) async throws -> UploadChatFileResponse
-    public var uploadWorkspaceFile: @Sendable (_ name: String, _ contentType: String, Data) async throws -> UploadChatWorkspaceFileResponse
+    public var uploadWorkspaceFile: @Sendable (_ name: String, _ contentType: String, Data, _ progress: @escaping @Sendable (_ fraction: Double) -> Void) async throws -> UploadChatWorkspaceFileResponse
     /// A stored plan's text (`getChatFileText`).
     public var fetchFileText: @Sendable (_ fileID: String) async throws -> String
     /// The Return key preference (docs/07 section 3.2).
@@ -53,7 +53,7 @@ public struct ComposerService: Sendable {
         updateChat: @escaping @Sendable (UpdateChatRequest) async throws -> Void,
         getModels: @escaping @Sendable (String) async throws -> OrganizationChatModelsResponse,
         uploadFile: @escaping @Sendable (String, String, String, Data) async throws -> UploadChatFileResponse,
-        uploadWorkspaceFile: @escaping @Sendable (String, String, Data) async throws -> UploadChatWorkspaceFileResponse,
+        uploadWorkspaceFile: @escaping @Sendable (String, String, Data, @escaping @Sendable (Double) -> Void) async throws -> UploadChatWorkspaceFileResponse,
         fetchFileText: @escaping @Sendable (String) async throws -> String,
         getPreferences: @escaping @Sendable () async throws -> UserPreferenceSettings,
         getPrompts: @escaping @Sendable () async throws -> ChatPromptsResponse,
@@ -107,8 +107,11 @@ public struct ComposerService: Sendable {
             uploadFile: { organizationID, name, type, data in
                 try await client.send(API.uploadChatFile(organizationID: organizationID, fileName: name, contentType: type, data: data))
             },
-            uploadWorkspaceFile: { name, type, data in
-                try await client.send(API.uploadChatWorkspaceFile(chatID: chatID, fileName: name, contentType: type, data: data))
+            uploadWorkspaceFile: { name, type, data, progress in
+                try await client.send(
+                    API.uploadChatWorkspaceFile(chatID: chatID, fileName: name, contentType: type, data: data),
+                    onBodySent: uploadPercentReporter(total: data.count, progress)
+                )
             },
             fetchFileText: { String(decoding: try await client.send(API.getChatFile(fileID: $0)), as: UTF8.self) },
             getPreferences: { try await client.send(API.getUserPreferenceSettings()) },

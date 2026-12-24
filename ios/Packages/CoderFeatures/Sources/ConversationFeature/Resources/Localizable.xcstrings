@@ -672,6 +672,17 @@
         }
       }
     },
+    "composer.attachment.retry": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Upload %@ again"
+          }
+        }
+      }
+    },
     "composer.attachment.thisProvider": {
       "extractionState": "manual",
       "localizations": {
@@ -2344,6 +2355,28 @@
         }
       }
     },
+    "composer.workspace.connectionLost": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The connection was lost before the upload finished."
+          }
+        }
+      }
+    },
+    "composer.workspace.refusedBySize": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A proxy in front of the deployment refused this file because of its size."
+          }
+        }
+      }
+    },
     "composer.workspace.uploaded": {
       "extractionState": "manual",
       "localizations": {
@@ -2362,6 +2395,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Uploading to workspace..."
+          }
+        }
+      }
+    },
+    "composer.workspace.uploadingPercent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uploading to workspace, %d%%"
+          }
+        }
+      }
+    },
+    "composer.workspace.waiting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting to upload..."
           }
         }
       }

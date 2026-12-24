@@ -130,7 +130,7 @@ final class NewChatFixture {
                 try server.handle("create \(wireBody(request))", "create")
                 return chat
             },
-            uploadWorkspaceFile: { chatID, name, _, _ in
+            uploadWorkspaceFile: { chatID, name, _, _, _ in
                 try server.handle("workspaceUpload \(chatID) \(name)", "workspaceUpload")
                 return workspaceUpload
             },
@@ -1057,6 +1057,15 @@ struct NewChatModelTests {
         #expect(fixture.server.calls.last?.hasPrefix("archive ") == true)
         #expect(model.text == "Read it")
         #expect(model.notice?.text.contains("1 file failed to upload") == true)
+
+        // Retry queues the file for the next send.
+        let failed = try #require(model.attachments.first)
+        #expect(failed.isFailed)
+        #expect(model.canRetryAttachment(failed))
+        model.retryAttachment(failed.id)
+        #expect(model.attachments.first?.isUploaded == true)
+        #expect(await model.send() == nil)
+        #expect(fixture.server.calls.filter { $0.hasPrefix("workspaceUpload ") }.count == 2)
     }
 
     @Test("A workspace file needs a workspace with a connected agent")

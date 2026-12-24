@@ -17,7 +17,7 @@ public struct NewChatService: Sendable {
     public var modelOverrides: @Sendable (_ organizationID: String) async throws -> UserChatPersonalModelOverridesResponse
     public var uploadFile: @Sendable (_ organizationID: String, _ name: String, _ contentType: String, Data) async throws -> UploadChatFileResponse
     public var createChat: @Sendable (CreateChatRequest) async throws -> Chat
-    public var uploadWorkspaceFile: @Sendable (_ chatID: String, _ name: String, _ contentType: String, Data) async throws -> UploadChatWorkspaceFileResponse
+    public var uploadWorkspaceFile: @Sendable (_ chatID: String, _ name: String, _ contentType: String, Data, _ progress: @escaping @Sendable (_ fraction: Double) -> Void) async throws -> UploadChatWorkspaceFileResponse
     public var sendMessage: @Sendable (_ chatID: String, CreateChatMessageRequest) async throws -> Void
     public var archiveChat: @Sendable (_ chatID: String) async throws -> Void
     /// The "/" menu's skill lists; a new chat has no commands.
@@ -40,7 +40,7 @@ public struct NewChatService: Sendable {
         modelOverrides: @escaping @Sendable (String) async throws -> UserChatPersonalModelOverridesResponse,
         uploadFile: @escaping @Sendable (String, String, String, Data) async throws -> UploadChatFileResponse,
         createChat: @escaping @Sendable (CreateChatRequest) async throws -> Chat,
-        uploadWorkspaceFile: @escaping @Sendable (String, String, String, Data) async throws -> UploadChatWorkspaceFileResponse,
+        uploadWorkspaceFile: @escaping @Sendable (String, String, String, Data, @escaping @Sendable (Double) -> Void) async throws -> UploadChatWorkspaceFileResponse,
         sendMessage: @escaping @Sendable (String, CreateChatMessageRequest) async throws -> Void,
         archiveChat: @escaping @Sendable (String) async throws -> Void,
         skills: ComposerSlashService = ComposerSlashService(),
@@ -94,8 +94,11 @@ public struct NewChatService: Sendable {
                 try await client.send(API.uploadChatFile(organizationID: organizationID, fileName: name, contentType: type, data: data))
             },
             createChat: { try await client.send(API.createChat(request: $0)) },
-            uploadWorkspaceFile: { chatID, name, type, data in
-                try await client.send(API.uploadChatWorkspaceFile(chatID: chatID, fileName: name, contentType: type, data: data))
+            uploadWorkspaceFile: { chatID, name, type, data, progress in
+                try await client.send(
+                    API.uploadChatWorkspaceFile(chatID: chatID, fileName: name, contentType: type, data: data),
+                    onBodySent: uploadPercentReporter(total: data.count, progress)
+                )
             },
             sendMessage: { chatID, request in _ = try await client.send(API.createChatMessage(chatID: chatID, request: request)) },
             archiveChat: { chatID in _ = try await client.send(API.updateChat(chatID: chatID, request: UpdateChatRequest(archived: true))) },

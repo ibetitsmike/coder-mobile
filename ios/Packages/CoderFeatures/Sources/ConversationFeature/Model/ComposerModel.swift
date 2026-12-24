@@ -150,6 +150,8 @@ public final class ComposerModel {
     private var isEditReasoningEffortDirty = false
     @ObservationIgnored private var mutationTail: Task<Void, Never>?
     @ObservationIgnored var uploadTasks: [UUID: Task<Void, Never>] = [:]
+    /// Starts a workspace file's upload again, by attachment.
+    @ObservationIgnored var uploadRetries: [UUID: @MainActor () -> Void] = [:]
     @ObservationIgnored var scrollToEnd: () -> Void = {}
     @ObservationIgnored private var promptCycle: PromptCycle?
     @ObservationIgnored private var dictationSnapshot: EditorContent?

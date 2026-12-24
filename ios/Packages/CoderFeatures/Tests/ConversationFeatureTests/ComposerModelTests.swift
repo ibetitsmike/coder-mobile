@@ -86,6 +86,9 @@ final class ComposerFixture {
         dictation: (any DictationEngine)? = nil,
         drafts: DraftStorage = .inMemory(),
         workspaces: (@Sendable () async throws -> WorkspacesResponse)? = nil,
+        uploadWorkspaceFile: @escaping @Sendable (String, String, Data, @escaping @Sendable (Double) -> Void) async throws -> UploadChatWorkspaceFileResponse = { _, _, _, _ in
+            throw CancellationError()
+        },
         refreshContext: (@Sendable () async throws -> Void)? = nil,
         compactionThresholds: @escaping @Sendable () async throws -> UserChatCompactionThresholds = { throw CancellationError() },
         modelOverrides: @escaping @Sendable (String) async throws -> ChatModelOverridesResponse = { _ in throw CancellationError() },
@@ -150,7 +153,7 @@ final class ComposerFixture {
                 },
                 getModels: { _ in models },
                 uploadFile: { _, _, _, _ in throw CancellationError() },
-                uploadWorkspaceFile: { _, _, _ in throw CancellationError() },
+                uploadWorkspaceFile: uploadWorkspaceFile,
                 fetchFileText: { _ in throw CancellationError() },
                 getPreferences: { throw CancellationError() },
                 getPrompts: prompts,

@@ -39,6 +39,8 @@ public struct APIRequest<Response: Sendable>: Sendable {
     public var decoding: ResponseDecoding
     /// False for the few routes that need no token (build info, OAuth2 discovery).
     public var requiresAuth: Bool
+    /// How long the connection may stay silent, or nil for the system's 60 seconds.
+    public var idleTimeout: TimeInterval?
 
     public init(
         method: HTTPMethod,
@@ -48,7 +50,8 @@ public struct APIRequest<Response: Sendable>: Sendable {
         contentType: String? = nil,
         headers: [String: String] = [:],
         decoding: ResponseDecoding = .json,
-        requiresAuth: Bool = true
+        requiresAuth: Bool = true,
+        idleTimeout: TimeInterval? = nil
     ) {
         self.method = method
         self.path = path
@@ -58,6 +61,7 @@ public struct APIRequest<Response: Sendable>: Sendable {
         self.headers = headers
         self.decoding = decoding
         self.requiresAuth = requiresAuth
+        self.idleTimeout = idleTimeout
     }
 
     /// Builds the `URLRequest` against a deployment base URL, without auth.
@@ -71,6 +75,7 @@ public struct APIRequest<Response: Sendable>: Sendable {
         var request = URLRequest(url: URL(string: url)!)
         request.httpMethod = method.rawValue
         request.httpBody = body
+        if let idleTimeout { request.timeoutInterval = idleTimeout }
         if let contentType {
             request.setValue(contentType, forHTTPHeaderField: "Content-Type")
         }

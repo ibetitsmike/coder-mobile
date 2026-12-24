@@ -268,7 +268,7 @@ enum ConversationHarness {
                 return models
             },
             uploadFile: { _, _, _, _ in uploaded },
-            uploadWorkspaceFile: { _, _, _ in throw CancellationError() },
+            uploadWorkspaceFile: { _, _, _, _ in throw CancellationError() },
             fetchFileText: { _ in throw CancellationError() },
             getPreferences: { throw CancellationError() },
             getPrompts: { prompts },

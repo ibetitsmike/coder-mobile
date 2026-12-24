@@ -109,6 +109,8 @@ extension API {
 
     /// `uploadChatWorkspaceFile` (`api.ts:3243-3256`), `POST /api/v2/chats/{chatID}/workspace-files`.
     /// Same raw-body upload as `uploadChatFile`.
+    /// The server answers only once the workspace has the whole file, which
+    /// for a large one takes longer than the default wait.
     public static func uploadChatWorkspaceFile(
         chatID: String,
         fileName: String,
@@ -120,7 +122,8 @@ extension API {
             path: "/api/v2/chats/\(chatID)/workspace-files",
             body: data,
             contentType: contentType.isEmpty ? "application/octet-stream" : contentType,
-            headers: chatFileUploadHeaders(fileName)
+            headers: chatFileUploadHeaders(fileName),
+            idleTimeout: 300
         )
     }
 

@@ -585,6 +585,17 @@ private func imageLoader(_ data: Data, mediaType: String) -> @Sendable (_ imageB
     }
 }
 
+/// A file's bytes without holding them in memory: workspace files have no
+/// size cap. They map a private copy, since a mapped file another app
+/// shortens would crash this one. The copy is free on the same volume, and
+/// its bytes stay readable after the removal.
+nonisolated func mappedCopy(of url: URL) throws -> Data {
+    let copy = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.copyItem(at: url, to: copy)
+    defer { try? FileManager.default.removeItem(at: copy) }
+    return try Data(contentsOf: copy, options: .alwaysMapped)
+}
+
 /// The Files, Photos and Camera pickers of a composer.
 private struct AttachmentPickers: ViewModifier {
     @Binding var showsFiles: Bool
@@ -621,9 +632,19 @@ private struct AttachmentPickers: ViewModifier {
 
     private func attachFile(at url: URL) {
         let scoped = url.startAccessingSecurityScopedResource()
-        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-        let values = try? url.resourceValues(forKeys: [.fileSizeKey, .contentTypeKey])
+        let values = try? url.resourceValues(forKeys: [.contentTypeKey])
         let mediaType = values?.contentType?.preferredMIMEType ?? ""
+        if !isChatAttachmentMediaType(mediaType), !isRasterImageMediaType(mediaType) {
+            attach.attachPreparing(url.lastPathComponent, mediaType) {
+                await Task.detached(priority: .userInitiated) {
+                    defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                    guard let data = try? mappedCopy(of: url) else { return nil }
+                    return PreparedAttachment(data: data, previewData: nil) { _ in AttachmentBytes(data: data) }
+                }.value
+            }
+            return
+        }
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         // Read now: the security scope ends when this returns.
         guard let data = try? Data(contentsOf: url) else { return }
         hand(data, name: url.lastPathComponent, mediaType: mediaType)
