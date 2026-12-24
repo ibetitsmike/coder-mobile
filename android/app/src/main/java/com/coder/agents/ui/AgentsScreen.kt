@@ -494,7 +494,9 @@ internal fun AgentsScreen(
                 detail != null -> detail(width, list)
                 else -> emptySelection(width, preview = false)
             }
-            SnackbarHost(actions.snackbar, Modifier.align(Alignment.BottomCenter).safeDrawingPadding())
+            SnackbarHost(actions.snackbar, Modifier.align(Alignment.BottomCenter).safeDrawingPadding()) {
+                Snackbar(it, actionOnNewLine = it.visuals.actionLabel != null)
+            }
         }
         val editing = loadedProjects?.firstOrNull { it.id == projectForm }
         val organizations = projectOrgs
