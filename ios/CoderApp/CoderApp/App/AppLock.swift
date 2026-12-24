@@ -14,6 +14,9 @@ struct AppLockModifier: ViewModifier {
     @Binding var isLocked: Bool
     @Environment(\.scenePhase) private var scenePhase
     @State private var isEvaluating = false
+    /// Closing the passcode sheet makes the app active again. Asking once per
+    /// return leaves the lock screen, and its Sign Out, in reach.
+    @State private var asksWhenActive = true
 
     func body(content: Content) -> some View {
         content
@@ -30,8 +33,9 @@ struct AppLockModifier: ViewModifier {
                 switch phase {
                 case .background:
                     if isEnabled { isLocked = true }
+                    asksWhenActive = true
                 case .active:
-                    if isEnabled && isLocked { unlock() }
+                    if isEnabled && isLocked && asksWhenActive { unlock() }
                 default:
                     break
                 }
@@ -42,6 +46,7 @@ struct AppLockModifier: ViewModifier {
     }
 
     private func unlock() {
+        if scenePhase == .active { asksWhenActive = false }
         guard !isEvaluating else { return }
         isEvaluating = true
         Task {

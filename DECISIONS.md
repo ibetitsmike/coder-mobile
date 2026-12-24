@@ -1409,3 +1409,16 @@ The product owner wants the model and the MCP pill to always fit in the composer
   Planning on in a very short row, Planning moves under the model.
 - New chat's message field starts 120 dp tall instead of 52 dp, at most 40
   percent of the window as before.
+
+### P49 iOS quick actions, and leaving a locked account (2026-12-24)
+
+- The app icon offers New chat and Workspaces, and "Needs you" with a count while
+  chats wait on an answer. It opens the first of them. The chats are those "Check
+  My Agents" counts, read when the app leaves the screen, so the count can be old.
+- "Needs you" is hidden while the app lock is on, and never shows a chat's title.
+  New chat needs access to Agents. Signed out there are no actions.
+- The lock screen has Sign Out, with a confirmation. Other accounts that are still
+  signed in stay behind the lock, also after signing in to a new one.
+- Android's "Switch deployment" on Welcome has no iOS twin, because iOS starts at
+  the deployment URL when accounts are saved. There a recent deployment that is
+  still signed in now opens without the browser.
