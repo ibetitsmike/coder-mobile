@@ -10,6 +10,7 @@ import com.coder.agents.wire.Organization
 import com.coder.agents.wire.decodeOrganizations
 import com.coder.agents.wire.featureVisible
 import com.coder.agents.wire.optional
+import com.coder.agents.workspaces.WorkspaceBuilds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.withContext
@@ -21,6 +22,7 @@ internal interface ChatSource : ProjectFormSource, ProjectSkillSource, ProjectIn
     val writes: ChatWrites
     suspend fun propose(id: String): String
     suspend fun workspaceName(chat: ChatSummary): String?
+    suspend fun archivePlan(chat: ChatSummary): ArchivePlan
     suspend fun page(query: ChatQuery, offset: Int): ChatPage
     suspend fun projects(): List<ChatProject>
     // The organizations the create project form offers (GET /api/v2/organizations).
@@ -42,10 +44,12 @@ internal class DeploymentChats(
     override val origin = session.account.origin
 
     override val userId = session.account.id
+    private val builds = WorkspaceBuilds(origin, send = session::request)
     val attentionChanges = Channel<Unit>(Channel.CONFLATED)
 
     override val writes = ChatWrites { id, change ->
         session.request(ConversationRequests(origin, id).change(change))
+        if (change is ChatEdit.ArchiveAndDelete && change.workspace != null) builds.deleteArchived(change.workspace)
     }
 
     override suspend fun propose(id: String): String {
@@ -60,6 +64,8 @@ internal class DeploymentChats(
         val url = ConversationRequests(origin, chat.id).workspace(workspace)
         return JSONObject(session.get(url)).optional("name")?.ifBlank { null }
     }
+
+    override suspend fun archivePlan(chat: ChatSummary) = builds.archivePlan(requireNotNull(chat.workspaceId), chat.createdAt)
 
     override suspend fun page(query: ChatQuery, offset: Int): ChatPage {
         val body = session.get(query.url(origin, offset))

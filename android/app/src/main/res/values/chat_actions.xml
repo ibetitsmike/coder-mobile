@@ -13,6 +13,10 @@
     <string name="action_copy_id">Copy ID</string>
     <string name="action_copy_branch">Copy branch</string>
     <string name="action_archive">Archive</string>
+    <string name="action_archive_delete">Archive &amp; delete workspace</string>
+    <string name="action_archive_delete_title">Archive agent &amp; delete workspace</string>
+    <string name="action_archive_delete_irreversible">Archiving and deleting this workspace is irreversible!</string>
+    <string name="action_archive_delete_info">This will archive the agent and permanently delete the associated workspace and all its resources.</string>
     <string name="action_unarchive">Unarchive agent</string>
     <string name="action_more">More actions</string>
     <string name="action_active">Interrupt or wait for the agent to finish first.</string>
@@ -28,6 +32,10 @@
     <string name="action_unread_failed">Failed to mark agent as unread.</string>
     <string name="action_move_failed">Failed to move chat.</string>
     <string name="action_archive_failed">Failed to archive agent.</string>
+    <string name="action_archive_delete_lookup_failed">Failed to look up workspace for deletion.</string>
+    <string name="action_archive_delete_archive_failed">Failed to archive the chat for \"%1$s\".</string>
+    <string name="action_archive_delete_kept">The chat was archived but the workspace delete failed. Unarchive it from the archived filter, or open the workspace to delete it manually.</string>
+    <string name="action_archive_delete_open">Open workspace</string>
     <string name="action_unarchive_failed">Failed to unarchive agent.</string>
     <string name="action_copy_failed">Failed to copy text to clipboard</string>
     <string name="action_id_copied">Chat ID copied to clipboard.</string>

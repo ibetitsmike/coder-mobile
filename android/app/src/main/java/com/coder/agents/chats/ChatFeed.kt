@@ -174,6 +174,7 @@ internal fun ChatQuery.preview(rows: List<ChatSummary>, id: String, edit: ChatEd
         is ChatEdit.Read -> row.copy(unread = !edit.read)
         is ChatEdit.Move -> row.copy(projectId = edit.projectId, children = row.children.map { it.copy(projectId = edit.projectId) })
         is ChatEdit.Archive -> row.copy(archived = edit.archived, pinOrder = 0)
+        is ChatEdit.ArchiveAndDelete -> row.copy(archived = true, pinOrder = 0)
         is ChatEdit.Rename -> row
     }
     return rows.mapNotNull { row ->

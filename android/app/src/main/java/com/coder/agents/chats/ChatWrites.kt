@@ -20,7 +20,9 @@ internal class ChatWrites(private val send: suspend (String, ChatEdit) -> Unit) 
     // A pin position is only right for the order the server has, so no pin may
     // move while another write is still changing that order.
     val movingPins: Boolean
-        get() = inFlight.values.any { it.edit is ChatEdit.Reorder || it.edit is ChatEdit.Pin || it.edit is ChatEdit.Archive }
+        get() = inFlight.values.any {
+            it.edit is ChatEdit.Reorder || it.edit is ChatEdit.Pin || it.edit is ChatEdit.Archive || it.edit is ChatEdit.ArchiveAndDelete
+        }
 
     fun submit(scope: CoroutineScope, id: String, edit: ChatEdit, window: Any? = null) {
         if (id in inFlight) return
