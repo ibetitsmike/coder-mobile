@@ -99,7 +99,8 @@ internal class WorkspaceBuilds(
         decodeWorkspace(JSONObject(get(requests.workspace(id)))).also { if (it.id != id) throw JSONException("Mismatched workspace") }
     }
 
-    suspend fun history(workspaceId: String, offset: Int): List<HistoricalBuild> = withContext(decoding) {
+    /** One page, or every build without an [offset]. */
+    suspend fun history(workspaceId: String, offset: Int?): List<HistoricalBuild> = withContext(decoding) {
         val rows = JSONArray(get(requests.history(workspaceId, offset)))
         List(rows.length()) { index ->
             val row = rows.getJSONObject(index)

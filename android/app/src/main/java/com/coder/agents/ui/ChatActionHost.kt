@@ -108,7 +108,7 @@ internal fun ChatActionHost(
     projectError: Boolean,
     onRetry: () -> Unit,
     onOpenWorkspace: (String) -> Unit,
-    // The open chat went away with its workspace.
+    // The open chat went away with its workspace. It may not be on screen.
     onLeave: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -135,6 +135,10 @@ internal fun ChatActionHost(
                     active?.takeIf { it.id == id }?.refresh()
                     if (rename != null) state.dismiss()
                     if (write.edit is ChatEdit.ArchiveAndDelete && write.window === state.window && active?.belongsTo(id) == true) leave()
+                    val stalled = (write.edit as? ChatEdit.ArchiveAndDelete)?.workspace?.takeIf { write.stalled && write.window === state.window }
+                    if (stalled != null) scope.launch {
+                        state.snackbar.showSnackbar(resources.getString(R.string.action_archive_delete_stalled, stalled.name), duration = SnackbarDuration.Long)
+                    }
                 }
                 is SessionExpired -> {}
                 is WorkspaceDeleteFailure -> {

@@ -40,7 +40,7 @@ class ArchiveAndDeleteTest {
             request.method == "PATCH" -> answer(request, 204, "")
             request.method == "POST" -> answer(request, 201, build(2, owner, created, "delete").toString())
             request.url.encodedPath.endsWith("/builds") ->
-                if (builds == null) answer(request, 404, "{}") else answer(request, 200, JSONArray(builds).toString())
+                if (request.url.query != null) answer(request, 400, "{}") else if (builds == null) answer(request, 404, "{}") else answer(request, 200, JSONArray(builds).toString())
             else -> answer(request, 200, workspace(created).toString())
         }
     }, { _, _ -> })
@@ -91,6 +91,19 @@ class ArchiveAndDeleteTest {
         assertEquals(2, sent.size)
         assertNull(chats().archive(gone = true))
         assertEquals(listOf(archived), sent)
+    }
+
+    @Test fun `a delete that no provisioner can run is reported`() = runTest {
+        for ((count, stalled) in listOf(0 to true, 2 to false)) {
+            val chats = chats { request ->
+                if (request.method != "POST") null
+                else answer(request, 201, build(2, owner, "2026-12-24T10:00:00Z", "delete")
+                    .put("matched_provisioners", JSONObject().put("count", count)).toString())
+            }
+            assertNull(chats.archive())
+            assertEquals(stalled, chats.writes.pending.getValue("chat").stalled)
+        }
+        assertEquals(false, chats().apply { archive() }.writes.pending.getValue("chat").stalled)
     }
 
     @Test fun `a failure says which half it was`() = runTest {

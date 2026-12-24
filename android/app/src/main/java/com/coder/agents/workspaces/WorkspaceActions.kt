@@ -166,11 +166,11 @@ internal class BuildRequests(private val origin: HttpUrl) {
 
     fun followAgentLogs(id: String): HttpUrl = agentLogs(id)
 
-    fun history(workspaceId: String, offset: Int): HttpUrl {
+    fun history(workspaceId: String, offset: Int?): HttpUrl {
+        val url = api("workspaces", workspaceId).addPathSegment("builds")
+        if (offset == null) return url.build()
         require(offset >= 0)
-        return api("workspaces", workspaceId).addPathSegment("builds")
-            .addQueryParameter("limit", buildPageSize.toString())
-            .addQueryParameter("offset", offset.toString()).build()
+        return url.addQueryParameter("limit", buildPageSize.toString()).addQueryParameter("offset", offset.toString()).build()
     }
 
     val me = origin.resolve("/api/v2/users/me")!!

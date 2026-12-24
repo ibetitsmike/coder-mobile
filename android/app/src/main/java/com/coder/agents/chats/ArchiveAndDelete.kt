@@ -23,7 +23,7 @@ internal suspend fun WorkspaceBuilds.archivePlan(workspaceId: String, chatCreate
     try {
         val row = workspace(workspaceId)
         if (chatCreated == null) return ArchivePlan(row, confirm = true)
-        val builds = history(workspaceId, 0).map { it.build }
+        val builds = history(workspaceId, offset = null).map { it.build }
         // A claimed prebuild is older than its owner's use of it.
         val acquired = if (builds.firstOrNull { it.number == 1L }?.initiator != prebuildsUser) row.created
             else builds.firstOrNull { it.number == 2L }?.created
@@ -34,12 +34,14 @@ internal suspend fun WorkspaceBuilds.archivePlan(workspaceId: String, chatCreate
     }
 }
 
-internal suspend fun WorkspaceBuilds.deleteArchived(row: Workspace) {
+// True when no provisioner can run the delete.
+internal suspend fun WorkspaceBuilds.deleteArchived(row: Workspace): Boolean {
     try {
-        delete(row, orphan = false)
+        return delete(row, orphan = false).provisioners == 0
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
         if ((e as? HttpFailure)?.gone != true) throw WorkspaceDeleteFailure(e)
+        return false
     }
 }

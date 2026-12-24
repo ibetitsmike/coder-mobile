@@ -35,6 +35,7 @@
     <string name="action_archive_delete_lookup_failed">Failed to look up workspace for deletion.</string>
     <string name="action_archive_delete_archive_failed">Failed to archive the chat for \"%1$s\".</string>
     <string name="action_archive_delete_kept">The chat was archived but the workspace delete failed. Unarchive it from the archived filter, or open the workspace to delete it manually.</string>
+    <string name="action_archive_delete_stalled">Delete enqueued for \"%1$s\", but no matching provisioners are available. The workspace will be deleted once one comes online.</string>
     <string name="action_archive_delete_open">Open workspace</string>
     <string name="action_unarchive_failed">Failed to unarchive agent.</string>
     <string name="action_copy_failed">Failed to copy text to clipboard</string>

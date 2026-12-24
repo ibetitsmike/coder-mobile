@@ -49,7 +49,7 @@ internal class DeploymentChats(
 
     override val writes = ChatWrites { id, change ->
         session.request(ConversationRequests(origin, id).change(change))
-        if (change is ChatEdit.ArchiveAndDelete && change.workspace != null) builds.deleteArchived(change.workspace)
+        if (change is ChatEdit.ArchiveAndDelete && change.workspace != null) stalled = builds.deleteArchived(change.workspace)
     }
 
     override suspend fun propose(id: String): String {
