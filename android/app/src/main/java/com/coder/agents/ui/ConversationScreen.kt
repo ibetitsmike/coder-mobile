@@ -462,6 +462,7 @@ private fun ConversationRow(item: ThreadItem.Row, view: ConversationView, transc
                 view.composer.mcp.enabled, toggle, Modifier.onFocusChanged { if (it.hasFocus) keep() })
         } else {
             val groups = remember(row.blocks) { row.blocks.groupedReads() }
+            val files = remember(row.blocks) { row.blocks.mapNotNull { (it as? MessageBlock.Reference)?.attachment } }
             groups.forEachIndexed { index, group ->
                 val block = group.last()
                 key(if (block is MessageBlock.Tool) block.id else index) {
@@ -471,7 +472,7 @@ private fun ConversationRow(item: ThreadItem.Row, view: ConversationView, transc
                             UserBubble(block.value, row.editableId != null && row.editableId == view.composer.editing?.historyId)
                         }
                     } else if (row.role != "user" || block !is MessageBlock.Reference || block.attachment == null && block.upload == null) {
-                        ConversationBlock(group, row.messageId, row.endsLive && index == groups.lastIndex, view, transcript, tools, feed)
+                        ConversationBlock(group, row.messageId, row.endsLive && index == groups.lastIndex, view, transcript, tools, feed, files)
                     }
                 }
             }
@@ -517,7 +518,8 @@ private fun TurnPillButtons(attachments: List<ChatAttachment>, sources: List<Sou
 
 @Composable
 private fun ConversationBlock(group: List<MessageBlock>, messageId: Long?, endsLive: Boolean, view: ConversationView,
-    transcript: Transcript, tools: Transcript.Tools, feed: ConversationFeed?) {
+    transcript: Transcript, tools: Transcript.Tools, feed: ConversationFeed?,
+    files: List<ChatAttachment> = emptyList()) {
     when (val block = group.last()) {
         MessageBlock.Citations -> Unit
         is MessageBlock.Text -> CompositionLocalProvider(LocalPortForwardHost provides view.portForwardHost,
@@ -528,7 +530,7 @@ private fun ConversationBlock(group: List<MessageBlock>, messageId: Long?, endsL
         }
         is MessageBlock.Reference -> if (block.attachment == null) {
             Text(block.label, style = CoderTheme.type.code, color = CoderTheme.colors.contentSecondary)
-        } else AnswerAttachment(block.attachment)
+        } else AnswerAttachment(block.attachment, files)
         is MessageBlock.Tool -> {
             val calls = remember(group) { group.filterIsInstance<MessageBlock.Tool>() }
             ConversationTools(calls, transcript, tools, view, feed)

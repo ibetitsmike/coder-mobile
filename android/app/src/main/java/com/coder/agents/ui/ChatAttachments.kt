@@ -373,11 +373,11 @@ private fun ImageAttachment(file: ViewerFile, files: List<ViewerFile>, alone: Bo
     }
 }
 
-// Files in the live answer, before they move into the turn's pill.
+// A file in the live answer, before the answer's files move into the turn's pill.
 @Composable
-internal fun AnswerAttachment(attachment: ChatAttachment) {
-    val files = rememberStoredFiles(remember(attachment) { listOf(attachment) })
-    val file = files.firstOrNull() ?: return
+internal fun AnswerAttachment(attachment: ChatAttachment, siblings: List<ChatAttachment>) {
+    val files = rememberStoredFiles(siblings)
+    val file = files.getOrNull(siblings.indexOf(attachment)) ?: return
     if (file.media.rasterImage) ImageAttachment(file, files, alone = true) else FileCard(file, files)
 }
 
