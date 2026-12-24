@@ -18,13 +18,17 @@ public struct NotificationSettings: Hashable, Sendable {
     public var buildFailures: Bool
     /// The completion sound (docs/07 section 9.1), off by default like the web's.
     public var completionSound: Bool
+    /// "An agent works": a Live Activity, on by default as iOS asks about it
+    /// on the Lock Screen.
+    public var workingChats: Bool
 
-    public init(questions: Bool = false, finishedTurns: Bool = false, buildFailures: Bool = false, completionSound: Bool = false, interval: Interval = .fifteenMinutes) {
+    public init(questions: Bool = false, finishedTurns: Bool = false, buildFailures: Bool = false, completionSound: Bool = false, workingChats: Bool = true, interval: Interval = .fifteenMinutes) {
         self.interval = interval
         self.questions = questions
         self.finishedTurns = finishedTurns
         self.buildFailures = buildFailures
         self.completionSound = completionSound
+        self.workingChats = workingChats
     }
 
     public var agentErrors: Bool { buildFailures }
@@ -46,6 +50,7 @@ public struct NotificationSettings: Hashable, Sendable {
             finishedTurns: defaults.bool(forKey: key("finishedTurns", scope)),
             buildFailures: defaults.bool(forKey: key("buildFailures", scope)),
             completionSound: defaults.bool(forKey: key("completionSound", scope)),
+            workingChats: defaults.object(forKey: key("workingChats", scope)) as? Bool ?? true,
             interval: Interval(rawValue: defaults.integer(forKey: key("interval", scope))) ?? .fifteenMinutes
         )
     }
@@ -56,5 +61,6 @@ public struct NotificationSettings: Hashable, Sendable {
         defaults.set(finishedTurns, forKey: Self.key("finishedTurns", scope))
         defaults.set(buildFailures, forKey: Self.key("buildFailures", scope))
         defaults.set(completionSound, forKey: Self.key("completionSound", scope))
+        defaults.set(workingChats, forKey: Self.key("workingChats", scope))
     }
 }

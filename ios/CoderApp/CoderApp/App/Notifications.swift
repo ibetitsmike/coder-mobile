@@ -173,7 +173,9 @@ final class LocalNotifications: NSObject, UNUserNotificationCenterDelegate {
     func scheduleRefresh() {
         scheduling?.cancel()
         scheduling = Task {
-            let date = await refresh.next(in: .shared)
+            var date = await refresh.next(in: .shared)
+            // The working chats' activities need a check without notifications too.
+            if !AgentActivities.shared.isEmpty { date = min(date ?? .distantFuture, .now.addingTimeInterval(15 * 60)) }
             guard !Task.isCancelled else { return }
             guard let date else {
                 BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.refreshTaskID)
@@ -194,6 +196,7 @@ final class LocalNotifications: NSObject, UNUserNotificationCenterDelegate {
         let completion = RefreshCompletion(task)
         let work = Task {
             let success = await refresh.run(in: .shared) { self.scheduleRefresh() }
+            await AgentActivities.shared.refresh(in: .shared)
             scheduleRefresh()
             await scheduling?.value
             await finishPosting()
@@ -406,9 +409,13 @@ extension SignedInSession {
         guard !isDemo else { return }
         let settings = notificationSettings.settings
         let revision = notifier.revision
-        if canUseAgents != false, settings.notifiesAboutChats || settings.completionSound,
+        if canUseAgents != false, settings.notifiesAboutChats || settings.completionSound || settings.workingChats,
            let chats = try? await client.send(NotificationRefresh.chatList), notifier.revision == revision {
-            notifier.receiveSnapshot(chats, announce: false)
+            if settings.notifiesAboutChats || settings.completionSound { notifier.receiveSnapshot(chats, announce: false) }
+            if AppModel.shared.accountSession === self {
+                let account = AgentActivities.Account(self.account, id: notificationID)
+                for chat in chats { AgentActivities.shared.follow(chat, for: account, isOn: notificationSettings.settings.workingChats) }
+            }
         }
         if settings.buildFailures || settings.questions {
             let readAt = Timestamp(date: Date())
@@ -442,5 +449,6 @@ extension SignedInSession {
         inboxWatch?.cancel()
         inboxWatch = nil
         notifier.stop()
+        AgentActivities.shared.end(accountID: notificationID)
     }
 }
