@@ -6,23 +6,69 @@ internal enum class ReceiptShape { Header, Line, Card }
 
 internal data class ReceiptCall(val tool: MessageBlock.Tool, val result: ToolResult?, val running: Boolean)
 
+/** One of the newest steps of a block that is still working. */
+internal sealed interface LiveStep {
+    /** One call, or reads in a row, which share a line as in the open block. */
+    data class Calls(val calls: List<ReceiptCall>) : LiveStep
+    data class Thought(val text: MessageBlock.Text, val running: Boolean) : LiveStep
+    /** The next step has not started streaming. */
+    data object Waiting : LiveStep
+}
+
+/** [newest] is null for a finished block, which sums up all of its [calls]. */
 internal data class ReceiptInput(
     val calls: List<ReceiptCall>,
-    val live: Boolean,
-    val thinking: MessageBlock.Text?,
+    val newest: List<LiveStep>?,
     val signals: Map<String, String>,
+    val activity: Activity? = null,
 )
+
+/** Which step started last: the newest call, or a later thought by its place after that call. */
+internal data class Activity(val call: String?, val thoughts: Int)
+
+private const val newestSteps = 3
 
 internal fun TranscriptRow.receiptInput(tools: Transcript.Tools, signals: Map<String, String>): ReceiptInput {
     val calls = blocks.filterIsInstance<MessageBlock.Tool>().distinctBy { it.id }.map {
         ReceiptCall(it, tools.result(it), working && tools.running(it))
     }
-    val thought = (blocks.lastOrNull() as? MessageBlock.Text)?.takeIf { working && endsLive && it.reasoning && it.live }
-    return ReceiptInput(calls, working, thought, signals)
+    return if (working) ReceiptInput(emptyList(), newestSteps(calls), signals, activity(calls)) else ReceiptInput(calls, null, signals)
 }
 
+private fun TranscriptRow.activity(calls: List<ReceiptCall>): Activity {
+    val call = calls.lastOrNull()?.tool?.id
+    val later = blocks.drop(blocks.indexOfFirst { it is MessageBlock.Tool && it.id == call } + 1)
+    return Activity(call, later.count { it is MessageBlock.Text && it.reasoning })
+}
+
+// WorkingBlockPeek.tsx in coder/coder#32550, and init(newest:) in ReceiptSummary.swift.
+private fun TranscriptRow.newestSteps(calls: List<ReceiptCall>): List<LiveStep> {
+    val byId = calls.associateByTo(mutableMapOf()) { it.tool.id }
+    val steps = blocks.mapNotNull { block ->
+        when {
+            // A repeated call is one step, where it first ran.
+            block is MessageBlock.Tool -> byId.remove(block.id)?.let { LiveStep.Calls(listOf(it)) }
+            block is MessageBlock.Text && block.reasoning ->
+                LiveStep.Thought(block, running = endsLive && block.live && block === blocks.last())
+            else -> null
+        }
+    }
+    val waits = calls.none { it.running } && (steps.lastOrNull() as? LiveStep.Thought)?.running != true
+    val newest = ArrayDeque<LiveStep>()
+    if (waits) newest.add(LiveStep.Waiting)
+    for (step in steps.asReversed()) {
+        val next = newest.firstOrNull()
+        if (step is LiveStep.Calls && next is LiveStep.Calls && step.isRead && next.isRead) newest[0] = LiveStep.Calls(step.calls + next.calls)
+        else if (newest.size == newestSteps) break
+        else newest.addFirst(step)
+    }
+    return newest
+}
+
+private val LiveStep.Calls.isRead get() = calls.first().tool.name == "read_file"
+
 internal data class Receipt(val shape: ReceiptShape, val lines: List<ReceiptLine>,
-    val tally: Map<ReceiptGroup, Int> = emptyMap(), val failures: Int = 0)
+    val tally: Map<ReceiptGroup, Int> = emptyMap(), val failures: Int = 0, val activity: Activity? = null)
 
 internal data class ReceiptLine(
     val call: ReceiptCall? = null,
@@ -105,13 +151,30 @@ private class Fact(val call: ReceiptCall, signals: Map<String, String>) {
     }
 }
 
-internal fun ReceiptInput.summarize(): Receipt {
-    if (live) {
-        val running = calls.asSequence().filter { it.running }.take(2).map { Fact(it, signals).line() }.toList()
-        val lines = if (running.isNotEmpty() || thinking == null) running else listOf(ReceiptLine(
-            thinking = thinkingTitle(thinking.value, streaming = true), state = ReceiptState.Running,
-            startedAt = thinking.startedAt?.toEpochMilli()))
-        return Receipt(ReceiptShape.Card, lines)
+private fun LiveStep.line(signals: Map<String, String>, previous: List<ReceiptLine>): ReceiptLine = when (this) {
+    LiveStep.Waiting -> ReceiptLine(thinking = ThinkingTitle(""), state = ReceiptState.Running)
+    is LiveStep.Thought -> ReceiptLine(thinking = thinkingTitle(text.value, streaming = running),
+        state = if (running) ReceiptState.Running else ReceiptState.Ok, startedAt = text.startedAt?.toEpochMilli().takeIf { running })
+    is LiveStep.Calls -> {
+        val call = calls.first()
+        if (calls.size > 1) {
+            val reads = calls.map { Fact(it, signals) }
+            // The open block's order: any read that runs or failed marks the row.
+            val state = listOf(ReceiptState.Running, ReceiptState.Failed).firstOrNull { state -> reads.any { it.state == state } }
+            ReceiptLine(call, state = state ?: ReceiptState.Ok, paths = reads.flatMap { it.paths }.distinct(),
+                policy = calls.any { it.tool.rewritten })
+        } else {
+            // A thought streams many times beside a finished edit, whose diff is slow to count.
+            previous.firstOrNull { it.call == call && it.shell == null } ?: Fact(call, signals).line()
+        }
+    }
+}
+
+/** [previous] is this block's last summary. */
+internal fun ReceiptInput.summarize(previous: Receipt? = null): Receipt {
+    if (newest != null) {
+        val known = previous?.takeIf { it.shape == ReceiptShape.Card && it.tally.isEmpty() }?.lines.orEmpty()
+        return Receipt(ReceiptShape.Card, newest.map { it.line(signals, known) }, activity = activity)
     }
     if (calls.isEmpty()) return Receipt(ReceiptShape.Header, emptyList())
     val facts = calls.map { Fact(it, signals) }
