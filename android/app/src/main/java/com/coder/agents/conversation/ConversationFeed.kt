@@ -175,6 +175,7 @@ internal class ConversationFeed(
     previewSupport: PreviewSupport? = null,
     val portProtocol: PortProtocolPreference = PortProtocolPreference({ null }, { _, _ -> }),
     val diffStyle: DiffStyle = DiffStyle(),
+    val recentModels: RecentModels = RecentModels(),
     // Outlives the screen, so a big file keeps uploading through a rotation or a look at another chat.
     private val uploadScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
 ) : ChatFiles {
@@ -425,6 +426,7 @@ internal class ConversationFeed(
             withContext(NonCancellable) {
                 try {
                     session.request(submission.request(requests))
+                    if (resolved == Submission.Send || resolved is Spoken) recentModels.record(view.selectedModel?.id)
                     state.update { submission.finish(it) }
                 } catch (e: IOException) {
                     state.update { submission.finish(it, e) }
