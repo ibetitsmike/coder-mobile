@@ -147,10 +147,10 @@ internal data class ConversationView(
     val queuedForCapacity get() = record?.queuedForCapacity == true && status == ChatStatus.Running
 }
 
-// Without a model nothing goes up, so an open gate would only bring the same refusal back.
+// Nothing goes up without a model or while another request is pending, so the files wait for that too.
 private fun ConversationView.withWaitingFiles(): ConversationView {
     val gate = uploadGate ?: UploadGate.Closed
-    if (gate == UploadGate.Connected && !editable) return this
+    if (gate == UploadGate.Connected && !(editable && canAttach)) return this
     val draft = composer.draft.passed(gate) { DraftFile(it.source, it.info) }
     return if (draft == composer.draft) this else copy(composer = composer.copy(draft = draft))
 }
@@ -330,9 +330,9 @@ internal class ConversationFeed(
     fun cancelUploads() = uploads.values.forEach { it.cancel() }
 
     private suspend fun send(file: DraftFile) {
-        val snapshot = state.value
+        // A request that began since the file was added holds it back. Removing the file ends the wait.
+        val snapshot = state.first { it.canAttach }
         val organization = snapshot.record?.settings?.organization ?: return
-        if (!snapshot.canAttach) return
         val provider = snapshot.selectedModel?.providerType
         val workspace = snapshot.record.workspaceId.takeIf { snapshot.editable && snapshot.workspaceConnected }
         fun update(replacement: DraftFile) {

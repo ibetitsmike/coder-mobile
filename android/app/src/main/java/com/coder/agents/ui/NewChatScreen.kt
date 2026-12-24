@@ -97,12 +97,6 @@ internal fun NewChatScreen(
         }
     }
     val waits = state.uploadGate?.let(state.draft::waitsFor) == true
-    LaunchedEffect(form, waits, state.workspace) {
-        while (waits) {
-            delay(3_000)
-            form.refreshWorkspace()
-        }
-    }
     val context = LocalContext.current
     val pick = rememberFilePicker(state.canDraft, state.draft.files, form::edit, form::upload)
     val send = {
@@ -113,6 +107,14 @@ internal fun NewChatScreen(
     }
     val menu = remember(state.skills, state.skillScope) { state.skills?.takeIf { it.scope == state.skillScope }?.menu(null) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle, form, waits, state.workspace) {
+        if (waits) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                form.refreshWorkspace()
+                delay(3_000)
+            }
+        }
+    }
     var skillsRevision by remember(form, state.skillScope) { mutableIntStateOf(0) }
     LaunchedEffect(lifecycle, form, state.skillScope, state.loading, skillsRevision) {
         var slash = skillsRevision > 0

@@ -697,6 +697,45 @@ class ConversationFeedTest {
         }
     }
 
+    @Test fun `a file whose workspace connects during another request goes up after it`() = runBlocking {
+        val record = """{"id":"c","title":"Chat","status":"running","owner_id":"user","organization_id":"o","workspace_id":"work"}"""
+        val asked = CompletableDeferred<Unit>()
+        val release = CountDownLatch(1)
+        val feed = feed(record, write = { request ->
+            if (request.url.encodedPath.endsWith("/workspace-files")) {
+                201 to """{"path":"/a.zip","name":"a.zip","media_type":"application/zip","size":7,"workspace_id":"work"}"""
+            } else {
+                asked.complete(Unit)
+                release.await(5, TimeUnit.SECONDS)
+                500 to ""
+            }
+        }) { 200 to newest }
+        withTimeout(6000) {
+            val job = launch { feed.run() }
+            opened.receive()
+            val workspace = workspaces.receive()
+            feed.view.first { it.canAttach && it.canInterrupt && it.workspace != null }
+            fun show(status: String, agents: String = "") = workspace.listener.onMessage(workspace, """{"type":"data","data":{
+                "id":"work","name":"example","latest_build":{"status":"$status","transition":"start","resources":[{"agents":[$agents]}]}}}""")
+            show("starting")
+            feed.view.first { it.workspace?.status == BuildStatus.Starting }
+            val file = DraftFile(TestFile("application/zip"), FileInfo("a.zip", "application/zip"), issue = UploadIssue.NoWorkspace)
+            feed.edit { it.copy(files = listOf(file)) }
+            feed.view.first { it.composer.draft.files.single().deferred }
+            feed.submit(Submission.Interrupt)
+            asked.await()
+            show("running", """{"id":"root","status":"connected"}""")
+            val held = feed.view.first { it.uploadGate == UploadGate.Connected }
+            assertFalse(held.canAttach)
+            assertTrue(held.composer.draft.files.single().deferred)
+            release.countDown()
+            val ready = feed.view.first { it.composer.draft.files.single().uploading }.composer.draft.files.single()
+            feed.upload(ready)
+            assertTrue(feed.view.value.composer.draft.files.single().result is UploadedFile.Workspace)
+            job.cancelAndJoin()
+        }
+    }
+
     @Test fun `detaching the workspace a file waits for does not hold the message back`() = runBlocking {
         fun record(workspace: String) = """{"id":"c","title":"Chat","status":"waiting","owner_id":"user","organization_id":"o"$workspace}"""
         val current = AtomicReference(record(""","workspace_id":"work""""))
