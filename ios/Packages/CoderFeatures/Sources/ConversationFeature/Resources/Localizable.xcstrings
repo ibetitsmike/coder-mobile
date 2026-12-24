@@ -2377,6 +2377,61 @@
         }
       }
     },
+    "composer.workspace.start": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start workspace"
+          }
+        }
+      }
+    },
+    "composer.workspace.startFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Failed to start workspace."
+          }
+        }
+      }
+    },
+    "composer.workspace.starting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The workspace is starting. The upload begins when it is ready."
+          }
+        }
+      }
+    },
+    "composer.workspace.stopped": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The workspace is stopped. Start it to upload this file."
+          }
+        }
+      }
+    },
+    "composer.workspace.updateAndStart": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update and start"
+          }
+        }
+      }
+    },
     "composer.workspace.uploaded": {
       "extractionState": "manual",
       "localizations": {

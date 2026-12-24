@@ -135,6 +135,10 @@ public struct ComposerAttachment: Identifiable, Hashable, Sendable {
     public enum Status: Hashable, Sendable {
         /// An image is shrinking to the provider's inline budget.
         case processing
+        /// The workspace is starting; the upload begins once it can.
+        case waitingForWorkspace
+        /// The workspace is stopped, with why its last start failed.
+        case workspaceStopped(error: String?, updates: Bool)
         case uploading
         case uploaded
         case failed(String)
@@ -218,11 +222,25 @@ public struct ComposerAttachment: Identifiable, Hashable, Sendable {
     }
 
     public var isUploaded: Bool { status == .uploaded }
-    public var isInProgress: Bool { status == .processing || status == .uploading }
+    public var isInProgress: Bool { status == .processing || status == .uploading || status == .waitingForWorkspace }
+    /// A send leaves the file out.
     public var isFailed: Bool {
         if case .failed = status { return true }
+        return needsWorkspaceStart
+    }
+    public var needsWorkspaceStart: Bool {
+        if case .workspaceStopped = status { return true }
         return false
     }
+    /// Shows what the file waits for; nothing once the workspace is ready.
+    mutating func hold(_ readiness: WorkspaceStartModel.Readiness) {
+        switch readiness {
+        case .ready: break
+        case .starting: status = .waitingForWorkspace
+        case .stopped(let error, let updates): status = .workspaceStopped(error: error, updates: updates)
+        }
+    }
+
     mutating func beginUpload() {
         status = .uploading
         uploadedFraction = nil
@@ -429,6 +447,7 @@ extension ComposerModel {
                     let response = try await service.uploadFile(organizationID, name, mediaType, data)
                     return .chatFile(fileID: response.id)
                 case .workspace:
+                    try await self.holdUntilWorkspaceReady(id)
                     let response = try await service.uploadWorkspaceFile(name, mediaType, data) { fraction in
                         Task { @MainActor in self.updateAttachment(id) { $0.reportUploaded(fraction) } }
                     }
@@ -479,6 +498,24 @@ extension ComposerModel {
         return .workspace
     }
 
+    private func holdUntilWorkspaceReady(_ id: UUID) async throws {
+        for await readiness in Observations({ [workspaceStart] in workspaceStart.readiness }) {
+            if readiness == .ready {
+                updateAttachment(id) { $0.beginUpload() }
+                return
+            }
+            updateAttachment(id) { $0.hold(readiness) }
+        }
+        throw CancellationError()
+    }
+
+    func cancelUploads(_ ids: some Sequence<UUID>) {
+        for id in ids {
+            uploadTasks.removeValue(forKey: id)?.cancel()
+            uploadRetries[id] = nil
+        }
+    }
+
     /// Uploads a workspace file again after a failure.
     public func retryAttachment(_ id: UUID) {
         guard let retry = uploadRetries[id], attachments.first(where: { $0.id == id })?.isFailed == true else { return }
@@ -491,7 +528,7 @@ extension ComposerModel {
     }
 
     public func canRetryAttachment(_ attachment: ComposerAttachment) -> Bool {
-        attachment.isFailed && uploadRetries[attachment.id] != nil
+        attachment.failure != nil && uploadRetries[attachment.id] != nil
     }
 
     public func removeAttachment(_ id: UUID) {

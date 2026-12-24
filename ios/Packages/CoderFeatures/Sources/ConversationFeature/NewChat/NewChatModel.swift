@@ -62,6 +62,15 @@ public final class NewChatModel {
     /// Bytes of files that upload into the workspace once the chat exists
     /// (`AgentCreateForm.tsx:796-806`).
     @ObservationIgnored private var queuedWorkspaceFiles: [UUID: Data] = [:]
+    /// Rereads the workspaces while a queued file waits for its workspace.
+    @ObservationIgnored private var heldFilesWatch: Task<Void, Never>?
+    @ObservationIgnored private let heldFilesInterval: Duration
+    /// Starts the selected workspace for the files that wait on it.
+    @ObservationIgnored private lazy var workspaceStart = WorkspaceStartModel(
+        cache: cache,
+        workspace: { [weak self] in self?.selectedWorkspace },
+        startBuild: service.startWorkspace
+    )
 
     static let draftKey = "agents.empty-input"
     static let organizationKey = "agents.selected-organization-id"
@@ -129,9 +138,11 @@ public final class NewChatModel {
         debugBuildID: String? = nil,
         linkPrompt: String? = nil,
         currentUserID: String? = nil,
-        dictationEngine: (any DictationEngine)? = nil
+        dictationEngine: (any DictationEngine)? = nil,
+        heldFilesInterval: Duration = .seconds(3)
     ) {
         self.service = service
+        self.heldFilesInterval = heldFilesInterval
         self.currentUserID = currentUserID
         recentModelIDs = RecentModels.read(storage, userID: currentUserID)
         dictation = DictationModel(engine: dictationEngine)
@@ -687,7 +698,7 @@ public final class NewChatModel {
         size: Int,
         load: @escaping @Sendable (Int?) async throws -> AttachmentBytes
     ) {
-        guard canUploadWorkspaceFiles else {
+        guard canUploadWorkspaceFiles || canHoldWorkspaceFiles else {
             notice = CoderToast(style: .error, text: L10n.string("newChat.workspaceFile.unavailable"))
             return
         }
@@ -704,6 +715,7 @@ public final class NewChatModel {
                     $0.size = Int64(bytes.data.count)
                     $0.status = .uploaded
                 }
+                self.settleQueuedWorkspaceFiles()
             } catch {
                 self.updateAttachment(id) { $0.status = .failed(attachmentUploadError(error)) }
             }
@@ -714,10 +726,56 @@ public final class NewChatModel {
     public func retryAttachment(_ id: UUID) {
         guard !isSubmitting, queuedWorkspaceFiles[id] != nil else { return }
         updateAttachment(id) { $0.status = .uploaded }
+        settleQueuedWorkspaceFiles()
     }
 
     public func canRetryAttachment(_ attachment: ComposerAttachment) -> Bool {
-        attachment.isFailed && queuedWorkspaceFiles[attachment.id] != nil
+        attachment.failure != nil && queuedWorkspaceFiles[attachment.id] != nil
+    }
+
+    // MARK: Files that wait for their workspace
+
+    /// The selected workspace is stopped or starting, so files can wait.
+    private var canHoldWorkspaceFiles: Bool { selectedWorkspace != nil && workspaceStart.readiness != .ready }
+
+    public func startWorkspace() {
+        guard !isSubmitting, let start = workspaceStart.start() else { return }
+        settleQueuedWorkspaceFiles()
+        Task {
+            await start.value
+            settleQueuedWorkspaceFiles()
+        }
+    }
+
+    /// Holds queued files back while the workspace cannot take them, and
+    /// queues them once it can.
+    private func settleQueuedWorkspaceFiles() {
+        guard !isSubmitting else { return }
+        let readiness = workspaceStart.readiness
+        for attachment in attachments where queuedWorkspaceFiles[attachment.id] != nil && attachment.failure == nil {
+            updateAttachment(attachment.id) {
+                if readiness != .ready {
+                    $0.hold(readiness)
+                } else if canUploadWorkspaceFiles {
+                    $0.status = .uploaded
+                } else if !$0.isUploaded {
+                    $0.status = .failed(L10n.string("newChat.workspaceFile.unavailable"))
+                }
+            }
+        }
+        guard heldFilesWatch == nil, hasHeldFiles else { return }
+        heldFilesWatch = Task { [weak self, cache, heldFilesInterval] in
+            while self?.hasHeldFiles == true {
+                do { try await Task.sleep(for: heldFilesInterval) } catch { break }
+                await cache.refetch(Self.workspacesKey)
+                self?.settleQueuedWorkspaceFiles()
+            }
+            self?.heldFilesWatch = nil
+        }
+    }
+
+    private var hasHeldFiles: Bool {
+        attachments.contains { $0.needsWorkspaceStart || $0.status == .waitingForWorkspace }
     }
 
     public func removeAttachment(_ id: UUID) {
@@ -735,7 +793,11 @@ public final class NewChatModel {
     /// (`AgentCreateForm.tsx:812-834`).
     private func dropQueuedWorkspaceFilesIfNeeded() {
         let queued = attachments.filter { $0.route == .workspace }
-        guard !queued.isEmpty, !canUploadWorkspaceFiles else { return }
+        guard !queued.isEmpty else { return }
+        guard !canUploadWorkspaceFiles, !canHoldWorkspaceFiles else {
+            settleQueuedWorkspaceFiles()
+            return
+        }
         for attachment in queued { removeAttachment(attachment.id) }
         notice = CoderToast(
             style: .warning,
@@ -880,6 +942,10 @@ public final class NewChatModel {
         guard canSend, let organizationID = effectiveOrganization?.id else { return nil }
         let workspaceFiles = attachments.filter { $0.route == .workspace && $0.isUploaded }
         if !workspaceFiles.isEmpty, !canUploadWorkspaceFiles {
+            if canHoldWorkspaceFiles {
+                settleQueuedWorkspaceFiles()
+                return nil
+            }
             notice = CoderToast(style: .error, text: L10n.string("newChat.workspaceFile.unavailable"))
             return nil
         }
@@ -888,6 +954,13 @@ public final class NewChatModel {
             notice = CoderToast(
                 style: .warning,
                 text: L10n.format(failed == 1 ? "composer.attachmentsSkipped.one" : "composer.attachmentsSkipped.other", failed)
+            )
+        }
+        let skipped = attachments.filter { $0.route == .workspace && $0.isFailed }.count
+        if skipped > 0 {
+            notice = CoderToast(
+                style: .warning,
+                text: L10n.format(skipped == 1 ? "composer.workspaceFilesSkipped.one" : "composer.workspaceFilesSkipped.other", skipped)
             )
         }
         let message = text.trimmingCharacters(in: .whitespacesAndNewlines)
