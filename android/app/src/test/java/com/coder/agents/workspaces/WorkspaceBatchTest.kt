@@ -56,7 +56,7 @@ class WorkspaceBatchTest {
     }
 
     private fun TestScope.batch(vararg select: String): WorkspaceBatch {
-        val builds = WorkspaceBuilds("https://coder.example.com".toHttpUrl(), dispatcher, ::answer)
+        val builds = WorkspaceBuilds("https://coder.example.com".toHttpUrl(), dispatcher, send = ::answer)
         val controller = WorkspaceController("u", builds, this, feedFor = {
             WorkspaceFeed { WorkspacePage(rows.values.map(::decodeWorkspace), rows.size) }
         })
