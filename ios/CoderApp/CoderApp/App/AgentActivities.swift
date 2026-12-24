@@ -42,8 +42,16 @@ final class AgentActivities {
         let accountID: String
         var state: Attributes.ContentState
         var title: String?
+        var titleUpdatedAt: Timestamp?
         var updatedAt: Timestamp?
         var isStopping = false
+
+        /// Events can arrive out of order.
+        mutating func takeTitle(_ chat: Chat) {
+            if let titleUpdatedAt, chat.titleUpdatedAt < titleUpdatedAt { return }
+            title = chat.title
+            titleUpdatedAt = chat.titleUpdatedAt
+        }
     }
 
     static let shared = AgentActivities(system: .live)
@@ -91,9 +99,10 @@ final class AgentActivities {
         case .deleted: end(chat.id)
         case .created, .statusChange, .actionRequired: follow(chat, for: account, isOn: isOn)
         case .titleChange:
-            guard var entry = entries[chat.id], entry.title != chat.title else { return }
-            entry.title = chat.title
-            set(entry, chat.id)
+            guard var entry = entries[chat.id] else { return }
+            let shown = entry.title
+            entry.takeTitle(chat)
+            if entry.title == shown { entries[chat.id] = entry } else { set(entry, chat.id) }
         default: break
         }
     }
@@ -108,7 +117,7 @@ final class AgentActivities {
         }
         if let updatedAt = entry.updatedAt, chat.updatedAt < updatedAt { return }
         entry.updatedAt = chat.updatedAt
-        entry.title = chat.title
+        entry.takeTitle(chat)
         entry.state.checkedAt = .now
         // A read from before the interrupt still says running.
         if !(entry.isStopping && phase == .working) {
@@ -130,7 +139,10 @@ final class AgentActivities {
         )
         do {
             let id = try system.start(Attributes(chatID: chat.id, accountID: account.id, host: account.host), state, stale(state))
-            entries[chat.id] = Entry(activity: id, accountID: account.id, state: state, title: chat.title, updatedAt: chat.updatedAt)
+            entries[chat.id] = Entry(
+                activity: id, accountID: account.id, state: state,
+                title: chat.title, titleUpdatedAt: chat.titleUpdatedAt, updatedAt: chat.updatedAt
+            )
         } catch {
             Self.log.error("Starting a Live Activity failed: \(String(describing: error), privacy: .public)")
         }
@@ -244,14 +256,13 @@ final class AgentActivities {
                 try await Task.sleep(for: stopPoll)
                 await read(chatID, account, client)
             }
-            entries[chatID]?.isStopping = false
-        } catch {
-            if var entry = entries[chatID] {
-                entry.isStopping = false
-                entry.state.phase = .working
-                entry.state.stopFailed = true
-                set(entry, chatID)
-            }
+        } catch {}
+        // Nothing confirmed that the turn ended.
+        if var entry = entries[chatID], entry.isStopping {
+            entry.isStopping = false
+            entry.state.phase = .working
+            entry.state.stopFailed = true
+            set(entry, chatID)
         }
         await settle()
     }

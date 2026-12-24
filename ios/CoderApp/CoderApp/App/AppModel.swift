@@ -145,7 +145,7 @@ final class SignedInSession: Identifiable {
                 session.syncInboxWatch()
                 session.push?.sync()
                 if old.workingChats != new.workingChats {
-                    if new.workingChats { Task { await session.refreshNotifications() } } else { AgentActivities.shared.end(accountID: notificationID) }
+                    if new.workingChats { Task { await session.syncActivities() } } else { AgentActivities.shared.end(accountID: notificationID) }
                 }
                 LocalNotifications.shared.scheduleRefresh()
             },
@@ -223,6 +223,7 @@ final class SignedInSession: Identifiable {
             list: workspacesList, actions: workspaceActions, allowsDelete: demo == nil,
             beginBackgroundTask: SignedInSession.beginBackgroundTask
         )
+        agentsList.onWatchReconnect = { [weak self] in Task { await self?.syncActivities() } }
     }
 
     /// The model of the New chat page.

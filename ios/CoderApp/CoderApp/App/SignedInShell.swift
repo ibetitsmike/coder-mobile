@@ -261,10 +261,8 @@ struct SignedInShell: View {
                 session.push?.sync()
                 LocalNotifications.shared.scheduleRefresh()
                 AgentActivities.shared.clearEnded()
-                Task {
-                    await AgentActivities.shared.refresh(in: app)
-                    await session.refreshNotifications()
-                }
+                Task { await session.refreshNotifications() }
+                Task { await session.syncActivities() }
                 Task { await session.inbox.refresh() }
             }
             if new == .background {
@@ -278,10 +276,8 @@ struct SignedInShell: View {
             LocalNotifications.shared.scheduleRefresh()
             session.syncInboxWatch()
             session.push?.sync()
-            Task {
-                await AgentActivities.shared.refresh(in: app)
-                await session.refreshNotifications()
-            }
+            Task { await session.refreshNotifications() }
+            Task { await session.syncActivities() }
             Task { await session.inbox.refresh() }
         }
         .onChange(of: session.chatActions.archivedAndDeletedChatID) { _, archivedID in

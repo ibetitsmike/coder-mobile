@@ -56,6 +56,8 @@ actor RefreshServer: HTTPTransport {
         )]
     }
 
+    private var losesAfterInterrupt = false
+    func loseAfterInterrupt() { losesAfterInterrupt = true }
     func set(_ status: ChatStatus) { chat.status = status }
     func disconnect(_ host: String) { offline = host }
     func throttle() { backoff = true }
@@ -90,6 +92,7 @@ actor RefreshServer: HTTPTransport {
             chat.status = .interrupting
             data = try WireJSON.encoder.encode(chat)
             chat.status = .waiting
+            if losesAfterInterrupt { offline = url.host() }
         case "/api/v2/chats/same": data = try WireJSON.encoder.encode(chat)
         case "/api/v2/chats": data = try WireJSON.encoder.encode([chat])
         case "/api/v2/notifications/inbox": data = try WireJSON.encoder.encode(ListInboxNotificationsResponse(notifications: failures))

@@ -124,7 +124,7 @@ private struct ActivityText: View {
     }
 
     private var status: Text {
-        if shown.state.stopFailed { return Text("The agent was not stopped") }
+        if shown.state.stopFailed { return Text("Could not confirm the stop") }
         let checked = Text(shown.state.checkedAt, style: .time)
         switch shown.state.phase {
         case .working where shown.isUnsure: return Text("Was working at \(checked)")

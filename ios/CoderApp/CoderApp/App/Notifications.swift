@@ -409,13 +409,9 @@ extension SignedInSession {
         guard !isDemo else { return }
         let settings = notificationSettings.settings
         let revision = notifier.revision
-        if canUseAgents != false, settings.notifiesAboutChats || settings.completionSound || settings.workingChats,
+        if canUseAgents != false, settings.notifiesAboutChats || settings.completionSound,
            let chats = try? await client.send(NotificationRefresh.chatList), notifier.revision == revision {
-            if settings.notifiesAboutChats || settings.completionSound { notifier.receiveSnapshot(chats, announce: false) }
-            if AppModel.shared.accountSession === self {
-                let account = AgentActivities.Account(self.account, id: notificationID)
-                for chat in chats { AgentActivities.shared.follow(chat, for: account, isOn: notificationSettings.settings.workingChats) }
-            }
+            notifier.receiveSnapshot(chats, announce: false)
         }
         if settings.buildFailures || settings.questions {
             let readAt = Timestamp(date: Date())
@@ -426,6 +422,23 @@ extension SignedInSession {
             }
         }
         await notifier.settle()
+    }
+
+    /// Brings the Live Activities in line with the server.
+    func syncActivities() async {
+        guard !isDemo else { return }
+        await AgentActivities.shared.refresh(in: .shared)
+        guard canUseAgents != false else { return }
+        // A list read across a watch event can be older than the event.
+        for _ in 0..<3 where notificationSettings.settings.workingChats {
+            let revision = notifier.revision
+            guard let chats = try? await client.send(NotificationRefresh.chatList),
+                  AppModel.shared.accountSession === self else { return }
+            guard notifier.revision == revision else { continue }
+            let account = AgentActivities.Account(account, id: notificationID)
+            for chat in chats { AgentActivities.shared.follow(chat, for: account, isOn: notificationSettings.settings.workingChats) }
+            return
+        }
     }
 
     /// The inbox watch, which the inbox and the local alerts share. It runs

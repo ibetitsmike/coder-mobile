@@ -167,6 +167,31 @@ struct AgentActivitiesTests {
         #expect(fake.items.first?.state.phase == .working)
     }
 
+    @Test func aStopNobodyConfirmsSaysSo() async throws {
+        let (h, activities, account, chat) = try await setUp()
+        activities.follow(chat, for: account, isOn: true)
+        await h.server.loseAfterInterrupt()
+        await activities.stop(chatID: "same", accountID: account.id, in: h.app)
+        #expect(await h.server.bodies.count == 1)
+        #expect(fake.phases.contains(.stopping))
+        #expect(fake.items.first?.state.phase == .working)
+        #expect(fake.items.first?.state.stopFailed == true)
+    }
+
+    @Test func anOlderTitleDoesNotComeBack() async throws {
+        let (_, activities, account, row) = try await setUp()
+        activities.follow(row, for: account, isOn: true)
+        for (title, offset) in [("New", 10.0), ("Old", 5)] {
+            var chat = row
+            chat.title = title
+            chat.titleUpdatedAt = Timestamp(date: row.titleUpdatedAt.date.addingTimeInterval(offset))
+            let json = #"{"kind":"title_change","chat":\#(String(decoding: try WireJSON.encoder.encode(chat), as: UTF8.self))}"#
+            activities.receive(try WireJSON.decoder.decode(ChatWatchEvent.self, from: Data(json.utf8)), for: account, isOn: true)
+        }
+        await activities.settle()
+        #expect(fake.items.first?.state.title == "New")
+    }
+
     @Test func aRelaunchTakesOverAndASignOutEndsIt() async throws {
         let (h, first, account, chat) = try await setUp()
         first.follow(chat, for: account, isOn: true)
