@@ -530,7 +530,7 @@ private fun ConversationBlock(group: List<MessageBlock>, messageId: Long?, endsL
         }
         is MessageBlock.Reference -> if (block.attachment == null) {
             Text(block.label, style = CoderTheme.type.code, color = CoderTheme.colors.contentSecondary)
-        } else AnswerAttachment(block.attachment, files)
+        } else AnswerAttachment(block.attachment, files.ifEmpty { listOf(block.attachment) })
         is MessageBlock.Tool -> {
             val calls = remember(group) { group.filterIsInstance<MessageBlock.Tool>() }
             ConversationTools(calls, transcript, tools, view, feed)
