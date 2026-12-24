@@ -20,13 +20,13 @@ struct AppLockModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .overlay {
-                if isEnabled && isLocked {
+            .background {
+                LockWindow(isPresented: isEnabled && isLocked) {
                     AppLockScreen(
                         method: BiometryStatus.current.unlockMethod, host: host, isEvaluating: isEvaluating,
                         isSigningOut: isSigningOut, onUnlock: unlock, onSignOut: onSignOut
                     )
-                        .onAppear(perform: unlock)
+                    .onAppear(perform: unlock)
                 }
             }
             .onChange(of: scenePhase) { _, phase in
@@ -65,6 +65,57 @@ struct AppLockModifier: ViewModifier {
             }
             isEvaluating = false
             if passed { isLocked = false }
+        }
+    }
+}
+
+/// Shows its content in a window of its own: an overlay would be under the
+/// sheets and full-screen pages that were open when the app locked.
+private struct LockWindow<Content: View>: UIViewRepresentable {
+    let isPresented: Bool
+    @ViewBuilder let content: Content
+
+    func makeUIView(context: Context) -> Anchor { Anchor() }
+
+    func updateUIView(_ anchor: Anchor, context: Context) {
+        anchor.content = isPresented ? AnyView(content.preferredColorScheme(.dark).tint(CoderColor.contentPrimary)) : nil
+        anchor.update()
+    }
+
+    static func dismantleUIView(_ anchor: Anchor, coordinator: ()) {
+        anchor.content = nil
+        anchor.update()
+    }
+
+    final class Anchor: UIView {
+        var content: AnyView?
+        private var cover: UIWindow?
+        private weak var previousKey: UIWindow?
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            update()
+        }
+
+        func update() {
+            guard let content else {
+                guard let cover else { return }
+                self.cover = nil
+                cover.isHidden = true
+                previousKey?.makeKey()
+                return
+            }
+            if let host = cover?.rootViewController as? UIHostingController<AnyView> {
+                host.rootView = content
+            } else if let scene = window?.windowScene {
+                let cover = UIWindow(windowScene: scene)
+                cover.windowLevel = .alert + 1
+                cover.rootViewController = UIHostingController(rootView: content)
+                previousKey = scene.keyWindow
+                self.cover = cover
+                // Key, so the keyboard leaves the page underneath.
+                cover.makeKeyAndVisible()
+            }
         }
     }
 }
