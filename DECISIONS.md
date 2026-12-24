@@ -1450,7 +1450,7 @@ projects and workspaces.
 - Screen 06 after sign-in keeps the initials: no icon loader exists before the
   account opens.
 
-### P53 iOS: large files upload to the workspace (2026-12-24)
+### P54 iOS: large files upload to the workspace (2026-12-24)
 
 A file that goes to the chat's workspace has no size cap in the app.
 
