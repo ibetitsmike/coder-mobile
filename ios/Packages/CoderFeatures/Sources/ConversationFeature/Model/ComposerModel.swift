@@ -94,8 +94,12 @@ public final class ComposerModel {
     }
     /// The compose draft's attachments survive an edit; an edit has its own
     /// (`ChatPageContent.tsx:544-668`).
-    var draftAttachments: [ComposerAttachment] = []
-    var editAttachments: [ComposerAttachment] = []
+    var draftAttachments: [ComposerAttachment] = [] {
+        didSet { cancelUploads(leaving: oldValue, for: draftAttachments) }
+    }
+    var editAttachments: [ComposerAttachment] = [] {
+        didSet { cancelUploads(leaving: oldValue, for: editAttachments) }
+    }
     public var notice: CoderToast?
     /// `refreshContextMutation.isPending` (`ChatPageContent.tsx:741`).
     public internal(set) var isRefreshingContext = false
@@ -796,8 +800,6 @@ public final class ComposerModel {
             requestInFlight = nil
             return
         }
-        // A file left out may still wait for its workspace.
-        cancelUploads(shown.map(\.id))
         let visitEnded = requestInFlight == nil
         requestInFlight = nil
         if visitEnded {

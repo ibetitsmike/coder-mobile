@@ -61,6 +61,23 @@ struct WorkspaceUploadTests {
         try await fixture.until { composer.uploadRetries.isEmpty }
     }
 
+    @Test("Cancelling an edit drops its files' uploads and retries")
+    func cancelEditDropsRetry() async throws {
+        let uploads = Uploads()
+        let fixture = try ComposerFixture(chat: ["workspace_id": "ws1"], uploadWorkspaceFile: { _, _, _, report in try await uploads.run(report) })
+        try await fixture.start()
+        defer { fixture.stop() }
+        let composer = fixture.composer
+        composer.editHistoryMessage(historyMessageID)
+        composer.attach(name: "big.zip", mediaType: "application/zip", size: 3) { _ in AttachmentBytes(data: Data("abc".utf8)) }
+        while await uploads.count < 1 { await Task.yield() }
+        #expect(composer.uploadRetries.count == 1)
+        composer.cancelEdit()
+        #expect(composer.uploadRetries.isEmpty)
+        #expect(composer.uploadTasks.isEmpty)
+        await uploads.settle(.failure(CancellationError()))
+    }
+
     @Test("A sent message drops the bytes its failed file kept for a retry")
     func sendDropsRetry() async throws {
         let fixture = try ComposerFixture(chat: ["workspace_id": "ws1"])

@@ -509,6 +509,12 @@ extension ComposerModel {
         throw CancellationError()
     }
 
+    /// Stops the uploads of files no longer attached and drops the bytes
+    /// kept for their retries.
+    func cancelUploads(leaving old: [ComposerAttachment], for new: [ComposerAttachment]) {
+        cancelUploads(Set(old.map(\.id)).subtracting(new.map(\.id)))
+    }
+
     func cancelUploads(_ ids: some Sequence<UUID>) {
         for id in ids {
             uploadTasks.removeValue(forKey: id)?.cancel()
@@ -532,9 +538,6 @@ extension ComposerModel {
     }
 
     public func removeAttachment(_ id: UUID) {
-        uploadTasks[id]?.cancel()
-        uploadTasks[id] = nil
-        uploadRetries[id] = nil
         draftAttachments.removeAll { $0.id == id }
         editAttachments.removeAll { $0.id == id }
     }
