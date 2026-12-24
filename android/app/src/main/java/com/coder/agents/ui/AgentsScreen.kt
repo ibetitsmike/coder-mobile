@@ -570,6 +570,7 @@ private fun ChatList(
     onNewProject: () -> Unit,
 ) {
     val scroll = if (preview) listState.previewCopy() else listState
+    LaunchedEffect(scroll.isScrollInProgress) { if (scroll.isScrollInProgress) actions.swiped = null }
     val pending = actions.pending.toMap()
     val chats = remember(feed.rows, pending) {
         feed.rows?.let { rows -> pending.entries.fold(rows) { data, (id, change) -> query.preview(data, id, change.edit) } }
@@ -698,8 +699,9 @@ internal fun ChatItem(row: ChatSummary, now: Instant, onChat: (String) -> Unit, 
     val current = row.id == selectedId
     val available = row.id !in actions.pending
     val expanded = if (row.children.isEmpty()) null else expansion?.isExpanded(row.id)
+    val options = row.actions(actions.source.userId, current, expanded, listRow)
     val shortcuts = if (!available) emptyList() else buildList {
-        row.actions(actions.source.userId, current, expanded, listRow).filter { row.enabled(it) }.forEach { action ->
+        options.filter { row.enabled(it) }.forEach { action ->
             add(CustomAccessibilityAction(action.label(row.children.size)) { actions.show(row.id, action, fromList = listRow); true })
         }
         // WCAG 2.5.7: Move up and Move down are the single-pointer alternative
@@ -715,14 +717,16 @@ internal fun ChatItem(row: ChatSummary, now: Instant, onChat: (String) -> Unit, 
             })
         }
     }
-    val background = if (current) Modifier.background(CoderTheme.colors.surfaceSelected) else Modifier
+    // Opaque, so the swipe actions stay hidden behind it.
+    val background = Modifier.background(CoderTheme.colors.surfaceSecondary)
+        .then(if (current) Modifier.background(CoderTheme.colors.surfaceSelected) else Modifier)
     val content = ChatRowData(row.title, row.status, chatStatus(row.status) ?: row.status.wire,
         row.summary?.takeIf { it.isNotBlank() }, relativeTime(row.updatedAt, now), row.unread,
         if (!row.unread && (row.additions > 0 || row.deletions > 0)) lineCountsText(row.additions, row.deletions) else null,
         row.openPr, cost = cost, costNote = costNote, shared = row.shared)
     val description = content.description()
     val modifier = Modifier.combinedClickable(
-        onClick = { onChat(row.id) },
+        onClick = { if (actions.swiped == null) onChat(row.id) else actions.swiped = null },
         onLongClickLabel = stringResource(R.string.action_sheet_title),
         onLongClick = if (available) ({ actions.show(row.id, fromList = listRow) }) else null,
     ).clearAndSetSemantics {
@@ -730,13 +734,18 @@ internal fun ChatItem(row: ChatSummary, now: Instant, onChat: (String) -> Unit, 
         customActions = shortcuts
         if (pane) selected = current
     }
-    Row(background, verticalAlignment = Alignment.CenterVertically) {
-        LiveRow(content, Modifier.weight(1f).then(modifier)) { ChatRow(it, pane, hasDisclosure = expanded != null) }
-        if (expansion != null && expanded != null) {
-            val action = if (expanded) ChatAction.HideSubagents else ChatAction.ShowSubagents
-            IconButton(onClick = { expansion.toggle(row.id) }) {
-                Icon(painterResource(R.drawable.ic_conversation_chevron), action.label(row.children.size),
-                    Modifier.size(20.dp).disclosure(expanded), tint = CoderTheme.colors.contentSecondary)
+    val leading = if (listRow) options.filter { it == ChatAction.MarkRead || it == ChatAction.MarkUnread } else emptyList()
+    val trailing = if (listRow) listOf(ChatAction.Archive, ChatAction.Pin, ChatAction.Unpin).filter { it in options } else emptyList()
+    SwipeActions(actions.swiped == row.id, { actions.swiped = row.id.takeIf { _ -> it } }, leading, trailing,
+        enabled = { available && row.enabled(it) }, onAction = { actions.show(row.id, it, fromList = true) }) {
+        Row(background, verticalAlignment = Alignment.CenterVertically) {
+            LiveRow(content, Modifier.weight(1f).then(modifier)) { ChatRow(it, pane, hasDisclosure = expanded != null) }
+            if (expansion != null && expanded != null) {
+                val action = if (expanded) ChatAction.HideSubagents else ChatAction.ShowSubagents
+                IconButton(onClick = { expansion.toggle(row.id) }) {
+                    Icon(painterResource(R.drawable.ic_conversation_chevron), action.label(row.children.size),
+                        Modifier.size(20.dp).disclosure(expanded), tint = CoderTheme.colors.contentSecondary)
+                }
             }
         }
     }

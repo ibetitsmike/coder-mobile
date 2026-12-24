@@ -72,6 +72,8 @@ internal class ChatActionState(val source: ChatSource, retainedRename: MutableSt
     val target get() = rename?.let { ActionTarget(it.id, ChatAction.Rename) } ?: transient
     val pending get() = source.writes.pending
     val snackbar = SnackbarHostState()
+    // The list row that shows its swipe actions.
+    var swiped by mutableStateOf<String?>(null)
 
     fun show(id: String, action: ChatAction? = null, fromList: Boolean = false) {
         if (id in pending) return

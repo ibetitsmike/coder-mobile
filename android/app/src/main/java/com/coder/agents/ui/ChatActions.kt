@@ -55,6 +55,27 @@ internal fun ChatAction.label(childCount: Int): String = when (this) {
     ChatAction.Unarchive -> stringResource(R.string.action_unarchive)
 }
 
+internal val ChatAction.icon: Int
+    get() = when (this) {
+        ChatAction.Pin -> R.drawable.ic_action_pin
+        ChatAction.Unpin -> R.drawable.ic_action_unpin
+        ChatAction.MoveUp -> R.drawable.ic_up
+        ChatAction.MoveDown -> R.drawable.ic_down
+        ChatAction.MarkRead -> R.drawable.ic_action_mark_read
+        ChatAction.MarkUnread -> R.drawable.ic_action_mark_unread
+        ChatAction.Rename -> R.drawable.ic_queue_edit
+        ChatAction.Move -> R.drawable.ic_action_move
+        ChatAction.Share -> R.drawable.ic_action_share
+        ChatAction.ShowSubagents, ChatAction.HideSubagents -> R.drawable.ic_bot
+        ChatAction.OpenWindow -> R.drawable.ic_window
+        ChatAction.ViewPullRequest -> R.drawable.ic_pull_request
+        ChatAction.CopyId -> R.drawable.ic_action_copy_id
+        ChatAction.CopyBranch -> R.drawable.ic_action_copy_branch
+        ChatAction.Archive -> R.drawable.ic_action_archive
+        ChatAction.ArchiveAndDelete -> R.drawable.ic_trash
+        ChatAction.Unarchive -> R.drawable.ic_action_unarchive
+    }
+
 @Composable
 internal fun ChatActions(
     chat: ChatSummary,
@@ -181,27 +202,7 @@ private fun ChatActionRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            painterResource(
-                when (action) {
-                    ChatAction.Pin -> R.drawable.ic_action_pin
-                    ChatAction.Unpin -> R.drawable.ic_action_unpin
-                    ChatAction.MoveUp -> R.drawable.ic_up
-                    ChatAction.MoveDown -> R.drawable.ic_down
-                    ChatAction.MarkRead -> R.drawable.ic_action_mark_read
-                    ChatAction.MarkUnread -> R.drawable.ic_action_mark_unread
-                    ChatAction.Rename -> R.drawable.ic_queue_edit
-                    ChatAction.Move -> R.drawable.ic_action_move
-                    ChatAction.Share -> R.drawable.ic_action_share
-                    ChatAction.ShowSubagents, ChatAction.HideSubagents -> R.drawable.ic_bot
-                    ChatAction.OpenWindow -> R.drawable.ic_window
-                    ChatAction.ViewPullRequest -> R.drawable.ic_pull_request
-                    ChatAction.CopyId -> R.drawable.ic_action_copy_id
-                    ChatAction.CopyBranch -> R.drawable.ic_action_copy_branch
-                    ChatAction.Archive -> R.drawable.ic_action_archive
-                    ChatAction.ArchiveAndDelete -> R.drawable.ic_trash
-                    ChatAction.Unarchive -> R.drawable.ic_action_unarchive
-                }
-            ),
+            painterResource(action.icon),
             null,
             Modifier.size(24.dp),
             tint = if (destructive) colors.contentDestructive else colors.contentSecondary,

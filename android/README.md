@@ -193,6 +193,10 @@ when the chat and its subagents permit it. A pinned chat offers **Move up**
 and **Move down** in the sheet and as row actions for TalkBack. They hide at
 the ends of the pinned list and while a search, a project or a result filter
 narrows it.
+In the chat list, swipe a chat toward the start for **Archive** and **Pin**, or
+toward the end to mark it read or unread. A swipe across most of the row runs
+the outer action at once.
+
 **Archive & delete workspace** archives a chat and then deletes its workspace.
 You type the workspace name first, unless the workspace was created for the
 chat. If the delete fails, the chat stays archived and a notice says so.
