@@ -20,6 +20,7 @@ import com.coder.agents.workspaces.BuildRequests
 import com.coder.agents.workspaces.decodeListeningPorts
 import com.coder.agents.workspaces.PortProtocolPreference
 import com.coder.agents.workspaces.Region
+import com.coder.agents.workspaces.WorkspaceDetailFeed
 import com.coder.agents.workspaces.WorkspaceProxies
 import com.coder.agents.workspaces.validWorkspaceId
 import java.io.IOException
@@ -176,6 +177,7 @@ internal class ConversationFeed(
     private val uploadScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
 ) : ChatFiles {
     val origin get() = session.account.origin
+    val userId get() = session.account.id
     val mcpConnections = session.account.origin.mcpConnections
     @Volatile private var visitMcp: List<String>? = null
     private val requests = ConversationRequests(session.account.origin, id)
@@ -223,6 +225,8 @@ internal class ConversationFeed(
             }
         }
     }
+
+    fun workspaceDetail() = WorkspaceDetailFeed(session, builds, sockets, proxies.region, portProtocol)
 
     suspend fun listeningPorts(agentId: String) = decodeListeningPorts(session.get(builds.listeningPorts(agentId)))
 
