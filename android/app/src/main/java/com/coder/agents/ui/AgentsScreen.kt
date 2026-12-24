@@ -399,7 +399,17 @@ internal fun AgentsScreen(
         if (projectForm != FORM_CREATE && projectForm !in ids) projectForm = null
         if (projectDelete !in ids) projectDelete = null
     }
-    ChatActionHost(actions, feed, pageFeed, pins, expansion, conversation, loadedProjects, projectError, { revision++ })
+    fun openWorkspace(id: String) {
+        selection.workspaceId = id
+        selection.section = HomeSection.Workspaces
+    }
+    ChatActionHost(actions, feed, pageFeed, pins, expansion, conversation, loadedProjects, projectError, { revision++ },
+        onOpenWorkspace = ::openWorkspace, onLeave = {
+            if (visible != null) {
+                visible.endVisit()
+                selection.close()
+            }
+        })
     val listState = key(query) { rememberLazyListState() }
     val workspaceList = rememberLazyListState()
     val settingsScroll = rememberScrollState()
@@ -464,10 +474,7 @@ internal fun AgentsScreen(
                     val unread = remember(feed.rows) { feed.rows.orEmpty().count { it.unread } }
                     key(conversation.id) {
                         ConversationRoute(conversation, ::back, actions, width, list, unread, onChat,
-                            onOpenWorkspace = { id ->
-                                selection.workspaceId = id
-                                selection.section = HomeSection.Workspaces
-                            }, speaking = selection.speakingChat == conversation.id, onSpeaking = { selection.speakingChat = null })
+                            onOpenWorkspace = ::openWorkspace, speaking = selection.speakingChat == conversation.id, onSpeaking = { selection.speakingChat = null })
                     }
                 }
                 selection.projectPage != null -> key(selection.projectPage) {
@@ -489,7 +496,9 @@ internal fun AgentsScreen(
                 detail != null -> detail(width, list)
                 else -> emptySelection(width, preview = false)
             }
-            SnackbarHost(actions.snackbar, Modifier.align(Alignment.BottomCenter).safeDrawingPadding())
+            SnackbarHost(actions.snackbar, Modifier.align(Alignment.BottomCenter).safeDrawingPadding()) {
+                Snackbar(it, actionOnNewLine = it.visuals.actionLabel != null)
+            }
         }
         val editing = loadedProjects?.firstOrNull { it.id == projectForm }
         val organizations = projectOrgs

@@ -73,6 +73,7 @@ fun CoderTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () ->
                 onSurface = palette.contentPrimary,
                 inverseSurface = palette.surfaceInvert,
                 inverseOnSurface = palette.contentInvert,
+                inversePrimary = palette.contentInvert,
                 onSurfaceVariant = palette.contentSecondary,
                 outline = palette.borderDefault,
                 error = palette.contentDestructive,

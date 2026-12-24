@@ -51,6 +51,7 @@ internal fun ChatAction.label(childCount: Int): String = when (this) {
     ChatAction.CopyId -> stringResource(R.string.action_copy_id)
     ChatAction.CopyBranch -> stringResource(R.string.action_copy_branch)
     ChatAction.Archive -> stringResource(R.string.action_archive)
+    ChatAction.ArchiveAndDelete -> stringResource(R.string.action_archive_delete)
     ChatAction.Unarchive -> stringResource(R.string.action_unarchive)
 }
 
@@ -168,6 +169,7 @@ private fun ChatActionRow(
     val colors = CoderTheme.colors
     val type = CoderTheme.type
     val large = LocalDensity.current.fontScale > largeTextScale
+    val destructive = enabled && action == ChatAction.ArchiveAndDelete
     Row(
         Modifier
             .fillMaxWidth()
@@ -196,15 +198,20 @@ private fun ChatActionRow(
                     ChatAction.CopyId -> R.drawable.ic_action_copy_id
                     ChatAction.CopyBranch -> R.drawable.ic_action_copy_branch
                     ChatAction.Archive -> R.drawable.ic_action_archive
+                    ChatAction.ArchiveAndDelete -> R.drawable.ic_trash
                     ChatAction.Unarchive -> R.drawable.ic_action_unarchive
                 }
             ),
             null,
             Modifier.size(24.dp),
-            tint = colors.contentSecondary,
+            tint = if (destructive) colors.contentDestructive else colors.contentSecondary,
         )
         Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
-            Text(label, style = type.listTitle, color = if (enabled) colors.contentPrimary else colors.contentSecondary)
+            Text(label, style = type.listTitle, color = when {
+                destructive -> colors.contentDestructive
+                enabled -> colors.contentPrimary
+                else -> colors.contentSecondary
+            })
             if (large && trailing != null) Text(trailing, style = type.bodySmall, color = colors.contentSecondary)
         }
         if (!large && trailing != null) {

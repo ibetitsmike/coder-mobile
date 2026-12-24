@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.coder.agents.auth.HttpFailure
+import com.coder.agents.chats.ArchivePlan
 import com.coder.agents.chats.ChatAcl
 import com.coder.agents.chats.ChatCost
 import com.coder.agents.chats.ChatDiff
@@ -66,6 +67,7 @@ internal object SampleSource : ChatSource {
     override val userId = "sample"
     override val origin = "https://coder.example.com".toHttpUrl()
     override val writes = ChatWrites { _, _ -> }
+    override suspend fun archivePlan(chat: ChatSummary) = ArchivePlan(null, confirm = false)
     override suspend fun chatAcl(chatId: String): ChatAcl = sharedAcl
     override suspend fun changeAcl(chatId: String, target: ShareOption, read: Boolean) {
         sharedAcl = when (target) {
