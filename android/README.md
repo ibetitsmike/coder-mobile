@@ -91,7 +91,8 @@ Android also lists them: press **Meta-/**.
 A terminal sends the Ctrl keys to its shell. Hold Shift too for the app's
 shortcut there, such as **Ctrl-Shift-K**.
 
-In a chat, tap a work summary to see the agent's steps and their output.
+In a chat, tap a work summary to see the agent's steps and their output. While
+the agent works, the summary lists its newest three steps.
 A single tool gets one line. Longer runs highlight up to two items,
 such as an edit or a failed command. The header counts model steps, while the totals count tool calls. A step can run several commands.
 Retried failures still count in the total. Canceled commands do not.

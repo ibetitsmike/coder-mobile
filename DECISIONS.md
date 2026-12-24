@@ -1274,6 +1274,12 @@ setting or other rendering for it (product owner, 2026-12-22). It ignores
 coder/coder#33939, which is newer than the pinned commit. The display settings
 for thinking, shell output and diffs stay, as they apply inside opened steps.
 
+While the agent works, a closed block lists its newest three steps, finished or
+running, as on iOS (O15; product owner, 2026-12-24). Consecutive reads share a
+row, and "Thinking" stands for a step that has not started. A reply, a question
+or a plan ends the block, which then shows its summary. TalkBack announces a
+step when it starts, not when it ends.
+
 ### P40 Android voice mode (2026-12-23)
 
 Voice mode on Android follows iOS (O2). These parts differ:
