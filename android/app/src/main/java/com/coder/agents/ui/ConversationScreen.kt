@@ -340,6 +340,7 @@ private fun BoxScope.ConversationThread(view: ConversationView, history: Convers
     LaunchedEffect(view.composer.scroll) {
         if (view.composer.scroll > lastScroll) {
             opened = null
+            jumpFrom = null
             follow = true
             list.requestScrollToItem(Int.MAX_VALUE)
         }
@@ -476,6 +477,7 @@ private fun BoxScope.ConversationThread(view: ConversationView, history: Convers
     // Growing text can overflow for one layout pass before the follow scroll lands.
     if (!follow && list.canScrollForward) {
         FilledIconButton(onClick = { scope.launch {
+            jumpFrom = null
             list.animateScrollToItem(list.layoutInfo.totalItemsCount - 1)
             follow = true
             list.requestScrollToItem(Int.MAX_VALUE)
@@ -570,8 +572,8 @@ private fun ConversationRow(item: ThreadItem.Row, view: ConversationView, transc
 @Composable
 private fun JumpButton(label: Int, up: Boolean, onClick: (() -> Unit)?) {
     IconButton(onClick = { onClick?.invoke() }, enabled = onClick != null) {
-        Icon(painterResource(R.drawable.ic_conversation_chevron), stringResource(label),
-            Modifier.size(20.dp).graphicsLayer { rotationZ = if (up) -90f else 90f },
+        Icon(painterResource(R.drawable.ic_chevron_up), stringResource(label),
+            Modifier.size(20.dp).graphicsLayer { rotationZ = if (up) 0f else 180f },
             tint = CoderTheme.colors.contentSecondary.copy(alpha = if (onClick == null) 0.38f else 1f))
     }
 }
