@@ -12,15 +12,21 @@ import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
 
-internal data class ChatWorkspace(val id: String, val name: String, val organization: String, val connected: Boolean = false)
+internal data class ChatWorkspace(val id: String, val name: String, val organization: String, val connected: Boolean = false,
+    val bound: BoundWorkspace? = null)
 internal data class ModelOverride(val model: String? = null, val effort: String? = null)
 
 internal fun decodeWorkspaces(body: String): List<ChatWorkspace> {
     val rows = JSONObject(body).getJSONArray("workspaces")
     return List(rows.length()) { index ->
         val row = rows.getJSONObject(index)
-        ChatWorkspace(row.getString("id"), row.getString("name"), row.getString("organization_id"), BoundWorkspace.decode(row).connectedRoot)
+        decodeChatWorkspace(row)
     }.filter { validResourceId(it.id) }.distinctBy { it.id }
+}
+
+internal fun decodeChatWorkspace(row: JSONObject): ChatWorkspace {
+    val bound = BoundWorkspace.decode(row)
+    return ChatWorkspace(row.getString("id"), row.getString("name"), row.getString("organization_id"), bound.connectedRoot, bound)
 }
 
 internal fun multipleOrganizations(body: String) = featureVisible(body, "multiple_organizations")

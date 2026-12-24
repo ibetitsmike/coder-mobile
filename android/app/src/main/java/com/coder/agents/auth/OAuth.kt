@@ -72,12 +72,12 @@ internal class OAuth(private val http: OkHttpClient = coderHttp) {
         maxBytes = 8L * 1024 * 1024,
     )
 
-    suspend fun download(url: HttpUrl, access: String, maxBytes: Int) = http.download(
+    suspend fun download(url: HttpUrl, access: String, maxBytes: Int) = http.forFiles().download(
         Request.Builder().url(url).header("Authorization", "Bearer $access").build(), maxBytes,
     )
 
     suspend fun downloadTo(url: HttpUrl, access: String, maxBytes: Long, target: OutputStream) =
-        http.downloadTo(Request.Builder().url(url).header("Authorization", "Bearer $access").build(), maxBytes, target)
+        http.forFiles().downloadTo(Request.Builder().url(url).header("Authorization", "Bearer $access").build(), maxBytes, target)
 
     suspend fun refresh(account: Account): Tokens = tokens(account.tokenUrl, FormBody.Builder()
         .add("grant_type", "refresh_token").add("client_id", account.clientId)

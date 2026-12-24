@@ -29,6 +29,18 @@ internal val coderHttp = OkHttpClient.Builder()
     .dispatcher(Dispatcher().apply { maxRequestsPerHost = 20 })
     .build()
 
+/** Tags a request that sends a file. */
+internal object FileUpload
+
+internal fun Request.Builder.forUpload() = tag(FileUpload::class.java, FileUpload)
+
+// A big file takes minutes. It may take as long as it needs while bytes move, so only a stalled one fails.
+internal fun OkHttpClient.forFiles(): OkHttpClient = newBuilder().callTimeout(0, TimeUnit.SECONDS)
+    .writeTimeout(1, TimeUnit.MINUTES).readTimeout(1, TimeUnit.MINUTES).build()
+
+// A proxy can hold a whole upload back before it passes it on, so the answer can take longer than the last byte.
+private fun OkHttpClient.forUpload() = forFiles().newBuilder().readTimeout(5, TimeUnit.MINUTES).build()
+
 internal class HttpFailure(
     val status: Int,
     val apiMessage: String? = null,
@@ -102,7 +114,11 @@ private suspend fun <T> OkHttpClient.receive(request: Request, maxBytes: Long, r
 private suspend fun <T> OkHttpClient.receive(request: Request, read: (ResponseBody?) -> T): T =
     suspendCancellableCoroutine { continuation ->
         // OkHttp notices that the server closed a kept connection before it sends a write, but not before a read.
-        val client = if (request.method == "GET") newBuilder().retryOnConnectionFailure(true).build() else this
+        val client = when {
+            request.method == "GET" -> newBuilder().retryOnConnectionFailure(true).build()
+            request.tag(FileUpload::class.java) != null -> forUpload()
+            else -> this
+        }
         val call = client.newCall(request)
         continuation.invokeOnCancellation { call.cancel() }
         call.enqueue(object : Callback {

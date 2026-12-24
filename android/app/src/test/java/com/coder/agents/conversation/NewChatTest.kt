@@ -43,6 +43,9 @@ class NewChatTest {
     private var denied = false
     private var noModels = false
     private var hold: CountDownLatch? = null
+    private var idle: String? = null
+    private var startStatus = 201
+    private val builds = mutableListOf<JSONObject>()
 
     private fun form(preferences: String = "{}"): NewChat {
         val origin = "https://coder.example.com".toHttpUrl()
@@ -60,7 +63,12 @@ class NewChatTest {
                     else 200 to """{"a":true,"b":true,"c":false}"""
                 "/api/v2/workspaces" -> 200.also { hold?.await() } to """{"workspaces":[{"id":"wa","name":"dev","organization_id":"a",
                     "latest_build":{"resources":[{"agents":[{"id":"root","status":"connected"}]}]}},
-                    {"id":"wb","name":"test","organization_id":"b"}]}"""
+                    {"id":"wb","name":"test","organization_id":"b"}${idle?.let { ",$it" }.orEmpty()}]}"""
+                "/api/v2/workspaces/wi" -> 200 to requireNotNull(idle)
+                "/api/v2/workspaces/wi/builds" -> {
+                    builds.add(body())
+                    startStatus to """{"message":"No quota"}"""
+                }
                 "/api/v2/users/me/preferences" -> 200 to preferences
                 "/api/v2/chats/files" -> {
                     chatUploads.add(request.url.queryParameter("organization"))
@@ -385,6 +393,37 @@ class NewChatTest {
         assertEquals("Keep", form.state.draft.text)
         assertEquals(UploadedFile.Chat("sent"), form.state.draft.files.last().result)
         assertEquals(listOf("a"), chatUploads)
+    }
+
+    @Test fun `a file for a stopped workspace waits for its start and goes with the new chat`() = runBlocking {
+        fun workspace(status: String, transition: String, agent: String? = null) = """{"id":"wi","name":"idle","organization_id":"a",
+            "latest_build":{"status":"$status","transition":"$transition","template_version_id":"v","resources":[{"agents":[
+            ${agent?.let { """{"id":"root","status":"$it"}""" }.orEmpty()}]}]}}"""
+        idle = workspace("stopped", "stop")
+        refuse = false
+        val form = form()
+        form.load()
+        form.chooseWorkspace("wi")
+        form.edit { it.changed("Read this") }
+        assertEquals(UploadIssue.NoWorkspace, form.attach(TestFile("application/zip")).issue)
+        assertEquals(UploadGate.Stopped, form.state.uploadGate)
+        startStatus = 403
+        form.startWorkspace()
+        assertEquals("No quota", form.state.startError?.message)
+        assertEquals(UploadGate.Stopped, form.state.uploadGate)
+        startStatus = 201
+        idle = workspace("starting", "start")
+        form.startWorkspace()
+        assertNull(form.state.startError)
+        assertEquals("v", builds.last().getString("template_version_id"))
+        assertEquals(UploadGate.Starting, form.state.uploadGate)
+        assertTrue(form.state.draft.files.single().deferred)
+        assertFalse(form.state.canSend)
+        idle = workspace("running", "start", "connected")
+        form.refreshWorkspace()
+        assertEquals(UploadGate.Connected, form.state.uploadGate)
+        assertTrue(form.state.draft.files.single().deferred)
+        assertTrue(form.state.canSend)
     }
 
     @Test fun `wrong agent and oversized files fail locally while uploaded files stay in the same organization`() = runBlocking {

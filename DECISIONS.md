@@ -1473,6 +1473,27 @@ stack of thumbnails, the expired state and the workspace file chip follow
 - A video the user sends goes into the workspace, as before. The server has no
   route to read it back, so it has a preview only before it is sent.
 
+### P53 Android uploads big files and offers to start the workspace (2026-12-24)
+
+The product owner could not upload 200 MB into a chat's workspace, and wants the
+composer to offer a start when the attached workspace is stopped (2026-12-24).
+iOS follows with the same wording. The web has no such offer.
+
+- A file may take as long as it needs while bytes move. An upload ends after one
+  minute without progress, or five minutes without an answer after its last
+  byte. Every other request keeps its 15 seconds. The server has no size limit
+  for workspace files (`postChatWorkspaceFile`), but a proxy in front of it can
+  refuse one with 413, which has its own message.
+- The chip shows the percentage. The screen stays on meanwhile. An upload goes on
+  through a rotation and in other chats, but not when the system stops or
+  freezes the app in the background.
+- A file for a workspace that is stopped waits, and a line under the chips offers
+  "Start workspace", or "Update and start" where the template requires it. The
+  upload begins by itself when the agent connects, whoever started the workspace.
+  Send skips the file while the workspace is stopped and waits while it starts.
+- New chat works the same for its selected workspace. The file still goes up when
+  the chat is created.
+
 ### P54 iOS: large files upload to the workspace (2026-12-24)
 
 A file that goes to the chat's workspace has no size cap in the app.

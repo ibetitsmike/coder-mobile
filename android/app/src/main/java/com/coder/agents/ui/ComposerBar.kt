@@ -92,7 +92,8 @@ internal fun ComposerBar(view: ConversationView, feed: ConversationFeed, pick: A
     if (showSecrets) SecretsDialog(feed.session, feed.writes) { showSecrets = false }
     ComposerSurface(disabled, typing, feed::edit, content = {
         EditAndQueue(view, feed::cancelEdit) { feed.submit(it) }
-        ComposerAttachments(draft.files, creating = false, enabled = typing, edit = feed::edit)
+        ComposerAttachments(draft, creating = false, enabled = typing, edit = feed::edit, gate = view.uploadGate,
+            startAction = view.workspace?.startAction(), startError = view.startError, start = feed::startWorkspace)
         draft.comments.forEachIndexed { index, comment ->
             PendingComment(comment, typing) {
                 feed.edit { draft ->
@@ -182,10 +183,37 @@ internal fun ComposerSurface(
 }
 
 @Composable
-internal fun ComposerAttachments(files: List<DraftFile>, creating: Boolean, enabled: Boolean,
-    edit: ((ComposerDraft) -> ComposerDraft) -> Unit) {
+internal fun ComposerAttachments(draft: ComposerDraft, creating: Boolean, enabled: Boolean,
+    edit: ((ComposerDraft) -> ComposerDraft) -> Unit, gate: UploadGate?, startAction: StartAction?, startError: StartError?,
+    start: () -> Unit) {
+    val files = draft.files
     AnimatedVisibility(files.isNotEmpty(), enter = expandVertically(tween(200)), exit = shrinkVertically(tween(200))) {
-        Attachments(files, creating, enabled, edit)
+        Column {
+            val waits = gate != null && gate != UploadGate.Closed && draft.waitsFor(gate)
+            Attachments(files, creating, enabled, waits, edit)
+            if (waits) UploadNotice(gate == UploadGate.Starting, startAction, startError, start)
+        }
+    }
+}
+
+// Why the files wait, and the way out. The web only says that the workspace must run.
+@Composable
+private fun UploadNotice(starting: Boolean, action: StartAction?, error: StartError?, start: () -> Unit) {
+    val colors = CoderTheme.colors
+    Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 4.dp).heightIn(min = 48.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (starting) CoderSpinner(16.dp)
+        val failed = error != null && !starting
+        Text(when {
+            starting -> stringResource(R.string.attach_workspace_starting)
+            error == null -> stringResource(R.string.attach_workspace_stopped)
+            error.parameters -> stringResource(R.string.terminal_start_parameters)
+            else -> error.message ?: stringResource(R.string.terminal_start_failed)
+        }, Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }, style = CoderTheme.type.bodySmall,
+            color = if (failed) colors.contentDestructive else colors.contentSecondary)
+        if (!starting && action != null) TextButton(start) {
+            Text(stringResource(if (action == StartAction.Update) R.string.terminal_update else R.string.terminal_start))
+        }
     }
 }
 

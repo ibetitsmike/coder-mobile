@@ -26,11 +26,14 @@ import java.io.IOException
 import java.io.OutputStream
 import java.time.Instant
 import java.time.format.DateTimeParseException
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.cancelAndJoin
@@ -41,7 +44,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
@@ -95,7 +97,11 @@ internal enum class Paging { Ready, Loading, Failed }
 
 
 // A 400 with validations means the version needs parameters first.
-internal class StartError(val message: String?, val parameters: Boolean = false)
+internal class StartError(val message: String?, val parameters: Boolean = false) {
+    companion object {
+        fun of(error: IOException) = (error as? HttpFailure).let { StartError(it?.apiMessage, it?.status == 400 && it.validations > 0) }
+    }
+}
 
 @Immutable
 internal data class ConversationView(
@@ -131,10 +137,22 @@ internal data class ConversationView(
 
     val workspaceName get() = workspace?.name
     val workspaceConnected get() = workspace?.uploads(record?.agent) == true
+    /** Null while no workspace is attached. */
+    val uploadGate get() = record?.workspaceId?.let {
+        workspace?.uploadGate(record.agent, starting) ?: if (workspaceFailed) UploadGate.Closed else UploadGate.Starting
+    }
     val status get() = history?.status ?: record?.status
     val active get() = status?.active == true
     // The stream can end the turn before the record is read again.
     val queuedForCapacity get() = record?.queuedForCapacity == true && status == ChatStatus.Running
+}
+
+// Nothing goes up without a model or while another request is pending, so the files wait for that too.
+private fun ConversationView.withWaitingFiles(): ConversationView {
+    val gate = uploadGate ?: UploadGate.Closed
+    if (gate == UploadGate.Connected && !(editable && canAttach)) return this
+    val draft = composer.draft.passed(gate) { DraftFile(it.source, it.info) }
+    return if (draft == composer.draft) this else copy(composer = composer.copy(draft = draft))
 }
 
 internal class ConversationFeed(
@@ -154,6 +172,8 @@ internal class ConversationFeed(
     terminalFor: ((title: String, TerminalTarget) -> TerminalHost)? = null,
     previewSupport: PreviewSupport? = null,
     val portProtocol: PortProtocolPreference = PortProtocolPreference({ null }, { _, _ -> }),
+    // Outlives the screen, so a big file keeps uploading through a rotation or a look at another chat.
+    private val uploadScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
 ) : ChatFiles {
     val origin get() = session.account.origin
     val mcpConnections = session.account.origin.mcpConnections
@@ -197,9 +217,7 @@ internal class ConversationFeed(
             try {
                 session.request(builds.start(workspaceId, version, update))
             } catch (e: IOException) {
-                val failure = e as? HttpFailure
-                val parameters = failure?.status == 400 && failure.validations > 0
-                state.update { it.copy(startError = StartError(failure?.apiMessage, parameters)) }
+                state.update { it.copy(startError = StartError.of(e)) }
             } finally {
                 state.update { it.copy(starting = false) }
             }
@@ -275,28 +293,52 @@ internal class ConversationFeed(
         }
     }
 
-    private val uploads = MutableStateFlow(emptySet<LocalFile>())
+    private val uploads = ConcurrentHashMap<LocalFile, Job>()
+    val uploading get() = uploads.isNotEmpty()
 
-    // Every window that shows the draft asks. If the one that uploads closes, the next takes over.
+    // Every window that shows the draft asks, and one upload answers them all.
     suspend fun upload(file: DraftFile) {
         val source = file.source ?: return
-        while (source in uploads.getAndUpdate { it + source }) uploads.first { source !in it }
-        try {
-            if (state.value.composer.draft.files.any { it.source === source && it.uploading }) send(file)
-        } finally {
-            uploads.update { it - source }
+        val job = uploads.computeIfAbsent(source) {
+            uploadScope.launch(start = CoroutineStart.LAZY) {
+                try {
+                    uploadWhileDrafted(file, source)
+                    // Between visits nothing else saves the result.
+                    if (visitScope == null) keepDraft()
+                } finally {
+                    uploads.remove(source)
+                }
+            }
         }
+        job.start()
+        job.join()
     }
 
+    private suspend fun uploadWhileDrafted(file: DraftFile, source: LocalFile) = coroutineScope {
+        fun ConversationView.waits() = composer.draft.files.any { it.source === source && it.uploading }
+        if (!state.value.waits()) return@coroutineScope
+        val sending = launch(start = CoroutineStart.LAZY) { send(file) }
+        val removed = launch {
+            state.first { !it.waits() }
+            sending.cancel()
+        }
+        sending.start()
+        sending.join()
+        removed.cancel()
+    }
+
+    fun cancelUploads() = uploads.values.forEach { it.cancel() }
+
     private suspend fun send(file: DraftFile) {
-        val snapshot = state.value
+        // A request that began since the file was added holds it back. Removing the file ends the wait.
+        val snapshot = state.first { it.canAttach }
         val organization = snapshot.record?.settings?.organization ?: return
-        if (!snapshot.canAttach) return
         val provider = snapshot.selectedModel?.providerType
         val workspace = snapshot.record.workspaceId.takeIf { snapshot.editable && snapshot.workspaceConnected }
         fun update(replacement: DraftFile) {
             state.update { view ->
-                val changed = view.composer.draft.replace(file, replacement)
+                val replaced = view.composer.draft.replace(file, replacement)
+                val changed = view.uploadGate?.takeIf { it != UploadGate.Connected }?.let { gate -> replaced.passed(gate) { it } } ?: replaced
                 val draft = if (view.composer.editing == null) changed.forWorkspace(view.record?.workspaceId) else changed
                 view.copy(composer = view.composer.copy(draft = draft))
             }
@@ -435,17 +477,25 @@ internal class ConversationFeed(
             if (state.value.failure == LoadFailure.Missing) {
                 recentPrompts = null
             }
-            state.value.history?.let {
-                val composer = state.value.composer
-                if (state.value.owned && savedDrafts != null) withContext(NonCancellable + Dispatchers.Default) {
-                    savedDrafts.save(id, composer.editing?.previous ?: composer.draft)
-                }
-                if (composer.draft == ComposerDraft() && composer.error == null && composer.editing == null) drafts.remove(id)
-                else drafts[id] = Composer(draft = composer.draft.parked(), error = composer.error,
-                    editing = composer.editing?.let { it.copy(previous = it.previous.parked()) })
+            // A visit ends by cancellation, which would cut this short once it suspends.
+            withContext(NonCancellable) {
+                keepDraft()
+                state.update { if (it.failure == null && it.history != null) it.left(it.history) else ConversationView(failure = it.failure) }
             }
-            state.update { if (it.failure == null && it.history != null) it.left(it.history) else ConversationView(failure = it.failure) }
         }
+    }
+
+    // For the next visit, and for one after this feed or the process is gone.
+    private suspend fun keepDraft() {
+        val view = state.value
+        if (view.history == null) return
+        val composer = view.composer
+        if (view.owned && savedDrafts != null) withContext(Dispatchers.Default) {
+            savedDrafts.save(id, composer.editing?.previous ?: composer.draft)
+        }
+        if (composer.draft == ComposerDraft() && composer.error == null && composer.editing == null) drafts.remove(id)
+        else drafts[id] = Composer(draft = composer.draft.parked(), error = composer.error,
+            editing = composer.editing?.let { it.copy(previous = it.previous.parked()) })
     }
 
     // What a visit leaves on screen for the next one.
@@ -476,6 +526,10 @@ internal class ConversationFeed(
         } catch (_: JSONException) {
             state.value = ConversationView(failure = LoadFailure.Failed)
             return@coroutineScope
+        }
+        launch {
+            // Files that wait for the workspace go up by themselves, whoever starts it.
+            state.collect { state.update { it.withWaitingFiles() } }
         }
         if (savedDrafts != null) launch {
             state.map { view ->
