@@ -42,9 +42,12 @@ class ToolMediaTest {
     @Test fun `computer returns its screenshot in a record or in blocks`() {
         val record = result("computer", """{"data":"$pixel","text":"ok"}""")
         assertEquals("image/png", record.media!!.type)
+        assertEquals("ok", record.media.text)
+        assertEquals("out", result("computer", """{"data":"$pixel","output":"out"}""").media!!.text)
         assertEquals("Screenshot.png", record.media.file!!.downloadName)
         val blocks = result("computer", """[{"type":"text","text":"ok"},{"type":"image","data":"$pixel","mime_type":"image/webp"}]""")
         assertEquals("image/webp", blocks.media!!.type)
+        assertEquals("ok", blocks.media.text)
         assertFalse(blocks.value!!.raw.contains(pixel))
         assertNull(result("computer", """{"text":"ok"}""").media)
         assertNull(result("computer", """{"data":"$pixel","attachment_file_id":"f"}""").media)

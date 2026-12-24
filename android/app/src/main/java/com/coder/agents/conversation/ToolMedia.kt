@@ -18,7 +18,9 @@ internal fun JSONObject.toolMedia(tool: String?, call: String): ToolMedia? {
         // The chat already shows an attached screenshot as a file.
         if (blocks.any { it.string("attachment_file_id").isNotEmpty() }) return null
         val image = blocks.lastOrNull { it.string("data").isNotEmpty() } ?: return null
-        return toolMedia(image.string("mime_type").ifEmpty { "image/png" }, image.string("data"), "Screenshot", call)
+        // The web leaves out text beside a screenshot.
+        val text = blocks.map { it.string("text").ifEmpty { it.string("output") } }.filter { it.isNotEmpty() }.joinToString("\n")
+        return toolMedia(image.string("mime_type").ifEmpty { "image/png" }, image.string("data"), "Screenshot", call).copy(text = text)
     }
     if (!optBoolean("is_media") || result !is JSONObject) return null
     val data = result.opt("data") as? String ?: return null
