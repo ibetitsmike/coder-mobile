@@ -162,15 +162,30 @@ internal class WorkspaceController(
         }
     }
 
-    private fun write(row: Workspace, action: WorkspaceAction?, message: Int, send: suspend () -> Unit): Job {
-        val write = WorkspaceWrite(row.id, action)
+    /** Goes on with the restarts, retries and updates that a closed app left between their stop and their start. */
+    fun resume() {
+        for (pending in builds.interrupted()) {
+            if (busy(pending.workspace)) continue
+            var row: Workspace? = null
+            write(pending.workspace, pending.action, R.string.ws_action_failed, { row }) {
+                builds.resume(pending, found = { row = it }) { feed.refresh() }
+            }
+        }
+    }
+
+    private fun write(row: Workspace, action: WorkspaceAction?, message: Int, send: suspend () -> Unit) =
+        write(row.id, action, message, { row }, send)
+
+    // A failure without a workspace has nowhere to show.
+    private fun write(id: String, action: WorkspaceAction?, message: Int, row: () -> Workspace?, send: suspend () -> Unit): Job {
+        val write = WorkspaceWrite(id, action)
         val job = scope.launch(start = CoroutineStart.LAZY) {
             try {
                 send()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                errors.add(WorkspaceFailure(row, e, message))
+                row()?.let { errors.add(WorkspaceFailure(it, e, message)) }
             } finally {
                 writes.remove(write)
                 changed()

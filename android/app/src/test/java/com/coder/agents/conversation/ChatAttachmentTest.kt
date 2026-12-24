@@ -53,4 +53,35 @@ class ChatAttachmentTest {
         assertEquals("attachment.pdf", file("application/pdf", "..").downloadName)
         assertEquals("PPTX", file("application/vnd.openxmlformats-officedocument.presentationml.presentation").badge)
     }
+
+    @Test fun `a snippet is one short line that never splits an emoji`() {
+        assertEquals("# Title - one two", textSnippet("  # Title\n\n- one\t two \n"))
+        assertEquals("ab\uD83D\uDE00", textSnippet("ab\uD83D\uDE00cd", length = 3))
+        assertEquals("", textSnippet(" \n "))
+    }
+
+    @Test fun `long text splits after lines and keeps every character`() {
+        assertEquals(listOf("one", "two"), textParts("one\ntwo", limit = 5))
+        assertEquals(listOf("one\ntwo"), textParts("one\ntwo", limit = 7))
+        assertEquals(listOf("abc", "\uD83D\uDE00d"), textParts("abc\uD83D\uDE00d", limit = 4))
+        assertTrue(textParts("").isEmpty())
+        val log = List(500) { "line $it" }.joinToString("\n")
+        assertEquals(log, textParts(log, limit = 100).joinToString("\n"))
+    }
+
+    @Test fun `images text PDFs and videos open in the app and other files download`() {
+        for (media in listOf("image/png", "text/csv", "application/json", "application/pdf", "video/mp4")) assertTrue(media, media.viewable)
+        for (media in listOf("image/svg+xml", "application/zip", unknownMedia)) assertFalse(media, media.viewable)
+    }
+
+    @Test fun `a file sent into the workspace keeps its name path and size`() {
+        val part = JSONObject().put("type", "workspace-file-reference").put("workspace_file_path", "/home/coder/demo.mp4")
+            .put("workspace_file_name", "demo.mp4").put("workspace_file_size", 18_400_000L)
+        val block = MessageContent().append(part, streaming = false).blocks.single() as MessageBlock.Reference
+        assertEquals(WorkspaceUpload("demo.mp4", "/home/coder/demo.mp4", 18_400_000L), block.upload)
+        assertEquals("demo.mp4", block.label)
+        assertTrue(MessageContent().append(part, streaming = true).blocks.isEmpty())
+        part.remove("workspace_file_name")
+        assertEquals("demo.mp4", (MessageContent().append(part, false).blocks.single() as MessageBlock.Reference).upload?.name)
+    }
 }

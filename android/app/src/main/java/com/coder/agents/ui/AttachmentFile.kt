@@ -4,6 +4,7 @@ import android.content.ContentResolver
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
 import android.net.Uri
+import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
 import androidx.core.graphics.scale
 import com.coder.agents.conversation.DraftFile
@@ -44,6 +45,13 @@ internal class AttachmentFile(
     @Volatile private var snapshot: MemoryAttachment? = null
 
     override fun open(): InputStream = snapshot?.open() ?: resolver.openInputStream(uri) ?: throw IOException()
+
+    // Null once the content is only in memory.
+    fun descriptor(): ParcelFileDescriptor? = if (snapshot != null) null else try {
+        resolver.openFileDescriptor(uri, "r")
+    } catch (error: RuntimeException) {
+        throw IOException(error)
+    }
 
     @Synchronized
     override fun describe(): FileInfo = try {

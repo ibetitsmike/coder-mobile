@@ -114,7 +114,6 @@ internal fun ChatOverviewTab(feed: ConversationFeed, view: ConversationView, cha
                 onOpenWorkspace(it)
             }
         },
-        onOpenAttachment = attachmentOpener(),
         order = view.preferences.overviewOrder,
         collapsed = feed.collapsedSections,
         onOrder = { order ->
@@ -138,7 +137,6 @@ internal fun ChatOverviewView(
     onOpenGit: (GitView) -> Unit,
     onOpenChat: (String) -> Unit,
     onOpenWorkspace: () -> Unit,
-    onOpenAttachment: (ChatAttachment) -> Unit,
     // Null on a server that does not save it, where the sections cannot move.
     order: List<OverviewSection>?,
     collapsed: CollapsedSections,
@@ -165,7 +163,7 @@ internal fun ChatOverviewView(
                         OverviewSection.Repositories -> Repositories(overview, onOpenGit)
                         OverviewSection.Branches -> Branches(overview, onOpenGit)
                         OverviewSection.Subagents -> Subagents(overview, onOpenChat)
-                        OverviewSection.Attachments -> Attachments(attachments, onRetry, onOpenAttachment)
+                        OverviewSection.Attachments -> Attachments(attachments, onRetry)
                     }
                 }
             }
@@ -380,9 +378,12 @@ private fun ColumnScope.Subagents(overview: ChatOverview, onOpen: (String) -> Un
 }
 
 @Composable
-private fun ColumnScope.Attachments(attachments: OverviewAttachments, onRetry: () -> Unit, onOpen: (ChatAttachment) -> Unit) {
-    OverviewRows(attachments.files) { file, _ ->
-        OverviewRow(R.drawable.ic_receipt_file_text, file.displayName(), onClick = { onOpen(file) })
+private fun ColumnScope.Attachments(attachments: OverviewAttachments, onRetry: () -> Unit) {
+    val files = rememberStoredFiles(attachments.files)
+    val open = rememberFileOpener()
+    OverviewRows(files) { file, _ ->
+        OverviewRow({ FileTile(file, rememberPreview(file, thumbnail = true), 32.dp) }, file.displayName(),
+            onClick = { open(files, file) })
     }
     if (attachments.failed) Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(R.string.overview_attachments_failed), Modifier.weight(1f), style = CoderTheme.type.bodySmall,
@@ -414,12 +415,17 @@ private fun <T> ColumnScope.OverviewRows(items: List<T>, arrange: (List<T>) -> L
 
 @Composable
 private fun OverviewRow(icon: Int, label: String, subtitle: String? = null, tint: Color = CoderTheme.colors.contentSecondary,
+    detail: (@Composable () -> Unit)? = null, onClick: (() -> Unit)? = null) =
+    OverviewRow({ Icon(painterResource(icon), null, Modifier.size(20.dp), tint = tint) }, label, subtitle, detail, onClick)
+
+@Composable
+private fun OverviewRow(leading: @Composable () -> Unit, label: String, subtitle: String? = null,
     detail: (@Composable () -> Unit)? = null, onClick: (() -> Unit)? = null) {
     val lines = if (onClick == null) Int.MAX_VALUE else 2
     Row(Modifier.fillMaxWidth().then(if (onClick == null) Modifier else Modifier.clickable(role = Role.Button, onClick = onClick))
         .heightIn(min = 48.dp).padding(vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(painterResource(icon), null, Modifier.size(20.dp), tint = tint)
+        leading()
         Column(Modifier.weight(1f)) {
             Text(label, style = CoderTheme.type.listTitle, maxLines = lines, overflow = TextOverflow.Ellipsis)
             if (subtitle != null) Text(subtitle, style = CoderTheme.type.caption, color = CoderTheme.colors.contentSecondary,
