@@ -628,6 +628,42 @@ class ConversationFeedTest {
         }
     }
 
+    @Test fun `a file waits for the attached workspace and goes up when it connects`() = runBlocking {
+        val record = """{"id":"c","title":"Chat","status":"waiting","owner_id":"user","organization_id":"o","workspace_id":"work"}"""
+        val written = Channel<String>(Channel.UNLIMITED)
+        val feed = feed(record, write = { request ->
+            written.trySend(request.url.encodedPath)
+            201 to """{"path":"/a.zip","name":"a.zip","media_type":"application/zip","size":7,"workspace_id":"work"}"""
+        }) { 200 to newest }
+        withTimeout(6000) {
+            val job = launch { feed.run() }
+            opened.receive()
+            val workspace = workspaces.receive()
+            fun show(status: String, transition: String, agents: String = "") = workspace.listener.onMessage(workspace, """{"type":"data","data":{
+                "id":"work","name":"example","latest_build":{"status":"$status","transition":"$transition","template_version_id":"v",
+                "resources":[{"agents":[$agents]}]}}}""")
+            show("stopped", "stop")
+            feed.view.first { it.canAttach && it.uploadGate == UploadGate.Stopped }
+            val file = DraftFile(TestFile("application/zip"))
+            feed.edit { it.copy(text = "Look", files = listOf(file)) }
+            feed.upload(file)
+            assertEquals(UploadIssue.NoWorkspace, feed.view.value.composer.draft.files.single().issue)
+            feed.startWorkspace()
+            assertEquals("/api/v2/workspaces/work/builds", written.receive())
+            show("starting", "start")
+            val waiting = feed.view.first { it.composer.draft.files.single().deferred && !it.starting }
+            assertNull(waiting.composer.draft.files.single().issue)
+            assertFalse(waiting.canSend)
+            show("running", "start", """{"id":"root","status":"connected"}""")
+            val ready = feed.view.first { it.composer.draft.files.single().uploading }.composer.draft.files.single()
+            feed.upload(ready)
+            assertEquals("/api/v2/chats/c/workspace-files", written.receive())
+            assertTrue(feed.view.value.composer.draft.files.single().result is UploadedFile.Workspace)
+            assertTrue(feed.view.value.canSend)
+            job.cancelAndJoin()
+        }
+    }
+
     @Test fun `removing a file stops its upload`() = runBlocking {
         val asked = CompletableDeferred<Unit>()
         val release = CountDownLatch(1)

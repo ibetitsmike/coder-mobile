@@ -5,11 +5,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.auth.Session
+import com.coder.agents.auth.optionalRequest
 import com.coder.agents.chats.ChatProject
 import com.coder.agents.wire.Organization
 import com.coder.agents.wire.decodeOrganizations
 import com.coder.agents.wire.validResourceId
 import java.io.IOException
+import com.coder.agents.workspaces.BuildRequests
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
@@ -45,6 +47,8 @@ internal data class NewChatState(
     val created: String? = null,
     val failed: Boolean = false,
     val error: String? = null,
+    val starting: Boolean = false,
+    val startError: StartError? = null,
 ) {
     val mcpIds get() = pickedMcp ?: options?.mcp?.defaults.orEmpty()
     val skillScope get() = organization?.let { SkillScope(it, project) }
@@ -57,6 +61,9 @@ internal data class NewChatState(
         organization != null && options?.organization == organization
     val enabled get() = canDraft && model != null
     val connectedWorkspace get() = availableWorkspaces.find { it.id == workspace && it.connected }?.id
+    val selectedWorkspace get() = availableWorkspaces.find { it.id == workspace }
+    /** Null while no workspace is selected. */
+    val uploadGate get() = selectedWorkspace?.bound?.uploadGate(null, starting)
     val canSend get() = enabled && draft.sendable && (connectedWorkspace != null || draft.files.none { it.deferred && it.workspace })
     val availableWorkspaces get() = workspaces.filter { it.organization == organization }
     fun projects(all: List<ChatProject>) = all.filter { it.organization == organization }
@@ -72,6 +79,7 @@ internal class NewChat(
     private val origin = session.account.origin
     val mcpConnections = origin.mcpConnections
     private val requests = NewChatRequests(origin)
+    private val builds = BuildRequests(origin)
     var state by mutableStateOf(NewChatState())
         private set
 
@@ -158,6 +166,7 @@ internal class NewChat(
                 state = state.copy(project = it.id, skills = null)
                 entryApplied = true
             }
+            passFiles()
         } catch (e: IOException) {
             loadFailed(e)
         } catch (e: JSONException) {
@@ -223,9 +232,48 @@ internal class NewChat(
     fun chooseWorkspace(id: String?) {
         if (!state.canDraft || (id != null && state.availableWorkspaces.none { it.id == id })) return
         save("agents.selected-workspace-id", id)
-        val changed = state.copy(workspace = id)
-        state = if (changed.connectedWorkspace != null) changed else changed.copy(draft = changed.draft.copy(
-            files = changed.draft.files.filterNot { it.workspace }))
+        state = state.copy(workspace = id, startError = null)
+        if (id == null) state = state.copy(draft = state.draft.copy(files = state.draft.files.filterNot { it.workspace }))
+        else passFiles()
+    }
+
+    // Before the chat exists, a file that can go still waits for it.
+    private fun passFiles() {
+        val gate = state.uploadGate ?: return
+        if (gate == UploadGate.Connected && !state.enabled) return
+        state = state.copy(draft = state.draft.passed(gate) { it.copy(deferred = true, issue = null) })
+    }
+
+    suspend fun startWorkspace() {
+        val selected = state.selectedWorkspace ?: return
+        val action = selected.bound?.startAction() ?: return
+        if (state.starting) return
+        val update = action == StartAction.Update
+        val version = if (update) selected.bound.activeVersion else selected.bound.templateVersion
+        if (version == null) {
+            state = state.copy(startError = StartError(null))
+            return
+        }
+        state = state.copy(starting = true, startError = null)
+        passFiles()
+        try {
+            session.request(builds.start(selected.id, version, update))
+            refreshWorkspace()
+        } catch (e: IOException) {
+            state = state.copy(startError = StartError.of(e))
+        } finally {
+            state = state.copy(starting = false)
+            passFiles()
+        }
+    }
+
+    /** The list is only read when the form opens, so this reads the selected workspace again. */
+    suspend fun refreshWorkspace() {
+        val id = state.workspace ?: return
+        val fresh = optionalRequest { decodeChatWorkspace(JSONObject(session.get(builds.workspace(id)))) } ?: return
+        if (state.workspace != id || fresh.id != id) return
+        state = state.copy(workspaces = state.workspaces.map { if (it.id == id) fresh else it })
+        passFiles()
     }
 
     fun chooseProject(id: String?) {
@@ -260,6 +308,7 @@ internal class NewChat(
             if (state.organization == org) state = state.copy(draft = state.draft.replace(file, next))
         }
         store(session.upload(file, org, provider, workspace, null, ::store))
+        passFiles()
     }
 
     fun chooseModel(id: String) {

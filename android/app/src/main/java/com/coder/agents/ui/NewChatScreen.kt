@@ -27,8 +27,11 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.coder.agents.R
 import com.coder.agents.chats.ChatProject
 import com.coder.agents.conversation.NewChat
+import com.coder.agents.conversation.startAction
+import com.coder.agents.conversation.waitsFor
 import com.coder.agents.conversation.SkillOption
 import com.coder.agents.ui.theme.CoderTheme
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -93,6 +96,13 @@ internal fun NewChatScreen(
             onCreated(it, speaking)
         }
     }
+    val waits = state.uploadGate?.let(state.draft::waitsFor) == true
+    LaunchedEffect(form, waits, state.workspace) {
+        while (waits) {
+            delay(3_000)
+            form.refreshWorkspace()
+        }
+    }
     val context = LocalContext.current
     val pick = rememberFilePicker(state.canDraft, state.draft.files, form::edit, form::upload)
     val send = {
@@ -155,7 +165,9 @@ internal fun NewChatScreen(
             onOrganization = if (entry == null) ({ id -> form.chooseOrganization(id); revision++ }) else null,
             onProject = if (typing) form::chooseProject else null)
         ComposerSurface(state.model == null, typing, form::edit, scrollContent = false, content = {
-            ComposerAttachments(state.draft.files, creating = true, enabled = typing, edit = form::edit)
+            ComposerAttachments(state.draft, creating = true, enabled = typing, edit = form::edit, gate = state.uploadGate,
+                startAction = state.selectedWorkspace?.bound?.startAction(), startError = state.startError,
+                start = { scope.launch { form.startWorkspace() } })
             SkillEditor(voice.preview ?: state.draft, menu, false, typing, focus, state.modifierEnter,
                 projectAction = projectAction, muted = state.submitting || voice.partial,
                 edit = form::edit, reload = { skillsRevision++ }, minHeight = newChatEditorHeight, onSend = { send() })

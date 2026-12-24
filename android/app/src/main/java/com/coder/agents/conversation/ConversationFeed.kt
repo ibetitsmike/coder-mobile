@@ -97,7 +97,11 @@ internal enum class Paging { Ready, Loading, Failed }
 
 
 // A 400 with validations means the version needs parameters first.
-internal class StartError(val message: String?, val parameters: Boolean = false)
+internal class StartError(val message: String?, val parameters: Boolean = false) {
+    companion object {
+        fun of(error: IOException) = (error as? HttpFailure).let { StartError(it?.apiMessage, it?.status == 400 && it.validations > 0) }
+    }
+}
 
 @Immutable
 internal data class ConversationView(
@@ -133,6 +137,10 @@ internal data class ConversationView(
 
     val workspaceName get() = workspace?.name
     val workspaceConnected get() = workspace?.uploads(record?.agent) == true
+    /** Null while no workspace is attached. */
+    val uploadGate get() = record?.workspaceId?.let {
+        workspace?.uploadGate(record.agent, starting) ?: if (workspaceFailed) UploadGate.Closed else UploadGate.Starting
+    }
     val status get() = history?.status ?: record?.status
     val active get() = status?.active == true
     // The stream can end the turn before the record is read again.
@@ -201,9 +209,7 @@ internal class ConversationFeed(
             try {
                 session.request(builds.start(workspaceId, version, update))
             } catch (e: IOException) {
-                val failure = e as? HttpFailure
-                val parameters = failure?.status == 400 && failure.validations > 0
-                state.update { it.copy(startError = StartError(failure?.apiMessage, parameters)) }
+                state.update { it.copy(startError = StartError.of(e)) }
             } finally {
                 state.update { it.copy(starting = false) }
             }
@@ -321,7 +327,8 @@ internal class ConversationFeed(
         val workspace = snapshot.record.workspaceId.takeIf { snapshot.editable && snapshot.workspaceConnected }
         fun update(replacement: DraftFile) {
             state.update { view ->
-                val changed = view.composer.draft.replace(file, replacement)
+                val replaced = view.composer.draft.replace(file, replacement)
+                val changed = view.uploadGate?.takeIf { it != UploadGate.Connected }?.let { gate -> replaced.passed(gate) { it } } ?: replaced
                 val draft = if (view.composer.editing == null) changed.forWorkspace(view.record?.workspaceId) else changed
                 view.copy(composer = view.composer.copy(draft = draft))
             }
@@ -501,6 +508,14 @@ internal class ConversationFeed(
         } catch (_: JSONException) {
             state.value = ConversationView(failure = LoadFailure.Failed)
             return@coroutineScope
+        }
+        launch {
+            // Files that wait for the workspace go up by themselves, whoever starts it.
+            state.map { it.uploadGate }.distinctUntilChanged().collect { gate ->
+                if (gate != null) state.update { view ->
+                    view.copy(composer = view.composer.copy(draft = view.composer.draft.passed(gate) { DraftFile(it.source, it.info) }))
+                }
+            }
         }
         if (savedDrafts != null) launch {
             state.map { view ->

@@ -339,8 +339,10 @@ download when tapped, and the download button saves any of them. An answer's
 files are behind its **Attachments** button.
 
 Chat attachments upload as soon as you select them. Other file types, such
-as ZIP archives, require a running workspace. In an existing chat they
-upload to that workspace immediately. In a new chat the upload waits until
+as ZIP archives, require a running workspace. If the attached workspace is
+stopped, choose **Start workspace** under the file, and it uploads when the
+workspace is ready. There is no size limit in the app. Keep the app open while a
+big file uploads. In an existing chat they upload to that workspace immediately. In a new chat the upload waits until
 creation. Removing a reference does not delete a file from the workspace.
 
 Choose **+ > Workspace** to bind a workspace from the same organization.

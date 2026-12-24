@@ -59,8 +59,11 @@ internal fun ComposerDraft.interruptedUploads() = copy(files = files.map {
 })
 
 internal fun ComposerDraft.replace(file: DraftFile, next: DraftFile?) = copy(files = files.mapNotNull {
-    if (it === file || file.source != null && it.source === file.source) next else it
+    if (it.sameFile(file)) next else it
 })
+
+// Uploads replace a draft's files, and a saved draft restores equal copies of them, so identity is not enough.
+internal fun DraftFile.sameFile(other: DraftFile) = if (other.source == null) this == other else source === other.source
 
 internal fun LocalFile.readBounded(limit: Int = chatFileLimit): ByteArray? = open().source().buffer().use {
     if (it.request(limit + 1L)) null else it.readByteArray()

@@ -85,6 +85,8 @@ internal fun Attachments(
     files: List<DraftFile>,
     creating: Boolean,
     enabled: Boolean,
+    // The composer explains files that wait for the workspace, so they show no problem of their own.
+    waits: Boolean,
     edit: ((ComposerDraft) -> ComposerDraft) -> Unit,
 ) {
     if (files.isEmpty()) return
@@ -93,7 +95,8 @@ internal fun Attachments(
     LazyRow(contentPadding = PaddingValues(start = 12.dp, top = 8.dp, end = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         itemsIndexed(files) { index, file ->
-            AttachmentChip(file, shown[index], creating, enabled,
+            AttachmentChip(if (waits && file.issue == UploadIssue.NoWorkspace) file.copy(issue = null, deferred = true) else file,
+                shown[index], creating, enabled,
                 onPreview = { shown[index]?.let { open(shown.filterNotNull().filter { row -> row !is WorkspaceViewerFile }, it) } },
                 retry = { edit { it.replace(file, DraftFile(file.source)) } }, remove = { edit { it.replace(file, null) } })
         }
@@ -112,7 +115,7 @@ private fun viewerFile(file: DraftFile, edit: ((ComposerDraft) -> ComposerDraft)
     return remember(source, info, stored, storedFile) {
         val inline = { text: String ->
             val draft = current
-            change { if (it.files.none { row -> row === draft }) it else it.replace(draft, null).copy(text = it.text + text) }
+            change { if (it.files.none { row -> row.sameFile(draft) }) it else it.replace(draft, null).copy(text = it.text + text) }
         }
         val attachment = ChatAttachment(info?.name ?: "file", info?.media.orEmpty(), stored)
         when {
