@@ -480,6 +480,8 @@ terminal open through the forwarded port.
 Active builds stream their output here. Use **History** for past builds, or
 long press a list row for quick actions. Favorite a workspace you own with the
 star on its page or from the quick actions. Favorites come first in the list.
+**Attach to a new chat** in both places opens New chat with your workspace
+selected, in the workspace's organization. It needs permission to create chats.
 Other operations depend on your permissions, the template and the current build. For a dormant workspace, use **Activate** first.
 A running workspace with a deadline shows when it stops. With permission to
 update it, move that time an hour earlier or later on its page.

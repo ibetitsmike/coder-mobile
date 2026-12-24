@@ -94,7 +94,7 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
         selection.creatingProjectId = null
     }
     if (selection.section == HomeSection.Workspaces) LaunchedEffect(signedIn, lifecycle) {
-        lifecycle.repeatOnStart { signedIn.loadBuildDebug() }
+        lifecycle.repeatOnStart { signedIn.loadChatAccess() }
     }
     val create = { selection.section = HomeSection.Agents; selection.creating = true }
     var searching by rememberSaveable { mutableStateOf(false) }
@@ -144,6 +144,12 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
                 WorkspaceScreen(home.workspaces, home.workspaceDetail, list, host, onChat = ::open, openDashboard = {
                     context.openWebLink(it)
                 }, requested = selection.workspaceId, onRequested = { selection.workspaceId = null },
+                    onAttach = if (signedIn.createsChats != true) null else ({ row ->
+                        selection.creatingProjectId = null
+                        selection.debugBuild = null
+                        home.newChat.enter(row)
+                        create()
+                    }),
                     onDebug = if (!signedIn.debugsBuilds) null else ({ build ->
                         signedIn.reportBuildDebug(build)
                         selection.creatingProjectId = null
