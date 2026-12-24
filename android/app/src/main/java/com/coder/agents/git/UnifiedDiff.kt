@@ -12,6 +12,12 @@ internal data class DiffFile(val path: String, val oldPath: String?, val status:
 
 private val hunkHeader = Regex("""^@@ -(\d{1,10})(?:,(\d{1,10}))? \+(\d{1,10})(?:,(\d{1,10}))? @@""")
 
+/** The first line and the line count of a hunk header's new side. */
+internal fun String.newRange(): Pair<Int, Int>? {
+    val groups = hunkHeader.find(this)?.groupValues ?: return null
+    return (groups[3].toIntOrNull() ?: return null) to (groups[4].ifEmpty { "1" }.toIntOrNull() ?: return null)
+}
+
 private class Hunk(private var old: Int, private var left: Int, private var new: Int, private var right: Int) {
     fun consume(line: String): DiffLine? {
         val kind = line.firstOrNull() ?: ' '

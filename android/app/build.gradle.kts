@@ -79,6 +79,7 @@ android {
     ))
     sourceSets.getByName("test").resources.directories.addAll(listOf(
         "../../shared/fixtures", "../../shared/goldens", "../../shared/demo/assets", "src/main/assets", emojiData,
+        "../../ios/Packages/CoderUI/Tests/DiffKitTests/WordDiffGoldens",
     ))
     buildFeatures {
         compose = true

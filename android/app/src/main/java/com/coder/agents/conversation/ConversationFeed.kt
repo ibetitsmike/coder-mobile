@@ -11,6 +11,7 @@ import com.coder.agents.chats.ChatStatus
 import com.coder.agents.chats.ChatSummary
 import com.coder.agents.chats.ChatWatch
 import com.coder.agents.chats.toChatSummary
+import com.coder.agents.git.DiffStyle
 import com.coder.agents.git.GitFeed
 import com.coder.agents.terminal.TerminalHost
 import com.coder.agents.terminal.TerminalTarget
@@ -173,6 +174,7 @@ internal class ConversationFeed(
     terminalFor: ((title: String, TerminalTarget) -> TerminalHost)? = null,
     previewSupport: PreviewSupport? = null,
     val portProtocol: PortProtocolPreference = PortProtocolPreference({ null }, { _, _ -> }),
+    val diffStyle: DiffStyle = DiffStyle(),
     // Outlives the screen, so a big file keeps uploading through a rotation or a look at another chat.
     private val uploadScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
 ) : ChatFiles {

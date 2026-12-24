@@ -18,6 +18,7 @@
     <string name="git_no_pushed">No pushed changes yet</string>
     <string name="git_no_diff">No file changes to display.</string>
     <string name="git_loading">Loading diff</string>
+    <string name="git_split_diff">Show both sides</string>
     <string name="git_show_diff">Show diff</string>
     <string name="git_commit">Commit</string>
     <string name="git_prompt" translatable="false">Commit and push the working changes</string>
