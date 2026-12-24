@@ -24,6 +24,17 @@ public struct NewChatView: View {
     }
 }
 
+extension NewChatModel {
+    /// Adds what another app shared to the draft: text on a new line, files
+    /// as attachments.
+    public func addShared(text shared: String, files: [URL]) {
+        if !shared.allSatisfy(\.isWhitespace) { text += (text.isEmpty ? "" : "\n") + shared }
+        for url in files {
+            if let file = try? ComposerIncomingFile(contentsOf: url) { file.hand(to: newChatAttachHandler(self)) }
+        }
+    }
+}
+
 @MainActor
 private func newChatAttachHandler(_ model: NewChatModel) -> AttachHandler {
     AttachHandler(

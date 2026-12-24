@@ -7,6 +7,7 @@ import SwiftUI
 /// that can appear over either.
 struct AppRootView: View {
     @Bindable var model: AppModel
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         content
@@ -23,6 +24,9 @@ struct AppRootView: View {
                 )
             }
             .revocationUnconfirmedAlert(isPresented: $model.revocationUnconfirmed)
+            .onChange(of: scenePhase, initial: true) { _, phase in
+                if phase == .active { model.receiveShares() }
+            }
     }
 
     @ViewBuilder

@@ -6,6 +6,8 @@ import SwiftUI
 
 struct ChatStartPage: View {
     let session: SignedInSession
+    /// Nil in the demo and while a new chat page covers this one.
+    let sharesFrom: AppModel?
     let openChat: (String) -> Void
     let openSearch: () -> Void
     let showFirstMessage: (CreatedFirstMessage) -> Void
@@ -13,11 +15,13 @@ struct ChatStartPage: View {
 
     init(
         session: SignedInSession,
+        sharesFrom: AppModel?,
         openChat: @escaping (String) -> Void,
         openSearch: @escaping () -> Void,
         showFirstMessage: @escaping (CreatedFirstMessage) -> Void
     ) {
         self.session = session
+        self.sharesFrom = sharesFrom
         self.openChat = openChat
         self.openSearch = openSearch
         self.showFirstMessage = showFirstMessage
@@ -52,6 +56,7 @@ struct ChatStartPage: View {
             }
             shortcuts
         }
+        .takesShares(from: sharesFrom, into: model)
     }
 
     private func chatChoice(_ chat: Chat) -> some View {
@@ -110,5 +115,15 @@ struct ChatStartPage: View {
         .frame(minHeight: CoderMetrics.touchTarget)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+    }
+}
+
+extension View {
+    /// Adds what other apps share to `model`'s draft once the page has
+    /// loaded and takes files.
+    func takesShares(from app: AppModel?, into model: NewChatModel) -> some View {
+        onChange(of: app?.hasShares == true && !model.isInputDisabled, initial: true) { _, takes in
+            if takes { app?.takeShares(into: model) }
+        }
     }
 }
