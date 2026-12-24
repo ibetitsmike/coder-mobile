@@ -118,7 +118,18 @@ enum ToolMediaHarness {
                 ["type": "tool-result", "tool_call_id": name, "tool_name": name, "mcp_server_config_id": server.id, "result": ["output": "1 match"]],
             ]))
         }
-        history.append(message(n, 8, "assistant", now, -200, [["type": "text", "text": "Issue 42 covers it."]]))
+        history.append(message(n, 8, "assistant", now, -250, [
+            ["type": "tool-call", "tool_call_id": "find", "tool_name": "find_tools", "args": ["queries": ["issues"]]],
+        ]))
+        history.append(message(n, 9, "tool", now, -245, [[
+            "type": "tool-result", "tool_call_id": "find", "tool_name": "find_tools",
+            "result": ["matches": [
+                ["name": "\(servers[0].slug)__search_issues", "description": "Searches issues."],
+                ["name": "\(servers[1].slug)__create_issue", "description": "Creates an issue in the given project.\n\nThe title is required. The description takes Markdown, and labels, an assignee and a priority are optional. Returns the new issue with its identifier and URL, so later calls can refer to it."],
+                ["name": "execute", "description": "Runs a command in the workspace."],
+            ]],
+        ]]))
+        history.append(message(n, 10, "assistant", now, -200, [["type": "text", "text": "Issue 42 covers it."]]))
         return model(n, chat, history)
     }
 

@@ -20,10 +20,16 @@ extension ComposerModel {
     /// Tool cards look servers up among all of them, not the enabled ones,
     /// so a call keeps its icon after the server is turned off.
     var mcpIcons: [String: String] {
-        guard let organizationID,
-              let servers = cache.data(.mcpServerConfigs(organizationID: organizationID), as: [MCPServerConfig].self)
-        else { return [:] }
-        return Dictionary(servers.filter { !$0.iconURL.isEmpty }.map { ($0.id, $0.iconURL) }) { first, _ in first }
+        Dictionary(allMCPServers.filter { !$0.iconURL.isEmpty }.map { ($0.id, $0.iconURL) }) { first, _ in first }
+    }
+
+    var mcpSlugIcons: [String: String] {
+        Dictionary(allMCPServers.map { ($0.slug, $0.iconURL) }) { first, _ in first }
+    }
+
+    private var allMCPServers: [MCPServerConfig] {
+        guard let organizationID else { return [] }
+        return cache.data(.mcpServerConfigs(organizationID: organizationID), as: [MCPServerConfig].self) ?? []
     }
 
     /// The plus menu's MCP row and the MCP chip show once a server is

@@ -415,6 +415,25 @@ struct WorkspaceToolPresenterTests {
         #expect(rows[1].detail == nil)
     }
 
+    @Test("find_tools rows take the icon of the server with the longest matching slug")
+    func findToolsServerIcons() throws {
+        var context = ToolPresentationContext()
+        context.mcpSlugIcons = ["git": "/icon/git.svg", "git__hub": "/icon/github.svg", "plain": ""]
+        let names = ["git__hub__search", "git__log", "plain__run", "gitlab__run", "execute"]
+        let call = tool(
+            "find_tools",
+            args: .object(["queries": .array([.string("run")])]),
+            result: .object(["matches": .array(names.map { .object(["name": .string($0), "description": .string("Runs\n")]) })])
+        )
+        guard case .rows(let rows)? = presentFindTools(call, context)?.body else {
+            Issue.record("expected rows")
+            return
+        }
+        #expect(rows.map(\.toolIcon?.mcpIcon) == ["/icon/github.svg", "/icon/git.svg", nil, nil, nil])
+        #expect(rows.last?.toolIcon?.symbol == toolIconNames["execute"])
+        #expect(rows.first?.detail == "Runs")
+    }
+
     @Test("find_tools singular match, no match and no search terms")
     func findToolsOutcomes() throws {
         let one = try present(tool(

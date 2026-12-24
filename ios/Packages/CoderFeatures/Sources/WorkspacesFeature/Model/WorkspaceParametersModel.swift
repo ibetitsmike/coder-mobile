@@ -554,7 +554,7 @@ public final class WorkspaceParametersModel: Identifiable, Hashable {
         }
     }
 
-    private static func sorted(_ parameters: [PreviewParameter]) -> [PreviewParameter] {
+    static func sorted(_ parameters: [PreviewParameter]) -> [PreviewParameter] {
         parameters.enumerated()
             .sorted { ($0.element.order, $0.offset) < ($1.element.order, $1.offset) }
             .map(\.element)
@@ -595,7 +595,7 @@ public final class WorkspaceParametersModel: Identifiable, Hashable {
     }
 
     /// Options show their names; a multi-select's JSON array shows each.
-    private static func displayValue(_ raw: String, parameter: PreviewParameter) -> String {
+    static func displayValue(_ raw: String, parameter: PreviewParameter) -> String {
         let values: [String] = if parameter.formType == "multi-select" || parameter.formType == "tag-select",
                                   let list = try? JSONDecoder().decode([String].self, from: Data(raw.utf8)) {
             list

@@ -76,6 +76,9 @@ public struct ToolPresentationContext: Hashable, Sendable {
     public var previewAccess: ToolPreviewAccess?
     /// The `icon_url` of each MCP server that has one, keyed by server ID.
     public var mcpIcons: [String: String] = [:]
+    /// The `icon_url` of every MCP server, empty without one, keyed by the
+    /// slug its tools' names start with.
+    public var mcpSlugIcons: [String: String] = [:]
 
     public init() {}
 
@@ -144,13 +147,24 @@ public struct ToolRow: Hashable, Sendable {
     public var detail: String?
     public var isMonospaced: Bool
     public var link: ToolRowLink?
+    /// Set for a matched tool, whose long description opens on a tap.
+    public var toolIcon: ToolRowIcon?
 
-    public init(title: String, detail: String? = nil, isMonospaced: Bool = false, link: ToolRowLink? = nil) {
+    public init(
+        title: String, detail: String? = nil, isMonospaced: Bool = false, link: ToolRowLink? = nil, toolIcon: ToolRowIcon? = nil
+    ) {
         self.title = title
         self.detail = detail
         self.isMonospaced = isMonospaced
         self.link = link
+        self.toolIcon = toolIcon
     }
+}
+
+/// A matched tool's icon: its MCP server's, else its symbol.
+public struct ToolRowIcon: Hashable, Sendable {
+    public var symbol: String
+    public var mcpIcon: String?
 }
 
 /// Where a listing row goes when tapped.

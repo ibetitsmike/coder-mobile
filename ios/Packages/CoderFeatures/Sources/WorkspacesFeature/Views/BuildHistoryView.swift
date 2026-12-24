@@ -224,17 +224,7 @@ struct WorkspaceBuildScreen: View {
                 .accessibilityElement(children: .combine)
                 .surfaceListRow()
                 ForEach(model.stats()) { stat in
-                    LabeledContent {
-                        Text(verbatim: stat.value)
-                            .coderTextStyle(.callout)
-                            .foregroundStyle(CoderColor.contentPrimary)
-                            .multilineTextAlignment(.trailing)
-                    } label: {
-                        Text(verbatim: stat.label)
-                            .coderTextStyle(.callout)
-                            .foregroundStyle(CoderColor.contentSecondary)
-                    }
-                    .surfaceListRow()
+                    fact(stat.label, stat.value)
                 }
             }
             if let command = model.orphanCommand {
@@ -255,6 +245,7 @@ struct WorkspaceBuildScreen: View {
                 }
             }
             BuildLogSection(log: model.log, isActive: jobStatus == .running || jobStatus == .pending)
+            parameters
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
@@ -268,6 +259,44 @@ struct WorkspaceBuildScreen: View {
             }
         }
         .onAppear { model.start() }
+    }
+
+    private func fact(_ label: String, _ value: String?) -> some View {
+        LabeledContent {
+            Text(verbatim: value ?? L10n.string("parameters.hiddenValue"))
+                .coderTextStyle(.callout)
+                .foregroundStyle(value == nil ? CoderColor.contentSecondary : CoderColor.contentPrimary)
+                .multilineTextAlignment(.trailing)
+        } label: {
+            Text(verbatim: label)
+                .coderTextStyle(.callout)
+                .foregroundStyle(CoderColor.contentSecondary)
+        }
+        .surfaceListRow()
+    }
+
+    @ViewBuilder
+    private var parameters: some View {
+        if model.parametersFailed || !model.parameters.isEmpty {
+            Section {
+                if model.parametersFailed {
+                    HStack {
+                        Text(verbatim: L10n.string("buildDetail.parametersFailed"))
+                            .coderTextStyle(.callout)
+                            .foregroundStyle(CoderColor.contentSecondary)
+                        Spacer(minLength: CoderMetrics.space8)
+                        Button(L10n.string("error.retry")) { model.loadParameters() }
+                            .buttonStyle(.plain)
+                            .coderTextStyle(.rowTitle, size: 15)
+                            .foregroundStyle(CoderColor.contentLink)
+                    }
+                    .surfaceListRow()
+                }
+                ForEach(model.parameters) { fact($0.title, $0.value) }
+            } header: {
+                SectionLabel(L10n.string("buildDetail.parameters")).padding(.horizontal, -16)
+            }
+        }
     }
 
     /// The web sets the command in code. Its hyphens do not break, so

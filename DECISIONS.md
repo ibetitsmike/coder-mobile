@@ -1422,3 +1422,14 @@ The product owner wants the model and the MCP pill to always fit in the composer
 - Android's "Switch deployment" on Welcome has no iOS twin, because iOS starts at
   the deployment URL when accounts are saved. There a recent deployment that is
   still signed in now opens without the browser.
+
+### P50 iOS: found tools, build parameters and dashboard links (2026-12-24)
+
+- A `find_tools` result shows each tool with its MCP server's logo, as on Android
+  (P44). The server is the one with the longest slug that starts the tool's name.
+  A description past three lines opens on a tap.
+- Build #N lists the parameter values the build ran with, as on Android (P25). A
+  value the template version masks, does not describe, or cannot be asked about
+  reads "Value hidden".
+- Settings links to the dashboard's account and security pages, and Notifications
+  to its notification settings. The demo has none of them.
