@@ -1463,3 +1463,13 @@ A file that goes to the chat's workspace has no size cap in the app.
   queues the file for the next send.
 - A file queued in New chat reads "Waiting to upload...", not "In workspace".
 - An upload does not go on while iOS suspends the app.
+
+A stopped workspace also takes files, in a chat and in New chat.
+
+- The chip offers "Start workspace", or "Update and start" when the template
+  requires its active version. It starts at once, without the workspace page's
+  question about one-time parameters. A start that fails shows why on the chip.
+- The upload begins by itself once an agent connects, whoever started the
+  workspace. In New chat the file then waits for the chat, as before.
+- Send leaves a file out while its workspace is stopped, with the usual notice,
+  and waits while the workspace starts.
