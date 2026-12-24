@@ -116,6 +116,8 @@ public final class ComposerModel {
     public internal(set) var compactionThresholdError: String?
     public let dictation: DictationModel
     public let setup: AgentSetupModel
+    /// Starts the chat's workspace for a file that waits on it.
+    public let workspaceStart: WorkspaceStartModel
 
     /// A send, edit, queued save, interrupt, compact or clear is in flight
     /// (`isSubmissionPending`, `AgentChatPage.tsx:503-509`).
@@ -187,6 +189,11 @@ public final class ComposerModel {
         chatID = conversation.chatID
         dictation = DictationModel(engine: dictationEngine)
         setup = AgentSetupModel(service: service.setup, cache: cache)
+        workspaceStart = WorkspaceStartModel(
+            cache: cache,
+            workspace: { [weak conversation] in conversation?.buildLogs.watchedWorkspace() },
+            startBuild: service.startWorkspace
+        )
         self.voiceModeEngine = voiceModeEngine
         self.conversation = conversation
         self.service = service
@@ -844,6 +851,7 @@ public final class ComposerModel {
     public func endVisit() {
         requestInFlight = nil
         isVisitEnded = true
+        cancelUploads(Array(uploadTasks.keys))
     }
 
     /// Sends the answer to an `ask_user_question` card

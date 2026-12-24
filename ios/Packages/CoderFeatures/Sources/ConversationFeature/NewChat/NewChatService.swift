@@ -18,6 +18,7 @@ public struct NewChatService: Sendable {
     public var uploadFile: @Sendable (_ organizationID: String, _ name: String, _ contentType: String, Data) async throws -> UploadChatFileResponse
     public var createChat: @Sendable (CreateChatRequest) async throws -> Chat
     public var uploadWorkspaceFile: @Sendable (_ chatID: String, _ name: String, _ contentType: String, Data, _ progress: @escaping @Sendable (_ fraction: Double) -> Void) async throws -> UploadChatWorkspaceFileResponse
+    public var startWorkspace: @Sendable (_ workspaceID: String, _ templateVersionID: String) async throws -> WorkspaceBuild
     public var sendMessage: @Sendable (_ chatID: String, CreateChatMessageRequest) async throws -> Void
     public var archiveChat: @Sendable (_ chatID: String) async throws -> Void
     /// The "/" menu's skill lists; a new chat has no commands.
@@ -48,8 +49,10 @@ public struct NewChatService: Sendable {
         setup: AgentSetupService = .member,
         preferences: @escaping @Sendable () async throws -> UserPreferenceSettings = { throw CancellationError() },
         workspaceBuild: @escaping @Sendable (String) async throws -> WorkspaceBuild = { _ in throw CancellationError() },
-        workspaceBuildLogs: @escaping @Sendable (String) async throws -> [ProvisionerJobLog] = { _ in throw CancellationError() }
+        workspaceBuildLogs: @escaping @Sendable (String) async throws -> [ProvisionerJobLog] = { _ in throw CancellationError() },
+        startWorkspace: @escaping @Sendable (String, String) async throws -> WorkspaceBuild = { _, _ in throw CancellationError() }
     ) {
+        self.startWorkspace = startWorkspace
         self.setup = setup
         self.preferences = preferences
         self.workspaceBuild = workspaceBuild
@@ -107,7 +110,8 @@ public struct NewChatService: Sendable {
             setup: .live(client: client),
             preferences: { try await client.send(API.getUserPreferenceSettings()) },
             workspaceBuild: { try await client.send(API.getWorkspaceBuild(buildID: $0)) },
-            workspaceBuildLogs: { try await client.send(API.getWorkspaceBuildLogs(buildID: $0)) }
+            workspaceBuildLogs: { try await client.send(API.getWorkspaceBuildLogs(buildID: $0)) },
+            startWorkspace: { try await client.send(API.startWorkspace(workspaceID: $0, templateVersionID: $1)) }
         )
     }
 }

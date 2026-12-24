@@ -243,7 +243,8 @@ struct AttachmentStrip: View {
                         AttachmentChip(
                             attachment: attachment,
                             onRemove: { model.removeAttachment(attachment.id) },
-                            onRetry: model.canRetryAttachment(attachment) ? { model.retryAttachment(attachment.id) } : nil
+                            onRetry: model.canRetryAttachment(attachment) ? { model.retryAttachment(attachment.id) } : nil,
+                            onStartWorkspace: { model.workspaceStart.start() }
                         ) {
                             await model.pasteInline(attachment.id, loading: $0, replacing: selection)
                         }
@@ -360,6 +361,7 @@ struct AttachmentChip: View {
     let onRemove: () -> Void
     /// Nil when the file cannot upload again.
     var onRetry: (() -> Void)?
+    var onStartWorkspace: () -> Void = {}
     /// Inserts a `text/plain` file's text into the editor, given a loader
     /// of the text that returns nil when it cannot be read.
     var onPasteInline: (@MainActor (_ load: @MainActor () async -> String?) async -> Void)?
@@ -527,9 +529,22 @@ struct AttachmentChip: View {
                 if let status = statusLine {
                     Text(verbatim: status)
                         .coderTextStyle(.meta)
-                        .foregroundStyle(attachment.isFailed ? CoderColor.destructive : CoderColor.contentSecondary)
-                        .lineLimit(attachment.isFailed ? 4 : 2)
+                        .foregroundStyle(showsError ? CoderColor.destructive : CoderColor.contentSecondary)
+                        .lineLimit(statusWraps ? 4 : 2)
                         .fixedSize(horizontal: false, vertical: true)
+                }
+                if case .workspaceStopped(_, let updates) = attachment.status {
+                    Button(action: onStartWorkspace) {
+                        Text(verbatim: L10n.string(updates ? "composer.workspace.updateAndStart" : "composer.workspace.start"))
+                            .coderTextStyle(.caption)
+                            .foregroundStyle(CoderColor.contentLink)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 4)
+                            .background(Capsule().fill(CoderColor.contentLink.opacity(0.16)))
+                            .frame(minHeight: 36)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
                 }
             }
             .frame(width: statusWraps ? 200 * nameScale : nil, alignment: .leading)
@@ -575,7 +590,12 @@ struct AttachmentChip: View {
 
     /// The row scrolls sideways, so text only wraps at a set width.
     private var statusWraps: Bool {
-        attachment.isFailed || (attachment.route == .workspace && dynamicTypeSize.isAccessibilitySize)
+        attachment.isFailed || attachment.status == .waitingForWorkspace || (attachment.route == .workspace && dynamicTypeSize.isAccessibilitySize)
+    }
+
+    private var showsError: Bool {
+        if case .workspaceStopped(let error, _) = attachment.status { return error != nil }
+        return attachment.isFailed
     }
 
     private var statusLine: String? {
@@ -590,6 +610,8 @@ struct AttachmentChip: View {
             case .processing, .uploading:
                 guard let fraction = attachment.uploadedFraction else { return L10n.string("composer.workspace.uploading") }
                 return L10n.format("composer.workspace.uploadingPercent", Int((fraction * 100).rounded()))
+            case .waitingForWorkspace: return L10n.string("composer.workspace.starting")
+            case .workspaceStopped(let error, _): return error ?? L10n.string("composer.workspace.stopped")
             case .uploaded:
                 // New chat uploads once the chat exists.
                 return L10n.string(attachment.workspaceFile == nil ? "composer.workspace.waiting" : "composer.workspace.uploaded")
