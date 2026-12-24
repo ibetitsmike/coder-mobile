@@ -57,8 +57,9 @@ internal class ReceiptCache {
         val cached = remember(this, row.key, input) { entries.get(row.key)?.takeIf { it.first == input }?.second }
         val summary by key(this, row.key) {
             produceState(cached, input) {
-                value = cached ?: withContext(Dispatchers.Default) { input.summarize() }.also {
-                    if (!input.live) entries.put(row.key, input to it)
+                val previous = value
+                value = cached ?: withContext(Dispatchers.Default) { input.summarize(previous) }.also {
+                    if (input.newest == null) entries.put(row.key, input to it)
                 }
             }
         }
@@ -125,8 +126,8 @@ private fun ReceiptButton(row: TranscriptRow, lines: List<ReceiptLine>, labels: 
     val descriptions = lines.mapIndexed { index, line -> line.description(labels[index]) }
     val name = (listOfNotNull(header.spoken.takeUnless { single }) + descriptions + listOfNotNull(
         tally.takeIf { it.isNotEmpty() }?.joinToString(", "))).joinToString(". ", postfix = ".")
-    // A clock tick changes the accessible name, not the live region.
-    val activity = if (row.working) lines.map { it.call?.tool?.id ?: "thinking" } else null
+    // Only a new step changes the live region, not a clock tick, a step that ends or the wait for the next one.
+    val activity = if (row.working) lines.lastOrNull { it.call != null }?.call?.tool?.id else null
     var previous by remember { mutableStateOf(activity) }
     val announce = previous != activity
     SideEffect { previous = activity }
