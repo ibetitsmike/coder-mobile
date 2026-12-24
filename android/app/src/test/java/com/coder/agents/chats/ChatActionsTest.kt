@@ -26,7 +26,7 @@ class ChatActionsTest {
         assertEquals("branch", root.headBranch)
         assertEquals(listOf(ChatAction.CopyId, ChatAction.CopyBranch), root.actions("someone", false))
         assertEquals(listOf(ChatAction.Unpin, ChatAction.MarkUnread, ChatAction.Rename, ChatAction.Move,
-            ChatAction.CopyId, ChatAction.CopyBranch, ChatAction.Archive), root.actions("me", false))
+            ChatAction.CopyId, ChatAction.CopyBranch, ChatAction.Archive, ChatAction.ArchiveAndDelete), root.actions("me", false))
         assertFalse(root.enabled(ChatAction.Archive))
         assertEquals(listOf(ChatAction.MarkRead, ChatAction.Rename, ChatAction.CopyId), root.children.single().actions("me", false))
         assertEquals(listOf(ChatAction.CopyId), chat.copy(ownerId = null).actions("me", false))
@@ -35,6 +35,16 @@ class ChatActionsTest {
         assertEquals(listOf(ChatAction.CopyId), chat.actions("someone", false, listRow = false, windows = true))
         assertEquals(listOf(ChatAction.CopyId, ChatAction.Unarchive), chat.copy(archived = true).actions("me", true))
         assertEquals(listOf(ChatAction.MarkUnread, ChatAction.CopyId, ChatAction.Unarchive), chat.copy(archived = true).actions("me", false))
+    }
+
+    @Test fun `deleting the workspace needs an own root chat with one that could be archived`() {
+        val bound = chat.copy(workspaceId = "w")
+        assertEquals(listOf(ChatAction.Archive, ChatAction.ArchiveAndDelete), bound.actions("me", true).takeLast(2))
+        assertFalse(ChatAction.ArchiveAndDelete in chat.actions("me", true))
+        assertFalse(ChatAction.ArchiveAndDelete in bound.copy(archived = true).actions("me", true))
+        assertFalse(ChatAction.ArchiveAndDelete in bound.copy(parentId = "root").actions("me", true))
+        assertFalse(ChatAction.ArchiveAndDelete in bound.actions("someone", true))
+        assertFalse(bound.copy(status = ChatStatus.Running).enabled(ChatAction.ArchiveAndDelete))
     }
 
     @Test fun `an active child takes precedence over paused when deciding whether the family may move`() {

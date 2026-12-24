@@ -1,5 +1,6 @@
 package com.coder.agents.ui
 
+import android.content.Context
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -8,6 +9,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -23,6 +25,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
@@ -32,6 +35,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
@@ -44,9 +50,14 @@ import com.coder.agents.R
 import com.coder.agents.conversation.LineComment
 import com.coder.agents.git.*
 import com.coder.agents.ui.theme.CoderTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
 
 @Composable
-internal fun GitFileView(file: DiffFile, comment: LineComment?, pending: List<LineComment>, editable: Boolean, pane: Boolean,
+internal fun GitFileView(file: DiffFile, comment: LineComment?, pending: List<LineComment>, style: DiffStyle, editable: Boolean, pane: Boolean,
     onChange: (LineComment?) -> Unit, onAdd: (LineComment) -> Unit, onBack: () -> Unit,
     previewList: @Composable () -> Unit, heading: @Composable () -> Unit, footer: @Composable () -> Unit) {
     val colors = CoderTheme.colors
@@ -54,7 +65,20 @@ internal fun GitFileView(file: DiffFile, comment: LineComment?, pending: List<Li
     val list = rememberLazyListState()
     val horizontal = rememberScrollState()
     var expanded by rememberSaveable { mutableStateOf(false) }
-    val content: @Composable ColumnScope.() -> Unit = {
+    val rows = file.computed<List<SplitRow>?>(null) { splitRows() }
+    // The layout that the list's position is for.
+    var placed by rememberSaveable { mutableStateOf(false) }
+    val content: @Composable ColumnScope.(Boolean) -> Unit = { wide ->
+        val split = wide && style.split
+        // The button, a resize and a rotation all change the layout. Keep the line at the top.
+        if (rows != null) SideEffect {
+            if (placed != split) {
+                val top = list.firstVisibleItemIndex
+                val target = if (split) rows.indexOfFirst { it.left == top || it.right == top } else rows.getOrNull(top)?.let { it.left ?: it.right }
+                if (target != null && target >= 0) list.requestScrollToItem(target)
+                placed = split
+            }
+        }
         Row(Modifier.fillMaxWidth().padding(end = 16.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back)) }
@@ -65,6 +89,11 @@ internal fun GitFileView(file: DiffFile, comment: LineComment?, pending: List<Li
                     maxLines = 3, overflow = TextOverflow.Ellipsis)
                 if (file.additions != 0 || file.deletions != 0) LineCounts(file.additions, file.deletions)
             }
+            if (wide && file.lines.isNotEmpty()) IconToggleButton(checked = style.split, onCheckedChange = style::choose,
+                colors = IconButtonDefaults.iconToggleButtonColors(checkedContainerColor = colors.surfaceSelected,
+                    checkedContentColor = colors.contentPrimary)) {
+                Icon(painterResource(R.drawable.ic_columns), stringResource(R.string.git_split_diff), Modifier.size(20.dp))
+            }
         }
         HorizontalDivider(color = colors.borderDefault)
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -73,19 +102,26 @@ internal fun GitFileView(file: DiffFile, comment: LineComment?, pending: List<Li
                 !expanded && file.large -> OutlinedButton(onClick = { expanded = true }) {
                     Text(stringResource(R.string.git_show_diff))
                 }
-                else -> GitDiff(file, pending, comment, editable && comment == null, list, horizontal, onChange)
+                !split -> GitDiff(file, null, pending, comment, editable && comment == null, list, horizontal, onChange)
+                rows != null -> GitDiff(file, rows, pending, comment, editable && comment == null, list, horizontal, onChange)
             }
         }
         if (comment != null) GitComment(comment, editable, onChange, onAdd)
         else if (pane) footer()
     }
+    val sized: @Composable () -> Unit = {
+        BoxWithConstraints {
+            val wide = maxWidth >= railThreshold
+            Column { content(wide) }
+        }
+    }
     val detail: @Composable () -> Unit = {
         BackReveal(comment?.reference, onBack, animate = comment == null, destination = if (pane) previewList else null) { frame ->
             if (pane) Column(frame) {
                 if (comment == null) heading()
-                content()
+                sized()
             } else Surface(frame, color = colors.surfacePrimary) {
-                Column(Modifier.safeDrawingPadding(), content = content)
+                Box(Modifier.safeDrawingPadding()) { sized() }
             }
         }
     }
@@ -98,25 +134,46 @@ internal fun GitFileView(file: DiffFile, comment: LineComment?, pending: List<Li
     }
 }
 
+// Worked out off the main thread, because a file can have thousands of lines.
 @Composable
-private fun GitDiff(file: DiffFile, pending: List<LineComment>, comment: LineComment?, editable: Boolean,
+private fun <T> DiffFile.computed(initial: T, compute: suspend DiffFile.(Context) -> T): T {
+    val context = LocalContext.current
+    return key(this) { produceState(initial) { value = withContext(Dispatchers.Default) { compute(context) } }.value }
+}
+
+private suspend fun DiffFile.words(context: Context): Map<Int, List<IntRange>> {
+    val job = currentCoroutineContext()
+    return emphasis(isPlainText = {
+        val types = JSONObject(context.assets.open("filetypes.json").bufferedReader().use { it.readText() }).getJSONObject("types")
+        listOfNotNull(path, oldPath).all { types.fileLanguage(it) == null }
+    }, job::ensureActive)
+}
+
+@Composable
+private fun GitDiff(file: DiffFile, split: List<SplitRow>?, pending: List<LineComment>, comment: LineComment?, editable: Boolean,
     list: LazyListState, horizontal: ScrollState, onSelect: (LineComment) -> Unit) {
     val markers = remember(file, pending) { file.markedLines(pending) }
     val selection = remember(file, comment?.reference) { file.markedLines(listOfNotNull(comment)) }
     var drag by remember(file) { mutableStateOf<IntRange?>(null) }
     val select by rememberUpdatedState(onSelect)
-    val range = if (!editable) Modifier else Modifier.pointerInput(file) {
-        fun line(y: Float) = list.layoutInfo.visibleItemsInfo.firstOrNull { y >= it.offset && y < it.offset + it.size }?.index
+    val words = file.computed(emptyMap()) { words(it) }
+    val range = if (!editable) Modifier else Modifier.pointerInput(file, split) {
+        var left = false
+        fun line(y: Float): Int? {
+            val row = list.layoutInfo.visibleItemsInfo.firstOrNull { y >= it.offset && y < it.offset + it.size }?.index
+            return if (split == null || row == null) row else if (left) split[row].left else split[row].right
+        }
         var start: Int? = null
         var end: Int? = null
         detectDragGesturesAfterLongPress(onDragStart = { position ->
+            left = position.x < size.width / 2
             start = line(position.y)?.takeIf { file.lines[it].number != null }
             end = start
             drag = start?.let { it..it }
         }, onDragCancel = { drag = null }, onDragEnd = {
             val from = start
             val to = end
-            if (from != null && to != null) file.reference(from, to)?.let { select(LineComment(it)) }
+            if (from != null && to != null) file.reference(from, to, left.takeIf { split != null })?.let { select(LineComment(it)) }
             drag = null
         }) { change, _ ->
             val from = start ?: return@detectDragGesturesAfterLongPress
@@ -138,13 +195,28 @@ private fun GitDiff(file: DiffFile, pending: List<LineComment>, comment: LineCom
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr, LocalViewConfiguration provides targets) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val width = maxWidth
-            LazyColumn(Modifier.fillMaxSize().horizontalScroll(horizontal).then(range), state = list) {
-                itemsIndexed(file.lines) { index, line ->
-                    val click = if (editable && line.number != null) Modifier.clickable {
-                        file.reference(index, index)?.let { onSelect(LineComment(it)) }
-                    } else Modifier
-                    GitLine(line, index in markers, index in selection || drag?.contains(index) == true,
-                        Modifier.widthIn(min = width).heightIn(min = height).then(click))
+            @Composable
+            fun side(index: Int, modifier: Modifier, wraps: Boolean = false, old: Boolean? = null) {
+                val line = file.lines[index]
+                val number = when (old) { true -> line.oldNumber; false -> line.newNumber; null -> line.number }
+                val click = if (editable && number != null) Modifier.clickable {
+                    file.reference(index, index, old)?.let { onSelect(LineComment(it)) }
+                } else Modifier
+                GitLine(line, index in markers, index in selection || drag?.contains(index) == true,
+                    modifier.heightIn(min = height).then(click), words[index].orEmpty(), wraps, number)
+            }
+            if (split == null) LazyColumn(Modifier.fillMaxSize().horizontalScroll(horizontal).then(range), state = list) {
+                items(file.lines.size) { side(it, Modifier.widthIn(min = width)) }
+            } else LazyColumn(Modifier.fillMaxSize().then(range), state = list) {
+                items(split) { (left, right) ->
+                    if (left != null && file.lines[left].number == null) side(left, Modifier.fillMaxWidth(), wraps = true)
+                    else Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+                        val half = Modifier.weight(1f).fillMaxHeight()
+                        val missing = half.background(CoderTheme.colors.surfaceSecondary)
+                        if (left == null) Spacer(missing) else side(left, half, wraps = true, old = true)
+                        VerticalDivider(color = CoderTheme.colors.borderDefault)
+                        if (right == null) Spacer(missing) else side(right, half, wraps = true, old = false)
+                    }
                 }
             }
         }
@@ -154,13 +226,14 @@ private fun GitDiff(file: DiffFile, pending: List<LineComment>, comment: LineCom
 @Composable
 internal fun InlineFileDiff(file: DiffFile) {
     val height = with(LocalDensity.current) { CoderTheme.type.diff.lineHeight.toDp() }
+    val words = file.computed(emptyMap()) { words(it) }
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         BoxWithConstraints(Modifier.fillMaxWidth().heightIn(max = height * 6)) {
             val width = maxWidth
             SelectionContainer {
                 LazyColumn(Modifier.horizontalScroll(rememberScrollState())) {
-                    itemsIndexed(file.lines) { _, line ->
-                        GitLine(line, marked = false, selected = false, Modifier.widthIn(min = width).heightIn(min = height))
+                    itemsIndexed(file.lines) { index, line ->
+                        GitLine(line, marked = false, selected = false, Modifier.widthIn(min = width).heightIn(min = height), words[index].orEmpty())
                     }
                 }
             }
@@ -169,10 +242,11 @@ internal fun InlineFileDiff(file: DiffFile) {
 }
 
 @Composable
-private fun GitLine(line: DiffLine, marked: Boolean, selected: Boolean, modifier: Modifier) {
+private fun GitLine(line: DiffLine, marked: Boolean, selected: Boolean, modifier: Modifier, words: List<IntRange>,
+    wraps: Boolean = false, number: Int? = line.number) {
     val colors = CoderTheme.colors
-    val style = CoderTheme.type.diff
-    val number = line.number
+    // Untrimmed, so a wrapped line keeps its distance from the next one.
+    val style = CoderTheme.type.diff.copy(lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None))
     val background = when {
         selected -> colors.surfaceSelected
         line.kind == '+' -> colors.gitAddedSurface
@@ -184,15 +258,18 @@ private fun GitLine(line: DiffLine, marked: Boolean, selected: Boolean, modifier
     val label = number?.let { stringResource(R.string.git_line_number, it) + " $sign ${line.text}" } ?: line.text
     Row(modifier.clearAndSetSemantics { contentDescription = label }.background(background).drawBehind {
         if (marked || selected) drawRect(colors.contentLink, size = Size(3.dp.toPx(), size.height))
-    }.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    }.padding(horizontal = 6.dp), verticalAlignment = if (wraps) Alignment.Top else Alignment.CenterVertically) {
         if (number != null) {
             Text(number.toString(), style = style, modifier = Modifier.widthIn(min = 34.dp), textAlign = TextAlign.End,
                 color = colors.contentSecondary, softWrap = false)
             Text(sign, style = style, modifier = Modifier.widthIn(min = 16.dp), textAlign = TextAlign.Center,
                 color = if (line.kind == '-') colors.gitDeleted else colors.gitAdded)
         }
-        Text(line.text, style = style, color = if (number == null) colors.contentSecondary else colors.contentPrimary,
-            softWrap = false)
+        val emphasis = if (line.kind == '-') colors.gitDeletedEmphasis else colors.gitAddedEmphasis
+        val text = remember(line.text, words, emphasis) {
+            AnnotatedString(line.text, words.map { AnnotatedString.Range(SpanStyle(background = emphasis), it.first, it.last + 1) })
+        }
+        Text(text, style = style, color = if (number == null) colors.contentSecondary else colors.contentPrimary, softWrap = wraps)
     }
 }
 

@@ -102,6 +102,19 @@ internal fun DeleteWorkspaceDialog(row: Workspace, canOrphan: Boolean, now: Inst
     }
 }
 
+// ArchiveAndDeleteWorkspaceDialog.tsx.
+@Composable
+internal fun ArchiveAndDeleteDialog(name: String, dismiss: () -> Unit, confirm: () -> Unit) {
+    val colors = CoderTheme.colors
+    val type = CoderTheme.type
+    DeleteDialog(stringResource(R.string.action_archive_delete_title), name, stringResource(R.string.ws_delete_name),
+        R.string.ws_delete_mismatch, dismiss, confirm) {
+        Text(stringResource(R.string.action_archive_delete_irreversible), color = colors.contentPrimary, style = type.listTitle)
+        Text(stringResource(R.string.action_archive_delete_info), color = colors.contentSecondary, style = type.bodySmall)
+        Text(stringResource(R.string.ws_delete_type, name), style = type.body)
+    }
+}
+
 // DeleteDialog.tsx for a project.
 @Composable
 internal fun DeleteProjectDialog(project: ChatProject, deleting: Boolean, error: String?, dismiss: () -> Unit, confirm: () -> Unit) {

@@ -91,10 +91,14 @@ Android also lists them: press **Meta-/**.
 A terminal sends the Ctrl keys to its shell. Hold Shift too for the app's
 shortcut there, such as **Ctrl-Shift-K**.
 
-In a chat, tap a work summary to see the agent's steps and their output.
+In a chat, tap a work summary to see the agent's steps and their output. While
+the agent works, the summary lists its newest three steps.
 A single tool gets one line. Longer runs highlight up to two items,
 such as an edit or a failed command. The header counts model steps, while the totals count tool calls. A step can run several commands.
 Retried failures still count in the total. Canceled commands do not.
+
+The arrows below your messages jump to your previous or next message, and
+load earlier messages when needed.
 
 In **Settings > Skills**, tap a personal skill to edit its `SKILL.md` or
 choose **Add skill** to paste or import a file. Use the switches to control
@@ -189,6 +193,13 @@ when the chat and its subagents permit it. A pinned chat offers **Move up**
 and **Move down** in the sheet and as row actions for TalkBack. They hide at
 the ends of the pinned list and while a search, a project or a result filter
 narrows it.
+In the chat list, swipe a chat toward the start for **Archive** and **Pin**, or
+toward the end to mark it read or unread. A swipe across most of the row runs
+the outer action at once.
+
+**Archive & delete workspace** archives a chat and then deletes its workspace.
+You type the workspace name first, unless the workspace was created for the
+chat. If the delete fails, the chat stays archived and a notice says so.
 Search can find archived chats to unarchive. To request a suggested title,
 choose **Rename**, then **Generate**. Nothing changes until you tap **Save**.
 Copy the chat ID or branch and open linked pull requests from the same sheet.
@@ -276,7 +287,10 @@ for each chat. Branches start collapsed. The button beside a heading moves the
 section up or down, and the order is saved to your account. The **Git** tab lists tracked branches, pull requests and
 working changes from a connected workspace. A chat reopens on the tab you used
 last. Tap a file to read its diff or
-open it directly from a file edit card. In your own chat, tap a source line
+open it directly from a file edit card. Changed words stand out within
+their lines. Where the diff is at least 600 dp wide, **Show both sides** puts
+the old and the new lines next to each other, and the app remembers the choice.
+In your own chat, tap a source line
 or hold and drag across lines to comment. **Add to chat** puts the selection
 and note in your draft. **Commit** adds a request for the agent to commit and
 push. Neither action sends a message. Review the draft before tapping Send.
@@ -286,6 +300,11 @@ own terminal tabs. Hold a tab to close it. A stopped workspace can be started
 there. **Add panel** (the plus button on a phone) opens a new terminal, the
 workspace's apps and its listening ports. Apps and ports open in the browser,
 and an app that runs a command opens in a terminal tab.
+
+Tap the workspace name below the chat's title for the workspace's apps, ports
+and terminal, its SSH command and its page. **Open ports** also manages port
+sharing. In a chat you own, **Detach workspace** removes the workspace from the
+chat and keeps the messages.
 
 On deployments with the `open-preview` experiment, **Open preview** on the
 agent's preview card shows the page in the **Preview** tab. Only the workspace's
@@ -337,14 +356,20 @@ lines of a text and, before you send it, a frame of a video. Tap one to open it
 on the whole screen, and swipe to reach the others in the same message, answer
 or draft. Pinch or double tap to zoom into pictures and PDFs. Other files
 download when tapped, and the download button saves any of them. An answer's
-files are behind its **Attachments** button.
+files are behind its **Attachments** button. A picture that a tool returns, such as
+a screenshot, shows in the tool's step and opens the same way.
 
 Chat attachments upload as soon as you select them. Other file types, such
 as ZIP archives, require a running workspace. If the attached workspace is
 stopped, choose **Start workspace** under the file, and it uploads when the
-workspace is ready. There is no size limit in the app. Keep the app open while a
-big file uploads. In an existing chat they upload to that workspace immediately. In a new chat the upload waits until
+workspace is ready. There is no size limit in the app. In an existing chat,
+files upload to the workspace immediately. In a new chat they wait until
 creation. Removing a reference does not delete a file from the workspace.
+
+On Android 14 and later an upload goes on after you leave the app, and a
+notification shows its progress. Closing the app from the recent apps ends it
+and drops the file from the draft.
+On Android 13, keep the app open while a big file uploads.
 
 Choose **+ > Workspace** to bind a workspace from the same organization.
 Select it again to detach. A draft's uploaded workspace files are available
@@ -379,6 +404,8 @@ Type `/` to find available skills. If multiple sources share a skill name,
 choose the qualified entry, such as `/project/review`. In an existing chat,
 `/compact` and `/clear` act on conversation context when sent alone and
 when no enabled skill has the same name.
+Tap the context meter to compact or clear the context without typing, or to
+change when it compacts. Your draft stays.
 
 If your project offers actions, tap one in the plus menu to insert a skill
 at the cursor or replace selected text. Long press an action to check its
@@ -394,6 +421,7 @@ Changing organizations keeps your prompt, clears both selections and asks
 before removing attachments tied to the previous organization.
 The first message uses the deployment's available models and your personal
 root override when applicable. Tap the model name to choose another model.
+**Recent** lists the last three models you sent a message with on this device.
 The model list stays open so you can adjust **Effort** at the bottom when
 supported. Tap the checkmark to close it. Bars beside the model name show
 the effort. Long names are shortened to leave room for actions. You can
@@ -478,6 +506,8 @@ terminal open through the forwarded port.
 Active builds stream their output here. Use **History** for past builds, or
 long press a list row for quick actions. Favorite a workspace you own with the
 star on its page or from the quick actions. Favorites come first in the list.
+**Attach to a new chat** in both places opens New chat with your workspace
+selected, in the workspace's organization. It needs permission to create chats.
 Other operations depend on your permissions, the template and the current build. For a dormant workspace, use **Activate** first.
 A running workspace with a deadline shows when it stops. With permission to
 update it, move that time an hour earlier or later on its page.
@@ -495,6 +525,12 @@ If a workspace you own fails while the workspace list is updating, its
 failure notification opens that build's log. **Retry** appears when permitted
 and checks the build and permissions again before changing the workspace.
 The app does not retry failed chat messages automatically.
+
+On deployments with the `enable-ai-workspace-debug` experiment, the page of a
+workspace whose build failed has **Debug with Coder Agents** if you can create
+chats. It opens New chat with a prompt and the build's log as a text file. You
+send the message yourself. Your own New chat draft comes back afterwards, and
+the app does not save changes to this prompt.
 
 ## Build and run
 

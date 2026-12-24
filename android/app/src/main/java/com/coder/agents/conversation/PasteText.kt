@@ -4,12 +4,16 @@ import java.time.LocalDateTime
 
 internal fun pastedAttachment(text: String, now: LocalDateTime = LocalDateTime.now()): DraftFile? {
     if (text.length < 1000 && text.count { it == '\n' } < 9) return null
-    val bytes = text.toByteArray(Charsets.UTF_8)
-    val info = FileInfo("pasted-text-${stamp(now)}.txt", "text/plain", bytes.size.toLong())
-    return DraftFile(PastedTextFile(info, bytes), info)
+    return textAttachment("pasted-text-${stamp(now)}.txt", text)
 }
 
-private class PastedTextFile(private val info: FileInfo, private val bytes: ByteArray) : LocalFile {
+internal fun textAttachment(name: String, text: String): DraftFile {
+    val bytes = text.toByteArray(Charsets.UTF_8)
+    val info = FileInfo(name, "text/plain", bytes.size.toLong())
+    return DraftFile(TextFile(info, bytes), info)
+}
+
+private class TextFile(private val info: FileInfo, private val bytes: ByteArray) : LocalFile {
     override fun describe() = info
     override fun open() = bytes.inputStream()
 }

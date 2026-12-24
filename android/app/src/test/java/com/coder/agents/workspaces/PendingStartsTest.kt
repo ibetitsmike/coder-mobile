@@ -4,6 +4,7 @@ import com.coder.agents.auth.HttpFailure
 import com.coder.agents.auth.SessionExpired
 import java.io.IOException
 import java.net.SocketException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -15,6 +16,7 @@ import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class PendingStartsTest {
     private val dispatcher = StandardTestDispatcher()
     private val saved = mutableMapOf<String, String?>()

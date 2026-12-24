@@ -202,7 +202,7 @@ internal fun SampleGit(composer: SampleComposer, pane: Boolean = false, expanded
     val prompt = stringResource(R.string.git_prompt)
     var panel by retain { mutableStateOf(GitPanel(working, repo.files.first().path.takeIf { expanded })) }
     GitPanelView(views, panel.selected, panel, Result.success(repo.files), waiting = false, editable = true,
-        pane = pane, pending = composer.draft.comments, tab = PanelTab.Git, tabs = { PanelTabs(pane, tab = PanelTab.Git, tabs = listOf(PanelTab.Summary, PanelTab.Git)) {} }, onNavigate = { if (it == null) dismiss() else panel = it },
+        pane = pane, pending = composer.draft.comments, style = remember { DiffStyle() }, tab = PanelTab.Git, tabs = { PanelTabs(pane, tab = PanelTab.Git, tabs = listOf(PanelTab.Summary, PanelTab.Git)) {} }, onNavigate = { if (it == null) dismiss() else panel = it },
         onRefresh = {}, onCommit = { composer.commit(prompt); dismiss() }, onAdd = {
             composer.add(it)
             if (pane) panel = panel.copy(comment = null) else dismiss()

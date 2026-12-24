@@ -5,6 +5,9 @@ import com.coder.agents.auth.OAuth
 import com.coder.agents.auth.Session
 import com.coder.agents.auth.Tokens
 import com.coder.agents.chats.ChatProject
+import com.coder.agents.workspaces.BuildStatus
+import com.coder.agents.workspaces.Workspace
+import com.coder.agents.workspaces.WorkspaceBuild
 import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -15,6 +18,7 @@ import okhttp3.Protocol
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.Buffer
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -47,6 +51,8 @@ class NewChatTest {
     private var startStatus = 201
     private val builds = mutableListOf<JSONObject>()
     private var disk: String? = null
+    private var failure: JSONObject? = failedBuild()
+    private var logReads = 0
     private val photo = DraftFile(null, FileInfo("photo.png", "image/png"), UploadedFile.Chat("photo"))
 
     // Each form reads the disk again, as after a restart of the app.
@@ -74,6 +80,9 @@ class NewChatTest {
                     builds.add(body())
                     startStatus to """{"message":"No quota"}"""
                 }
+                "/api/v2/workspacebuilds/b1", "/api/v2/workspacebuilds/b2" -> failure?.let { 200 to it.toString() } ?: (404 to """{"message":"Gone"}""")
+                "/api/v2/workspacebuilds/b1/logs", "/api/v2/workspacebuilds/b2/logs" -> 200.also { logReads++ } to
+                    JSONArray(listOf(buildLog(1, "Plan", "No quota"))).toString()
                 "/api/v2/users/me/preferences" -> 200 to preferences
                 "/api/v2/chats/files" -> {
                     chatUploads.add(request.url.queryParameter("organization"))
@@ -241,11 +250,13 @@ class NewChatTest {
         assertEquals("s", created.single().getJSONArray("mcp_server_ids").getString(0))
         assertEquals("Denied", form.state.error)
         assertEquals("request", form.state.draft.text)
+        assertTrue(form.recentModels.ids.isEmpty())
         refuse = false
         form.submit(emptyList())
         form.submit(emptyList())
         assertEquals(2, created.size)
         assertEquals("created", form.state.created)
+        assertEquals(listOf("second"), form.recentModels.ids)
         assertEquals("", form.state.draft.text)
         form.clear()
         form.load()
@@ -313,6 +324,95 @@ class NewChatTest {
         assertTrue(form.state.draft.skills.isEmpty())
         form.enter(ChatProject("project-a", "A", "a"))
         assertEquals(ComposerDraft(), form.state.draft)
+    }
+
+    @Test fun `a failed build fills the form and leaves the saved draft alone`() = runBlocking {
+        store().save("new-chat", ComposerDraft("saved"), "a")
+        refuse = false
+        form(drafts = store()).run {
+            load()
+            enter("b1")
+            assertEquals(BuildDebug.Loading, debug)
+            assertEquals(ComposerDraft(), state.draft)
+            loadBuild()
+            load()
+            assertEquals(BuildDebug.Ready, debug)
+            assertEquals(buildDebugPrompt(failedBuild()), state.draft.text)
+            assertTrue(state.canSend)
+            edit { it.changed(it.text + " Please.") }
+            // The screen enters again after a rotation.
+            enter("b1")
+            loadBuild()
+            assertTrue(state.draft.text.endsWith(" Please."))
+            assertEquals(1, logReads)
+            clear()
+            assertNull(debug)
+            assertEquals("saved", state.draft.text)
+            enter("b1")
+            loadBuild()
+            load()
+            submit(emptyList())
+            assertEquals("created", state.created)
+            assertEquals(listOf<String?>("a"), chatUploads)
+            clear()
+        }
+        assertEquals("saved", store().load("new-chat")?.text)
+    }
+
+    @Test fun `a build without a failure or an answer gives the usual form`() = runBlocking {
+        store().save("new-chat", ComposerDraft("saved"), "a")
+        val form = form(drafts = store())
+        failure = failedBuild { put("status", "succeeded") }
+        form.enter("b1")
+        form.loadBuild()
+        assertEquals(BuildDebug.NotFailed(7, "dfraley/my-workspace", "succeeded"), form.debug)
+        assertEquals(0, logReads)
+        assertEquals("saved", form.state.draft.text)
+        failure = null
+        form.enter("b2")
+        form.loadBuild()
+        assertEquals(BuildDebug.Unavailable("Gone"), form.debug)
+        form.load()
+        form.edit { it.changed("saved again") }
+        form.clear()
+        assertEquals("saved again", store().load("new-chat")?.text)
+    }
+
+    @Test fun `a project's form replaces a build's`() = runBlocking {
+        val form = form()
+        form.enter("b1")
+        form.loadBuild()
+        form.enter(ChatProject("project-b", "B", "b"))
+        assertNull(form.debug)
+        assertEquals(ComposerDraft(), form.state.draft)
+    }
+
+    private fun workspace(id: String, organization: String) = Workspace(id, id, "user", "tester", "t", "T",
+        WorkspaceBuild("b", BuildStatus.Running, "start", null, null), organizationId = organization)
+
+    @Test fun `a workspace opens the general form in its organization`() = runBlocking {
+        store().save("new-chat", ComposerDraft("saved", files = listOf(photo)), "a")
+        val form = form(drafts = store())
+        form.enter(workspace("wa", "a"))
+        form.load()
+        assertEquals("wa", form.state.workspace)
+        assertEquals("saved", form.state.draft.text)
+        assertEquals(listOf(photo), form.state.draft.files)
+        form.enter(ChatProject("project-a", "A", "a"))
+        form.load()
+        form.enter(workspace("wb", "b"))
+        assertFalse(form.state.enabled)
+        form.load()
+        assertEquals("b", form.state.organization)
+        assertEquals("wb", form.state.workspace)
+        assertEquals("wb", prefs["agents.selected-workspace-id"])
+        assertEquals("saved", form.state.draft.text)
+        assertNull(form.state.project)
+        form.enter("b1")
+        form.loadBuild()
+        form.enter(workspace("wa", "a"))
+        assertNull(form.debug)
+        assertEquals("saved", form.state.draft.text)
     }
 
     @Test fun `a restart restores the drafts until their chats are created`() = runBlocking {

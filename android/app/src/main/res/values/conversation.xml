@@ -1,7 +1,6 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <string name="conversation_needs_you">Agent needs you</string>
     <string name="conversation_finished">Agent finished</string>
-    <string name="conversation_workspace">%1$s · %2$s</string>
     <string name="conversation_missing">Chat not found</string>
     <string name="conversation_failed">Failed to load chat</string>
     <string name="conversation_error">The chat could not be loaded.</string>
@@ -11,6 +10,8 @@
     <string name="conversation_retry_older">Retry loading earlier messages</string>
     <string name="conversation_edit">Edit message</string>
     <string name="conversation_copy">Copy message</string>
+    <string name="conversation_previous">Jump to previous user message</string>
+    <string name="conversation_next">Jump to next user message</string>
     <string name="conversation_end">Scroll to bottom</string>
     <string name="conversation_malformed">Failed to parse a chat stream update. Reconnecting.</string>
     <string name="conversation_disconnected">Chat stream disconnected. Reconnecting…</string>
@@ -21,6 +22,9 @@
     <string name="conversation_interrupting">Interrupting</string>
     <string name="conversation_running">Running</string>
     <string name="tool_policy">Modified by policy</string>
+    <string name="tool_media_image">Image from tool result</string>
+    <string name="tool_media_unavailable">%1$s content is not previewable.</string>
+    <string name="tool_screenshot_image">Screenshot from computer tool</string>
     <string name="tool_input_heading">Input</string>
     <string name="tool_output_heading">Output</string>
     <string name="tool_asked">Asked: %1$s</string>

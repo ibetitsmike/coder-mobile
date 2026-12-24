@@ -25,6 +25,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -163,6 +164,8 @@ internal fun rememberComposerContext(
         else -> "$description $statusNotes"
     }
     var open by remember { mutableStateOf(false) }
+    var settings by rememberSaveable { mutableStateOf(false) }
+    if (settings && feed != null) CompactionDialog(feed) { settings = false }
     val attention = when {
         pinned?.error != null -> CoderTheme.colors.contentDestructive
         pinned?.dirty == true || issues -> CoderTheme.colors.contentWarning
@@ -177,6 +180,10 @@ internal fun rememberComposerContext(
             RingPopover(usage, meter) {
                 PinnedContextDetails(compaction, pinned, view.contextRefresh, if (view.owned && feed != null) feed::refreshContext else null,
                     onManageServers = onManageServers?.let { manage -> { open = false; manage() } })
+                if (view.owned && feed != null) ContextActions(view, onSettings = { open = false; settings = true }) {
+                    open = false
+                    feed.submit(it)
+                }
             }
         }
     }

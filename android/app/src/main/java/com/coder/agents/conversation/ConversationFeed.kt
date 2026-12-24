@@ -11,6 +11,7 @@ import com.coder.agents.chats.ChatStatus
 import com.coder.agents.chats.ChatSummary
 import com.coder.agents.chats.ChatWatch
 import com.coder.agents.chats.toChatSummary
+import com.coder.agents.git.DiffStyle
 import com.coder.agents.git.GitFeed
 import com.coder.agents.terminal.TerminalHost
 import com.coder.agents.terminal.TerminalTarget
@@ -20,6 +21,7 @@ import com.coder.agents.workspaces.BuildRequests
 import com.coder.agents.workspaces.decodeListeningPorts
 import com.coder.agents.workspaces.PortProtocolPreference
 import com.coder.agents.workspaces.Region
+import com.coder.agents.workspaces.WorkspaceDetailFeed
 import com.coder.agents.workspaces.WorkspaceProxies
 import com.coder.agents.workspaces.validWorkspaceId
 import java.io.IOException
@@ -172,10 +174,13 @@ internal class ConversationFeed(
     terminalFor: ((title: String, TerminalTarget) -> TerminalHost)? = null,
     previewSupport: PreviewSupport? = null,
     val portProtocol: PortProtocolPreference = PortProtocolPreference({ null }, { _, _ -> }),
+    val diffStyle: DiffStyle = DiffStyle(),
+    val recentModels: RecentModels = RecentModels(),
     // Outlives the screen, so a big file keeps uploading through a rotation or a look at another chat.
     private val uploadScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
 ) : ChatFiles {
     val origin get() = session.account.origin
+    val userId get() = session.account.id
     val mcpConnections = session.account.origin.mcpConnections
     @Volatile private var visitMcp: List<String>? = null
     private val requests = ConversationRequests(session.account.origin, id)
@@ -223,6 +228,8 @@ internal class ConversationFeed(
             }
         }
     }
+
+    fun workspaceDetail() = WorkspaceDetailFeed(session, builds, sockets, proxies.region, portProtocol)
 
     suspend fun listeningPorts(agentId: String) = decodeListeningPorts(session.get(builds.listeningPorts(agentId)))
 
@@ -372,6 +379,8 @@ internal class ConversationFeed(
 
     fun reloadSkills() { skillMenus.trySend(Unit) }
 
+    fun reloadContextSettings() { visitScope?.launch { loadContextSettings() } }
+
     fun reloadCatalog() { catalogs.trySend(Unit) }
 
     fun editHistory(id: Long) { state.update { it.beginHistory(id) } }
@@ -405,6 +414,7 @@ internal class ConversationFeed(
             is ChatCommand, is EditMessage -> view.sendAction() == resolved
             is QueueChange -> view.accepts(resolved)
             is WorkspaceChange -> view.accepts(resolved)
+            is ContextAction -> view.accepts(resolved)
             is ToolReply -> view.accepts(resolved)
             Submission.Send -> view.canSend
             is Spoken -> view.canSpeak
@@ -419,6 +429,7 @@ internal class ConversationFeed(
             withContext(NonCancellable) {
                 try {
                     session.request(submission.request(requests))
+                    if (resolved == Submission.Send || resolved is Spoken || resolved is ToolReply) recentModels.record(view.selectedModel?.id)
                     state.update { submission.finish(it) }
                 } catch (e: IOException) {
                     state.update { submission.finish(it, e) }

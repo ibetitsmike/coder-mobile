@@ -287,7 +287,7 @@ private fun Detail(label: Int, value: @Composable () -> Unit) {
 }
 
 @Composable
-private fun BoundWorkspaceRow(workspace: BoundWorkspace, agent: BoundAgent?, onOpen: () -> Unit) {
+internal fun boundStatus(workspace: BoundWorkspace, agent: BoundAgent?): OverviewStatus {
     var now by remember { mutableStateOf(Instant.now()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -296,9 +296,17 @@ private fun BoundWorkspaceRow(workspace: BoundWorkspace, agent: BoundAgent?, onO
         }
     }
     // A new deadline can arrive between two ticks.
-    val status = remember(workspace, agent, now) { overviewStatus(workspace, agent, Instant.now()) }
+    return remember(workspace, agent, now) { overviewStatus(workspace, agent, Instant.now()) }
+}
+
+@Composable
+internal fun OverviewStatus.text() = arg?.let { stringResource(label, it) } ?: stringResource(label)
+
+@Composable
+private fun BoundWorkspaceRow(workspace: BoundWorkspace, agent: BoundAgent?, onOpen: () -> Unit) {
+    val status = boundStatus(workspace, agent)
     OverviewRow(if (status.warning) R.drawable.ic_error else R.drawable.ic_receipt_monitor, workspace.name,
-        status.arg?.let { stringResource(status.label, it) } ?: stringResource(status.label), onClick = onOpen)
+        status.text(), onClick = onOpen)
 }
 
 @Composable

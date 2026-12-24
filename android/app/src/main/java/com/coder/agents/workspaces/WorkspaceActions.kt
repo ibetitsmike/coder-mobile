@@ -6,6 +6,7 @@ import com.coder.agents.wire.authCheck
 import com.coder.agents.wire.jsonBody
 import com.coder.agents.wire.validResourceId
 import java.time.Instant
+import java.util.UUID
 import okhttp3.HttpUrl
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -144,6 +145,10 @@ internal class BuildRequests(private val origin: HttpUrl) {
 
     fun buildById(id: String): HttpUrl = api("workspacebuilds", id).build()
 
+    // reportWorkspaceBuildDebugClick (api.ts:1352-1360).
+    fun debugEvent(id: String): Request = Request.Builder().url(api("workspacebuilds", id).addPathSegment("debug-events").build())
+        .post(JSONObject().put("id", UUID.randomUUID().toString()).jsonBody()).build()
+
     fun timings(id: String): HttpUrl = api("workspacebuilds", id).addPathSegment("timings").build()
 
     fun buildParameters(id: String): HttpUrl = api("workspacebuilds", id).addPathSegment("parameters").build()
@@ -161,11 +166,11 @@ internal class BuildRequests(private val origin: HttpUrl) {
 
     fun followAgentLogs(id: String): HttpUrl = agentLogs(id)
 
-    fun history(workspaceId: String, offset: Int): HttpUrl {
+    fun history(workspaceId: String, offset: Int?): HttpUrl {
+        val url = api("workspaces", workspaceId).addPathSegment("builds")
+        if (offset == null) return url.build()
         require(offset >= 0)
-        return api("workspaces", workspaceId).addPathSegment("builds")
-            .addQueryParameter("limit", buildPageSize.toString())
-            .addQueryParameter("offset", offset.toString()).build()
+        return url.addQueryParameter("limit", buildPageSize.toString()).addQueryParameter("offset", offset.toString()).build()
     }
 
     val me = origin.resolve("/api/v2/users/me")!!

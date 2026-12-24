@@ -93,6 +93,9 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
         selection.open(id)
         selection.creatingProjectId = null
     }
+    if (selection.section == HomeSection.Workspaces) LaunchedEffect(signedIn, lifecycle) {
+        lifecycle.repeatOnStart { signedIn.loadChatAccess() }
+    }
     val create = { selection.section = HomeSection.Agents; selection.creating = true }
     var searching by rememberSaveable { mutableStateOf(false) }
     fun search(text: String = "") {
@@ -140,7 +143,20 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
             workspaces = { list ->
                 WorkspaceScreen(home.workspaces, home.workspaceDetail, list, host, onChat = ::open, openDashboard = {
                     context.openWebLink(it)
-                }, requested = selection.workspaceId, onRequested = { selection.workspaceId = null })
+                }, requested = selection.workspaceId, onRequested = { selection.workspaceId = null },
+                    onAttach = if (signedIn.createsChats != true) null else ({ row ->
+                        selection.creatingProjectId = null
+                        selection.debugBuild = null
+                        home.newChat.enter(row)
+                        create()
+                    }),
+                    onDebug = if (!signedIn.debugsBuilds) null else ({ build ->
+                        signedIn.reportBuildDebug(build)
+                        selection.creatingProjectId = null
+                        selection.debugBuild = build
+                        home.newChat.enter(build)
+                        create()
+                    }))
             },
             workspacesHideTabs = home.workspaces.terminal != null || home.workspaces.batch.selecting,
             settings = { SettingsScreen(signedIn, savedCount, it, onSwitch, onSignOut) })
@@ -182,6 +198,8 @@ internal class ChatSelection {
     var projectPage by mutableStateOf<String?>(null)
     // The project a New Chat from a project page locks to.
     var creatingProjectId by mutableStateOf<String?>(null)
+    /** The failed build New chat explains to an agent. */
+    var debugBuild by mutableStateOf<String?>(null)
     // What an assistant asked for that is not one chat.
     var requestedSearch by mutableStateOf<String?>(null)
     // The workspace the chat overview opens.
@@ -205,6 +223,7 @@ internal class ChatSelection {
         fromWorkspace = section == HomeSection.Workspaces
         section = HomeSection.Agents
         creating = false
+        debugBuild = null
         chatId = id
     }
 
@@ -228,6 +247,7 @@ internal class ChatSelection {
                 it.filters.saved(), it.projectId.orEmpty(), it.chatId.orEmpty(), it.creating.toString(),
                 it.section.name, it.fromWorkspace.toString(), it.managingProjects.toString(),
                 it.projectPage.orEmpty(), it.creatingProjectId.orEmpty(), it.workspaceId.orEmpty(),
+                it.debugBuild.orEmpty(),
             ) },
             restore = { saved -> ChatSelection().apply {
                 filters = ChatFilters.restore(saved[0])
@@ -239,6 +259,7 @@ internal class ChatSelection {
                 projectPage = saved.getOrNull(7)?.takeIf(::validResourceId)
                 creatingProjectId = saved.getOrNull(8)?.takeIf(::validResourceId)
                 workspaceId = saved.getOrNull(9)?.takeIf(::validResourceId)
+                debugBuild = saved.getOrNull(10)?.takeIf(::validResourceId)
                 section = HomeSection.entries.firstOrNull { it.name == saved.getOrNull(4) } ?: HomeSection.Agents
             } },
         )
@@ -378,7 +399,17 @@ internal fun AgentsScreen(
         if (projectForm != FORM_CREATE && projectForm !in ids) projectForm = null
         if (projectDelete !in ids) projectDelete = null
     }
-    ChatActionHost(actions, feed, pageFeed, pins, expansion, conversation, loadedProjects, projectError, { revision++ })
+    fun openWorkspace(id: String) {
+        selection.workspaceId = id
+        selection.section = HomeSection.Workspaces
+    }
+    ChatActionHost(actions, feed, pageFeed, pins, expansion, conversation, loadedProjects, projectError, { revision++ },
+        onOpenWorkspace = ::openWorkspace, onLeave = {
+            if (visible != null) {
+                visible.endVisit()
+                selection.close()
+            }
+        })
     val listState = key(query) { rememberLazyListState() }
     val workspaceList = rememberLazyListState()
     val settingsScroll = rememberScrollState()
@@ -390,6 +421,7 @@ internal fun AgentsScreen(
                 form.clear()
                 selection.creating = false
                 selection.creatingProjectId = null
+                selection.debugBuild = null
             }
             conversation != null -> {
                 conversation.endVisit()
@@ -432,6 +464,7 @@ internal fun AgentsScreen(
             when {
                 form != null -> NewChatScreen(form, projects,
                     entry = selection.creatingProjectId?.let { id -> loadedProjects.orEmpty().firstOrNull { it.id == id } },
+                    build = selection.debugBuild,
                     onCreated = { id, speaking ->
                         feed.refresh()
                         onChat(id)
@@ -441,10 +474,7 @@ internal fun AgentsScreen(
                     val unread = remember(feed.rows) { feed.rows.orEmpty().count { it.unread } }
                     key(conversation.id) {
                         ConversationRoute(conversation, ::back, actions, width, list, unread, onChat,
-                            onOpenWorkspace = { id ->
-                                selection.workspaceId = id
-                                selection.section = HomeSection.Workspaces
-                            }, speaking = selection.speakingChat == conversation.id, onSpeaking = { selection.speakingChat = null })
+                            onOpenWorkspace = ::openWorkspace, speaking = selection.speakingChat == conversation.id, onSpeaking = { selection.speakingChat = null })
                     }
                 }
                 selection.projectPage != null -> key(selection.projectPage) {
@@ -466,7 +496,9 @@ internal fun AgentsScreen(
                 detail != null -> detail(width, list)
                 else -> emptySelection(width, preview = false)
             }
-            SnackbarHost(actions.snackbar, Modifier.align(Alignment.BottomCenter).safeDrawingPadding())
+            SnackbarHost(actions.snackbar, Modifier.align(Alignment.BottomCenter).safeDrawingPadding()) {
+                Snackbar(it, actionOnNewLine = it.visuals.actionLabel != null)
+            }
         }
         val editing = loadedProjects?.firstOrNull { it.id == projectForm }
         val organizations = projectOrgs
@@ -538,6 +570,7 @@ private fun ChatList(
     onNewProject: () -> Unit,
 ) {
     val scroll = if (preview) listState.previewCopy() else listState
+    LaunchedEffect(scroll.isScrollInProgress) { if (scroll.isScrollInProgress) actions.swiped = null }
     val pending = actions.pending.toMap()
     val chats = remember(feed.rows, pending) {
         feed.rows?.let { rows -> pending.entries.fold(rows) { data, (id, change) -> query.preview(data, id, change.edit) } }
@@ -666,8 +699,9 @@ internal fun ChatItem(row: ChatSummary, now: Instant, onChat: (String) -> Unit, 
     val current = row.id == selectedId
     val available = row.id !in actions.pending
     val expanded = if (row.children.isEmpty()) null else expansion?.isExpanded(row.id)
+    val options = row.actions(actions.source.userId, current, expanded, listRow)
     val shortcuts = if (!available) emptyList() else buildList {
-        row.actions(actions.source.userId, current, expanded, listRow).filter { row.enabled(it) }.forEach { action ->
+        options.filter { row.enabled(it) }.forEach { action ->
             add(CustomAccessibilityAction(action.label(row.children.size)) { actions.show(row.id, action, fromList = listRow); true })
         }
         // WCAG 2.5.7: Move up and Move down are the single-pointer alternative
@@ -683,14 +717,16 @@ internal fun ChatItem(row: ChatSummary, now: Instant, onChat: (String) -> Unit, 
             })
         }
     }
-    val background = if (current) Modifier.background(CoderTheme.colors.surfaceSelected) else Modifier
+    // Opaque, so the swipe actions stay hidden behind it.
+    val background = Modifier.background(CoderTheme.colors.surfaceSecondary)
+        .then(if (current) Modifier.background(CoderTheme.colors.surfaceSelected) else Modifier)
     val content = ChatRowData(row.title, row.status, chatStatus(row.status) ?: row.status.wire,
         row.summary?.takeIf { it.isNotBlank() }, relativeTime(row.updatedAt, now), row.unread,
         if (!row.unread && (row.additions > 0 || row.deletions > 0)) lineCountsText(row.additions, row.deletions) else null,
         row.openPr, cost = cost, costNote = costNote, shared = row.shared)
     val description = content.description()
     val modifier = Modifier.combinedClickable(
-        onClick = { onChat(row.id) },
+        onClick = { if (actions.swiped == null) onChat(row.id) else actions.swiped = null },
         onLongClickLabel = stringResource(R.string.action_sheet_title),
         onLongClick = if (available) ({ actions.show(row.id, fromList = listRow) }) else null,
     ).clearAndSetSemantics {
@@ -698,13 +734,18 @@ internal fun ChatItem(row: ChatSummary, now: Instant, onChat: (String) -> Unit, 
         customActions = shortcuts
         if (pane) selected = current
     }
-    Row(background, verticalAlignment = Alignment.CenterVertically) {
-        LiveRow(content, Modifier.weight(1f).then(modifier)) { ChatRow(it, pane, hasDisclosure = expanded != null) }
-        if (expansion != null && expanded != null) {
-            val action = if (expanded) ChatAction.HideSubagents else ChatAction.ShowSubagents
-            IconButton(onClick = { expansion.toggle(row.id) }) {
-                Icon(painterResource(R.drawable.ic_conversation_chevron), action.label(row.children.size),
-                    Modifier.size(20.dp).disclosure(expanded), tint = CoderTheme.colors.contentSecondary)
+    val leading = if (listRow) options.filter { it == ChatAction.MarkRead || it == ChatAction.MarkUnread } else emptyList()
+    val trailing = if (listRow) listOf(ChatAction.Archive, ChatAction.Pin, ChatAction.Unpin).filter { it in options } else emptyList()
+    SwipeActions(actions.swiped == row.id, { actions.swiped = row.id.takeIf { _ -> it } }, leading, trailing,
+        enabled = { available && row.enabled(it) }, onAction = { actions.show(row.id, it, fromList = true) }) {
+        Row(background, verticalAlignment = Alignment.CenterVertically) {
+            LiveRow(content, Modifier.weight(1f).then(modifier)) { ChatRow(it, pane, hasDisclosure = expanded != null) }
+            if (expansion != null && expanded != null) {
+                val action = if (expanded) ChatAction.HideSubagents else ChatAction.ShowSubagents
+                IconButton(onClick = { expansion.toggle(row.id) }) {
+                    Icon(painterResource(R.drawable.ic_conversation_chevron), action.label(row.children.size),
+                        Modifier.size(20.dp).disclosure(expanded), tint = CoderTheme.colors.contentSecondary)
+                }
             }
         }
     }

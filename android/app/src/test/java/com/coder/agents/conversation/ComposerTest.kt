@@ -252,6 +252,29 @@ class ComposerTest {
         }
     }
 
+    @Test fun `a command from the context popup leaves the draft and waits for the turn`() {
+        for (command in ChatCommand.entries) {
+            val action = ContextAction(command)
+            assertTrue(view.accepts(action))
+            val submit = SubmissionRequest(action, view, afterTurn = false)
+            assertEquals("/api/v2/chats/c${command.trigger}", submit.request(requests).url.encodedPath)
+            val started = submit.begin()
+            assertEquals(draft, started.composer.draft)
+            assertFalse(started.accepts(action))
+            assertEquals(view, submit.finish(started))
+            val refused = submit.finish(started, HttpFailure(409, "Busy"))
+            assertEquals(draft, refused.composer.draft)
+            assertEquals("Busy", refused.composer.error?.message)
+            for (other in listOf(view.copy(record = record.copy(archived = true)), view.copy(record = record.copy(owned = false)),
+                view.copy(composer = composer.copy(connected = false)), view.copy(record = record.copy(status = ChatStatus.Running)))) {
+                assertFalse(other.accepts(action))
+            }
+        }
+        val queued = view.copy(history = history.copy(queue = listOf(QueuedMessage(1, "queue", MessageContent(), false))))
+        assertTrue(queued.accepts(ContextAction(ChatCommand.Compact)))
+        assertFalse(queued.accepts(ContextAction(ChatCommand.Clear)))
+    }
+
     @Test fun `pending line comment can send by itself and is restored with later notes after a rejection`() {
         val comment = LineComment(FileReference("api/service.kt", 15, 16, "    ready()\n"), "Use the clock")
         val pending = ComposerDraft(comments = listOf(comment))

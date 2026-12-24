@@ -37,10 +37,14 @@ import com.coder.agents.conversation.previewProfileName
 import com.coder.agents.conversation.UsageFeed
 import com.coder.agents.conversation.WorkspaceToolLogs
 import com.coder.agents.conversation.NewChat
+import com.coder.agents.conversation.NewChatRequests
 import com.coder.agents.conversation.ProviderKeyWrites
+import com.coder.agents.conversation.RecentModels
+import com.coder.agents.conversation.RunningUploads
 import com.coder.agents.conversation.SettingsRows
 import com.coder.agents.conversation.SkillDirectory
 import com.coder.agents.demo.DemoServer
+import com.coder.agents.git.DiffStyle
 import com.coder.agents.terminal.TerminalHost
 import com.coder.agents.terminal.TerminalTarget
 import com.coder.agents.ui.PreviewProfiles
@@ -59,6 +63,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
+import org.json.JSONObject
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
@@ -126,17 +131,18 @@ internal class SignedIn(
     private val pages = WorkspaceRequests(session.account.origin)
     private val terminalFor: ((String, TerminalTarget) -> TerminalHost)? =
         if (session.demo != null) null else { title, target -> TerminalHost(title, target, session, scope, proxies = proxies) }
-    private var openPreview by mutableStateOf<Boolean?>(null)
-    private val previewSupport = if (session.demo != null) null else PreviewSupport(session.account.id, { openPreview == true },
-        load = {
-            if (openPreview == null) openPreview = optionalRequest {
-                val enabled = JSONArray(session.get(session.account.origin.resolve("/api/v2/experiments")!!))
-                (0 until enabled.length()).any { enabled.opt(it) == "open-preview" }
-            }
-        }) { target -> previewModel(session, scope, target) }
+    private var experiments by mutableStateOf<Set<Any>?>(null)
+    private val previewSupport = if (session.demo != null) null else PreviewSupport(session.account.id,
+        { experiments?.contains("open-preview") == true }, ::loadExperiments) { target -> previewModel(session, scope, target) }
+    var createsChats by mutableStateOf<Boolean?>(null)
+        private set
+    /** Whether a failed build offers an agent (canDebugWithAgents, WorkspaceBuildFailedAlert.tsx:22-23). */
+    val debugsBuilds get() = createsChats == true && experiments?.contains("enable-ai-workspace-debug") == true
     val pendingStarts = PendingStarts(session.account.id, read, save)
     private val builds = WorkspaceBuilds(session.account.origin, starts = pendingStarts, send = session::request)
     private val portProtocol = PortProtocolPreference(read, save)
+    private val diffStyle = DiffStyle(read, save)
+    private val recentModels = RecentModels(session.account.id, read, save)
     private val homes = mutableListOf<Home>()
     /** The main window's. */
     val home = newHome()
@@ -152,10 +158,30 @@ internal class SignedIn(
         home.workspaces.resume()
     }
 
+    private suspend fun loadExperiments() {
+        if (experiments == null) experiments = optionalRequest {
+            val enabled = JSONArray(session.get(session.account.origin.resolve("/api/v2/experiments")!!))
+            List(enabled.length(), enabled::get).toSet()
+        }
+    }
+
+    /** What the workspaces offer for chats. */
+    suspend fun loadChatAccess() {
+        if (createsChats == null) createsChats = optionalRequest {
+            JSONObject(session.request(NewChatRequests(session.account.origin).permissions())).getBoolean("createChat")
+        }
+        if (session.demo == null) loadExperiments()
+    }
+
+    /** The deployment counts these. Nothing waits for it. */
+    fun reportBuildDebug(build: String) {
+        scope.launch { optionalRequest { session.request(builds.requests.debugEvent(build)) } }
+    }
+
     fun conversation(id: String): ConversationFeed = feeds[id] ?: ConversationFeed(session, id, drafts = drafts, preference = read,
         save = save, proxies = proxies, skillDirectory = skills, savedDrafts = savedDrafts, writes = writes,
         costVisible = chats::showsCost, chatCost = chats::chatCost,
-        terminalFor = terminalFor, portProtocol = portProtocol, previewSupport = previewSupport, uploadScope = scope).also {
+        terminalFor = terminalFor, portProtocol = portProtocol, diffStyle = diffStyle, recentModels = recentModels, previewSupport = previewSupport, uploadScope = scope).also {
         // A chat that a window shows stays, or that window and the next one to open it would each have their own.
         feeds.values.filter { feed -> feed.windows == 0 && !feed.uploading }.dropLast(keptFeeds - 1).forEach(::drop)
         feeds[id] = it
@@ -175,7 +201,7 @@ internal class SignedIn(
             pages.feed(query, session::request)
         },
         WorkspaceDetailFeed(session, builds.requests, regions = proxies.region, protocol = portProtocol),
-        NewChat(session, read, skills, writes, savedDrafts, scope, save),
+        NewChat(session, read, skills, writes, savedDrafts, scope, recentModels, save),
         JumpSearch(chats = { chats.page(ChatQuery(search = it), 0).rows },
             workspaces = { pages.load(WorkspaceQuery(search = it), 0, session::request).rows }),
     ).also(homes::add)
@@ -226,6 +252,7 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
     private var launched: AuthorizationRequest? = null
 
     init {
+        RunningUploads.onBegin = { scheduleUploadJob(application) }
         viewModelScope.launch {
             try {
                 val accounts = saved.load()
