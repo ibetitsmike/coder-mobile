@@ -73,11 +73,11 @@ internal class SampleComposer(screen: String?) {
             }
         }
         val voice = rememberVoiceInput(draft, !running && !editing, ::edit)
-        val context = rememberComposerContext(current ?: ConversationView())
+        val context = if (newChat) null else rememberComposerContext(current ?: ConversationView())
         val toggle = { planning = !planning }
         val servers = remember { sampleServers() }
         var ids by remember { mutableStateOf(listOf("GitHub", "Linear")) }
-        val mcp = if (newChat) null else rememberMcpPicker(servers, ids, "https://example.invalid/".toHttpUrl(), null,
+        val mcp = rememberMcpPicker(servers, ids, "https://example.invalid/".toHttpUrl(), null,
             toggle = { servers.toggle(it, ids)?.let { next -> ids = next } }, open = {})
         ComposerSurface(false, true, ::edit, scrollContent = current != null, content = {
             if (view != null) EditAndQueue(view, { change(QueueChange.Edit(it.id, false)) }, ::change)
@@ -85,7 +85,7 @@ internal class SampleComposer(screen: String?) {
                 PendingComment(comment, true) { draft = draft.copy(comments = draft.comments.filterIndexed { i, _ -> i != index }) }
             }
             SkillEditor(voice.preview ?: draft, null, false, voice.preview == null, focus, false, running, ::edit,
-                muted = voice.partial, reload = {}, onSend = { send() })
+                muted = voice.partial, reload = {}, minHeight = if (newChat) newChatEditorHeight else editorHeight, onSend = { send() })
         }) {
             ComposerToolbar(draft, voice, context, planning, toggle, draft.sendable || action is QueueChange, sending = false,
                 onSend = { send() }, working = running, editing = editor.editing?.kind, onStop = { running = false },
@@ -124,11 +124,6 @@ internal class SampleComposer(screen: String?) {
                 }
             }
             Controls()
-            val servers = remember { sampleServers() }
-            var ids by remember(selected) { mutableStateOf(emptyList<String>()) }
-            val mcp = rememberMcpPicker(servers, ids, "https://example.invalid/".toHttpUrl(), selected.id,
-                toggle = { servers.toggle(it, ids)?.let { next -> ids = next } }, open = {})
-            if (mcp != null) McpPill(mcp, enabled = true)
         }
     }
 }
