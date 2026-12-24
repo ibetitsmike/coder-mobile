@@ -1541,7 +1541,19 @@ A stopped workspace also takes files, in a chat and in New chat.
 - A notification the server pushes has no buttons, as the server would have to
   name them.
 
-<<<<<<< HEAD
+### P57 Android uploads go on in the background (2026-12-24)
+
+The product owner chose this over keeping the app open. It amends P53.
+
+- On Android 14 and later a user-initiated data transfer job runs while files
+  upload, so the system does not freeze the app. It has no time limit, unlike a
+  `dataSync` foreground service, and needs no declaration in Play.
+- After three seconds a silent notification counts the files and shows the
+  percentage. It names no file, because it also shows on the lock screen.
+- The upload itself stays in the app. Closing the app from the recent apps ends
+  it, and the file leaves the draft, which never keeps unfinished uploads.
+- Android 13 has no such job, so uploads there still need the open app.
+
 ### P58 iOS: a Live Activity for a working agent (2026-12-24)
 
 - A chat of the user's own that works shows on the Lock Screen and in the
@@ -1560,17 +1572,3 @@ A stopped workspace also takes files, in a chat and in New chat.
 - Stop needs an unlocked device. The app checks that the chat still runs, asks
   for the interrupt and waits for the end. A failure shows in the activity.
 - With the app lock on, it shows no title or deployment and has no Stop.
-=======
-### P57 Android uploads go on in the background (2026-12-24)
-
-The product owner chose this over keeping the app open. It amends P53.
-
-- On Android 14 and later a user-initiated data transfer job runs while files
-  upload, so the system does not freeze the app. It has no time limit, unlike a
-  `dataSync` foreground service, and needs no declaration in Play.
-- After three seconds a silent notification counts the files and shows the
-  percentage. It names no file, because it also shows on the lock screen.
-- The upload itself stays in the app. Closing the app from the recent apps ends
-  it, and the file leaves the draft, which never keeps unfinished uploads.
-- Android 13 has no such job, so uploads there still need the open app.
->>>>>>> origin/main
