@@ -405,8 +405,10 @@ internal fun AgentsScreen(
     }
     ChatActionHost(actions, feed, pageFeed, pins, expansion, conversation, loadedProjects, projectError, { revision++ },
         onOpenWorkspace = ::openWorkspace, onLeave = {
-            conversation?.endVisit()
-            selection.close()
+            if (visible != null) {
+                visible.endVisit()
+                selection.close()
+            }
         })
     val listState = key(query) { rememberLazyListState() }
     val workspaceList = rememberLazyListState()

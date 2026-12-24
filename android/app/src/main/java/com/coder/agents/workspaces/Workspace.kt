@@ -28,6 +28,8 @@ internal data class WorkspaceBuild(
     val started: Instant? = null,
     val completed: Instant? = null,
     val reason: String? = null,
+    /** How many provisioners can run the build. Null when the server does not say. */
+    val provisioners: Int? = null,
 ) {
     val active get() = status.changing
 
@@ -104,6 +106,7 @@ internal fun decodeWorkspaceBuild(row: JSONObject, workspaceId: String): Workspa
         started = job?.time("started_at"),
         completed = job?.time("completed_at"),
         reason = row.string("reason"),
+        provisioners = (row.optJSONObject("matched_provisioners")?.opt("count") as? Number)?.toInt(),
     )
 }
 
