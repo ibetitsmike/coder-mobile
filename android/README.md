@@ -496,6 +496,12 @@ failure notification opens that build's log. **Retry** appears when permitted
 and checks the build and permissions again before changing the workspace.
 The app does not retry failed chat messages automatically.
 
+On deployments with the `enable-ai-workspace-debug` experiment, the page of a
+workspace whose build failed has **Debug with Coder Agents** if you can create
+chats. It opens New chat with a prompt and the build's log as a text file. You
+send the message yourself. Your own New chat draft comes back afterwards, and
+the app does not save changes to this prompt.
+
 ## Build and run
 
 From this directory, use JDK 21 and an Android SDK with Platform 37.0, Build
