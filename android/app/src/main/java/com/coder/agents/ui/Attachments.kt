@@ -160,14 +160,14 @@ private fun AttachmentChip(
                     media.rasterImage && !file.workspace -> FileTile(shown, preview, 56.dp, shape)
                     else -> FileCardContent(shown, preview, when {
                         !file.workspace || file.issue != null -> if (viewable) null else shown.badge
-                        file.result == null && (file.source?.sent ?: 0) > 0 -> file.progressLabel()
+                        file.moving && (file.source?.sent ?: 0) > 0 -> file.progressLabel()
                         file.deferred -> stringResource(R.string.attach_deferred)
                         file.uploading -> stringResource(R.string.attach_workspace_progress)
                         else -> stringResource(R.string.attach_workspace_ready)
                     }, Modifier.padding(start = 8.dp, end = 20.dp, top = 8.dp, bottom = 8.dp))
                 }
                 // A workspace upload can take minutes. Its label counts, and the screen stays on for it.
-                if (file.uploading && file.workspace) LinearProgressIndicator({ file.progress }, Modifier.matchParentSize()
+                if (file.moving) LinearProgressIndicator({ file.progress }, Modifier.matchParentSize()
                     .wrapContentHeight(Alignment.Bottom).height(3.dp).keepScreenOn(), color = colors.contentLink, trackColor = colors.surfaceQuaternary)
                 else if (file.uploading) Box(Modifier.matchParentSize().background(colors.surfacePrimary.copy(alpha = 0.5f)),
                     contentAlignment = Alignment.Center) { CoderSpinner(16.dp) }

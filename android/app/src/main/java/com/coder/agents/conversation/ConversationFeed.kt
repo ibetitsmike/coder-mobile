@@ -147,6 +147,14 @@ internal data class ConversationView(
     val queuedForCapacity get() = record?.queuedForCapacity == true && status == ChatStatus.Running
 }
 
+// Without a model nothing goes up, so an open gate would only bring the same refusal back.
+private fun ConversationView.withWaitingFiles(): ConversationView {
+    val gate = uploadGate ?: UploadGate.Closed
+    if (gate == UploadGate.Connected && !editable) return this
+    val draft = composer.draft.passed(gate) { DraftFile(it.source, it.info) }
+    return if (draft == composer.draft) this else copy(composer = composer.copy(draft = draft))
+}
+
 internal class ConversationFeed(
     internal val session: Session,
     val id: String,
@@ -295,6 +303,8 @@ internal class ConversationFeed(
             uploadScope.launch(start = CoroutineStart.LAZY) {
                 try {
                     uploadWhileDrafted(file, source)
+                    // Between visits nothing else saves the result.
+                    if (visitScope == null) keepDraft()
                 } finally {
                     uploads.remove(source)
                 }
@@ -467,17 +477,25 @@ internal class ConversationFeed(
             if (state.value.failure == LoadFailure.Missing) {
                 recentPrompts = null
             }
-            state.value.history?.let {
-                val composer = state.value.composer
-                if (state.value.owned && savedDrafts != null) withContext(NonCancellable + Dispatchers.Default) {
-                    savedDrafts.save(id, composer.editing?.previous ?: composer.draft)
-                }
-                if (composer.draft == ComposerDraft() && composer.error == null && composer.editing == null) drafts.remove(id)
-                else drafts[id] = Composer(draft = composer.draft.parked(), error = composer.error,
-                    editing = composer.editing?.let { it.copy(previous = it.previous.parked()) })
+            // A visit ends by cancellation, which would cut this short once it suspends.
+            withContext(NonCancellable) {
+                keepDraft()
+                state.update { if (it.failure == null && it.history != null) it.left(it.history) else ConversationView(failure = it.failure) }
             }
-            state.update { if (it.failure == null && it.history != null) it.left(it.history) else ConversationView(failure = it.failure) }
         }
+    }
+
+    // For the next visit, and for one after this feed or the process is gone.
+    private suspend fun keepDraft() {
+        val view = state.value
+        if (view.history == null) return
+        val composer = view.composer
+        if (view.owned && savedDrafts != null) withContext(Dispatchers.Default) {
+            savedDrafts.save(id, composer.editing?.previous ?: composer.draft)
+        }
+        if (composer.draft == ComposerDraft() && composer.error == null && composer.editing == null) drafts.remove(id)
+        else drafts[id] = Composer(draft = composer.draft.parked(), error = composer.error,
+            editing = composer.editing?.let { it.copy(previous = it.previous.parked()) })
     }
 
     // What a visit leaves on screen for the next one.
@@ -511,11 +529,7 @@ internal class ConversationFeed(
         }
         launch {
             // Files that wait for the workspace go up by themselves, whoever starts it.
-            state.map { it.uploadGate ?: UploadGate.Closed }.distinctUntilChanged().collect { gate ->
-                state.update { view ->
-                    view.copy(composer = view.composer.copy(draft = view.composer.draft.passed(gate) { DraftFile(it.source, it.info) }))
-                }
-            }
+            state.collect { state.update { it.withWaitingFiles() } }
         }
         if (savedDrafts != null) launch {
             state.map { view ->

@@ -364,6 +364,7 @@ internal class NewChat(
     private suspend fun sendDeferred(id: String, files: List<DraftFile>, input: TurnInput, mcpIds: List<String>) {
         val chat = ConversationRequests(origin, id)
         var sending = false
+        files.forEach { it.source?.sent = 0 }
         try {
             val uploads = files.map { file ->
                 val info = requireNotNull(file.info)
@@ -378,6 +379,7 @@ internal class NewChat(
             sending = true
             session.request(requests.firstMessage(chat.chat, input.copy(files = input.files + uploads), mcpIds, state.planning))
         } catch (failure: IOException) {
+            files.forEach { it.source?.sent = 0 }
             try {
                 session.request(chat.archive(true))
             } catch (error: IOException) {

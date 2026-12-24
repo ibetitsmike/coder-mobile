@@ -52,4 +52,19 @@ class UploadGateTest {
         assertEquals(listOf(saved()), draft.replace(DraftFile(source, FileInfo("b", "text/plain")), null).files)
         assertEquals(draft, draft.replace(DraftFile(TestFile("text/plain")), null))
     }
+
+    @Test fun `a deferred file counts as moving once its bytes leave`() {
+        val source = object : LocalFile {
+            override var sent = 0L
+            override fun describe() = FileInfo("a.zip", "application/zip")
+            override fun open() = "zip".byteInputStream()
+        }
+        val file = DraftFile(source, source.describe(), deferred = true)
+        assertFalse(file.moving)
+        source.sent = 1
+        assertTrue(file.moving)
+        assertFalse(file.copy(issue = UploadIssue.Disconnected).moving)
+        assertTrue(DraftFile(source, source.describe()).moving)
+        assertFalse(DraftFile(source, FileInfo("a.txt", "text/plain")).moving)
+    }
 }

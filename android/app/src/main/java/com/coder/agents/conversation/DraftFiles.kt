@@ -46,6 +46,8 @@ internal data class DraftFile(
 
     val staged get() = deferred && !workspace
     val uploading get() = !deferred && issue == null && result == null
+    /** On its way into the workspace. New chat's files stay deferred while it creates the chat. */
+    val moving get() = workspace && issue == null && result == null && (uploading || (source?.sent ?: 0) > 0)
     val workspace get() = result is UploadedFile.Workspace || (result == null && info?.media?.routesToWorkspace == true)
 }
 

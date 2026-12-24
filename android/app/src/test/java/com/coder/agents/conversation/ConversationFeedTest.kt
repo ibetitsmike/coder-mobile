@@ -15,6 +15,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancelAndJoin
@@ -35,6 +36,7 @@ import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import okio.ByteString
 import okio.Buffer
+import org.json.JSONObject
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -69,6 +71,8 @@ class ConversationFeedTest {
         noModels: Boolean = false,
         preferences: () -> String = { """{"thinking_display_mode":"always_expanded","agent_chat_send_shortcut":"modifier_enter"}""" },
         prompts: () -> Pair<Int, String> = { 404 to "" },
+        drafts: MutableMap<String, Composer> = mutableMapOf(),
+        savedDrafts: ChatDraftStore? = null,
         history: (HttpUrl) -> Pair<Int, String>,
     ): ConversationFeed {
         val session = testSession(testAccount(access = "auth")) { request ->
@@ -98,7 +102,7 @@ class ConversationFeedTest {
                 else opened.trySend(socket)
                 return socket
             }
-        })
+        }, drafts = drafts, savedDrafts = savedDrafts)
     }
 
     @Test fun `a live create refreshes the chat build binding without waiting for status to change`() = runBlocking {
@@ -598,6 +602,34 @@ class ConversationFeedTest {
         }
     }
 
+    @Test fun `an upload that ends in another chat is there after this feed and the process are gone`() = runBlocking {
+        val asked = CompletableDeferred<Unit>()
+        val release = CountDownLatch(1)
+        val drafts = mutableMapOf<String, Composer>()
+        var disk: JSONObject? = null
+        val feed = feed(titled("Chat"), write = {
+            asked.complete(Unit)
+            release.await(5, TimeUnit.SECONDS)
+            201 to """{"id":"attachment"}"""
+        }, drafts = drafts, savedDrafts = ChatDraftStore({ disk }, { disk = it?.let { row -> JSONObject(row.toString()) } })) { 200 to newest }
+        withTimeout(6000) {
+            val job = launch { feed.run() }
+            opened.receive()
+            feed.view.first { it.canAttach }
+            val file = DraftFile(TestFile("text/plain"))
+            feed.edit { it.copy(files = listOf(file)) }
+            val upload = launch { feed.upload(file) }
+            asked.await()
+            job.cancelAndJoin()
+            assertTrue(drafts.getValue("c").draft.files.single().issue is UploadIssue.Failed)
+            release.countDown()
+            upload.join()
+            val sent = UploadedFile.Chat("attachment")
+            assertEquals(sent, drafts.getValue("c").draft.files.single().result)
+            assertEquals(sent, ChatDraftStore({ disk }, {}).load("c")?.files?.single()?.result)
+        }
+    }
+
     @Test fun `two windows upload a file once, and it goes on when the first closes`() = runBlocking {
         val asked = Channel<Unit>(Channel.UNLIMITED)
         val release = Semaphore(0)
@@ -666,8 +698,8 @@ class ConversationFeedTest {
 
     @Test fun `detaching the workspace a file waits for does not hold the message back`() = runBlocking {
         fun record(workspace: String) = """{"id":"c","title":"Chat","status":"waiting","owner_id":"user","organization_id":"o"$workspace}"""
-        var current = record(""","workspace_id":"work"""")
-        val feed = feed(loadRecord = { 200 to current }) { 200 to newest }
+        val current = AtomicReference(record(""","workspace_id":"work""""))
+        val feed = feed(loadRecord = { 200 to current.get() }) { 200 to newest }
         withTimeout(6000) {
             val job = launch { feed.run() }
             opened.receive()
@@ -679,7 +711,7 @@ class ConversationFeedTest {
             workspace.listener.onMessage(workspace, """{"type":"data","data":{"id":"work","name":"example",
                 "latest_build":{"status":"starting","transition":"start"}}}""")
             feed.view.first { it.uploadGate == UploadGate.Starting }
-            current = record("")
+            current.set(record(""))
             feed.refresh()
             val view = feed.view.first { it.uploadGate == null && !it.composer.draft.files.single().deferred }
             assertEquals(UploadIssue.NoWorkspace, view.composer.draft.files.single().issue)
