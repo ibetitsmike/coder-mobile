@@ -25,6 +25,9 @@ public struct NewChatView: View {
 }
 
 extension NewChatModel {
+    /// The page takes files, and no debug prefill will replace the text.
+    public var canTakeShare: Bool { !isInputDisabled && debugPrefill != .loading }
+
     /// Adds what another app shared to the draft: text on a new line, files
     /// as attachments.
     public func addShared(text shared: String, files: [URL]) {

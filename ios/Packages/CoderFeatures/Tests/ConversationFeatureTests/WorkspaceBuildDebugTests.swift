@@ -201,10 +201,13 @@ struct DebugBuildPrefillTests {
         #expect(model.debugPrefill == .loading)
         try await fixture.start()
         defer { fixture.stop() }
+        // What another app shares would be replaced by the prompt.
+        #expect(!model.isInputDisabled && !model.canTakeShare)
         let prefill = Task { await model.loadDebugPrefill() }
         defer { prefill.cancel() }
         try await fixture.until { model.attachments.first?.isUploaded == true }
         #expect(model.debugPrefill == .ready)
+        #expect(model.canTakeShare)
         #expect(loads.calls == ["build \(debugBuildID)", "logs \(debugBuildID)"])
         #expect(model.text == WorkspaceBuildDebug.prompt(build))
         let upload = try #require(fixture.server.uploads.first)
