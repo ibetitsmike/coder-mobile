@@ -56,6 +56,14 @@ struct DesignKitTests {
         #expect(PullRequestIndicator(diffStatus: nil) == nil)
     }
 
+    @Test("A deployment's icon or emoji keeps its corners in an avatar; a photo fills it")
+    func avatarIcons() {
+        #expect(AvatarView.isIcon("/icon/docker.svg"))
+        #expect(AvatarView.isIcon("https://coder.example.com/emojis/1f916.png"))
+        #expect(!AvatarView.isIcon("https://avatars.example.com/u/1?v=4"))
+        #expect(!AvatarView.isIcon(""))
+    }
+
     @Test("Avatar initials")
     func initials() {
         #expect(Initials.from("Jordan Lee") == "JL")

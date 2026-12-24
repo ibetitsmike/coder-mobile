@@ -112,7 +112,7 @@ private struct OrganizationMenuPicker: View {
                 withAnimation(.snappy(duration: 0.2)) { isExpanded.toggle() }
             } label: {
                 HStack(spacing: CoderMetrics.space8) {
-                    AvatarView(name: shown.title, size: 20)
+                    AvatarView(name: shown.title, picture: shown.icon, size: 20)
                     Text(verbatim: shown.title)
                         .coderTextStyle(.callout)
                         .foregroundStyle(CoderColor.contentPrimary)
@@ -149,7 +149,7 @@ private struct OrganizationMenuPicker: View {
                     .foregroundStyle(CoderColor.contentPrimary)
                     .opacity(isSelected ? 1 : 0)
                     .frame(width: 14)
-                AvatarView(name: entry.organization.title, size: 20)
+                AvatarView(name: entry.organization.title, picture: entry.organization.icon, size: 20)
                 Text(verbatim: entry.organization.title)
                     .coderTextStyle(.callout)
                     .foregroundStyle(CoderColor.contentPrimary)

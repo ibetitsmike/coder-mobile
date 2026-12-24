@@ -567,7 +567,7 @@ enum ScreenHarness {
             AnyView(HarnessWorkspaces(variant: .terminal("coder-dev-jordan"), terminal: PanelHarness.exitingTerminal(reason: "1")))
         },
         Route(ids: ["Debug-WorkspaceSharing"]) { _ in
-            AnyView(HarnessWorkspaces(variant: .detail("coder-dev-jordan"), sharing: HarnessSharing(fixture: .shared)))
+            AnyView(HarnessWorkspaces(variant: .detail("coder-dev-jordan"), sharing: HarnessSharing(fixture: .shared)).environment(\.remoteIcons, IconPickerHarness.store))
         },
         Route(ids: ["Debug-WorkspaceSharing-Entry"]) { _ in
             AnyView(HarnessWorkspaces(variant: .detail("coder-dev-jordan"), sharing: HarnessSharing(fixture: .shared, opens: false)))
@@ -742,6 +742,9 @@ enum ScreenHarness {
         },
         Route(ids: ["Agents-Settings"]) { _ in
             AnyView(HarnessSettings())
+        },
+        Route(ids: ["Debug-Settings-Picture"]) { _ in
+            AnyView(HarnessSettings().environment(\.remoteIcons, IconPickerHarness.store))
         },
         Route(ids: ["Debug-Settings-TouchID"]) { _ in
             AnyView(HarnessSettings(unlockMethod: .biometry(.touchID)))

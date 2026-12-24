@@ -87,10 +87,10 @@ struct ProjectAccessView: View {
             AccessRowLabel(
                 title: group.displayName.isEmpty ? group.name : group.displayName,
                 subtitle: ProjectAccessModel.subtitle(for: group),
-                isGroup: true
+                isGroup: true, picture: group.avatarURL
             )
         case .user(let member):
-            AccessRowLabel(title: member.username, subtitle: member.email, isGroup: false)
+            AccessRowLabel(title: member.username, subtitle: member.email, isGroup: false, picture: member.avatarURL)
         case nil:
             Text(L10n.string("access.placeholder")).foregroundStyle(CoderColor.contentSecondary)
         }
@@ -98,7 +98,7 @@ struct ProjectAccessView: View {
 
     private func row(_ entry: ProjectAccessEntry) -> some View {
         HStack {
-            AccessRowLabel(title: entry.name, subtitle: entry.subtitle, isGroup: entry.isGroup)
+            AccessRowLabel(title: entry.name, subtitle: entry.subtitle, isGroup: entry.isGroup, picture: entry.picture)
             Spacer()
             if model.isChangePending, model.pendingPrincipalID == entry.id {
                 ProgressView()
@@ -173,6 +173,7 @@ struct AccessRowLabel: View {
     let title: String
     let subtitle: String?
     let isGroup: Bool
+    let picture: String?
 
     var body: some View {
         Label {
@@ -186,8 +187,7 @@ struct AccessRowLabel: View {
                 }
             }
         } icon: {
-            Image(systemName: isGroup ? "person.2" : "person.crop.circle")
-                .foregroundStyle(CoderColor.contentSecondary)
+            AvatarView(name: title, picture: picture, isGroup: isGroup, size: 32)
         }
     }
 }
@@ -219,10 +219,10 @@ struct AccessTargetPicker: View {
                             AccessRowLabel(
                                 title: group.displayName.isEmpty ? group.name : group.displayName,
                                 subtitle: ProjectAccessModel.subtitle(for: group),
-                                isGroup: true
+                                isGroup: true, picture: group.avatarURL
                             )
                         case .user(let member):
-                            AccessRowLabel(title: member.username, subtitle: member.email, isGroup: false)
+                            AccessRowLabel(title: member.username, subtitle: member.email, isGroup: false, picture: member.avatarURL)
                         }
                         Spacer()
                         if option == model.selection {

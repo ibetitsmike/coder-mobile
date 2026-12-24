@@ -28,28 +28,62 @@ public struct LetterTile: View {
     }
 }
 
-/// A user avatar (`k-avatar`): initials on the avatar color.
+/// A user or group avatar (`k-avatar`): the picture once it loads, else
+/// initials on the avatar color, or the group glyph.
 public struct AvatarView: View {
     let initials: String
+    let picture: String?
+    let isGroup: Bool
     let size: CGFloat
+    @Environment(\.remoteIcons) private var store
 
-    public init(name: String, size: CGFloat = CoderMetrics.avatarSize) {
+    public init(name: String, picture: String? = nil, isGroup: Bool = false, size: CGFloat = CoderMetrics.avatarSize) {
         initials = Initials.from(name)
+        self.picture = picture
+        self.isGroup = isGroup
         self.size = size
     }
 
     public var body: some View {
-        Text(verbatim: initials)
-            .font(CoderTextStyle.rowTitle.font(size: size * 0.38))
-            // The circle does not grow, so the initials keep the size that
-            // fits it; at larger text they turned into "…".
-            .dynamicTypeSize(.large)
-            .foregroundStyle(CoderColor.contentPrimary)
+        content
             .frame(width: size, height: size)
             // The design's filled avatar in O1's neutral palette: a step
             // above the controls around it.
-            .background(Circle().fill(CoderColor.surfaceQuaternary))
+            .background(CoderColor.surfaceQuaternary)
+            .clipShape(Circle())
             .accessibilityHidden(true)
+            .task(id: picture) {
+                if let picture { store?.load(picture) }
+            }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if let picture, let image = store?.image(for: picture) {
+            let share = Self.isIcon(picture) ? 0.62 : 1
+            Image(uiImage: image)
+                .resizable()
+                .interpolation(.high)
+                .aspectRatio(contentMode: Self.isIcon(picture) ? .fit : .fill)
+                .frame(width: size * share, height: size * share)
+        } else if isGroup {
+            Image(systemName: "person.2.fill")
+                .font(.system(size: size * 0.36))
+                .foregroundStyle(CoderColor.contentSecondary)
+        } else {
+            Text(verbatim: initials)
+                .font(CoderTextStyle.rowTitle.font(size: size * 0.38))
+                // The circle does not grow, so the initials keep the size that
+                // fits it; at larger text they turned into "…".
+                .dynamicTypeSize(.large)
+                .foregroundStyle(CoderColor.contentPrimary)
+        }
+    }
+
+    /// A deployment's own icon or emoji, whose corners the circle would cut.
+    static func isIcon(_ picture: String) -> Bool {
+        guard let path = URL(string: picture)?.path() else { return false }
+        return path.hasPrefix("/icon/") || path.hasPrefix("/emojis/")
     }
 }
 
