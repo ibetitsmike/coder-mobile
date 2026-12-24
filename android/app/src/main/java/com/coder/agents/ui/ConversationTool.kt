@@ -162,24 +162,35 @@ private fun ConversationTool(tool: MessageBlock.Tool, result: ToolResult?, runni
             return
         }
     }
+    val media = result?.media
     val shown = when (name) {
         "read_skill_file" -> output?.optional("content")
         "read_skill" -> output?.optional("body")
         "chat_summarized" -> output?.optional("summary")
         "advisor" -> listOfNotNull(args?.optional("question"), result?.reasoning?.ifBlank { null }, output?.optional("advice")).joinToString("\n")
-        "computer" -> output?.optional("text") ?: output?.optional("output") ?: output?.optional("attachment_name")
+        "computer" -> if (media != null) null else output?.optional("text") ?: output?.optional("output") ?: output?.optional("attachment_name")
         "read_template", "chat_cleared" -> null
         else -> {
             val input = tool.args?.raw
-            val value = result?.value?.raw
+            val value = result?.value?.raw?.takeIf { media == null }
             val heading = stringResource(R.string.tool_input_heading)
             val outputHeading = stringResource(R.string.tool_output_heading)
             listOfNotNull(input?.let { "$heading\n$it" }, value?.let { "$outputHeading\n$it" }).joinToString("\n\n")
         }
     }
-    ToolCard(label, if (failed) error ?: shown else shown, running = running, failed = failed,
-        initiallyExpanded = name == "advisor" && running, leadingIcon = { ToolIcon(name, running, servers.running(tool, result)) },
-        proseHeader = name == "chat_summarized" || name == "chat_cleared")
+    val detail = if (failed) error ?: shown else shown
+    val screenshot = name == "computer" && media != null
+    // A screenshot opens its card when it arrives.
+    key(screenshot) {
+        ToolCard(label, detail, running = running, failed = failed,
+            initiallyExpanded = name == "advisor" && running || screenshot,
+            leadingIcon = { ToolIcon(name, running, servers.running(tool, result)) },
+            proseHeader = name == "chat_summarized" || name == "chat_cleared",
+            content = if (media == null) null else ({
+                if (!detail.isNullOrBlank()) ToolDetail(AnnotatedString(detail))
+                ToolMediaContent(media, stringResource(if (screenshot) R.string.tool_screenshot_image else R.string.tool_media_image))
+            }))
+    }
 }
 
 @Composable

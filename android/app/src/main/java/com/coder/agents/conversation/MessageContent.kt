@@ -31,6 +31,7 @@ internal data class ToolResult(
     val createdAt: Instant? = null,
     val acp: AcpStream? = null,
     val mcpServerConfigId: String? = null,
+    val media: ToolMedia? = null,
 )
 
 internal data class MessageContent(
@@ -164,14 +165,16 @@ internal data class MessageContent(
             delta == null -> previous?.acp
             else -> (previous?.acp ?: AcpStream()).append(delta)
         }
+        val media = if (final) part.toolMedia(name ?: old?.name, id) else null
         val result = ToolResult(
-            value = if (acp == null) part.payload("result", previous?.value) else null,
+            value = if (acp != null) null else if (media != null) part.resultWithoutMedia() else part.payload("result", previous?.value),
             failed = previous?.failed == true || part.toolFailed(name ?: old?.name),
             streaming = !final,
             reasoning = if (final) "" else previous?.reasoning.orEmpty() + reasoning,
             createdAt = part.partTime("created_at") ?: previous?.createdAt,
             acp = acp,
             mcpServerConfigId = part.optional("mcp_server_config_id") ?: previous?.mcpServerConfigId,
+            media = media,
         )
         val toolName = name ?: old?.name
         val invalidate = streaming && final && toolName != null && toolName.isWorkspaceTool() && id !in workspaceChanges
