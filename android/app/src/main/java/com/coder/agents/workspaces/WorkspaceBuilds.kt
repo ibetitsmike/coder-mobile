@@ -1,6 +1,7 @@
 package com.coder.agents.workspaces
 
 import com.coder.agents.auth.HttpFailure
+import com.coder.agents.auth.ResponseTooLarge
 import com.coder.agents.auth.optionalRequest
 import com.coder.agents.chats.ShareDirectory
 import com.coder.agents.chats.ShareOption
@@ -8,11 +9,11 @@ import com.coder.agents.chats.loadShareDirectory
 import com.coder.agents.wire.partTime
 import java.io.IOException
 import java.time.Instant
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.HttpUrl
 import okhttp3.Request
 import org.json.JSONArray
@@ -57,6 +58,7 @@ internal data class BuildValue(val title: String, val value: String?)
 internal class WorkspaceBuilds(
     private val origin: HttpUrl,
     private val decoding: CoroutineDispatcher = Dispatchers.Default,
+    private val starts: PendingStarts = PendingStarts(),
     private val send: suspend (Request) -> String,
 ) {
     val requests = BuildRequests(origin)
@@ -203,7 +205,7 @@ internal class WorkspaceBuilds(
     // start (WorkspaceParametersPage.tsx:218-221).
     suspend fun start(row: Workspace, version: String, values: Map<String, String>, restart: Boolean, stopped: () -> Unit) {
         if (restart) {
-            awaitBuild(row, send(requests.stop(row)), "stop") ?: return
+            awaitBuild(row, buildId(row, send(requests.stop(row)), "stop"), "stop") ?: return
             stopped()
         }
         send(requests.start(row, version, values))
@@ -236,47 +238,126 @@ internal class WorkspaceBuilds(
             val ephemeral = optionalRequest { evaluate(fresh, version, emptyMap()) }?.parameters.orEmpty().filter { it.ephemeral }
             if (ephemeral.isNotEmpty()) throw EphemeralParameters(action, ephemeral)
         }
-        if (action == WorkspaceAction.Restart || action == WorkspaceAction.Retry || fresh.build.status == BuildStatus.Running) {
-            val stop = send(requests.stop(fresh))
-            refresh()
-            val stopped = awaitBuild(fresh, stop, "stop")
-            if (stopped == null) {
-                if (action == WorkspaceAction.Restart) return
-                throw IOException()
+        if (action != WorkspaceAction.Restart && action != WorkspaceAction.Retry && fresh.build.status != BuildStatus.Running) {
+            start(fresh, version, update)
+            return
+        }
+        val pending = PendingStart(fresh.id, action, version, fresh.build.number)
+        starts.put(pending)
+        finishing(pending) {
+            val stop = try {
+                buildId(fresh, send(requests.stop(fresh)), "stop")
+            } catch (e: IOException) {
+                if (!e.lost) throw e
+                pending.stopIn(reach { current(fresh) }) ?: throw e
             }
-            check(stopped.build.status == BuildStatus.Stopped && !stopped.build.external && !stopped.dormant && !stopped.deleting)
-            check(if (update) stopped.activeVersion == version else !stopped.requiresUpdate && stopped.build.version == version)
-        }
-        val start = try {
-            send(requests.start(fresh, version, update))
-        } catch (e: HttpFailure) {
-            if (e.status == 400 && e.validations > 0) throw ParametersRequired(version, update, e)
-            throw e
-        }
-        if (action == WorkspaceAction.Restart) {
-            refresh()
-            val started = awaitBuild(fresh, start, "start") ?: return
-            check(started.build.status == BuildStatus.Running && started.build.version == version)
+            startAfter(fresh, pending.copy(stop = stop), refresh)
         }
     }
 
-    private suspend fun awaitBuild(row: Workspace, response: String, transition: String): Workspace? {
+    /** The starts that a closed app left behind. */
+    fun interrupted() = starts.all()
+
+    /** Goes on with an interrupted start. Drops it when the workspace was built or changed by someone else since. */
+    suspend fun resume(pending: PendingStart, found: (Workspace) -> Unit, refresh: () -> Unit) = finishing(pending) {
+        val row = reach { withContext(decoding) { decodeWorkspace(JSONObject(get(requests.workspace(pending.workspace)))) } }
+        val stop = pending.stopIn(row) ?: return@finishing
+        found(row)
+        startAfter(row, pending.copy(stop = stop), refresh)
+    }
+
+    // A canceled job keeps its entry: the app is closing or leaves the account.
+    private suspend fun finishing(pending: PendingStart, work: suspend () -> Unit) {
+        try {
+            work()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            starts.remove(pending.workspace)
+            throw e
+        }
+        starts.remove(pending.workspace)
+    }
+
+    // Without the stop's answer, the latest build is ours if this user asked for a stop after the tap. An autostop has another reason.
+    private fun PendingStart.stopIn(row: Workspace): String? = row.build.id.takeIf {
+        if (stop != null) it == stop
+        else row.build.transition == "stop" && row.build.number > after && row.build.initiator == starts.userId && row.build.reason == "initiator"
+    }
+
+    private suspend fun startAfter(row: Workspace, pending: PendingStart, refresh: () -> Unit) {
+        val stop = requireNotNull(pending.stop)
+        val update = pending.action == WorkspaceAction.Update
+        starts.put(pending)
+        refresh()
+        val stopped = awaitBuild(row, stop, "stop")
+        if (stopped == null) {
+            if (pending.action == WorkspaceAction.Restart) return
+            throw IOException()
+        }
+        check(stopped.build.status == BuildStatus.Stopped && !stopped.build.external && !stopped.dormant && !stopped.deleting)
+        check(if (update) stopped.activeVersion == pending.version else !stopped.requiresUpdate && stopped.build.version == pending.version)
+        val start = try {
+            start(row, pending.version, update)
+        } catch (e: IOException) {
+            if (!e.lost) throw e
+            delay(unreachableDelay)
+            // Another build means that the start arrived after all, or that someone else built.
+            if (reach { current(row) }.build.id == stop) startAfter(row, pending, refresh)
+            return
+        }
+        if (pending.action == WorkspaceAction.Restart) {
+            refresh()
+            val started = awaitBuild(row, buildId(row, start, "start"), "start") ?: return
+            check(started.build.status == BuildStatus.Running && started.build.version == pending.version)
+        }
+    }
+
+    private suspend fun start(row: Workspace, version: String, update: Boolean): String = try {
+        send(requests.start(row, version, update))
+    } catch (e: HttpFailure) {
+        if (e.status == 400 && e.validations > 0) throw ParametersRequired(version, update, e)
+        throw e
+    }
+
+    private fun buildId(row: Workspace, response: String, transition: String): String {
         val build = JSONObject(response)
         check(build.getString("workspace_id") == row.id && build.getString("transition") == transition)
-        val id = build.getString("id")
-        val result = withTimeoutOrNull(300_000L) {
-            var latest: Workspace
-            while (true) {
-                latest = current(row)
-                check(latest.build.id == id && latest.build.transition == transition)
-                when (latest.build.jobStatus) {
-                    BuildStatus.Succeeded, BuildStatus.Canceled, BuildStatus.Canceling -> break
-                    BuildStatus.Pending, BuildStatus.Running -> delay(1_000L)
-                    else -> throw IOException()
-                }
-            }
-            latest
-        } ?: throw IOException()
-        return result.takeIf { it.build.jobStatus == BuildStatus.Succeeded }
+        return build.getString("id")
     }
+
+    // Reads until the deployment answers. The system cuts the connections of an app in the background.
+    private suspend fun <T> reach(read: suspend () -> T): T {
+        while (true) {
+            try {
+                return read()
+            } catch (e: IOException) {
+                if (!e.lost) throw e
+            }
+            delay(unreachableDelay)
+        }
+    }
+
+    // Waits as long as the build takes, like the web (api.ts waitForBuild).
+    private suspend fun awaitBuild(row: Workspace, id: String, transition: String): Workspace? {
+        while (true) {
+            val latest = reach { current(row) }
+            check(latest.build.id == id && latest.build.transition == transition)
+            when (latest.build.jobStatus) {
+                BuildStatus.Succeeded -> return latest
+                BuildStatus.Canceled, BuildStatus.Canceling -> return null
+                BuildStatus.Pending, BuildStatus.Running -> delay(1_000L)
+                else -> throw IOException()
+            }
+        }
+    }
+}
+
+private const val unreachableDelay = 3_000L
+
+// Nobody knows whether the request arrived.
+private val IOException.lost get() = when (this) {
+    is HttpFailure -> status in 502..504
+    is ParametersRequired, is ResponseTooLarge -> false
+    else -> true
 }

@@ -27,6 +27,7 @@ internal data class WorkspaceBuild(
     val number: Long = 0,
     val started: Instant? = null,
     val completed: Instant? = null,
+    val reason: String? = null,
 ) {
     val active get() = status.changing
 
@@ -102,6 +103,7 @@ internal fun decodeWorkspaceBuild(row: JSONObject, workspaceId: String): Workspa
         number = row.optLong("build_number"),
         started = job?.time("started_at"),
         completed = job?.time("completed_at"),
+        reason = row.string("reason"),
     )
 }
 

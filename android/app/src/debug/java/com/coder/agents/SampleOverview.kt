@@ -14,6 +14,7 @@ import com.coder.agents.chats.ChatSummary
 import com.coder.agents.chats.DiffRef
 import com.coder.agents.conversation.*
 import com.coder.agents.git.*
+import com.coder.agents.ui.ChatAttachments
 import com.coder.agents.ui.ChatOverview
 import com.coder.agents.ui.ChatOverviewView
 import com.coder.agents.ui.OverviewAttachments
@@ -29,11 +30,11 @@ internal fun SampleOverview(full: Boolean) {
     val overview = remember(chat) { ChatOverview(chat, WorkingTree(if (full) sampleOverviewRepos() else emptyMap())) }
     Column(Modifier.fillMaxSize().background(CoderTheme.colors.surfacePrimary).safeDrawingPadding()) {
         PanelTabs(pane = true, tab = PanelTab.Summary, tabs = listOf(PanelTab.Summary, PanelTab.Git)) {}
-        ChatOverviewView(overview, chat, workspace, workspace?.agents?.values?.firstOrNull(), workspaceFailed = false,
+        ChatAttachments(SampleFiles, emptySet()) { ChatOverviewView(overview, chat, workspace, workspace?.agents?.values?.firstOrNull(), workspaceFailed = false,
             cost = if (full) OverviewCostState.Value(ChatCost(1_284_500, 2)) else OverviewCostState.Hidden,
             attachments = OverviewAttachments(if (full) sampleOverviewAttachments() else emptyList(), complete = !full, failed = full),
-            onRetry = {}, onOpenGit = {}, onOpenChat = {}, onOpenWorkspace = {}, onOpenAttachment = {},
-            order = OverviewSection.entries, collapsed = remember { CollapsedSections(chat.id, { null }, { _, _ -> }) }, onOrder = {})
+            onRetry = {}, onOpenGit = {}, onOpenChat = {}, onOpenWorkspace = {},
+            order = OverviewSection.entries, collapsed = remember { CollapsedSections(chat.id, { null }, { _, _ -> }) }, onOrder = {}) }
     }
 }
 

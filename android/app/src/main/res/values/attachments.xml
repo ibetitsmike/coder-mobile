@@ -5,6 +5,9 @@
     <string name="recording_unavailable">Recording unavailable</string>
     <string name="recording_view">View recording</string>
     <string name="recording_playback">Recording playback</string>
+    <string name="video_play">Play video</string>
+    <string name="video_pause">Pause video</string>
+    <string name="video_position">Position in the video</string>
     <string name="attach_photos">Photos</string>
     <string name="attach_camera">Camera</string>
     <string name="attach_file">Attach file</string>
@@ -12,6 +15,11 @@
     <string name="attach_download">Download file</string>
     <string name="attach_download_failed">Couldn\'t download %1$s</string>
     <string name="attach_count">Attachments (%1$d)</string>
+    <string name="attach_title">Attachments</string>
+    <string name="attach_view_file">View file</string>
+    <string name="attach_download_name">Download %1$s</string>
+    <string name="attach_position">%1$d of %2$d</string>
+    <string name="attach_no_preview">No preview available</string>
     <string name="attach_image">Attached image</string>
     <string name="attach_text">Pasted text</string>
     <string name="attach_other">Attached file</string>

@@ -331,6 +331,13 @@ the composer. Pasting 10 or more lines or at least 1,000 characters creates a
 text attachment. To insert the text instead, open it and choose **Paste
 inline**, or use Ctrl+Shift+V or Cmd+Shift+V on a hardware keyboard.
 
+Attachments show a preview: pictures, the first page of a PDF, the first
+lines of a text and, before you send it, a frame of a video. Tap one to open it
+on the whole screen, and swipe to reach the others in the same message, answer
+or draft. Pinch or double tap to zoom into pictures and PDFs. Other files
+download when tapped, and the download button saves any of them. An answer's
+files are behind its **Attachments** button.
+
 Chat attachments upload as soon as you select them. Other file types, such
 as ZIP archives, require a running workspace. In an existing chat they
 upload to that workspace immediately. In a new chat the upload waits until
@@ -472,8 +479,10 @@ Other operations depend on your permissions, the template and the current build.
 A running workspace with a deadline shows when it stops. With permission to
 update it, move that time an hour earlier or later on its page.
 Activation alone does not start a build. Restart waits for
-the stop to succeed before starting. Keep the app running until the new build
-starts. Parameter changes and settings stay in the dashboard.
+the stop to succeed before starting. If the app closes in between, it starts
+the workspace when you open it again, unless someone else has built the
+workspace since. A restart with changed parameters does not do this, because
+values stay in memory only. Parameter changes and settings stay in the dashboard.
 
 **Delete** on the page or in the quick actions asks for the workspace name.
 The page follows the delete build and closes when the workspace is gone. After

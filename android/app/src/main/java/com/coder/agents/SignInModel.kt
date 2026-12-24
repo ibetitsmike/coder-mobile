@@ -48,6 +48,7 @@ import com.coder.agents.workspaces.WorkspaceBuilds
 import com.coder.agents.workspaces.WorkspaceController
 import com.coder.agents.workspaces.WorkspaceQuery
 import com.coder.agents.workspaces.WorkspaceRequests
+import com.coder.agents.workspaces.PendingStarts
 import com.coder.agents.workspaces.PortProtocolPreference
 import com.coder.agents.workspaces.WorkspaceDetailFeed
 import com.coder.agents.workspaces.WorkspaceProxies
@@ -133,7 +134,8 @@ internal class SignedIn(
                 (0 until enabled.length()).any { enabled.opt(it) == "open-preview" }
             }
         }) { target -> previewModel(session, scope, target) }
-    private val builds = WorkspaceBuilds(session.account.origin, send = session::request)
+    val pendingStarts = PendingStarts(session.account.id, read, save)
+    private val builds = WorkspaceBuilds(session.account.origin, starts = pendingStarts, send = session::request)
     private val portProtocol = PortProtocolPreference(read, save)
     private val homes = mutableListOf<Home>()
     /** The main window's. */
@@ -145,6 +147,10 @@ internal class SignedIn(
     private val drafts = ConcurrentHashMap<String, Composer>()
     // The chats used last, which is the order of the map.
     private val feeds = LinkedHashMap<String, ConversationFeed>(16, 0.75f, true)
+
+    init {
+        home.workspaces.resume()
+    }
 
     fun conversation(id: String): ConversationFeed = feeds[id] ?: ConversationFeed(session, id, drafts = drafts, preference = read,
         save = save, proxies = proxies, skillDirectory = skills, savedDrafts = savedDrafts, writes = writes,
@@ -440,7 +446,9 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
         if (busy) return
         busy = true
         signedIn?.alerts?.background?.disable()
+        val starts = signedIn?.pendingStarts
         forgetActive()
+        starts?.clear()
         viewModelScope.launch {
             try {
                 current.signOut()
