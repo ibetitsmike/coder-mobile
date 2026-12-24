@@ -789,6 +789,7 @@ public final class ComposerModel {
             requestInFlight = nil
             return
         }
+        cancelUploads(shown.map(\.id))
         let visitEnded = requestInFlight == nil
         requestInFlight = nil
         if visitEnded {

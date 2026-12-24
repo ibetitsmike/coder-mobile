@@ -596,6 +596,20 @@ nonisolated func mappedCopy(of url: URL) throws -> Data {
     return try Data(contentsOf: copy, options: .alwaysMapped)
 }
 
+/// Access to a picked file for as long as something holds this, which a
+/// composer that turns the file down never does.
+private final class SecurityScopedAccess: Sendable {
+    private let url: URL
+    private let isScoped: Bool
+
+    init(_ url: URL) {
+        self.url = url
+        isScoped = url.startAccessingSecurityScopedResource()
+    }
+
+    deinit { if isScoped { url.stopAccessingSecurityScopedResource() } }
+}
+
 /// The Files, Photos and Camera pickers of a composer.
 private struct AttachmentPickers: ViewModifier {
     @Binding var showsFiles: Bool
@@ -631,22 +645,19 @@ private struct AttachmentPickers: ViewModifier {
     }
 
     private func attachFile(at url: URL) {
-        let scoped = url.startAccessingSecurityScopedResource()
+        let access = SecurityScopedAccess(url)
         let values = try? url.resourceValues(forKeys: [.contentTypeKey])
         let mediaType = values?.contentType?.preferredMIMEType ?? ""
         if !isChatAttachmentMediaType(mediaType), !isRasterImageMediaType(mediaType) {
             attach.attachPreparing(url.lastPathComponent, mediaType) {
                 await Task.detached(priority: .userInitiated) {
-                    defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-                    guard let data = try? mappedCopy(of: url) else { return nil }
+                    guard let data = withExtendedLifetime(access, { try? mappedCopy(of: url) }) else { return nil }
                     return PreparedAttachment(data: data, previewData: nil) { _ in AttachmentBytes(data: data) }
                 }.value
             }
             return
         }
-        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-        // Read now: the security scope ends when this returns.
-        guard let data = try? Data(contentsOf: url) else { return }
+        guard let data = withExtendedLifetime(access, { try? Data(contentsOf: url) }) else { return }
         hand(data, name: url.lastPathComponent, mediaType: mediaType)
     }
 

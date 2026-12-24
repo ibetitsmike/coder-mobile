@@ -56,6 +56,22 @@ struct WorkspaceUploadTests {
         try await fixture.until { composer.attachments.first?.isUploaded == true }
         #expect(await uploads.count == 2)
         #expect(composer.attachments.first?.workspaceFile?.path == "/home/coder/big.zip")
+        try await fixture.until { composer.uploadRetries.isEmpty }
+    }
+
+    @Test("A sent message drops the bytes its failed file kept for a retry")
+    func sendDropsRetry() async throws {
+        let fixture = try ComposerFixture(chat: ["workspace_id": "ws1"])
+        try await fixture.start()
+        defer { fixture.stop() }
+        let composer = fixture.composer
+        composer.attach(name: "big.zip", mediaType: "application/zip", size: 3) { _ in AttachmentBytes(data: Data("abc".utf8)) }
+        try await fixture.until { composer.attachments.first?.isFailed == true }
+        #expect(composer.uploadRetries.count == 1)
+        composer.text = "Hello"
+        await composer.send()
+        #expect(composer.attachments.isEmpty)
+        #expect(composer.uploadRetries.isEmpty)
     }
 
     @Test("A refused size and a dropped connection have their own message; the server's own words win")

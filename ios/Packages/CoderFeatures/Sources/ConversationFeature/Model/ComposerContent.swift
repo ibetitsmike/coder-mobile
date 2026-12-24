@@ -414,8 +414,6 @@ extension ComposerModel {
         let id = plan.attachment.id
         let route = plan.attachment.route
         if route == .workspace {
-            // A sent message drops its failed files without `removeAttachment`.
-            uploadRetries = uploadRetries.filter { retry in (draftAttachments + editAttachments).contains { $0.id == retry.key } }
             uploadRetries[id] = { [weak self] in self?.startUpload(plan, load: load) }
         }
         let service = service
@@ -441,6 +439,8 @@ extension ComposerModel {
                     ))
                 }
             }, update: { self.updateAttachment(id, $0) })
+            // The retry holds the file's bytes.
+            if (self.draftAttachments + self.editAttachments).contains(where: { $0.id == id && $0.isUploaded }) { self.uploadRetries[id] = nil }
         }
     }
 
@@ -477,6 +477,13 @@ extension ComposerModel {
             return nil
         }
         return .workspace
+    }
+
+    func cancelUploads(_ ids: some Sequence<UUID>) {
+        for id in ids {
+            uploadTasks.removeValue(forKey: id)?.cancel()
+            uploadRetries[id] = nil
+        }
     }
 
     /// Uploads a workspace file again after a failure.
