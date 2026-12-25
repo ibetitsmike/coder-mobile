@@ -1,6 +1,7 @@
 import CoderAuth
 import CoderNotifications
 import Foundation
+import Intents
 import Testing
 @testable import CoderApp
 
@@ -9,7 +10,7 @@ import Testing
 struct ShareInboxTests {
     let inbox = ShareInbox(directory: FileManager.default.temporaryDirectory.appending(path: UUID().uuidString))
 
-    private func add(_ text: String, files: [String] = [], date: Date = .now) throws {
+    private func add(_ text: String, files: [String] = [], date: Date = .now, for target: ShareInbox.Target? = nil) throws {
         let staging = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
         let urls = try files.enumerated().map { index, name in
             let directory = staging.appending(path: String(index))
@@ -19,7 +20,7 @@ struct ShareInboxTests {
             return url
         }
         try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
-        try inbox.add(text: text, files: urls, staging: staging, date: date)
+        try inbox.add(text: text, files: urls, staging: staging, target: target, date: date)
     }
 
     @Test func handsOverEveryShareOnceOldestFirst() throws {
@@ -79,6 +80,70 @@ struct ShareInboxTests {
         app.receiveShares()
         app.discardShares()
         #expect(!app.hasShares && !app.opensShare && !inbox.hasShares())
+    }
+
+    @Test func aShareForAChatIsNotForANewOne() throws {
+        let target = ShareInbox.Target(accountID: "account", chatID: "chat")
+        #expect(ShareInbox.Target(conversationID: target.conversationID) == target)
+        #expect(ShareInbox.Target(conversationID: "chat") == nil)
+        try add("for the chat", for: target)
+        #expect(!inbox.hasShares() && inbox.latestTarget() == target)
+        inbox.take { _ in Issue.record("a new chat took it") }
+        var texts: [String] = []
+        inbox.take(for: target) { texts.append($0.text) }
+        #expect(texts == ["for the chat"])
+        #expect(inbox.latestTarget() == nil)
+    }
+
+    private func signedIn() async throws -> (RefreshHarness, AppModel, String) {
+        let h = try await RefreshHarness()
+        let app = AppModel(auth: h.app.auth, defaults: h.defaults, shareInbox: inbox)
+        app.select(try h.add("one.test", .init()))
+        return (h, app, try #require(app.accountSession).notificationID)
+    }
+
+    @Test func aShareForAChatOpensItAndJoinsItsDraft() async throws {
+        let (_, app, accountID) = try await signedIn()
+        app.isLocked = true
+        try add("look at this", for: .init(accountID: accountID, chatID: "same"))
+        app.receiveShares()
+        #expect(app.sharedChatTask == nil)
+        app.isLocked = false
+        await app.sharedChatTask?.value
+        let session = try #require(app.accountSession)
+        #expect(session.externalRoute == .chat(id: "same", voiceMode: false))
+        #expect(app.hasShare(forChat: "same") && !app.hasShare(forChat: "other"))
+        #expect(!app.opensShare)
+
+        let composer = ChatScreenModels(session: session, chatID: "same").composer
+        composer.text = "First"
+        app.takeShares(into: composer)
+        #expect(composer.text == "First\nlook at this")
+        #expect(!app.hasShare(forChat: "same") && inbox.latestTarget() == nil)
+        composer.text = ""
+    }
+
+    @Test(arguments: ["archived", "missing", "account"])
+    func aNewChatTakesAShareItsChatCannot(reason: String) async throws {
+        let (h, app, accountID) = try await signedIn()
+        if reason == "archived" { await h.server.archive() }
+        try add("kept", for: .init(accountID: reason == "account" ? "gone" : accountID, chatID: reason == "missing" ? "gone" : "same"))
+        app.receiveShares()
+        await app.sharedChatTask?.value
+        #expect(app.sharedChat == nil && app.hasShares && app.opensShare)
+        #expect(app.accountSession?.externalRoute == nil)
+        var texts: [String] = []
+        inbox.take { texts.append($0.text) }
+        #expect(texts == ["kept"])
+    }
+
+    @Test func aSuggestionNamesItsChat() throws {
+        let interaction = ShareSuggestions.interaction(for: .init(accountID: "a", chatID: "c"), title: "Fix the race")
+        let intent = try #require(interaction.intent as? INSendMessageIntent)
+        #expect(intent.conversationIdentifier == "a/c")
+        #expect(intent.speakableGroupName?.spokenPhrase == "Fix the race")
+        #expect(interaction.identifier == "a/c" && interaction.groupIdentifier == "a")
+        #expect(intent.image(forParameterNamed: \.speakableGroupName) != nil)
     }
 
     @Test func aFileKeepsItsName() {

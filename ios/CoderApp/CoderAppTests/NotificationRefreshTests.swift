@@ -58,6 +58,7 @@ actor RefreshServer: HTTPTransport {
 
     private var losesAfterInterrupt = false
     func loseAfterInterrupt() { losesAfterInterrupt = true }
+    func archive() { chat.archived = true }
     func set(_ status: ChatStatus) { chat.status = status }
     func disconnect(_ host: String) { offline = host }
     func throttle() { backoff = true }

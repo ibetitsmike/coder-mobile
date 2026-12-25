@@ -8,6 +8,10 @@
 	<false/>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Coder connects to deployments on your local network when you enter their address.</string>
+	<key>NSUserActivityTypes</key>
+	<array>
+		<string>INSendMessageIntent</string>
+	</array>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>UIBackgroundModes</key>

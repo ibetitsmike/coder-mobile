@@ -187,8 +187,9 @@ final class SignedInSession: Identifiable {
             pins: pins
         )
         panelPreferences = demo == nil ? .userDefaults.scoped(to: scope) : .userDefaults
-        chatActions.onArchived = { [panelPreferences] in
+        chatActions.onArchived = { [panelPreferences, notificationID] in
             ChatPanelModel.clearPersistedState(for: $0, preferences: panelPreferences)
+            ShareSuggestions.forget(chatID: $0, accountID: notificationID)
         }
         self.chatActions = chatActions
         agentsList.markReadOnServer = { [weak chatActions] in chatActions?.markReadAfterVisit($0) }
@@ -357,11 +358,15 @@ final class AppModel {
                 pendingNotification = nil
                 openNotification(route, accountID: id)
             }
+            if oldValue, !isLocked { openSharedChat() }
         }
     }
     private(set) var accounts: [SavedAccount] = []
     /// Another app's share waits for a new chat page to take it.
     private(set) var hasShares = false
+    /// The chat opened for a share that is for it.
+    private(set) var sharedChat: ShareInbox.Target?
+    @ObservationIgnored private(set) var sharedChatTask: Task<Void, Never>?
     /// The lock covers an open page without removing it, so the page must
     /// not take a share, and upload its files, before the app is unlocked.
     var canTakeShares: Bool { hasShares && !isLocked }
@@ -370,7 +375,10 @@ final class AppModel {
     var requireBiometry: Bool {
         didSet {
             defaults.set(requireBiometry, forKey: Self.requireBiometryKey)
-            if self === Self.shared { AgentActivities.shared.lockChanged() }
+            if self === Self.shared {
+                AgentActivities.shared.lockChanged()
+                if requireBiometry { ShareSuggestions.forgetAll() }
+            }
         }
     }
 
@@ -494,6 +502,44 @@ final class AppModel {
         let had = hasShares
         hasShares = shareInbox?.hasShares() == true
         if hasShares != had { opensShare = hasShares }
+        openSharedChat()
+    }
+
+    /// Opens the chat picked in the share sheet, on its account. A new chat
+    /// takes the share when that chat cannot.
+    private func openSharedChat() {
+        guard !isLocked, !isSigningOut, currentSession?.isDemo != true, let target = shareInbox?.latestTarget() else { return }
+        sharedChatTask?.cancel()
+        sharedChatTask = Task {
+            guard let (account, credentials) = notificationAccount(target.accountID),
+                  let chat = try? await auth.apiClient(for: credentials).send(API.getChat(chatID: target.chatID)),
+                  chat.ownerID == account.userID, !chat.archived else {
+                if !Task.isCancelled { startNewChat(with: target) }
+                return
+            }
+            guard !Task.isCancelled else { return }
+            await openNotification(.chat(id: target.chatID, voiceMode: false), accountID: target.accountID)?.value
+            guard !Task.isCancelled else { return }
+            if accountSession?.notificationID == target.accountID { sharedChat = target } else { startNewChat(with: target) }
+        }
+    }
+
+    private func startNewChat(with target: ShareInbox.Target) {
+        shareInbox?.dropTarget(target)
+        hasShares = shareInbox?.hasShares() == true
+        opensShare = hasShares
+    }
+
+    /// Whether the open chat has a share to take.
+    func hasShare(forChat chatID: String) -> Bool {
+        !isLocked && sharedChat?.chatID == chatID && sharedChat?.accountID == accountSession?.notificationID
+    }
+
+    /// Adds the shares for the open chat to its composer.
+    func takeShares(into composer: ComposerModel) {
+        guard let sharedChat else { return }
+        shareInbox?.take(for: sharedChat) { composer.addShared(text: $0.text, files: $0.files) }
+        self.sharedChat = nil
     }
 
     /// Adds every waiting share to a new chat's draft.

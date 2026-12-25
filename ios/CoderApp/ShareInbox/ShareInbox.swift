@@ -3,6 +3,26 @@ import Foundation
 /// What the share extension leaves for the app, in the app group both can
 /// reach. Each share is a directory that appears whole.
 struct ShareInbox {
+    /// The chat a share is for, as its suggestion in the share sheet is
+    /// named.
+    struct Target: Codable, Hashable {
+        var accountID: String
+        var chatID: String
+
+        init(accountID: String, chatID: String) {
+            self.accountID = accountID
+            self.chatID = chatID
+        }
+
+        init?(conversationID: String) {
+            let parts = conversationID.split(separator: "/", maxSplits: 1).map(String.init)
+            guard parts.count == 2 else { return nil }
+            self.init(accountID: parts[0], chatID: parts[1])
+        }
+
+        var conversationID: String { "\(accountID)/\(chatID)" }
+    }
+
     struct Share: Equatable {
         var text: String
         var files: [URL]
@@ -13,6 +33,8 @@ struct ShareInbox {
         /// Paths inside the share's directory, in the order shared.
         var files: [String]
         var date: Date
+        /// Nil for a new chat.
+        var target: Target?
     }
 
     /// A share nobody opened the app for does not turn up days later.
@@ -32,24 +54,39 @@ struct ShareInbox {
     }
 
     /// Moves `files`, which are in `staging`, along with it.
-    func add(text: String, files: [URL], staging: URL, date: Date = .now) throws {
+    func add(text: String, files: [URL], staging: URL, target: Target? = nil, date: Date = .now) throws {
         let prefix = staging.standardizedFileURL.path(percentEncoded: false)
         let paths = files.map { String($0.standardizedFileURL.path(percentEncoded: false).dropFirst(prefix.count)) }
-        try JSONEncoder().encode(Manifest(text: text, files: paths, date: date))
+        try JSONEncoder().encode(Manifest(text: text, files: paths, date: date, target: target))
             .write(to: staging.appending(path: Self.manifestName), options: .completeFileProtection)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try FileManager.default.moveItem(at: staging, to: directory.appending(path: UUID().uuidString, directoryHint: .isDirectory))
     }
 
-    /// Removes the shares that are too old and says whether any is left.
+    /// Removes the shares that are too old and says whether any is left for a
+    /// new chat.
     func hasShares(now: Date = .now) -> Bool {
-        !current(now: now).isEmpty
+        current(now: now).contains { $0.1.target == nil }
     }
 
-    /// Hands over every share, oldest first. The files are gone once `body`
-    /// returns.
-    func take(now: Date = .now, _ body: (Share) -> Void) {
-        for (url, manifest) in current(now: now) {
+    /// The chat of the newest share that is for one.
+    func latestTarget(now: Date = .now) -> Target? {
+        current(now: now).last { $0.1.target != nil }?.1.target
+    }
+
+    /// The chat is gone, so a new one takes its shares.
+    func dropTarget(_ target: Target) {
+        for (url, manifest) in current(now: .now) where manifest.target == target {
+            var manifest = manifest
+            manifest.target = nil
+            try? JSONEncoder().encode(manifest).write(to: url.appending(path: Self.manifestName), options: [.completeFileProtection, .atomic])
+        }
+    }
+
+    /// Hands over every share for `target`, or for a new chat, oldest first.
+    /// The files are gone once `body` returns.
+    func take(for target: Target? = nil, now: Date = .now, _ body: (Share) -> Void) {
+        for (url, manifest) in current(now: now) where manifest.target == target {
             body(Share(text: manifest.text, files: manifest.files.map { url.appending(path: $0) }))
             try? FileManager.default.removeItem(at: url)
         }

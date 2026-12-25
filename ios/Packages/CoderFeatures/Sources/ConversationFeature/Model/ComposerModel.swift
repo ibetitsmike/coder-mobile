@@ -509,6 +509,19 @@ public final class ComposerModel {
         chips.append(.lineComment(comment))
     }
 
+    /// The chat is loaded and takes text and files.
+    public var canTakeShare: Bool { !isInputDisabled && store != nil && !isEditingMessage }
+
+    /// Adds what another app shared to the draft: text on a new line, files
+    /// as attachments.
+    public func addShared(text shared: String, files: [URL]) {
+        if !shared.allSatisfy(\.isWhitespace) { text += (text.isEmpty ? "" : "\n") + shared }
+        for url in files {
+            guard let file = try? ComposerIncomingFile(contentsOf: url) else { continue }
+            file.hand(to: AttachHandler(self))
+        }
+    }
+
     /// Appends text, as the web's `insertText` does at the caret.
     public func insertText(_ inserted: String) {
         text += inserted

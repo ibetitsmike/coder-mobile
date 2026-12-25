@@ -150,16 +150,7 @@ struct ComposerView: View {
         return model.isBusy ? send + ". " + L10n.string("composer.keys.stop") : send
     }
 
-    private var attachHandler: AttachHandler {
-        AttachHandler(
-            attach: { [model] name, mediaType, size, preview, text, load in
-                model.attach(name: name, mediaType: mediaType, size: size, previewData: preview, textContent: text, load: load)
-            },
-            attachPreparing: { [model] name, mediaType, prepare in
-                model.attach(name: name, mediaType: mediaType, preparing: prepare)
-            }
-        )
-    }
+    private var attachHandler: AttachHandler { AttachHandler(model) }
 
     private var hasBanners: Bool {
         !model.queuedMessages.isEmpty || model.isEditingMessage || !model.attachments.isEmpty || !model.chips.isEmpty
@@ -529,6 +520,19 @@ struct AttachHandler {
         _ mediaType: String,
         _ prepare: @escaping @Sendable () async -> PreparedAttachment?
     ) -> Void
+}
+
+extension AttachHandler {
+    @MainActor init(_ model: ComposerModel) {
+        self.init(
+            attach: { [model] name, mediaType, size, preview, text, load in
+                model.attach(name: name, mediaType: mediaType, size: size, previewData: preview, textContent: text, load: load)
+            },
+            attachPreparing: { [model] name, mediaType, prepare in
+                model.attach(name: name, mediaType: mediaType, preparing: prepare)
+            }
+        )
+    }
 }
 
 /// Hands a file's bytes to a composer, with its thumbnail or text. An
