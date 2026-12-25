@@ -48,7 +48,7 @@ abstract class AppWindow : ComponentActivity() {
     @SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val shortcut = KeyShortcut.of(event.keyCode, event.metaState)?.takeIf { it.movesFocus }
-        if (shortcut != null && event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 &&
+        if (shortcut != null && event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && !shortcuts.inTerminal &&
             !(shortcut.scrolls && getSystemService(InputMethodManager::class.java).isAcceptingText) && shortcuts.handle(shortcut)
         ) return true
         return super.dispatchKeyEvent(event)

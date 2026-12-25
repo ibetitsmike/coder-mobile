@@ -459,11 +459,18 @@ internal fun AgentsScreen(
         if (!next && it != KeyShortcut.PreviousChat || selection.section != HomeSection.Agents || showsProjects) return@KeyShortcuts false
         val groups = grouped(query.shown(feed.rows.orEmpty(), actions.pending), now.atZone(ZoneId.systemDefault()).toLocalDate(),
             query.filters.groupBy, source.userId)
-        val chat = groups.values.flatten().map { row -> row.id }.neighbor(selection.chatId, next)
+        val roots = groups.values.flatten()
+        fun open(row: ChatSummary) = query.search.isBlank() && expansion.isExpanded(row.id)
+        // A subagent in a closed row counts as that row.
+        val root = roots.firstOrNull { row -> row.id == selection.chatId || row.children.any { child -> child.id == selection.chatId } }
+        val current = if (root == null || open(root)) selection.chatId else root.id
+        val chat = roots.flatMap { row -> listOf(row.id) + if (open(row)) row.children.map { child -> child.id } else emptyList() }
+            .neighbor(current, next)
         if (chat != null) {
+            val item = roots.first { row -> row.id == chat || row.children.any { child -> child.id == chat } }.id
             // Each section starts with its heading.
-            val index = groups.values.flatMap { rows -> listOf(null) + rows.map { row -> row.id } }.indexOf(chat)
-            if (listState.layoutInfo.visibleItemsInfo.none { row -> row.key == chat }) listState.requestScrollToItem(index)
+            val index = groups.values.flatMap { rows -> listOf(null) + rows.map { row -> row.id } }.indexOf(item)
+            if (listState.layoutInfo.visibleItemsInfo.none { row -> row.key == item }) listState.requestScrollToItem(index)
             onChat(chat)
         }
         true
