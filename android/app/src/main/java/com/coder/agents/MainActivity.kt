@@ -122,7 +122,10 @@ private fun OpenEntry(target: AppEntry, entries: AppEntries, signedIn: SignedIn,
     val context = LocalContext.current.applicationContext
     Box(contentAlignment = Alignment.Center) { CoderSpinner() }
     BackHandler { entries.clear() }
-    val waiting = target is IncomingShare && form.state.submitting
+    val waiting = (target is IncomingShare || target is AppLink.NewChat) && form.state.submitting
+    fun leaveChat(next: String?) {
+        if (next != null && next != selection.chatId) selection.chatId?.let(signedIn::conversation)?.let { if (it.windows == 0) it.endVisit() }
+    }
     LaunchedEffect(target, waiting) {
         if (waiting || entries.pending !== target) return@LaunchedEffect
         if (target is ChatRoute || target is AlertRoute || target is NamedChat) {
@@ -164,9 +167,20 @@ private fun OpenEntry(target: AppEntry, entries: AppEntries, signedIn: SignedIn,
                 return@LaunchedEffect
             }
             if (entries.pending !== target) return@LaunchedEffect
-            if (id != null && id != selection.chatId) selection.chatId?.let(signedIn::conversation)?.let { if (it.windows == 0) it.endVisit() }
+            leaveChat(id)
             entries.open(selection, id)
             return@LaunchedEffect
+        }
+        if (target is AppLink.Chat) leaveChat(target.id)
+        if (target is AppLink.Workspace) workspaces.closeTerminal()
+        if (target is AppLink.NewChat) {
+            if (target.build != null) signedIn.loadChatAccess()
+            if (entries.pending !== target) return@LaunchedEffect
+            if (target.build != null && signedIn.debugsBuilds) {
+                selection.creatingProjectId = null
+                selection.debugBuild = target.build
+                form.enter(target.build)
+            } else if (target.prompt != null) form.share(target.prompt, emptyList())
         }
         if (target is IncomingShare) {
             form.restoreDraft()

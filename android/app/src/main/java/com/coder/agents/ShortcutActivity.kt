@@ -75,16 +75,23 @@ internal class AppEntries : ViewModel() {
         if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
         receive(intent.action)
         receive(intent.sharedContent())
+        if (intent.action == Intent.ACTION_VIEW) receive(AppLink.from(intent.dataString))
         receive(NamedChat.from(intent.action, intent.getStringExtra(Intent.EXTRA_TEXT)))
     }
 
     fun open(selection: ChatSelection, resolved: String? = null) {
         when (val target = pending) {
-            Shortcut.NewChat, Shortcut.Voice, is IncomingShare -> {
+            Shortcut.NewChat, Shortcut.Voice, is IncomingShare, is AppLink.NewChat -> {
                 selection.section = HomeSection.Agents
                 selection.creating = true
             }
             is AlertRoute, is ChatRoute -> resolved?.let(selection::open)
+            is AppLink.Chat -> selection.open(target.id)
+            is AppLink.Workspace -> {
+                selection.workspaceId = target.id
+                selection.section = HomeSection.Workspaces
+            }
+            AppLink.Agents -> selection.section = HomeSection.Agents
             is NamedChat -> if (resolved != null) selection.open(resolved) else selection.requestedSearch = target.name
             Shortcut.Workspaces -> selection.section = HomeSection.Workspaces
             null -> return
