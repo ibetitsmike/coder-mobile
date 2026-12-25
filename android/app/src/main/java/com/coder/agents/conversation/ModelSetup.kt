@@ -21,6 +21,22 @@ internal suspend fun Session.sitePermission(check: String, type: String, action:
     JSONObject(request(grant)).opt(check) as? Boolean
 }
 
+private val modelConfigActions = listOf("read", "create", "update", "delete", "share")
+
+/** Whether the user is a deployment admin, and whether the dashboard's Coder Agents page is open to them. */
+internal data class AgentAdmin(val deployment: Boolean, val agents: Boolean)
+
+// canAccessCoderAgentsSettings (modules/permissions/index.ts).
+internal suspend fun Session.agentAdmin(): AgentAdmin? = optionalRequest {
+    fun check(type: String, action: String, anyOrganization: Boolean) = JSONObject().put("action", action)
+        .put("object", JSONObject().put("resource_type", type).apply { if (anyOrganization) put("any_org", true) })
+    val checks = JSONObject().put("editDeploymentConfig", check("deployment_config", "update", false))
+    for (action in modelConfigActions) checks.put("chatModelConfig:$action", check("chat_model_config", action, true))
+    val grants = JSONObject(request(account.origin.authCheck(checks)))
+    val deployment = grants.getBoolean("editDeploymentConfig")
+    AgentAdmin(deployment, deployment || modelConfigActions.any { grants.optBoolean("chatModelConfig:$it") })
+}
+
 internal suspend fun Session.modelSetup(catalog: ModelCatalog, organization: String, slug: String? = null) = optionalRequest {
     val origin = account.origin
     val admin = sitePermission("editDeploymentConfig", "deployment_config", "update") ?: return@optionalRequest null

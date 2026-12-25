@@ -1,10 +1,12 @@
 package com.coder.agents.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Text
@@ -45,7 +47,9 @@ internal fun AcpTool(action: AcpAction, session: AcpSession, args: JSONObject?, 
     val failed = result?.failed == true
     val icon = remember(args, output, session) { acpHarnessIcon(acpHarness(args, output), session.agent) }
     ToolCard(acpLabel(action, session, running), detail = null, running = running, failed = failed || error.isNotEmpty(),
-        initiallyExpanded = true, leadingIcon = { SuppliedIcon(icon, 16.dp, emojiShare = 1f) { ToolIcon("spawn_agent", running) } }, content = if (!hasContent) null else ({
+        initiallyExpanded = true, leadingIcon = {
+            Box(Modifier.size(16.dp)) { SuppliedIcon(icon, 16.dp, emojiShare = 1f) { ToolIcon("spawn_agent", running) } }
+        }, content = if (!hasContent) null else ({
             Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (wait) {
                     val stream = result?.acp

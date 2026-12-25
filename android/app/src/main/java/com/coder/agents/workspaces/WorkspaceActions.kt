@@ -69,12 +69,13 @@ internal class BuildRequests(private val origin: HttpUrl) {
         return dashboardRoot().addPathSegment("@$owner").addPathSegment(name)
     }
 
-    fun dashboard(row: Workspace? = null, version: String? = null): HttpUrl {
-        if (row == null) return dashboardRoot().addPathSegment("workspaces").build()
+    fun dashboard(row: Workspace, version: String? = null): HttpUrl {
         val url = workspacePage(row.ownerName, row.name)
         if (version != null) url.addPathSegments("settings/parameters").addQueryParameter("templateVersionId", version)
         return url.build()
     }
+
+    fun templates(): HttpUrl = dashboardRoot().addPathSegment("templates").build()
 
     fun dashboard(owner: String, name: String): HttpUrl = workspacePage(owner, name).build()
 
