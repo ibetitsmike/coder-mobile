@@ -46,6 +46,9 @@ chats and discards drafts without signing you out. Signing out
 revokes only the selected account. Use **Switch deployment** on Welcome to
 return to another saved account.
 
+If the session of the open deployment ends, the app names the deployment and
+offers **Sign In Again** and **Switch Deployment**.
+
 After sign-in, choose notification categories and an optional app lock.
 Android handles authentication on return to the app. **Settings > Notifications**
 controls device alerts and links to the deployment's notification settings.

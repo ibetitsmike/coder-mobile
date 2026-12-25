@@ -54,6 +54,7 @@ import com.coder.agents.ui.ProjectSkillsScreen
 import com.coder.agents.ui.QuestionDraft
 import com.coder.agents.ui.SecretsPage
 import com.coder.agents.ui.SecretsRemoveDialog
+import com.coder.agents.ui.SessionEndedScreen
 import com.coder.agents.ui.ShareTargetPicker
 import com.coder.agents.ui.UsageRings
 import com.coder.agents.ui.UsageSettings
@@ -105,6 +106,7 @@ class DesignActivity : ComponentActivity() {
                                     attempt = Discovery.Attempt("GET /api/v2/buildinfo", "Unable to resolve host \"$it\""))
                             }, onContinue = {}, recents = recents, onRemoveRecent = { host -> recents = recents.filter { it.first != host } })
                         }
+                        "02-session-ended" -> SessionEndedScreen("coder.example.com", onSignIn = ::finish, onSwitch = ::finish)
                         "32-voice-listening", "32-voice-working", "32-voice-speaking", "32-voice-question",
                         "32-voice-failures" -> SampleVoice(screen.orEmpty(), ::finish)
                         "32-voice-settings" -> VoiceSettingsPage(::finish)

@@ -41,6 +41,7 @@ import com.coder.agents.ui.ChatSelection
 import com.coder.agents.ui.CoderSpinner
 import com.coder.agents.ui.DeploymentScreen
 import com.coder.agents.ui.HomeSection
+import com.coder.agents.ui.SessionEndedScreen
 import com.coder.agents.ui.SharedFile
 import com.coder.agents.ui.WelcomeScreen
 import com.coder.agents.ui.theme.CoderTheme
@@ -83,7 +84,11 @@ class MainActivity : AppWindow() {
             }
             signedIn == null || model.adding -> {
                 var switching by remember(signedIn) { mutableStateOf(false) }
-                key(model.adding) {
+                val ended = model.endedHost
+                if (ended != null) SessionEndedScreen(ended, onSignIn = { model.leaveEnded(ended) }, onSwitch = {
+                    switching = model.choices.others.isNotEmpty()
+                    model.leaveEnded(if (switching) null else "")
+                }) else key(model.adding) {
                     Onboarding(model, { switching = true }.takeIf { model.choices.others.isNotEmpty() })
                 }
                 if (switching) DeploymentSwitcher(model, entries::clear, { switching = false })
