@@ -136,7 +136,7 @@ internal fun AgentToolbar(
         if (!searching) inbox()
     }
     val project = scope.name
-    if (searching && project != null) Row(Modifier.padding(horizontal = 20.dp), Arrangement.spacedBy(8.dp)) {
+    if (searching && project != null) Row(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp)) {
         AgentChip(project, !everywhere, { onEverywhere(false) }, Modifier.weight(1f, fill = false))
         AgentChip(stringResource(R.string.toolbar_all_chats), everywhere, { onEverywhere(true) })
     }
