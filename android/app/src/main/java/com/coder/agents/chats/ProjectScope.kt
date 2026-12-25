@@ -25,7 +25,7 @@ internal class ProjectScopeStore(read: (String) -> String? = { null }, private v
         this.id = id
         this.name = shown
         if (id == null || id == recent.firstOrNull()) return
-        recent = (listOf(id) + recent - id).distinct().take(keptProjects)
+        recent = (listOf(id) + (recent - id)).take(keptProjects)
         save("recent-projects", recent.joinToString("\n"))
     }
 }
