@@ -19,17 +19,18 @@ import com.coder.agents.R
 import com.coder.agents.conversation.DisplayPreferences
 import com.coder.agents.conversation.MessageBlock
 import com.coder.agents.conversation.ShellCommand
+import com.coder.agents.conversation.ToolMedia
 import com.coder.agents.conversation.receiptDuration
 import com.coder.agents.ui.theme.CoderTheme
 
 @Composable
-internal fun ShellTool(tool: MessageBlock.Tool, shell: ShellCommand, raw: String?, running: Boolean,
+internal fun ShellTool(tool: MessageBlock.Tool, shell: ShellCommand, media: ToolMedia?, running: Boolean,
     failed: Boolean, mode: String) {
     val recessed = LocalInsideReceipt.current
     val poll = tool.name == "process_output"
     if (!poll && shell.command.isBlank()) return
-    val output = raw ?: shell.output
-    val hasDetails = output.isNotBlank() || shell.error.isNotEmpty()
+    val output = shell.output
+    val hasDetails = output.isNotBlank() || shell.error.isNotEmpty() || media != null || shell.note.isNotEmpty()
     val colors = CoderTheme.colors
     val start = if (running && !poll && !shell.backgrounded) {
         tool.startedAt?.toEpochMilli() ?: if (recessed) null else rememberSaveable { System.currentTimeMillis() }
@@ -41,7 +42,8 @@ internal fun ShellTool(tool: MessageBlock.Tool, shell: ShellCommand, raw: String
             // One band sweeps across both.
             Row(Modifier.weight(1f).wrapContentWidth(Alignment.Start).shimmer(true), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.conversation_running), style = CoderTheme.type.bodySmall, color = colors.contentSecondary)
+                Text(shell.description.ifEmpty { stringResource(R.string.conversation_running) }, style = CoderTheme.type.bodySmall,
+                    color = colors.contentSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(shell.command, style = CoderTheme.type.code, color = colors.contentSecondary, maxLines = 1,
                     overflow = TextOverflow.Ellipsis)
             }
@@ -69,6 +71,10 @@ internal fun ShellTool(tool: MessageBlock.Tool, shell: ShellCommand, raw: String
                     withStyle(SpanStyle(color = colors.contentDestructive)) { append(shell.error) }
                 }
             })
+            // The text of the image is the command's result, which is above.
+            if (media != null) ToolMediaContent(media.copy(text = ""), stringResource(R.string.tool_media_image))
+            if (shell.note.isNotEmpty()) Text(shell.note, Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
+                style = CoderTheme.type.caption, color = colors.contentSecondary)
         }
     }
     key(mode, auto && preview) {
@@ -99,6 +105,9 @@ internal fun ShellTool(tool: MessageBlock.Tool, shell: ShellCommand, raw: String
 internal fun shellLabel(tool: MessageBlock.Tool, shell: ShellCommand, running: Boolean, failed: Boolean): String {
     val poll = tool.name == "process_output"
     val checking = running || shell.processRunning
+    if (shell.description.isNotEmpty()) {
+        return if (shell.backgrounded) stringResource(R.string.tool_bash_background, shell.description) else shell.description
+    }
     return when {
         poll && shell.command.isEmpty() -> stringResource(R.string.tool_process_output)
         poll -> stringResource(when {

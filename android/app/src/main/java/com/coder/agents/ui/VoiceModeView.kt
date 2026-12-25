@@ -99,7 +99,11 @@ private fun SpokenSteps(mode: VoiceMode, view: ConversationView) {
 private fun spokenStep(tool: MessageBlock.Tool): String {
     // Arguments that still arrive do not parse yet.
     val args = remember(tool.args) { tool.args.fields() } ?: return ""
-    if (tool.name == "execute") {
+    if (tool.name == "bash") {
+        val description = tool.spokenDescription() ?: return ""
+        if (description.isNotEmpty() && tool.isShellCall(running = true)) return description
+    }
+    if (tool.isShellCall(running = true)) {
         return tool.spokenCommand().let { if (it.isEmpty()) "" else stringResource(R.string.voice_step_running, it) }
     }
     val files = tool.changedPaths().ifEmpty { listOf(args.string("path")).filter { tool.name == "read_file" && it.isNotEmpty() } }
