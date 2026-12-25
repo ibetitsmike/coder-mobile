@@ -110,6 +110,16 @@ class AppEntriesTest {
         assertNull(entries.pending)
     }
 
+    @Test fun `a share opens the chat it was sent to, or a new one`() {
+        val share = IncomingShare("text", emptyList(), "chat:account:c1")
+        entries.receive(share)
+        entries.open(selection, "c1")
+        assertEquals("c1" to false, selection.chatId to selection.creating)
+        entries.receive(share)
+        entries.open(selection)
+        assertTrue(selection.creating)
+    }
+
     @Test fun `a link opens a chat, a workspace or a new chat`() {
         val id = "9e1f6c2a-3b4d-4e5f-8a7b-1c2d3e4f5a6b"
         fun link(value: String) = AppLink.from("com.coder.mobile://$value")

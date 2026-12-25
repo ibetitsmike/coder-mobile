@@ -677,6 +677,37 @@ class ConversationFeedTest {
         }
     }
 
+    @Test fun `a share joins the draft of a chat once it is ready, and its file uploads`() = runBlocking {
+        val record = """{"id":"c","title":"Chat","status":"waiting","owner_id":"user","organization_id":"o"}"""
+        val written = Channel<String>(Channel.UNLIMITED)
+        val feed = feed(record, write = { request ->
+            written.trySend(request.url.encodedPath)
+            201 to """{"id":"sent"}"""
+        }, drafts = mutableMapOf("c" to Composer(draft = ComposerDraft(text = "My draft")))) { 200 to newest }
+        withTimeout(6000) {
+            assertTrue(feed.takesShares())
+            val file = TestFile("text/plain").let { DraftFile(it, it.describe(), deferred = true) }
+            feed.share("https://coder.com", listOf(file))
+            assertNull(written.tryReceive().getOrNull())
+            val job = launch { feed.run() }
+            opened.receive()
+            val view = feed.view.first { view -> view.composer.draft.files.any { it.result != null } }
+            assertEquals("My draft\nhttps://coder.com", view.composer.draft.text)
+            assertEquals(UploadedFile.Chat("sent"), view.composer.draft.files.single().result)
+            assertEquals("/api/v2/chats/files", written.receive())
+            assertNull(written.tryReceive().getOrNull())
+            job.cancelAndJoin()
+        }
+    }
+
+    @Test fun `an archived, foreign or missing chat takes no share`() = runBlocking {
+        fun record(rest: String) = """{"id":"c","title":"Chat","status":"waiting","organization_id":"o",$rest}"""
+        assertFalse(feed(record(""""owner_id":"user","archived":true""")) { 200 to newest }.takesShares())
+        assertFalse(feed(record(""""owner_id":"someone"""")) { 200 to newest }.takesShares())
+        assertFalse(feed(loadRecord = { 404 to "" }) { 200 to newest }.takesShares())
+        assertFalse(feed(loadRecord = { 500 to "" }) { 200 to newest }.takesShares())
+    }
+
     @Test fun `a file waits for the attached workspace and goes up when it connects`() = runBlocking {
         val record = """{"id":"c","title":"Chat","status":"waiting","owner_id":"user","organization_id":"o","workspace_id":"work"}"""
         val written = Channel<String>(Channel.UNLIMITED)

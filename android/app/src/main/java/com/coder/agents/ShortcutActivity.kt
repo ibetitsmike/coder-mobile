@@ -81,7 +81,7 @@ internal class AppEntries : ViewModel() {
 
     fun open(selection: ChatSelection, resolved: String? = null) {
         when (val target = pending) {
-            Shortcut.NewChat, Shortcut.Voice, is IncomingShare, is AppLink.NewChat -> {
+            Shortcut.NewChat, Shortcut.Voice, is IncomingShare, is AppLink.NewChat -> if (resolved != null) selection.open(resolved) else {
                 selection.section = HomeSection.Agents
                 selection.creating = true
             }

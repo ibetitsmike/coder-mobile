@@ -28,7 +28,7 @@ import okhttp3.Request
 
 // One turn sends several events in its first seconds.
 private const val minAttentionRefreshMillis = 5_000L
-private const val needsYouId = "needs_you"
+internal const val needsYouId = "needs_you"
 private const val routePrefix = "com.coder.agents.OPEN."
 
 internal class ChatRoute(val key: String) : AppEntry {

@@ -80,6 +80,7 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
     LaunchedEffect(visible, lifecycle) {
         if (visible != null) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { signedIn.alerts?.follow(visible) }
     }
+    if (visible != null) LaunchedEffect(visible, signedIn.lockEnabled) { signedIn.suggestShares(visible) }
     // Settings opens complete when these are here before it.
     LaunchedEffect(signedIn, lifecycle) {
         lifecycle.repeatOnStart {

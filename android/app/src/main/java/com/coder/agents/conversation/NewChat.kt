@@ -403,12 +403,7 @@ internal class NewChat(
         if (state.created != null) clear()
         restoreDraft()
         val draft = state.draft
-        val prompt = when {
-            text.isBlank() -> draft.text
-            draft.text.isEmpty() -> text
-            else -> draft.text + "\n" + text
-        }
-        val next = draft.copy(text = prompt, files = draft.files + files.map {
+        val next = draft.adding(text).copy(files = draft.files + files.map {
             if (it.workspace) it.copy(deferred = false, issue = UploadIssue.NoWorkspace) else it
         })
         state = if (state.enabled) state.copy(draft = next, failed = false, error = null) else state.copy(draft = next)

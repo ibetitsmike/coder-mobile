@@ -40,6 +40,7 @@ internal class DeploymentChats(
     private val session: Session,
     private val observe: (ChatSummary, String?) -> Unit,
     private val sockets: WebSocket.Factory = coderHttp,
+    private val onArchived: suspend (String) -> Unit = {},
 ) : ChatSource {
     override val origin = session.account.origin
 
@@ -49,6 +50,7 @@ internal class DeploymentChats(
 
     override val writes = ChatWrites { id, change ->
         session.request(ConversationRequests(origin, id).change(change))
+        if (change == ChatEdit.Archive(true) || change is ChatEdit.ArchiveAndDelete) onArchived(id)
         if (change is ChatEdit.ArchiveAndDelete && change.workspace != null) stalled = builds.deleteArchived(change.workspace)
     }
 
@@ -174,6 +176,8 @@ internal class DeploymentChats(
             }
             observe(event.chat, event.kind)
             onUpdate(event)
+            // Archiving on another device sends this too.
+            if (event.kind == "deleted") onArchived(event.chat.id)
         }
     }
 }

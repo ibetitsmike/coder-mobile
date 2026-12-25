@@ -1690,3 +1690,19 @@ This follows P56 for iOS, with these differences:
   before. Otherwise it would need a workspace.
 - Android has no way to limit the count in the share sheet. A share of more than
   10 pictures or 10 other files is refused with a message.
+
+### P66 Android: share into a chat (2026-12-25)
+
+This follows P61 for iOS, with these differences:
+
+- The share sheet offers the last four chats the user opened on the open
+  deployment. Switching deployments removes them, because a share that switched
+  back would discard that deployment's drafts. It offers fewer where Android
+  allows the app fewer than seven shortcuts.
+- They also show in the launcher's long press menu, after "Needs you". Android
+  does not offer a chat for sharing that is hidden there.
+- A chat the user dragged to the Home Screen stays there, because an app cannot
+  remove it. It shows "Coder Agents" instead of its title when its deployment is not
+  open or the app has a lock, until the chat is opened again without one.
+- An ID in a share counts only if the app offered that chat itself.
+- There is no list of all chats in the share sheet, as PR #198 adds on iOS.

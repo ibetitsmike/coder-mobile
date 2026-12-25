@@ -17,4 +17,8 @@
             android:targetPackage="com.coder.mobile"
             android:targetClass="com.coder.agents.ShortcutActivity" />
     </shortcut>
+    <share-target android:targetClass="com.coder.agents.MainActivity">
+        <data android:mimeType="*/*" />
+        <category android:name="com.coder.agents.SHARE_CHAT" />
+    </share-target>
 </shortcuts>

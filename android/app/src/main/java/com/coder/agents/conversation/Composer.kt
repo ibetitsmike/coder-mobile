@@ -47,6 +47,12 @@ internal data class ComposerDraft(
     val sendable get() = skills.size <= maxSkills && files.none { it.uploading } &&
         (text.isNotBlank() || comments.isNotEmpty() || files.any { it.result != null || it.deferred })
     val uploaded get() = files.mapNotNull { it.result }
+
+    fun adding(shared: String) = when {
+        shared.isBlank() -> this
+        text.isEmpty() -> copy(text = shared)
+        else -> copy(text = text + "\n" + shared)
+    }
 }
 
 internal sealed interface Submission {
