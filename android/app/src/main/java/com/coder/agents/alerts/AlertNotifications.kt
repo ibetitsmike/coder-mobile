@@ -58,6 +58,12 @@ internal class AlertNotifications(private val context: Context, private val host
     fun allowed(kind: NotificationKind): Boolean = manager.areNotificationsEnabled() &&
         (manager.getNotificationChannel(kind.key)?.importance ?: 0) > NotificationManager.IMPORTANCE_NONE
 
+    /** Whether a notification of this kind makes a sound of its own. */
+    fun audible(kind: NotificationKind): Boolean =
+        manager.getNotificationChannel(kind.key)?.let { it.importance >= NotificationManager.IMPORTANCE_DEFAULT && it.sound != null } == true
+
+    fun chime() = playChime(context)
+
     fun clear() {
         manager.activeNotifications.filter { it.id == 1 || it.id == 2 }.forEach { manager.cancel(it.tag, it.id) }
     }

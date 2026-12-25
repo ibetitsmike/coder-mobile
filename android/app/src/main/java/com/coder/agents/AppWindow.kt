@@ -59,6 +59,16 @@ abstract class AppWindow : ComponentActivity() {
         shortcuts.group(resources)?.let(data::add)
     }
 
+    override fun onStart() {
+        super.onStart()
+        startedWindows++
+    }
+
+    override fun onStop() {
+        startedWindows--
+        super.onStop()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -83,6 +93,10 @@ abstract class AppWindow : ComponentActivity() {
     @Composable
     internal abstract fun Content()
 }
+
+/** The app's windows on screen. Main thread only. */
+internal var startedWindows = 0
+    private set
 
 /** Keeps the shared model while a window exists, also while Android recreates that window. */
 internal class SignInLease : ViewModel() {
