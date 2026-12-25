@@ -18,6 +18,8 @@ public struct AgentsDigest: Equatable, Sendable {
     /// Running, interrupting or parked on a client tool, as the list's
     /// active group counts them.
     public var working: Int
+    /// The chats `working` counts, for the Home Screen widget.
+    public var workingChats: [Chat]
     /// Recent waiting chats whose question check failed twice, or that were
     /// past the number checked.
     public var unchecked: Int
@@ -33,12 +35,13 @@ public struct AgentsDigest: Equatable, Sendable {
     static let namedChats = 3
     static let titleLimit = 40
 
-    public init(needsYou: [Chat] = [], failed: [Chat] = [], finished: [Chat] = [], working: Int = 0, unchecked: Int = 0) {
+    public init(needsYou: [Chat] = [], failed: [Chat] = [], finished: [Chat] = [], working: Int = 0, unchecked: Int = 0, workingChats: [Chat] = []) {
         self.needsYou = needsYou
         self.failed = failed
         self.finished = finished
         self.working = working
         self.unchecked = unchecked
+        self.workingChats = workingChats
     }
 
     static func isRecent(_ chat: Chat, now: Date) -> Bool {
@@ -74,12 +77,14 @@ public struct AgentsDigest: Equatable, Sendable {
         let recentIDs = Set(recent.map(\.id))
         let finishedIDs = Set(zip(checked, results).compactMap { $1 == false ? $0.id : nil })
         let failedChecks = zip(checked, results).count { recentIDs.contains($0.id) && $1 == nil }
+        let working = active.filter { $0.status != .error }
         return AgentsDigest(
             needsYou: zip(checked, results).compactMap { $1 == true ? $0 : nil },
             failed: active.filter { $0.status == .error && isRecent($0, now: now) },
             finished: recent.filter { finishedIDs.contains($0.id) },
-            working: active.count { $0.status != .error },
-            unchecked: failedChecks + max(0, recent.count - maxChecked)
+            working: working.count,
+            unchecked: failedChecks + max(0, recent.count - maxChecked),
+            workingChats: working
         )
     }
 

@@ -1,4 +1,6 @@
+import AgentsFeature
 import CoderAuth
+import CoderModels
 import CoderNotifications
 import Foundation
 import Testing
@@ -82,5 +84,49 @@ struct QuickActionsTests {
         #expect(h.app.isLocked)
         await h.app.signOut()
         #expect(!h.app.isLocked)
+    }
+
+    @Test func theWidgetShowsWhatNeedsTheUserFirst() async throws {
+        let chat = try await RefreshServer().chat
+        func row(_ id: String, _ status: ChatStatus) -> Chat {
+            var row = chat
+            row.id = id
+            row.status = status
+            return row
+        }
+        let digest = AgentsDigest(
+            needsYou: [row("ask", .waiting)], failed: [row("error", .error)], working: 2,
+            workingChats: [row("run", .running), row("tool", .requiresAction)]
+        )
+        let snapshot = AgentsWidgetSnapshot(accountID: "a", host: "one.test", digest: digest, checkedAt: .now)
+        #expect(snapshot.chats.map(\.id) == ["ask", "tool", "error", "run"])
+        #expect(snapshot.chats.map(\.phase) == [.needsYou, .needsYou, .failed, .working])
+        #expect(snapshot.chats[0].link.flatMap(ExternalRoute.init(url:)) == .chat(id: "ask", voiceMode: false))
+        #expect(AgentsWidgetSnapshot.newChatLink.flatMap(ExternalRoute.init(url:)) == .newChat(voiceMode: false))
+    }
+
+    @Test func leavingTheAppUpdatesTheWidget() async throws {
+        let store = try #require(Bundle.main.bundleIdentifier.flatMap(AgentsWidgetStore.init(appID:)))
+        store.save(.sample)
+        let h = try await RefreshHarness()
+        h.app.select(try h.add("one.test", .init()))
+        let accountID = try #require(h.app.accountSession?.notificationID)
+        await h.server.disconnect("one.test")
+        await QuickActions.shared.refreshInBackground(h.app)
+        // Another account's chats do not stay when this one's cannot load.
+        #expect(store.load() == nil)
+
+        await h.server.disconnect("")
+        await QuickActions.shared.refreshInBackground(h.app)
+        #expect(store.load()?.accountID == accountID)
+        #expect(store.load()?.chats.map(\.phase) == [.needsYou])
+
+        h.app.requireBiometry = true
+        QuickActions.shared.refresh(h.app)
+        #expect(store.load()?.host == nil)
+        #expect(store.load()?.chats == [])
+
+        await h.app.signOut()
+        #expect(store.load() == nil)
     }
 }

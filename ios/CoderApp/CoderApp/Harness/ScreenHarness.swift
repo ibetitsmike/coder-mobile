@@ -909,6 +909,7 @@ enum ScreenHarness {
         Route(ids: PastedFilesHarness.screenIDs) { id in
             PastedFilesHarness.screen(id)
         },
+        Route(ids: AgentsWidgetHarness.screenIDs) { id in AgentsWidgetHarness.screen(id) },
         Route(ids: AgentsDigestHarness.screenIDs) { id in
             AgentsDigestHarness.screen(id)
         },
