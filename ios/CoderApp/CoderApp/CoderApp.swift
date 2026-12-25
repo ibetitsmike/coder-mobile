@@ -1,4 +1,5 @@
 import DesignKit
+import Intents
 import SettingsFeature
 import SwiftUI
 
@@ -46,6 +47,12 @@ struct CoderApp: App {
         if let model {
             AppRootView(model: model)
                 .onOpenURL { model.open($0) }
+                // Siri suggests the same chats as the share sheet.
+                .onContinueUserActivity("INSendMessageIntent") { activity in
+                    guard let intent = activity.interaction?.intent as? INSendMessageIntent,
+                          let chat = intent.conversationIdentifier.flatMap(ShareInbox.Target.init(conversationID:)) else { return }
+                    model.openNotification(.chat(id: chat.chatID, voiceMode: false), accountID: chat.accountID)
+                }
         } else {
             CoderColor.surfacePrimary.ignoresSafeArea()
                 .onAppear {

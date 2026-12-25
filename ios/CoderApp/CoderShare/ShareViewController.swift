@@ -1,8 +1,9 @@
+import Intents
 import UIKit
 import UniformTypeIdentifiers
 
-/// Saves what was shared for the app and opens it on a new chat, where the
-/// user writes, picks a workspace and sends.
+/// Saves what was shared for the app and opens it on a new chat, or on the
+/// chat picked in the share sheet, where the user writes and sends.
 final class ShareViewController: UIViewController {
     /// The app's bundle id: this one is `<id>.share`.
     private let appID = ((Bundle.main.bundleIdentifier ?? "") as NSString).deletingPathExtension
@@ -32,7 +33,7 @@ final class ShareViewController: UIViewController {
             return
         }
         guard await openApp() else {
-            show(String(localized: "Saved for a new chat"), String(localized: "Open Coder to continue."))
+            show(String(localized: "Saved for Coder"), String(localized: "Open Coder to continue."))
             return
         }
         finish()
@@ -58,7 +59,8 @@ final class ShareViewController: UIViewController {
             for part in parts where !part.allSatisfy(\.isWhitespace) && !texts.contains(part) { texts.append(part) }
         }
         guard !texts.isEmpty || !files.isEmpty else { throw CocoaError(.fileReadUnknown) }
-        try inbox.add(text: texts.joined(separator: "\n"), files: files, staging: staging)
+        let chat = (extensionContext?.intent as? INSendMessageIntent)?.conversationIdentifier.flatMap(ShareInbox.Target.init(conversationID:))
+        try inbox.add(text: texts.joined(separator: "\n"), files: files, staging: staging, target: chat)
     }
 
     /// A share extension has no call of its own for this; its responder

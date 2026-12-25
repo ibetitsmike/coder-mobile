@@ -565,6 +565,13 @@ struct SignedInShell: View {
         }
     }
 
+    /// The title of an open chat the share sheet may offer.
+    private func suggestedTitle(_ models: ChatScreenModels) -> String? {
+        guard !session.isDemo, !app.requireBiometry, let chat = models.conversation.chat, chat.ownerID == session.account.userID,
+              chat.parentChatID == nil, !chat.archived, !chat.title.isEmpty else { return nil }
+        return chat.title
+    }
+
     private func chatScreen(_ chatID: String) -> some View {
         let models = chatScreens.models(for: chatID, isOnPath: agentsPath.contains(.chat(chatID)))
         return ChatScreen(
@@ -577,6 +584,12 @@ struct SignedInShell: View {
         ) { workspace in
             selection = .workspaces
             openWorkspace(workspace)
+        }
+        .onChange(of: shares?.hasShare(forChat: chatID) == true && models.composer.canTakeShare, initial: true) { _, takes in
+            if takes { app.takeShares(into: models.composer) }
+        }
+        .onChange(of: suggestedTitle(models), initial: true) { _, title in
+            if let title { ShareSuggestions.donate(chatID: chatID, title: title, accountID: session.notificationID) }
         }
         .onChange(of: restoringChatID == chatID ? models.conversation.pageState : nil, initial: true) { _, state in
             guard let state, state != .loading, agentsPath == [.chat(chatID)] else { return }

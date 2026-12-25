@@ -161,6 +161,7 @@ final class LocalNotifications: NSObject, UNUserNotificationCenterDelegate {
         schedule.remove()
         scheduleRefresh()
         guard let id else { return }
+        ShareSuggestions.forget(accountID: id)
         Task {
             await finishPosting()
             let pending = await center.pendingNotificationRequests().map(\.identifier)

@@ -112,8 +112,10 @@ final class CountingEngine: DictationEngine, @unchecked Sendable {
         // The composer refuses it while the first is in flight.
         model.previewHeard("Also run the linter")
         #expect(model.machine.sendFailed)
+        #expect(!composer.canTakeShare)
         gates.open(0, true)
         try await fixture.until { !composer.isSubmissionPending }
+        #expect(composer.canTakeShare)
         try await settle()
         #expect(model.machine.canRetry)
         model.retry()

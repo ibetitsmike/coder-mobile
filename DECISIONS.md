@@ -1639,3 +1639,19 @@ a list (`TurnAttachments.tsx`):
 - Only pictures, PDFs and texts load by themselves. Any other file loads when
   it is opened, as it can be large.
 - Expired and failed files keep their place and say so.
+
+### P61 iOS: share into a chat (2026-12-25)
+
+- The share sheet can suggest the user's own chats beside the apps, as it does
+  people. The app names a chat to iOS when it is opened, and iOS picks and ranks
+  what it shows. No other app can ask for a fixed list.
+- A tap opens that chat, on its account, with the share in its draft. Nothing is
+  sent until the user sends it. "Coder" still starts a new chat (P56).
+- When the chat is archived, gone or out of reach, a new chat takes the share, on
+  the same account if it is still signed in.
+- Shares for several chats open one after the other, the newest last. Leaving a
+  page drops its unsent files, so after a share with files, or one that went to
+  a new chat, the rest wait. They go on when the app is opened again and the
+  files are sent, or when the user shares something else.
+- With the app lock on there are no suggestions, as they show titles. Turning it
+  on removes them, and so do archiving a chat and signing out.
