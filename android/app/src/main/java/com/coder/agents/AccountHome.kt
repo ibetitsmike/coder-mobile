@@ -52,4 +52,4 @@ internal fun DeploymentSwitcher(model: SignInModel, onLeave: () -> Unit, dismiss
         dismiss()
         model.addDeployment(true, it?.host)
         onLeave()
-    }, dismiss = dismiss)
+    }, remove = model::remove, dismiss = dismiss)

@@ -8,6 +8,9 @@
     <string name="deployments">Deployments</string>
     <string name="switch_deployment">Switch deployment</string>
     <string name="add_deployment">Add Deployment</string>
+    <string name="remove_deployment">Remove</string>
+    <string name="remove_deployment_title">Remove deployment?</string>
+    <string name="remove_deployment_message">The app signs out of %1$s, revokes its token and removes the deployment from this device.</string>
     <string name="settings_agents">Agents · synced with your deployment</string>
     <string name="settings_compaction">Compaction</string>
     <string name="settings_mcp">MCP connections</string>
