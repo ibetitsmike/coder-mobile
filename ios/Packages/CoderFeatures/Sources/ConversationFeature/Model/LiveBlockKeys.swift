@@ -32,7 +32,8 @@ struct LiveBlockKeys: Hashable, Sendable {
         return keys
     }
 
-    /// `reconcileLiveBlockKeys`.
+    /// `reconcileLiveBlockKeys`, except that no two blocks share an item key.
+    /// React only warns about that; a collection view aborts the app.
     func reconciled(with blocks: [WorkingBlock], streamStartedAt: Timestamp?) -> LiveBlockKeys {
         var next = self
         // Head ordinals shift when an older page reveals an earlier block of
@@ -41,6 +42,15 @@ struct LiveBlockKeys: Hashable, Sendable {
         let liveBlockContinues = identity.map { identity in
             blocks.contains { Self.continues($0, identity, streamStartedAt: streamStartedAt) }
         } ?? false
+
+        // Ordinals shift as history loads and reloads, so a live key can name
+        // another block than it did. The first block to hold an item key
+        // keeps it.
+        var holders: [String: String] = [:]
+        for block in blocks {
+            guard let itemKey = next.itemKeys[block.key] else { continue }
+            if holders[itemKey] == nil { holders[itemKey] = block.key } else { next.itemKeys[block.key] = nil }
+        }
 
         for block in blocks {
             var itemKey = next.itemKeys[block.key]
@@ -52,8 +62,10 @@ struct LiveBlockKeys: Hashable, Sendable {
                 } else if !liveBlockContinues {
                     itemKey = next.itemKeys[block.liveKey]
                 }
+                if let key = itemKey, holders[key] != nil { itemKey = block.isLive ? Self.unusedKey(block.liveKey, holders) : nil }
                 guard let itemKey else { continue }
                 next.itemKeys[block.key] = itemKey
+                holders[itemKey] = block.key
             }
             guard let itemKey else { continue }
 
@@ -74,6 +86,16 @@ struct LiveBlockKeys: Hashable, Sendable {
             }
         }
         return next
+    }
+
+    private static func unusedKey(_ key: String, _ holders: [String: String]) -> String {
+        var candidate = key
+        var count = 1
+        while holders[candidate] != nil {
+            count += 1
+            candidate = "\(key):\(count)"
+        }
+        return candidate
     }
 
     private static func continues(_ block: WorkingBlock, _ identity: Identity, streamStartedAt: Timestamp?) -> Bool {
