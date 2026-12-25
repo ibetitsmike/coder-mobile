@@ -20,6 +20,7 @@ import com.coder.agents.auth.Endpoints
 import com.coder.agents.auth.OAuth
 import com.coder.agents.auth.SavedSessions
 import com.coder.agents.auth.Session
+import com.coder.agents.auth.SessionExpired
 import com.coder.agents.auth.appLockKey
 import com.coder.agents.auth.callbackUri
 import com.coder.agents.auth.optionalRequest
@@ -507,6 +508,26 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
             } finally {
                 signedIn = null
                 busy = false
+            }
+        }
+    }
+
+    /** Signs out of a deployment that is not open. The open one has Sign out. */
+    fun remove(account: Account) {
+        if (busy || account !in deployments.others) return
+        viewModelScope.launch {
+            val prefs = getApplication<Application>().preferences(account)
+            PendingStarts(account.id, { prefs.getString(it, null) }) { key, value -> prefs.edit { putString(key, value) } }.clear()
+            try {
+                // This also ends its background checks, and its preview data goes with the saved account.
+                saved.session(account).signOut()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: SessionExpired) {
+                // A background check ended it first.
+            } catch (_: Exception) {
+                runCatching { saved.remove(account) }
+                error = R.string.revoke_failed
             }
         }
     }
