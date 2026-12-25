@@ -84,7 +84,7 @@ class MainActivity : AppWindow() {
             signedIn == null || model.adding -> {
                 var switching by remember(signedIn) { mutableStateOf(false) }
                 key(model.adding) {
-                    Onboarding(model, { switching = true }.takeIf { model.deployments.others.isNotEmpty() })
+                    Onboarding(model, { switching = true }.takeIf { model.choices.others.isNotEmpty() })
                 }
                 if (switching) DeploymentSwitcher(model, entries::clear, { switching = false })
             }
