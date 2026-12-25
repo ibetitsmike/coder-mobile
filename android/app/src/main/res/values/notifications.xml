@@ -27,4 +27,6 @@
     <string name="notify_reply">Reply to agent</string>
     <string name="notify_failed_fallback">Hit an error</string>
     <string name="notify_finished_fallback">Finished latest turn</string>
+    <string name="completion_sound">Completion sound</string>
+    <string name="completion_sound_sub">Plays when an agent finishes a turn in a chat you are not looking at.</string>
 </resources>

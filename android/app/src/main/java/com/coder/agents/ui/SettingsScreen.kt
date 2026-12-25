@@ -45,6 +45,7 @@ import com.coder.agents.SignedIn
 import com.coder.agents.alerts.NotificationChoices
 import com.coder.agents.alerts.NotificationKind
 import com.coder.agents.alerts.backgroundMinutesKey
+import com.coder.agents.alerts.completionSoundKey
 import com.coder.agents.conversation.VoiceSettings
 import com.coder.agents.ui.theme.CoderTheme
 import kotlinx.coroutines.delay
@@ -268,6 +269,9 @@ internal fun NotificationSettings(prefs: SharedPreferences, origin: HttpUrl, onB
             }
         })
         if (!enabled) TextButton(onClick = { systemSettings(null) }) { Text(stringResource(R.string.allow_notifications)) }
+        SwitchGroup(listOf(SwitchRowSpec(R.string.completion_sound, R.string.completion_sound_sub, prefs.getBoolean(completionSoundKey, false), true) {
+            set(completionSoundKey, it)
+        }))
         BackgroundCheckSettings(prefs.getInt(backgroundMinutesKey, 0)) { value ->
             prefs.edit { putInt(backgroundMinutesKey, value) }
             revision++

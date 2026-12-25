@@ -55,6 +55,10 @@ controls device alerts and links to the deployment's notification settings.
 In **Settings**, change the app lock, theme or active account, or sign out.
 Blocked notification categories open Android settings. Foreground alerts do not require background checks.
 
+**Completion sound** is off by default. While the app is open, it plays when an
+agent finishes a turn in a chat that is not on screen. It follows silent mode,
+and stays quiet when a notification already makes a sound.
+
 **Background checks** is off by default. Choose 15, 30, 60 or 120 minutes
 for each saved account in **Settings > Notifications**. Changing the interval
 does not request notification permission. Android may delay or skip checks.

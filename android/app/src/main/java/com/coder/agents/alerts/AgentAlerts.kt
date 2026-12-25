@@ -46,7 +46,7 @@ class AlertReceiver : BroadcastReceiver() {
 }
 
 internal class AgentAlerts(
-    context: Context,
+    private val context: Context,
     private val session: Session,
     private val prefs: SharedPreferences,
     parent: CoroutineScope,
@@ -62,6 +62,8 @@ internal class AgentAlerts(
     private val shown = linkedMapOf<String, Alert>()
     private val resolving = mutableMapOf<String, Job>()
     private val sending = mutableMapOf<String, String>()
+    // The chats on screen, once for each window.
+    private val visible = mutableListOf<String>()
     private val locked get() = prefs.getBoolean(appLockKey, false)
     private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == backgroundMinutesKey) background.schedule()
@@ -159,7 +161,7 @@ internal class AgentAlerts(
         if (!announce) return
         val kind = turn.kind ?: return
         if (kind != NotificationKind.Finishes || !enabled(NotificationKind.NeedsYou)) {
-            display(ChatAlert(turn))
+            tell(ChatAlert(turn), live = event != null)
             return
         }
         resolve(turn.id, load = {
@@ -167,10 +169,29 @@ internal class AgentAlerts(
                 val page = ConversationRequests(account.origin, turn.id).page(fetch = session::get)
                 ConversationState.seed(turn.id, page).question()
             }
-        }) { question -> turns[turn.id]?.let { ChatAlert(it, question) } }
+        }) { question ->
+            turns[turn.id]?.let { tell(ChatAlert(it, question), live = event != null) }
+            null
+        }
+    }
+
+    // A turn that finished while the app was away is no news.
+    private fun tell(alert: ChatAlert, live: Boolean) {
+        display(alert)
+        if (!live || alert.turn.kind != NotificationKind.Finishes || !prefs.getBoolean(completionSoundKey, false)) return
+        if (alert.id !in visible && !(enabled(alert.kind) && notifications.audible(alert.kind))) playChime(context)
     }
 
     suspend fun follow(feed: ConversationFeed) {
+        visible.add(feed.id)
+        try {
+            showSteps(feed)
+        } finally {
+            visible.remove(feed.id)
+        }
+    }
+
+    private suspend fun showSteps(feed: ConversationFeed) {
         feed.view.collect { view ->
             val alert = shown[feed.id] as? ChatAlert ?: return@collect
             if (alert.turn.status != ChatStatus.Running || locked) return@collect
