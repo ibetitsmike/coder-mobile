@@ -3,7 +3,7 @@ import UIKit
 @preconcurrency import WebKit
 
 /// Draws icons the system image decoders cannot: an SVG, or an image with
-/// one of the web's dark-theme CSS filters (`theme/externalImages.ts`).
+/// one of the web's theme CSS filters (`theme/externalImages.ts`).
 @MainActor
 public protocol IconRasterizing: AnyObject {
     /// A `RemoteIconStore.maxPixelSize` square image of `data`.

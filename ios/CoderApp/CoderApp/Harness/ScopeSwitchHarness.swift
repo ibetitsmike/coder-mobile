@@ -234,7 +234,7 @@ struct HarnessScopeSwitch: View {
             if actions == nil { actions = AgentsHarness.actions(cache: model.cache) }
         }
         .agentsListPresentations(model) { _ in }
-        .environment(\.remoteIcons, HarnessIcons.store)
+        .remoteIconStore(HarnessIcons.store)
         .task {
             let arguments = ProcessInfo.processInfo.arguments
             if arguments.contains("-CoderScopeAllProjects") {

@@ -72,7 +72,7 @@ enum IconPickerHarness {
         default:
             return nil
         }
-        return AnyView(view.environment(\.remoteIcons, store))
+        return AnyView(view.remoteIconStore(store))
     }
 
     /// A picker with its own skin-tone store, so screens do not leak a

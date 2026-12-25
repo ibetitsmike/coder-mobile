@@ -94,6 +94,7 @@ struct WorkspaceInfoSections: View {
             TimelineView(.periodic(from: .now, by: 30)) { context in
                 info("detail.lastUsed", lastUsedText(workspace.lastUsedAt.date, now: context.date))
             }
+            .surfaceListRow()
             if let deletion = workspace.deletingAt {
                 info("detail.deletion", deletion.date.formatted(date: .abbreviated, time: .shortened))
             }

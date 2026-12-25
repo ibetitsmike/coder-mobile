@@ -423,7 +423,7 @@ private struct ContextUsageDial: View {
         ZStack {
             Circle()
                 .inset(by: lineWidth / 2)
-                .stroke(Color.white.opacity(0.18), lineWidth: lineWidth)
+                .stroke(CoderColor.contentPrimary.opacity(0.18), lineWidth: lineWidth)
             Circle()
                 .inset(by: lineWidth / 2)
                 .trim(from: 0, to: min(max(percentUsed, 0), 100) / 100)

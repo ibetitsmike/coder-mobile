@@ -62,80 +62,84 @@ public struct SkillEditorView: View {
 
     private var form: some View {
         Form {
+            fields.listRowBackground(CoderColor.surfaceSecondary)
+        }
+    }
+
+    @ViewBuilder private var fields: some View {
+        Section {
+            Text(inlineCode(model.subtitle))
+                .coderTextStyle(.callout)
+                .foregroundStyle(CoderColor.contentSecondary)
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
+        }
+        if let error = model.submitError {
             Section {
-                Text(inlineCode(model.subtitle))
-                    .coderTextStyle(.callout)
-                    .foregroundStyle(CoderColor.contentSecondary)
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
-            }
-            if let error = model.submitError {
-                Section {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(verbatim: error.message).coderTextStyle(.rowTitle).foregroundStyle(CoderColor.destructive)
-                        if let detail = error.detail {
-                            Text(verbatim: detail).coderTextStyle(.callout).foregroundStyle(CoderColor.contentSecondary)
-                        }
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(verbatim: error.message).coderTextStyle(.rowTitle).foregroundStyle(CoderColor.destructive)
+                    if let detail = error.detail {
+                        Text(verbatim: detail).coderTextStyle(.callout).foregroundStyle(CoderColor.contentSecondary)
                     }
                 }
             }
-            if !model.isReadOnly { importSection }
+        }
+        if !model.isReadOnly { importSection }
+        Section {
+            // A name that cannot change wraps at accessibility sizes,
+            // where one line read "incident-run…".
+            TextField(
+                L10n.string("editor.name.placeholder"), text: field(\.name, .name),
+                axis: !model.isCreate && dynamicTypeSize.isAccessibilitySize ? .vertical : .horizontal
+            )
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .font(CoderTextStyle.code.font)
+                .disabled(!model.isCreate)
+        } header: {
+            SectionLabel(L10n.string("editor.name")).padding(.horizontal, -16)
+        } footer: {
+            footer(model.error(for: .name), hint: model.nameHint)
+        }
+        Section {
+            TextField(L10n.string("editor.description.placeholder"), text: field(\.description, .description), axis: .vertical)
+                .lineLimit(1...4)
+                .disabled(model.isReadOnly)
+        } header: {
+            SectionLabel(L10n.string("editor.description")).padding(.horizontal, -16)
+        } footer: {
+            footer(model.error(for: .description), hint: nil)
+        }
+        if model.showsProjectSettings {
+            projectSettings
+        } else {
             Section {
-                // A name that cannot change wraps at accessibility sizes,
-                // where one line read "incident-run…".
-                TextField(
-                    L10n.string("editor.name.placeholder"), text: field(\.name, .name),
-                    axis: !model.isCreate && dynamicTypeSize.isAccessibilitySize ? .vertical : .horizontal
-                )
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .font(CoderTextStyle.code.font)
-                    .disabled(!model.isCreate)
-            } header: {
-                SectionLabel(L10n.string("editor.name")).padding(.horizontal, -16)
-            } footer: {
-                footer(model.error(for: .name), hint: model.nameHint)
-            }
-            Section {
-                TextField(L10n.string("editor.description.placeholder"), text: field(\.description, .description), axis: .vertical)
-                    .lineLimit(1...4)
+                Toggle(L10n.string("editor.invocable"), isOn: boolBinding(\.modelInvocable))
+                    .toggleStyle(.coderSwitch)
                     .disabled(model.isReadOnly)
-            } header: {
-                SectionLabel(L10n.string("editor.description")).padding(.horizontal, -16)
             } footer: {
-                footer(model.error(for: .description), hint: nil)
+                Text(L10n.string("editor.invocable.help"))
             }
-            if model.showsProjectSettings {
-                projectSettings
-            } else {
-                Section {
-                    Toggle(L10n.string("editor.invocable"), isOn: boolBinding(\.modelInvocable))
-                        .toggleStyle(.coderSwitch)
-                        .disabled(model.isReadOnly)
-                } footer: {
-                    Text(L10n.string("editor.invocable.help"))
-                }
-            }
-            Section {
-                TextEditor(text: field(\.body, .body))
-                    .font(CoderTextStyle.code.font)
-                    .frame(minHeight: 200)
-                    .disabled(model.isReadOnly)
-                    .overlay(alignment: .topLeading) {
-                        if model.values.body.isEmpty {
-                            Text(model.bodyPlaceholder)
-                                .font(CoderTextStyle.code.font)
-                                .foregroundStyle(CoderColor.contentSecondary)
-                                .padding(.top, 8)
-                                .padding(.leading, 5)
-                                .allowsHitTesting(false)
-                        }
+        }
+        Section {
+            TextEditor(text: field(\.body, .body))
+                .font(CoderTextStyle.code.font)
+                .frame(minHeight: 200)
+                .disabled(model.isReadOnly)
+                .overlay(alignment: .topLeading) {
+                    if model.values.body.isEmpty {
+                        Text(model.bodyPlaceholder)
+                            .font(CoderTextStyle.code.font)
+                            .foregroundStyle(CoderColor.contentSecondary)
+                            .padding(.top, 8)
+                            .padding(.leading, 5)
+                            .allowsHitTesting(false)
                     }
-            } header: {
-                SectionLabel(L10n.string("editor.body")).padding(.horizontal, -16)
-            } footer: {
-                footer(model.error(for: .body), hint: model.isReadOnly ? nil : model.sizeMeter)
-            }
+                }
+        } header: {
+            SectionLabel(L10n.string("editor.body")).padding(.horizontal, -16)
+        } footer: {
+            footer(model.error(for: .body), hint: model.isReadOnly ? nil : model.sizeMeter)
         }
     }
 

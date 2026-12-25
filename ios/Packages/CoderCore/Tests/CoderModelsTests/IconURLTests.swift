@@ -67,7 +67,7 @@ struct IconURLTests {
     @Test func iconModeFromQueryAndBuiltinMap() {
         let monochrome = "grayscale(100%) contrast(0%) brightness(250%)"
         let invert = "invert(1) hue-rotate(180deg)"
-        func filter(_ icon: String) -> String? { IconURL.darkThemeFilter(icon, deployment: deployment) }
+        func filter(_ icon: String) -> String? { IconURL.themeFilter(icon, deployment: deployment, isDark: true) }
         #expect(filter("/icon/github.svg") == monochrome)
         #expect(filter("https://coder.example.com/icon/github.svg") == monochrome)
         #expect(filter("https://other.example.org/icon/github.svg") == nil)
@@ -82,5 +82,13 @@ struct IconURLTests {
         #expect(filter("/icon/x.svg?blackWithColor&brightness=80%25") == "\(invert) brightness(80%)")
         #expect(filter("/icon/x.svg?blackWithColor&brightness=1.5;x") == invert)
         #expect(filter("/icon/x.svg?blackWithColor&brightness=-1") == invert)
+    }
+
+    @Test func lightThemeTurnsWhiteIconsDark() {
+        func filter(_ icon: String) -> String? { IconURL.themeFilter(icon, deployment: deployment, isDark: false) }
+        #expect(filter("/icon/github.svg") == "grayscale(100%) contrast(0%) brightness(40%)")
+        #expect(filter("/icon/aws.svg") == "invert(1) hue-rotate(180deg) brightness(1.5)")
+        #expect(filter("/icon/jupyter.svg") == nil)
+        #expect(filter("/icon/docker.svg") == nil)
     }
 }

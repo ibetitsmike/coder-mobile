@@ -1,6 +1,7 @@
 import CoderAuth
 import DesignKit
 import LocalAuthentication
+import SettingsFeature
 import SwiftUI
 
 /// The app lock, "Require Face ID" or "Require Touch ID" (docs/02,
@@ -74,11 +75,12 @@ struct AppLockModifier: ViewModifier {
 private struct LockWindow<Content: View>: UIViewRepresentable {
     let isPresented: Bool
     @ViewBuilder let content: Content
+    @AppStorage(Appearance.key) private var appearance = Appearance.system
 
     func makeUIView(context: Context) -> Anchor { Anchor() }
 
     func updateUIView(_ anchor: Anchor, context: Context) {
-        anchor.content = isPresented ? AnyView(content.preferredColorScheme(.dark).tint(CoderColor.contentPrimary)) : nil
+        anchor.content = isPresented ? AnyView(content.preferredColorScheme(appearance.colorScheme).tint(CoderColor.contentPrimary)) : nil
         anchor.update()
     }
 

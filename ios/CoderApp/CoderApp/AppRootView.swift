@@ -40,7 +40,7 @@ struct AppRootView: View {
         case .signedIn(let session):
             SignedInShell(app: model, session: session)
                 .demoSession(session.isDemo)
-                .environment(\.remoteIcons, session.icons)
+                .remoteIconStore(session.icons)
                 .environment(\.agentPreferences, session.agentPreferences)
                 .id(session.id)
                 .modifier(AppLockModifier(

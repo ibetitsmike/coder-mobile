@@ -14,6 +14,7 @@ struct MermaidBlockView: View {
     let source: String
     let isIncomplete: Bool
     @Environment(\.displayScale) private var displayScale
+    @Environment(\.colorScheme) private var colorScheme
     @State private var outcome: MermaidOutcome?
     @State private var isShowingPreview = false
 
@@ -21,10 +22,12 @@ struct MermaidBlockView: View {
         var source: String
         var isIncomplete: Bool
         var scale: CGFloat
+        var isDark: Bool
     }
 
     var body: some View {
-        let shown = isIncomplete ? outcome : MermaidRenderer.shared.cached(source, scale: displayScale) ?? outcome
+        let isDark = colorScheme == .dark
+        let shown = isIncomplete ? outcome : MermaidRenderer.shared.cached(source, scale: displayScale, isDark: isDark) ?? outcome
         Group {
             switch shown {
             case nil:
@@ -37,9 +40,9 @@ struct MermaidBlockView: View {
                 MermaidErrorView(message: String(localized: "markdown.mermaid.stopped", bundle: .module), source: source)
             }
         }
-        .task(id: RenderKey(source: source, isIncomplete: isIncomplete, scale: displayScale)) {
+        .task(id: RenderKey(source: source, isIncomplete: isIncomplete, scale: displayScale, isDark: isDark)) {
             guard !isIncomplete else { return }
-            let result = await MermaidRenderer.shared.render(source, scale: displayScale)
+            let result = await MermaidRenderer.shared.render(source, scale: displayScale, isDark: isDark)
             if !Task.isCancelled { outcome = result }
         }
     }

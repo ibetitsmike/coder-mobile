@@ -97,7 +97,7 @@ struct MermaidNetworkTests {
         // A render that stopped would prove nothing about its loads.
         let renderer = patientRenderer()
         for source in sources {
-            #expect(await renderer.render(source, scale: 2) != .stopped)
+            #expect(await renderer.render(source, scale: 2, isDark: true) != .stopped)
         }
         // The page itself cannot fetch either.
         _ = try? await renderer.evaluateForTesting("await fetch('\(base)/fetch'); return 1")

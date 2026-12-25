@@ -52,6 +52,7 @@ public struct SettingsView: View {
     @State private var confirmingExitDemo = false
     @State private var signingOut = false
     @State private var voice = VoiceSettingsModel()
+    @AppStorage(Appearance.key) private var appearance = Appearance.system
     @AppStorage("voice.sendAfterPause") private var sendAfterPause = VoiceSettings.SendAfterPause.oneAndAHalfSeconds.rawValue
     @Environment(\.openURL) private var openURL
     @Environment(\.isShortCompact) private var isShortCompact
@@ -181,6 +182,20 @@ public struct SettingsView: View {
                     .toggleStyle(.coderSwitch)
                     .surfaceListRow(minHeight: 50)
                 }
+                Picker(selection: $appearance) {
+                    ForEach(Appearance.allCases, id: \.self) { Text($0.title).tag($0) }
+                } label: {
+                    RootRowLabel {
+                        Text(L10n.string("settings.appearance"))
+                            .coderTextStyle(.rowTitle)
+                            .foregroundStyle(CoderColor.contentPrimary)
+                    } icon: {
+                        Image(systemName: "circle.lefthalf.filled")
+                            .foregroundStyle(CoderColor.contentSecondary)
+                    }
+                }
+                .pickerStyle(.menu)
+                .surfaceListRow(minHeight: 50)
                 routeLink(.voice) {
                     LabeledContent {
                         Text(pauseValue)

@@ -48,25 +48,25 @@ public enum IconURL {
         return "/emojis/\(hex.joined(separator: "-")).png"
     }
 
-    /// The CSS filter the web's dark theme draws the icon with
+    /// The CSS filter the web's dark or light theme draws the icon with
     /// (`theme/externalImages.ts`): set by the URL's query, else by the
     /// built-in map for the deployment's own icons. Nil draws it as it is.
-    public static func darkThemeFilter(_ icon: String, deployment: URL) -> String? {
+    public static func themeFilter(_ icon: String, deployment: URL, isDark: Bool) -> String? {
         guard let url = resolve(icon, deployment: deployment) else { return nil }
         if let query = url.query, !query.isEmpty {
-            return filter(forParameters: query)
+            return filter(forParameters: query, isDark: isDark)
         }
         guard sameOrigin(url, deployment), let parameters = builtinParameters[url.path(percentEncoded: true)] else { return nil }
-        return filter(forParameters: parameters)
+        return filter(forParameters: parameters, isDark: isDark)
     }
 
-    private static func filter(forParameters query: String) -> String? {
+    private static func filter(forParameters query: String, isDark: Bool) -> String? {
         let items = URLComponents(string: "?" + query)?.queryItems ?? []
         let names = Set(items.map(\.name))
-        if names.contains("monochrome") { return "grayscale(100%) contrast(0%) brightness(250%)" }
-        // White icons already read on a dark background.
-        if names.contains("whiteWithColor") { return nil }
-        guard names.contains("blackWithColor") else { return nil }
+        if names.contains("monochrome") { return "grayscale(100%) contrast(0%) brightness(\(isDark ? 250 : 40)%)" }
+        // White icons already read on a dark background, black ones on a light one.
+        let mode = names.contains("whiteWithColor") ? "whiteWithColor" : "blackWithColor"
+        guard names.contains(mode), isDark == (mode == "blackWithColor") else { return nil }
         let base = "invert(1) hue-rotate(180deg)"
         let brightness = items.first { $0.name == "brightness" }?.value ?? ""
         guard brightness.wholeMatch(of: /\d+(\.\d+)?%?/) != nil else { return base }

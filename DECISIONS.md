@@ -1590,3 +1590,18 @@ The product owner chose this over keeping the app open. It amends P53.
 - Stop needs an unlocked device. The app checks that the chat still runs, asks
   for the interrupt and waits for the end. A failure shows in the activity.
 - With the app lock on, it shows no title or deployment and has no Stop.
+
+### P59 iOS: a light theme (2026-12-25)
+
+The product owner approved the web's light colors and asked for System as the
+default. O1 stays the dark theme.
+
+- Settings has "Appearance" with System, Light and Dark. It is one choice for
+  every account on the device.
+- The light colors are the `:root` tokens of `site/src/index.css` under the
+  same names as O1. The two diff colors that are mixes are computed from the
+  light branch of `@pierre/diffs`.
+- Icons take the web's light filters (`theme/externalImages.ts`), diagrams
+  mermaid's `neutral` theme and code the light highlighting theme.
+- The terminal stays dark in both themes, as on the web: its colors are made
+  for a dark background. Live Activities stay dark as well.

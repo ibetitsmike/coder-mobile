@@ -11,7 +11,7 @@ import UIKit
 ///
 /// A deployment's `/emojis/<code points>.png` is drawn from the emoji font
 /// instead of fetched: it is the same Apple art. An SVG, and an image with
-/// one of the web's dark-theme modes, is drawn by `rasterizer`.
+/// one of the web's theme modes, is drawn by `rasterizer`.
 @MainActor
 @Observable
 public final class RemoteIconStore {
@@ -26,9 +26,23 @@ public final class RemoteIconStore {
     @ObservationIgnored private let fetch: Fetch
     @ObservationIgnored private let rasterizer: any IconRasterizing
     @ObservationIgnored private let now: () -> Date
-    private var images: [URL: UIImage] = [:]
-    @ObservationIgnored private var loading: Set<URL> = []
-    @ObservationIgnored private(set) var failedAt: [URL: Date] = [:]
+    /// An icon as one of the themes draws it.
+    struct Key: Hashable {
+        var url: URL
+        var filter: String?
+    }
+
+    /// Set by `remoteIconStore(_:)`.
+    var isDark = true {
+        didSet {
+            guard isDark != oldValue else { return }
+            for icon in requested { load(icon) }
+        }
+    }
+    private var images: [Key: UIImage] = [:]
+    @ObservationIgnored private var requested: Set<String> = []
+    @ObservationIgnored private var loading: Set<Key> = []
+    @ObservationIgnored private(set) var failedAt: [Key: Date] = [:]
 
     public init(
         deployment: URL,
@@ -43,19 +57,27 @@ public final class RemoteIconStore {
     }
 
     public func image(for icon: String) -> UIImage? {
-        IconURL.resolve(icon, deployment: deployment).flatMap { images[$0] }
+        // The other theme's stays until this one is drawn.
+        key(icon, isDark: isDark).flatMap { images[$0] } ?? key(icon, isDark: !isDark).flatMap { images[$0] }
+    }
+
+    private func key(_ icon: String, isDark: Bool) -> Key? {
+        IconURL.resolve(icon, deployment: deployment).map {
+            Key(url: $0, filter: IconURL.themeFilter(icon, deployment: deployment, isDark: isDark))
+        }
     }
 
     public func load(_ icon: String) {
-        guard let url = IconURL.resolve(icon, deployment: deployment), images[url] == nil, !loading.contains(url) else { return }
+        requested.insert(icon)
+        guard let key = key(icon, isDark: isDark), images[key] == nil, !loading.contains(key) else { return }
+        let (url, filter) = (key.url, key.filter)
         if let emoji = IconURL.emoji(icon, deployment: deployment) {
-            images[url] = Self.draw(emoji)
+            images[key] = Self.draw(emoji)
             return
         }
-        if let failed = failedAt[url], now().timeIntervalSince(failed) < Self.retryAfter { return }
-        loading.insert(url)
+        if let failed = failedAt[key], now().timeIntervalSince(failed) < Self.retryAfter { return }
+        loading.insert(key)
         let fetch = fetch
-        let filter = IconURL.darkThemeFilter(icon, deployment: deployment)
         Task {
             let prepared = await Task.detached(priority: .utility) {
                 (try? await fetch(url)).flatMap { Self.prepare($0, url: url, filter: filter) }
@@ -72,12 +94,12 @@ public final class RemoteIconStore {
             case nil:
                 result = .invalid
             }
-            loading.remove(url)
+            loading.remove(key)
             if case .image(let image) = result {
-                failedAt[url] = nil
-                images[url] = image
+                failedAt[key] = nil
+                images[key] = image
             } else {
-                failedAt[url] = now()
+                failedAt[key] = now()
             }
         }
     }
@@ -88,7 +110,7 @@ public final class RemoteIconStore {
     }
 
     /// An SVG by its path or its first bytes, else an ImageIO image, which
-    /// goes through the rasterizer only for its dark-theme filter.
+    /// goes through the rasterizer only for its theme filter.
     nonisolated static func prepare(_ data: Data, url: URL, filter: String?) -> Prepared? {
         if url.pathExtension.lowercased() == "svg" || isSVG(data) {
             return data.count <= SVGRasterizer.maxBytes ? .rasterize(data, mimeType: "image/svg+xml") : nil
@@ -136,6 +158,24 @@ public final class RemoteIconStore {
 extension EnvironmentValues {
     /// Nil where no deployment is signed in: every project shows its letter.
     @Entry public var remoteIcons: RemoteIconStore?
+}
+
+extension View {
+    /// Hands `store` to the views below, drawing for the theme they are in.
+    public func remoteIconStore(_ store: RemoteIconStore) -> some View {
+        modifier(RemoteIconStoreModifier(store: store))
+    }
+}
+
+private struct RemoteIconStoreModifier: ViewModifier {
+    let store: RemoteIconStore
+    @Environment(\.colorScheme) private var colorScheme
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.remoteIcons, store)
+            .onChange(of: colorScheme, initial: true) { store.isDark = colorScheme == .dark }
+    }
 }
 
 /// The tile of a project, organization or MCP server: its icon image when

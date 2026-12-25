@@ -79,16 +79,17 @@ public final class MermaidRenderer: NSObject {
     private struct Key: Hashable {
         var source: String
         var scale: CGFloat
+        var isDark: Bool
     }
 
     /// The cached outcome of `source`, without rendering it.
-    public func cached(_ source: String, scale: CGFloat) -> MermaidOutcome? {
-        cache[Key(source: source, scale: scale)]
+    public func cached(_ source: String, scale: CGFloat, isDark: Bool) -> MermaidOutcome? {
+        cache[Key(source: source, scale: scale, isDark: isDark)]
     }
 
     /// Renders `source` into an image at `scale` pixels per point.
-    public func render(_ source: String, scale: CGFloat) async -> MermaidOutcome {
-        let key = Key(source: source, scale: scale)
+    public func render(_ source: String, scale: CGFloat, isDark: Bool) async -> MermaidOutcome {
+        let key = Key(source: source, scale: scale, isDark: isDark)
         if let hit = cache[key] { return hit }
         if let running = inflight[key] { return await running.value }
         let previous = tail
@@ -192,8 +193,8 @@ public final class MermaidRenderer: NSObject {
         let webView = try await loadedWebView()
         let generation = generation
         let value = try await webView.callAsyncJavaScript(
-            "return await coderRenderMermaid(source)",
-            arguments: ["source": key.source],
+            "return await coderRenderMermaid(source, isDark)",
+            arguments: ["source": key.source, "isDark": key.isDark],
             contentWorld: .page
         )
         guard generation == self.generation, let result = value as? [String: Any] else { throw WebViewLost() }
