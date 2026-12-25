@@ -31,8 +31,9 @@ paths on the entered origin instead. It rejects mixed origins. Android
 Keystore protects the key used to encrypt registrations and saved sessions.
 
 Tap the avatar in the chat list or **Settings > Switch deployment** to see
-saved deployments. Choose **Add Deployment** to connect to another one, or
-use the pencil to start with a saved address. Changing the origin requires
+saved deployments. Choose **Add Deployment** to connect to another one,
+**Edit** to start with a saved address, or **Remove** to sign out of a
+deployment that is not open. Changing the origin requires
 its own sign-in and keeps the old deployment. One account per HTTPS origin
 can be saved. Only the selected deployment is active. Switching closes its
 chats and discards drafts without signing you out. Signing out
