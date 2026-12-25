@@ -67,7 +67,14 @@ internal fun AgentPanes(
         var chatFocused by remember { mutableStateOf(false) }
         val keyboard = WindowInsets.isImeVisible && chatFocused
         val widths = LocalPaneWidths.current
-        val split = paneSplit(width, maxWidth, maxHeight, open, keyboard, hinge, widths[open])
+        val fitted = paneSplit(width, maxWidth, maxHeight, open, keyboard, hinge, widths[open])
+        // Without its list, a chat has the Back button of a narrow window, so touch can bring the list back too.
+        val split = fitted.takeUnless { selected && !open && widths.listHidden }
+        KeyShortcuts {
+            if (it != KeyShortcut.ToggleList || !selected || open || fitted == null) return@KeyShortcuts false
+            widths.toggleList()
+            true
+        }
         val shape = RoundedCornerShape(8.dp)
         val colors = CoderTheme.colors
         val pane = if (!rail) Modifier else Modifier.clip(shape).background(colors.surfacePrimary)

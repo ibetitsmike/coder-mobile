@@ -382,6 +382,26 @@ private fun BoxScope.ConversationThread(view: ConversationView, history: Convers
         follow = false
         scope.launch { list.animateScrollToItem(0) }
     }
+    fun jumpToLatest() {
+        scope.launch {
+            jumpFrom = null
+            list.animateScrollToItem(list.layoutInfo.totalItemsCount - 1)
+            follow = true
+            list.requestScrollToItem(Int.MAX_VALUE)
+        }
+    }
+    KeyShortcuts {
+        when (it) {
+            KeyShortcut.Top -> {
+                jumpFrom = null
+                follow = false
+                scope.launch { list.animateScrollToItem(0) }
+            }
+            KeyShortcut.Latest -> jumpToLatest()
+            else -> return@KeyShortcuts false
+        }
+        true
+    }
     LaunchedEffect(jumpFrom, neighbors, start, view.paging) {
         val from = jumpFrom ?: return@LaunchedEffect
         val previous = neighbors[from]?.previous
@@ -477,12 +497,7 @@ private fun BoxScope.ConversationThread(view: ConversationView, history: Convers
     }
     // Growing text can overflow for one layout pass before the follow scroll lands.
     if (!follow && list.canScrollForward) {
-        FilledIconButton(onClick = { scope.launch {
-            jumpFrom = null
-            list.animateScrollToItem(list.layoutInfo.totalItemsCount - 1)
-            follow = true
-            list.requestScrollToItem(Int.MAX_VALUE)
-        } },
+        FilledIconButton(onClick = ::jumpToLatest,
             modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp).size(48.dp)) {
             Icon(painterResource(R.drawable.ic_up), stringResource(R.string.conversation_end), Modifier.graphicsLayer { rotationZ = 180f })
         }

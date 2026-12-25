@@ -117,7 +117,7 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
             KeyShortcut.Agents -> selection.section = HomeSection.Agents
             KeyShortcut.Workspaces -> selection.section = HomeSection.Workspaces
             KeyShortcut.Settings, KeyShortcut.OpenSettings -> selection.section = HomeSection.Settings
-            KeyShortcut.Panel, KeyShortcut.Stop -> return@KeyShortcuts false
+            else -> return@KeyShortcuts false
         }
         true
     }
@@ -454,6 +454,20 @@ internal fun AgentsScreen(
             }
         })
     }
+    KeyShortcuts {
+        val next = it == KeyShortcut.NextChat
+        if (!next && it != KeyShortcut.PreviousChat || selection.section != HomeSection.Agents || showsProjects) return@KeyShortcuts false
+        val groups = grouped(query.shown(feed.rows.orEmpty(), actions.pending), now.atZone(ZoneId.systemDefault()).toLocalDate(),
+            query.filters.groupBy, source.userId)
+        val chat = groups.values.flatten().map { row -> row.id }.neighbor(selection.chatId, next)
+        if (chat != null) {
+            // Each section starts with its heading.
+            val index = groups.values.flatMap { rows -> listOf(null) + rows.map { row -> row.id } }.indexOf(chat)
+            if (listState.layoutInfo.visibleItemsInfo.none { row -> row.key == chat }) listState.requestScrollToItem(index)
+            onChat(chat)
+        }
+        true
+    }
     HomeSections(selection, listState, workspaceList, settingsScroll, workspaces, settings,
         onCreate = onCreate, onSearch = onSearch,
         onDetailBack = if (form != null || conversation != null || selection.projectPage != null || selection.managingProjects) ::back else null,
@@ -574,7 +588,7 @@ private fun ChatList(
     LaunchedEffect(scroll.isScrollInProgress) { if (scroll.isScrollInProgress) actions.swiped = null }
     val pending = actions.pending.toMap()
     val chats = remember(feed.rows, pending) {
-        feed.rows?.let { rows -> pending.entries.fold(rows) { data, (id, change) -> query.preview(data, id, change.edit) } }
+        feed.rows?.let { rows -> query.shown(rows, pending) }
     }
     val groups = remember(chats, now, query.filters.groupBy) {
         grouped(chats.orEmpty(), now.atZone(ZoneId.systemDefault()).toLocalDate(), query.filters.groupBy, actions.source.userId)
@@ -764,6 +778,15 @@ private val statusHeadings = linkedMapOf(
     ChatStatus.Waiting to R.string.chat_row_idle,
     ChatStatus.Paused to R.string.chat_row_paused,
 )
+
+private fun ChatQuery.shown(rows: List<ChatSummary>, pending: Map<String, ChatWrite>) =
+    pending.entries.fold(rows) { data, (id, change) -> preview(data, id, change.edit) }
+
+/** The chat after or before [id], from the other end past the last one. */
+internal fun List<String>.neighbor(id: String?, next: Boolean): String? = when (val index = indexOf(id)) {
+    -1 -> if (next) firstOrNull() else lastOrNull()
+    else -> this[(index + if (next) 1 else size - 1) % size]
+}
 
 // Pinned, Shared with you, then date or status sections in the web's order. A
 // status this version does not know joins Idle.

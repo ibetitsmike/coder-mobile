@@ -58,6 +58,15 @@ internal class PaneWidths(private val prefs: SharedPreferences? = null) {
     private var list by mutableStateOf(load("list"))
     private var chat by mutableStateOf(load("chat"))
 
+    /** Whether an open chat takes the list's place too. */
+    var listHidden by mutableStateOf(prefs?.getBoolean("listHidden", false) == true)
+        private set
+
+    fun toggleList() {
+        listHidden = !listHidden
+        prefs?.edit { putBoolean("listHidden", listHidden) }
+    }
+
     operator fun get(panel: Boolean): Dp? = if (panel) chat else list
     operator fun set(panel: Boolean, width: Dp?) { if (panel) chat = width else list = width }
 
