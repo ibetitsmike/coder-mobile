@@ -148,7 +148,7 @@ struct ImageAttachmentGrid: View {
     var evictedFileIDs: Set<String> = []
     @Environment(AttachmentLoader.self) private var loader: AttachmentLoader?
 
-    private static let visibleCount = 4
+    static let visibleCount = 4
 
     var body: some View {
         let shown = Array(files.prefix(Self.visibleCount))

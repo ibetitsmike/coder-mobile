@@ -19,16 +19,21 @@ struct TurnAttachmentsView: View {
     @State private var showsList = false
 
     var body: some View {
-        let images = attachments.map(\.file).filter { isRasterImageMediaType($0.mediaType) }
-        let files = attachments.map(\.file).filter { !isRasterImageMediaType($0.mediaType) }
+        let images = attachments.filter { isRasterImageMediaType($0.file.mediaType) }
+        let files = attachments.filter { !isRasterImageMediaType($0.file.mediaType) }
         VStack(alignment: .leading, spacing: 8) {
-            if images.count == 1, let image = images.first {
-                ImageAttachmentView(file: image, isEvicted: isEvicted(image))
-            } else if images.count > 1 {
-                ImageAttachmentGrid(files: images, evictedFileIDs: evictedFileIDs)
+            // Older history can put files before these, so every preview
+            // follows its file and not its place.
+            Group {
+                if images.count == 1, let image = images.first?.file {
+                    ImageAttachmentView(file: image, isEvicted: isEvicted(image))
+                } else if images.count > 1 {
+                    ImageAttachmentGrid(files: images.map(\.file), evictedFileIDs: evictedFileIDs)
+                }
             }
+            .id(images.map(\.id))
             if !files.isEmpty { tiles(Array(files.prefix(Self.maxTiles))) }
-            if files.count > Self.maxTiles {
+            if files.count > Self.maxTiles || images.count > ImageAttachmentGrid.visibleCount {
                 Button(L10n.format("attachment.showAll", attachments.count)) { showsList = true }
                     .buttonStyle(.plain)
                     .coderTextStyle(.callout)
@@ -42,14 +47,15 @@ struct TurnAttachmentsView: View {
         .sheet(isPresented: $showsList) { list }
     }
 
-    private func tiles(_ files: [ChatFilePart]) -> some View {
+    private func tiles(_ files: [MessageAttachment]) -> some View {
         let columns = files.count == 1 || dynamicTypeSize.isAccessibilitySize ? 1 : 2
         return Grid(horizontalSpacing: 8, verticalSpacing: 8) {
             ForEach(Array(stride(from: 0, to: files.count, by: columns)), id: \.self) { start in
                 GridRow(alignment: .top) {
                     ForEach(start..<start + columns, id: \.self) { index in
                         if files.indices.contains(index) {
-                            FilePreviewTile(file: files[index], isEvicted: isEvicted(files[index]))
+                            FilePreviewTile(file: files[index].file, isEvicted: isEvicted(files[index].file))
+                                .id(files[index].id)
                         } else {
                             Color.clear.gridCellUnsizedAxes(.vertical)
                         }

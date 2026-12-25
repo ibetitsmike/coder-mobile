@@ -1633,7 +1633,9 @@ a list (`TurnAttachments.tsx`):
 - Pictures show as they do in a message: one in its own shape, several as a
   grid.
 - Other files are tiles, two in a row, with a PDF's first page or a text's
-  first lines. Up to four show; "Show all" opens the list of every file.
+  first lines. Up to four show.
+- "Show all" opens the list of every file when pictures or other files do not
+  fit.
 - Only pictures, PDFs and texts load by themselves. Any other file loads when
   it is opened, as it can be large.
 - Expired and failed files keep their place and say so.
