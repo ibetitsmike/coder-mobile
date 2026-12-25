@@ -338,8 +338,9 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
 
     fun loadRecents() {
         viewModelScope.launch {
-            val saved = deployments.accounts.map { it.host }
-            recents = withContext(Dispatchers.IO) { recentStore.all }.filter { (host) -> host !in saved }
+            val stored = withContext(Dispatchers.IO) { recentStore.all }
+            val hidden = (deployments.accounts + removing).map { it.host }
+            recents = stored.filter { (host) -> host !in hidden }
         }
     }
 
@@ -551,7 +552,7 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
             } finally {
                 removing -= account
             }
-            recentStore.remove(account.host)
+            removeRecent(account.host)
         }
     }
 
