@@ -97,6 +97,8 @@ public struct MergedTool: Hashable, Sendable, Identifiable {
     public var endedAt: Timestamp?
     public var providerExecuted: Bool?
     public var foundPages: [SourceLink]?
+    /// Set on a `bash` call while its arguments stream.
+    public var hasPartialArgs = false
 
     public init(
         id: String,
