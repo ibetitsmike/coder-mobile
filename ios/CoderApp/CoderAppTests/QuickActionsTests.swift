@@ -129,4 +129,21 @@ struct QuickActionsTests {
         await h.app.signOut()
         #expect(store.load() == nil)
     }
+
+    @Test func switchingAccountsReplacesTheWidget() async throws {
+        let store = try #require(Bundle.main.bundleIdentifier.flatMap(AgentsWidgetStore.init(appID:)))
+        let h = try await RefreshHarness()
+        let a = try h.add("one.test", .init())
+        let b = try h.add("two.test", .init())
+        h.app.select(a)
+        await QuickActions.shared.refreshInBackground(h.app)
+        let first = try #require(store.load()?.accountID)
+
+        h.app.select(b)
+        #expect(store.load() == nil)
+        while store.load() == nil { try Task.checkCancellation(); try await Task.sleep(for: .milliseconds(10)) }
+        #expect(store.load()?.accountID == h.app.accountSession?.notificationID)
+        #expect(store.load()?.accountID != first)
+        await h.app.signOut()
+    }
 }

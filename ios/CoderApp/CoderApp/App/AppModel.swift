@@ -328,7 +328,8 @@ final class AppModel {
                 // next one registers this device after the old one let go.
                 if let push = old.push { lastHandoff = Task { await push.unregister() } }
             }
-            if accountSession == nil { QuickActions.shared.clear() }
+            // A launch keeps what the last run left, until the app is left again.
+            if accountSession == nil || old != nil { QuickActions.shared.refresh(self) }
             // Also from onboarding, which a sign-out or a switch whose DELETE
             // is still on its way can lead to.
             if let lastHandoff { currentSession?.push?.wait(for: lastHandoff) }
