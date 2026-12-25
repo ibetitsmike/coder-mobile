@@ -63,6 +63,9 @@ class BashToolTest {
         assertEquals("plain", bash().shell(result(" plain ", text = true), false, emptyMap())!!.output)
         assertEquals("", bash().done("""{"output":"","exit_code":0}""").output)
         assertEquals("denied" to "", bash().done("""{"error":"denied"}""").let { it.error to it.output })
+        val ready = """{"message":"Ready","session_id":"s"}"""
+        assertEquals("" to "s", bash().done(ready).let { it.error to JSONObject(it.output).getString("session_id") })
+        assertEquals("Ready" to "", bash().shell(result(ready).copy(failed = true), false, emptyMap())!!.let { it.error to it.output })
     }
 
     @Test fun `an image keeps the result of the command in its text`() {

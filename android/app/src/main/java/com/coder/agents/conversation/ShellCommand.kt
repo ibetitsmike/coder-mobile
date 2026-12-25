@@ -75,9 +75,11 @@ internal fun MessageBlock.Tool.shell(result: ToolResult?, running: Boolean, sign
     if (name != "bash") return if (fields == null) shell.copy(output = value?.raw.orEmpty()) else shell
     // A command that ran one server tool has the result of that tool, which has no exit code.
     val command = fields?.opt("exit_code") is Number
-    val output = if (command || result?.streaming != false || shell.output.isNotEmpty() || shell.error.isNotEmpty()) shell.output
+    // Its message is only an error when the call failed. The web always shows it as one.
+    val error = if (command || result?.failed == true || fields.string("error").isNotBlank()) shell.error else ""
+    val output = if (command || result?.streaming != false || shell.output.isNotEmpty() || error.isNotEmpty()) shell.output
         else value.formatted()
-    return shell.copy(output = output, description = input.string("description").trim(),
+    return shell.copy(output = output, error = error, description = input.string("description").trim(),
         note = if (command) fields.string("note").trim() else "")
 }
 

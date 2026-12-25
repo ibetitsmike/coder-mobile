@@ -415,8 +415,9 @@ follow `ForkBashTool.tsx` and `forkBashRenderData.ts` in ibetitsmike/coder:
   `description`, with "(in the background)" when it is. While the description
   is empty, the labels of `execute` apply. The rest is the `execute` card.
 - A result without a numeric `exit_code` comes from a server tool that the
-  command ran, and shows formatted as the output. An image keeps the command's
-  result in its text. The server's `note` shows below the output.
+  command ran, and shows formatted as the output. Its `message` is an error
+  only if the call failed; the web always shows it as one. An image keeps the
+  command's result in its text. The server's `note` shows below the output.
 - A client tool can also be named `bash`. Without a `command` string, or
   without a `description` once it ended, it keeps the generic card.
 - A tool that runs through `bash`, such as `coder tool edit_files`, has no card
