@@ -86,7 +86,7 @@ enum ProxyHarness {
         default:
             return nil
         }
-        return AnyView(view.environment(\.remoteIcons, IconPickerHarness.store))
+        return AnyView(view.remoteIconStore(IconPickerHarness.store))
     }
 
     /// The links the detail screen builds, for the run's log.

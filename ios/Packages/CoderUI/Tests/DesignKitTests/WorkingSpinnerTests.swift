@@ -40,6 +40,7 @@ struct WorkingSpinnerTests {
     func hostedArc() async throws {
         let window = spinnerWindow()
         let host = UIHostingController(rootView: WorkingSpinner(color: CoderColor.contentLink, size: 20))
+        host.overrideUserInterfaceStyle = .dark
         window.rootViewController = host
         window.isHidden = false
         // The hosting view adds the representable on a later layout pass.
@@ -52,7 +53,7 @@ struct WorkingSpinnerTests {
         let arc = try #require(found)
         #expect(arc.bounds.size == CGSize(width: 20, height: 20))
         #expect(arc.arc.animation(forKey: SpinnerArcView.animationKey) != nil)
-        let resolved = CoderColor.contentLink.resolve(in: EnvironmentValues()).cgColor
+        let resolved = CoderColor.contentLink.resolve(in: .init(.dark)).cgColor
         #expect(arc.arc.strokeColor == resolved)
         #expect(arc.arc.lineWidth == CGFloat(20) * 2 / 24)
         #expect(arc.arc.strokeEnd == 0.8)

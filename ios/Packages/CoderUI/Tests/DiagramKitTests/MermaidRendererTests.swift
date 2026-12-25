@@ -32,11 +32,19 @@ struct MermaidRendererTests {
     @Test(arguments: [flowchart, sequence])
     func rendersAnImageWithPixels(source: String) async throws {
         let renderer = patientRenderer()
-        let diagram = try diagram(await renderer.render(source, scale: 2))
+        let diagram = try diagram(await renderer.render(source, scale: 2, isDark: true))
         #expect(diagram.svg.hasPrefix("<svg"))
         #expect(diagram.size.width > 0 && diagram.size.height > 0)
         #expect(diagram.image.size.width == diagram.size.width)
         #expect(paintedPixels(diagram.image) > 500)
+    }
+
+    @Test func eachThemeHasItsOwnImage() async throws {
+        let renderer = patientRenderer()
+        let dark = try diagram(await renderer.render(Self.flowchart, scale: 2, isDark: true))
+        #expect(renderer.cached(Self.flowchart, scale: 2, isDark: false) == nil)
+        let light = try diagram(await renderer.render(Self.flowchart, scale: 2, isDark: false))
+        #expect(light.svg != dark.svg)
     }
 
     nonisolated static let corpus: [(String, String)] = [
@@ -51,20 +59,20 @@ struct MermaidRendererTests {
     @Test(arguments: corpus)
     func rendersEachDiagramType(source: String, type: String) async throws {
         let renderer = patientRenderer()
-        let diagram = try diagram(await renderer.render(source, scale: 2))
+        let diagram = try diagram(await renderer.render(source, scale: 2, isDark: true))
         #expect(diagram.type == type)
         #expect(paintedPixels(diagram.image) > 500)
     }
 
     @Test func rejectsImageNodes() async {
         let renderer = patientRenderer()
-        let outcome = await renderer.render("flowchart TD\n  A@{ img: \"https://example.com/a.png\", label: \"x\" }", scale: 2)
+        let outcome = await renderer.render("flowchart TD\n  A@{ img: \"https://example.com/a.png\", label: \"x\" }", scale: 2, isDark: true)
         #expect(outcome == .failed("Image nodes are not supported in chat diagrams."))
     }
 
     @Test func reportsMermaidsSyntaxError() async {
         let renderer = patientRenderer()
-        guard case .failed(let message) = await renderer.render("flowchart LR\n  A -->", scale: 2) else {
+        guard case .failed(let message) = await renderer.render("flowchart LR\n  A -->", scale: 2, isDark: true) else {
             Issue.record("expected an error")
             return
         }
@@ -74,7 +82,7 @@ struct MermaidRendererTests {
     @Test func readsAccessibleTitleAndDescription() async throws {
         let renderer = patientRenderer()
         let source = "flowchart LR\n  accTitle: Build flow\n  accDescr: How a build runs\n  A --> B"
-        let diagram = try diagram(await renderer.render(source, scale: 2))
+        let diagram = try diagram(await renderer.render(source, scale: 2, isDark: true))
         #expect(diagram.title == "Build flow")
         #expect(diagram.summary == "How a build runs")
         #expect(diagram.type == "flowchart-v2")
@@ -89,7 +97,7 @@ struct MermaidRendererTests {
           click A href "javascript:alert(1)"
           click B "https://example.com"
         """
-        let diagram = try diagram(await renderer.render(source, scale: 2))
+        let diagram = try diagram(await renderer.render(source, scale: 2, isDark: true))
         for tag in ["<a", "<img", "<image", "<script", "<use", "<foreignObject", "<iframe"] {
             #expect(!diagram.svg.contains(tag), "\(tag)")
         }
@@ -99,9 +107,9 @@ struct MermaidRendererTests {
 
     @Test func cachesBySource() async throws {
         let renderer = patientRenderer()
-        let first = try diagram(await renderer.render(Self.flowchart, scale: 2))
-        #expect(renderer.cached(Self.flowchart, scale: 2) == .rendered(first))
-        #expect(await renderer.render(Self.flowchart, scale: 2) == .rendered(first))
+        let first = try diagram(await renderer.render(Self.flowchart, scale: 2, isDark: true))
+        #expect(renderer.cached(Self.flowchart, scale: 2, isDark: true) == .rendered(first))
+        #expect(await renderer.render(Self.flowchart, scale: 2, isDark: true) == .rendered(first))
     }
 
     @Test func evictsTheLeastRecentlyUsedImageOverTheByteLimit() async throws {
@@ -109,34 +117,34 @@ struct MermaidRendererTests {
         func bytes(_ diagram: MermaidDiagram) -> Int {
             diagram.image.cgImage.map { $0.width * $0.height * 4 } ?? 0
         }
-        let first = try diagram(await renderer.render(Self.flowchart, scale: 2))
-        let second = try diagram(await renderer.render(Self.sequence, scale: 2))
+        let first = try diagram(await renderer.render(Self.flowchart, scale: 2, isDark: true))
+        let second = try diagram(await renderer.render(Self.sequence, scale: 2, isDark: true))
         renderer.release()
         renderer.cacheCostLimit = bytes(first) + bytes(second) - 1
 
-        _ = await renderer.render(Self.flowchart, scale: 2)
-        _ = await renderer.render("flowchart LR\n  A -->", scale: 2)
-        _ = await renderer.render(Self.sequence, scale: 2)
+        _ = await renderer.render(Self.flowchart, scale: 2, isDark: true)
+        _ = await renderer.render("flowchart LR\n  A -->", scale: 2, isDark: true)
+        _ = await renderer.render(Self.sequence, scale: 2, isDark: true)
 
-        #expect(renderer.cached(Self.flowchart, scale: 2) == nil)
-        #expect(renderer.cached(Self.sequence, scale: 2) != nil)
+        #expect(renderer.cached(Self.flowchart, scale: 2, isDark: true) == nil)
+        #expect(renderer.cached(Self.sequence, scale: 2, isDark: true) != nil)
         // An error holds no image, so it costs nothing and stays.
-        #expect(renderer.cached("flowchart LR\n  A -->", scale: 2) != nil)
+        #expect(renderer.cached("flowchart LR\n  A -->", scale: 2, isDark: true) != nil)
     }
 
     @Test func timeoutStopsAndTheNextRenderWorks() async throws {
         let renderer = patientRenderer()
         renderer.timeout = .milliseconds(1)
-        #expect(await renderer.render(Self.flowchart, scale: 2) == .stopped)
+        #expect(await renderer.render(Self.flowchart, scale: 2, isDark: true) == .stopped)
         #expect(!renderer.isHoldingWebView)
-        #expect(renderer.cached(Self.flowchart, scale: 2) == nil)
+        #expect(renderer.cached(Self.flowchart, scale: 2, isDark: true) == nil)
         renderer.timeout = .seconds(60)
-        _ = try diagram(await renderer.render(Self.flowchart, scale: 2))
+        _ = try diagram(await renderer.render(Self.flowchart, scale: 2, isDark: true))
     }
 
     @Test func aDeadWebContentProcessIsReplaced() async throws {
         let renderer = patientRenderer()
-        _ = try diagram(await renderer.render(Self.flowchart, scale: 2))
+        _ = try diagram(await renderer.render(Self.flowchart, scale: 2, isDark: true))
         // Hold the next render inside the page until the test lets it go.
         _ = try await renderer.evaluateForTesting("""
             const render = globalThis.coderRenderMermaid;
@@ -148,7 +156,7 @@ struct MermaidRendererTests {
                 };
             });
             """)
-        async let second = renderer.render(Self.sequence, scale: 2)
+        async let second = renderer.render(Self.sequence, scale: 2, isDark: true)
         _ = try await renderer.evaluateForTesting("await coderRenderStarted")
         // Kill the page while the render is in it; its answer comes too late.
         let killed = try #require(renderer.simulateWebContentTermination())
@@ -160,14 +168,14 @@ struct MermaidRendererTests {
     @Test func releasesTheWebViewWhenIdleAndOnRelease() async throws {
         let renderer = patientRenderer()
         renderer.idleRelease = .milliseconds(200)
-        _ = try diagram(await renderer.render(Self.flowchart, scale: 2))
+        _ = try diagram(await renderer.render(Self.flowchart, scale: 2, isDark: true))
         #expect(renderer.isHoldingWebView)
         try await Task.sleep(for: .milliseconds(600))
         #expect(!renderer.isHoldingWebView)
-        _ = try diagram(await renderer.render(Self.sequence, scale: 2))
+        _ = try diagram(await renderer.render(Self.sequence, scale: 2, isDark: true))
         renderer.release()
         #expect(!renderer.isHoldingWebView)
-        #expect(renderer.cached(Self.sequence, scale: 2) == nil)
+        #expect(renderer.cached(Self.sequence, scale: 2, isDark: true) == nil)
     }
 }
 

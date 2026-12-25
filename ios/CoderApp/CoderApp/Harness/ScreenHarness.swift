@@ -112,13 +112,13 @@ enum ScreenHarness {
             AnyView(HarnessNewChat())
         },
         Route(ids: ["Debug-NewChatOrganizations"]) { _ in
-            AnyView(HarnessNewChat(access: .multiple).environment(\.remoteIcons, IconPickerHarness.store))
+            AnyView(HarnessNewChat(access: .multiple).remoteIconStore(IconPickerHarness.store))
         },
         Route(ids: ["Debug-NewChatControls"]) { _ in
             let catalog = ConversationHarness.modelCatalog(now: Date(), modelName: HarnessDictationEngine.longModelName)
             let model = NewChatHarness.model(prompt: "Fix the flaky test and verify the result.", models: catalog, startsWithMCPs: false)
             model.selectProject(nil)
-            return AnyView(HarnessNewChat(model: model).environment(\.remoteIcons, IconPickerHarness.store))
+            return AnyView(HarnessNewChat(model: model).remoteIconStore(IconPickerHarness.store))
         },
         Route(ids: ["NewChat-Workspace"]) { _ in
             AnyView(HarnessNewChat(attachesWorkspace: true))
@@ -269,10 +269,10 @@ enum ScreenHarness {
                     let isLong = ProcessInfo.processInfo.arguments.contains("-CoderLongModel")
                     return ConversationHarness.composer(for: $0, modelName: isLong ? HarnessDictationEngine.longModelName : "Opus 5.5")
                 }
-            ).environment(\.remoteIcons, IconPickerHarness.store))
+            ).remoteIconStore(IconPickerHarness.store))
         },
         Route(ids: ["Debug-ToolMCPIcons"]) { _ in
-            AnyView(HarnessConversation(model: ToolMediaHarness.mcpToolsModel()).environment(\.remoteIcons, IconPickerHarness.store))
+            AnyView(HarnessConversation(model: ToolMediaHarness.mcpToolsModel()).remoteIconStore(IconPickerHarness.store))
         },
         Route(ids: ["Composer-SlashMenu"]) { _ in
             AnyView(HarnessConversation(composer: { ConversationHarness.slashComposer(for: $0, text: "/") }))
@@ -567,7 +567,7 @@ enum ScreenHarness {
             AnyView(HarnessWorkspaces(variant: .terminal("coder-dev-jordan"), terminal: PanelHarness.exitingTerminal(reason: "1")))
         },
         Route(ids: ["Debug-WorkspaceSharing"]) { _ in
-            AnyView(HarnessWorkspaces(variant: .detail("coder-dev-jordan"), sharing: HarnessSharing(fixture: .shared)).environment(\.remoteIcons, IconPickerHarness.store))
+            AnyView(HarnessWorkspaces(variant: .detail("coder-dev-jordan"), sharing: HarnessSharing(fixture: .shared)).remoteIconStore(IconPickerHarness.store))
         },
         Route(ids: ["Debug-WorkspaceSharing-Entry"]) { _ in
             AnyView(HarnessWorkspaces(variant: .detail("coder-dev-jordan"), sharing: HarnessSharing(fixture: .shared, opens: false)))
@@ -744,7 +744,7 @@ enum ScreenHarness {
             AnyView(HarnessSettings())
         },
         Route(ids: ["Debug-Settings-Picture"]) { _ in
-            AnyView(HarnessSettings().environment(\.remoteIcons, IconPickerHarness.store))
+            AnyView(HarnessSettings().remoteIconStore(IconPickerHarness.store))
         },
         Route(ids: ["Debug-Settings-TouchID"]) { _ in
             AnyView(HarnessSettings(unlockMethod: .biometry(.touchID)))
@@ -776,7 +776,7 @@ enum ScreenHarness {
             AnyView(HarnessSkillEditor(kind: .organization))
         },
         Route(ids: ["Settings-MCP"]) { _ in
-            AnyView(HarnessSettings(section: .mcpConnections).environment(\.remoteIcons, IconPickerHarness.store))
+            AnyView(HarnessSettings(section: .mcpConnections).remoteIconStore(IconPickerHarness.store))
         },
         Route(ids: ["Settings-Compaction"]) { _ in
             AnyView(HarnessSettings(section: .compaction))

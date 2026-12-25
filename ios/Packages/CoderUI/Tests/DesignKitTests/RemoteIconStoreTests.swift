@@ -111,6 +111,17 @@ struct RemoteIconStoreTests {
         #expect(Set(rasterizer.calls.map(\.filter)) == [nil, "grayscale(100%) contrast(0%) brightness(250%)"])
     }
 
+    @Test("A theme change draws the icons again and keeps the old one until then")
+    func themeChange() async throws {
+        let store = store(serving: Self.svg)
+        store.load("/icon/github.svg")
+        try await waitFor { store.image(for: "/icon/github.svg") != nil }
+        store.isDark = false
+        #expect(store.image(for: "/icon/github.svg") != nil)
+        try await waitFor { rasterizer.calls.count == 2 }
+        #expect(rasterizer.calls.last?.filter == "grayscale(100%) contrast(0%) brightness(40%)")
+    }
+
     @Test("A PNG with a dark-theme mode is drawn by the rasterizer; one without is not")
     func pngWithModeGoesToRasterizer() async throws {
         let store = store(serving: Self.png)

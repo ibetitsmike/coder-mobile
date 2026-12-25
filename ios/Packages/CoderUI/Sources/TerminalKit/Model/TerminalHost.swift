@@ -272,8 +272,11 @@ enum TerminalAppearance {
         return UIFontMetrics(forTextStyle: .body).scaledFont(for: base, maximumPointSize: 22)
     }
 
-    static var background: UIColor { UIColor(CoderColor.surfacePrimary) }
-    static var foreground: UIColor { UIColor(CoderColor.contentPrimary) }
+    /// The palette is for a dark background, which the web's terminal keeps
+    /// in its light theme too.
+    private static let dark = UITraitCollection(userInterfaceStyle: .dark)
+    static var background: UIColor { UIColor(CoderColor.surfacePrimary).resolvedColor(with: dark) }
+    static var foreground: UIColor { UIColor(CoderColor.contentPrimary).resolvedColor(with: dark) }
 
     static var ansi: [SwiftTerm.Color] {
         [

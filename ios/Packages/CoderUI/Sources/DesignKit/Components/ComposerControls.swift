@@ -38,7 +38,7 @@ struct ComposerRoundModifier: ViewModifier {
             .font(.system(size: min(glyph, 17 * ComposerMetrics.maxGlyphScale), weight: .semibold))
             .foregroundStyle(isProminent ? CoderColor.contentInvert : CoderColor.contentPrimary)
             .frame(width: diameter, height: diameter)
-            .background(isProminent ? CoderColor.contentPrimary : Color.white.opacity(0.1), in: Circle())
+            .background(isProminent ? CoderColor.contentPrimary : CoderColor.contentPrimary.opacity(0.1), in: Circle())
             .contentShape(ComposerHitShape(outset: max((CoderMetrics.touchTarget - diameter) / 2, 0)))
             .contentShape(.hoverEffect, Circle())
     }
@@ -77,7 +77,7 @@ struct ComposerChipModifier: ViewModifier {
 
     private var background: Color {
         if isOn { return CoderColor.surfaceInvertPrimary }
-        return Color.white.opacity(isPresented ? 0.2 : 0.08)
+        return CoderColor.contentPrimary.opacity(isPresented ? 0.2 : 0.08)
     }
 }
 

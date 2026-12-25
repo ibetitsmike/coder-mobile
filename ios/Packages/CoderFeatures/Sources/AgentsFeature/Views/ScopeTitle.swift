@@ -88,6 +88,7 @@ struct ScopeMenuContent: View {
     let showsProjectSettings: Bool
     let actions: ScopeMenuActions
     @Environment(\.remoteIcons) private var icons
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         Section {
@@ -95,7 +96,7 @@ struct ScopeMenuContent: View {
                 Label {
                     Text(L10n.string("scope.all_chats"))
                 } icon: {
-                    if menu.allChatsHasUnread { MenuGlyph.unreadDot() }
+                    if menu.allChatsHasUnread { MenuGlyph.unreadDot(scheme) }
                 }
             }
             .accessibilityValue(menu.allChatsHasUnread ? L10n.string("scope.mark.unread") : "")
@@ -113,7 +114,7 @@ struct ScopeMenuContent: View {
                         Label {
                             Text(verbatim: row.label)
                         } icon: {
-                            MenuGlyph.project(row.project.name, image: icons?.image(for: row.project.icon), activity: row.activity)
+                            MenuGlyph.project(row.project.name, image: icons?.image(for: row.project.icon), activity: row.activity, scheme)
                         }
                     }
                     .accessibilityValue(Self.value(row.activity))
@@ -123,7 +124,7 @@ struct ScopeMenuContent: View {
                         Label {
                             Text(L10n.format("scope.all_projects_count", menu.projectCount))
                         } icon: {
-                            MenuGlyph.allProjects(hasUnread: menu.hiddenHaveUnread)
+                            MenuGlyph.allProjects(hasUnread: menu.hiddenHaveUnread, scheme)
                         }
                     }
                     .accessibilityLabel(L10n.string("scope.all_projects"))
@@ -172,31 +173,38 @@ enum MenuGlyph {
         var letter: String
         var image: ObjectIdentifier?
         var activity: ProjectActivity?
+        var scheme: ColorScheme
+    }
+
+    private struct MagnifierKey: Hashable {
+        var hasUnread: Bool
+        var scheme: ColorScheme
     }
 
     private static var cache: [Key: UIImage] = [:]
-    private static var dot: UIImage?
-    private static var magnifiers: [Bool: UIImage] = [:]
+    private static var dots: [ColorScheme: UIImage] = [:]
+    private static var magnifiers: [MagnifierKey: UIImage] = [:]
 
-    static func project(_ name: String, image icon: UIImage?, activity: ProjectActivity?) -> Image {
-        let key = Key(letter: name.first.map { String($0).uppercased() } ?? "?", image: icon.map(ObjectIdentifier.init), activity: activity)
+    static func project(_ name: String, image icon: UIImage?, activity: ProjectActivity?, _ scheme: ColorScheme) -> Image {
+        let key = Key(letter: name.first.map { String($0).uppercased() } ?? "?", image: icon.map(ObjectIdentifier.init), activity: activity, scheme: scheme)
         if let image = cache[key] { return Image(uiImage: image) }
-        let image = render(TileWithMark(name: name, icon: icon, activity: activity))
+        let image = render(TileWithMark(name: name, icon: icon, activity: activity), scheme)
         cache[key] = image
         return Image(uiImage: image)
     }
 
-    static func unreadDot() -> Image {
-        if let dot { return Image(uiImage: dot) }
-        let image = render(Circle().fill(CoderColor.contentLink).frame(width: 9, height: 9).frame(width: 24, height: 24))
-        dot = image
+    static func unreadDot(_ scheme: ColorScheme) -> Image {
+        if let dot = dots[scheme] { return Image(uiImage: dot) }
+        let image = render(Circle().fill(CoderColor.contentLink).frame(width: 9, height: 9).frame(width: 24, height: 24), scheme)
+        dots[scheme] = image
         return Image(uiImage: image)
     }
 
     /// The "All projects" magnifier, with the unread dot as a badge when a
     /// project outside the menu has an unread chat.
-    static func allProjects(hasUnread: Bool) -> Image {
-        if let image = magnifiers[hasUnread] { return Image(uiImage: image) }
+    static func allProjects(hasUnread: Bool, _ scheme: ColorScheme) -> Image {
+        let key = MagnifierKey(hasUnread: hasUnread, scheme: scheme)
+        if let image = magnifiers[key] { return Image(uiImage: image) }
         let image = render(
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 15, weight: .medium))
@@ -205,14 +213,15 @@ enum MenuGlyph {
                 .frame(width: 26, height: 26, alignment: .bottomLeading)
                 .overlay(alignment: .topTrailing) {
                     if hasUnread { Badge.unread }
-                }
+                },
+            scheme
         )
-        magnifiers[hasUnread] = image
+        magnifiers[key] = image
         return Image(uiImage: image)
     }
 
-    private static func render(_ view: some View) -> UIImage {
-        MenuImage.render(view, colorScheme: .dark, scale: 3)
+    private static func render(_ view: some View, _ scheme: ColorScheme) -> UIImage {
+        MenuImage.render(view, colorScheme: scheme, scale: 3)
     }
 
     private enum Badge {

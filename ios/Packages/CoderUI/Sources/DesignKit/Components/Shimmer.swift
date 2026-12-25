@@ -73,8 +73,8 @@ final class ShimmerBandView: UIView {
     override init(frame: CGRect) {
         super.init(frame: frame)
         isUserInteractionEnabled = false
-        let color = UIColor(CoderColor.surfacePrimary)
-        band.colors = [color.withAlphaComponent(0).cgColor, color.cgColor, color.withAlphaComponent(0).cgColor]
+        updateColors()
+        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: Self, _) in view.updateColors() }
         band.startPoint = CGPoint(x: 0, y: 0.5)
         band.endPoint = CGPoint(x: 1, y: 0.5)
         layer.addSublayer(band)
@@ -82,6 +82,11 @@ final class ShimmerBandView: UIView {
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    private func updateColors() {
+        let color = UIColor(CoderColor.surfacePrimary).resolvedColor(with: traitCollection)
+        band.colors = [color.withAlphaComponent(0).cgColor, color.cgColor, color.withAlphaComponent(0).cgColor]
+    }
 
     override func layoutSubviews() {
         super.layoutSubviews()

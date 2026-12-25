@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The web's switch (`components/Switch/Switch.tsx`, `.dark` tokens). On:
+/// The web's switch (`components/Switch/Switch.tsx`, O1 tokens). On:
 /// a filled track with the thumb cut out of it, so the row shows through.
 /// Off: an outlined track with a filled thumb. The system switch draws its
 /// white thumb on the white track that the app's tint gives it.
