@@ -624,7 +624,8 @@ class NewChatTest {
         assertTrue(form.state.canSend)
         form.chooseOrganization("b")
         form.load()
-        assertTrue(form.state.draft.files.isEmpty())
+        // Only the file that never found a workspace can still go to one there.
+        assertEquals(UploadIssue.NoWorkspace, form.state.draft.files.single().issue)
     }
 
     private fun sharedImage() = TestFile("image/png").let { DraftFile(it, it.describe(), deferred = true) }
@@ -675,6 +676,24 @@ class NewChatTest {
         form.submit(emptyList())
         assertEquals("sent", created.single().getJSONArray("content").getJSONObject(0).getString("file_id"))
         assertTrue(messages.isEmpty())
+    }
+
+    @Test fun `a shared file for the workspace waits until one is chosen`() = runBlocking {
+        val form = form()
+        val zip = TestFile("application/zip").let { DraftFile(it, it.describe(), deferred = true) }
+        form.share("Unpack this", listOf(zip))
+        form.load()
+        assertEquals(UploadIssue.NoWorkspace, form.state.draft.files.single().issue)
+        assertTrue(chatUploads.isEmpty())
+        form.chooseWorkspace("wa")
+        val waiting = form.state.draft.files.single()
+        assertTrue(waiting.deferred && waiting.issue == null)
+        assertTrue(form.state.canSend)
+        form.share("", listOf(zip.copy(source = TestFile("application/zip"))))
+        assertTrue(form.state.draft.files.all { it.deferred && it.issue == null })
+        refuse = false
+        form.submit(emptyList())
+        assertEquals(3, messages.single().getJSONArray("content").length())
     }
 
     @Test fun `shared images and deferred workspace files arrive in the same initial message`() = runBlocking {
