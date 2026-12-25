@@ -10,8 +10,9 @@ CODE_SIGN_IDENTITY = Apple Development
 // TestFlight builds run without remote push until the App ID has the Push
 // Notifications capability, so the app is signed without aps-environment.
 // Settings here reach the Swift package targets too, so the app's and the
-// share extension's are picked by target name.
+// extensions' are picked by target name.
 CODER_ENTITLEMENTS_CoderApp = $(SRCROOT)/../tools/device/TestFlight.entitlements
+CODER_ENTITLEMENTS_CoderControls = $(SRCROOT)/CoderShare.entitlements
 CODER_ENTITLEMENTS_CoderShare = $(SRCROOT)/CoderShare.entitlements
 CODE_SIGN_ENTITLEMENTS = $(CODER_ENTITLEMENTS_$(TARGET_NAME))
 

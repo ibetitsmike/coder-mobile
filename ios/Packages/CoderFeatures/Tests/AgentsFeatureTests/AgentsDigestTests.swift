@@ -122,7 +122,8 @@ import Testing
             ],
             waiting: [chat("6", extra: ["parent_chat_id": "1"])]
         )
-        #expect(digest == AgentsDigest(working: 3))
+        #expect(digest == AgentsDigest(working: 3, workingChats: digest.workingChats))
+        #expect(digest.workingChats.map(\.id) == ["1", "2", "3"])
     }
 
     @Test func cutsLongTitles() {
