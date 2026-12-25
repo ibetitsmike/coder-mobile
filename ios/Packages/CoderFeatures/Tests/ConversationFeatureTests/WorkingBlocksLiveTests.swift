@@ -200,7 +200,8 @@ struct WorkingBlocksLiveTests {
         ])
         #expect(persisted.blocks.count == 1)
         #expect(persisted.blocks[0].stepCount == 1)
-        #expect(persisted.blocks[0].key == "working:through:message:\(answer.id)")
+        // The web leaves out the suffix, which can repeat another block's key.
+        #expect(persisted.blocks[0].key == "working:through:message:\(answer.id):narration:0")
     }
 
     // OpenAI streams a search's citations inside the answer text that follows
