@@ -90,6 +90,7 @@ internal class BuildRequests(private val origin: HttpUrl) {
 
     fun workspace(row: Workspace) = workspace(row.id)
     fun workspace(id: String) = api("workspaces", id).build()
+    fun workspace(owner: String, name: String) = api("users", owner).addPathSegment("workspace").addPathSegment(name).build()
     fun watch(id: String) = api("workspaces", id).addPathSegment("watch-ws").build()
     fun agentMetadata(id: String) = api("workspaceagents", id).addPathSegment("watch-metadata-ws").build()
     fun listeningPorts(agentId: String) = api("workspaceagents", agentId).addPathSegment("listening-ports").build()

@@ -4,16 +4,16 @@ import com.coder.agents.wire.validResourceId
 import com.coder.agents.workspaces.BuildRequests
 import com.coder.agents.workspaces.BuildStatus
 import com.coder.agents.workspaces.validWorkspaceId
-import okhttp3.HttpUrl
 import org.json.JSONObject
 
 internal fun String.isWorkspaceTool() = this == "create_workspace" || this == "start_workspace" || this == "stop_workspace"
 
-internal fun BuildRequests.workspaceLink(name: String, output: JSONObject?, running: Boolean): HttpUrl? {
-    if (running || name != "create_workspace") return null
-    val owner = output.string("owner_name").takeIf(::validResourceId) ?: return null
-    val workspace = output.string("workspace_name").takeIf(::validResourceId) ?: return null
-    return dashboard(owner, workspace)
+internal data class CreatedWorkspace(val owner: String, val name: String)
+
+internal fun createdWorkspace(tool: String, output: JSONObject?, running: Boolean): CreatedWorkspace? {
+    if (running || tool != "create_workspace") return null
+    return CreatedWorkspace(output.string("owner_name").takeIf(::validResourceId) ?: return null,
+        output.string("workspace_name").takeIf(::validResourceId) ?: return null)
 }
 
 internal enum class Overflow { None, Truncated, Lookup, Unknown }
