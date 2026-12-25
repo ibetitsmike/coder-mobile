@@ -58,6 +58,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 internal val LocalOpenChat = compositionLocalOf<((String) -> Unit)?> { null }
+internal val LocalOpenWorkspace = compositionLocalOf<((String) -> Unit)?> { null }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -117,8 +118,8 @@ internal fun ConversationRoute(feed: ConversationFeed, onBack: () -> Unit, actio
     val imageConsent = retain(feed) { mutableStateSetOf<MarkdownImageConsent>() }
     val renders = retain(feed) { RenderCache() }
     ChatAttachments(feed, evicted) {
-        CompositionLocalProvider(LocalOpenChat provides onChat, LocalImageConsent provides imageConsent,
-            LocalRenderCache provides renders) {
+        CompositionLocalProvider(LocalOpenChat provides onChat, LocalOpenWorkspace provides onOpenWorkspace,
+            LocalImageConsent provides imageConsent, LocalRenderCache provides renders) {
             AgentPanes(width, true, list, chat = { split ->
                 Box(Modifier.graphicsLayer { alpha = fade.value }) {
                     ConversationScreen(view, onBack.takeUnless { split }, onRetry = { retry++ }, onOlder = feed::older, feed = feed,

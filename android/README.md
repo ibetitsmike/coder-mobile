@@ -76,6 +76,8 @@ Open **Settings > General** to edit personal instructions, choose how to
 show thinking, shell output and diffs, or change the hardware keyboard
 shortcut. These preferences sync with the deployment.
 Tap the information icons for details about each display option.
+**Settings > Manage agents** opens the deployment's agent settings in the
+browser for people who may change them.
 
 In a wide window, drag the handle between two panes to resize them, and
 double-tap it to go back to the default width. The app remembers the widths on

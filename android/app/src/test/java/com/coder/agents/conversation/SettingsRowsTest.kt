@@ -12,6 +12,7 @@ import org.junit.Test
 class SettingsRowsTest {
     private val keys = "/api/v2/users/me/ai-provider-keys"
     private var admin: String? = "false"
+    private var organizationAdmin = false
     private var stored: String? = "[]"
     private var overrides: String? = """{"enabled":true,"root":{},"general":{},"explore":{}}"""
     private var meet: CountDownLatch? = null
@@ -31,7 +32,7 @@ class SettingsRowsTest {
             if (!it.await(3, TimeUnit.SECONDS)) throw IOException()
         }
         val body = when (request.url.encodedPath) {
-            "/api/v2/authcheck" -> admin?.let { """{"editDeploymentConfig":$it}""" }
+            "/api/v2/authcheck" -> admin?.let { """{"editDeploymentConfig":$it,"chatModelConfig:read":$organizationAdmin}""" }
             keys -> stored
             "/api/v2/users/me" -> """{"organization_ids":["11111111-1111-4111-8111-111111111111"]}"""
             "/api/experimental/users/me/skills" -> skills
@@ -67,6 +68,19 @@ class SettingsRowsTest {
         assertNull(rows.skills)
         assertNull(rows.defaultModel)
         assertEquals(McpSignIns(1, 2), rows.mcpSignIns)
+    }
+
+    @Test fun `deployment and organization model admins can manage agents`() = runBlocking {
+        rows.load()
+        assertFalse(rows.managesAgents)
+        organizationAdmin = true
+        rows.load()
+        assertTrue(rows.managesAgents)
+        assertEquals("only deployment admins always have the keys row", false, rows.secrets)
+        organizationAdmin = false
+        admin = "true"
+        rows.load()
+        assertTrue(rows.managesAgents)
     }
 
     @Test fun `nothing is known until every answer is in`() = runBlocking {

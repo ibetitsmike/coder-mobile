@@ -21,6 +21,10 @@ internal class SettingsRows(private val session: Session) {
     var agents by mutableStateOf<Boolean?>(null)
         private set
 
+    // Shows for people who can open the dashboard's page (SettingsPanel.tsx:118-131).
+    var managesAgents by mutableStateOf(false)
+        private set
+
     // Values of the root's rows (DECISIONS O4). Null shows none, while a value
     // loads and after it failed.
     var defaultModel by mutableStateOf<String?>(null)
@@ -36,12 +40,13 @@ internal class SettingsRows(private val session: Session) {
     // A failed answer keeps the last one.
     suspend fun load() = loading.withLock {
         coroutineScope {
-            val admin = async { session.sitePermission("editDeploymentConfig", "deployment_config", "update") }
+            val admin = async { session.agentAdmin() }
             val keys = async {
                 optionalRequest { decodeProviderKeys(session.get(session.account.origin.providerKeys())).isNotEmpty() }
             }
             val overrides = async { optionalRequest { session.defaultOverridesEnabled() } }
-            val answers = listOf(admin.await(), keys.await())
+            admin.await()?.let { managesAgents = it.agents }
+            val answers = listOf(admin.await()?.deployment, keys.await())
             (if (true in answers) true else if (null in answers) null else false)?.let { secrets = it }
             overrides.await()?.let { agents = it }
         }

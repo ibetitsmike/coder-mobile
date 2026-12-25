@@ -25,7 +25,8 @@
     </plurals>
     <string name="ws_agent">Agent</string>
     <string name="ws_dormant">Dormant</string>
-    <string name="ws_none">No workspaces yet</string>
+    <string name="ws_create">Create a workspace</string>
+    <string name="ws_create_body">A workspace is your personal, customizable development environment. Workspaces are created from the dashboard.</string>
     <string name="ws_dashboard">Open Dashboard</string>
     <string name="ws_seconds">%1$ds</string>
     <string name="ws_never">Never</string>

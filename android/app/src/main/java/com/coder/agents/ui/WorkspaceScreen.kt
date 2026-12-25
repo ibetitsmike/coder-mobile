@@ -24,6 +24,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -151,9 +152,9 @@ internal fun WorkspaceScreen(
             }
         }
     }
-    fun dashboard(row: Workspace?, version: String? = null) {
+    fun visit(page: BuildRequests.() -> HttpUrl) {
         try {
-            openDashboard(controller.builds.requests.dashboard(row, version))
+            openDashboard(controller.builds.requests.page())
         } catch (_: ActivityNotFoundException) {
             scope.launch { snackbar.showSnackbar(resources.getString(R.string.browser_required)) }
         } catch (_: IllegalArgumentException) {
@@ -225,7 +226,7 @@ internal fun WorkspaceScreen(
     if (row != null) {
         Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             WorkspaceActions(controller, detail, detail.current(row), now, icons?.image(row.templateIcon), onChat,
-                dashboard = { dashboard(row, it) }, dismiss = { selection.page = null }, selection, asPage = true, onAttach = onAttach, onDebug = onDebug)
+                dashboard = { version -> visit { dashboard(row, version) } }, dismiss = { selection.page = null }, selection, asPage = true, onAttach = onAttach, onDebug = onDebug)
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
         }
         return
@@ -268,8 +269,10 @@ internal fun WorkspaceScreen(
                             Text(stringResource(R.string.new_chat_workspace_empty), style = CoderTheme.type.body)
                             TextButton(onClick = ::reset) { Text(stringResource(R.string.chat_clear)) }
                         } else {
-                            Text(stringResource(R.string.ws_none), style = CoderTheme.type.body)
-                            OutlinedButton(onClick = { dashboard(null) }) { Text(stringResource(R.string.ws_dashboard)) }
+                            Text(stringResource(R.string.ws_create), style = CoderTheme.type.listTitle)
+                            Text(stringResource(R.string.ws_create_body), Modifier.padding(horizontal = 32.dp, vertical = 8.dp),
+                                style = CoderTheme.type.bodySmall, color = colors.contentSecondary, textAlign = TextAlign.Center)
+                            OutlinedButton(onClick = { visit { templates() } }) { Text(stringResource(R.string.ws_dashboard)) }
                         }
                     }
                 }
@@ -315,7 +318,7 @@ internal fun WorkspaceScreen(
         val row = rows.firstOrNull { it.id == selection.actions }
         if (row == null || error != null) LaunchedEffect(selection.actions) { selection.actions = null }
         else WorkspaceActions(controller, null, row, now, icons?.image(row.templateIcon), onChat,
-            dashboard = { dashboard(row, it) }, dismiss = { selection.actions = null }, selection, onAttach = onAttach)
+            dashboard = { version -> visit { dashboard(row, version) } }, dismiss = { selection.actions = null }, selection, onAttach = onAttach)
     }
 }
 

@@ -141,7 +141,7 @@ class WorkspaceActionsTest {
     }
 
     @Test fun `all links stay on the active deployment and cannot change the resource path`() {
-        assertEquals("/workspaces", requests.dashboard().encodedPath)
+        assertEquals("/templates", requests.templates().encodedPath)
         assertEquals("https://coder.example.com:9443/@tester/dev", requests.dashboard(row).toString())
         val parameters = requests.dashboard(row.copy(name = "dev box"), "new")
         assertEquals("/@tester/dev%20box/settings/parameters", parameters.encodedPath)
