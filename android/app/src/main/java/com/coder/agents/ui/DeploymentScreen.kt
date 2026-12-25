@@ -139,8 +139,7 @@ private fun RecentDeployments(recents: List<Pair<String, Long>>, busy: Boolean, 
             if (index > 0) HorizontalDivider(color = CoderTheme.colors.borderDefault)
             val day = DateUtils.getRelativeTimeSpanString(signedOut, System.currentTimeMillis(), DateUtils.DAY_IN_MILLIS).toString()
             Row(Modifier.clickable(enabled = !busy) { onSelect(host) }, verticalAlignment = Alignment.CenterVertically) {
-                InfoRow(R.drawable.ic_clock, host, stringResource(R.string.deployment_signed_out, day.replaceFirstChar { it.lowercase() }),
-                    Modifier.weight(1f))
+                InfoRow(R.drawable.ic_clock, host, stringResource(R.string.deployment_signed_out, day), Modifier.weight(1f))
                 IconButton(onClick = { onRemove(host) }) {
                     Icon(painterResource(R.drawable.ic_queue_remove), stringResource(R.string.deployment_recent_remove, host),
                         Modifier.size(18.dp), tint = CoderTheme.colors.contentSecondary)
