@@ -145,6 +145,7 @@ struct ImageAttachmentView: View {
 /// column grid of square crops with the count of the rest on the last tile.
 struct ImageAttachmentGrid: View {
     let files: [ChatFilePart]
+    var evictedFileIDs: Set<String> = []
     @Environment(AttachmentLoader.self) private var loader: AttachmentLoader?
 
     private static let visibleCount = 4
@@ -154,7 +155,7 @@ struct ImageAttachmentGrid: View {
         let hidden = files.count - shown.count
         ImageGridLayout {
                 ForEach(Array(shown.enumerated()), id: \.offset) { index, file in
-                    ImageAttachmentView(file: file, fillsTile: true)
+                    ImageAttachmentView(file: file, isEvicted: file.fileID.map(evictedFileIDs.contains) ?? false, fillsTile: true)
                         .overlay {
                             if hidden > 0, index == shown.count - 1 {
                                 ZStack {

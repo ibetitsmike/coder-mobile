@@ -1605,3 +1605,17 @@ default. O1 stays the dark theme.
   mermaid's `neutral` theme and code the light highlighting theme.
 - The terminal stays dark in both themes, as on the web: its colors are made
   for a dark background. Live Activities stay dark as well.
+
+### P60 iOS shows a turn's attachments under the answer (2026-12-25)
+
+The product owner wants the files at the end of a turn to have previews that
+look nicer than the pill. This goes further than the web, where the pill opens
+a list (`TurnAttachments.tsx`):
+
+- Pictures show as they do in a message: one in its own shape, several as a
+  grid.
+- Other files are tiles, two in a row, with a PDF's first page or a text's
+  first lines. Up to four show; "Show all" opens the list of every file.
+- Only pictures, PDFs and texts load by themselves. Any other file loads when
+  it is opened, as it can be large.
+- Expired and failed files keep their place and say so.

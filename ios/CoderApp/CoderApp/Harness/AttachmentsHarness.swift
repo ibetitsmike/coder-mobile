@@ -110,6 +110,25 @@ enum AttachmentsHarness {
         return HarnessConversation(model: model(number: number, messages: messages), attachments: loader())
     }
 
+    /// More files than the previews under an answer hold, one of them gone.
+    static func turnPreviews() -> HarnessConversation {
+        let number = 27
+        let messages = [
+            message(number: number, id: 1, role: "user", secondsAgo: 600, content: [text("Collect everything about the flaky runs.")]),
+            message(number: number, id: 2, role: "assistant", secondsAgo: 560, content: [
+                text("Two charts, the report and the raw data."),
+                file(fileID(14), name: "flaky-runs.png", mediaType: "image/png"),
+                file(fileID(1), name: "timeline.png", mediaType: "image/png"),
+                file(fileID(6), name: "flaky-report.pdf", mediaType: "application/pdf"),
+                file(fileID(7), name: "notes.txt", mediaType: "text/plain"),
+                file(fileID(11), name: "old-log.txt", mediaType: "text/plain"),
+                file(fileID(9), name: "artifacts.zip", mediaType: "application/zip"),
+                file(fileID(8), name: "results.csv", mediaType: "text/csv"),
+            ]),
+        ]
+        return HarnessConversation(model: model(number: number, messages: messages), attachments: loader(expired: [fileID(11)]))
+    }
+
     /// A long text thread that ends in image and file attachments whose
     /// bytes arrive late, so rows grow after the first scroll to the end.
     static func longThread() -> HarnessConversation {
