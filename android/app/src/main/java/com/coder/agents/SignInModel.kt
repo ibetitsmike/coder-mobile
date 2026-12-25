@@ -178,11 +178,11 @@ internal class SignedIn(
         if (session.demo == null) loadExperiments()
     }
 
-    /** Offers the open chat in the share sheet while it is the user's own. */
+    /** Offers the open chat in the share sheet while it is the user's own and not archived. */
     suspend fun suggestShares(feed: ConversationFeed) {
         if (session.demo != null || lockEnabled) return
-        feed.view.mapNotNull { view -> view.record?.let { it.title to view.owned } }.distinctUntilChanged().collect { (title, owned) ->
-            if (owned) shares.offer(session.account.windowKey, feed.id, title) else shares.forget(session.account.windowKey, feed.id)
+        feed.view.mapNotNull { view -> view.record?.let { it.title to (view.owned && !it.archived) } }.distinctUntilChanged().collect { (title, offered) ->
+            if (offered) shares.offer(session.account.windowKey, feed.id, title) else shares.forget(session.account.windowKey, feed.id)
         }
     }
 
