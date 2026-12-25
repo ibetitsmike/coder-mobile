@@ -15,11 +15,11 @@ internal data class AcpSession(val agent: String, val prompt: String)
 
 private data class SessionKey(val harness: String, val directory: String, val id: String)
 
-private fun harness(input: JSONObject?, output: JSONObject?) = output.string("harness_id")
+internal fun acpHarness(input: JSONObject?, output: JSONObject?) = output.string("harness_id")
     .ifEmpty { input.string("harness_id") }.ifEmpty { input?.optJSONObject("agent").string("harness_id") }
 
 private fun sessionKey(input: JSONObject?, output: JSONObject?): SessionKey? {
-    val harness = harness(input, output)
+    val harness = acpHarness(input, output)
     val directory = output.string("working_directory").ifEmpty { input.string("working_directory") }
     val id = output.string("session_id").ifEmpty { input.string("session_id") }
     if (harness.isEmpty() || directory.isEmpty() || id.isEmpty()) return null
@@ -61,7 +61,7 @@ internal class AcpSessions(messages: List<ChatMessage>, results: Map<String, Too
             for (tool in live.blocks) if (tool is MessageBlock.Tool && AcpAction.from(tool.name) != null) update(tool)
         }
         return AcpSession(
-            output.string("harness_display_name").ifEmpty { saved?.agent.orEmpty() }.ifEmpty { harness(input, output) },
+            output.string("harness_display_name").ifEmpty { saved?.agent.orEmpty() }.ifEmpty { acpHarness(input, output) },
             saved?.prompt.orEmpty().ifEmpty { input.string("prompt") },
         )
     }

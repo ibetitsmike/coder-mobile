@@ -43,8 +43,9 @@ internal fun AcpTool(action: AcpAction, session: AcpSession, args: JSONObject?, 
     val wait = action == AcpAction.Wait
     val hasContent = wait || prompt.isNotEmpty() || error.isNotEmpty()
     val failed = result?.failed == true
+    val icon = remember(args, output, session) { acpHarnessIcon(acpHarness(args, output), session.agent) }
     ToolCard(acpLabel(action, session, running), detail = null, running = running, failed = failed || error.isNotEmpty(),
-        initiallyExpanded = true, leadingIcon = { ToolIcon("spawn_agent", running) }, content = if (!hasContent) null else ({
+        initiallyExpanded = true, leadingIcon = { SuppliedIcon(icon, 16.dp, emojiShare = 1f) { ToolIcon("spawn_agent", running) } }, content = if (!hasContent) null else ({
             Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (wait) {
                     val stream = result?.acp
