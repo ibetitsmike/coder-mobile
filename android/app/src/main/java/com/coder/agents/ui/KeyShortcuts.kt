@@ -47,6 +47,9 @@ internal enum class KeyShortcut(val label: Int, val key: Int, val modifiers: Int
 
 /** Who handles the shortcuts now. The one added last goes first, as with Back. */
 internal class ShortcutHandlers {
+    /** A terminal gets every key without Shift. */
+    var inTerminal = false
+
     private val handlers = mutableListOf<(KeyShortcut) -> Boolean>()
 
     fun add(handler: (KeyShortcut) -> Boolean) { handlers += handler }

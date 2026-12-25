@@ -46,7 +46,7 @@ class AlertReceiver : BroadcastReceiver() {
 }
 
 internal class AgentAlerts(
-    private val context: Context,
+    context: Context,
     private val session: Session,
     private val prefs: SharedPreferences,
     parent: CoroutineScope,
@@ -179,7 +179,7 @@ internal class AgentAlerts(
     private fun tell(alert: ChatAlert, live: Boolean) {
         display(alert)
         if (!live || alert.turn.kind != NotificationKind.Finishes || !prefs.getBoolean(completionSoundKey, false)) return
-        if (alert.id !in visible && !(enabled(alert.kind) && notifications.audible(alert.kind))) playChime(context)
+        if (alert.id !in visible && !(enabled(alert.kind) && notifications.audible(alert.kind))) notifications.chime()
     }
 
     suspend fun follow(feed: ConversationFeed) {

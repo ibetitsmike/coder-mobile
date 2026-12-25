@@ -122,7 +122,8 @@ internal fun ConversationRoute(feed: ConversationFeed, onBack: () -> Unit, actio
             LocalImageConsent provides imageConsent, LocalRenderCache provides renders) {
             AgentPanes(width, true, list, chat = { split ->
                 Box(Modifier.graphicsLayer { alpha = fade.value }) {
-                    ConversationScreen(view, onBack.takeUnless { split }, onRetry = { retry++ }, onOlder = feed::older, feed = feed,
+                    val showList = LocalShowList.current
+                    ConversationScreen(view, onBack.takeUnless { split || showList != null }, onList = showList, onRetry = { retry++ }, onOlder = feed::older, feed = feed,
                         onPanel = if (chat == null) null else ::togglePanel, panelOpen = panelContent != null, unread = unread,
                         onActions = if (chat != null && feed.id !in actions.pending) ({ actions.show(feed.id) }) else null,
                         onWorkspace = {
@@ -162,7 +163,7 @@ private fun statusAnnouncement(chatId: String?, status: ChatStatus): String? {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ConversationScreen(view: ConversationView, onBack: (() -> Unit)?, onRetry: () -> Unit, onOlder: () -> Unit,
-    onPanel: (() -> Unit)? = null, panelOpen: Boolean = false, unread: Int = 0,
+    onPanel: (() -> Unit)? = null, panelOpen: Boolean = false, unread: Int = 0, onList: (() -> Unit)? = null,
     feed: ConversationFeed? = null, onActions: (() -> Unit)? = null, onWorkspace: () -> Unit = {}, composer: @Composable () -> Unit) {
     val colors = CoderTheme.colors
     val type = CoderTheme.type
@@ -173,7 +174,8 @@ internal fun ConversationScreen(view: ConversationView, onBack: (() -> Unit)?, o
         TopAppBar(
             windowInsets = WindowInsets(0),
             navigationIcon = {
-                if (panelOpen && onPanel != null && onBack == null) IconButton(onClick = onPanel) {
+                val showList = onList ?: onPanel?.takeIf { panelOpen && onBack == null }
+                if (showList != null) IconButton(onClick = showList) {
                     BadgedBox(badge = {
                         if (unread > 0) {
                             val label = pluralStringResource(R.plurals.chat_unread_count, unread, unread)
@@ -385,7 +387,7 @@ private fun BoxScope.ConversationThread(view: ConversationView, history: Convers
     fun jumpToLatest() {
         scope.launch {
             jumpFrom = null
-            list.animateScrollToItem(list.layoutInfo.totalItemsCount - 1)
+            list.animateScrollToItem((list.layoutInfo.totalItemsCount - 1).coerceAtLeast(0))
             follow = true
             list.requestScrollToItem(Int.MAX_VALUE)
         }
