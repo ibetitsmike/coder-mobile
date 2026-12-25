@@ -395,7 +395,7 @@ let toolPresenters: [String: ToolPresenter] = [
 public func presentTool(_ tool: MergedTool, context: ToolPresentationContext = ToolPresentationContext()) -> ToolPresentation? {
     var presentation = presentRegisteredTool(tool, context: context)
     presentation?.hookRewritten = tool.hookRewritten == true
-    if tool.name != "execute" { presentation?.receiptTime = tool.duration(execute: nil) }
+    if !tool.isShellCall { presentation?.receiptTime = tool.duration(execute: nil) }
     return presentation
 }
 

@@ -10,12 +10,12 @@ extension MergedTool {
     }
 
     var positiveExitCode: Int? {
-        guard name == "execute" || name == "process_output",
-              let value = asNumber(result?["exit_code"], parseString: true), value > 0 else { return nil }
+        guard isShellCall || name == "process_output",
+              let value = asNumber(shellResult?["exit_code"], parseString: true), value > 0 else { return nil }
         return Int(exactly: value)
     }
 
-    var stopSignal: Signal? { killedBySignal ?? (result?["canceled"] == .bool(true) ? .kill : nil) }
+    var stopSignal: Signal? { killedBySignal ?? (shellResult?["canceled"] == .bool(true) ? .kill : nil) }
 
     func duration(execute: ExecuteRenderData?) -> TimeInterval? {
         guard status != .running, execute?.isBackgrounded != true else { return nil }
@@ -71,7 +71,7 @@ private enum Group: String, CaseIterable {
 
     init(_ tool: MergedTool) {
         switch tool.name {
-        case "execute": self = .command
+        case _ where tool.isShellCall: self = .command
         case "edit_files", "write_file": self = .edit
         case "read_file", "read_skill", "read_skill_file", "read_template": self = .read
         case "web_search" where tool.providerExecuted == true: self = .search
@@ -94,11 +94,11 @@ private struct Fact {
               shouldRenderTool(name: tool.name, status: tool.status, args: tool.args, result: tool.result) else { return nil }
         self.tool = tool
         group = Group(tool)
-        let command = tool.name == "execute" ? ExecuteRenderData(args: tool.args, result: tool.result) : nil
+        let command = tool.isShellCall ? ExecuteRenderData(tool) : nil
         duration = tool.duration(execute: command)
         background = command?.isBackgrounded == true
-        let result = tool.result
-        let commandError = (tool.name == "execute" || tool.name == "process_output") && !trimmed(asString(result?["error"])).isEmpty
+        let result = tool.shellResult
+        let commandError = (tool.isShellCall || tool.name == "process_output") && !trimmed(asString(result?["error"])).isEmpty
         if tool.status == .running { state = .running }
         else if tool.stopSignal != nil { state = .killed }
         else if tool.isError || tool.positiveExitCode != nil || commandError || result?["timed_out"] == .bool(true)
@@ -114,7 +114,7 @@ private struct Fact {
 
     var retryKey: String {
         switch tool.name {
-        case "execute": return "command:\(tool.commandLabel)"
+        case _ where tool.isShellCall: return "command:\(tool.commandLabel)"
         case "edit_files", "write_file", "read_file": return "files:" + paths.sorted().joined(separator: "\n")
         default:
             let args = parseArgs(tool.args)

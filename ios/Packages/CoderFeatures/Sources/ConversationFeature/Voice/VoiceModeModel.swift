@@ -205,6 +205,8 @@ public final class VoiceModeModel {
             }
         }
         guard busy, machine.speaksSteps else { return }
+        // A `bash` call is named by its description, its last argument.
+        let tools = tools.filter { !$0.hasPartialArgs }
         let started = tools.filter { $0.status == .running && !spokenToolIDs.contains($0.id) }
         spokenToolIDs.formUnion(tools.map(\.id))
         if let latest = started.last, let line = voiceStepLine(latest, context: context) {

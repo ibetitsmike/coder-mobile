@@ -265,9 +265,9 @@ func parseMessagesWithMergedTools(_ messages: [ChatMessage], options: MergeTools
     for entryIndex in entries.indices {
         for toolIndex in entries[entryIndex].parsed.tools.indices {
             let tool = entries[entryIndex].parsed.tools[toolIndex]
-            guard tool.name == "execute" || tool.name == "process_output" else { continue }
-            let record = tool.result?.objectValue
-            if tool.name == "execute", record?["canceled"] == .bool(true) {
+            guard tool.isShellCall || tool.name == "process_output" else { continue }
+            let record = tool.shellResult?.objectValue
+            if tool.isShellCall, record?["canceled"] == .bool(true) {
                 entries[entryIndex].parsed.tools[toolIndex].killedBySignal = .kill
                 continue
             }

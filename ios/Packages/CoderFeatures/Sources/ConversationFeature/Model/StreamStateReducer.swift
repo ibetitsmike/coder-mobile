@@ -191,7 +191,7 @@ func buildStreamTools(_ state: StreamState?) -> [MergedTool] {
     for call in state.toolCalls.values {
         seen.insert(call.id)
         let result = state.toolResults[call.id]
-        merged.append(MergedTool(
+        var tool = MergedTool(
             id: call.id,
             name: call.name,
             args: call.args,
@@ -207,7 +207,11 @@ func buildStreamTools(_ state: StreamState?) -> [MergedTool] {
             endedAt: result?.endedAt,
             providerExecuted: call.providerExecuted,
             foundPages: call.foundPages
-        ))
+        )
+        if call.name == "bash", result == nil, let raw = call.argsRaw {
+            tool.hasPartialArgs = !raw.hasSuffix("}") || (try? JSONDecoder().decode(JSONValue.self, from: Data(raw.utf8))) == nil
+        }
+        merged.append(tool)
     }
     for result in state.toolResults.values where !seen.contains(result.id) {
         merged.append(MergedTool(
