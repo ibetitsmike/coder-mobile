@@ -10,7 +10,7 @@
 # the archive. --export signs and exports the ipa to build/TestFlight/Export
 # without uploading it. CODER_BUNDLE_ID (default com.coder.agents) picks the
 # app's bundle id; the extensions are <id>.controls, <id>.share and
-# <id>.action. All but <id>.controls use the app group group.<id>. TestFlight.xcconfig signs the
+# <id>.action. All four use the app group group.<id>. TestFlight.xcconfig signs the
 # app without push (TestFlight.entitlements).
 #
 # Authentication: ~/.config/coder-ios/asc.env when present (ASC_KEY_ID,
@@ -30,7 +30,7 @@
 #   CODER_PROFILE_CONTROLS="<App Store profile name for <id>.controls>"
 #   CODER_PROFILE_SHARE="<App Store profile name for <id>.share>"
 #   CODER_PROFILE_ACTION="<App Store profile name for <id>.action>"
-# The profiles for the app, <id>.share and <id>.action must include the app group.
+# The profiles must include the app group.
 # The keychain must be in the user search list. The archive still signs
 # automatically; only the export uses the profiles and "Apple Distribution".
 #

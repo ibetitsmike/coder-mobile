@@ -198,6 +198,7 @@ final class LocalNotifications: NSObject, UNUserNotificationCenterDelegate {
         let work = Task {
             let success = await refresh.run(in: .shared) { self.scheduleRefresh() }
             await AgentActivities.shared.refresh(in: .shared)
+            await QuickActions.shared.refreshInBackground(.shared)
             scheduleRefresh()
             await scheduling?.value
             await finishPosting()
@@ -326,6 +327,11 @@ extension ExternalRoute {
         if url.host() == "agents", url.pathComponents.count <= 1 {
             let link = NewChatLink(query: url.query(percentEncoded: true))
             self = link == NewChatLink() ? .agents : .newChatLink(link)
+            return
+        }
+        // The Home Screen widget's button.
+        if url.host() == "new-chat" {
+            self = .newChat(voiceMode: false)
             return
         }
         guard let id = url.pathComponents.dropFirst().first, !id.isEmpty else { return nil }

@@ -1667,3 +1667,15 @@ iOS whether a chat shows, so this row is always there.
   leaves the screen: titles and ids of the current account's loaded chats.
 - With the app lock on there is no list. Turning it on removes it, and so does
   signing out. Archiving a chat takes it off.
+
+### P63 iOS: a Home Screen widget for agents (2026-12-25)
+
+- It lists the user's own chats that need them, then those that hit an error in
+  the last day, then those still working, with a button for a new chat. Small
+  shows the first one, medium up to three and large up to seven, fewer at large
+  text sizes. Android's widget shows the same three groups.
+- The widget cannot sign in, so the app writes the list to the app group as it
+  leaves the screen and after a background check. The widget says when that was,
+  and after ten minutes a working chat reads "Was working".
+- With the app lock on it says that the lock hides the chats. Signing out and
+  switching accounts remove them.
