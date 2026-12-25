@@ -1553,3 +1553,22 @@ The product owner chose this over keeping the app open. It amends P53.
 - The upload itself stays in the app. Closing the app from the recent apps ends
   it, and the file leaves the draft, which never keeps unfinished uploads.
 - Android 13 has no such job, so uploads there still need the open app.
+
+### P58 iOS: a Live Activity for a working agent (2026-12-24)
+
+- A chat of the user's own that works shows on the Lock Screen and in the
+  Dynamic Island with its title, the deployment, the time it runs and Stop. A
+  tap opens the chat. At most three show at once.
+- Settings, Notifications has "Show working agents". It is on by default, as on
+  Android, and iOS asks about it once itself.
+- iOS starts one only while the app is on screen, and suspends the app about
+  30 seconds after it leaves. The server has no pushes for Live Activities, so
+  after two minutes without a check the text changes to "Was working at 14:32"
+  and the timer goes. iOS can apply that some minutes late. The background
+  refresh checks again. Live updates need
+  the server to send ActivityKit pushes.
+- A turn that ends on screen removes it. One the app sees end in the background
+  leaves its result for five minutes.
+- Stop needs an unlocked device. The app checks that the chat still runs, asks
+  for the interrupt and waits for the end. A failure shows in the activity.
+- With the app lock on, it shows no title or deployment and has no Stop.

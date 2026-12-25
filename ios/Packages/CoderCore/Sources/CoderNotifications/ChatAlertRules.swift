@@ -35,7 +35,7 @@ public enum ChatAlertRules {
     static let finishedFallback = "Finished latest turn"
     static let failedFallback = "Hit an error"
 
-    static func counts(_ chat: Chat, userID: String) -> Bool {
+    public static func counts(_ chat: Chat, userID: String) -> Bool {
         chat.parentChatID == nil && chat.ownerID == userID && !chat.archived
     }
 

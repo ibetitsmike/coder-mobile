@@ -56,6 +56,9 @@ actor RefreshServer: HTTPTransport {
         )]
     }
 
+    private var losesAfterInterrupt = false
+    func loseAfterInterrupt() { losesAfterInterrupt = true }
+    func set(_ status: ChatStatus) { chat.status = status }
     func disconnect(_ host: String) { offline = host }
     func throttle() { backoff = true }
     func hold() { paused = true }
@@ -85,6 +88,11 @@ actor RefreshServer: HTTPTransport {
             "queued_messages":[],"has_more":false}
             """#.utf8)
         case "/api/v2/users/me": data = try WireJSON.encoder.encode(user)
+        case "/api/v2/chats/same/interrupt":
+            chat.status = .interrupting
+            data = try WireJSON.encoder.encode(chat)
+            chat.status = .waiting
+            if losesAfterInterrupt { offline = url.host() }
         case "/api/v2/chats/same": data = try WireJSON.encoder.encode(chat)
         case "/api/v2/chats": data = try WireJSON.encoder.encode([chat])
         case "/api/v2/notifications/inbox": data = try WireJSON.encoder.encode(ListInboxNotificationsResponse(notifications: failures))

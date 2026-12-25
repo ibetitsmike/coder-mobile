@@ -787,6 +787,7 @@ enum ScreenHarness {
         Route(ids: ["Settings-Notifications"]) { _ in
             AnyView(HarnessSettings(route: .notifications))
         },
+        Route(ids: LiveActivitiesHarness.screenIDs) { id in LiveActivitiesHarness.screen(id) },
         Route(ids: ["Debug-Settings-NotificationsPush"]) { _ in
             AnyView(HarnessSettings(route: .notifications, notifications: HarnessFixtures.pushNotificationSettings(test: nil)))
         },
