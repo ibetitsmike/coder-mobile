@@ -29,6 +29,12 @@ struct RecentChats {
         try? JSONEncoder().encode(entries).write(to: file, options: [.completeFileProtection, .atomic])
     }
 
+    func remove(_ target: ShareInbox.Target) {
+        let entries = load()
+        let kept = entries.filter { $0.target != target }
+        if kept != entries { save(kept) }
+    }
+
     func clear() {
         try? FileManager.default.removeItem(at: file)
     }

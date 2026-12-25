@@ -1666,4 +1666,4 @@ iOS whether a chat shows, so this row is always there.
 - The action cannot sign in, so the app writes the list to the app group as it
   leaves the screen: titles and ids of the current account's loaded chats.
 - With the app lock on there is no list. Turning it on removes it, and so does
-  signing out.
+  signing out. Archiving a chat takes it off.

@@ -31,17 +31,21 @@ enum ShareSuggestions {
     }
 
     static func forget(chatID: String, accountID: String) {
-        INInteraction.delete(with: [ShareInbox.Target(accountID: accountID, chatID: chatID).conversationID])
+        let target = ShareInbox.Target(accountID: accountID, chatID: chatID)
+        INInteraction.delete(with: [target.conversationID])
+        recentChats?.remove(target)
     }
 
     /// Lists the chats for the "Add to a Coder chat" action. It opens only
     /// outside the app, so this runs as the app leaves the screen.
     @MainActor
     static func publish(_ app: AppModel) {
-        guard let session = app.accountSession, !session.isDemo, !app.requireBiometry else { return }
+        // A sign-out removes the list first and keeps the session until the end.
+        guard let session = app.accountSession, !session.isDemo, !app.requireBiometry, !app.isSigningOut,
+              session.agentsList.chats != nil else { return }
         let entries = entries(session.agentsList.loadedChats, userID: session.account.userID, accountID: session.notificationID)
-        // The list may not have loaded. A chat that is gone starts a new one.
-        if !entries.isEmpty { recentChats?.save(entries) }
+        // A filter that matches nothing does not mean that there are no chats.
+        if !entries.isEmpty || session.agentsList.params == AgentsListModel.defaultParams { recentChats?.save(entries) }
     }
 
     static func entries(_ chats: [Chat], userID: String, accountID: String) -> [RecentChats.Entry] {

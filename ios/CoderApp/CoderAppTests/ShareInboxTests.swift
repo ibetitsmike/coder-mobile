@@ -228,6 +228,8 @@ struct ShareInboxTests {
         let recent = RecentChats(file: FileManager.default.temporaryDirectory.appending(path: UUID().uuidString))
         recent.save(entries)
         #expect(recent.load() == entries)
+        recent.remove(.init(accountID: "a", chatID: "new"))
+        #expect(recent.load().map(\.title) == ["old"])
         recent.clear()
         #expect(recent.load().isEmpty)
     }
