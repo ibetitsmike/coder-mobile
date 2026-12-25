@@ -14,6 +14,8 @@ import org.commonmark.node.Node
 import org.commonmark.node.Paragraph
 import org.commonmark.node.SoftLineBreak
 import org.commonmark.node.Text
+import org.json.JSONException
+import org.json.JSONObject
 
 /** The app's strings, outside a composition. */
 internal interface VoiceText {
@@ -68,6 +70,13 @@ internal fun ConversationState.runningStep(): MessageBlock.Tool? {
 // A command is named by its leading words ("go test"), not read out whole.
 internal fun MessageBlock.Tool.spokenCommand(): String = args.fields().string("command").trim().split(space)
     .takeWhile { !it.startsWith("-") && '/' !in it && '=' !in it }.take(3).joinToString(" ")
+
+/** What a `bash` call says it does, or null while its arguments still arrive. */
+internal fun MessageBlock.Tool.spokenDescription(): String? = try {
+    JSONObject(args?.raw.orEmpty()).string("description").trim()
+} catch (_: JSONException) {
+    null
+}
 
 /** One line per paragraph, heading, list item or placeholder. */
 internal fun speechLines(markdown: String, text: VoiceText): List<String> =

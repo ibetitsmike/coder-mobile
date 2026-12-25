@@ -99,6 +99,9 @@ internal fun sampleSteps(): ConversationView {
         MessageBlock.Text("**Checking the deployment**\n\nThe poll should finish before the merge hold lifts.", true, false),
         tool("poll", "process_output", """{"process_id":"deploy-poll"}"""),
         tool("git", "execute", """{"command":"cd coder && git fetch && git status && git rev-parse HEAD"}"""),
+        tool("bash", "bash", """{"command":"set -e\ncd site\npnpm lint\npnpm test","description":"Lint and test the site"}"""),
+        tool("server", "bash", """{"command":"pnpm dev","description":"Start the dev server","async_after_ms":0}"""),
+        tool("tool", "bash", """{"command":"coder tool list_agents","description":"List the running agents"}"""),
         tool("agents", "list_agents", "{}"),
         tool("read", "read_file", """{"path":"provisionerd/runner.go"}"""),
         tool("edit", "edit_files", """{"files":[{"path":"provisionerd/runner.go"}]}"""),
@@ -110,6 +113,9 @@ internal fun sampleSteps(): ConversationView {
     ), mapOf(
         "poll" to result("""{"output":"deployed","exit_code":0}"""),
         "git" to result("""{"output":"On branch main","exit_code":0,"wall_duration_ms":4200}"""),
+        "bash" to result("""{"output":"FAIL src/App.test.tsx","exit_code":2,"wall_duration_ms":8100,"note":"This workspace agent is older than this server."}"""),
+        "server" to result("""{"success":true,"exit_code":0,"backgrounded":true,"background_process_id":"dev"}"""),
+        "tool" to result("""{"agents":[{"title":"Review the fix","status":"running"}],"path":"/home/coder"}"""),
         "agents" to result("""{"agents":[{}],"total":52}"""),
         "read" to result("""{"content":"package provisionerd"}"""),
         "edit" to result("""{"files":[{"path":"provisionerd/runner.go","diff":"--- a/runner.go\n+++ b/runner.go\n@@ -1,2 +1,3 @@\n-sleep()\n+tick()\n+flush()\n"}]}"""),
@@ -119,7 +125,7 @@ internal fun sampleSteps(): ConversationView {
         "spawn" to result("""{"chat_id":"9","status":"completed"}"""),
         "memory" to result("{}"),
     ))
-    val live = MessageContent(listOf(tool("again", "execute", """{"command":"go test -count=200"}""", live = true)))
+    val live = MessageContent(listOf(tool("again", "bash", """{"command":"go test -count=200","description":"Run the timeout test 200 times"}""", live = true)))
     return ConversationView(
         history = ConversationState("2", listOf(
             ChatMessage(1, "user", MessageContent(listOf(MessageBlock.Text("Is it deployed?", false, false)))),

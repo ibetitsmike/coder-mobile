@@ -19,7 +19,7 @@ import com.coder.agents.conversation.childAction
 import com.coder.agents.ui.theme.CoderTheme
 
 internal fun toolIcon(name: String): Int = when (name) {
-    "execute", "process_list", "process_signal" -> R.drawable.ic_tool_terminal
+    "execute", "bash", "process_list", "process_signal" -> R.drawable.ic_tool_terminal
     "process_output" -> R.drawable.ic_receipt_activity
     "edit_files", "write_file" -> R.drawable.ic_queue_edit
     "read_file", "read_skill", "read_skill_file" -> R.drawable.ic_receipt_file_text

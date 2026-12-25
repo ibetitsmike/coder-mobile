@@ -95,8 +95,7 @@ private val lookups = setOf("read_skill", "read_skill_file", "read_template", "l
     "list_subagent_models", "find_tools", "process_list")
 private val whitespace = Regex("\\s+")
 
-internal fun MessageBlock.Tool.receiptGroup() = when (name) {
-    "execute" -> ReceiptGroup.Command
+internal fun MessageBlock.Tool.receiptGroup(running: Boolean = false) = if (isShellCall(running)) ReceiptGroup.Command else when (name) {
     "edit_files", "write_file" -> ReceiptGroup.Edit
     "read_file", "read_skill", "read_skill_file", "read_template" -> ReceiptGroup.Read
     "web_search" -> if (providerExecuted) ReceiptGroup.Search else ReceiptGroup.Other
@@ -105,11 +104,10 @@ internal fun MessageBlock.Tool.receiptGroup() = when (name) {
 
 private class Fact(val call: ReceiptCall, signals: Map<String, String>) {
     val name = call.tool.name
-    val group = call.tool.receiptGroup()
+    val group = call.tool.receiptGroup(call.running)
     private val args = call.tool.args.fields()
     private val output = call.result?.value.fields()
-    private val shell = if (name == "execute" || name == "process_output")
-        shellCommand(args, output, signals, poll = name == "process_output") else null
+    private val shell = call.tool.shell(call.result, call.running, signals)
     val background = shell?.backgrounded == true
     private val signal = shell?.signal ?: "kill".takeIf { output?.opt("canceled") == true }
     private val exit = shell?.exitCode?.takeIf { it > 0 }
@@ -127,8 +125,9 @@ private class Fact(val call: ReceiptCall, signals: Map<String, String>) {
         "read_file", "write_file" -> listOfNotNull(args.string("path").trim().ifEmpty { null })
         else -> emptyList()
     }
-    val retryKey = when (name) {
-        "execute" -> call.tool.commandSummary.ifEmpty { args.string("command").trim().replace(whitespace, " ") }
+    val retryKey = if (group == ReceiptGroup.Command) {
+        name to call.tool.commandSummary.ifEmpty { args.string("command").trim().replace(whitespace, " ") }
+    } else when (name) {
         "read_file", "write_file", "edit_files" -> paths.sorted().joinToString("\n")
         else -> listOf("workspace_name", "workspace", "name", "chat_id", "url", "process_id", "session_id")
             .firstNotNullOfOrNull { args.string(it).ifBlank { null } }.orEmpty()
