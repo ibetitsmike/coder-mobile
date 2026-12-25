@@ -1,8 +1,8 @@
 import DesignKit
 import SwiftUI
 
-/// The turn's attachments and sources pills, in the web's action bar order
-/// (`MessageActions.tsx:163-176`).
+/// The turn's attachments, then its sources pill, in the web's action bar
+/// order (`MessageActions.tsx:163-176`).
 struct TurnPills: View {
     let attachments: [MessageAttachment]?
     let sources: [SourceLink]
@@ -10,9 +10,9 @@ struct TurnPills: View {
 
     var body: some View {
         if attachments != nil || !sources.isEmpty {
-            HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 4) {
                 if let attachments {
-                    TurnAttachmentsPill(attachments: attachments, evictedFileIDs: evictedFileIDs)
+                    TurnAttachmentsView(attachments: attachments, evictedFileIDs: evictedFileIDs)
                 }
                 TurnSourcesPill(sources: sources)
             }
