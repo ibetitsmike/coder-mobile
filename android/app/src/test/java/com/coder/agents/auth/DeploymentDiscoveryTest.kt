@@ -21,7 +21,9 @@ class DeploymentDiscoveryTest {
     private fun fixture(name: String) = requireNotNull(javaClass.getResourceAsStream("/$name/captured-local.json"))
         .bufferedReader().use { it.readText() }
 
+    private val version = JSONObject(build).getString("version")
     private val requests = mutableListOf<String>()
+    private var attempt: Discovery.Attempt? = null
 
     private fun discover(vararg replies: Pair<Int, String>, enteredHost: String = host): Discovery = runBlocking {
         requests.clear()
@@ -30,14 +32,17 @@ class DeploymentDiscoveryTest {
             val (code, json) = replies.getOrNull(requests.lastIndex) ?: throw IOException()
             answer(request, code, json)
         }
-        DeploymentDiscovery(client).check(" $enteredHost/agents?private=ignored#fragment ")
+        when (val result = DeploymentDiscovery(client).check(" $enteredHost/agents?private=ignored#fragment ")) {
+            is Failed -> result.copy(attempt = null).also { attempt = result.attempt }
+            else -> result
+        }
     }
 
     @Test fun `only sends two GETs to the origin of a pasted address`() {
         val result = discover(200 to build, 200 to metadata)
         result as Discovery.Found
         assertEquals(host, result.host)
-        assertEquals(JSONObject(build).getString("version"), result.version)
+        assertEquals(version, result.version)
         assertEquals("https://$host/oauth2/tokens", result.endpoints.token.toString())
         assertEquals(listOf("GET https://$host/api/v2/buildinfo", "GET https://$host/.well-known/oauth-authorization-server"), requests)
     }
@@ -55,9 +60,9 @@ class DeploymentDiscoveryTest {
 
     @Test fun `provider and registration are separate deployment settings`() {
         val disabled = JSONObject(build).put("oauth2_provider", false).toString()
-        assertEquals(Failed(Failure.Provider, host), discover(200 to disabled))
+        assertEquals(Failed(Failure.Provider, host, version), discover(200 to disabled))
         val noRegistration = JSONObject(metadata).apply { remove("registration_endpoint") }
-        assertEquals(Failed(Failure.Registration, host), discover(200 to build, 200 to noRegistration.toString()))
+        assertEquals(Failed(Failure.Registration, host, version), discover(200 to build, 200 to noRegistration.toString()))
     }
 
     @Test fun `a loopback issuer behind a tunnel keeps every endpoint on the entered HTTPS origin`() {
@@ -75,30 +80,30 @@ class DeploymentDiscoveryTest {
         val direct = localMetadata.replace(loopback, "https://localhost")
         val found = discover(200 to build, 200 to direct, enteredHost = "localhost") as Discovery.Found
         assertEquals("https://localhost/oauth2/tokens", found.endpoints.token.toString())
-        assertEquals(Failed(Failure.NotCoder, "localhost"),
+        assertEquals(Failed(Failure.NotCoder, "localhost", version),
             discover(200 to build, 200 to localMetadata, enteredHost = "localhost"))
     }
 
     @Test fun `only one unambiguous loopback origin can supply the OAuth paths`() {
         for (other in listOf("localhost.example.com", "127.example.com", "127.0.0.256", "127.0.0", "other.example.com")) {
             val foreign = localMetadata.replace(loopback, "https://$other")
-            assertEquals(other, Failed(Failure.NotCoder, host), discover(200 to build, 200 to foreign))
+            assertEquals(other, Failed(Failure.NotCoder, host, version), discover(200 to build, 200 to foreign))
         }
         for (invalid in listOf("https://$host", "http://127.0.0.1:3001", "http://user@127.0.0.1:3000",
             "$loopback/oauth2/tokens?query", "$loopback/oauth2/tokens#fragment")) {
             val mixed = JSONObject(localMetadata).put("token_endpoint", invalid)
-            assertEquals(invalid, Failed(Failure.NotCoder, host), discover(200 to build, 200 to mixed.toString()))
+            assertEquals(invalid, Failed(Failure.NotCoder, host, version), discover(200 to build, 200 to mixed.toString()))
         }
     }
 
     @Test fun `rejects a cleartext token endpoint even on a supported server`() {
         val insecure = JSONObject(metadata).put("token_endpoint", "http://$host/oauth2/tokens")
-        assertEquals(Failed(Failure.NotCoder, host), discover(200 to build, 200 to insecure.toString()))
+        assertEquals(Failed(Failure.NotCoder, host, version), discover(200 to build, 200 to insecure.toString()))
     }
 
     @Test fun `rejects cross-origin endpoints before a client can be registered`() {
         val foreign = JSONObject(metadata).put("registration_endpoint", "https://other.example.com/oauth2/register")
-        assertEquals(Failed(Failure.NotCoder, host), discover(200 to build, 200 to foreign.toString()))
+        assertEquals(Failed(Failure.NotCoder, host, version), discover(200 to build, 200 to foreign.toString()))
     }
 
     @Test fun `an oversized reply is not a network outage`() {
@@ -109,5 +114,19 @@ class DeploymentDiscoveryTest {
         assertEquals(Failed(Failure.RateLimit, host), discover(429 to ""))
         assertEquals(Failed(Failure.NotCoder, host), discover(200 to "<html>"))
         assertEquals(Failed(Failure.Network, host), discover())
+    }
+
+    @Test fun `a failure names its last request and how it ended`() {
+        discover(200 to build, 404 to "")
+        assertEquals(Discovery.Attempt("GET /.well-known/oauth-authorization-server", "HTTP 404"), attempt)
+        discover(200 to "<html>")
+        assertEquals(Discovery.Attempt("GET /api/v2/buildinfo", "HTTP 200"), attempt)
+        discover()
+        assertEquals(Discovery.Attempt("GET /api/v2/buildinfo", "IOException"), attempt)
+    }
+
+    @Test fun `keeps the deployments signed out of last`() {
+        val hosts = (1L..7L).associate { "coder$it.example.com" to it } + ("broken" to "text")
+        assertEquals(listOf(7L, 6L, 5L, 4L, 3L), latest(hosts).map { it.second })
     }
 }

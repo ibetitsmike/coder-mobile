@@ -76,6 +76,7 @@ internal class SavedSessions(
             val app = context.applicationContext
             val store = CredentialStore(app)
             return SavedSessions(OAuth(), { store.read(sessionKey) }, { store.write(sessionKey, it) }) {
+                withContext(Dispatchers.IO) { RecentDeployments(app).add(it.host) }
                 withContext(Dispatchers.Main.immediate) { BackgroundChecks(app, it).disable() }
             }.also { instance = it }
         }
