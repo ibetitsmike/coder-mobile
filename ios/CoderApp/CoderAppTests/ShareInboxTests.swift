@@ -191,6 +191,22 @@ struct ShareInboxTests {
         #expect(app.accountSession?.notificationID == other && app.hasShare(forChat: "same"))
     }
 
+    @Test func aNewChatWithFilesStaysOpenAfterTheLookup() async throws {
+        let (_, app, accountID) = try await signedIn()
+        let session = try #require(app.accountSession)
+        try add("", files: ["data.zip"])
+        let target = ShareInbox.Target(accountID: accountID, chatID: "same")
+        try add("for the chat", for: target)
+        let model = session.makeNewChat()
+        app.receiveShares()
+        // The lookup has started and cannot end before this test waits.
+        app.takeShares(into: model)
+        #expect(!model.attachments.isEmpty)
+        await app.sharedChatTask?.value
+        #expect(session.externalRoute == nil && app.sharedChat == nil && inbox.nextTarget() == target)
+        withExtendedLifetime(model) {}
+    }
+
     @Test func aSuggestionNamesItsChat() throws {
         let interaction = ShareSuggestions.interaction(for: .init(accountID: "a", chatID: "c"), title: "Fix the race")
         let intent = try #require(interaction.intent as? INSendMessageIntent)

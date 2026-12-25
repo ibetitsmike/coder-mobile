@@ -528,7 +528,8 @@ final class AppModel {
                let chat = try? await auth.apiClient(for: credentials).send(API.getChat(chatID: target.chatID)) {
                 isOpen = chat.ownerID == account.userID && !chat.archived
             }
-            guard !Task.isCancelled, !isLocked, !isSigningOut, currentSession?.isDemo != true else { return }
+            // A new chat may have taken a share during the lookup.
+            guard !Task.isCancelled, !isLocked, !isSigningOut, currentSession?.isDemo != true, !hasUnsentFiles() else { return }
             let isOnAccount = accountSession?.notificationID == target.accountID
                 || notificationAccount(target.accountID).map { enter($0.0) } == true
             if isOpen, isOnAccount {
