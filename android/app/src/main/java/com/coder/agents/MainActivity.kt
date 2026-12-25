@@ -94,7 +94,9 @@ class MainActivity : AppWindow() {
                 if (switching) DeploymentSwitcher(model, entries::clear, { switching = false })
             }
             else -> key(signedIn.session.account.preferenceKey) {
-                val selection = rememberSaveable(signedIn.session, saver = ChatSelection.saver) { ChatSelection() }
+                val selection = rememberSaveable(signedIn.session, saver = ChatSelection.saver) {
+                    ChatSelection().apply { projectId = signedIn.projectScope.id }
+                }
                 AccountHome(model, signedIn, signedIn.home, selection, onLeave = entries::clear,
                     entry = entries.pending?.let { { OpenEntry(it, entries, signedIn, selection) } })
             }

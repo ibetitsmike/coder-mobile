@@ -8,4 +8,7 @@
     <string name="scope_manage_projects">Manage projects</string>
     <string name="toolbar_filter_all">All</string>
     <string name="toolbar_filter_open_pr">Open PR</string>
+    <string name="scope_gone">%1$s is no longer available.</string>
+    <string name="scope_search">Search projects</string>
+    <string name="scope_unread_elsewhere">%1$s, unread chats elsewhere</string>
 </resources>
