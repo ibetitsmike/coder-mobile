@@ -9,6 +9,9 @@ import com.coder.agents.R
 /** Off by default like the web's (utils/chime.ts). */
 internal const val completionSoundKey = "completion_sound"
 
+// Android stops a player that nothing refers to.
+private val playing = mutableSetOf<MediaPlayer>()
+
 /** The web's chime at its volume. As a notification sound it follows silent mode and Do Not Disturb. */
 internal fun playChime(context: Context) {
     val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION)
@@ -16,7 +19,12 @@ internal fun playChime(context: Context) {
     val session = context.getSystemService(AudioManager::class.java).generateAudioSessionId()
     MediaPlayer.create(context, R.raw.chime, attributes, session)?.run {
         setVolume(0.5f, 0.5f)
-        setOnCompletionListener { release() }
+        // An error ends here too.
+        setOnCompletionListener {
+            playing.remove(this)
+            release()
+        }
+        playing.add(this)
         start()
     }
 }
