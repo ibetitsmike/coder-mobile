@@ -254,6 +254,7 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
     init {
         RunningUploads.onBegin = { scheduleUploadJob(application) }
         viewModelScope.launch {
+            withContext(Dispatchers.IO) { discardOldShares(application) }
             try {
                 val accounts = saved.load()
                 previewProfiles.keepOnly(accounts.previewNames())

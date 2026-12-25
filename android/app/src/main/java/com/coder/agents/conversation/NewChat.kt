@@ -216,7 +216,7 @@ internal class NewChat(
             val selected = loaded.model?.id
             val stored = selected?.let { preference("agents.reasoning-effort.$it") }
             val draft = if (loaded.organization == state.organization) loaded.draft else ComposerDraft(
-                text = loaded.draft.text, files = loaded.draft.files.filter { it.staged })
+                text = loaded.draft.text, files = loaded.draft.files.filter { it.unplaced })
             state = loaded.copy(draft = draft.copy(effort = draft.effort ?: stored),
                 pickedMcp = loaded.pickedMcp.takeIf { loaded.organization == state.organization })
             entry?.takeIf { !entryApplied && it.organization == state.organization }?.let {
@@ -330,7 +330,7 @@ internal class NewChat(
     // What another organization can use: text and files that are not uploaded yet.
     private fun ComposerDraft.withoutOrganization() =
         dropSkills(setOf(SkillSource.Project, SkillSource.Organization, SkillSource.Workspace))
-            .copy(files = files.filter { it.staged }, model = null, effort = null)
+            .copy(files = files.filter { it.unplaced }, model = null, effort = null)
 
     fun toggleMcp(id: String) {
         if (!state.enabled) return
@@ -397,7 +397,8 @@ internal class NewChat(
         if (state.canDraft) state = state.copy(draft = change(state.draft))
     }
 
-    suspend fun share(text: String, images: List<DraftFile>) {
+    /** A file for the workspace waits for one, as a picked file does. */
+    suspend fun share(text: String, files: List<DraftFile>) {
         if (state.submitting) return
         if (state.created != null) clear()
         restoreDraft()
@@ -407,8 +408,11 @@ internal class NewChat(
             draft.text.isEmpty() -> text
             else -> draft.text + "\n" + text
         }
-        val next = draft.copy(text = prompt, files = draft.files + images)
+        val next = draft.copy(text = prompt, files = draft.files + files.map {
+            if (it.workspace) it.copy(deferred = false, issue = UploadIssue.NoWorkspace) else it
+        })
         state = if (state.enabled) state.copy(draft = next, failed = false, error = null) else state.copy(draft = next)
+        passFiles()
     }
 
     suspend fun upload(file: DraftFile) {

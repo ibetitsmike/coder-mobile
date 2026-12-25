@@ -1678,3 +1678,15 @@ a list (`TurnAttachments.tsx`):
 - Any website can offer such a link, so it only navigates or fills the draft.
 - iOS shows a link's prompt alone and leaves the saved draft aside. Android adds
   it to the draft on a new line, as it does with shared text.
+
+### P65 Android takes any shared file (2026-12-25)
+
+This follows P56 for iOS, with these differences:
+
+- A shared file uploads when the user sends the chat, not at once, as before.
+- The app copies shared files to its cache, since the other app only lends them,
+  and deletes them when it starts again. There is no size limit of its own.
+- A picture in a format that chats do not take, such as HEIC, becomes WebP, as
+  before. Otherwise it would need a workspace.
+- Android has no way to limit the count in the share sheet. A share of more than
+  10 pictures or 10 other files is refused with a message.

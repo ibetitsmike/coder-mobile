@@ -33,6 +33,7 @@
     <string name="attach_inline">Paste inline</string>
     <string name="attach_pending">Wait for the current message to finish sending, then add the file again.</string>
     <string name="attach_failed">Upload failed</string>
+    <string name="share_too_many">You can share up to 10 pictures and 10 other files at once.</string>
     <string name="attach_failed_read">Failed to read file content.</string>
     <string name="attach_error">Upload error</string>
     <string name="attach_no_workspace">This file type is uploaded into the chat\'s workspace. Attach a running workspace to the chat, then try again.</string>

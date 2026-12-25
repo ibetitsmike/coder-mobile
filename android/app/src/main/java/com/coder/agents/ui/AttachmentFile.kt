@@ -19,6 +19,7 @@ import com.coder.agents.conversation.readBounded
 import com.coder.agents.conversation.routesToWorkspace
 import com.coder.agents.conversation.uploadName
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.nio.ByteBuffer
@@ -89,6 +90,13 @@ internal class MemoryAttachment(val info: FileInfo, val bytes: ByteArray) : Imag
     override fun describe() = info
     override fun open() = bytes.inputStream()
     public override fun imageSource(): ImageDecoder.Source = ImageDecoder.createSource(ByteBuffer.wrap(bytes))
+}
+
+/** A copy of a file that another app shared. It stays until the app starts again. */
+internal class SharedFile(val file: File, val info: FileInfo) : ImageFile() {
+    override fun describe() = info
+    override fun open(): InputStream = file.inputStream()
+    override fun imageSource(): ImageDecoder.Source = ImageDecoder.createSource(file)
 }
 
 internal fun List<DraftFile>.sharedBytes() = sumOf { (it.source as? MemoryAttachment)?.bytes?.size ?: 0 }

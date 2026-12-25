@@ -448,12 +448,13 @@ widget while the app is open. Android controls background refresh timing.
 If a session needs refreshing, open the app. The app does not save a copy
 of the chat list to disk.
 
-Choose **Coder Agents** in the Android Sharesheet to add text, a link or
-images to the new-chat draft. Text appends on a new line. Shared images
-stay in memory, up to 10 MiB total, until you remove them, send the chat,
-sign out or lose the app process. Check the organization and the draft
-before tapping **Send**. Sharing alone never uploads an image or sends a
-message.
+Choose **Coder Agents** in the Android Sharesheet to add text, a link or files
+to the new-chat draft: up to 10 pictures and 10 other files at once. Text
+appends on a new line, and a page's title goes above its link. The app copies
+shared files to its cache and deletes them when it starts again. A file that
+only a workspace can take stays on the draft until you choose one. Check the
+organization and the draft before tapping **Send**. Sharing alone never
+uploads a file or sends a message.
 
 ## Assistants
 
