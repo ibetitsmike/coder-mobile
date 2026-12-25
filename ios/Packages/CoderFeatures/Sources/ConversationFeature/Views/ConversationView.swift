@@ -956,9 +956,9 @@ struct LiveAssistantRow: View {
     private func workingCommandToolID(blocks: [RenderBlock], tools: [MergedTool]) -> String? {
         guard let id = blocks.last?.toolID,
               let tool = tools.first(where: { $0.id == id }),
-              tool.name == "execute", tool.status == .running
+              tool.isShellCall, tool.status == .running
         else { return nil }
-        let data = ExecuteRenderData(args: tool.args, result: tool.result)
+        let data = ExecuteRenderData(tool)
         guard !data.isBackgrounded, data.blocks.isEmpty, !data.command.isEmpty else { return nil }
         return id
     }

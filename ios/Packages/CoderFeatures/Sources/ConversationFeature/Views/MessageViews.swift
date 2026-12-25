@@ -233,7 +233,7 @@ struct BlockList: View {
             .rowStateScope("block-\(rowBlockIndex(of: index))")
         case .tool(let id):
             if id == workingCommandToolID, let tool = toolsByID[id] {
-                WorkingRow(command: ExecuteRenderData(args: tool.args, result: tool.result).command)
+                WorkingRow(description: tool.shellDescription, command: ExecuteRenderData(tool).command)
             } else if let tool = toolsByID[id] {
                 if let presentation = presentTool(tool, context: context) {
                     ToolCardSlot(presentation: presentation).rowStateScope(toolCallID: id)
@@ -468,6 +468,8 @@ private struct ThinkingPreviewBox: View {
 
 /// The working row: a spinner and the running command (design screen 10).
 struct WorkingRow: View {
+    /// What a `bash` call says it does, in place of "Running".
+    var description = ""
     let command: String
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.insideReceipt) private var insideReceipt
@@ -482,9 +484,11 @@ struct WorkingRow: View {
             HStack(spacing: 10) {
                 WorkingSpinner(color: CoderColor.contentLink, size: 16)
                     .frame(width: insideReceipt ? StepRowMetrics.iconWidth : nil)
-                Text(L10n.string("live.running"))
+                Text(description.isEmpty ? L10n.string("live.running") : description)
                     .coderTextStyle(.callout)
                     .foregroundStyle(CoderColor.contentSecondary)
+                    .lineLimit(1, atAccessibilitySizes: 3)
+                    .layoutPriority(1)
             }
             BreakingText(command, at: .pathSeparators, breaks: dynamicTypeSize.isAccessibilitySize)
                 .coderTextStyle(.code)
