@@ -62,6 +62,8 @@ internal class AlertNotifications(private val context: Context, private val host
     fun audible(kind: NotificationKind): Boolean =
         manager.getNotificationChannel(kind.key)?.let { it.importance >= NotificationManager.IMPORTANCE_DEFAULT && it.sound != null } == true
 
+    fun chime() = playChime(context)
+
     fun clear() {
         manager.activeNotifications.filter { it.id == 1 || it.id == 2 }.forEach { manager.cancel(it.tag, it.id) }
     }
