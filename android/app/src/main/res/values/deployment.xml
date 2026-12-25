@@ -35,4 +35,8 @@
     <string name="check_admin_registration">The deployment must allow dynamic client registration so this app can register itself. An owner can turn it on with coder oauth2-provider dcr enable.</string>
     <string name="check_admin_upgrade">The deployment must be upgraded before this app can sign in.</string>
     <string name="check_copy">Copy details</string>
+    <string name="session_ended">Session Ended</string>
+    <string name="session_ended_body">Your session on %1$s has ended. Sign in again to continue.</string>
+    <string name="session_sign_in">Sign In Again</string>
+    <string name="session_switch">Switch Deployment</string>
 </resources>

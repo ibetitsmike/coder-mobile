@@ -262,6 +262,9 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
         private set
     var reconnectHost: String? = null
         private set
+    /** The deployment whose session ended while it was open, until the user chooses what to do. */
+    var endedHost by mutableStateOf<String?>(null)
+        private set
     var signInError by mutableStateOf<Int?>(null)
         private set
     var request by mutableStateOf<AuthorizationRequest?>(null)
@@ -385,7 +388,14 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
 
     fun resetSignInRecovery() {
         reconnectHost = null
+        endedHost = null
         signInError = null
+    }
+
+    /** Opens the address page with [host], or Welcome without one. */
+    fun leaveEnded(host: String?) {
+        reconnectHost = host
+        endedHost = null
     }
 
     fun begin(endpoints: Endpoints) {
@@ -553,8 +563,8 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
         if (current === session && !busy) {
             forgetActive()
             adding = false
-            reconnectHost = current.account.host
-            signInError = R.string.sign_in_again
+            resetSignInRecovery()
+            endedHost = current.account.host
         }
     }
 }
