@@ -331,12 +331,12 @@ struct ToolCardView: View {
     private var headerIcon: some View {
         if let asset = presentation.harnessIcon {
             // The web's `size-4`. Monochrome logos are template assets
-            // because the web's dark-theme filter turns them white.
+            // because the web's theme filter gives them one color.
             Image(asset, bundle: .module)
                 .resizable()
                 .scaledToFit()
                 .frame(width: 16 * iconScale, height: 16 * iconScale)
-                .foregroundStyle(.white)
+                .foregroundStyle(CoderColor.contentPrimary)
         } else {
             MCPToolIcon(icon: presentation.mcpIcon, size: 16 * iconScale) {
                 Image(systemName: presentation.icon)

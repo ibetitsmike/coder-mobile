@@ -62,6 +62,7 @@ public struct TerminalScreen: View {
         }
         .onChange(of: inspectorFocused) { _, focused in host.setKeyboardFocus(focused) }
         .onDisappear { host.detach() }
+        .environment(\.colorScheme, .dark)
     }
 }
 

@@ -847,7 +847,7 @@ struct ComposerModelChip: View {
     @ViewBuilder private var chip: some View {
         if isLoading && options.isEmpty {
             Capsule()
-                .fill(Color.white.opacity(0.08))
+                .fill(CoderColor.contentPrimary.opacity(0.08))
                 .frame(width: Self.loadingWidth, height: ComposerMetrics.chipHeight)
                 .accessibilityElement()
                 .accessibilityLabel(L10n.string("model.loading"))

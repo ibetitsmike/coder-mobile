@@ -632,11 +632,12 @@ public struct WorkspaceDetailView: View {
         let items = model.metadata[agent.id] ?? []
         Section {
             if !items.isEmpty {
-                MetadataTiles(items: items)
+                MetadataTiles(items: items).surfaceListRow()
             } else {
                 Text(verbatim: status.label)
                     .coderTextStyle(.callout)
                     .foregroundStyle(CoderColor.contentSecondary)
+                    .surfaceListRow()
             }
             startupLogsRow(agent)
         } header: {

@@ -3,13 +3,15 @@ import Testing
 @testable import DesignKit
 
 /// The split view buffer colors are `@pierre/diffs` 1.5.1 `color-mix(in lab)`
-/// expressions (`style.js`, dark branch of `light-dark`) over the site's
+/// expressions (`style.js`) over the site's
 /// `--diffs-bg: hsl(var(--surface-primary))` (`DiffViewer.tsx`), with
-/// `--diffs-mixer: #fff`:
+/// `--diffs-mixer: light-dark(#000, #fff)`. The dark ones are:
 ///
 /// - `--diffs-bg-buffer`: `color-mix(in lab, bg 92%, mixer)`.
 /// - `--diffs-bg-context`: `color-mix(in lab, bg 92.5%, mixer)`.
 /// - `--diffs-bg-context-gutter`: `color-mix(in lab, bg-context 45%, bg)`.
+///
+/// The light context is 98.5% background and its gutter 90% context.
 ///
 /// The conversions are CSS Color 4's (sRGB, D65 to D50 Bradford, CIE Lab).
 @Suite("Diff buffer colors")
@@ -29,6 +31,13 @@ struct DiffBufferColorTests {
         #expect(Self.hex(gutter) == Self.hex(of: CoderColor.diffsBgContextGutter))
     }
 
+    @Test func lightBuffersAreTheWebsMixes() {
+        let black = Self.lab(fromSRGB: [0, 0, 0])
+        let context = Self.mix(Self.white, black, 0.985)
+        #expect(Self.hex(Self.mix(Self.white, black, 0.92)) == Self.hex(of: CoderColor.diffsBgBuffer, .light))
+        #expect(Self.hex(Self.mix(context, Self.white, 0.9)) == Self.hex(of: CoderColor.diffsBgContextGutter, .light))
+    }
+
     @Test func surfacePrimaryIsTheBackgroundTheMixesStartFrom() {
         #expect(Self.hex(Self.background) == Self.hex(of: CoderColor.surfacePrimary))
     }
@@ -37,8 +46,8 @@ struct DiffBufferColorTests {
         zip(a, b).map { $0 * p + $1 * (1 - p) }
     }
 
-    private static func hex(of color: Color) -> Int {
-        let resolved = color.resolve(in: EnvironmentValues())
+    private static func hex(of color: Color, _ scheme: ColorScheme = .dark) -> Int {
+        let resolved = color.resolve(in: .init(scheme))
         return [resolved.red, resolved.green, resolved.blue].reduce(0) { $0 << 8 | Int((Double($1) * 255).rounded()) }
     }
 

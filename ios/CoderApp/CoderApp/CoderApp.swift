@@ -1,10 +1,12 @@
 import DesignKit
+import SettingsFeature
 import SwiftUI
 
 @main
 struct CoderApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var model: AppModel?
+    @AppStorage(Appearance.key) private var appearance = Appearance.system
 
     init() {
         CoderFonts.register()
@@ -20,8 +22,8 @@ struct CoderApp: App {
                 .environment(\.windowTarget, target.wrappedValue)
                 .horizontalStatusBar()
                 .readsShellLayout()
-                .preferredColorScheme(.dark)
                 .tint(CoderColor.contentPrimary)
+                .preferredColorScheme(appearance.colorScheme)
         }
         .commands { ShellShortcuts() }
     }
