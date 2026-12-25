@@ -31,7 +31,7 @@ internal fun Intent.sharedContent(): IncomingShare? {
         val files = if (action == Intent.ACTION_SEND) listOfNotNull(getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java))
             else getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
         if (text.isBlank() && files.isEmpty() || files.any { it.scheme != ContentResolver.SCHEME_CONTENT }) null
-        else IncomingShare(text, files)
+        else IncomingShare(text, files, getStringExtra(Intent.EXTRA_SHORTCUT_ID))
     } catch (_: RuntimeException) {
         null
     }
@@ -44,7 +44,8 @@ internal fun sharedText(text: String, title: String?): String {
     return if (page && !title.isNullOrBlank() && title.trim() != link) "${title.trim()}\n$link" else text
 }
 
-internal class IncomingShare(val text: String, private val uris: List<Uri>) : AppEntry {
+/** [shortcut] is the chat picked in the share sheet. */
+internal class IncomingShare(val text: String, private val uris: List<Uri>, val shortcut: String? = null) : AppEntry {
     val tooMany: Boolean get() = uris.size > 2 * sharedFileLimit
 
     /** Copies the files, which the other app only lends. Null when one cannot be read. */

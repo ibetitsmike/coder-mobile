@@ -453,8 +453,14 @@ to the new-chat draft: up to 10 pictures and 10 other files at once. Text
 appends on a new line, and a page's title goes above its link. The app copies
 shared files to its cache and deletes them when it starts again. A file that
 only a workspace can take stays on the draft until you choose one. Check the
-organization and the draft before tapping **Send**. Sharing alone never
-uploads a file or sends a message.
+organization and the draft before tapping **Send**. Sharing to the app alone
+never uploads a file or sends a message.
+
+The Sharesheet can also suggest up to four of your chats, the ones you opened
+last on the open deployment. Android ranks them. Tapping one opens that chat
+with the share in its draft, where files upload as picked ones do. If the chat
+is archived or gone, a new chat takes the share. Enabling app lock, switching
+deployments and signing out remove the suggestions, because they show titles.
 
 ## Assistants
 

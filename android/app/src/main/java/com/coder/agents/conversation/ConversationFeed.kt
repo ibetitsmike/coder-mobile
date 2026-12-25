@@ -334,6 +334,20 @@ internal class ConversationFeed(
         removed.cancel()
     }
 
+    /** Whether the chat is still there, and the user's own to write in. */
+    suspend fun takesShares(): Boolean = optionalRequest { record() }?.let { it.owned && !it.archived } == true
+
+    /** Adds what another app shared to the draft once the chat is ready. Its files upload as picked ones do. */
+    fun share(text: String, files: List<DraftFile>) {
+        val added = files.map { it.copy(deferred = false) }
+        uploadScope.launch {
+            // A message that is being edited or sent is not the draft.
+            state.first { it.canAttach && it.composer.editing == null }
+            edit { draft -> draft.adding(text).let { it.copy(files = it.files + added) } }
+            added.forEach { launch { upload(it) } }
+        }
+    }
+
     fun cancelUploads() = uploads.values.forEach { it.cancel() }
 
     private suspend fun send(file: DraftFile) {

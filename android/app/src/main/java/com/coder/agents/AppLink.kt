@@ -12,12 +12,12 @@ internal sealed interface AppLink : AppEntry {
     data object Agents : AppLink
 
     companion object {
-        private const val prefix = "com.coder.mobile://"
+        const val PREFIX = "com.coder.mobile://"
         private val uuid = Regex("[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
 
         fun from(link: String?): AppLink? {
-            if (link == null || !link.startsWith(prefix)) return null
-            val target = link.removePrefix(prefix).substringBefore('#')
+            if (link == null || !link.startsWith(PREFIX)) return null
+            val target = link.removePrefix(PREFIX).substringBefore('#')
             val path = target.substringBefore('?').removeSuffix("/").split('/')
             val id = path.getOrNull(1)?.takeIf { path.size == 2 && uuid.matches(it) }
             return when (path.first()) {

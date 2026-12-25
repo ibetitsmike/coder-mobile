@@ -35,6 +35,7 @@ import com.coder.agents.conversation.PreviewSupport
 import com.coder.agents.conversation.previewModel
 import com.coder.agents.conversation.previewProfileName
 import com.coder.agents.conversation.UsageFeed
+import com.coder.agents.conversation.owned
 import com.coder.agents.conversation.WorkspaceToolLogs
 import com.coder.agents.conversation.NewChat
 import com.coder.agents.conversation.NewChatRequests
@@ -65,6 +66,8 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import net.openid.appauth.AuthorizationRequest
@@ -148,7 +151,9 @@ internal class SignedIn(
     val home = newHome()
     val workspaceLogs = WorkspaceToolLogs(session, builds)
     val alerts = if (session.demo == null) AgentAlerts(application, session, prefs, scope, home.workspaces) else null
-    val chats = DeploymentChats(session, { chat, kind -> alerts?.observe(chat, kind) })
+    private val shares = ShareTargets(application)
+    val chats = DeploymentChats(session, { chat, kind -> alerts?.observe(chat, kind) },
+        onArchived = { shares.forget(session.account.windowKey, it) })
     val pins = ProjectPins(session)
     private val drafts = ConcurrentHashMap<String, Composer>()
     // The chats used last, which is the order of the map.
@@ -171,6 +176,14 @@ internal class SignedIn(
             JSONObject(session.request(NewChatRequests(session.account.origin).permissions())).getBoolean("createChat")
         }
         if (session.demo == null) loadExperiments()
+    }
+
+    /** Offers the open chat in the share sheet while it is the user's own. */
+    suspend fun suggestShares(feed: ConversationFeed) {
+        if (session.demo != null || lockEnabled) return
+        feed.view.mapNotNull { view -> view.record?.let { it.title to view.owned } }.distinctUntilChanged().collect { (title, owned) ->
+            if (owned) shares.offer(session.account.windowKey, feed.id, title) else shares.forget(session.account.windowKey, feed.id)
+        }
     }
 
     /** The deployment counts these. Nothing waits for it. */
@@ -279,6 +292,11 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
             launch {
                 snapshotFlow { session?.takeUnless { busy || it.account === deployments.active } }
                     .collect { if (it != null) expired(it) }
+            }
+            launch {
+                snapshotFlow { busy to signedIn?.takeUnless { it.lockEnabled }?.session?.account?.windowKey }.collect { (busy, account) ->
+                    if (!busy) ShareTargets(application).keepOnly(account)
+                }
             }
             snapshotFlow { signedIn?.takeUnless { busy || it.lockEnabled } }.collectLatest { active ->
                 Launcher.sync(application, active)

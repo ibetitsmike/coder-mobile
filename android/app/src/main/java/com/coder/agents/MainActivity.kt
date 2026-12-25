@@ -194,6 +194,16 @@ private fun OpenEntry(target: AppEntry, entries: AppEntries, signedIn: SignedIn,
                 entries.clear()
                 return@LaunchedEffect
             }
+            val picked = target.shortcut?.let { ShareTargets(context).chat(signedIn.session.account.windowKey, it) }?.let(signedIn::conversation)
+            // A new chat takes what the picked one no longer can.
+            val chat = picked?.takeIf { it.takesShares() }
+            if (entries.pending !== target) return@LaunchedEffect
+            if (chat != null) {
+                leaveChat(chat.id)
+                chat.share(target.text, files)
+                entries.open(selection, chat.id)
+                return@LaunchedEffect
+            }
             form.share(target.text, files)
         }
         form.speak(target == Shortcut.Voice)
