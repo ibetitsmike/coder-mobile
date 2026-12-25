@@ -86,10 +86,10 @@ class MainActivity : AppWindow() {
                 var switching by remember(signedIn) { mutableStateOf(false) }
                 val ended = model.endedHost
                 if (ended != null) SessionEndedScreen(ended, onSignIn = { model.leaveEnded(ended) }, onSwitch = {
-                    switching = model.deployments.others.isNotEmpty()
+                    switching = model.choices.others.isNotEmpty()
                     model.leaveEnded(if (switching) null else "")
                 }) else key(model.adding) {
-                    Onboarding(model, { switching = true }.takeIf { model.deployments.others.isNotEmpty() })
+                    Onboarding(model, { switching = true }.takeIf { model.choices.others.isNotEmpty() })
                 }
                 if (switching) DeploymentSwitcher(model, entries::clear, { switching = false })
             }
