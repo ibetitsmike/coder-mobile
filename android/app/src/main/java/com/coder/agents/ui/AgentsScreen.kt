@@ -22,6 +22,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -133,6 +134,8 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
         LocalPaneWidths provides remember(context, account) { PaneWidths(context.panePreferences(), account.windowKey) },
     ) {
         AgentsScreen(host, signedIn.chats, selection, pins = signedIn.pins,
+            // Another window has its own project, which it does not keep.
+            scopes = signedIn.projectScope.takeIf { home === signedIn.home },
             onSkillsChanged = signedIn.skills::invalidate,
             account = {
                 if (session.demo != null) DemoAccountButton(host, session.demo.displayName, onSwitch)
@@ -275,6 +278,7 @@ internal fun AgentsScreen(
     source: ChatSource,
     selection: ChatSelection,
     pins: ProjectPins? = null,
+    scopes: ProjectScopeStore? = null,
     // Invalidates the shared skill directory after a project skills change.
     onSkillsChanged: suspend () -> Unit = {},
     account: @Composable () -> Unit,
@@ -298,7 +302,10 @@ internal fun AgentsScreen(
         if (input.isNotBlank()) delay(500)
         search = input
     }
-    val query = ChatQuery(selection.filters, search, selection.projectId)
+    // Search covers the open project unless the user widens it.
+    val resources = LocalResources.current
+    var everywhere by retain(source) { mutableStateOf(false) }
+    val query = ChatQuery(selection.filters, search, selection.projectId.takeUnless { everywhere && search.isNotBlank() })
     val feed = retain(query, source) { ChatFeed(query) { offset -> source.page(query, offset) } }
     val expansion = retain(source) { SubagentExpansion() }
     val tree = feed.rows.takeIf { query.search.isBlank() }
@@ -363,9 +370,14 @@ internal fun AgentsScreen(
         lifecycle.repeatOnStart { page.run() }
     }
     val showsProjects = selection.managingProjects || selection.projectPage != null
-    LaunchedEffect(lifecycle, pins, showsProjects) {
-        if (showsProjects) lifecycle.repeatOnStart { pins?.run() }
+    // The title menu marks the projects too, at a calmer pace.
+    LaunchedEffect(lifecycle, pins, showsProjects, projects.isEmpty()) {
+        if (showsProjects || projects.isNotEmpty()) lifecycle.repeatOnStart { pins?.run(if (showsProjects) 1_000 else 5_000) }
     }
+    val scope = remember(projects, selection.projectId, scopes?.recent, pins?.summaries, feed.rows) {
+        ProjectScope(projects, selection.projectId, scopes?.name, scopes?.recent.orEmpty(), pins?.summaries, feed.rows.orEmpty(), source.userId)
+    }
+    LaunchedEffect(scopes, selection.projectId, scope.active?.name) { scopes?.choose(selection.projectId, scope.active?.name) }
     LaunchedEffect(currentPageFeed, selection.chatId) { currentPageFeed?.viewing(selection.chatId) }
     // Opening and leaving a chat reads it, which no watch event reports.
     LaunchedEffect(selection.chatId) { pins?.invalidate() }
@@ -375,7 +387,12 @@ internal fun AgentsScreen(
                 val loaded = source.projects()
                 loadedProjects = loaded
                 projectError = false
-                if (loaded.none { it.id == selection.projectId }) selection.projectId = null
+                val chosen = selection.projectId
+                if (chosen != null && loaded.none { it.id == chosen }) {
+                    val gone = projects.firstOrNull { it.id == chosen }?.name ?: scopes?.name
+                    selection.projectId = null
+                    if (gone != null) launch { actions.snackbar.showSnackbar(resources.getString(R.string.scope_gone, gone)) }
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -437,7 +454,7 @@ internal fun AgentsScreen(
     @Composable
     fun chats(pane: Boolean, preview: Boolean) {
         ChatList(host, selection, input, { input = it }, account, inbox, onChat, query, feed, expansion, actions,
-            projects, projectError, now, listState, pane, onCreate, preview, refreshProjects = { revision++ },
+            scope, everywhere, { everywhere = it }, projectError, now, listState, pane, onCreate, preview, refreshProjects = { revision++ },
             onManageProjects = {
                 if (!preview) {
                     conversation?.endVisit()
@@ -580,7 +597,9 @@ private fun ChatList(
     feed: ChatFeed,
     expansion: SubagentExpansion,
     actions: ChatActionState,
-    projects: List<ChatProject>,
+    scope: ProjectScope,
+    everywhere: Boolean,
+    onEverywhere: (Boolean) -> Unit,
     projectError: Boolean,
     now: Instant,
     listState: LazyListState,
@@ -608,7 +627,7 @@ private fun ChatList(
     val type = CoderTheme.type
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets(top = 44.dp)))) {
         AgentToolbar(account, inbox, input, onInput, selection.filters, { selection.filters = it },
-            projects, counts, selection.projectId, { selection.projectId = it },
+            scope, counts, { selection.projectId = it }, everywhere, onEverywhere,
             onManageProjects, canCreateProject, onNewProject, preview, pane)
         QuickFilters(ChatFilter.presetOf(selection.filters), feed.rows.orEmpty().any { it.unread }) {
             selection.filters = it.apply(selection.filters)

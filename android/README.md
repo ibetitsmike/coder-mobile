@@ -169,12 +169,17 @@ details and require opening the app to act.
 
 In Agents, use the search and filter icons at the top of the list.
 Tap **All chats** to choose a project. Tap its name and choose
-**All chats** to clear the project without clearing your filter. Scroll to
+**All chats** to clear the project without clearing your filter. The app
+remembers the project for each account. The menu marks projects that need
+attention, are working or have unread chats, and **All projects** opens the
+full list with a search field. Scroll to
 load older pages, expand subagents and pull to refresh. The foreground
 watch updates rows and reloads the pages you viewed after a reconnect. Project
 counts appear once the unfiltered list has loaded completely. Search uses the
 deployment's search endpoint and shows up to 50 matches, including chats
 outside the current page. Search is not limited to active chats you created.
+With a project chosen, it covers that project, or every chat after you tap
+**All chats** under the search field.
 
 Choose **Manage projects** in the same menu to browse projects. Each row shows
 your own activity in the project and opens its page with the project's chats;

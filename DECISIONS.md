@@ -1724,3 +1724,16 @@ This follows iOS, with these differences:
 - Tapping a recent deployment only fills in its address. The check then starts
   by itself, as it does after typing.
 - A button removes a recent deployment, where iOS uses a swipe.
+
+### P69 Android: the project scope follows O8 (2026-12-25)
+
+Android's title menu now has O8's marks, the dot for unread chats elsewhere,
+the last chosen projects and the remembered scope. The differences:
+
+- The menu keeps its chat counts, which the server's summaries do not replace.
+- A mark sits on the project's tile: an octagon for needs attention, a spinner
+  for working and a dot for unread.
+- Search within a project has two chips under the field instead of the system's
+  search scopes.
+- The full list has a search field but no organization groups.
+- Another window has its own project and does not keep it.

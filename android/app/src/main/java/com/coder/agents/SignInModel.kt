@@ -30,6 +30,7 @@ import com.coder.agents.auth.send
 import com.coder.agents.chats.ChatQuery
 import com.coder.agents.chats.DeploymentChats
 import com.coder.agents.chats.ProjectPins
+import com.coder.agents.chats.ProjectScopeStore
 import com.coder.agents.conversation.ChatDraftStore
 import com.coder.agents.conversation.Composer
 import com.coder.agents.conversation.ConversationFeed
@@ -133,6 +134,7 @@ internal class SignedIn(
     val proxies = WorkspaceProxies(session, read, save)
     val settingsRows = SettingsRows(session)
     val skills = SkillDirectory(session)
+    val projectScope = ProjectScopeStore(read, save)
     private val pages = WorkspaceRequests(session.account.origin)
     private val terminalFor: ((String, TerminalTarget) -> TerminalHost)? =
         if (session.demo != null) null else { title, target -> TerminalHost(title, target, session, scope, proxies = proxies) }
