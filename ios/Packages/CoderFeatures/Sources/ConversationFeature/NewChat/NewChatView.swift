@@ -24,6 +24,30 @@ public struct NewChatView: View {
     }
 }
 
+extension NewChatModel {
+    /// The page takes files, and no debug prefill will replace the text.
+    public var canTakeShare: Bool { !isInputDisabled && debugPrefill != .loading }
+
+    /// Adds what another app shared to the draft: text on a new line, files
+    /// as attachments.
+    public func addShared(text shared: String, files: [URL]) {
+        if !shared.allSatisfy(\.isWhitespace) { text += (text.isEmpty ? "" : "\n") + shared }
+        for url in files {
+            guard let file = try? ComposerIncomingFile(contentsOf: url) else { continue }
+            if isChatAttachmentMediaType(file.mediaType) || uploadsAsJPEG(file.mediaType) {
+                file.hand(to: newChatAttachHandler(self))
+            } else {
+                // The other app's file is gone after this, so it waits here
+                // for the user to pick a workspace.
+                let data = file.data
+                queueWorkspaceFile(
+                    name: sanitizeChatFileName(file.name), mediaType: file.mediaType, size: data.count, keepsWithoutWorkspace: true
+                ) { _ in AttachmentBytes(data: data) }
+            }
+        }
+    }
+}
+
 @MainActor
 private func newChatAttachHandler(_ model: NewChatModel) -> AttachHandler {
     AttachHandler(

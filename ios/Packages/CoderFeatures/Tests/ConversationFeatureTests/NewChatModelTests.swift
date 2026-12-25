@@ -1071,6 +1071,26 @@ struct NewChatModelTests {
         #expect(fixture.server.calls.filter { $0.hasPrefix("workspaceUpload ") }.count == 2)
     }
 
+    @Test("A shared workspace file waits for the user to pick a workspace")
+    func sharedWorkspaceFileWaits() async throws {
+        let fixture = try NewChatFixture()
+        try await fixture.start()
+        defer { fixture.stop() }
+        let model = fixture.model
+        let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).zip")
+        try Data("abc".utf8).write(to: file)
+        model.addShared(text: "Read it", files: [file])
+        try FileManager.default.removeItem(at: file)
+        try await fixture.until { model.attachments.first?.failure != nil }
+        #expect(model.attachments.first?.failure == L10n.string("newChat.workspaceFile.unavailable"))
+        #expect(model.notice?.text == L10n.string("newChat.workspaceFile.unavailable"))
+
+        model.toggleWorkspace(try #require(model.workspaceOptions.first { $0.id == runningWorkspace }))
+        #expect(model.attachments.first?.isUploaded == true)
+        #expect(await model.send() != nil)
+        #expect(fixture.server.calls.contains { $0.hasPrefix("workspaceUpload ") && $0.hasSuffix(file.lastPathComponent) })
+    }
+
     @Test("A workspace file needs a workspace with a connected agent")
     func workspaceFileNeedsAgent() async throws {
         var listed = try NewChatFixture.capturedWorkspaces()

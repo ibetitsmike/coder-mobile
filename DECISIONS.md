@@ -1541,6 +1541,24 @@ A stopped workspace also takes files, in a chat and in New chat.
 - A notification the server pushes has no buttons, as the server would have to
   name them.
 
+### P56 iOS: share from another app into a new chat (2026-12-24)
+
+- "Coder" in the share sheet takes text, a link, up to 10 images and up to 10
+  files. It has no form of its own. It opens the app on New chat, where the
+  text joins the draft on a new line and the files attach as picked ones do.
+- A page's title goes above its link.
+- A file that can only go to a workspace stays on the draft without one, and
+  joins the workspace the user picks.
+- The share waits for sign-in, for the app lock and for the page to load, for
+  up to a day. Closing New chat before the page takes it drops it. The demo
+  does not take it.
+- iOS gives a share extension no supported call to open its app. The extension
+  asks the application object in its responder chain. When that fails, it says
+  to open Coder, and the app takes the share then.
+- The extension hands the share over in the app group `group.<app id>`. A
+  development build on a device is signed without the group, so there the
+  extension says that it could not share.
+
 ### P57 Android uploads go on in the background (2026-12-24)
 
 The product owner chose this over keeping the app open. It amends P53.

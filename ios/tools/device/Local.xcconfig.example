@@ -4,7 +4,8 @@
 // builds, tests and the project file never see it.
 //
 // The team's wildcard development profile signs any bundle id but cannot
-// carry the push entitlement, so the app is signed without it.
+// carry the push or app group entitlement, so the app is signed without
+// them. Sharing from another app to Coder does not work in such a build.
 //
 // The team is your Apple Developer team id: write it here, or leave this
 // line and set CODER_TEAM_ID in the environment.
@@ -15,24 +16,27 @@ CODE_SIGN_STYLE = Automatic
 CODE_SIGN_IDENTITY = Apple Development
 
 // Settings here reach the Swift package targets too, so the ones for the app
-// and its extension are picked by target name.
+// and its extensions are picked by target name.
 CODER_ENTITLEMENTS_CoderApp = $(SRCROOT)/../tools/device/NoPush.entitlements
 CODE_SIGN_ENTITLEMENTS = $(CODER_ENTITLEMENTS_$(TARGET_NAME))
 
 // The bundle id comes from the CODER_BUNDLE_ID environment variable, default
-// com.coder.ios, and the extension follows the app as <id>.controls. A value
-// set here would win over the environment and the command line.
+// com.coder.ios, and the extensions follow the app as <id>.controls
+// and <id>.share. A value set here would win over the environment and the
+// command line.
 CODER_APP_ID = $(CODER_BUNDLE_ID:default=com.coder.ios)
 CODER_BUNDLE_ID_CoderApp = $(CODER_APP_ID)
 CODER_BUNDLE_ID_CoderControls = $(CODER_APP_ID).controls
+CODER_BUNDLE_ID_CoderShare = $(CODER_APP_ID).share
 PRODUCT_BUNDLE_IDENTIFIER = $(CODER_BUNDLE_ID_$(TARGET_NAME):default=$(inherited))
 
 // TestFlight's manual export signing (tools/device/testflight.sh) does not
 // read this file. It takes CODER_SIGNING_KEYCHAIN,
-// CODER_SIGNING_KEYCHAIN_PASSWORD_FILE, CODER_PROFILE_APP and
-// CODER_PROFILE_CONTROLS from the environment or from
+// CODER_SIGNING_KEYCHAIN_PASSWORD_FILE, CODER_PROFILE_APP,
+// CODER_PROFILE_CONTROLS and CODER_PROFILE_SHARE from the environment or from
 // ~/.config/coder-ios/signing.env, a shell file such as:
 //   CODER_SIGNING_KEYCHAIN=$HOME/path/to/signing.keychain-db
 //   CODER_SIGNING_KEYCHAIN_PASSWORD_FILE=$HOME/path/to/keychain.pass
 //   CODER_PROFILE_APP="<App Store profile name for the app>"
-//   CODER_PROFILE_CONTROLS="<App Store profile name for the extension>"
+//   CODER_PROFILE_CONTROLS="<App Store profile name for the controls extension>"
+//   CODER_PROFILE_SHARE="<App Store profile name for the share extension>"

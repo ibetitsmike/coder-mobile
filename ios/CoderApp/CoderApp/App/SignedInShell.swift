@@ -52,6 +52,8 @@ struct SignedInShell: View {
     /// Bumped by each link so a link that arrives while the page shows
     /// builds a new one (the web remounts the form by key).
     @State private var newChatGeneration = 0
+    /// Bumped to replace the regular layout's inline new chat page.
+    @State private var startPageGeneration = 0
     /// A debug link waiting for the experiments.
     @State private var pendingLink: NewChatLink?
     /// Open conversations, kept above the layout (docs/11).
@@ -155,15 +157,22 @@ struct SignedInShell: View {
                 newChat()
             })
         }
-        .fullScreenCover(isPresented: $showsNewChat) {
+        .fullScreenCover(isPresented: $showsNewChat, onDismiss: {
+            // One that came in while the page was sending.
+            if shares?.hasShares == true { showsNewChat = true }
+        }) {
             NewChatScreen(
+                sharesFrom: shares,
                 session: session,
                 workspace: newChatWorkspace,
                 project: newChatProject,
                 startsDictation: newChatVoiceMode,
                 debugBuildID: newChatDebugBuildID,
                 linkPrompt: newChatLinkPrompt,
-                onClose: { showsNewChat = false }
+                onClose: {
+                    shares?.discardShares()
+                    showsNewChat = false
+                }
             ) { chat, firstMessage in
                 showsNewChat = false
                 selection = .agents
@@ -224,6 +233,11 @@ struct SignedInShell: View {
             guard let route else { return }
             session.externalRoute = nil
             follow(route)
+        }
+        .onChange(of: !app.isLocked && shares?.opensShare == true, initial: true) { _, opens in
+            guard opens, app.opensShare else { return }
+            app.opensShare = false
+            newChat()
         }
         .onChange(of: agentsPath, initial: true) { _, path in
             chatScreens.retain(only: Set(path.compactMap(\.chatID)))
@@ -614,10 +628,19 @@ struct SignedInShell: View {
         if count > 0, let root = agentsPath.prefix(count).last, root != .projects {
             agentsDestination(root).id(root)
         } else {
-            ChatStartPage(session: session, openChat: { agentsPath = [.chat($0)] },
+            ChatStartPage(session: session, sharesFrom: showsNewChat ? nil : shares, openChat: { id in
+                              // One that came in while the page was sending gets a
+                              // new page; the sent one takes nothing more.
+                              if shares?.hasShares == true {
+                                  startPageGeneration += 1
+                              } else {
+                                  agentsPath = [.chat(id)]
+                              }
+                          },
                           openSearch: { showsJump = true }, showFirstMessage: chatScreens.showFirstMessage)
                 .environment(\.openAPIKeysSettings, openAPIKeysSettings)
                 .id(session.agentsList.scopedProject?.id)
+                .id(startPageGeneration)
         }
     }
 
@@ -739,6 +762,9 @@ struct SignedInShell: View {
             selection: selection
         )
     }
+
+    /// What other apps share; nothing outside its screens reaches the demo.
+    private var shares: AppModel? { session.isDemo ? nil : app }
 
     // MARK: Shortcuts
 
@@ -975,6 +1001,7 @@ private struct ChatScreen: View {
 
 /// Screen 09, built once per presentation.
 private struct NewChatScreen: View {
+    let sharesFrom: AppModel?
     @State private var model: NewChatModel
     let startsDictation: Bool
     @State private var startedDictation = false
@@ -982,6 +1009,7 @@ private struct NewChatScreen: View {
     let onCreated: (Chat, CreatedFirstMessage?) -> Void
 
     init(
+        sharesFrom: AppModel?,
         session: SignedInSession,
         workspace: Workspace?,
         project: ChatProject?,
@@ -991,6 +1019,7 @@ private struct NewChatScreen: View {
         onClose: @escaping () -> Void,
         onCreated: @escaping (Chat, CreatedFirstMessage?) -> Void
     ) {
+        self.sharesFrom = sharesFrom
         self.startsDictation = startsDictation
         let model = session.makeNewChat(project: project, debugBuildID: debugBuildID, linkPrompt: linkPrompt)
         if let workspace, model.selectedWorkspaceID != workspace.id { model.toggleWorkspace(workspace) }
@@ -1003,6 +1032,7 @@ private struct NewChatScreen: View {
         NewChatView(model: model, onClose: onClose) { chat in
             onCreated(chat, model.createdFirstMessage.flatMap { $0.chatID == chat.id ? $0 : nil })
         }
+            .takesShares(from: sharesFrom, into: model)
             .onChange(of: model.isInputDisabled, initial: true) { _, disabled in
                 // Once the page has loaded, as the mic button allows.
                 guard startsDictation, !startedDictation, !disabled, model.dictation.isSupported else { return }

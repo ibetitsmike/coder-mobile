@@ -360,6 +360,13 @@ final class AppModel {
         }
     }
     private(set) var accounts: [SavedAccount] = []
+    /// Another app's share waits for a new chat page to take it.
+    private(set) var hasShares = false
+    /// The lock covers an open page without removing it, so the page must
+    /// not take a share, and upload its files, before the app is unlocked.
+    var canTakeShares: Bool { hasShares && !isLocked }
+    /// Set by a share until a shell has gone to the new chat page for it.
+    var opensShare = false
     var requireBiometry: Bool {
         didSet {
             defaults.set(requireBiometry, forKey: Self.requireBiometryKey)
@@ -369,6 +376,7 @@ final class AppModel {
 
     let auth: AuthService
     private let defaults: UserDefaults
+    private let shareInbox: ShareInbox?
 
     /// The app's one model, which App Intents reach too: Siri can run one
     /// before any window exists.
@@ -379,8 +387,12 @@ final class AppModel {
     private static let requireBiometryKey = "coder.device.requireBiometry"
     private static let log = Logger(subsystem: "com.coder.ios", category: "App")
 
-    init(auth: AuthService, defaults: UserDefaults = .standard, prefill: String = "") {
+    init(
+        auth: AuthService, defaults: UserDefaults = .standard, prefill: String = "",
+        shareInbox: ShareInbox? = Bundle.main.bundleIdentifier.flatMap(ShareInbox.init(appID:))
+    ) {
         self.auth = auth
+        self.shareInbox = shareInbox
         self.defaults = defaults
         requireBiometry = defaults.bool(forKey: Self.requireBiometryKey)
         showLaunchPhase(prefill: prefill)
@@ -469,6 +481,34 @@ final class AppModel {
     /// A deep link from a notification or another app.
     func open(_ url: URL) {
         if let route = ExternalRoute(url: url) { open(route) }
+        receiveShares()
+        // Also when an earlier share still waits.
+        if url.scheme == Bundle.main.bundleIdentifier { opensShare = hasShares }
+    }
+
+    // MARK: Shares
+
+    /// Looks for what the share extension left. Its link opens the app, and
+    /// a return to the app looks too, in case the link did not get through.
+    func receiveShares() {
+        let had = hasShares
+        hasShares = shareInbox?.hasShares() == true
+        if hasShares != had { opensShare = hasShares }
+    }
+
+    /// Adds every waiting share to a new chat's draft.
+    func takeShares(into model: NewChatModel) {
+        shareInbox?.take { model.addShared(text: $0.text, files: $0.files) }
+        hasShares = false
+        opensShare = false
+    }
+
+    /// The user closed the page before it could take them.
+    func discardShares() {
+        guard hasShares else { return }
+        shareInbox?.take { _ in }
+        hasShares = false
+        opensShare = false
     }
 
     // MARK: Demo

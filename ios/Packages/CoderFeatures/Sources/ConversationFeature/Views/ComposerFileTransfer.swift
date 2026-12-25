@@ -11,16 +11,16 @@ struct ComposerIncomingFile: Transferable {
     let mediaType: String
 
     static var transferRepresentation: some TransferRepresentation {
-        FileRepresentation(importedContentType: .item) { received in
-            let url = received.file
-            let type = (try? url.resourceValues(forKeys: [.contentTypeKey]))?.contentType
-                ?? UTType(filenameExtension: url.pathExtension)
-            return ComposerIncomingFile(
-                data: try Data(contentsOf: url, options: .mappedIfSafe),
-                name: url.lastPathComponent,
-                mediaType: type?.preferredMIMEType ?? ""
-            )
-        }
+        FileRepresentation(importedContentType: .item) { try ComposerIncomingFile(contentsOf: $0.file) }
+    }
+
+    /// The file can go away afterwards.
+    init(contentsOf url: URL) throws {
+        let type = (try? url.resourceValues(forKeys: [.contentTypeKey]))?.contentType
+            ?? UTType(filenameExtension: url.pathExtension)
+        data = try Data(contentsOf: url, options: .mappedIfSafe)
+        name = url.lastPathComponent
+        mediaType = type?.preferredMIMEType ?? ""
     }
 
     func hand(to attach: AttachHandler) {

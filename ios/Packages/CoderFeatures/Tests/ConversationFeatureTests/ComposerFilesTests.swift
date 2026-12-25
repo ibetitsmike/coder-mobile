@@ -147,4 +147,23 @@ struct ComposerFilesTests {
         #expect(model.attachments.isEmpty)
         #expect(model.invisibleCharacterCount == 1)
     }
+
+    @Test("What another app shares joins the draft: text on a new line, files as attachments")
+    func newChatTakesShare() async throws {
+        let fixture = try NewChatFixture()
+        try await fixture.start()
+        defer { fixture.stop() }
+        let model = fixture.model
+        let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).txt")
+        try Data("log".utf8).write(to: file)
+        model.addShared(text: "https://coder.com", files: [])
+        #expect(model.text == "https://coder.com")
+        model.addShared(text: "Look", files: [file])
+        model.addShared(text: " \n", files: [])
+        try FileManager.default.removeItem(at: file)
+        #expect(model.text == "https://coder.com\nLook")
+        #expect(model.attachments.map(\.name) == [file.lastPathComponent])
+        try await fixture.until { model.attachments.allSatisfy(\.isUploaded) }
+        #expect(fixture.server.uploads.map(\.data) == [Data("log".utf8)])
+    }
 }
