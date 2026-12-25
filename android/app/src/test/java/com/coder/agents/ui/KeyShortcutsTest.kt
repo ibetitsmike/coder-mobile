@@ -23,6 +23,24 @@ class KeyShortcutsTest {
         assertNull(KeyShortcut.of(KeyEvent.KEYCODE_N, ctrl or KeyEvent.META_META_ON))
     }
 
+    @Test fun `Shift tells the previous chat from the next one`() {
+        assertEquals(KeyShortcut.NextChat, KeyShortcut.of(KeyEvent.KEYCODE_TAB, ctrl))
+        assertEquals(KeyShortcut.PreviousChat, KeyShortcut.of(KeyEvent.KEYCODE_TAB, ctrl or shift))
+        assertNull(KeyShortcut.of(KeyEvent.KEYCODE_TAB, 0))
+        assertNull(KeyShortcut.of(KeyEvent.KEYCODE_TAB, shift))
+        assertEquals(KeyShortcut.Top, KeyShortcut.of(KeyEvent.KEYCODE_DPAD_UP, ctrl or shift))
+    }
+
+    @Test fun `the next chat wraps around and starts at an end without an open one`() {
+        val chats = listOf("a", "b", "c")
+        assertEquals("b", chats.neighbor("a", next = true))
+        assertEquals("a", chats.neighbor("c", next = true))
+        assertEquals("c", chats.neighbor("a", next = false))
+        assertEquals("a", chats.neighbor(null, next = true))
+        assertEquals("c", chats.neighbor("gone", next = false))
+        assertNull(emptyList<String>().neighbor("a", next = true))
+    }
+
     @Test fun `no two shortcuts share their keys`() {
         assertEquals(KeyShortcut.entries.size, KeyShortcut.entries.distinctBy { it.key to it.modifiers }.size)
     }

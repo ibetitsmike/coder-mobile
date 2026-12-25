@@ -24,6 +24,9 @@ import androidx.window.layout.FoldingFeature
 import androidx.window.layout.WindowInfoTracker
 import com.coder.agents.ui.theme.CoderTheme
 
+/** Brings back the list that Ctrl-Alt-S hid beside a chat. */
+internal val LocalShowList = compositionLocalOf<(() -> Unit)?> { null }
+
 @Composable
 private fun separatingFold(): FoldingFeature? {
     val activity = LocalActivity.current ?: return null
@@ -67,7 +70,14 @@ internal fun AgentPanes(
         var chatFocused by remember { mutableStateOf(false) }
         val keyboard = WindowInsets.isImeVisible && chatFocused
         val widths = LocalPaneWidths.current
-        val split = paneSplit(width, maxWidth, maxHeight, open, keyboard, hinge, widths[open])
+        val fitted = paneSplit(width, maxWidth, maxHeight, open, keyboard, hinge, widths[open])
+        val hidden = fitted != null && selected && !open && widths.listHidden
+        val split = fitted.takeUnless { hidden }
+        KeyShortcuts {
+            if (it != KeyShortcut.ToggleList || !selected || open || fitted == null) return@KeyShortcuts false
+            widths.toggleList()
+            true
+        }
         val shape = RoundedCornerShape(8.dp)
         val colors = CoderTheme.colors
         val pane = if (!rail) Modifier else Modifier.clip(shape).background(colors.surfacePrimary)
@@ -84,7 +94,9 @@ internal fun AgentPanes(
         }
         if (!selected || split != null && !open) Box(side(true)) { list(rail) }
         if (selected || split != null) {
-            Box(side(open).onFocusChanged { chatFocused = it.hasFocus }.focusGroup()) { chat(split != null) }
+            Box(side(open).onFocusChanged { chatFocused = it.hasFocus }.focusGroup()) {
+                CompositionLocalProvider(LocalShowList provides if (hidden) widths::toggleList else null) { chat(split != null) }
+            }
         }
         if (panel != null) {
             val state = rememberSaveableStateHolder()

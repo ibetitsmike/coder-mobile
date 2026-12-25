@@ -21,6 +21,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -158,7 +159,7 @@ private fun TerminalSurface(host: TerminalHost, forward: PortForwardHost?, keybo
     key(emulator) {
         Terminal(
             emulator,
-            modifier.fillMaxWidth(),
+            modifier.fillMaxWidth().onFocusChanged { shortcuts.inTerminal = it.hasFocus },
             typeface = typeface,
             initialFontSize = size.sp,
             backgroundColor = colors.surfacePrimary,
@@ -191,6 +192,7 @@ private fun TerminalSurface(host: TerminalHost, forward: PortForwardHost?, keybo
             },
         )
         LaunchedEffect(emulator) { focus.requestFocus() }
+        DisposableEffect(shortcuts) { onDispose { shortcuts.inTerminal = false } }
     }
 }
 
