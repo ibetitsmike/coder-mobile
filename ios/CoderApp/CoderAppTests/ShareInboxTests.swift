@@ -170,6 +170,27 @@ struct ShareInboxTests {
         #expect(inbox.nextTarget() == nil)
     }
 
+    @Test func theNextChatWaitsForUnsentFiles() async throws {
+        let (h, app, accountID) = try await signedIn()
+        app.select(try h.add("two.test", .init()))
+        let other = try #require(app.accountSession).notificationID
+        try add("", files: ["notes.txt"], date: .now.addingTimeInterval(-60), for: .init(accountID: accountID, chatID: "same"))
+        try add("newer", for: .init(accountID: other, chatID: "same"))
+        app.receiveShares()
+        await app.sharedChatTask?.value
+        let session = try #require(app.accountSession)
+        let composer = ChatScreenModels(session: session, chatID: "same").composer
+        app.takeShares(into: composer)
+        #expect(composer.attachments.map(\.name) == ["notes.txt"])
+        app.receiveShares()
+        await app.sharedChatTask?.value
+        #expect(app.accountSession === session && inbox.nextTarget()?.accountID == other)
+
+        app.open(URL(string: "\(try #require(Bundle.main.bundleIdentifier))://share")!)
+        await app.sharedChatTask?.value
+        #expect(app.accountSession?.notificationID == other && app.hasShare(forChat: "same"))
+    }
+
     @Test func aSuggestionNamesItsChat() throws {
         let interaction = ShareSuggestions.interaction(for: .init(accountID: "a", chatID: "c"), title: "Fix the race")
         let intent = try #require(interaction.intent as? INSendMessageIntent)

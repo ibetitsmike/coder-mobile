@@ -367,6 +367,9 @@ final class AppModel {
     /// The chat opened for a share that is for it.
     private(set) var sharedChat: ShareInbox.Target?
     @ObservationIgnored private(set) var sharedChatTask: Task<Void, Never>?
+    /// Whether the page that took the last share has files it did not send.
+    /// They go when it closes, so the next share's chat waits.
+    @ObservationIgnored private var hasUnsentFiles: @MainActor () -> Bool = { false }
     /// The lock covers an open page without removing it, so the page must
     /// not take a share, and upload its files, before the app is unlocked.
     var canTakeShares: Bool { hasShares && !isLocked }
@@ -489,6 +492,8 @@ final class AppModel {
     /// A deep link from a notification or another app.
     func open(_ url: URL) {
         if let route = ExternalRoute(url: url) { open(route) }
+        // The user just picked where to share, so nothing holds that back.
+        if url.scheme == Bundle.main.bundleIdentifier { hasUnsentFiles = { false } }
         receiveShares()
         // Also when an earlier share still waits.
         if url.scheme == Bundle.main.bundleIdentifier { opensShare = hasShares }
@@ -508,7 +513,8 @@ final class AppModel {
     /// Opens the chat picked in the share sheet, on its account. A new chat
     /// takes the share when that chat cannot.
     private func openSharedChat() {
-        guard !isLocked, !isSigningOut, currentSession?.isDemo != true, let target = shareInbox?.nextTarget() else { return }
+        guard !isLocked, !isSigningOut, currentSession?.isDemo != true, !hasUnsentFiles(),
+              let target = shareInbox?.nextTarget() else { return }
         let saved = notificationAccount(target.accountID)
         if requireBiometry, currentSession == nil, let saved, enter(saved.0) {
             // Unlocking comes back here.
@@ -549,12 +555,14 @@ final class AppModel {
         guard let sharedChat else { return }
         shareInbox?.take(for: sharedChat) { composer.addShared(text: $0.text, files: $0.files) }
         self.sharedChat = nil
+        hasUnsentFiles = { [weak composer] in composer.map { $0.isEditingMessage || !$0.attachments.isEmpty } ?? false }
         openSharedChat()
     }
 
     /// Adds every waiting share to a new chat's draft.
     func takeShares(into model: NewChatModel) {
         shareInbox?.take { model.addShared(text: $0.text, files: $0.files) }
+        hasUnsentFiles = { [weak model] in model?.attachments.isEmpty == false }
         hasShares = false
         opensShare = false
     }

@@ -1649,8 +1649,9 @@ a list (`TurnAttachments.tsx`):
   sent until the user sends it. "Coder" still starts a new chat (P56).
 - When the chat is archived, gone or out of reach, a new chat takes the share, on
   the same account if it is still signed in.
-- Shares for several chats open one after the other, the newest last. After one
-  that went to a new chat, the rest wait until the app is opened again, as
-  leaving that page would drop its files.
+- Shares for several chats open one after the other, the newest last. Leaving a
+  page drops its unsent files, so after a share with files, or one that went to
+  a new chat, the rest wait. They go on when the app is opened again and the
+  files are sent, or when the user shares something else.
 - With the app lock on there are no suggestions, as they show titles. Turning it
   on removes them, and so do archiving a chat and signing out.
