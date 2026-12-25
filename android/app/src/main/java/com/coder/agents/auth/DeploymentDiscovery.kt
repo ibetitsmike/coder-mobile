@@ -22,7 +22,10 @@ internal sealed interface Discovery {
     data object Editing : Discovery
     data object Checking : Discovery
     data class Found(val host: String, val version: String, val endpoints: Endpoints) : Discovery
-    data class Failed(val reason: Failure, val host: String = "", val version: String = "") : Discovery
+    data class Failed(val reason: Failure, val host: String = "", val version: String = "", val attempt: Attempt? = null) : Discovery
+
+    /** The last request of a failed check and how it ended. Neither holds a token, because the check sends none. */
+    data class Attempt(val request: String, val result: String)
 
     enum class Failure { Address, Network, NotCoder, Version, Provider, Registration, RateLimit }
 }
@@ -33,40 +36,45 @@ internal class DeploymentDiscovery(
     suspend fun check(input: String): Discovery {
         val origin = deploymentOrigin(input) ?: return Discovery.Failed(Discovery.Failure.Address)
         val host = origin.toString().removePrefix("https://").removeSuffix("/")
+        var path = ""
+        var version = ""
+        suspend fun fetch(next: String): JSONObject {
+            path = next
+            return JSONObject(client.send(Request.Builder().url(origin.newBuilder().encodedPath(next).build()).build()))
+        }
+        fun failed(reason: Discovery.Failure, result: String = "HTTP 200") =
+            Discovery.Failed(reason, host, version, Discovery.Attempt("GET $path", result))
         return try {
-            val build = fetch(origin, "/api/v2/buildinfo")
-            val version = build.getString("version")
-            val parts = versionPattern.matchEntire(version)?.groupValues
-                ?: return Discovery.Failed(Discovery.Failure.NotCoder, host)
+            val build = fetch("/api/v2/buildinfo")
+            val advertised = build.getString("version")
+            val parts = versionPattern.matchEntire(advertised)?.groupValues
+                ?: return failed(Discovery.Failure.NotCoder)
+            version = advertised
             val major = parts[1].toIntOrNull() ?: 0
             val minor = parts[2].toIntOrNull() ?: 0
             if (!parts[3].startsWith("devel") && (major < 2 || major == 2 && minor < 40)) {
-                return Discovery.Failed(Discovery.Failure.Version, host, version)
+                return failed(Discovery.Failure.Version)
             }
-            if (!build.optBoolean("oauth2_provider")) return Discovery.Failed(Discovery.Failure.Provider, host)
+            if (!build.optBoolean("oauth2_provider")) return failed(Discovery.Failure.Provider)
             val metadata = try {
-                fetch(origin, "/.well-known/oauth-authorization-server")
+                fetch("/.well-known/oauth-authorization-server")
             } catch (failure: HttpFailure) {
-                if (failure.status == 404) return Discovery.Failed(Discovery.Failure.Provider, host)
+                if (failure.status == 404) return failed(Discovery.Failure.Provider, "HTTP 404")
                 throw failure
             }
-            if (metadata.isNull("registration_endpoint")) return Discovery.Failed(Discovery.Failure.Registration, host)
+            if (metadata.isNull("registration_endpoint")) return failed(Discovery.Failure.Registration)
             val endpoints = Endpoints.parse(origin, metadata)
             Discovery.Found(host, version, endpoints)
         } catch (failure: HttpFailure) {
-            Discovery.Failed(if (failure.status == 429) Discovery.Failure.RateLimit else Discovery.Failure.NotCoder, host)
+            failed(if (failure.status == 429) Discovery.Failure.RateLimit else Discovery.Failure.NotCoder, "HTTP ${failure.status}")
         } catch (_: ResponseTooLarge) {
-            Discovery.Failed(Discovery.Failure.NotCoder, host)
-        } catch (_: IOException) {
-            Discovery.Failed(Discovery.Failure.Network, host)
+            failed(Discovery.Failure.NotCoder)
+        } catch (failure: IOException) {
+            failed(Discovery.Failure.Network, failure.message ?: failure.javaClass.simpleName)
         } catch (_: JSONException) {
-            Discovery.Failed(Discovery.Failure.NotCoder, host)
+            failed(Discovery.Failure.NotCoder)
         }
     }
-
-    private suspend fun fetch(origin: HttpUrl, path: String) = JSONObject(
-        client.send(Request.Builder().url(origin.newBuilder().encodedPath(path).build()).build()),
-    )
 
     private companion object {
         val versionPattern = Regex("""v?(\d+)\.(\d+)\.\d+(?:-([\w.-]+))?(?:\+[\w.-]+)?""")
