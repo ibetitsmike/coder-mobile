@@ -18,6 +18,7 @@ import com.coder.agents.auth.DeploymentDiscovery
 import com.coder.agents.auth.Deployments
 import com.coder.agents.auth.Endpoints
 import com.coder.agents.auth.OAuth
+import com.coder.agents.auth.RecentDeployments
 import com.coder.agents.auth.SavedSessions
 import com.coder.agents.auth.Session
 import com.coder.agents.auth.SessionExpired
@@ -259,6 +260,9 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
     var busy by mutableStateOf(false)
         private set
     var error by mutableStateOf<Int?>(null)
+    private val recentStore = RecentDeployments(application)
+    var recents by mutableStateOf(emptyList<Pair<String, Long>>())
+        private set
     var reconnectHost: String? = null
         private set
     var signInError by mutableStateOf<Int?>(null)
@@ -330,6 +334,19 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
         val account = session?.account
         closeActive()
         if (account != null) previewProfiles.clear(previewProfileName(account.origin, account.id))
+    }
+
+    fun loadRecents() {
+        viewModelScope.launch {
+            val stored = withContext(Dispatchers.IO) { recentStore.all }
+            val hidden = (deployments.accounts + removing).map { it.host }
+            recents = stored.filter { (host) -> host !in hidden }
+        }
+    }
+
+    fun removeRecent(host: String) {
+        recentStore.remove(host)
+        loadRecents()
     }
 
     fun addDeployment(value: Boolean, initialHost: String? = null) {
@@ -535,6 +552,7 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
             } finally {
                 removing -= account
             }
+            removeRecent(account.host)
         }
     }
 

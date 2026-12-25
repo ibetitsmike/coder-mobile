@@ -255,11 +255,13 @@ private fun Onboarding(model: SignInModel, onSwitch: (() -> Unit)?) {
             )
         }
         composable(deploymentRoute) {
+            LaunchedEffect(model.deployments) { model.loadRecents() }
             DeploymentScreen(
                 onBack = { if (model.adding) model.addDeployment(false) else nav.popBackStack() }, check = model.discovery::check,
                 onContinue = { model.begin(it.endpoints) }, busy = model.busy,
                 initialAddress = model.reconnectHost.orEmpty(),
                 signInError = model.signInError, onResetRecovery = model::resetSignInRecovery,
+                recents = model.recents, onRemoveRecent = model::removeRecent,
             )
             BackHandler(enabled = model.busy || model.adding) { model.addDeployment(false) }
         }

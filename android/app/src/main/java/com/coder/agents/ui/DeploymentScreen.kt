@@ -1,18 +1,26 @@
 package com.coder.agents.ui
 
+import android.text.format.DateUtils
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -21,12 +29,14 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.coder.agents.BuildConfig
 import com.coder.agents.R
 import com.coder.agents.auth.Discovery
 import com.coder.agents.auth.Discovery.Failure
@@ -43,6 +53,8 @@ internal fun DeploymentScreen(
     initialAddress: String = "",
     signInError: Int? = null,
     onResetRecovery: () -> Unit = {},
+    recents: List<Pair<String, Long>> = emptyList(),
+    onRemoveRecent: (String) -> Unit = {},
 ) {
     val field = rememberTextFieldState(initialAddress)
     val address = field.text.toString()
@@ -60,6 +72,8 @@ internal fun DeploymentScreen(
         status = Discovery.Checking
         status = check(address)
     }
+    var help by remember { mutableStateOf(false) }
+    if (help) AddressHelp { help = false }
     val colors = CoderTheme.colors
     val type = CoderTheme.type
     OnboardingPage {
@@ -78,11 +92,16 @@ internal fun DeploymentScreen(
         )
         AddressField(field, status, busy, signInError)
         val result = status
-        if (result is Discovery.Found) DeploymentResult(result)
+        val retryable = result is Discovery.Failed && result.reason != Failure.Address
+        when {
+            result is Discovery.Found -> DeploymentResult(result)
+            retryable -> WhatToCheck(result as Discovery.Failed)
+            signInError == null && recents.isNotEmpty() ->
+                RecentDeployments(recents, busy, onSelect = field::setTextAndPlaceCursorAtEnd, onRemove = onRemoveRecent)
+        }
         Spacer(Modifier.height(24.dp))
         Spacer(Modifier.weight(1f))
         OnboardingNote(R.drawable.ic_external, stringResource(R.string.browser_note))
-        val retryable = result is Discovery.Failed && result.reason != Failure.Address
         if (signInError != null || retryable) {
             CoderButton(stringResource(R.string.try_again), onClick = { onResetRecovery(); retry++ })
         } else {
@@ -91,6 +110,110 @@ internal fun DeploymentScreen(
                 onClick = { if (result is Discovery.Found) onContinue(result) },
                 enabled = result is Discovery.Found && !busy,
             )
+            TextButton(onClick = { help = true }, Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp)) {
+                Text(stringResource(R.string.deployment_help), color = colors.contentSecondary)
+            }
+        }
+    }
+}
+
+@Composable
+private fun AddressHelp(dismiss: () -> Unit) {
+    val title = stringResource(R.string.deployment_help_title)
+    AgentSheet(onDismissRequest = dismiss, modifier = Modifier.semantics { paneTitle = title }) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(top = 12.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            val style = CoderTheme.type.body
+            Text(title, Modifier.semantics { heading() }, style = CoderTheme.type.heading)
+            Text(stringResource(R.string.deployment_help_browser), style = style, color = CoderTheme.colors.contentSecondary)
+            Text(stringResource(R.string.deployment_help_admin), style = style, color = CoderTheme.colors.contentSecondary)
+        }
+    }
+}
+
+@Composable
+private fun RecentDeployments(recents: List<Pair<String, Long>>, busy: Boolean, onSelect: (String) -> Unit, onRemove: (String) -> Unit) {
+    SectionTitle(stringResource(R.string.deployment_recent))
+    Rows {
+        recents.forEachIndexed { index, (host, signedOut) ->
+            if (index > 0) HorizontalDivider(color = CoderTheme.colors.borderDefault)
+            val day = DateUtils.getRelativeTimeSpanString(signedOut, System.currentTimeMillis(), DateUtils.DAY_IN_MILLIS).toString()
+            Row(Modifier.clickable(enabled = !busy) { onSelect(host) }, verticalAlignment = Alignment.CenterVertically) {
+                InfoRow(R.drawable.ic_clock, host, stringResource(R.string.deployment_signed_out, day), Modifier.weight(1f))
+                IconButton(onClick = { onRemove(host) }) {
+                    Icon(painterResource(R.drawable.ic_queue_remove), stringResource(R.string.deployment_recent_remove, host),
+                        Modifier.size(18.dp), tint = CoderTheme.colors.contentSecondary)
+                }
+            }
+        }
+    }
+}
+
+private enum class Advice(@param:DrawableRes val icon: Int, @param:StringRes val title: Int, @param:StringRes val detail: Int) {
+    Vpn(R.drawable.ic_receipt_shield, R.string.check_vpn, R.string.check_vpn_detail),
+    Address(R.drawable.ic_queue_edit, R.string.check_address, R.string.check_address_detail),
+    Administrator(R.drawable.ic_person, R.string.check_admin, R.string.check_admin_provider),
+}
+
+@Composable
+private fun WhatToCheck(failure: Discovery.Failed) {
+    val first = when (failure.reason) {
+        Failure.Network -> Advice.Vpn
+        Failure.NotCoder, Failure.Address -> Advice.Address
+        else -> Advice.Administrator
+    }
+    val administrator = when (failure.reason) {
+        Failure.Provider -> R.string.check_admin_provider_setting
+        Failure.Registration -> R.string.check_admin_registration
+        Failure.Version -> R.string.check_admin_upgrade
+        else -> Advice.Administrator.detail
+    }
+    SectionTitle(stringResource(R.string.check_title))
+    Rows {
+        (listOf(first) + (Advice.entries - first)).forEachIndexed { index, advice ->
+            if (index > 0) HorizontalDivider(color = CoderTheme.colors.borderDefault)
+            InfoRow(advice.icon, stringResource(advice.title),
+                stringResource(if (advice == Advice.Administrator) administrator else advice.detail))
+        }
+    }
+    val attempt = failure.attempt ?: return
+    Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("${attempt.request} · ${attempt.result}", Modifier.weight(1f), style = CoderTheme.type.caption,
+            color = CoderTheme.colors.contentSecondary)
+        CopyButton(failure.details(), stringResource(R.string.check_copy))
+    }
+}
+
+/** For a bug report, so not translated. */
+internal fun Discovery.Failed.details() = """
+    Deployment: https://$host
+    App: Coder Agents for Android ${BuildConfig.VERSION_NAME}
+    Server: ${version.ifEmpty { "unknown" }}
+    Last request: ${attempt?.request}
+    Result: ${attempt?.result}
+    Error: $reason
+""".trimIndent()
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(text, Modifier.padding(top = 24.dp, bottom = 8.dp).semantics { heading() }, style = CoderTheme.type.bodySmall,
+        fontWeight = FontWeight.Medium)
+}
+
+@Composable
+private fun Rows(content: @Composable ColumnScope.() -> Unit) {
+    val shape = RoundedCornerShape(8.dp)
+    Column(Modifier.fillMaxWidth().clip(shape).border(1.dp, CoderTheme.colors.borderDefault, shape), content = content)
+}
+
+@Composable
+private fun InfoRow(@DrawableRes icon: Int, title: String, detail: String, modifier: Modifier = Modifier) {
+    Row(modifier.padding(horizontal = 16.dp, vertical = 12.dp).semantics(mergeDescendants = true) {},
+        Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+        Icon(painterResource(icon), null, Modifier.size(20.dp), tint = CoderTheme.colors.contentSecondary)
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, style = CoderTheme.type.listTitle)
+            Text(detail, style = CoderTheme.type.listSupporting, color = CoderTheme.colors.contentSecondary)
         }
     }
 }

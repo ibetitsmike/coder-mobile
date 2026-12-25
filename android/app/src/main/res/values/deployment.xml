@@ -17,4 +17,22 @@
     <string name="registration_disabled">%1$s does not allow apps to register themselves.</string>
     <string name="rate_limited">%1$s is limiting sign-in requests from this device. Wait a minute, then try again.</string>
     <string name="try_again">Try Again</string>
+    <string name="deployment_help">Where do I find this?</string>
+    <string name="deployment_help_title">Where Do I Find This?</string>
+    <string name="deployment_help_browser">Use the address you see in the browser when you use Coder, for example coder.example.com.</string>
+    <string name="deployment_help_admin">If you do not use Coder in a browser yet, ask your administrator for your deployment\'s address.</string>
+    <string name="deployment_recent">Recent</string>
+    <string name="deployment_signed_out">Signed out · %1$s</string>
+    <string name="deployment_recent_remove">Remove %1$s</string>
+    <string name="check_title">What to check</string>
+    <string name="check_vpn">Connect to your VPN</string>
+    <string name="check_vpn_detail">Most deployments are only reachable from a private network.</string>
+    <string name="check_address">Check the address</string>
+    <string name="check_address_detail">Use the same host you open in a browser, without a path.</string>
+    <string name="check_admin">Ask your administrator</string>
+    <string name="check_admin_provider">The deployment\'s OAuth2 provider must be enabled for this app to sign in.</string>
+    <string name="check_admin_provider_setting">The deployment\'s OAuth2 provider must be enabled for this app to sign in. The setting is CODER_OAUTH2_PROVIDER_ENABLE.</string>
+    <string name="check_admin_registration">The deployment must allow dynamic client registration so this app can register itself. An owner can turn it on with coder oauth2-provider dcr enable.</string>
+    <string name="check_admin_upgrade">The deployment must be upgraded before this app can sign in.</string>
+    <string name="check_copy">Copy details</string>
 </resources>
