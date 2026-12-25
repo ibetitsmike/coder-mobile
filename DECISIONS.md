@@ -1655,3 +1655,15 @@ a list (`TurnAttachments.tsx`):
   files are sent, or when the user shares something else.
 - With the app lock on there are no suggestions, as they show titles. Turning it
   on removes them, and so do archiving a chat and signing out.
+
+### P62 iOS: "Add to a Coder chat" in the share sheet (2026-12-25)
+
+The product owner asked for more explicit share sheet commands. P61 leaves it to
+iOS whether a chat shows, so this row is always there.
+
+- It lists New chat and up to 20 of the user's own recent chats. A tap opens the
+  app as P61 does, with the share in the draft.
+- The action cannot sign in, so the app writes the list to the app group as it
+  leaves the screen: titles and ids of the current account's loaded chats.
+- With the app lock on there is no list. Turning it on removes it, and so does
+  signing out.

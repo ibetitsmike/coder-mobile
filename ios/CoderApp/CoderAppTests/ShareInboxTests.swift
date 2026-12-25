@@ -1,4 +1,5 @@
 import CoderAuth
+import CoderModels
 import CoderNotifications
 import Foundation
 import Intents
@@ -205,6 +206,30 @@ struct ShareInboxTests {
         await app.sharedChatTask?.value
         #expect(session.externalRoute == nil && app.sharedChat == nil && inbox.nextTarget() == target)
         withExtendedLifetime(model) {}
+    }
+
+    @Test func theActionListsOwnRecentChats() async throws {
+        let base = try await RefreshServer().chat
+        func chat(_ id: String, _ seconds: TimeInterval, _ change: (inout Chat) -> Void = { _ in }) -> Chat {
+            var chat = base
+            chat.id = id
+            chat.title = id
+            chat.updatedAt = Timestamp(date: Date(timeIntervalSince1970: seconds))
+            change(&chat)
+            return chat
+        }
+        let entries = ShareSuggestions.entries([
+            chat("old", 1), chat("new", 2), chat("archived", 3) { $0.archived = true }, chat("other", 3) { $0.ownerID = "x" },
+            chat("child", 3) { $0.parentChatID = "old" }, chat("untitled", 3) { $0.title = "" },
+        ], userID: base.ownerID, accountID: "a")
+        #expect(entries.map(\.title) == ["new", "old"])
+        #expect(entries.first?.target == .init(accountID: "a", chatID: "new"))
+
+        let recent = RecentChats(file: FileManager.default.temporaryDirectory.appending(path: UUID().uuidString))
+        recent.save(entries)
+        #expect(recent.load() == entries)
+        recent.clear()
+        #expect(recent.load().isEmpty)
     }
 
     @Test func aSuggestionNamesItsChat() throws {

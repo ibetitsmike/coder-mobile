@@ -283,6 +283,7 @@ struct SignedInShell: View {
                 recordForBackground()
                 AgentActivities.shared.watchFromBackground(in: app)
                 QuickActions.shared.refresh(app)
+                ShareSuggestions.publish(app)
             }
         }
         .onAppear {

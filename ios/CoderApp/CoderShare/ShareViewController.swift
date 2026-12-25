@@ -4,9 +4,9 @@ import UniformTypeIdentifiers
 
 /// Saves what was shared for the app and opens it on a new chat, or on the
 /// chat picked in the share sheet, where the user writes and sends.
-final class ShareViewController: UIViewController {
-    /// The app's bundle id: this one is `<id>.share`.
-    private let appID = ((Bundle.main.bundleIdentifier ?? "") as NSString).deletingPathExtension
+class ShareViewController: UIViewController {
+    /// The app's bundle id: this one is `<id>.share`, or `<id>.action`.
+    let appID = ((Bundle.main.bundleIdentifier ?? "") as NSString).deletingPathExtension
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -22,12 +22,18 @@ final class ShareViewController: UIViewController {
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
-        Task { await share() }
+        start()
     }
 
-    private func share() async {
+    func start() {
+        let intent = extensionContext?.intent as? INSendMessageIntent
+        Task { await share(to: intent?.conversationIdentifier.flatMap(ShareInbox.Target.init(conversationID:))) }
+    }
+
+    /// Nil is for a new chat.
+    func share(to chat: ShareInbox.Target?) async {
         do {
-            try await save()
+            try await save(for: chat)
         } catch {
             show(String(localized: "Could not share with Coder"), String(localized: "Coder could not read this item."))
             return
@@ -39,7 +45,7 @@ final class ShareViewController: UIViewController {
         finish()
     }
 
-    private func save() async throws {
+    private func save(for chat: ShareInbox.Target?) async throws {
         guard let inbox = ShareInbox(appID: appID) else { throw CocoaError(.fileNoSuchFile) }
         let staging = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true, attributes: [.protectionKey: FileProtectionType.complete])
@@ -59,7 +65,6 @@ final class ShareViewController: UIViewController {
             for part in parts where !part.allSatisfy(\.isWhitespace) && !texts.contains(part) { texts.append(part) }
         }
         guard !texts.isEmpty || !files.isEmpty else { throw CocoaError(.fileReadUnknown) }
-        let chat = (extensionContext?.intent as? INSendMessageIntent)?.conversationIdentifier.flatMap(ShareInbox.Target.init(conversationID:))
         try inbox.add(text: texts.joined(separator: "\n"), files: files, staging: staging, target: chat)
     }
 
@@ -81,7 +86,7 @@ final class ShareViewController: UIViewController {
         present(alert, animated: true)
     }
 
-    private func finish() {
+    func finish() {
         extensionContext?.completeRequest(returningItems: nil)
     }
 }

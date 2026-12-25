@@ -1,3 +1,4 @@
+import AgentsFeature
 import CoderModels
 import Intents
 import os
@@ -33,13 +34,34 @@ enum ShareSuggestions {
         INInteraction.delete(with: [ShareInbox.Target(accountID: accountID, chatID: chatID).conversationID])
     }
 
+    /// Lists the chats for the "Add to a Coder chat" action. It opens only
+    /// outside the app, so this runs as the app leaves the screen.
+    @MainActor
+    static func publish(_ app: AppModel) {
+        guard let session = app.accountSession, !session.isDemo, !app.requireBiometry else { return }
+        let entries = entries(session.agentsList.loadedChats, userID: session.account.userID, accountID: session.notificationID)
+        // The list may not have loaded. A chat that is gone starts a new one.
+        if !entries.isEmpty { recentChats?.save(entries) }
+    }
+
+    static func entries(_ chats: [Chat], userID: String, accountID: String) -> [RecentChats.Entry] {
+        chats.filter { $0.ownerID == userID && $0.parentChatID == nil && !$0.archived && !$0.title.isEmpty }
+            .sorted { $0.updatedAt > $1.updatedAt }
+            .prefix(20)
+            .map { .init(target: .init(accountID: accountID, chatID: $0.id), title: $0.title) }
+    }
+
+    static var recentChats: RecentChats? { Bundle.main.bundleIdentifier.flatMap(RecentChats.init(appID:)) }
+
     static func forget(accountID: String) {
+        recentChats?.clear()
         INInteraction.delete(with: accountID)
     }
 
     /// The app lock covers the chats' titles.
     static func forgetAll() {
         INInteraction.deleteAll()
+        recentChats?.clear()
     }
 
     private static let image: Data? = {
