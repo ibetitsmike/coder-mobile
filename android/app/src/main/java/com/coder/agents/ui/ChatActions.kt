@@ -51,8 +51,30 @@ internal fun ChatAction.label(childCount: Int): String = when (this) {
     ChatAction.CopyId -> stringResource(R.string.action_copy_id)
     ChatAction.CopyBranch -> stringResource(R.string.action_copy_branch)
     ChatAction.Archive -> stringResource(R.string.action_archive)
+    ChatAction.ArchiveAndDelete -> stringResource(R.string.action_archive_delete)
     ChatAction.Unarchive -> stringResource(R.string.action_unarchive)
 }
+
+internal val ChatAction.icon: Int
+    get() = when (this) {
+        ChatAction.Pin -> R.drawable.ic_action_pin
+        ChatAction.Unpin -> R.drawable.ic_action_unpin
+        ChatAction.MoveUp -> R.drawable.ic_up
+        ChatAction.MoveDown -> R.drawable.ic_down
+        ChatAction.MarkRead -> R.drawable.ic_action_mark_read
+        ChatAction.MarkUnread -> R.drawable.ic_action_mark_unread
+        ChatAction.Rename -> R.drawable.ic_queue_edit
+        ChatAction.Move -> R.drawable.ic_action_move
+        ChatAction.Share -> R.drawable.ic_action_share
+        ChatAction.ShowSubagents, ChatAction.HideSubagents -> R.drawable.ic_bot
+        ChatAction.OpenWindow -> R.drawable.ic_window
+        ChatAction.ViewPullRequest -> R.drawable.ic_pull_request
+        ChatAction.CopyId -> R.drawable.ic_action_copy_id
+        ChatAction.CopyBranch -> R.drawable.ic_action_copy_branch
+        ChatAction.Archive -> R.drawable.ic_action_archive
+        ChatAction.ArchiveAndDelete -> R.drawable.ic_trash
+        ChatAction.Unarchive -> R.drawable.ic_action_unarchive
+    }
 
 @Composable
 internal fun ChatActions(
@@ -168,6 +190,7 @@ private fun ChatActionRow(
     val colors = CoderTheme.colors
     val type = CoderTheme.type
     val large = LocalDensity.current.fontScale > largeTextScale
+    val destructive = enabled && action == ChatAction.ArchiveAndDelete
     Row(
         Modifier
             .fillMaxWidth()
@@ -179,32 +202,17 @@ private fun ChatActionRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            painterResource(
-                when (action) {
-                    ChatAction.Pin -> R.drawable.ic_action_pin
-                    ChatAction.Unpin -> R.drawable.ic_action_unpin
-                    ChatAction.MoveUp -> R.drawable.ic_up
-                    ChatAction.MoveDown -> R.drawable.ic_down
-                    ChatAction.MarkRead -> R.drawable.ic_action_mark_read
-                    ChatAction.MarkUnread -> R.drawable.ic_action_mark_unread
-                    ChatAction.Rename -> R.drawable.ic_queue_edit
-                    ChatAction.Move -> R.drawable.ic_action_move
-                    ChatAction.Share -> R.drawable.ic_action_share
-                    ChatAction.ShowSubagents, ChatAction.HideSubagents -> R.drawable.ic_bot
-                    ChatAction.OpenWindow -> R.drawable.ic_window
-                    ChatAction.ViewPullRequest -> R.drawable.ic_pull_request
-                    ChatAction.CopyId -> R.drawable.ic_action_copy_id
-                    ChatAction.CopyBranch -> R.drawable.ic_action_copy_branch
-                    ChatAction.Archive -> R.drawable.ic_action_archive
-                    ChatAction.Unarchive -> R.drawable.ic_action_unarchive
-                }
-            ),
+            painterResource(action.icon),
             null,
             Modifier.size(24.dp),
-            tint = colors.contentSecondary,
+            tint = if (destructive) colors.contentDestructive else colors.contentSecondary,
         )
         Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
-            Text(label, style = type.listTitle, color = if (enabled) colors.contentPrimary else colors.contentSecondary)
+            Text(label, style = type.listTitle, color = when {
+                destructive -> colors.contentDestructive
+                enabled -> colors.contentPrimary
+                else -> colors.contentSecondary
+            })
             if (large && trailing != null) Text(trailing, style = type.bodySmall, color = colors.contentSecondary)
         }
         if (!large && trailing != null) {

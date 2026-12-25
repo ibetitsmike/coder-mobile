@@ -57,8 +57,9 @@ internal class ReceiptCache {
         val cached = remember(this, row.key, input) { entries.get(row.key)?.takeIf { it.first == input }?.second }
         val summary by key(this, row.key) {
             produceState(cached, input) {
-                value = cached ?: withContext(Dispatchers.Default) { input.summarize() }.also {
-                    if (!input.live) entries.put(row.key, input to it)
+                val previous = value
+                value = cached ?: withContext(Dispatchers.Default) { input.summarize(previous) }.also {
+                    if (input.newest == null) entries.put(row.key, input to it)
                 }
             }
         }
@@ -111,22 +112,21 @@ internal fun ReceiptCard(item: ThreadItem.Row, receipt: Receipt, transcript: Tra
         val lines = if (expanded) emptyList() else receipt.lines
         val labels = lines.map { it.label(transcript, tools, live) }
         val tally = if (expanded) emptyList() else receipt.tallyLabels()
-        ReceiptButton(row, lines, labels, tally, receipt.failures > 0, !expanded && receipt.shape == ReceiptShape.Line,
+        ReceiptButton(row, lines, labels, tally, receipt.activity.takeUnless { expanded }, receipt.failures > 0, !expanded && receipt.shape == ReceiptShape.Line,
             expanded, servers, toggle, modifier)
     }
 }
 
 @Composable
 private fun ReceiptButton(row: TranscriptRow, lines: List<ReceiptLine>, labels: List<String>, tally: List<String>,
-    failures: Boolean, single: Boolean, expanded: Boolean, servers: List<McpServer>, toggle: () -> Unit, modifier: Modifier) {
+    activity: Activity?, failures: Boolean, single: Boolean, expanded: Boolean, servers: List<McpServer>, toggle: () -> Unit, modifier: Modifier) {
     val now = if (row.working) receiptNow() else 0L
     val header = row.receiptHeader(now)
     val state = stringResource(if (expanded) R.string.receipt_expanded else R.string.receipt_collapsed)
     val descriptions = lines.mapIndexed { index, line -> line.description(labels[index]) }
     val name = (listOfNotNull(header.spoken.takeUnless { single }) + descriptions + listOfNotNull(
         tally.takeIf { it.isNotEmpty() }?.joinToString(", "))).joinToString(". ", postfix = ".")
-    // A clock tick changes the accessible name, not the live region.
-    val activity = if (row.working) lines.map { it.call?.tool?.id ?: "thinking" } else null
+    // Only a new step changes the live region, not a clock tick, a step that ends or the wait for the next one.
     var previous by remember { mutableStateOf(activity) }
     val announce = previous != activity
     SideEffect { previous = activity }

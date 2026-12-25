@@ -6,6 +6,7 @@ import WidgetKit
 struct CoderControls: WidgetBundle {
     var body: some Widget {
         VoiceModeControl()
+        AgentActivityWidget()
     }
 }
 

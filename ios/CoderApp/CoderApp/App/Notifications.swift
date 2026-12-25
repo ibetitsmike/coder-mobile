@@ -173,7 +173,9 @@ final class LocalNotifications: NSObject, UNUserNotificationCenterDelegate {
     func scheduleRefresh() {
         scheduling?.cancel()
         scheduling = Task {
-            let date = await refresh.next(in: .shared)
+            var date = await refresh.next(in: .shared)
+            // The working chats' activities need a check without notifications too.
+            if !AgentActivities.shared.isEmpty { date = min(date ?? .distantFuture, .now.addingTimeInterval(15 * 60)) }
             guard !Task.isCancelled else { return }
             guard let date else {
                 BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.refreshTaskID)
@@ -194,6 +196,7 @@ final class LocalNotifications: NSObject, UNUserNotificationCenterDelegate {
         let completion = RefreshCompletion(task)
         let work = Task {
             let success = await refresh.run(in: .shared) { self.scheduleRefresh() }
+            await AgentActivities.shared.refresh(in: .shared)
             scheduleRefresh()
             await scheduling?.value
             await finishPosting()
@@ -421,6 +424,23 @@ extension SignedInSession {
         await notifier.settle()
     }
 
+    /// Brings the Live Activities in line with the server.
+    func syncActivities() async {
+        guard !isDemo else { return }
+        await AgentActivities.shared.refresh(in: .shared)
+        guard canUseAgents != false else { return }
+        // A list read across a watch event can be older than the event.
+        for _ in 0..<3 where notificationSettings.settings.workingChats {
+            let revision = notifier.revision
+            guard let chats = try? await client.send(NotificationRefresh.chatList),
+                  AppModel.shared.accountSession === self else { return }
+            guard notifier.revision == revision else { continue }
+            let account = AgentActivities.Account(account, id: notificationID)
+            for chat in chats { AgentActivities.shared.follow(chat, for: account, isOn: notificationSettings.settings.workingChats) }
+            return
+        }
+    }
+
     /// The inbox watch, which the inbox and the local alerts share. It runs
     /// while the account is signed in; the alerts follow their toggles. The
     /// demo's inbox has no live notifications to watch.
@@ -442,5 +462,6 @@ extension SignedInSession {
         inboxWatch?.cancel()
         inboxWatch = nil
         notifier.stop()
+        AgentActivities.shared.end(accountID: notificationID)
     }
 }

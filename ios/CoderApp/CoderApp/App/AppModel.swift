@@ -144,6 +144,9 @@ final class SignedInSession: Identifiable {
                 session.notifier.settingsChanged(from: old, to: new)
                 session.syncInboxWatch()
                 session.push?.sync()
+                if old.workingChats != new.workingChats {
+                    if new.workingChats { Task { await session.syncActivities() } } else { AgentActivities.shared.end(accountID: notificationID) }
+                }
                 LocalNotifications.shared.scheduleRefresh()
             },
             onIntervalChange: { LocalNotifications.shared.scheduleRefresh() },
@@ -157,7 +160,13 @@ final class SignedInSession: Identifiable {
             notificationID: notificationID, defaults: defaults,
             userID: account.userID, scope: scope, settings: notificationSettings, push: push, client: client, agentsList: agentsList
         )
-        if demo == nil { agentsList.onWatchEvent = { [notifier] in notifier.receive($0) } }
+        let activityAccount = AgentActivities.Account(account, id: notificationID)
+        if demo == nil {
+            agentsList.onWatchEvent = { [notifier, notificationSettings] in
+                notifier.receive($0)
+                AgentActivities.shared.receive($0, for: activityAccount, isOn: notificationSettings.settings.workingChats)
+            }
+        }
         projectsService = .live(client: client)
         projectsList = ProjectsListModel(
             cache: cache,
@@ -214,6 +223,7 @@ final class SignedInSession: Identifiable {
             list: workspacesList, actions: workspaceActions, allowsDelete: demo == nil,
             beginBackgroundTask: SignedInSession.beginBackgroundTask
         )
+        agentsList.onWatchReconnect = { [weak self] in Task { await self?.syncActivities() } }
     }
 
     /// The model of the New chat page.
@@ -358,7 +368,10 @@ final class AppModel {
     /// Set by a share until a shell has gone to the new chat page for it.
     var opensShare = false
     var requireBiometry: Bool {
-        didSet { defaults.set(requireBiometry, forKey: Self.requireBiometryKey) }
+        didSet {
+            defaults.set(requireBiometry, forKey: Self.requireBiometryKey)
+            if self === Self.shared { AgentActivities.shared.lockChanged() }
+        }
     }
 
     let auth: AuthService

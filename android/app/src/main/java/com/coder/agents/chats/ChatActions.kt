@@ -6,6 +6,7 @@ import com.coder.agents.wire.jsonBody
 import com.coder.agents.wire.nilUuid
 import com.coder.agents.wire.validResourceId
 import com.coder.agents.wire.webLink
+import com.coder.agents.workspaces.Workspace
 import okhttp3.HttpUrl
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -13,7 +14,7 @@ import org.json.JSONObject
 
 internal enum class ChatAction {
     Pin, Unpin, MoveUp, MoveDown, MarkRead, MarkUnread, Rename, Move, Share,
-    ShowSubagents, HideSubagents, OpenWindow, ViewPullRequest, CopyId, CopyBranch, Archive, Unarchive
+    ShowSubagents, HideSubagents, OpenWindow, ViewPullRequest, CopyId, CopyBranch, Archive, ArchiveAndDelete, Unarchive
 }
 
 internal enum class FamilyBlock { Active, Paused }
@@ -57,10 +58,11 @@ internal fun ChatSummary.actions(
     add(ChatAction.CopyId)
     if (headBranch != null) add(ChatAction.CopyBranch)
     if (owned && root) add(if (archived) ChatAction.Unarchive else ChatAction.Archive)
+    if (owned && root && !archived && workspaceId != null) add(ChatAction.ArchiveAndDelete)
 }
 
 internal fun ChatSummary.enabled(action: ChatAction) = when (action) {
-    ChatAction.Archive -> block == null
+    ChatAction.Archive, ChatAction.ArchiveAndDelete -> block == null
     ChatAction.Move -> block != FamilyBlock.Active
     else -> true
 }
@@ -126,6 +128,8 @@ internal sealed interface ChatEdit {
     data class Reorder(val position: Int) : ChatEdit
     data class Rename(val title: String) : ChatEdit
     data class Archive(val archived: Boolean) : ChatEdit
+    /** The archive comes first, because the server refuses it for a chat that works. */
+    data class ArchiveAndDelete(val workspace: Workspace?) : ChatEdit
 }
 
 internal fun ConversationRequests.change(edit: ChatEdit): Request {
@@ -143,6 +147,7 @@ internal fun ConversationRequests.change(edit: ChatEdit): Request {
             JSONObject().put("title", title)
         }
         is ChatEdit.Archive -> return archive(edit.archived)
+        is ChatEdit.ArchiveAndDelete -> return archive(true)
     }
     return Request.Builder().url(chat).patch(field.jsonBody()).build()
 }

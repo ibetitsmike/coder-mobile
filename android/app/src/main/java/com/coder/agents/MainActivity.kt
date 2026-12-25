@@ -169,6 +169,7 @@ private fun OpenEntry(target: AppEntry, entries: AppEntries, signedIn: SignedIn,
             return@LaunchedEffect
         }
         if (target is IncomingShare) {
+            form.restoreDraft()
             val files = target.images(context, form.state.draft.files)
             if (entries.pending !== target) return@LaunchedEffect
             if (files == null) {

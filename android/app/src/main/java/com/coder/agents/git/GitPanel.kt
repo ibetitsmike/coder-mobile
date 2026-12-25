@@ -32,31 +32,32 @@ internal fun WorkingTree.findFile(target: String): GitPanel? {
 
 internal val DiffLine.number get() = newNumber ?: oldNumber
 
-internal fun DiffFile.reference(from: Int, to: Int): FileReference? {
+/** [old] is the side a comment was made on, where the view shows both. Without it, a deleted line at the end means the old one. */
+internal fun DiffFile.reference(from: Int, to: Int, old: Boolean? = null): FileReference? {
     val start = lines.getOrNull(from) ?: return null
     val end = lines.getOrNull(to) ?: return null
-    val last = end.number ?: return null
-    val deleted = end.kind == '-'
-    val first = if ((start.kind == '-') == deleted) start.number ?: return null else last
+    val before = old ?: (end.kind == '-')
+    fun DiffLine.shown() = if (before) oldNumber else newNumber
+    val last = end.shown() ?: return null
+    val first = if (old != null || (start.kind == '-') == before) start.shown() ?: return null else last
     val range = minOf(first, last)..maxOf(first, last)
     val content = lines.subList(minOf(from, to), maxOf(from, to) + 1).filter { line ->
-        val number = if (deleted) line.oldNumber else line.newNumber
-        number != null && number in range
+        line.shown().let { it != null && it in range }
     }.joinToString("\n") { it.text }
     return FileReference(path, range.first, range.last, content)
 }
 
-internal fun DiffFile.markedLines(comments: List<LineComment>): Set<Int> {
-    val refs = comments.map { it.reference }.filter { it.path == path }
-    if (refs.isEmpty()) return emptySet()
-    val contents = refs.map { it.content.lines() }
-    return lines.indices.filterTo(mutableSetOf()) { index ->
-        val line = lines[index]
-        val number = line.number ?: return@filterTo false
-        refs.indices.any { i ->
-            val ref = refs[i]
-            number in ref.first..ref.last && contents[i].getOrNull(number - ref.first) == line.text
+// A reference does not say which side it is from, so the side with more of its text gets the marks.
+internal fun DiffFile.markedLines(comments: List<LineComment>): Set<Int> = buildSet {
+    for (reference in comments.map { it.reference }.filter { it.path == path }) {
+        val content = reference.content.lines()
+        fun side(shown: (DiffLine) -> Int?) = lines.indices.filter { index ->
+            val number = shown(lines[index])
+            number != null && number in reference.first..reference.last && content.getOrNull(number - reference.first) == lines[index].text
         }
+        val new = side(DiffLine::newNumber)
+        val old = side(DiffLine::oldNumber)
+        addAll(if (old.size > new.size) old else new)
     }
 }
 

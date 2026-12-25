@@ -47,6 +47,7 @@ internal fun GitPanelView(
     editable: Boolean,
     pane: Boolean,
     pending: List<LineComment>,
+    style: DiffStyle,
     tab: PanelTab,
     tabs: @Composable () -> Unit,
     // Replaces the file list while another tab is selected.
@@ -108,7 +109,7 @@ internal fun GitPanelView(
         val repo = views.local(selected)
         val tracked = repo?.let(views::tracked) ?: views.remote(selected)
         key(selected, file.path) {
-            GitFileView(file, panel.comment, pending, editable, pane,
+            GitFileView(file, panel.comment, pending, style, editable, pane,
                 onChange = { onNavigate(panel.copy(comment = it)) }, onAdd = onAdd, onBack = back,
                 previewList = {
                     Column {

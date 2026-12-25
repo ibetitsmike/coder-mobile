@@ -62,6 +62,8 @@ internal fun WorkspaceActions(
     dismiss: () -> Unit,
     selection: WorkspaceSelection,
     asPage: Boolean = false,
+    onAttach: ((Workspace) -> Unit)? = null,
+    onDebug: ((String) -> Unit)? = null,
 ) {
     val colors = CoderTheme.colors
     val title = stringResource(R.string.ws_actions)
@@ -147,9 +149,15 @@ internal fun WorkspaceActions(
         }
     }
     val canDelete = row.canDelete && controller.feed.failure == null && !controller.busy(row.id)
+    // New chat lists only the user's own workspaces.
+    val attach = onAttach?.takeIf { row.ownerId == controller.userId }
     val links: @Composable () -> Unit = {
         if (asPage) {
             SettingsGroup {
+                attach?.let {
+                    DetailLink(stringResource(R.string.ws_attach), { it(row) }, icon = { DetailIcon(R.drawable.ic_agents) }) { Chevron(false) }
+                    HorizontalDivider(color = colors.borderDefault)
+                }
                 DetailLink(stringResource(R.string.parameters_title), { controller.openParameters(row) },
                     icon = { DetailIcon(R.drawable.ic_settings) }) { Chevron(false) }
                 HorizontalDivider(color = colors.borderDefault)
@@ -167,6 +175,9 @@ internal fun WorkspaceActions(
                     icon = { DetailIcon(R.drawable.ic_trash, colors.contentDestructive) }) {}
             }
         } else {
+            attach?.let {
+                ActionRow(R.drawable.ic_agents, R.string.ws_attach) { dismiss(); it(row) }
+            }
             row.chatId?.let { chat ->
                 ActionRow(R.drawable.ic_agents, R.string.ws_chats) { dismiss(); onChat(chat) }
             }
@@ -191,7 +202,7 @@ internal fun WorkspaceActions(
     if (asPage) {
         check(detail != null)
         WorkspaceDetail(controller, detail, row, now, dismiss, onChat, controls,
-            available, ::choose, dashboard, schedule, links, selection)
+            available, ::choose, dashboard, schedule, links, selection, onDebug)
     } else if (log) {
         key(row.build.id) { BuildLog(builds, row, now) { log = false } }
     } else {
@@ -216,7 +227,7 @@ internal fun WorkspaceActions(
 }
 
 @Composable
-private fun PageAction(icon: Int, label: String, filled: Boolean, onClick: () -> Unit) {
+internal fun PageAction(icon: Int, label: String, filled: Boolean, onClick: () -> Unit) {
     val content: @Composable RowScope.() -> Unit = {
         Icon(painterResource(icon), null, Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))

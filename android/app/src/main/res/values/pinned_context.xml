@@ -32,6 +32,15 @@
     <string name="pinned_refresh">Refresh context</string>
     <string name="pinned_success">Context refreshed.</string>
     <string name="pinned_failed">Failed to refresh context.</string>
+    <string name="context_compact">Compact</string>
+    <string name="context_compact_title">Compact this chat?</string>
+    <string name="context_compact_message">The agent summarizes the conversation so far to free up context.</string>
+    <string name="context_clear">Clear context</string>
+    <string name="context_clear_title">Clear the context?</string>
+    <string name="context_clear_message">The agent forgets the conversation so far. The transcript stays, and the next message starts from a fresh context.</string>
+    <string name="context_wait_turn">Available when the turn ends</string>
+    <string name="context_wait_queue">Available when the queue is empty</string>
+    <string name="context_settings">Compaction settings</string>
     <string name="pinned_at">Compacts at %1$s%%</string>
     <string name="pinned_at_override">Compacts at %1$s%% (organization override)</string>
     <string name="pinned_at_missing">Compacts at %1$s%% (organization override not loaded)</string>

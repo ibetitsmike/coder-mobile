@@ -7,6 +7,9 @@ import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
 import org.json.JSONObject
 
+/** New chat's draft can hold uploads and skills that only its organization has. */
+internal data class SavedDraft(val draft: ComposerDraft = ComposerDraft(), val organization: String? = null)
+
 // One encrypted document per signed-in deployment. Never persist temporary URI grants or local file bytes.
 internal class ChatDraftStore(
     private val read: suspend () -> JSONObject?,
@@ -29,11 +32,15 @@ internal class ChatDraftStore(
         }
     }
 
-    suspend fun load(id: String): ComposerDraft? = access { it.optJSONObject(id)?.restoreDraft() }
+    suspend fun load(id: String): ComposerDraft? = find(id)?.draft
 
-    suspend fun save(id: String, draft: ComposerDraft) {
+    suspend fun find(id: String): SavedDraft? = access { data ->
+        data.optJSONObject(id)?.let { SavedDraft(it.restoreDraft(), it.optional("organization")) }
+    }
+
+    suspend fun save(id: String, draft: ComposerDraft, organization: String? = null) {
         access { data ->
-            val saved = draft.snapshot()
+            val saved = draft.snapshot()?.put("organization", organization)
             if (saved == null && !data.has(id)) return@access
             data.put(id, saved)
             write(data.takeIf { it.length() != 0 })

@@ -88,6 +88,8 @@ internal class PanelTerminals(
         panel.update { (it ?: GitPanel()).copy(tab = PanelTab.Terminal) }
     }
 
+    fun show() = active?.let { select(it.id) } ?: create()
+
     // Reopens a closed built-in terminal first, so there is no "Terminal 2"
     // without a "Terminal".
     fun create() {

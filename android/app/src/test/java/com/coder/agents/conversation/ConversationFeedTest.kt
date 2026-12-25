@@ -241,9 +241,25 @@ class ConversationFeedTest {
             val restored = feed.view.first { it.editable }
             assertEquals("first\n\nsecond", restored.composer.draft.text)
             assertEquals("Denied", restored.composer.error?.message)
+            assertTrue(feed.recentModels.ids.isEmpty())
             assertEquals(30L, restored.history!!.shownMessages.single().id)
             assertEquals(1, attempts.get())
             next.cancelAndJoin()
+        }
+    }
+
+    @Test fun `a sent message makes its model the most recent one`() = runBlocking {
+        val record = """{"id":"c","title":"Chat","status":"waiting","owner_id":"user","organization_id":"o"}"""
+        val feed = feed(record, write = { 200 to "{}" }) { 200 to newest }
+        withTimeout(6000) {
+            val job = launch { feed.run() }
+            opened.receive()
+            val model = feed.view.first { it.editable && it.composer.connected }.selectedModel?.id
+            feed.edit { it.copy(text = "first") }
+            feed.submit(Submission.Send)
+            feed.view.first { it.composer.pending == null }
+            assertEquals(listOf(model), feed.recentModels.ids)
+            job.cancelAndJoin()
         }
     }
 

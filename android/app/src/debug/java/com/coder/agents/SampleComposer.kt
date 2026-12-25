@@ -91,7 +91,7 @@ internal class SampleComposer(screen: String?) {
                 onSend = { send() }, working = running, editing = editor.editing?.kind, onStop = { running = false },
                 mcp = mcp, menu = { ComposerMenu(true, null, null, null, mcp, planning, toggle) },
                 model = {
-                    ModelPicker(models, models.first { it.id == draft.model }, draft.effort, true,
+                    ModelPicker(models, models.takeLast(1).map { it.id }, models.first { it.id == draft.model }, draft.effort, true,
                         onModel = { draft = draft.copy(model = it) }, onEffort = { draft = draft.copy(effort = it) },
                         initiallyOpen = picker)
                 })

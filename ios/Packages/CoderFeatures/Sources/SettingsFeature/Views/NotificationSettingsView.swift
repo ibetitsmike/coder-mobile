@@ -30,6 +30,11 @@ public struct NotificationSettingsView: View {
             }
             if model.isPushActive { testSection }
             Section {
+                toggle(\.workingChats, icon: Image(systemName: "platter.filled.top.iphone").font(.system(size: 20)).foregroundStyle(CoderColor.contentSecondary).frame(width: 24), title: "notifications.working", caption: nil)
+            } footer: {
+                footer(L10n.string("notifications.working.footer"))
+            }
+            Section {
                 Picker(L10n.string("notifications.interval"), selection: Binding(
                     get: { model.settings.interval }, set: model.setInterval
                 )) {

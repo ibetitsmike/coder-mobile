@@ -17,6 +17,14 @@
     <string name="new_chat_permission">Permission required</string>
     <string name="new_chat_denied">You don\'t have permission to use Coder Agents. Your existing chats are kept and reappear when your access is restored. Contact your Coder administrator, then refresh this page.</string>
     <string name="new_chat_refresh">Refresh</string>
+    <string name="new_chat_debug_loading">Loading workspace build logs</string>
+    <string name="new_chat_debug_failed">Could not load the workspace build or its logs</string>
+    <string name="new_chat_debug_failed_detail">The request failed.</string>
+    <string name="new_chat_debug_none">Nothing to debug</string>
+    <string name="new_chat_debug_none_detail">Build #%1$d of workspace %2$s has not failed (status: %3$s).</string>
+    <string name="workspace_detach">Detach workspace</string>
+    <string name="workspace_detach_title">Detach %1$s?</string>
+    <string name="workspace_detach_message">The chat keeps its messages. The agent stops using this workspace until you attach one again.</string>
     <string name="workspace_binding_failed">Failed to update workspace.</string>
     <string name="workspace_other_org">Chat and workspace must be in the same organization</string>
 </resources>

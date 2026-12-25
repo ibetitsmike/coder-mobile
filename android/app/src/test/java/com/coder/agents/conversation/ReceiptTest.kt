@@ -12,8 +12,8 @@ class ReceiptTest {
         MessageBlock.Tool(id, name, Payload(args, false), false, commandSummary = summary),
         result?.let { ToolResult(Payload(it, false), error, running, "") }, running)
 
-    private fun summary(vararg calls: ReceiptCall, live: Boolean = false, signals: Map<String, String> = emptyMap()) =
-        ReceiptInput(calls.toList(), live, null, signals).summarize()
+    private fun summary(vararg calls: ReceiptCall, signals: Map<String, String> = emptyMap()) =
+        ReceiptInput(calls.toList(), null, signals).summarize()
     private val Receipt.ids get() = lines.map { it.call?.tool?.id }
 
     @Test fun `tool count and model steps are distinct and a live card stays open on completion`() {
@@ -77,17 +77,77 @@ class ReceiptTest {
             summary(call("ask", "advisor", result = """{"type":"$type"}""")).lines.single().failed)
     }
 
-    @Test fun `live selects oldest running tools then falls back to streaming thought with its own start`() {
-        val live = summary(call("done"), call("1", running = true), call("2", running = true), call("3", running = true), live = true)
-        assertEquals(listOf("1", "2"), live.ids)
-        assertTrue(live.tally.isEmpty())
+    private fun content(vararg blocks: Any) = MessageContent(
+        blocks.map { if (it is ReceiptCall) it.tool else it as MessageBlock },
+        blocks.filterIsInstance<ReceiptCall>().mapNotNull { call -> call.result?.let { call.tool.id to it } }.toMap())
+
+    private fun live(steps: MessageContent, live: MessageContent = MessageContent(), previous: Receipt? = null): Receipt {
+        val transcript = Transcript(listOf(ChatMessage(1, "user", content(MessageBlock.Text("go", false, false))),
+            ChatMessage(2, "assistant", steps)), ChatStatus.Running)
+        val tools = transcript.tools(live.results)
+        return transcript.rows(live, tools).last().receiptInput(tools, transcript.signals).summarize(previous)
+    }
+
+    private fun Receipt.shown() = lines.map { line -> line.call?.tool?.id ?: line.thinking?.heading ?: "waiting" }
+
+    @Test fun `a working block lists its newest three steps and the wait for the next`() {
+        val steps = arrayOf(call("a"), call("b"), call("c"))
+        assertEquals(listOf("a", "waiting"), live(content(call("a"))).shown())
+        assertEquals(listOf("b", "c", "waiting"), live(content(*steps)).shown())
+        val running = live(content(*steps), content(call("d", result = null).let { it.copy(tool = it.tool.copy(live = true)) }))
+        assertEquals(listOf("b", "c", "d"), running.shown())
+        assertEquals(listOf(false, false, true), running.lines.map { it.running })
+        assertTrue(running.tally.isEmpty())
+        // A finished thought is a step too.
+        val thought = MessageBlock.Text("**The fix**\n\nMore", reasoning = true, narration = false)
+        assertEquals(listOf("c", "the fix", "waiting"), live(content(*steps, thought)).shown())
+        assertFalse(live(content(*steps, thought)).lines[1].running)
+    }
+
+    @Test fun `reads in a row share a line and hold one place`() {
+        fun read(id: String, error: Boolean = false) = call(id, "read_file", """{"path":"src/$id"}""", error = error)
+        val card = live(content(call("a"), read("r1"), read("r2", error = true), read("r3"), call("b")))
+        assertEquals(listOf("r1", "b", "waiting"), card.shown())
+        assertEquals(3, card.lines.first().paths.size)
+        assertTrue(card.lines.first().failed)
+        assertEquals(listOf("a", "r1", "waiting"), live(content(call("a"), read("r1"), read("r2"))).shown())
+        assertEquals(listOf("a", "r2", "waiting"), live(content(read("r1"), call("a"), read("r2"))).shown())
+    }
+
+    @Test fun `only the start of a step changes the announced activity`() {
+        fun read(id: String, done: Boolean = true) = call(id, "read_file").let { if (done) it else it.copy(result = null) }
+        fun thought(live: Boolean) = MessageBlock.Text("Hm", reasoning = true, narration = false, live = live)
+        val first = live(content(read("r1"))).activity
+        val second = live(content(read("r1")), content(read("r2", done = false))).activity
+        assertNotEquals(first, second)
+        assertEquals(second, live(content(read("r1"), read("r2"))).activity)
+        val thinking = live(content(read("r1"), read("r2")), content(thought(live = true))).activity
+        assertNotEquals(second, thinking)
+        assertEquals(thinking, live(content(read("r1"), read("r2"), thought(live = false))).activity)
+        assertNotEquals(thinking, live(content(read("r1"), read("r2"), thought(live = false)), content(thought(live = true))).activity)
+        // Older steps that load later are not new.
+        assertEquals(thinking, live(content(thought(live = false), call("a"), read("r1"), read("r2"), thought(live = false))).activity)
+        assertNull(summary(read("r1")).activity)
+    }
+
+    @Test fun `a finished edit is counted once while a thought streams`() {
+        val edit = call("edit", "edit_files", """{"files":[{"path":"a","edits":[{"search":"old","replace":"new"}]}]}""")
+        val first = live(content(edit))
+        val next = live(content(edit), content(MessageBlock.Text("Hm", reasoning = true, narration = false, live = true)), previous = first)
+        assertEquals(1, next.lines.first().added)
+        assertSame(first.lines.first(), next.lines.first())
+        // The summary of a finished block can give the same call a line of several edits.
+        val summary = summary(edit, edit.copy(tool = edit.tool.copy(id = "other")))
+        assertEquals(1, live(content(edit), previous = summary).lines.first().added)
+    }
+
+    @Test fun `a streaming thought keeps its title and start`() {
         val thought = JSONObject("""{"type":"reasoning","text":"**The gofumpt diff**\n\nMore","created_at":"1970-01-01T00:00:08Z"}""")
         val content = MessageContent().append(thought, true).append(thought.put("created_at", "1970-01-01T00:00:09Z"), true)
-        val transcript = Transcript(emptyList(), ChatStatus.Running)
-        val row = transcript.rows(content).single()
-        val line = row.receiptInput(transcript.tools(emptyMap()), emptyMap()).summarize().lines.single()
+        val line = live(content(), content).lines.single()
         assertEquals("the gofumpt diff", line.thinking?.heading)
         assertEquals(8000L, line.startedAt)
+        assertTrue(line.running)
     }
 
     @Test fun `only server backed workspace aliases get builtin behavior and string arguments decode`() {

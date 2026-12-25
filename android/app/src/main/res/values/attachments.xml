@@ -50,6 +50,11 @@
     <string name="attach_provider_vercel">Vercel AI Gateway</string>
     <string name="attach_deferred" tools:ignore="TypographyEllipsis">Waiting to upload...</string>
     <string name="attach_workspace_progress" tools:ignore="TypographyEllipsis">Uploading to workspace...</string>
+    <string name="upload_channel">Uploads</string>
+    <plurals name="upload_running">
+        <item quantity="one">Uploading a file</item>
+        <item quantity="other">Uploading %1$d files</item>
+    </plurals>
     <string name="attach_workspace_percent">Uploading, %1$d%%</string>
     <string name="attach_workspace_sent">Uploading, %1$s sent</string>
     <string name="attach_disconnected">The connection was lost before the upload finished.</string>

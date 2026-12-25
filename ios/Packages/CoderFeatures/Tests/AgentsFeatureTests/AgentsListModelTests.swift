@@ -323,4 +323,24 @@ struct AgentsListModelTests {
         }
         #expect(model.chats?.first?.status == .running)
     }
+
+    @Test("A watch that opens again reports it, the first opening does not")
+    @MainActor
+    func watchReconnect() async throws {
+        let (stream, continuation) = AsyncStream<RealtimeEvent>.makeStream()
+        let model = makeListModel(chats: [], watch: { stream })
+        var reconnects = 0
+        model.onWatchReconnect = { reconnects += 1 }
+        model.start()
+        continuation.yield(.open)
+        for _ in 0..<2 {
+            continuation.yield(.disconnected(ReconnectSchedule(attempt: 1, delayMilliseconds: 0, retryingAt: .now)))
+            continuation.yield(.open)
+        }
+        for _ in 0..<100 where reconnects < 2 {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(reconnects == 2)
+    }
 }

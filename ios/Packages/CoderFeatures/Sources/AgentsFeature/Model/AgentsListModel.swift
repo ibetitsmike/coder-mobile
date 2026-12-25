@@ -66,6 +66,8 @@ public final class AgentsListModel {
 
     /// Every decoded watch event, after the cache applied it.
     @ObservationIgnored public var onWatchEvent: (@MainActor (ChatWatchEvent) -> Void)?
+    /// The watch opened again. Events it missed are not sent again.
+    @ObservationIgnored public var onWatchReconnect: (@MainActor () -> Void)?
     @ObservationIgnored private var watchTask: Task<Void, Never>?
     /// Per chat on screen or with an open stream: whether it was unread when
     /// opened, and whether its stream connected since, so the server read it.
@@ -535,8 +537,10 @@ public final class AgentsListModel {
                 guard let self else { return }
                 switch event {
                 case .open:
+                    let isReconnect = isWatchConnected == false
                     isWatchConnected = true
                     cache.applyChatWatchOpen(activeChatID: activeChatID)
+                    if isReconnect { onWatchReconnect?() }
                 case .frame(let frame):
                     guard let watchEvent = await Self.decode(frame.data) else { continue }
                     #if DEBUG

@@ -43,4 +43,12 @@ class ThreadItemTest {
         val after = work(thought("Zero"), tool("a"), tool("b"), thought("One"), thought("Two"), tool("c")).steps().map { it.key }
         assertEquals(before, after.subList(2, 5))
     }
+
+    @Test fun `a user message knows the user messages around it`() {
+        fun row(key: String, role: String) = TranscriptRow(key, role, emptyList())
+        val rows = listOf(row("1", "user"), row("2", "assistant"), row("3", "user"), work(tool("a")), row("5", "user"))
+        assertEquals(mapOf("1" to MessageNeighbors(null, "3"), "3" to MessageNeighbors("1", "5"), "5" to MessageNeighbors("3", null)),
+            rows.messageNeighbors())
+        assertEquals(mapOf("1" to MessageNeighbors(null, null)), rows.take(2).messageNeighbors())
+    }
 }

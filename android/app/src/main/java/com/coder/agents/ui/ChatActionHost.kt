@@ -34,6 +34,7 @@ import com.coder.agents.conversation.Submission
 import com.coder.agents.conversation.canInterrupt
 import com.coder.agents.conversation.working
 import com.coder.agents.ui.theme.CoderTheme
+import com.coder.agents.workspaces.Workspace
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import okhttp3.HttpUrl
@@ -71,6 +72,8 @@ internal class ChatActionState(val source: ChatSource, retainedRename: MutableSt
     val target get() = rename?.let { ActionTarget(it.id, ChatAction.Rename) } ?: transient
     val pending get() = source.writes.pending
     val snackbar = SnackbarHostState()
+    // The list row that shows its swipe actions.
+    var swiped by mutableStateOf<String?>(null)
 
     fun show(id: String, action: ChatAction? = null, fromList: Boolean = false) {
         if (id in pending) return
@@ -106,6 +109,9 @@ internal fun ChatActionHost(
     projects: List<ChatProject>?,
     projectError: Boolean,
     onRetry: () -> Unit,
+    onOpenWorkspace: (String) -> Unit,
+    // The open chat went away with its workspace. It may not be on screen.
+    onLeave: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -115,6 +121,8 @@ internal fun ChatActionHost(
     val active by rememberUpdatedState(conversation)
     val source = state.source
     val openWindow = LocalOpenWindow.current
+    val openWorkspace by rememberUpdatedState(onOpenWorkspace)
+    val leave by rememberUpdatedState(onLeave)
     for ((id, write) in state.pending) key(write) {
         LaunchedEffect(write) {
             val failure = write.result.await()
@@ -128,12 +136,32 @@ internal fun ChatActionHost(
                     if (write.edit is ChatEdit.Read) pins?.invalidate()
                     active?.takeIf { it.id == id }?.refresh()
                     if (rename != null) state.dismiss()
+                    if (write.edit is ChatEdit.ArchiveAndDelete && write.window === state.window && active?.belongsTo(id) == true) leave()
+                    val stalled = (write.edit as? ChatEdit.ArchiveAndDelete)?.workspace?.takeIf { write.stalled && write.window === state.window }
+                    if (stalled != null) scope.launch {
+                        state.snackbar.showSnackbar(resources.getString(R.string.action_archive_delete_stalled, stalled.name), duration = SnackbarDuration.Long)
+                    }
                 }
                 is SessionExpired -> {}
+                is WorkspaceDeleteFailure -> {
+                    currentFeed.committed(id, write.edit)
+                    page?.committed(id, write.edit)
+                    active?.takeIf { it.id == id }?.refresh()
+                    val workspace = (write.edit as ChatEdit.ArchiveAndDelete).workspace
+                    if (workspace != null && write.window === state.window) scope.launch {
+                        val message = (failure.cause as? HttpFailure)?.apiMessage ?: resources.getString(R.string.ws_delete_failed, workspace.name)
+                        val chosen = state.snackbar.showSnackbar(message + "\n" + resources.getString(R.string.action_archive_delete_kept),
+                            resources.getString(R.string.action_archive_delete_open), withDismissAction = true, duration = SnackbarDuration.Long)
+                        if (chosen == SnackbarResult.ActionPerformed) openWorkspace(workspace.id)
+                    }
+                }
                 else -> {
                     currentFeed.refresh()
                     page?.refresh()
-                    val message = (failure as? HttpFailure)?.apiMessage ?: resources.getString(write.edit.failure())
+                    val detail = (failure as? HttpFailure)?.apiMessage
+                    val workspace = (write.edit as? ChatEdit.ArchiveAndDelete)?.workspace
+                    val message = if (workspace == null) detail ?: resources.getString(write.edit.failure())
+                        else listOfNotNull(resources.getString(R.string.action_archive_delete_archive_failed, workspace.name), detail).joinToString(" ")
                     if (rename != null) rename.error = message
                     else if (write.window === state.window) scope.launch { state.snackbar.showSnackbar(message) }
                 }
@@ -255,8 +283,26 @@ internal fun ChatActionHost(
         }
         ChatAction.MarkRead, ChatAction.MarkUnread -> LaunchedEffect(target) { write(ChatEdit.Read(action == ChatAction.MarkRead)) }
         ChatAction.Archive, ChatAction.Unarchive -> LaunchedEffect(target) { write(ChatEdit.Archive(action == ChatAction.Archive)) }
+        ChatAction.ArchiveAndDelete -> {
+            var workspace by remember(target) { mutableStateOf<Workspace?>(null) }
+            LaunchedEffect(target) {
+                try {
+                    val plan = source.archivePlan(chat)
+                    if (plan.confirm) workspace = plan.workspace else write(ChatEdit.ArchiveAndDelete(plan.workspace))
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    state.dismiss()
+                    val message = (e as? HttpFailure)?.apiMessage ?: resources.getString(R.string.action_archive_delete_lookup_failed)
+                    scope.launch { state.snackbar.showSnackbar(message) }
+                }
+            }
+            workspace?.let { ArchiveAndDeleteDialog(it.name, state::dismiss) { write(ChatEdit.ArchiveAndDelete(it)) } }
+        }
     }
 }
+
+private fun ConversationFeed.belongsTo(root: String) = id == root || view.value.record?.summary?.costTreeId == root
 
 internal fun Context.copyChatValue(chat: ChatSummary, action: ChatAction): Int = try {
     if (action == ChatAction.CopyId) {
@@ -287,6 +333,7 @@ private fun ChatEdit.failure() = when (this) {
     is ChatEdit.Pin -> if (pinned) R.string.action_pin_failed else R.string.action_unpin_failed
     is ChatEdit.Read -> if (read) R.string.action_read_failed else R.string.action_unread_failed
     is ChatEdit.Move -> R.string.action_move_failed
+    is ChatEdit.ArchiveAndDelete -> R.string.action_archive_failed
     is ChatEdit.Archive -> if (archived) R.string.action_archive_failed else R.string.action_unarchive_failed
     is ChatEdit.Reorder -> R.string.action_reorder_failed
     is ChatEdit.Rename -> R.string.rename_chat_failed

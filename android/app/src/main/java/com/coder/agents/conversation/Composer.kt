@@ -57,6 +57,8 @@ internal sealed interface Submission {
 
 /** What voice mode heard. It leaves the draft alone. */
 internal data class Spoken(val text: String) : Submission
+/** A command from the context popup. Unlike a typed one, it leaves the draft alone. */
+internal data class ContextAction(val command: ChatCommand) : Submission
 internal data class SubmissionError(val action: Submission, val message: String?, val detail: String?, val afterTurn: Boolean,
     val missing: Boolean = false)
 
@@ -110,6 +112,8 @@ internal val ConversationView.busy get() = active || history?.live?.blocks?.isNo
 internal val ConversationView.canSpeak get() = editable && composer.connected && composer.pending == null && !interrupting
 internal val ConversationView.canSend get() = canSpeak && composer.draft.sendable &&
     composer.draft.files.none { it.deferred || it.result is UploadedFile.Workspace && it.result.workspace != record?.workspaceId }
+internal fun ConversationView.accepts(action: ContextAction) = owned && history != null && composer.connected &&
+    composer.pending == null && !busy && (action.command == ChatCommand.Compact || history.shownQueue.isEmpty())
 internal val ConversationView.canInterrupt get() = owned && busy && !interrupting && composer.pending == null
 
 internal class SubmissionRequest(
@@ -130,6 +134,7 @@ internal class SubmissionRequest(
             afterTurn, clearPlan = action is ToolReply && action.implement, steer = action == Submission.Send && before.working)
         is EditMessage -> requests.editMessage(action.id, action.input, before.mcpIds)
         is ChatCommand -> requests.command(action)
+        is ContextAction -> requests.command(action.command)
         Submission.Interrupt -> requests.interrupt()
         is WorkspaceChange -> requests.workspaceChange(action)
         Submission.Plan -> requests.plan(!settings.planning)
@@ -154,7 +159,7 @@ internal class SubmissionRequest(
             )
             is ChatCommand -> before.copy(composer = composer.copy(draft = draft.copy(text = "", files = emptyList())))
             is QueueChange -> before.copy(composer = composer).beginQueue(action)
-            Submission.Interrupt -> before.copy(composer = composer)
+            Submission.Interrupt, is ContextAction -> before.copy(composer = composer)
             is WorkspaceChange -> before.copy(composer = composer).withWorkspace(
                 requireNotNull(before.record).copy(workspaceId = action.target?.id, agent = null, buildId = null), action.target?.let { BoundWorkspace(it.name) })
             Submission.Plan -> before.copy(composer = composer).planning(!settings.planning)
@@ -184,7 +189,7 @@ internal class SubmissionRequest(
                         editing = before.composer.editing?.copy(previous = composer.draft))).followQueue()
             }
             is QueueChange -> result.failQueue(action, before, missing)
-            Submission.Interrupt -> result
+            Submission.Interrupt, is ContextAction -> result
             is WorkspaceChange -> result.copy(
                 record = requireNotNull(view.record).copy(workspaceId = action.from, agent = before.record?.agent,
                     buildId = before.record?.buildId),

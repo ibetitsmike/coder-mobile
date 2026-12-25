@@ -3,6 +3,7 @@ package com.coder.agents.conversation
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.auth.Session
 import com.coder.agents.auth.optionalRequest
@@ -12,10 +13,15 @@ import com.coder.agents.wire.decodeOrganizations
 import com.coder.agents.wire.validResourceId
 import java.io.IOException
 import com.coder.agents.workspaces.BuildRequests
+import com.coder.agents.workspaces.Workspace
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONException
@@ -74,6 +80,10 @@ internal class NewChat(
     private val preference: (String) -> String?,
     private val skillDirectory: SkillDirectory = SkillDirectory(session),
     internal val writes: ProviderKeyWrites = ProviderKeyWrites(),
+    private val savedDrafts: ChatDraftStore? = null,
+    // Outlives the screen, whose last change is saved as it closes.
+    private val scope: CoroutineScope = CoroutineScope(Dispatchers.Unconfined),
+    val recentModels: RecentModels = RecentModels(),
     private val save: (String, String?) -> Unit,
 ) {
     private val origin = session.account.origin
@@ -125,6 +135,52 @@ internal class NewChat(
     private var beforeEntry: String? = null
     private var entryApplied = false
 
+    /** The failed build the form opened for. */
+    private var debugged: String? = null
+    var debug by mutableStateOf<BuildDebug?>(null)
+        private set
+    private val debugs get() = debug == BuildDebug.Loading || debug == BuildDebug.Ready
+
+    // The form has one draft of its own and one for each project it opens from (NewChatModel.swift, draftStorageKey).
+    // A build's prompt has a slot that is never saved, so it does not replace the user's own draft.
+    private val slot get() = if (debugs) "debug-build" else entry?.let { "new-chat:${it.id}" } ?: "new-chat"
+    /** The drafts read so far, with the local files that cannot be saved. */
+    private val drafts = mutableMapOf<String, SavedDraft>()
+
+    suspend fun restoreDraft() {
+        val key = slot
+        if (key in drafts) return
+        val saved = savedDrafts?.find(key) ?: SavedDraft()
+        if (key in drafts) return
+        drafts[key] = saved
+        if (key == slot) showDraft()
+    }
+
+    private fun showDraft() {
+        val saved = drafts[slot] ?: SavedDraft()
+        val organization = state.organization ?: preference("agents.selected-organization-id") ?: saved.organization
+        state = state.copy(organization = organization,
+            draft = if (organization == saved.organization) saved.draft else saved.draft.withoutOrganization())
+    }
+
+    private fun keepDraft() {
+        // Before it is read, the saved draft must not be replaced by an empty one.
+        if (state.submitting || slot !in drafts) return
+        val ownProject = entry != null && (!entryApplied || state.project == entry?.id)
+        val draft = if (ownProject) state.draft else state.draft.dropSkills(setOf(SkillSource.Project))
+        val kept = SavedDraft(draft.parked(), state.organization)
+        drafts[slot] = kept
+        val key = slot
+        if (savedDrafts != null && !debugs) scope.launch { savedDrafts.save(key, kept.draft, kept.organization) }
+    }
+
+    suspend fun saveDrafts() {
+        snapshotFlow { state.takeUnless { it.submitting }?.let { SavedDraft(it.draft, it.organization) } }.filterNotNull().collect {
+            keepDraft()
+            delay(250)
+        }
+    }
+
     /** A provider key or model override change can move the models while the form keeps its draft. */
     val stale get() = keysVersion != writes.version
     private var keysVersion = writes.version
@@ -132,6 +188,7 @@ internal class NewChat(
     suspend fun load() {
         keysVersion = writes.version
         if (state.submitting || state.created != null) return
+        restoreDraft()
         state = state.copy(loading = true, setup = null, failed = false, denied = false, error = null)
         try {
             // The draft can change while this loads, so only the loaded values go in.
@@ -205,10 +262,64 @@ internal class NewChat(
     fun enter(project: ChatProject) {
         val organization = project.organization ?: return
         if (state.submitting || entry?.id == project.id) return
+        keepDraft()
         if (entry == null) beforeEntry = state.organization
+        leaveBuild()
         entry = project
         entryApplied = false
         if (state.organization == organization) state = state.copy(loading = true) else switchOrganization(organization)
+        showDraft()
+    }
+
+    private fun leaveBuild() {
+        debugged = null
+        debug = null
+    }
+
+    /** Opens the general form with this workspace, whose organization the chat must share. */
+    fun enter(workspace: Workspace) {
+        if (state.submitting) return
+        if (entry != null || debug != null || state.created != null) clear()
+        val organization = workspace.organizationId
+        if (organization != null && organization != state.organization) {
+            save("agents.selected-organization-id", organization)
+            switchOrganization(organization)
+        }
+        save("agents.selected-workspace-id", workspace.id)
+        state = state.copy(workspace = workspace.id, startError = null, loading = true)
+    }
+
+    fun enter(build: String) {
+        if (state.submitting || debugged == build) return
+        clear()
+        debugged = build
+        debug = BuildDebug.Loading
+        drafts[slot] = SavedDraft()
+        showDraft()
+    }
+
+    /** Fills the form with the build's prompt and logs (AgentCreatePage.tsx:185-273). Without them the form is the usual one. */
+    suspend fun loadBuild() {
+        val id = debugged?.takeIf { debug == BuildDebug.Loading } ?: return
+        var filled: ComposerDraft? = null
+        val result = try {
+            withContext(Dispatchers.Default) {
+                val build = JSONObject(session.get(builds.buildById(id)))
+                buildNotFailed(build) ?: BuildDebug.Ready.also { filled = buildDebugDraft(build, JSONArray(session.get(builds.logs(id)))) }
+            }
+        } catch (e: IOException) {
+            BuildDebug.Unavailable((e as? HttpFailure)?.apiMessage)
+        } catch (_: JSONException) {
+            BuildDebug.Unavailable(null)
+        }
+        if (debugged != id) return
+        debug = result
+        val draft = filled
+        if (draft != null) state = state.copy(draft = state.draft.copy(text = draft.text, files = draft.files))
+        else {
+            restoreDraft()
+            showDraft()
+        }
     }
 
     private fun switchOrganization(id: String) {
@@ -286,9 +397,10 @@ internal class NewChat(
         if (state.canDraft) state = state.copy(draft = change(state.draft))
     }
 
-    fun share(text: String, images: List<DraftFile>) {
+    suspend fun share(text: String, images: List<DraftFile>) {
         if (state.submitting) return
         if (state.created != null) clear()
+        restoreDraft()
         val draft = state.draft
         val prompt = when {
             text.isBlank() -> draft.text
@@ -337,26 +449,30 @@ internal class NewChat(
         val deferred = draft.files.filter { it.deferred && it.workspace }
         state = current.copy(submitting = true, failed = false, error = null)
         withContext(NonCancellable) {
-            try {
-                for (file in draft.files.filter { it.staged }) {
-                    val result = session.upload(file.copy(deferred = false), options.organization, model.providerType, null, null)
-                    state = state.copy(draft = state.draft.replace(file, result))
-                    if (result.issue != null) {
-                        state = state.copy(submitting = false)
-                        return@withContext
+            RunningUploads.track(draft.files.filter { it.deferred }) {
+                try {
+                    for (file in draft.files.filter { it.staged }) {
+                        val result = session.upload(file.copy(deferred = false), options.organization, model.providerType, null, null)
+                        state = state.copy(draft = state.draft.replace(file, result))
+                        if (result.issue != null) {
+                            state = state.copy(submitting = false)
+                            return@track
+                        }
                     }
+                    val input = TurnInput(draft.text, model.id, current.effort, state.draft.uploaded, draft.skills)
+                    val request = requests.create(options.organization, input, current.mcpIds, current.workspace, project, current.planning,
+                        deferred = deferred.isNotEmpty())
+                    val created = JSONObject(session.request(request)).getString("id")
+                    if (!validResourceId(created)) throw IOException()
+                    if (deferred.isNotEmpty()) sendDeferred(created, deferred, input, current.mcpIds)
+                    recentModels.record(model.id)
+                    state = NewChatState(created = created, loading = false)
+                    keepDraft()
+                } catch (e: IOException) {
+                    state = state.copy(submitting = false, failed = true, error = (e as? HttpFailure)?.apiMessage)
+                } catch (_: JSONException) {
+                    state = state.copy(submitting = false, failed = true)
                 }
-                val input = TurnInput(draft.text, model.id, current.effort, state.draft.uploaded, draft.skills)
-                val request = requests.create(options.organization, input, current.mcpIds, current.workspace, project, current.planning,
-                    deferred = deferred.isNotEmpty())
-                val created = JSONObject(session.request(request)).getString("id")
-                if (!validResourceId(created)) throw IOException()
-                if (deferred.isNotEmpty()) sendDeferred(created, deferred, input, current.mcpIds)
-                state = NewChatState(created = created, loading = false)
-            } catch (e: IOException) {
-                state = state.copy(submitting = false, failed = true, error = (e as? HttpFailure)?.apiMessage)
-            } catch (_: JSONException) {
-                state = state.copy(submitting = false, failed = true)
             }
         }
     }
@@ -392,10 +508,10 @@ internal class NewChat(
     fun clear() {
         if (state.submitting) return
         speak(false)
-        val draft = state.draft.interruptedUploads().dropSkills(setOf(SkillSource.Project))
-        val organization = if (entry != null) beforeEntry else state.organization
-        state = NewChatState(organization = organization,
-            draft = if (organization == state.organization) draft else draft.withoutOrganization())
+        keepDraft()
+        state = NewChatState(organization = if (entry != null) beforeEntry else state.organization)
         entry = null
+        leaveBuild()
+        showDraft()
     }
 }

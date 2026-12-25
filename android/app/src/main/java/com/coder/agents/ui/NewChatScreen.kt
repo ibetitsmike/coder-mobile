@@ -13,6 +13,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -26,6 +27,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.coder.agents.R
 import com.coder.agents.chats.ChatProject
+import com.coder.agents.conversation.BuildDebug
 import com.coder.agents.conversation.NewChat
 import com.coder.agents.conversation.startAction
 import com.coder.agents.conversation.waitsFor
@@ -68,6 +70,7 @@ internal fun NewChatScreen(
     onCreated: (id: String, speaking: Boolean) -> Unit,
     onBack: () -> Unit,
     entry: ChatProject? = null,
+    build: String? = null,
 ) {
     val state = form.state
     val type = CoderTheme.type
@@ -78,11 +81,14 @@ internal fun NewChatScreen(
     var revision by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
     BackHandler(enabled = state.submitting) {}
-    LaunchedEffect(form, revision, entry?.id, form.writes.version) {
+    LaunchedEffect(form, revision, entry?.id, build, form.writes.version) {
         entry?.let(form::enter)
+        build?.let(form::enter)
+        form.loadBuild()
         if (form.state.loading || form.stale || revision > 0) form.load()
         form.loadSetup()
     }
+    LaunchedEffect(form) { form.saveDrafts() }
     LaunchedEffect(state.enabled) {
         if (firstFocus && state.enabled) {
             focus.requestFocus()
@@ -131,6 +137,19 @@ internal fun NewChatScreen(
     val available = state.projects(projects)
     val org = state.organizations.find { it.id == state.organization }
     NewChatLayout(onBack, !state.submitting, workspace?.name) {
+        when (val debug = form.debug) {
+            BuildDebug.Loading -> {
+                Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                    CoderSpinner(label = stringResource(R.string.new_chat_debug_loading))
+                }
+                return@NewChatLayout
+            }
+            is BuildDebug.Unavailable -> DebugNotice(R.string.new_chat_debug_failed,
+                debug.message ?: stringResource(R.string.new_chat_debug_failed_detail), colors.contentDestructive)
+            is BuildDebug.NotFailed -> DebugNotice(R.string.new_chat_debug_none,
+                stringResource(R.string.new_chat_debug_none_detail, debug.number, debug.workspace, debug.status), colors.borderDefault)
+            BuildDebug.Ready, null -> {}
+        }
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             when {
                 state.loading -> CoderSpinner()
@@ -185,7 +204,7 @@ internal fun NewChatScreen(
                     }
                 }, model = {
                     val model = state.model
-                    if (catalog != null && model != null) ModelPicker(catalog.options, model, state.effort, typing,
+                    if (catalog != null && model != null) ModelPicker(catalog.options, form.recentModels.ids, model, state.effort, typing,
                         form::chooseModel, form::chooseEffort)
                     else ModelPlaceholder(catalog)
                 })
@@ -200,6 +219,16 @@ internal fun NewChatScreen(
                 showWorkspaces = false
                 form.chooseWorkspace(it.takeUnless { id -> id == state.workspace })
             }
+        }
+    }
+}
+
+@Composable
+private fun DebugNotice(title: Int, detail: String, border: Color) {
+    Box(Modifier.padding(horizontal = 16.dp)) {
+        NoteCard(border) {
+            Text(stringResource(title), style = CoderTheme.type.listTitle)
+            Text(detail, style = CoderTheme.type.bodySmall)
         }
     }
 }

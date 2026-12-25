@@ -1798,6 +1798,28 @@
         }
       }
     },
+    "notifications.working": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show working agents"
+          }
+        }
+      }
+    },
+    "notifications.working.footer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On the Lock Screen and in the Dynamic Island. iOS pauses Coder in the background, so the status can be a while behind."
+          }
+        }
+      }
+    },
     "secrets.description": {
       "extractionState": "manual",
       "localizations": {

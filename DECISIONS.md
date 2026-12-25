@@ -1274,6 +1274,12 @@ setting or other rendering for it (product owner, 2026-12-22). It ignores
 coder/coder#33939, which is newer than the pinned commit. The display settings
 for thinking, shell output and diffs stay, as they apply inside opened steps.
 
+While the agent works, a closed block lists its newest three steps, finished or
+running, as on iOS (O15; product owner, 2026-12-24). Consecutive reads share a
+row, and "Thinking" stands for a step that has not started. A reply, a question
+or a plan ends the block, which then shows its summary. TalkBack announces a
+step when it starts, not when it ends.
+
 ### P40 Android voice mode (2026-12-23)
 
 Voice mode on Android follows iOS (O2). These parts differ:
@@ -1552,3 +1558,35 @@ A stopped workspace also takes files, in a chat and in New chat.
 - The extension hands the share over in the app group `group.<app id>`. A
   development build on a device is signed without the group, so there the
   extension says that it could not share.
+
+### P57 Android uploads go on in the background (2026-12-24)
+
+The product owner chose this over keeping the app open. It amends P53.
+
+- On Android 14 and later a user-initiated data transfer job runs while files
+  upload, so the system does not freeze the app. It has no time limit, unlike a
+  `dataSync` foreground service, and needs no declaration in Play.
+- After three seconds a silent notification counts the files and shows the
+  percentage. It names no file, because it also shows on the lock screen.
+- The upload itself stays in the app. Closing the app from the recent apps ends
+  it, and the file leaves the draft, which never keeps unfinished uploads.
+- Android 13 has no such job, so uploads there still need the open app.
+
+### P58 iOS: a Live Activity for a working agent (2026-12-24)
+
+- A chat of the user's own that works shows on the Lock Screen and in the
+  Dynamic Island with its title, the deployment, the time it runs and Stop. A
+  tap opens the chat. At most three show at once.
+- Settings, Notifications has "Show working agents". It is on by default, as on
+  Android, and iOS asks about it once itself.
+- iOS starts one only while the app is on screen, and suspends the app about
+  30 seconds after it leaves. The server has no pushes for Live Activities, so
+  after two minutes without a check the text changes to "Was working at 14:32"
+  and the timer goes. iOS can apply that some minutes late. The background
+  refresh checks again. Live updates need
+  the server to send ActivityKit pushes.
+- A turn that ends on screen removes it. One the app sees end in the background
+  leaves its result for five minutes.
+- Stop needs an unlocked device. The app checks that the chat still runs, asks
+  for the interrupt and waits for the end. A failure shows in the activity.
+- With the app lock on, it shows no title or deployment and has no Stop.
