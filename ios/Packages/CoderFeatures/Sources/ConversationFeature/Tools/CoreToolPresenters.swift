@@ -6,6 +6,7 @@ import Foundation
 
 let coreToolPresenters: [String: ToolPresenter] = [
     "execute": presentExecute,
+    "bash": presentExecute,
     "process_output": presentProcessOutput,
     "process_signal": presentProcessSignal,
     "read_file": presentReadFile,
@@ -15,10 +16,11 @@ let coreToolPresenters: [String: ToolPresenter] = [
     "chat_cleared": presentChatCleared,
 ]
 
-/// `ExecuteTool.tsx:55-173`.
+/// `ExecuteTool.tsx:55-173`, and `ForkBashTool.tsx` for the server's `bash`.
 @Sendable
 func presentExecute(_ tool: MergedTool, _ context: ToolPresentationContext) -> ToolPresentation? {
-    let data = ExecuteRenderData(args: tool.args, result: tool.result)
+    guard tool.isShellCall else { return presentGenericTool(tool, context: context) }
+    let data = ExecuteRenderData(tool)
     let isRunning = tool.status == .running
     let display = tool.commandLabel
     var label = if data.isBackgrounded {
@@ -31,8 +33,20 @@ func presentExecute(_ tool: MergedTool, _ context: ToolPresentationContext) -> T
     if !isRunning && tool.isError {
         label = L10n.format("tool.execute.failed", display)
     }
+    let description = tool.shellDescription
+    if !description.isEmpty {
+        label = data.isBackgrounded ? L10n.format("tool.bash.background", description) : description
+    }
     let duration = data.isBackgrounded ? "" : formatShellDuration(milliseconds: data.durationMilliseconds)
-    let autoState: ToolCardState = !data.blocks.isEmpty || isRunning || data.isBackgrounded || tool.killedBySignal != nil
+    let command = ToolBody.terminal(
+        command: data.command,
+        blocks: data.blocks,
+        runningSince: isRunning && !data.isBackgrounded ? tool.startedAt : nil
+    )
+    var extras: [ToolBody] = []
+    if let media = tool.shellMedia { extras = mediaSections((media.data, media.mimeType, ""), key: tool.id) }
+    if !data.note.isEmpty { extras.append(.text(data.note, isError: false)) }
+    let autoState: ToolCardState = !data.blocks.isEmpty || !extras.isEmpty || isRunning || data.isBackgrounded || tool.killedBySignal != nil
         ? .preview : .collapsed
 
     var trailing: ToolTrailing?
@@ -47,11 +61,7 @@ func presentExecute(_ tool: MergedTool, _ context: ToolPresentationContext) -> T
         label: label,
         labelSuffix: duration.isEmpty ? nil : L10n.format("tool.execute.durationSuffix", duration),
         trailing: trailing,
-        body: .terminal(
-            command: data.command,
-            blocks: data.blocks,
-            runningSince: isRunning && !data.isBackgrounded ? tool.startedAt : nil
-        ),
+        body: extras.isEmpty ? command : .stack([command] + extras),
         defaultState: context.shellDisplayMode.resolve(autoState),
         errorMessage: errorText.isEmpty ? L10n.string("tool.execute.errorFallback") : errorText,
         status: tool.status,
@@ -441,6 +451,7 @@ func humanizeMCPToolName(slug: String, _ name: String) -> String {
 /// `toolIcons` (`tools/ToolIcon.tsx`), as SF Symbols (docs/09).
 let toolIconNames: [String: String] = [
     "execute": "apple.terminal",
+    "bash": "apple.terminal",
     "process_output": "waveform.path.ecg",
     "process_list": "apple.terminal",
     "process_signal": "apple.terminal",

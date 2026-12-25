@@ -4907,6 +4907,17 @@
         }
       }
     },
+    "tool.bash.background": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (in the background)"
+          }
+        }
+      }
+    },
     "tool.buildLog.a11y": {
       "extractionState": "manual",
       "localizations": {

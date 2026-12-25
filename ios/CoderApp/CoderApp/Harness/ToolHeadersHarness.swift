@@ -42,6 +42,13 @@ enum ToolHeadersHarness {
         pair("failed", "execute", ["command": "go test ./provisionerd -run TestRunnerTimeout"], parsed: [
             ["go", "test", "./provisionerd", "-run", "TestRunnerTimeout"],
         ], result: ["output": "--- FAIL: TestRunnerTimeout (2.01s)\nFAIL", "exit_code": 1, "wall_duration_ms": 2010])
+        pair("bash", "bash", ["command": "set -e\ncd site\npnpm test", "description": "Run the site tests"],
+             result: ["output": "Tests  128 passed", "exit_code": 0, "wall_duration_ms": 8100, "note": "This workspace agent is older than this server."])
+        pair("bash-failed", "bash", ["command": "make lint", "description": "Lint the server"],
+             result: ["output": "2 issues", "exit_code": 2, "wall_duration_ms": 900])
+        pair("bash-background", "bash", ["command": "pnpm dev", "description": "Start the dev server", "async_after_ms": 0],
+             result: ["success": true, "exit_code": 0, "backgrounded": true, "background_process_id": "p1"])
+        pair("bash-tool", "bash", ["command": "coder tool list_agents", "description": "List the agents"], result: ["agents": [["name": "review"]]])
         pair("output", "process_output", ["process_id": "8c1f2a90-5d1e"],
              result: ["output": "listening on :3000", "command": "bun run dev --port 3000", "exit_code": 0])
         pair("read", "read_file", ["path": "provisionerd/runner/runner.go"], result: ["content": "package runner\n\nfunc (r *Runner) heartbeat() {}\n"])

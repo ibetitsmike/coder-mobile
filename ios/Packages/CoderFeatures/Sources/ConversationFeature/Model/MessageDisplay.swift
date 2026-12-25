@@ -18,6 +18,8 @@ public struct ExecuteRenderData: Hashable, Sendable {
     public var errorText: String
     public var durationMilliseconds: Double?
     public var isBackgrounded: Bool
+    /// A message from the server about a `bash` call.
+    public var note = ""
 
     public struct Block: Hashable, Sendable {
         public var kind: TranscriptKind
@@ -59,7 +61,9 @@ public struct ExecuteRenderData: Hashable, Sendable {
 
 /// `shouldRenderTool` (`tools/toolVisibility.ts:105-125`).
 func shouldRenderTool(name: String, status: ToolStatus, args: JSONValue?, result: JSONValue?) -> Bool {
-    if name == "execute" {
+    // Neither card fits a `bash` call before its first argument arrives.
+    if name == "bash", status == .running, parseArgs(args)?.isEmpty != false { return false }
+    if isShellCall(name: name, status: status, args: args) {
         return !trimmed(ExecuteRenderData(args: args, result: result).command).isEmpty
     }
     // Wait, message and interrupt rows can stream before their target

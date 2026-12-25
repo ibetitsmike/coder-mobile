@@ -53,11 +53,13 @@ public func voiceTurnReading(_ entries: [ParsedMessageEntry], context: ToolPrese
 
 /// The step line for a tool that just started, as its card names it. A
 /// command is named by its leading words ("Running go test"), not read out
-/// whole.
+/// whole. A `bash` call says what it does.
 public func voiceStepLine(_ tool: MergedTool, context: ToolPresentationContext) -> String? {
     guard !interactiveToolNames.contains(tool.name) else { return nil }
-    if tool.name == "execute" {
-        let words = ExecuteRenderData(args: tool.args, result: tool.result).command
+    if tool.isShellCall {
+        let description = tool.shellDescription
+        if !description.isEmpty { return description }
+        let words = ExecuteRenderData(tool).command
             .split(whereSeparator: \.isWhitespace)
             .prefix { !$0.hasPrefix("-") && !$0.contains("/") && !$0.contains("=") }
             .prefix(3)
