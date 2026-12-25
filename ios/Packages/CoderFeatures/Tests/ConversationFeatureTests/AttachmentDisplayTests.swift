@@ -203,4 +203,14 @@ struct AttachmentDisplayTests {
         )
         #expect(byRow.isEmpty)
     }
+
+    @Test("A text's preview is its first lines, without leading blank ones", arguments: [
+        ("\n  \na\r\n\n  b\nc", "a\n\n  b"), ("", nil), (" \n\n", nil), (String(repeating: "x", count: 5000), String(repeating: "x", count: 80)),
+    ])
+    func textPreview(content: String, expected: String?) throws {
+        let url = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try Data(content.utf8).write(to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+        #expect(textFilePreview(at: url, maxLines: 3) == expected)
+    }
 }
