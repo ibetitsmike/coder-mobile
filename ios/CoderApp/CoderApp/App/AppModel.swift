@@ -381,6 +381,8 @@ final class AppModel {
             if self === Self.shared {
                 AgentActivities.shared.lockChanged()
                 if requireBiometry { ShareSuggestions.forgetAll() }
+                // An iPad can show the widget beside the app.
+                QuickActions.shared.refresh(self)
             }
         }
     }
