@@ -102,9 +102,9 @@ Android also lists them: press **Meta-/**.
 - **Ctrl-F** searches the current list.
 - **Ctrl-N** starts a chat.
 - **Ctrl-1**, **Ctrl-2** and **Ctrl-3** switch to Agents, Workspaces and Settings. **Ctrl-Comma** opens Settings too.
-- **Ctrl-Tab** and **Ctrl-Shift-Tab** open the next and the previous chat of the list.
+- **Ctrl-Tab** and **Ctrl-Shift-Tab** open the next and the previous chat of the list, with the subagents it shows.
 - **Ctrl-Up** and **Ctrl-Down** jump to the top of a chat and to its latest message. In a text field they move the cursor.
-- **Ctrl-Alt-S** hides or shows the list beside a chat.
+- **Ctrl-Alt-S** hides or shows the list beside a chat. Without the list, a button with the unread count brings it back.
 - **Ctrl-Alt-I** opens or closes a chat's panel. **Ctrl-Period** stops the agent.
 
 A terminal sends the Ctrl keys to its shell. Hold Shift too for the app's
