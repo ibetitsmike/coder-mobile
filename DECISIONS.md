@@ -1667,3 +1667,14 @@ a list (`TurnAttachments.tsx`):
   and after ten minutes a working chat reads "Was working".
 - With the app lock on it says that the lock hides the chats. Signing out and
   switching accounts remove them.
+
+### P64 Android opens links to chats and workspaces (2026-12-25)
+
+- The links are those of iOS under Android's own scheme, which already has the
+  OAuth callback: `com.coder.mobile://chat/<id>`, `workspace/<id>`, `new-chat`
+  and `agents` with the web's `prompt` and `debug_workspace_build`.
+- They name no deployment, so they open on the current one. They wait for
+  sign-in and the app lock.
+- Any website can offer such a link, so it only navigates or fills the draft.
+- iOS shows a link's prompt alone and leaves the saved draft aside. Android adds
+  it to the draft on a new line, as it does with shared text.

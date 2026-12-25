@@ -436,6 +436,11 @@ matching conversation. Add the **Agents** widget for up to three of your
 active chats, with requests for action first, followed by working and
 failed chats. Tap a row to open it, or **New Chat** to start a draft.
 
+Links open the app too: `com.coder.mobile://chat/<id>`,
+`com.coder.mobile://workspace/<id>` and `com.coder.mobile://new-chat`, on the
+deployment that is open. `com.coder.mobile://agents?prompt=<text>` adds the
+text to the new-chat draft. A link never sends a message.
+
 The widget follows the system theme and shows the deployment host, chat
 titles and statuses on your home screen. Enabling app lock or signing out
 hides these details and removes **Needs you**. Watch updates refresh the
