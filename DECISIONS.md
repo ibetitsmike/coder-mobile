@@ -1698,6 +1698,7 @@ This follows P61 for iOS, with these differences:
 - The share sheet offers the last four chats the user opened on the open
   deployment. Switching deployments removes them, because a share that switched
   back would discard that deployment's drafts.
-- The suggestions stay out of the launcher's long press menu.
+- They also show in the launcher's long press menu, after "Needs you". Android
+  does not offer a chat for sharing that is hidden there.
 - An ID in a share counts only if the app offered that chat itself.
 - There is no list of all chats in the share sheet, as PR #198 adds on iOS.

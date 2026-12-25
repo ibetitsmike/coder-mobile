@@ -459,7 +459,8 @@ never uploads a file or sends a message.
 The Sharesheet can also suggest up to four of your chats, the ones you opened
 last on the open deployment. Android ranks them. Tapping one opens that chat
 with the share in its draft, where files upload as picked ones do. If the chat
-is archived or gone, a new chat takes the share. Enabling app lock, switching
+is archived or gone, a new chat takes the share. The launcher icon's long press
+menu can list the same chats. Enabling app lock, switching
 deployments and signing out remove the suggestions, because they show titles.
 
 ## Assistants

@@ -29,8 +29,8 @@ internal class ShareTargets(private val context: Context) {
             .setIcon(Icon.createWithResource(context, R.drawable.shortcut_chat))
             .setIntent(Intent(Intent.ACTION_VIEW, "${AppLink.PREFIX}chat/$chat".toUri(), context, MainActivity::class.java))
             .setCategories(setOf(category)).setLongLived(true)
-            // The launcher's menu keeps its own entries.
-            .setExcludedFromSurfaces(ShortcutInfo.SURFACE_LAUNCHER).build())
+            // Behind "Needs you" in the launcher's menu.
+            .setRank(1).build())
         // At its limit Android would drop a shortcut by rank, which can be another one of the app's.
         remove(all.sortedByDescending { it.lastChangedTimestamp }.drop(keptTargets))
     }
