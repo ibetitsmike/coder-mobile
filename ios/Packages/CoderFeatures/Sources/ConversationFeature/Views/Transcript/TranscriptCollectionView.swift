@@ -2,6 +2,7 @@ import CoderModels
 import DesignKit
 import MarkdownKit
 import Observation
+import os
 import SwiftUI
 import UIKit
 
@@ -248,6 +249,7 @@ final class TranscriptCell: UICollectionViewCell {
 final class TranscriptViewController: UIViewController, UICollectionViewDelegate, UIGestureRecognizerDelegate, TranscriptViewport {
     static let olderID = "transcript.older"
     static let failureID = "transcript.failure"
+    private static let log = Logger(subsystem: "com.coder.ios", category: "transcript")
 
     weak var controller: TranscriptController?
     var composer: ComposerModel?
@@ -487,7 +489,12 @@ final class TranscriptViewController: UIViewController, UICollectionViewDelegate
         }
         ids.append(contentsOf: transcript.items.map(\.id))
         if case .failed = transcript.liveStatus.phase { ids.append(Self.failureID) }
-        return ids
+        // The data source aborts the app on a repeated ID. Losing a row is
+        // the smaller fault.
+        var seen: Set<String> = []
+        let unique = ids.filter { seen.insert($0).inserted }
+        if unique.count != ids.count { Self.log.fault("The transcript repeated an item ID") }
+        return unique
     }
 
     /// The first responder, when it sits in a row `ids` no longer has.
@@ -507,7 +514,7 @@ final class TranscriptViewController: UIViewController, UICollectionViewDelegate
         defer { StreamPerfSpans.end("transcript.apply", applySpan) }
         #endif
         let transcript = content.transcript
-        itemsByID = Dictionary(transcript.items.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
+        itemsByID = Dictionary(transcript.items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
         #if DEBUG
         let keysSpan = StreamPerfSpans.begin()

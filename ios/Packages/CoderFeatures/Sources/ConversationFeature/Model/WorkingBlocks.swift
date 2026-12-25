@@ -665,8 +665,10 @@ func groupWorkingBlocks(_ rows: [TimelineRow], entries: [ParsedMessageEntry], op
         let workPieces = draft.slices.flatMap { slice in slice.workOrdinals.map { (rowIndex: slice.rowIndex, workOrdinal: $0) } }
         // Keyed on the last work piece's slice key in an open turn, so an
         // ended turn's fold keeps the key of the turn's last block while it
-        // ran. A block of only narration keys on its last row.
-        let throughKey = workPieces.last.map { sliceKey($0.rowIndex, $0.workOrdinal) } ?? rows[last.rowIndex].id
+        // ran. A block of only narration keys on its last slice, apart from
+        // the work a question can separate from it in the same row.
+        let throughKey = workPieces.last.map { sliceKey($0.rowIndex, $0.workOrdinal) }
+            ?? "\(rows[last.rowIndex].id):narration:\(last.keyOrdinal)"
         // A persisted row closing a block completes it even while the chat
         // still runs; text still streaming does not.
         let isLive = options.isWorking && draftIndex == blockDrafts.count - 1 && draft.closedBy != .message
