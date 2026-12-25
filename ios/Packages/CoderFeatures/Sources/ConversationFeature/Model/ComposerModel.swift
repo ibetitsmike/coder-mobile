@@ -509,8 +509,9 @@ public final class ComposerModel {
         chips.append(.lineComment(comment))
     }
 
-    /// The chat is loaded and takes text and files.
-    public var canTakeShare: Bool { !isInputDisabled && store != nil && !isEditingMessage }
+    /// The chat is loaded and takes text and files. During a send it refuses
+    /// files for the workspace.
+    public var canTakeShare: Bool { canSubmitChatTurn && store != nil && !isEditingMessage }
 
     /// Adds what another app shared to the draft: text on a new line, files
     /// as attachments.

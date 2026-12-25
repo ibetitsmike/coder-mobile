@@ -69,9 +69,9 @@ struct ShareInbox {
         current(now: now).contains { $0.1.target == nil }
     }
 
-    /// The chat of the newest share that is for one.
-    func latestTarget(now: Date = .now) -> Target? {
-        current(now: now).last { $0.1.target != nil }?.1.target
+    /// The chat of the oldest share that is for one.
+    func nextTarget(now: Date = .now) -> Target? {
+        current(now: now).lazy.compactMap(\.1.target).first
     }
 
     /// The chat is gone, so a new one takes its shares.

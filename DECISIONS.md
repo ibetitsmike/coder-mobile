@@ -1631,6 +1631,10 @@ default. O1 stays the dark theme.
   what it shows. No other app can ask for a fixed list.
 - A tap opens that chat, on its account, with the share in its draft. Nothing is
   sent until the user sends it. "Coder" still starts a new chat (P56).
-- When the chat is archived, gone or out of reach, a new chat takes the share.
+- When the chat is archived, gone or out of reach, a new chat takes the share, on
+  the same account if it is still signed in.
+- Shares for several chats open one after the other, the newest last. After one
+  that went to a new chat, the rest wait until the app is opened again, as
+  leaving that page would drop its files.
 - With the app lock on there are no suggestions, as they show titles. Turning it
   on removes them, and so do archiving a chat and signing out.

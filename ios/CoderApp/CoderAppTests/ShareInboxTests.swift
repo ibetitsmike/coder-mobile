@@ -87,12 +87,12 @@ struct ShareInboxTests {
         #expect(ShareInbox.Target(conversationID: target.conversationID) == target)
         #expect(ShareInbox.Target(conversationID: "chat") == nil)
         try add("for the chat", for: target)
-        #expect(!inbox.hasShares() && inbox.latestTarget() == target)
+        #expect(!inbox.hasShares() && inbox.nextTarget() == target)
         inbox.take { _ in Issue.record("a new chat took it") }
         var texts: [String] = []
         inbox.take(for: target) { texts.append($0.text) }
         #expect(texts == ["for the chat"])
-        #expect(inbox.latestTarget() == nil)
+        #expect(inbox.nextTarget() == nil)
     }
 
     private func signedIn() async throws -> (RefreshHarness, AppModel, String) {
@@ -119,7 +119,7 @@ struct ShareInboxTests {
         composer.text = "First"
         app.takeShares(into: composer)
         #expect(composer.text == "First\nlook at this")
-        #expect(!app.hasShare(forChat: "same") && inbox.latestTarget() == nil)
+        #expect(!app.hasShare(forChat: "same") && inbox.nextTarget() == nil)
         composer.text = ""
     }
 
@@ -135,6 +135,39 @@ struct ShareInboxTests {
         var texts: [String] = []
         inbox.take { texts.append($0.text) }
         #expect(texts == ["kept"])
+    }
+
+    @Test(arguments: [false, true])
+    func aShareGoesToItsAccount(archived: Bool) async throws {
+        let (h, app, accountID) = try await signedIn()
+        app.select(try h.add("two.test", .init()))
+        #expect(app.accountSession?.notificationID != accountID)
+        if archived { await h.server.archive() }
+        try add("hers", for: .init(accountID: accountID, chatID: "same"))
+        app.receiveShares()
+        await app.sharedChatTask?.value
+        #expect(app.accountSession?.notificationID == accountID)
+        #expect(app.hasShare(forChat: "same") == !archived && app.opensShare == archived)
+    }
+
+    @Test func sharesForSeveralChatsOpenInTurn() async throws {
+        let (h, app, accountID) = try await signedIn()
+        app.select(try h.add("two.test", .init()))
+        let other = try #require(app.accountSession).notificationID
+        try add("newer", for: .init(accountID: other, chatID: "same"))
+        try add("older", date: .now.addingTimeInterval(-60), for: .init(accountID: accountID, chatID: "same"))
+        app.receiveShares()
+        for (id, text) in [(accountID, "older"), (other, "newer")] {
+            await app.sharedChatTask?.value
+            let session = try #require(app.accountSession)
+            #expect(session.notificationID == id && app.hasShare(forChat: "same"))
+            let composer = ChatScreenModels(session: session, chatID: "same").composer
+            composer.text = ""
+            app.takeShares(into: composer)
+            #expect(composer.text == text)
+            composer.text = ""
+        }
+        #expect(inbox.nextTarget() == nil)
     }
 
     @Test func aSuggestionNamesItsChat() throws {

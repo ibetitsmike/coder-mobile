@@ -508,26 +508,34 @@ final class AppModel {
     /// Opens the chat picked in the share sheet, on its account. A new chat
     /// takes the share when that chat cannot.
     private func openSharedChat() {
-        guard !isLocked, !isSigningOut, currentSession?.isDemo != true, let target = shareInbox?.latestTarget() else { return }
+        guard !isLocked, !isSigningOut, currentSession?.isDemo != true, let target = shareInbox?.nextTarget() else { return }
+        let saved = notificationAccount(target.accountID)
+        if requireBiometry, currentSession == nil, let saved, enter(saved.0) {
+            // Unlocking comes back here.
+            isLocked = true
+            return
+        }
         sharedChatTask?.cancel()
         sharedChatTask = Task {
-            guard let (account, credentials) = notificationAccount(target.accountID),
-                  let chat = try? await auth.apiClient(for: credentials).send(API.getChat(chatID: target.chatID)),
-                  chat.ownerID == account.userID, !chat.archived else {
-                if !Task.isCancelled { startNewChat(with: target) }
-                return
+            var isOpen = false
+            if let (account, credentials) = saved,
+               let chat = try? await auth.apiClient(for: credentials).send(API.getChat(chatID: target.chatID)) {
+                isOpen = chat.ownerID == account.userID && !chat.archived
             }
-            guard !Task.isCancelled else { return }
-            await openNotification(.chat(id: target.chatID, voiceMode: false), accountID: target.accountID)?.value
-            guard !Task.isCancelled else { return }
-            if accountSession?.notificationID == target.accountID { sharedChat = target } else { startNewChat(with: target) }
+            guard !Task.isCancelled, !isLocked, !isSigningOut, currentSession?.isDemo != true else { return }
+            let isOnAccount = accountSession?.notificationID == target.accountID
+                || notificationAccount(target.accountID).map { enter($0.0) } == true
+            if isOpen, isOnAccount {
+                tapTask?.cancel()
+                open(.chat(id: target.chatID, voiceMode: false))
+                sharedChat = target
+            } else {
+                sharedChat = nil
+                shareInbox?.dropTarget(target)
+                hasShares = shareInbox?.hasShares() == true
+                opensShare = hasShares
+            }
         }
-    }
-
-    private func startNewChat(with target: ShareInbox.Target) {
-        shareInbox?.dropTarget(target)
-        hasShares = shareInbox?.hasShares() == true
-        opensShare = hasShares
     }
 
     /// Whether the open chat has a share to take.
@@ -535,11 +543,13 @@ final class AppModel {
         !isLocked && sharedChat?.chatID == chatID && sharedChat?.accountID == accountSession?.notificationID
     }
 
-    /// Adds the shares for the open chat to its composer.
+    /// Adds the shares for the open chat to its composer, then goes on to the
+    /// next chat with one.
     func takeShares(into composer: ComposerModel) {
         guard let sharedChat else { return }
         shareInbox?.take(for: sharedChat) { composer.addShared(text: $0.text, files: $0.files) }
         self.sharedChat = nil
+        openSharedChat()
     }
 
     /// Adds every waiting share to a new chat's draft.
