@@ -54,17 +54,19 @@ import com.coder.agents.ui.theme.CoderTheme
 private val handleStep = 20.dp
 
 /** The first pane's width the user chose for each pair: list and chat, or chat and panel. Belongs to the device. */
-internal class PaneWidths(private val prefs: SharedPreferences? = null) {
+internal class PaneWidths(private val prefs: SharedPreferences? = null, account: String = "") {
+    private val hiddenKey = "listHidden:$account"
+
     private var list by mutableStateOf(load("list"))
     private var chat by mutableStateOf(load("chat"))
 
-    /** Whether an open chat takes the list's place too. */
-    var listHidden by mutableStateOf(prefs?.getBoolean("listHidden", false) == true)
+    /** Whether an open chat takes the list's place too. Belongs to the account. */
+    var listHidden by mutableStateOf(prefs?.getBoolean(hiddenKey, false) == true)
         private set
 
     fun toggleList() {
         listHidden = !listHidden
-        prefs?.edit { putBoolean("listHidden", listHidden) }
+        prefs?.edit { putBoolean(hiddenKey, listHidden) }
     }
 
     operator fun get(panel: Boolean): Dp? = if (panel) chat else list

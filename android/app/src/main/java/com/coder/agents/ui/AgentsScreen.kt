@@ -50,6 +50,7 @@ import com.coder.agents.conversation.ConversationFeed
 import com.coder.agents.conversation.NewChat
 import com.coder.agents.openWindow
 import com.coder.agents.ui.theme.CoderTheme
+import com.coder.agents.windowKey
 import com.coder.agents.wire.Organization
 import com.coder.agents.wire.validResourceId
 import java.time.Duration
@@ -130,7 +131,7 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
         LocalOpenWindow provides if (LocalConfiguration.current.smallestScreenWidthDp < railThreshold.value) null else { section, id ->
             context.openWindow(WindowTarget.of(account, section, id))
         },
-        LocalPaneWidths provides remember(context) { PaneWidths(context.panePreferences()) },
+        LocalPaneWidths provides remember(context, account) { PaneWidths(context.panePreferences(), account.windowKey) },
     ) {
         AgentsScreen(host, signedIn.chats, selection, pins = signedIn.pins,
             // Another window has its own project, which it does not keep.
