@@ -14,6 +14,7 @@ import com.coder.agents.chats.ChatSummary
 import com.coder.agents.conversation.ConversationFeed
 import com.coder.agents.conversation.ConversationRequests
 import com.coder.agents.conversation.ConversationState
+import com.coder.agents.startedWindows
 import com.coder.agents.workspaces.BuildStatus
 import com.coder.agents.workspaces.Workspace
 import com.coder.agents.workspaces.WorkspaceAction
@@ -160,8 +161,10 @@ internal class AgentAlerts(
         if (previous != null) remove(previous)
         if (!announce) return
         val kind = turn.kind ?: return
+        // A turn that finished while the app was away is no news, and one on screen is seen.
+        val chimes = event != null && kind == NotificationKind.Finishes && chat.id !in visible
         if (kind != NotificationKind.Finishes || !enabled(NotificationKind.NeedsYou)) {
-            tell(ChatAlert(turn), live = event != null)
+            tell(ChatAlert(turn), chimes)
             return
         }
         resolve(turn.id, load = {
@@ -170,16 +173,16 @@ internal class AgentAlerts(
                 ConversationState.seed(turn.id, page).question()
             }
         }) { question ->
-            turns[turn.id]?.let { tell(ChatAlert(it, question), live = event != null) }
+            turns[turn.id]?.let { tell(ChatAlert(it, question), chimes) }
             null
         }
     }
 
-    // A turn that finished while the app was away is no news.
-    private fun tell(alert: ChatAlert, live: Boolean) {
+    private fun tell(alert: ChatAlert, chimes: Boolean) {
         display(alert)
-        if (!live || alert.turn.kind != NotificationKind.Finishes || !prefs.getBoolean(completionSoundKey, false)) return
-        if (alert.id !in visible && !(enabled(alert.kind) && notifications.audible(alert.kind))) notifications.chime()
+        // Looking for a question takes a request, and the user can leave the app or open the chat meanwhile.
+        if (!chimes || startedWindows == 0 || alert.id in visible || !prefs.getBoolean(completionSoundKey, false)) return
+        if (!enabled(alert.kind) || !notifications.audible(alert.kind)) notifications.chime()
     }
 
     suspend fun follow(feed: ConversationFeed) {
