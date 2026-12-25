@@ -23,6 +23,12 @@ the pasted path, query, or fragment. The app uses the same version policy as
 iOS: Coder v2.40.0 or newer, or a development build. The OAuth provider and
 dynamic client registration must be enabled.
 
+Before you enter an address, the page lists the last five deployments you
+signed out of on this device. Tap one to use its address, or remove it from
+the list. When a check fails, the page says what to check and shows the last
+request with its result. **Copy details** copies them for a bug report. They
+hold the address and versions, and no token.
+
 Select **Continue in Browser** to register a public client and sign in
 through the system browser with PKCE. OAuth requests stay on the HTTPS
 origin you entered. If a proxy or tunnel exposes a deployment that advertises

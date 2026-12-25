@@ -22,7 +22,7 @@
     <string name="deployment_help_browser">Use the address you see in the browser when you use Coder, for example coder.example.com.</string>
     <string name="deployment_help_admin">If you do not use Coder in a browser yet, ask your administrator for your deployment\'s address.</string>
     <string name="deployment_recent">Recent</string>
-    <string name="deployment_signed_out">Signed out %1$s</string>
+    <string name="deployment_signed_out">Signed out · %1$s</string>
     <string name="deployment_recent_remove">Remove %1$s</string>
     <string name="check_title">What to check</string>
     <string name="check_vpn">Connect to your VPN</string>

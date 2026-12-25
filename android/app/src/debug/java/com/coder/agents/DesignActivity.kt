@@ -93,6 +93,18 @@ class DesignActivity : ComponentActivity() {
                             },
                             onContinue = { screen = "03-notifications-and-lock" },
                         )
+                        "02-deployment-recent", "02-deployment-failed" -> {
+                            val failed = screen == "02-deployment-failed"
+                            val day = 86_400_000L
+                            var recents by remember {
+                                val now = System.currentTimeMillis()
+                                mutableStateOf(listOf("coder.example.com" to now - 3 * day, "staging.coder.example.com" to now - 35 * day))
+                            }
+                            DeploymentScreen(onBack = ::finish, initialAddress = if (failed) "coder.example.com" else "", check = {
+                                Discovery.Failed(Discovery.Failure.Network, it,
+                                    attempt = Discovery.Attempt("GET /api/v2/buildinfo", "Unable to resolve host \"$it\""))
+                            }, onContinue = {}, recents = recents, onRemoveRecent = { host -> recents = recents.filter { it.first != host } })
+                        }
                         "32-voice-listening", "32-voice-working", "32-voice-speaking", "32-voice-question",
                         "32-voice-failures" -> SampleVoice(screen.orEmpty(), ::finish)
                         "32-voice-settings" -> VoiceSettingsPage(::finish)

@@ -1713,3 +1713,14 @@ The product owner does not want the previews of P60 on Android: "I want it like
 web does it." A turn's files stay behind the small **Attachments** button of
 `TurnAttachments.tsx`, which now has the web's pill shape, as has **Sources**.
 There is no photo grid and no "Show in Chat", which the web does not have either.
+
+### P68 Android: help on the address screen (2026-12-25)
+
+This follows iOS, with these differences:
+
+- **Recent** lists only deployments this device signed out of, the last five.
+  Saved ones are under **Switch deployment**. Removing a saved deployment there
+  also keeps it off this list.
+- Tapping a recent deployment only fills in its address. The check then starts
+  by itself, as it does after typing.
+- A button removes a recent deployment, where iOS uses a swipe.
