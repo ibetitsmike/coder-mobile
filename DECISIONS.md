@@ -1702,3 +1702,10 @@ This follows P61 for iOS, with these differences:
   does not offer a chat for sharing that is hidden there.
 - An ID in a share counts only if the app offered that chat itself.
 - There is no list of all chats in the share sheet, as PR #198 adds on iOS.
+
+### P67 Android keeps the web's attachments (2026-12-25)
+
+The product owner does not want the previews of P60 on Android: "I want it like
+web does it." A turn's files stay behind the small **Attachments** button of
+`TurnAttachments.tsx`, which now has the web's pill shape, as has **Sources**.
+There is no photo grid and no "Show in Chat", which the web does not have either.

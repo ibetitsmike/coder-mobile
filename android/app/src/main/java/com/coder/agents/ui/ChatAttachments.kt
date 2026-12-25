@@ -25,8 +25,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
@@ -436,16 +438,31 @@ private fun WorkspaceUploadChip(upload: WorkspaceUpload) {
 
 private const val stackSize = 3
 
+/** The small buttons under an answer (TurnAttachments.tsx, WebSearchSources.tsx). */
+@Composable
+internal fun TurnPill(onClick: () -> Unit, label: String, modifier: Modifier = Modifier, leadingIcon: (@Composable () -> Unit)? = null) {
+    val colors = CoderTheme.colors
+    Surface(onClick, modifier.semantics { role = Role.Button }, shape = CircleShape, color = colors.surfaceSecondary,
+        contentColor = colors.contentSecondary) {
+        Row(Modifier.heightIn(min = 32.dp).padding(start = if (leadingIcon == null) 12.dp else 6.dp, end = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            leadingIcon?.invoke()
+            Text(label, style = CoderTheme.type.caption)
+        }
+    }
+}
+
 @Composable
 internal fun TurnAttachments(attachments: List<ChatAttachment>) {
     var expanded by remember { mutableStateOf(false) }
     val files = rememberStoredFiles(attachments)
     val colors = CoderTheme.colors
     val count = stringResource(R.string.attach_count, attachments.size)
-    AssistChip(onClick = { expanded = true }, modifier = Modifier.semantics { contentDescription = count },
+    TurnPill({ expanded = true }, stringResource(R.string.attach_title), Modifier.semantics { contentDescription = count },
         leadingIcon = {
             Row(horizontalArrangement = Arrangement.spacedBy((-6).dp)) {
-                val ring = Modifier.border(1.dp, colors.borderDefault, CircleShape)
+                // Parts two overlapping files, and is the pill itself around one.
+                val ring = Modifier.border(1.dp, colors.surfaceSecondary, CircleShape)
                 for (file in files.take(stackSize)) key(file) {
                     Box(ring) { FileTile(file, if (file.media.rasterImage) rememberPreview(file, thumbnail = true) else FilePreview(), 20.dp, CircleShape) }
                 }
@@ -454,7 +471,7 @@ internal fun TurnAttachments(attachments: List<ChatAttachment>) {
                     Text("+${files.size - stackSize}", style = CoderTheme.type.caption.copy(fontSize = 10.sp))
                 }
             }
-        }, label = { Text(stringResource(R.string.attach_title), style = CoderTheme.type.caption) })
+        })
     if (expanded) AgentSheet({ expanded = false }) {
         Text(stringResource(R.string.attach_title), Modifier.padding(horizontal = 16.dp), style = CoderTheme.type.barTitle)
         LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
