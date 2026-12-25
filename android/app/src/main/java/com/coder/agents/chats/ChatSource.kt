@@ -176,6 +176,8 @@ internal class DeploymentChats(
             }
             observe(event.chat, event.kind)
             onUpdate(event)
+            // Archiving on another device sends this too.
+            if (event.kind == "deleted") onArchived(event.chat.id)
         }
     }
 }
