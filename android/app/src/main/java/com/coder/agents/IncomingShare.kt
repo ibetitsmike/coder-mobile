@@ -21,8 +21,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
-/** As in iOS's share sheet: this many pictures, and this many other files. */
-internal const val sharedFileLimit = 10
+/** As in iOS's share sheet: this many pictures, and this many other files. The message for more names it. */
+private const val sharedFileLimit = 10
 
 internal fun Intent.sharedContent(): IncomingShare? {
     if (action != Intent.ACTION_SEND && action != Intent.ACTION_SEND_MULTIPLE) return null

@@ -187,8 +187,7 @@ private fun OpenEntry(target: AppEntry, entries: AppEntries, signedIn: SignedIn,
             val files = if (target.tooMany) null else target.files(context)
             if (entries.pending !== target) return@LaunchedEffect
             if (files == null || files.sharesTooMany()) {
-                val message = if (files == null && !target.tooMany) context.getString(R.string.attach_failed_read)
-                    else context.getString(R.string.share_too_many, sharedFileLimit)
+                val message = if (files == null && !target.tooMany) R.string.attach_failed_read else R.string.share_too_many
                 files.orEmpty().forEach { (it.source as? SharedFile)?.file?.delete() }
                 Toast.makeText(context, message, Toast.LENGTH_LONG).show()
                 entries.clear()
