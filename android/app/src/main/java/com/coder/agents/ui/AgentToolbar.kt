@@ -58,7 +58,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.coder.agents.R
 import com.coder.agents.chats.ChatFilters
-import com.coder.agents.chats.ProjectActivityKind
 import com.coder.agents.chats.ProjectScope
 import com.coder.agents.ui.theme.CoderTheme
 
@@ -222,7 +221,7 @@ private fun ScopeHeading(
             }
             if (projects.size > visible.size) DropdownMenuItem(
                 text = { Text(stringResource(R.string.toolbar_all_projects, projects.size), style = type.body) },
-                trailingIcon = if (projects.none { it !in visible && scope.mark(it) == ProjectActivityKind.Unread }) null else ({ UnreadDot() }),
+                trailingIcon = if (scope.unreadOutside(visible)) ({ UnreadDot() }) else null,
                 onClick = { menuOpen = false; showAll = true },
             )
             if (canCreateProject) DropdownMenuItem(

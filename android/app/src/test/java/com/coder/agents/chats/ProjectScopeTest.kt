@@ -57,6 +57,15 @@ class ProjectScopeTest {
         assertFalse(ProjectScope(projects, null, chats = here).unreadElsewhere)
     }
 
+    @Test fun `unread chats of a working project outside the menu still count`() {
+        val busy = ProjectSummary("e", ownRunning = true, ownUnreadCount = 1)
+        val scope = ProjectScope(projects, null, summaries = listOf(busy))
+        assertEquals(ProjectActivityKind.Thinking, scope.mark(projects.last()))
+        assertTrue(scope.unreadOutside(projects.take(3)))
+        assertFalse(scope.unreadOutside(projects))
+        assertFalse("a project the app does not list", ProjectScope(projects, null, summaries = listOf(busy.copy(projectId = "x"))).unreadOutside(emptyList()))
+    }
+
     @Test fun `a saved name shows until the projects load and goes with the scope`() {
         assertEquals("Saved", ProjectScope(emptyList(), "a", savedName = "Saved").name)
         assertEquals("Project a", ProjectScope(projects, "a", savedName = "Saved").name)

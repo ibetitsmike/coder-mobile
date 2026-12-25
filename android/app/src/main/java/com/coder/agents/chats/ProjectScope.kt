@@ -52,6 +52,9 @@ internal class ProjectScope(
         chats.any { it.unread && !it.archived && where(it.projectId) }
 
     val anyUnread = unread { true }
+
+    /** A mark can hide unread chats behind working or needs attention, so this does not use it. */
+    fun unreadOutside(shown: List<ChatProject>) = unread { id -> projects.any { it.id == id && it !in shown } }
     val unreadElsewhere = id != null && unread { it != id }
 
     /** Pinned projects first. Those that do not fit leave their row to "All projects", but never the open or the recent ones first. */
