@@ -63,7 +63,8 @@ public struct PaneDivider: View {
     }
 
     public var body: some View {
-        Rectangle().fill(CoderColor.border).frame(width: 1)
+        Color.clear.frame(width: 1)
+            .background { CoderColor.border.ignoresSafeArea(.container, edges: .bottom) }
             .overlay {
                 Capsule().fill(hovered ? CoderColor.contentPrimary : CoderColor.contentSecondary)
                     .frame(width: 4, height: 42)
