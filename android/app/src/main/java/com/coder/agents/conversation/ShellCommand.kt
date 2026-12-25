@@ -1,5 +1,7 @@
 package com.coder.agents.conversation
 
+import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
 
 internal data class ShellCommand(
@@ -11,6 +13,10 @@ internal data class ShellCommand(
     val durationMs: Double?,
     val signal: String?,
     val processRunning: Boolean,
+    /** What a `bash` call says it does. It labels the call in place of the command. */
+    val description: String = "",
+    /** What the server says about a `bash` call. */
+    val note: String = "",
 ) {
     val duration get() = formatShellDurationMs(durationMs)
 }
@@ -46,3 +52,48 @@ internal fun shellCommand(args: JSONObject?, result: JSONObject?, signals: Map<S
     return ShellCommand(command, result.string("output").trim(), result.string("error").trim().ifEmpty { result.string("message").trim() },
         result.number("exit_code")?.toInt(), backgrounded, duration, signal, poll && result?.opt("running") == true && signal != "kill")
 }
+
+/**
+ * Whether the call runs a command: `execute`, or the server's `bash` (DECISIONS O17). A client tool
+ * can be named bash too, with other arguments. The description streams after the command.
+ */
+internal fun MessageBlock.Tool.isShellCall(running: Boolean): Boolean = when (name) {
+    "execute" -> true
+    "bash" -> args.fields().let { it?.opt("command") is String && (running || it.opt("description") is String) }
+    else -> false
+}
+
+/** The command of a shell call, or the one a `process_output` call polls. */
+internal fun MessageBlock.Tool.shell(result: ToolResult?, running: Boolean, signals: Map<String, String>): ShellCommand? {
+    val poll = name == "process_output"
+    if (!poll && !isShellCall(running)) return null
+    // An image that a server tool returned holds the result of the command as text.
+    val value = if (name == "bash" && result?.media != null) Payload(result.media.text, false) else result?.value
+    val input = args.fields()
+    val fields = value.fields()
+    val shell = shellCommand(input, fields, signals, poll)
+    if (name != "bash") return if (fields == null) shell.copy(output = value?.raw.orEmpty()) else shell
+    // A command that ran one server tool has the result of that tool, which has no exit code.
+    val command = fields?.opt("exit_code") is Number
+    val output = if (command || result?.streaming != false || shell.output.isNotEmpty() || shell.error.isNotEmpty()) shell.output
+        else value.formatted()
+    return shell.copy(output = output, description = input.string("description").trim(),
+        note = if (command) fields.string("note").trim() else "")
+}
+
+// formatResultOutput (tools/utils.ts).
+private fun Payload?.formatted(): String {
+    val text = this?.raw?.trim().orEmpty()
+    return try {
+        when (text.firstOrNull()) {
+            '{' -> JSONObject(text).let { it.string("content").trim().ifEmpty { it.toString(2).plainSlashes() } }
+            '[' -> JSONArray(text).toString(2).plainSlashes()
+            else -> text
+        }
+    } catch (_: JSONException) {
+        text
+    }
+}
+
+// Android's JSON writer escapes every slash.
+private fun String.plainSlashes() = replace("\\/", "/")

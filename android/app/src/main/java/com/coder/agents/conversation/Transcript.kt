@@ -136,7 +136,9 @@ internal class Transcript(
 
         private fun hidden(block: MessageBlock): Boolean {
             if (block !is MessageBlock.Tool) return false
-            if (block.name == "execute") return block.args.fields().string("command").isBlank()
+            if (block.isShellCall(running(block))) return block.args.fields().string("command").isBlank()
+            // Until its first argument arrives, a bash call can still be a command.
+            if (block.name == "bash" && running(block) && block.args?.acceptsDelta != false) return block.args.fields().let { it == null || it.length() == 0 }
             return when (childAction(block.name)) {
                 null, ChildAction.Spawn -> false
                 else -> running(block) && block.args.fields().string("chat_id").isBlank() &&

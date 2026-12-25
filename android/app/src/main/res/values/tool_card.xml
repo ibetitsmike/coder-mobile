@@ -5,6 +5,7 @@
     <string name="tool_command_ran">Ran %1$s</string>
     <string name="tool_command_failed">Failed to run %1$s</string>
     <string name="tool_command_background">Started %1$s in the background</string>
+    <string name="tool_bash_background">%1$s (in the background)</string>
     <string name="tool_command_duration">for %1$s</string>
     <string name="tool_process_checking">Checking %1$s</string>
     <string name="tool_process_checked">Checked %1$s</string>

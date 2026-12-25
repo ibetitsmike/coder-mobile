@@ -405,6 +405,23 @@ glyph and label in sentence case and the body font, then the workspace
 is gray; the other statuses keep their color. The handoff drew the label in
 monospaced capitals. The iPad header keeps its glyph beside the title.
 
+### O17 Both apps show the server's `bash` tool as a command (2026-12-25)
+
+Mike's server runs every agent step as a `bash` call (ibetitsmike/coder#832).
+The tool is newer than the pinned web source and not in coder/coder. The apps
+follow `ForkBashTool.tsx` and `forkBashRenderData.ts` in ibetitsmike/coder:
+
+- The card, its receipt line and voice mode name the call by its
+  `description`, with "(in the background)" when it is. While the description
+  is empty, the labels of `execute` apply. The rest is the `execute` card.
+- A result without a numeric `exit_code` comes from a server tool that the
+  command ran, and shows formatted as the output. An image keeps the command's
+  result in its text. The server's `note` shows below the output.
+- A client tool can also be named `bash`. Without a `command` string, or
+  without a `description` once it ended, it keeps the generic card.
+- A tool that runs through `bash`, such as `coder tool edit_files`, has no card
+  of its own yet, so its diff does not show.
+
 ## Parity choices
 
 Calls made to match the web where the product owner may want something

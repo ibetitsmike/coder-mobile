@@ -114,11 +114,9 @@ private fun ConversationTool(tool: MessageBlock.Tool, result: ToolResult?, runni
         }
         return
     }
-    if (name == "execute" || name == "process_output") {
-        val shell = remember(args, output, transcript.signals, name) {
-            shellCommand(args, output, transcript.signals, poll = name == "process_output")
-        }
-        ShellTool(tool, shell, result?.value?.raw?.takeIf { output == null }, running, failed, prefs.shell)
+    val shell = remember(tool, result, running, transcript.signals) { tool.shell(result, running, transcript.signals) }
+    if (shell != null) {
+        ShellTool(tool, shell, result?.media, running, failed, prefs.shell)
         return
     }
     if (name == "edit_files" || name == "write_file") {
