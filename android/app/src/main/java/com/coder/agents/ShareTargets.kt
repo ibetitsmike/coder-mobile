@@ -12,6 +12,8 @@ import kotlinx.coroutines.withContext
 private const val prefix = "chat:"
 private const val category = "com.coder.agents.SHARE_CHAT"
 private const val keptTargets = 4
+// New chat and Workspaces from shortcuts.xml, and Needs you.
+private const val otherShortcuts = 3
 
 /**
  * The chats the share sheet offers beside the apps: those the user opened last on the open
@@ -24,21 +26,23 @@ internal class ShareTargets(private val context: Context) {
 
     /** `account` is a [windowKey], which names no deployment. */
     suspend fun offer(account: String, chat: String, title: String) = quietly {
-        manager.pushDynamicShortcut(ShortcutInfo.Builder(context, id(account, chat))
+        val id = id(account, chat)
+        // At its limit Android would drop a shortcut by rank, which can be another one of the app's.
+        val kept = minOf(keptTargets, manager.maxShortcutCountPerActivity - otherShortcuts).coerceAtLeast(1)
+        remove(all.filter { it.id != id }.sortedWith(compareBy({ !it.isDynamic }, { it.rank })).drop(kept - 1))
+        manager.pushDynamicShortcut(ShortcutInfo.Builder(context, id)
             .setShortLabel(title.ifBlank { context.getString(R.string.app_name) })
             .setIcon(Icon.createWithResource(context, R.drawable.shortcut_chat))
             .setIntent(Intent(Intent.ACTION_VIEW, "${AppLink.PREFIX}chat/$chat".toUri(), context, MainActivity::class.java))
             .setCategories(setOf(category)).setLongLived(true)
-            // Behind "Needs you" in the launcher's menu.
-            .setRank(1).build())
-        // At its limit Android would drop a shortcut by rank, which can be another one of the app's.
-        remove(all.sortedByDescending { it.lastChangedTimestamp }.drop(keptTargets))
+            // The latest chat first, but behind "Needs you" in the launcher's menu.
+            .setRank(if (manager.dynamicShortcuts.any { it.id == needsYouId }) 1 else 0).build())
     }
 
-    suspend fun forget(account: String, chat: String) = quietly { remove(all.filter { it.id == id(account, chat) }) }
+    suspend fun forget(account: String, chat: String) = quietly { withdraw { it == id(account, chat) } }
 
     /** Titles stay only while their deployment is open and the app has no lock. */
-    suspend fun keepOnly(account: String?) = quietly { remove(all.filter { account == null || !it.id.startsWith("$prefix$account:") }) }
+    suspend fun keepOnly(account: String?) = quietly { withdraw { account == null || !it.startsWith("$prefix$account:") } }
 
     /** The chat of a shortcut that this app offered. Any app can put an ID in a share. */
     suspend fun chat(account: String, shortcut: String): String? {
@@ -47,6 +51,14 @@ internal class ShareTargets(private val context: Context) {
     }
 
     private fun id(account: String, chat: String) = "$prefix$account:$chat"
+
+    private fun withdraw(matches: (String) -> Boolean) {
+        remove(all.filter { matches(it.id) })
+        // Only the user can take a shortcut off the Home Screen, but its title can go.
+        val name = context.getString(R.string.app_name)
+        val pinned = manager.pinnedShortcuts.filter { it.id.startsWith(prefix) && matches(it.id) && it.shortLabel != name }
+        if (pinned.isNotEmpty()) manager.updateShortcuts(pinned.map { ShortcutInfo.Builder(context, it.id).setShortLabel(name).build() })
+    }
 
     private fun remove(shortcuts: List<ShortcutInfo>) {
         if (shortcuts.isNotEmpty()) manager.removeLongLivedShortcuts(shortcuts.map { it.id })
