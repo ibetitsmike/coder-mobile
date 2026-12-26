@@ -1,5 +1,6 @@
 package com.coder.agents.conversation
 
+import androidx.compose.runtime.Immutable
 import com.coder.agents.chats.ChatStatus
 import com.coder.agents.wire.optional
 import com.coder.agents.wire.partTime
@@ -10,14 +11,21 @@ import org.json.JSONObject
 internal data class ChatMessage(val id: Long, val role: String, val content: MessageContent, val queuedId: Long? = null,
     val usage: TokenUsage? = null, val model: String? = null, val draft: ComposerDraft? = null,
     val fileIds: List<String> = emptyList(), private val hiddenPrompt: Boolean = false,
-    val createdAt: Instant? = null) {
+    val createdAt: Instant? = null, val server: ServerRow? = null) {
     // Empty prompts separate turns, but hidden metadata can also decode to zero blocks.
     val startsTurn get() = role == "user" && !hiddenPrompt
 }
 internal data class QueuedMessage(val id: Long, val behavior: String, val content: MessageContent, val editing: Boolean,
-    val model: String? = null, val draft: ComposerDraft? = null)
+    val model: String? = null, val draft: ComposerDraft? = null, val server: ServerRow? = null)
 internal data class TurnError(val message: String?)
 internal data class TurnRetry(val attempt: Int, val error: String, val retryingAt: String?)
+
+@Immutable
+internal class ServerRow(val json: JSONObject) {
+    // Two rows with the same decoded content are the same message, regardless of JSON identity.
+    override fun equals(other: Any?): Boolean = other is ServerRow
+    override fun hashCode(): Int = 0
+}
 
 internal data class ConversationState(
     val chatId: String,
@@ -34,6 +42,7 @@ internal data class ConversationState(
     val pending: PendingTurns = PendingTurns.seed(messages, queue),
     private val turnCompleted: Boolean = false,
     val promptRevision: Long = 0,
+    val turnStartId: Long? = null,
 ) {
     val shownLive get() = if (pending.editedId == null) live else MessageContent()
     val shownMessages get() = pending.messages(messages)
@@ -48,7 +57,8 @@ internal data class ConversationState(
         if (requestedAtReset != resetVersion) return this
         val before = messages.firstOrNull()?.id ?: return this
         val earlier = page.messages().filter { it.id < before }
-        return copy(messages = earlier + messages, hasMore = earlier.isNotEmpty() && page.optBoolean("has_more"))
+        return copy(messages = earlier + messages, hasMore = earlier.isNotEmpty() && page.optBoolean("has_more"),
+            turnStartId = page.turnStartId())
     }
 
     fun frame(text: String): ConversationState {
@@ -115,7 +125,7 @@ internal data class ConversationState(
 
     companion object {
         fun seed(chatId: String, page: JSONObject) = ConversationState(chatId, page.messages(), page.queue(),
-            page.optBoolean("has_more"), page.optLong("snapshot_version"))
+            page.optBoolean("has_more"), page.optLong("snapshot_version"), turnStartId = page.turnStartId())
     }
 }
 
@@ -126,7 +136,7 @@ private fun JSONObject.message(): ChatMessage {
     val draft = if (role == "user" && id > 0 && !id.isPendingId()) parts?.editableDraft(history = true) else null
     return ChatMessage(id, role, parts.content(), if (isNull("queued_message_id")) null else getLong("queued_message_id"),
         contextUsage(), optional("model_config_id"), draft, parts.referencedChatFiles(),
-        role == "user" && parts.hidesTurn(), partTime("created_at"))
+        role == "user" && parts.hidesTurn(), partTime("created_at"), ServerRow(this))
 }
 
 private fun JSONArray?.hidesTurn(): Boolean {
@@ -159,6 +169,9 @@ private fun JSONObject.queue(): List<QueuedMessage> {
         val parts = row.optJSONArray("content")
         QueuedMessage(row.getLong("id"), row.getString("busy_behavior"), parts.content(),
             !row.isNull("editing_since"), row.optional("model_config_id"),
-            parts?.editableDraft())
+            parts?.editableDraft(), ServerRow(row))
     }
 }
+
+private fun JSONObject.turnStartId(): Long? =
+    if (has("turn_start_id") && !isNull("turn_start_id")) getLong("turn_start_id") else null
