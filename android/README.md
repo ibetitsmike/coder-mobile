@@ -450,6 +450,7 @@ Changing organizations keeps your prompt, clears both selections and asks
 before removing attachments tied to the previous organization.
 The first message uses the deployment's available models and your personal
 root override when applicable. Tap the model name to choose another model.
+**Favorites** lists the models you starred. Stars sync with your account.
 **Recent** lists the last three models you sent a message with on this device.
 The model list stays open so you can adjust **Effort** at the bottom when
 supported. Tap the checkmark to close it. Bars beside the model name show

@@ -2,6 +2,11 @@
     <string name="picker_title">Choose a model</string>
     <string name="picker_search">Search models</string>
     <string name="picker_recent">Recent</string>
+    <string name="picker_favorites">Favorites</string>
+    <string name="picker_favorite">Add to favorites: %1$s</string>
+    <string name="picker_unfavorite">Remove from favorites: %1$s</string>
+    <string name="picker_favorites_failed">Could not load favorites.</string>
+    <string name="picker_favorites_save_failed">Failed to save favorite models.</string>
     <string name="picker_empty">No models found.</string>
     <string name="picker_note">Models come from your deployment. Admins choose which appear here.</string>
     <string name="picker_effort">Effort</string>
