@@ -1768,6 +1768,9 @@ leads (#239).
   date and time. That keeps dates out of the chat. On iPad the answer's menu has
   it too.
 - A screen reader reads the label as "Finished" with the full date and time.
+- On iOS the row starts with Copy message (#271), by the web's rule: the
+  message has text, no files, and ends in text. Answers of earlier turns have it
+  too. Android already had it.
 
 ### P71 Working diffs can show the lines around a change (2026-12-26)
 

@@ -879,6 +879,7 @@ struct TimelineRowView: View {
                 }
                 if !inWorkingBlock {
                     TurnPills(
+                        copyText: answerCopyText(entry.parsed),
                         attachments: transcript.turnAttachments[row.id],
                         sources: transcript.turnSources[row.id] ?? [],
                         completedAt: transcript.turnTimes.shown(under: row.id),

@@ -1082,6 +1082,9 @@ enum ScreenHarness {
         Route(ids: ["Attachments-TurnPill"]) { _ in
             AnyView(AttachmentsHarness.turnPill())
         },
+        Route(ids: ["Debug-TurnActions"]) { _ in
+            AnyView(AttachmentsHarness.turnActions())
+        },
         Route(ids: ["Attachments-TurnPill-Many"]) { _ in
             AnyView(AttachmentsHarness.turnPillMany())
         },

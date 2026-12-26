@@ -124,6 +124,20 @@ private func renderableContentState(_ parsed: ParsedMessageContent) -> Renderabl
     )
 }
 
+/// What Copy message under an answer copies, or nil when it has no button
+/// (`hasCopyableContent`, `messageHelpers.ts:187-196`). An answer that ends in
+/// a tool card has none, as the button would sit under the card.
+func answerCopyText(_ parsed: ParsedMessageContent) -> String? {
+    let hasFiles = parsed.blocks.contains {
+        switch $0 {
+        case .file, .workspaceFileReference: true
+        default: false
+        }
+    }
+    guard !isBlank(parsed.markdown), !hasFiles, renderableContentState(parsed).endsWithResponseBlock else { return nil }
+    return parsed.markdown
+}
+
 /// `messageHelpers.ts:125-161`.
 func shouldHideTimelineEntry(message: ChatMessage, parsed: ParsedMessageContent) -> Bool {
     let parts = message.content ?? []

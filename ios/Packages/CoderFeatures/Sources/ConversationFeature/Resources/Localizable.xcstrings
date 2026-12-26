@@ -3202,6 +3202,17 @@
         }
       }
     },
+    "message.copied": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copied"
+          }
+        }
+      }
+    },
     "message.copy": {
       "extractionState": "manual",
       "localizations": {
