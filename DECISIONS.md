@@ -1907,3 +1907,6 @@ changes.
 - **Chats:** New chat and the composer's workspace list leave it out.
 - Nothing else reads the template's settings there. The row is never outdated
   and has no required version.
+- **iOS:** the list refreshes only while it is on screen, so an open page closes
+  by itself on an iPad but not on a phone. The iPad's "Recently used" list leaves
+  these workspaces out.
