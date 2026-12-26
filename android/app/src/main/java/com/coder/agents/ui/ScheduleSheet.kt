@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import com.coder.agents.R
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.ui.theme.CoderTheme
+import com.coder.agents.workspaces.AutostartForm
 import com.coder.agents.workspaces.ScheduleModel
 import com.coder.agents.workspaces.ScheduleProblem
 import com.coder.agents.workspaces.TemplateSchedule
@@ -91,7 +92,9 @@ internal fun ScheduleSheet(model: ScheduleModel, row: Workspace, canEdit: Boolea
                 template != null -> {
                     if (canEdit == false) Hint(stringResource(R.string.schedule_no_permission))
                     val enabled = canEdit == true && !model.saving
-                    AutostartSection(model, template, enabled && template.autostart)
+                    AutostartSection(model.autostart, R.string.schedule_autostart_detail, model.startProblem, enabled && template.autostart,
+                        R.string.schedule_autostart_blocked.takeIf { !template.autostart }, template.days,
+                        onSwitch = model::setAutostart, onEdit = { model.autostart = it })
                     AutostopSection(model, template, enabled && template.autostop)
                     model.saveError?.let { SaveError(it) }
                     if (canEdit != false && (template.autostart || template.autostop)) {
@@ -107,42 +110,45 @@ internal fun ScheduleSheet(model: ScheduleModel, row: Workspace, canEdit: Boolea
     }
 }
 
+// The account's default shows the fields of a part that is off too
+// (keepsFields). Editing one of them turns the part on.
 @Composable
-private fun AutostartSection(model: ScheduleModel, template: TemplateSchedule, enabled: Boolean) {
-    val form = model.autostart
-    val editable = enabled && form.on
+internal fun AutostartSection(form: AutostartForm, detail: Int, problem: ScheduleProblem?, enabled: Boolean, blocked: Int? = null,
+    days: Set<DayOfWeek> = DayOfWeek.entries.toSet(), keepsFields: Boolean = false, onSwitch: (Boolean) -> Unit, onEdit: (AutostartForm) -> Unit) {
+    val shown = form.on || keepsFields
+    val editable = enabled && shown
+    val fade = Modifier.alpha(if (form.on) 1f else 0.6f)
     var pickingTime by remember { mutableStateOf(false) }
     var pickingZone by remember { mutableStateOf(false) }
-    ScheduleSection(R.string.schedule_autostart, stringResource(R.string.schedule_autostart_detail)) {
+    ScheduleSection(R.string.schedule_autostart, stringResource(detail)) {
         SettingsGroup {
-            ScheduleSwitch(R.string.schedule_autostart_enable,
-                R.string.schedule_autostart_blocked.takeIf { !template.autostart }, form.on, enabled, model::setAutostart)
-            if (form.on) {
+            ScheduleSwitch(R.string.schedule_autostart_enable, blocked, form.on, enabled, onSwitch)
+            if (shown) Column(fade) {
                 HorizontalDivider(color = CoderTheme.colors.borderDefault)
                 ValueRow(R.string.schedule_time, form.time?.let { timeText(it) } ?: stringResource(R.string.schedule_not_set), editable) { pickingTime = true }
                 HorizontalDivider(color = CoderTheme.colors.borderDefault)
                 ValueRow(R.string.schedule_zone, form.zone, editable) { pickingZone = true }
             }
         }
-        if (form.on) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (shown) FlowRow(fade, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val locale = LocalConfiguration.current.locales[0]
             for (day in DayOfWeek.entries) {
                 val picked = day in form.days
                 val name = day.getDisplayName(TextStyle.FULL_STANDALONE, locale)
                 AgentChip(day.getDisplayName(TextStyle.SHORT_STANDALONE, locale), picked,
-                    { model.autostart = form.copy(days = if (picked) form.days - day else form.days + day) },
-                    Modifier.semantics { contentDescription = name }, enabled = editable && day in template.days)
+                    { onEdit(form.copy(days = if (picked) form.days - day else form.days + day)) },
+                    Modifier.semantics { contentDescription = name }, enabled = editable && day in days)
             }
         }
-        model.startProblem?.let { ProblemText(it) }
+        problem?.let { ProblemText(it) }
     }
     if (pickingTime && editable) TimeDialog(form.time ?: LocalTime.of(9, 30), { pickingTime = false }) {
         pickingTime = false
-        model.autostart = form.copy(time = it)
+        onEdit(form.copy(time = it))
     }
     if (pickingZone && editable) ZonePicker(form.zone, { pickingZone = false }) {
         pickingZone = false
-        model.autostart = form.copy(zone = it)
+        onEdit(form.copy(zone = it))
     }
 }
 
@@ -174,18 +180,18 @@ private fun AutostopSection(model: ScheduleModel, template: TemplateSchedule, en
 }
 
 @Composable
-private fun ScheduleSection(title: Int, detail: String, content: @Composable () -> Unit) {
+internal fun ScheduleSection(title: Int, detail: String?, content: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(stringResource(title), Modifier.semantics { heading() }, style = CoderTheme.type.listTitle)
-            Text(detail, style = CoderTheme.type.caption, color = CoderTheme.colors.contentSecondary)
+            if (detail != null) Text(detail, style = CoderTheme.type.caption, color = CoderTheme.colors.contentSecondary)
         }
         content()
     }
 }
 
 @Composable
-private fun ScheduleSwitch(title: Int, blocked: Int?, checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
+internal fun ScheduleSwitch(title: Int, blocked: Int?, checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
         .heightIn(min = 56.dp).padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -275,7 +281,7 @@ internal fun ScheduleRestartDialog(onDismiss: () -> Unit, onRestart: () -> Unit)
 }
 
 @Composable
-private fun Hint(text: String) =
+internal fun Hint(text: String) =
     Text(text, Modifier.padding(horizontal = 4.dp), style = CoderTheme.type.bodySmall, color = CoderTheme.colors.contentSecondary)
 
 @Composable
@@ -292,7 +298,7 @@ private fun problemText(problem: ScheduleProblem) = stringResource(when (problem
 })
 
 @Composable
-private fun SaveError(error: Exception) {
+internal fun SaveError(error: Exception) {
     val http = error as? HttpFailure
     Box(Modifier.padding(horizontal = 4.dp).semantics { liveRegion = LiveRegionMode.Assertive }) {
         ErrorLines(http?.apiMessage?.ifBlank { null } ?: stringResource(R.string.schedule_failed), http?.detail)
@@ -300,7 +306,7 @@ private fun SaveError(error: Exception) {
 }
 
 @Composable
-private fun timeText(time: LocalTime): String {
+internal fun timeText(time: LocalTime): String {
     val locale = LocalConfiguration.current.locales[0]
     val skeleton = if (DateFormat.is24HourFormat(LocalContext.current)) "Hm" else "hma"
     return remember(time, locale, skeleton) {
@@ -309,7 +315,7 @@ private fun timeText(time: LocalTime): String {
 }
 
 @Composable
-private fun durationText(millis: Long): String {
+internal fun durationText(millis: Long): String {
     val total = millis / 60_000
     val days = (total / 1_440).toInt()
     val hours = (total / 60 % 24).toInt()

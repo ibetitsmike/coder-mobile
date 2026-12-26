@@ -3,6 +3,7 @@ package com.coder.agents
 import android.app.Application
 import android.content.Intent
 import android.content.SharedPreferences
+import android.widget.Toast
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -53,6 +54,7 @@ import com.coder.agents.git.DiffStyle
 import com.coder.agents.terminal.TerminalHost
 import com.coder.agents.terminal.TerminalTarget
 import com.coder.agents.ui.PreviewProfiles
+import com.coder.agents.workspaces.DefaultScheduleModel
 import com.coder.agents.workspaces.WorkspaceBuilds
 import com.coder.agents.workspaces.WorkspaceController
 import com.coder.agents.workspaces.WorkspaceQuery
@@ -134,6 +136,7 @@ internal class SignedIn(
     val usage = UsageFeed(session)
     val proxies = WorkspaceProxies(session, read, save)
     val settingsRows = SettingsRows(session)
+    val defaultSchedule = DefaultScheduleModel(session, writes) { Toast.makeText(application, it, Toast.LENGTH_SHORT).show() }
     val skills = SkillDirectory(session)
     val projectScope = ProjectScopeStore(read, save)
     private val pages = WorkspaceRequests(session.account.origin)

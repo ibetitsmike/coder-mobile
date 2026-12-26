@@ -55,7 +55,7 @@ import okhttp3.HttpUrl
 // Sign out must stay in reach on a slow network.
 private const val settingsWait = 3_000L
 
-private enum class SettingsRoute { General, Agents, Skills, Compaction, Mcp, Secrets, Notifications, Usage, Proxy, Voice }
+private enum class SettingsRoute { General, Agents, Skills, Compaction, Mcp, Secrets, Notifications, Usage, Proxy, Voice, Schedule }
 
 @Composable
 internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollState,
@@ -80,6 +80,7 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
             SettingsRoute.Usage -> UsageSettings(account.usage, back)
             SettingsRoute.Proxy -> WorkspaceProxySettings(account.proxies, back)
             SettingsRoute.Voice -> VoiceSettingsPage(back)
+            SettingsRoute.Schedule -> DefaultSchedulePage(account.defaultSchedule, back)
         }
         return
     }
@@ -120,11 +121,14 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
         launch {
             account.proxies.refetchIfStale()
         }
+        launch {
+            account.defaultSchedule.loadOrRefresh()
+        }
         delay(settingsWait)
         waited = true
     }
     val proxies by account.proxies.state.collectAsState()
-    Crossfade(waited || rows.known && account.usage.answered && proxies.loaded, animationSpec = tween(150)) { ready ->
+    Crossfade(waited || rows.known && account.usage.answered && proxies.loaded && account.defaultSchedule.answered, animationSpec = tween(150)) { ready ->
         if (!ready) return@Crossfade SettingsLoading()
         // Fixed while the page is open. A later answer counts the next time it opens.
         val secretsShown = remember { rows.secrets == true }
@@ -132,6 +136,7 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
         val manageShown = remember { rows.managesAgents && !demo }
         val usageShown = remember { account.usage.hasUsage }
         val proxyShown = remember { proxies.offersChoice }
+        val scheduleShown = remember { account.defaultSchedule.offered == true }
         val voicePause = remember { if (context.offersVoice()) VoiceSettings.load(context.voicePreferences()).pause else null }
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets(top = 44.dp)))
             .verticalScroll(scroll).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -167,14 +172,19 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
                 if (secretsShown) SettingsLink(R.string.secrets_title) { route = SettingsRoute.Secrets }
                 if (manageShown) DashboardLink(R.string.settings_manage_agents, origin.resolve("/ai/settings/coder-agents")!!)
             }
-            if (!demo) {
+            if (!demo || scheduleShown) {
                 Text(stringResource(R.string.settings_user), Modifier.semantics { heading() }, style = type.label, color = colors.contentSecondary)
                 SettingsGroup {
-                    DashboardLink(R.string.settings_profile, origin.resolve("/settings/account")!!)
-                    DashboardLink(R.string.lock_group, origin.resolve("/settings/security")!!)
-                    SettingsLink(R.string.settings_notifications,
+                    if (!demo) {
+                        DashboardLink(R.string.settings_profile, origin.resolve("/settings/account")!!)
+                        DashboardLink(R.string.lock_group, origin.resolve("/settings/security")!!)
+                    }
+                    if (scheduleShown) SettingsLink(R.string.default_schedule_title) { route = SettingsRoute.Schedule }
+                    if (!demo) SettingsLink(R.string.settings_notifications,
                         value = stringResource(R.string.settings_count, notifications, NotificationKind.entries.size)) { route = SettingsRoute.Notifications }
                 }
+            }
+            if (!demo) {
                 Text(stringResource(R.string.lock_group), style = type.label, color = colors.contentSecondary)
                 SwitchGroup(listOf(SwitchRowSpec(R.string.lock_title, R.string.lock_sub,
                     secure && account.lockEnabled, secure, account::lock)))

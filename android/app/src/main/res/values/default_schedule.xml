@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="default_schedule_title">Workspace schedule</string>
+    <string name="default_schedule_description">Set when your workspaces start and stop automatically. A template will override it.</string>
+    <string name="default_schedule_start_stop">Starts at %1$s %2$s and stops after %3$s.</string>
+    <string name="default_schedule_start">Starts at %1$s %2$s. Stops after the template default.</string>
+    <string name="default_schedule_stop">No autostart defined. Stops %1$s after you start a workspace.</string>
+    <string name="default_schedule_none">No schedule set. Each workspace uses its template\'s default.</string>
+    <string name="default_schedule_times">several times</string>
+    <string name="default_schedule_every_day">every day</string>
+    <string name="default_schedule_day_range">%1$s to %2$s</string>
+    <string name="default_schedule_autostart_detail">Select the days and time on which your workspaces start automatically.</string>
+    <string name="default_schedule_autostop_detail">Stop workspaces a set number of hours after they start. They stay on while you\'re connected.</string>
+    <string name="default_schedule_stop_after">Stop after</string>
+    <string name="default_schedule_scope">Scope</string>
+    <string name="default_schedule_apply">Apply to my existing workspaces</string>
+    <string name="default_schedule_apply_help">Existing workspaces switch to this schedule the next time they restart.</string>
+    <string name="default_schedule_exclude">Exclude workspaces</string>
+    <string name="default_schedule_exclude_help">Excluded workspaces keep their current schedule.</string>
+    <string name="default_schedule_all_excluded">All workspaces are excluded. Remove at least one, or uncheck the option above.</string>
+    <string name="default_schedule_search">Search workspaces</string>
+    <string name="default_schedule_no_match">No workspaces found.</string>
+    <string name="default_schedule_remove">Remove %1$s</string>
+    <string name="default_schedule_row_start_stop">Starts %1$s, %2$s, stops after %3$s</string>
+    <string name="default_schedule_row_start">Starts %1$s, %2$s</string>
+    <string name="default_schedule_row_stop">Stops after %1$s</string>
+    <string name="default_schedule_row_none">No schedule</string>
+    <string name="default_schedule_saved">Workspace schedule saved.</string>
+    <string name="default_schedule_failed">The workspace schedule was not saved.</string>
+    <string name="default_schedule_changed_elsewhere">The schedule was changed somewhere else, so your change was not saved.</string>
+</resources>

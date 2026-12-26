@@ -1,0 +1,490 @@
+{
+  "about": "The account's default workspace schedule (DECISIONS.md P80): userWorkspaceSchedule.ts, workspaceSchedule.ts and UserWorkspaceScheduleForm.tsx in site/src of coder/coder. Times in texts use the 12-hour clock. An off part keeps usable values.",
+  "device_timezone": "Europe/Berlin",
+  "schedules": [
+    {
+      "name": "nothing saved",
+      "response": {
+        "autostart_schedule": ""
+      },
+      "form": {
+        "autostart": {
+          "on": false,
+          "days": [
+            "monday",
+            "tuesday",
+            "wednesday",
+            "thursday",
+            "friday"
+          ],
+          "time": "09:00",
+          "timezone": "Europe/Berlin"
+        },
+        "autostop": {
+          "on": false,
+          "hours": "8"
+        },
+        "apply_to_existing_workspaces": false,
+        "excluded_workspace_ids": []
+      },
+      "summary": "No schedule set. Each workspace uses its template's default."
+    },
+    {
+      "name": "both parts",
+      "response": {
+        "autostart_schedule": "CRON_TZ=UTC 0 9 * * 1-5",
+        "ttl_ms": 28800000
+      },
+      "form": {
+        "autostart": {
+          "on": true,
+          "days": [
+            "monday",
+            "tuesday",
+            "wednesday",
+            "thursday",
+            "friday"
+          ],
+          "time": "09:00",
+          "timezone": "UTC"
+        },
+        "autostop": {
+          "on": true,
+          "hours": "8"
+        },
+        "apply_to_existing_workspaces": false,
+        "excluded_workspace_ids": []
+      },
+      "summary": "Starts at 9:00 AM Monday to Friday and stops after 8 hours."
+    },
+    {
+      "name": "autostart only",
+      "response": {
+        "autostart_schedule": "CRON_TZ=UTC 0 9 * * 1-5"
+      },
+      "form": {
+        "autostart": {
+          "on": true,
+          "days": [
+            "monday",
+            "tuesday",
+            "wednesday",
+            "thursday",
+            "friday"
+          ],
+          "time": "09:00",
+          "timezone": "UTC"
+        },
+        "autostop": {
+          "on": false,
+          "hours": "8"
+        },
+        "apply_to_existing_workspaces": false,
+        "excluded_workspace_ids": []
+      },
+      "summary": "Starts at 9:00 AM Monday to Friday. Stops after the template default."
+    },
+    {
+      "name": "autostop only",
+      "response": {
+        "autostart_schedule": "",
+        "ttl_ms": 28800000
+      },
+      "form": {
+        "autostart": {
+          "on": false,
+          "days": [
+            "monday",
+            "tuesday",
+            "wednesday",
+            "thursday",
+            "friday"
+          ],
+          "time": "09:00",
+          "timezone": "Europe/Berlin"
+        },
+        "autostop": {
+          "on": true,
+          "hours": "8"
+        },
+        "apply_to_existing_workspaces": false,
+        "excluded_workspace_ids": []
+      },
+      "summary": "No autostart defined. Stops 8 hours after you start a workspace."
+    },
+    {
+      "name": "with a scope",
+      "response": {
+        "autostart_schedule": "",
+        "ttl_ms": 3600000,
+        "apply_to_existing_workspaces": true,
+        "excluded_workspace_ids": [
+          "w1",
+          "w2"
+        ]
+      },
+      "form": {
+        "autostart": {
+          "on": false,
+          "days": [
+            "monday",
+            "tuesday",
+            "wednesday",
+            "thursday",
+            "friday"
+          ],
+          "time": "09:00",
+          "timezone": "Europe/Berlin"
+        },
+        "autostop": {
+          "on": true,
+          "hours": "1"
+        },
+        "apply_to_existing_workspaces": true,
+        "excluded_workspace_ids": [
+          "w1",
+          "w2"
+        ]
+      },
+      "summary": "No autostart defined. Stops 1 hour after you start a workspace."
+    }
+  ],
+  "edits": [
+    {
+      "name": "autostart turned on",
+      "response": {
+        "autostart_schedule": ""
+      },
+      "edit": {
+        "autostart": {
+          "on": true
+        }
+      },
+      "request": {
+        "autostart_schedule": "CRON_TZ=Europe/Berlin 00 09 * * 1-5"
+      }
+    },
+    {
+      "name": "editing an off part turns it on",
+      "response": {
+        "autostart_schedule": ""
+      },
+      "edit": {
+        "autostart": {
+          "days": [
+            "monday",
+            "tuesday",
+            "wednesday",
+            "thursday",
+            "friday",
+            "saturday",
+            "sunday"
+          ]
+        }
+      },
+      "request": {
+        "autostart_schedule": "CRON_TZ=Europe/Berlin 00 09 * * *"
+      }
+    },
+    {
+      "name": "autostop turned off",
+      "response": {
+        "autostart_schedule": "",
+        "ttl_ms": 28800000
+      },
+      "edit": {
+        "autostop": {
+          "on": false
+        }
+      },
+      "request": {
+        "autostart_schedule": ""
+      }
+    },
+    {
+      "name": "a phone edit keeps the scope",
+      "response": {
+        "autostart_schedule": "CRON_TZ=UTC 0 9 * * 1-5",
+        "ttl_ms": 28800000,
+        "apply_to_existing_workspaces": true,
+        "excluded_workspace_ids": [
+          "w1"
+        ]
+      },
+      "edit": {
+        "autostop": {
+          "hours": "12"
+        }
+      },
+      "request": {
+        "autostart_schedule": "CRON_TZ=UTC 0 9 * * 1-5",
+        "ttl_ms": 43200000,
+        "apply_to_existing_workspaces": true,
+        "excluded_workspace_ids": [
+          "w1"
+        ]
+      }
+    },
+    {
+      "name": "exclusions without the option are kept",
+      "response": {
+        "autostart_schedule": "",
+        "excluded_workspace_ids": [
+          "w1"
+        ]
+      },
+      "edit": {
+        "autostop": {
+          "on": true
+        }
+      },
+      "request": {
+        "autostart_schedule": "",
+        "ttl_ms": 28800000,
+        "excluded_workspace_ids": [
+          "w1"
+        ]
+      }
+    },
+    {
+      "name": "an unedited part goes back as it came",
+      "response": {
+        "autostart_schedule": "CRON_TZ=UTC 0,30 9 * * 1-5",
+        "ttl_ms": 28800000
+      },
+      "edit": {
+        "autostop": {
+          "hours": "4"
+        }
+      },
+      "request": {
+        "autostart_schedule": "CRON_TZ=UTC 0,30 9 * * 1-5",
+        "ttl_ms": 14400000
+      }
+    },
+    {
+      "name": "unknown fields go back unchanged",
+      "response": {
+        "autostart_schedule": "",
+        "future_schedule": {
+          "nested": [
+            1,
+            {
+              "enabled": true
+            }
+          ]
+        }
+      },
+      "edit": {
+        "autostop": {
+          "hours": "4"
+        }
+      },
+      "request": {
+        "autostart_schedule": "",
+        "ttl_ms": 14400000,
+        "future_schedule": {
+          "nested": [
+            1,
+            {
+              "enabled": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "no day is not saved",
+      "response": {
+        "autostart_schedule": "CRON_TZ=UTC 0 9 * * 1"
+      },
+      "edit": {
+        "autostart": {
+          "days": []
+        }
+      },
+      "request": null
+    },
+    {
+      "name": "every workspace excluded is not saved",
+      "workspaces": [
+        "w1",
+        "w2"
+      ],
+      "response": {
+        "autostart_schedule": "",
+        "ttl_ms": 28800000,
+        "apply_to_existing_workspaces": true,
+        "excluded_workspace_ids": [
+          "w1"
+        ]
+      },
+      "edit": {
+        "excluded_workspace_ids": [
+          "w1",
+          "w2"
+        ]
+      },
+      "request": null
+    }
+  ],
+  "days": [
+    {
+      "days": [
+        "monday",
+        "tuesday",
+        "wednesday",
+        "thursday",
+        "friday"
+      ],
+      "runs": [
+        [
+          "monday",
+          "friday"
+        ]
+      ],
+      "long": "Monday to Friday",
+      "short": "Mon to Fri"
+    },
+    {
+      "days": [
+        "monday",
+        "tuesday",
+        "thursday",
+        "saturday",
+        "sunday"
+      ],
+      "runs": [
+        [
+          "monday"
+        ],
+        [
+          "tuesday"
+        ],
+        [
+          "thursday"
+        ],
+        [
+          "saturday"
+        ],
+        [
+          "sunday"
+        ]
+      ],
+      "long": "Monday, Tuesday, Thursday, Saturday, and Sunday",
+      "short": "Mon, Tue, Thu, Sat, and Sun"
+    },
+    {
+      "days": [
+        "saturday",
+        "sunday"
+      ],
+      "runs": [
+        [
+          "saturday"
+        ],
+        [
+          "sunday"
+        ]
+      ],
+      "long": "Saturday and Sunday",
+      "short": "Sat and Sun"
+    },
+    {
+      "days": [
+        "monday",
+        "wednesday",
+        "thursday",
+        "friday"
+      ],
+      "runs": [
+        [
+          "monday"
+        ],
+        [
+          "wednesday",
+          "friday"
+        ]
+      ],
+      "long": "Monday and Wednesday to Friday",
+      "short": "Mon and Wed to Fri"
+    },
+    {
+      "days": [
+        "monday",
+        "tuesday",
+        "wednesday",
+        "thursday",
+        "friday",
+        "saturday",
+        "sunday"
+      ],
+      "runs": [
+        [
+          "monday",
+          "sunday"
+        ]
+      ],
+      "long": "every day",
+      "short": "every day"
+    }
+  ],
+  "stop_after": [
+    {
+      "current": "8",
+      "options": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10",
+        "12",
+        "16",
+        "24"
+      ]
+    },
+    {
+      "current": "36",
+      "options": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10",
+        "12",
+        "16",
+        "24",
+        "36"
+      ]
+    },
+    {
+      "current": "1.5",
+      "options": [
+        "1",
+        "1.5",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10",
+        "12",
+        "16",
+        "24"
+      ]
+    }
+  ]
+}
