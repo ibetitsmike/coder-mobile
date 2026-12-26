@@ -240,6 +240,9 @@ message returns you to the latest turn. The stream closes when you leave the
 chat. On reconnect, it resumes from the last applied snapshot. The chats on
 Welcome are examples.
 
+The newest answer shows when it was finished. For an earlier one, hold the
+buttons under your message.
+
 Use **Copy message** to copy the original Markdown without reasoning or
 citation labels. Messages with attached files have no **Copy message**
 button. **Copy code** copies just one block, without the Markdown fences

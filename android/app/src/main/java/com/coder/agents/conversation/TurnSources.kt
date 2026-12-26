@@ -1,7 +1,7 @@
 package com.coder.agents.conversation
 
 import com.coder.agents.wire.webLink
-
+import java.time.Instant
 
 internal data class SourceLink(val url: String, val title: String) {
     val href = url.webLink()
@@ -13,11 +13,17 @@ internal data class SourceLink(val url: String, val title: String) {
     }
 }
 
-internal data class TurnPills(val sources: List<SourceLink>, val attachments: List<ChatAttachment>)
+/** [finished] is set only on the newest finished turn, which always shows its time (DECISIONS P70). */
+internal data class TurnPills(val sources: List<SourceLink>, val attachments: List<ChatAttachment>, val finished: Instant? = null)
 
-internal fun List<ChatMessage>.turnPills(active: Boolean, compacting: Boolean): Map<Long, TurnPills> {
-    if (none { it.content.sources.isNotEmpty() || it.content.blocks.any { block -> block is MessageBlock.Reference && block.attachment != null } }) return emptyMap()
+/** [pills] by the message that shows them, and when each turn ended by the user message that started it. */
+internal class TurnEnds(val pills: Map<Long, TurnPills>, val finished: Map<Long, Instant>)
+
+internal fun List<ChatMessage>.turnEnds(active: Boolean, compacting: Boolean): TurnEnds {
     val byMessage = mutableMapOf<Long, TurnPills>()
+    val finished = mutableMapOf<Long, Instant>()
+    var newest: ChatMessage? = null
+    var prompt: ChatMessage? = null
     val sources = linkedMapOf<String, SourceLink>()
     val attachments = mutableListOf<ChatAttachment>()
     var fileOnly: ChatMessage? = null
@@ -25,17 +31,19 @@ internal fun List<ChatMessage>.turnPills(active: Boolean, compacting: Boolean): 
     var boundary = false
     fun finish(stillActive: Boolean) {
         val row = host ?: fileOnly ?: return
-        if (sources.isEmpty() && attachments.isEmpty()) return
         if (stillActive) {
             if (!boundary && !compacting) return
             val last = row.content.blocks.lastOrNull { it is MessageBlock.Text || it is MessageBlock.Tool }
             if (last !is MessageBlock.Text || last.reasoning || last.narration || last.beforeTool) return
         }
-        byMessage[row.id] = TurnPills(sources.values.toList(), attachments.toList())
+        if (sources.isNotEmpty() || attachments.isNotEmpty()) byMessage[row.id] = TurnPills(sources.values.toList(), attachments.toList())
+        newest = row
+        prompt?.let { start -> row.createdAt?.let { finished[start.id] = it } }
     }
     for (message in this) {
         if (message.startsTurn) {
             finish(false)
+            prompt = message
             sources.clear()
             attachments.clear()
             fileOnly = null
@@ -63,7 +71,10 @@ internal fun List<ChatMessage>.turnPills(active: Boolean, compacting: Boolean): 
         boundary = false
     }
     finish(active)
-    return byMessage
+    newest?.let { row ->
+        if (row.createdAt != null) byMessage[row.id] = (byMessage[row.id] ?: TurnPills(emptyList(), emptyList())).copy(finished = row.createdAt)
+    }
+    return TurnEnds(byMessage, finished)
 }
 
 internal val MessageBlock.Tool.contextBoundary get() = name == "chat_summarized" || name == "chat_cleared"
