@@ -1016,12 +1016,7 @@ private struct ChatScreen: View {
 
     private var toolContext: ToolPresentationContext {
         var context = ToolPresentationContext()
-        context.previewAccess = ToolPreviewAccess(
-            experiments: session.experiments,
-            workspace: models.panel.workspace.workspace,
-            agentName: models.panel.agent?.name,
-            currentUserID: session.account.userID
-        )
+        context.previewAccess = session.previewAccess(models.panel)
         return context
     }
 }

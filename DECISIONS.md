@@ -781,6 +781,8 @@ that filters the selected tab's lines. Copy and Share (in place of the web's
 per-source download) hand over the lines shown, as plain text without ANSI
 codes, in a `{agent}-{suffix}.txt` file named as the web's download. A
 stream that ends shows "Unable to watch …" inline with Retry, not a toast.
+On Android the stream reconnects by itself, so the notice shows only after 30
+seconds without one, as on the web since coder/coder#33452.
 
 ### P22 A sub-agent's parent and pull requests in the chat header (iOS only, 2026-12-10)
 
@@ -1910,3 +1912,37 @@ changes.
 - **iOS:** the list refreshes only while it is on screen, so an open page closes
   by itself on an iPad but not on a phone. The iPad's "Recently used" list leaves
   these workspaces out.
+
+### P77 Previews open and refresh by themselves (2026-12-26)
+
+Both apps follow coder/coder#33450 and coder/coder#33337, which are newer than
+the pinned commit. iOS leads (#241).
+
+**Opening:**
+
+- A preview that the agent publishes while the chat is open shows in the panel.
+  Only messages after a connection's first status count, so catch-up and stored
+  history open nothing. Neither does a changed message.
+- It opens only where the panel sits next to the chat. It does not on a phone, on
+  a window where the panel covers the chat, with the panel expanded, or while the
+  app or the chat is not on screen.
+- While the keyboard is in the panel, the preview becomes a tab behind the current
+  one. If that preview is already the current one, nothing changes.
+- Only the workspace's owner, only for the chat's workspace and agent, and never
+  for the tool of an MCP server. The card of such a tool has no button either.
+
+**Refreshing:**
+
+- A file preview loads again when its files change, while it is on screen. The
+  switch "Auto-refresh" is on for each new tab. It shows once the server watches
+  the preview, so a preview of a port has none.
+- Each connection starts with a new revision, so a preview also loads again when
+  the user returns to it. A change could have been missed meanwhile. The page then
+  starts at the top.
+- "Auto-refresh (partial)" means that some folders are not watched, and
+  "Auto-refresh (reconnecting)" that the connection dropped.
+- Close code 4004 ends the watch until the preview is opened again. The apps treat
+  a 404 the same way, because a deployment can be older than this route. The web
+  would try forever.
+
+`shared/fixtures/contracts/live-previews.json` has the cases for both.

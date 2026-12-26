@@ -1662,6 +1662,61 @@
         }
       }
     },
+    "preview.autoRefresh": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto-refresh"
+          }
+        }
+      }
+    },
+    "preview.autoRefresh.partial": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto-refresh (partial)"
+          }
+        }
+      }
+    },
+    "preview.autoRefresh.partial.help": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some subdirectories are excluded or exceed the watch limit and will not trigger auto-refresh"
+          }
+        }
+      }
+    },
+    "preview.autoRefresh.reconnecting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto-refresh (reconnecting)"
+          }
+        }
+      }
+    },
+    "preview.autoRefresh.reconnecting.help": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preview file watcher disconnected; retrying"
+          }
+        }
+      }
+    },
     "preview.loading": {
       "extractionState": "manual",
       "localizations": {

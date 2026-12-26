@@ -238,6 +238,25 @@ struct WorkspaceBatchRunnerTests {
         #expect(batch.actions.toast == nil)
     }
 
+    @Test("A failed row that lost its template during the run is not left checked")
+    func templateLostDuringRun() async throws {
+        let fleet = Fleet(try stopped(2))
+        fleet.fail(["ws-1", "ws-2"])
+        fleet.hold()
+        let batch = await makeBatch(fleet)
+        selectAll(batch)
+        batch.perform(.start)
+        await until { fleet.inFlight == 2 }
+        fleet.change("ws-2") { $0.templateLoaded = false }
+        await batch.list.refresh()
+        fleet.open()
+        await until { !batch.isRunning }
+        let summary = try #require(batch.summary)
+        #expect(Set(summary.failed.map(\.id)) == ["ws-1", "ws-2"])
+        #expect(batch.selection == ["ws-1"])
+        #expect(batch.retryTargets(summary).map(\.id) == ["ws-1"])
+    }
+
     @Test("Retry sends only the failed rows that still qualify")
     func retry() async throws {
         let fleet = Fleet(try stopped(3))

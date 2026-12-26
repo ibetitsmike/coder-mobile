@@ -420,7 +420,10 @@ public final class WorkspaceBatchModel {
             action: action, total: targets.count, succeeded: succeeded, failed: failed, notStarted: notStarted, resumes: resumes
         )
         self.summary = summary
-        selection = Set((failed + notStarted + resumes).map(\.id))
+        // `listChanged` leaves the checks alone during a run, so a template
+        // lost meanwhile counts now.
+        let hidden = (list.workspaces ?? []).filter { !$0.isTemplateAvailable }.map(\.id)
+        selection = Set((failed + notStarted + resumes).map(\.id)).subtracting(hidden)
         announce(summaryText(summary))
     }
 

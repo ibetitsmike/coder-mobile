@@ -48,4 +48,15 @@ extension API {
     ) -> APIRequest<AppPreviewSignInResponse> {
         APIRequest.json(.post, "/api/experimental/workspaces/\(workspaceID)/app-previews/sign-in", body: request)
     }
+
+    /// `watchAppPreview`, WebSocket `GET /api/experimental/workspaces/{workspaceID}/app-previews/watch`.
+    /// Each frame is one `AppPreviewWatchEvent`.
+    public static func watchAppPreview(workspaceID: String, agentName: String, previewSlug: String) -> APIRequest<EmptyResponse> {
+        APIRequest(
+            method: .get,
+            path: "/api/experimental/workspaces/\(workspaceID)/app-previews/watch",
+            query: [URLQueryItem(name: "agent_name", value: agentName), URLQueryItem(name: "preview_slug", value: previewSlug)],
+            decoding: .empty
+        )
+    }
 }

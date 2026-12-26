@@ -83,7 +83,10 @@ extension ComposerModel {
     /// (`ChatPageContent.tsx:424-428`), nil until the list loads.
     public var workspaceOptions: [Workspace]? {
         guard let list = cache.data(Self.workspaceOptionsKey, as: WorkspacesResponse.self)?.workspaces else { return nil }
-        return workspaceOptionsWithLinkedWorkspace(list.filter(\.isTemplateAvailable), linked: linkedWorkspace, ownerID: currentUserID)
+        // The page can hold an older copy of the linked workspace than the list.
+        let hidden = Set(list.filter { !$0.isTemplateAvailable }.map(\.id))
+        let linked = linkedWorkspace.flatMap { $0.isTemplateAvailable && !hidden.contains($0.id) ? $0 : nil }
+        return workspaceOptionsWithLinkedWorkspace(list.filter(\.isTemplateAvailable), linked: linked, ownerID: currentUserID)
     }
 
     /// The first load failed. The web shows an empty list instead; the
