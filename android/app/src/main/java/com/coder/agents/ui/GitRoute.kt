@@ -17,8 +17,6 @@ import com.coder.agents.conversation.PanelTab
 import com.coder.agents.conversation.editable
 import com.coder.agents.git.*
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 @Composable
 internal fun gitPanelContent(feed: ConversationFeed, view: ConversationView, chat: ChatSummary, panel: GitPanel,
@@ -46,11 +44,12 @@ internal fun gitPanelContent(feed: ConversationFeed, view: ConversationView, cha
     val remote = views.remote(selected)
     var revision by remember { mutableIntStateOf(0) }
     val result = when {
-        local != null -> Result.success(local.files)
+        local != null -> Result.success(RemoteDiff(local.files))
         remote != null && tab == PanelTab.Git && !(waiting && panel.target != null) -> remoteFiles(git, remote, revision)
         else -> null
     }
-    val files = result?.getOrNull()
+    val files = result?.getOrNull()?.files
+    val signIn = result?.getOrNull()?.signIn
     val context = LocalContext.current
     fun navigate(next: GitPanel?) { git.panel.value = next }
     fun refresh() {
@@ -68,7 +67,7 @@ internal fun gitPanelContent(feed: ConversationFeed, view: ConversationView, cha
                 else if (result != null || selected == null) {
                     val path = files?.firstOrNull { it.path == panel.target.removePrefix("./") }?.path
                     navigate(GitPanel(selected, path))
-                    if (path == null) Toast.makeText(context, R.string.git_no_diff, Toast.LENGTH_SHORT).show()
+                    if (path == null && signIn == null) Toast.makeText(context, R.string.git_no_diff, Toast.LENGTH_SHORT).show()
                 }
             }
             selected != panel.selected || (panel.path != null && files != null && files.none { it.path == panel.path }) ->
@@ -77,7 +76,7 @@ internal fun gitPanelContent(feed: ConversationFeed, view: ConversationView, cha
     }
     LaunchedEffect(panel.tab) { feed.panelTab = panel.tab }
     return { pane ->
-        GitPanelView(views, selected, panel, result, waiting, editable, pane, view.composer.draft.comments, feed.diffStyle,
+        GitPanelView(views, selected, panel, result?.map { it.files }, waiting, editable, pane, view.composer.draft.comments, feed.diffStyle,
             tab = tab,
             tabs = { PanelTabBar(feed, view, pane, tab) { navigate(panel.copy(tab = it)) } },
             content = when (tab) {
@@ -100,21 +99,23 @@ internal fun gitPanelContent(feed: ConversationFeed, view: ConversationView, cha
                 focus()
             }, onViewPr = { link ->
                 context.openWebLink(link.pullRequest)
-            })
+            }, signIn = signIn?.let { auth -> { GitSignInCard(auth, view.record?.owned == true) { revision++ } } })
     }
 }
 
 @Composable
-private fun remoteFiles(git: GitFeed, remote: ChatDiff, revision: Int): Result<List<DiffFile>>? =
-    key(git, remote, revision) {
-        produceState<Result<List<DiffFile>>?>(null) {
+private fun remoteFiles(git: GitFeed, remote: ChatDiff, revision: Int): Result<RemoteDiff>? =
+    key(git, remote) {
+        produceState<Result<RemoteDiff>?>(null, revision) {
+            // The sign-in card stays while the diff loads again, so it can load once more after the next return.
+            val signIn = value?.getOrNull()?.signIn
+            if (signIn == null) value = null
             value = try {
-                val diff = git.remote(remote.ref)
-                Result.success(withContext(Dispatchers.Default) { parseUnifiedDiff(diff) })
+                Result.success(git.remote(remote.ref))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Result.failure(e)
+                if (signIn != null) Result.success(RemoteDiff(emptyList(), signIn.copy(failed = true))) else Result.failure(e)
             }
         }.value
     }

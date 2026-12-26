@@ -319,6 +319,11 @@ or hold and drag across lines to comment. **Add to chat** puts the selection
 and note in your draft. **Commit** adds a request for the agent to commit and
 push. Neither action sends a message. Review the draft before tapping Send.
 
+When Coder cannot read a diff because the chat owner's Git sign-in is missing or
+was revoked, the **Git** tab says so. The owner can choose **Log in with** the
+provider, which opens the deployment's page in the browser. The diff loads again
+on return to the app.
+
 The **Terminal** tab opens shells in the chat's workspace. Each chat keeps its
 own terminal tabs. Hold a tab to close it. A stopped workspace can be started
 there. **Add panel** (the plus button on a phone) opens a new terminal, the

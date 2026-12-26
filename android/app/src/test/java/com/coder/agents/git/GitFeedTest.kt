@@ -2,10 +2,13 @@ package com.coder.agents.git
 
 import com.coder.agents.chats.DiffRef
 import com.coder.agents.conversation.ConversationRequests
+import java.io.IOException
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -21,6 +24,29 @@ class GitFeedTest {
         assertEquals(2, origin.querySize)
         assertEquals("git@example.org:org/repo?name=x&branch=y", origin.queryParameter("origin"))
         assertEquals("", origin.queryParameter("branch"))
+    }
+
+    @Test fun `a diff that needs the owner's sign-in names the provider and links only to its page`() {
+        val origin = "https://coder.example.com/".toHttpUrl()
+        fun signIn(url: String) = origin.remoteDiff("""{"chat_id":"chat","external_auth_required":{"provider_id":"github-test",
+            "display_name":"GitHub","display_icon":"","authenticate_url":"$url"}}""", "chat")
+        val page = "https://coder.example.com/external-auth/github-test"
+        assertEquals(RemoteDiff(emptyList(), GitSignIn("GitHub", page.toHttpUrl())), signIn(page))
+        for (other in listOf("https://other.example.com/external-auth/github-test", "http://coder.example.com/external-auth/github-test",
+            "https://coder.example.com:8443/external-auth/github-test", "https://guest@coder.example.com/external-auth/github-test",
+            "https://coder.example.com/external-auth/another-provider", "$page?redirect=https://other.example.com",
+            "$page/../other", "https://coder.example.com/external-auth%2Fgithub-test", "")) {
+            assertEquals(other, GitSignIn("GitHub", null), signIn(other).signIn)
+        }
+    }
+
+    @Test fun `a server without the sign-in field sends the diff`() {
+        val origin = "https://coder.example.com/".toHttpUrl()
+        val diff = origin.remoteDiff("""{"chat_id":"chat","diff":"--- a/one.go\n+++ b/one.go\n@@ -1 +1 @@\n-a\n+b\n"}""", "chat")
+        assertEquals(listOf("one.go"), diff.files.map { it.path })
+        assertNull(diff.signIn)
+        assertEquals(RemoteDiff(emptyList()), origin.remoteDiff("""{"chat_id":"chat"}""", "chat"))
+        assertThrows(IOException::class.java) { origin.remoteDiff("""{"chat_id":"another"}""", "chat") }
     }
 
     @Test fun `only changes replace the initial snapshot and clean repos remain selectable until removed`() {

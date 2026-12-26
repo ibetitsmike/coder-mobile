@@ -13,6 +13,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.WebSocket
 import org.json.JSONArray
 import org.json.JSONException
@@ -64,6 +65,22 @@ internal fun ConversationRequests.diffUrl(ref: DiffRef): HttpUrl {
     return builder.build()
 }
 
+/** A diff the server cannot fetch until the chat's owner signs in to the Git provider again. */
+internal data class GitSignIn(val provider: String, val url: HttpUrl?, val failed: Boolean = false)
+
+internal data class RemoteDiff(val files: List<DiffFile>, val signIn: GitSignIn? = null)
+
+internal fun HttpUrl.remoteDiff(body: String, chatId: String): RemoteDiff {
+    val data = JSONObject(body)
+    if (data.getString("chat_id") != chatId) throw IOException()
+    val auth = data.optJSONObject("external_auth_required")
+        ?: return RemoteDiff(parseUnifiedDiff(data.optional("diff").orEmpty()))
+    // The server builds this route on its access URL. Never follow another origin or path that a diff supplies.
+    val url = newBuilder().encodedPath("/external-auth").addPathSegment(auth.getString("provider_id")).build()
+    return RemoteDiff(emptyList(), GitSignIn(auth.getString("display_name"),
+        url.takeIf { it.pathSize == 2 && it == auth.optional("authenticate_url")?.toHttpUrlOrNull() }))
+}
+
 internal class GitFeed(
     private val session: Session,
     private val requests: ConversationRequests,
@@ -78,12 +95,10 @@ internal class GitFeed(
 
     fun refresh() = socket?.send("""{"type":"refresh"}""") == true
 
-    suspend fun remote(ref: DiffRef): String {
+    suspend fun remote(ref: DiffRef): RemoteDiff {
         val body = session.get(requests.diffUrl(ref))
         return withContext(Dispatchers.Default) {
-            val data = JSONObject(body)
-            if (data.getString("chat_id") != requests.chat.pathSegments.last()) throw IOException()
-            data.optional("diff").orEmpty()
+            session.account.origin.remoteDiff(body, requests.chat.pathSegments.last())
         }
     }
 
