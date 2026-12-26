@@ -14,6 +14,7 @@ public final class NewChatModel {
     @ObservationIgnored let service: NewChatService
     @ObservationIgnored let cache: QueryCache
     @ObservationIgnored private let storage: DraftStorage
+    @ObservationIgnored private let uploads: BackgroundUploads
 
     /// The prompt. Writes persist the draft (06 section 8.7).
     public var text: String {
@@ -139,8 +140,10 @@ public final class NewChatModel {
         linkPrompt: String? = nil,
         currentUserID: String? = nil,
         dictationEngine: (any DictationEngine)? = nil,
-        heldFilesInterval: Duration = .seconds(3)
+        heldFilesInterval: Duration = .seconds(3),
+        uploads: BackgroundUploads = .shared
     ) {
+        self.uploads = uploads
         self.service = service
         self.heldFilesInterval = heldFilesInterval
         self.currentUserID = currentUserID
@@ -650,11 +653,15 @@ public final class NewChatModel {
         guard !plan.attachment.isFailed else { return }
         let id = plan.attachment.id
         let service = service
+        let uploads = uploads
         let providerLabel = selectedModel.map { $0.providerLabel ?? $0.provider }
         uploadTasks[id] = Task {
             defer { self.uploadTasks[id] = nil }
             await runAttachmentUpload(plan, providerLabel: providerLabel, load: load, upload: { name, mediaType, data in
-                .chatFile(fileID: try await service.uploadFile(organizationID, name, mediaType, data).id)
+                let response = try await uploads.run(name: name, bytes: data.count, scope: BackgroundUploads.newChatScope) { _ in
+                    try await service.uploadFile(organizationID, name, mediaType, data)
+                }
+                return .chatFile(fileID: response.id)
             }, update: { self.updateAttachment(id, $0) })
         }
     }
@@ -942,6 +949,12 @@ public final class NewChatModel {
 
     // MARK: Create (06 section 8.8)
 
+    /// Says which files were uploading when the app closed. The draft keeps
+    /// no files, so they have to be added again.
+    func showInterruptedUploads() {
+        if let text = uploads.takeInterruptedNotice(scope: BackgroundUploads.newChatScope) { showNotice(text, style: .warning) }
+    }
+
     /// Creates the chat and returns it, or nil when the page stays.
     public func send() async -> Chat? {
         if dictation.isRecording { acceptDictation() }
@@ -986,7 +999,14 @@ public final class NewChatModel {
         )
         isSubmitting = true
         createError = nil
-        if usesStoredDraft { storage.write(draftStorageKey, nil) }
+        // An upload can take long enough for the app to be closed, so the
+        // prompt stays stored until it is sent.
+        if usesStoredDraft, workspaceFiles.isEmpty { storage.write(draftStorageKey, nil) }
+        // The message goes out after the last upload, also in the background.
+        let endHold = workspaceFiles.isEmpty ? nil : uploads.hold(
+            workspaceFiles.map { ($0.name, Int($0.size)) }, scope: BackgroundUploads.newChatScope
+        )
+        defer { endHold?() }
         var created = false
         defer { if !created { isSubmitting = false } }
         let chat: Chat
@@ -1024,6 +1044,7 @@ public final class NewChatModel {
                 }
             }
         }
+        if usesStoredDraft { storage.write(draftStorageKey, nil) }
         if let modelID = request.modelConfigID {
             RecentModels.record(modelID, in: storage, userID: currentUserID)
             recentModelIDs = RecentModels.read(storage, userID: currentUserID)
@@ -1064,9 +1085,11 @@ public final class NewChatModel {
             let id = file.id
             updateAttachment(id) { $0.beginUpload() }
             do {
-                let response = try await service.uploadWorkspaceFile(chatID, file.name, file.mediaType, data) { fraction in
-                    Task { @MainActor in self.updateAttachment(id) { $0.reportUploaded(fraction) } }
-                }
+                let response = try await uploads.run(
+                    name: file.name, bytes: data.count, scope: BackgroundUploads.newChatScope,
+                    onProgress: { fraction in self.updateAttachment(id) { $0.reportUploaded(fraction) } },
+                    operation: { [service] in try await service.uploadWorkspaceFile(chatID, file.name, file.mediaType, data, $0) }
+                )
                 // Queued again: a failed send archives this chat, and the
                 // next one uploads the file to its own.
                 updateAttachment(id) { $0.status = .uploaded }

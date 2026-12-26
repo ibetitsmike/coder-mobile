@@ -65,6 +65,7 @@ public final class ComposerModel {
     @ObservationIgnored let service: ComposerService
     @ObservationIgnored let cache: QueryCache
     @ObservationIgnored let drafts: DraftStorage
+    @ObservationIgnored let uploads: BackgroundUploads
     @ObservationIgnored let currentUserID: String?
 
     /// The model picker's "Recent", newest first.
@@ -184,8 +185,10 @@ public final class ComposerModel {
         currentUserID: String?,
         drafts: DraftStorage = .userDefaults,
         dictationEngine: (any DictationEngine)? = nil,
-        voiceModeEngine: (any DictationEngine)? = nil
+        voiceModeEngine: (any DictationEngine)? = nil,
+        uploads: BackgroundUploads = .shared
     ) {
+        self.uploads = uploads
         chatID = conversation.chatID
         dictation = DictationModel(engine: dictationEngine)
         setup = AgentSetupModel(service: service.setup, cache: cache)
@@ -432,6 +435,12 @@ public final class ComposerModel {
             restoreCycleDraft()
         }
         return true
+    }
+
+    /// Says which files were uploading when the app closed. The draft keeps
+    /// no files, so they have to be added again.
+    func showInterruptedUploads() {
+        if let text = uploads.takeInterruptedNotice(scope: chatID) { showNotice(text, style: .warning) }
     }
 
     /// The send key and the Send button: a send while uploads run only

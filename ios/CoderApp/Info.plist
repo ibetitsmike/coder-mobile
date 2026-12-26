@@ -22,6 +22,7 @@
 	<key>BGTaskSchedulerPermittedIdentifiers</key>
 	<array>
 		<string>com.coder.ios.refresh</string>
+		<string>$(PRODUCT_BUNDLE_IDENTIFIER).upload.*</string>
 	</array>
 	<key>NSAppTransportSecurity</key>
 	<dict>

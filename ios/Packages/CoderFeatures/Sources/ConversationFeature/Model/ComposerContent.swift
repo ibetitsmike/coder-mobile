@@ -56,6 +56,7 @@ func providerBudgetError(providerLabel: String?, actualBytes: Int, budgetBytes: 
 
 /// `formatAgentAttachmentUploadError` (`fileAttachmentLimits.ts`).
 func attachmentUploadError(_ error: any Error) -> String {
+    if error is UploadStopped { return L10n.string("upload.stopped") }
     let message = errorMessage(error, fallback: L10n.string("composer.attachment.uploadFailed"))
         .trimmingCharacters(in: .whitespacesAndNewlines)
     guard let detail = (error as? APIError)?.responseDetail?.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -435,6 +436,8 @@ extension ComposerModel {
             uploadRetries[id] = { [weak self] in self?.startUpload(plan, load: load) }
         }
         let service = service
+        let uploads = uploads
+        let chatID = chatID
         let organizationID = organizationID ?? ""
         let providerLabel = selectedModel.map { $0.providerLabel ?? $0.provider }
         uploadTasks[id] = Task {
@@ -442,13 +445,17 @@ extension ComposerModel {
             await runAttachmentUpload(plan, providerLabel: providerLabel, load: load, upload: { name, mediaType, data in
                 switch route {
                 case .chatFile:
-                    let response = try await service.uploadFile(organizationID, name, mediaType, data)
+                    let response = try await uploads.run(name: name, bytes: data.count, scope: chatID) { _ in
+                        try await service.uploadFile(organizationID, name, mediaType, data)
+                    }
                     return .chatFile(fileID: response.id)
                 case .workspace:
                     try await self.holdUntilWorkspaceReady(id)
-                    let response = try await service.uploadWorkspaceFile(name, mediaType, data) { fraction in
-                        Task { @MainActor in self.updateAttachment(id) { $0.reportUploaded(fraction) } }
-                    }
+                    let response = try await uploads.run(
+                        name: name, bytes: data.count, scope: chatID,
+                        onProgress: { fraction in self.updateAttachment(id) { $0.reportUploaded(fraction) } },
+                        operation: { try await service.uploadWorkspaceFile(name, mediaType, data, $0) }
+                    )
                     return .workspace(WorkspaceFileRef(
                         path: response.path,
                         name: response.name,
