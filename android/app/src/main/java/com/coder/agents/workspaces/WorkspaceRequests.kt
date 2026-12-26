@@ -24,9 +24,8 @@ internal class WorkspaceRequests(private val origin: HttpUrl) {
 
     // permissions.json viewDeploymentConfig: deployment_config read, the gate
     // that decides whether the owner filter may offer everyone.
-    fun viewDeploymentConfig(): Request = origin.authCheck(JSONObject().put("checks", JSONObject().put(
-        "viewDeploymentConfig",
-        JSONObject().put("object", JSONObject().put("resource_type", "deployment_config")).put("action", "read"))))
+    fun viewDeploymentConfig(): Request = origin.authCheck(JSONObject().put("viewDeploymentConfig",
+        JSONObject().put("object", JSONObject().put("resource_type", "deployment_config")).put("action", "read")))
 
     suspend fun choices(send: suspend (Request) -> String): WorkspaceFilterChoices = coroutineScope {
         val templates = async { optionalRequest { decodeWorkspaceTemplates(send(templates())) } }

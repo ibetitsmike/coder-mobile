@@ -4,7 +4,9 @@ import com.coder.agents.auth.HttpFailure
 import com.coder.agents.wire.nilUuid
 import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okio.Buffer
 import org.json.JSONException
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -61,6 +63,13 @@ class WorkspaceRequestsTest {
         assertEquals(true, choices.dormant)
         assertEquals(true, choices.everyone)
         assertTrue(choices.complete)
+    }
+
+    @Test fun `the everyone permission is one check at the top level`() {
+        val body = Buffer().also { requests.viewDeploymentConfig().body!!.writeTo(it) }.readUtf8()
+        val check = JSONObject(body).getJSONObject("checks").getJSONObject("viewDeploymentConfig")
+        assertEquals("read", check.getString("action"))
+        assertEquals("deployment_config", check.getJSONObject("object").getString("resource_type"))
     }
 
     @Test fun `a failed choice request only marks that choice missing`() {
