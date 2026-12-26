@@ -9,8 +9,8 @@
 # overrides MARKETING_VERSION for this archive only. --no-upload stops after
 # the archive. --export signs and exports the ipa to build/TestFlight/Export
 # without uploading it. CODER_BUNDLE_ID (default com.coder.agents) picks the
-# app's bundle id; the extensions are <id>.controls and <id>.share. All
-# three use the app group group.<id>. TestFlight.xcconfig signs the
+# app's bundle id; the extensions are <id>.controls, <id>.share and
+# <id>.action. All four use the app group group.<id>. TestFlight.xcconfig signs the
 # app without push (TestFlight.entitlements).
 #
 # Authentication: ~/.config/coder-ios/asc.env when present (ASC_KEY_ID,
@@ -29,6 +29,7 @@
 #   CODER_PROFILE_APP="<App Store profile name for the app>"
 #   CODER_PROFILE_CONTROLS="<App Store profile name for <id>.controls>"
 #   CODER_PROFILE_SHARE="<App Store profile name for <id>.share>"
+#   CODER_PROFILE_ACTION="<App Store profile name for <id>.action>"
 # The profiles must include the app group.
 # The keychain must be in the user search list. The archive still signs
 # automatically; only the export uses the profiles and "Apple Distribution".
@@ -44,7 +45,7 @@ while [ $# -gt 0 ]; do
     --version) VERSION=${2:?--version needs x.y.z}; shift ;;
     --no-upload) MODE=archive ;;
     --export) MODE="export" ;;
-    -h|--help) sed -n '2,36p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,37p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
   esac
   shift
@@ -95,10 +96,12 @@ if [ -n "$KEYCHAIN" ]; then
   PROFILE_APP=$(signing_setting CODER_PROFILE_APP)
   PROFILE_CONTROLS=$(signing_setting CODER_PROFILE_CONTROLS)
   PROFILE_SHARE=$(signing_setting CODER_PROFILE_SHARE)
+  PROFILE_ACTION=$(signing_setting CODER_PROFILE_ACTION)
   [ -n "$PASSWORD_FILE" ] || fail "Manual signing needs CODER_SIGNING_KEYCHAIN_PASSWORD_FILE."
   [ -n "$PROFILE_APP" ] || fail "Manual signing needs CODER_PROFILE_APP."
   [ -n "$PROFILE_CONTROLS" ] || fail "Manual signing needs CODER_PROFILE_CONTROLS."
   [ -n "$PROFILE_SHARE" ] || fail "Manual signing needs CODER_PROFILE_SHARE."
+  [ -n "$PROFILE_ACTION" ] || fail "Manual signing needs CODER_PROFILE_ACTION."
   [ -f "$KEYCHAIN" ] || fail "CODER_SIGNING_KEYCHAIN is not a file."
   KEYCHAIN=$(cd "$(dirname "$KEYCHAIN")" && pwd -P)/$(basename "$KEYCHAIN")
   if ! security list-keychains -d user | sed -e 's/^ *"//' -e 's/"$//' | grep -qxF "$KEYCHAIN"; then
@@ -153,6 +156,7 @@ if [ -n "$KEYCHAIN" ]; then
     -c "Add :provisioningProfiles:$APP_ID string $PROFILE_APP" \
     -c "Add :provisioningProfiles:$APP_ID.controls string $PROFILE_CONTROLS" \
     -c "Add :provisioningProfiles:$APP_ID.share string $PROFILE_SHARE" \
+    -c "Add :provisioningProfiles:$APP_ID.action string $PROFILE_ACTION" \
     -c "Add :uploadSymbols bool true" \
     -c "Add :manageAppVersionAndBuildNumber bool false" \
     "$EXPORT_OPTIONS" >/dev/null

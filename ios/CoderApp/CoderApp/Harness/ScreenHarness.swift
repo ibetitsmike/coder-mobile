@@ -787,11 +787,15 @@ enum ScreenHarness {
         Route(ids: ["Settings-Notifications"]) { _ in
             AnyView(HarnessSettings(route: .notifications))
         },
-        // Donates two chats; the share sheet of another app then offers them.
+        // Donates and lists two chats; the share sheet of another app then
+        // offers them.
         Route(ids: ["Debug-ShareSuggestions"]) { _ in
             AnyView(Text(verbatim: "Share something from another app").onAppear {
-                ShareSuggestions.donate(chatID: "chat-1", title: "Fix flaky provisioner test", accountID: "harness")
-                ShareSuggestions.donate(chatID: "chat-2", title: "Migrate auth callbacks to OIDC", accountID: "harness")
+                let chats = [("chat-1", "Fix flaky provisioner test"), ("chat-2", "Migrate auth callbacks to OIDC")]
+                for (id, title) in chats { ShareSuggestions.donate(chatID: id, title: title, accountID: "harness") }
+                ShareSuggestions.recentChats?.save(chats.map {
+                    .init(target: .init(accountID: "harness", chatID: $0.0), title: $0.1)
+                })
             })
         },
         Route(ids: LiveActivitiesHarness.screenIDs) { id in LiveActivitiesHarness.screen(id) },

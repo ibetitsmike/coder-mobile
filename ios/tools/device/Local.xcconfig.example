@@ -21,22 +21,25 @@ CODER_ENTITLEMENTS_CoderApp = $(SRCROOT)/../tools/device/NoPush.entitlements
 CODE_SIGN_ENTITLEMENTS = $(CODER_ENTITLEMENTS_$(TARGET_NAME))
 
 // The bundle id comes from the CODER_BUNDLE_ID environment variable, default
-// com.coder.ios, and the extensions follow the app as <id>.controls
-// and <id>.share. A value set here would win over the environment and the
+// com.coder.ios, and the extensions follow the app as <id>.controls,
+// <id>.share and <id>.action. A value set here would win over the environment and the
 // command line.
 CODER_APP_ID = $(CODER_BUNDLE_ID:default=com.coder.ios)
 CODER_BUNDLE_ID_CoderApp = $(CODER_APP_ID)
 CODER_BUNDLE_ID_CoderControls = $(CODER_APP_ID).controls
 CODER_BUNDLE_ID_CoderShare = $(CODER_APP_ID).share
+CODER_BUNDLE_ID_CoderAction = $(CODER_APP_ID).action
 PRODUCT_BUNDLE_IDENTIFIER = $(CODER_BUNDLE_ID_$(TARGET_NAME):default=$(inherited))
 
 // TestFlight's manual export signing (tools/device/testflight.sh) does not
 // read this file. It takes CODER_SIGNING_KEYCHAIN,
 // CODER_SIGNING_KEYCHAIN_PASSWORD_FILE, CODER_PROFILE_APP,
-// CODER_PROFILE_CONTROLS and CODER_PROFILE_SHARE from the environment or from
+// CODER_PROFILE_CONTROLS, CODER_PROFILE_SHARE and CODER_PROFILE_ACTION from
+// the environment or from
 // ~/.config/coder-ios/signing.env, a shell file such as:
 //   CODER_SIGNING_KEYCHAIN=$HOME/path/to/signing.keychain-db
 //   CODER_SIGNING_KEYCHAIN_PASSWORD_FILE=$HOME/path/to/keychain.pass
 //   CODER_PROFILE_APP="<App Store profile name for the app>"
 //   CODER_PROFILE_CONTROLS="<App Store profile name for the controls extension>"
 //   CODER_PROFILE_SHARE="<App Store profile name for the share extension>"
+//   CODER_PROFILE_ACTION="<App Store profile name for the action extension>"
