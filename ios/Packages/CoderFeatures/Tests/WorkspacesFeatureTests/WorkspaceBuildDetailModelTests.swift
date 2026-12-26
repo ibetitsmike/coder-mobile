@@ -90,8 +90,7 @@ struct WorkspaceBuildDetailModelTests {
     @Test("Timings left mid-poll read again when the screen returns, keeping the timeline")
     func pollingResumesAfterReappear() async throws {
         let build = try finished()
-        let startupScripts = build.resources.flatMap { $0.agents ?? [] }.flatMap(\.scripts).filter(\.runOnStart)
-        #expect(!startupScripts.isEmpty)
+        #expect(ExpectedTimings(build, isLatest: false).isMissing(connections: 0, scripts: 0))
         let log = CallLog()
         var service = WorkspacesService(
             workspaces: { _, _, _ in WorkspacesResponse(workspaces: [], count: 0) },
@@ -102,16 +101,91 @@ struct WorkspaceBuildDetailModelTests {
             return WorkspaceBuildTimings()
         }
         let model = BuildTimingsModel(service: service, sleep: { _ in try await Task.sleep(for: .seconds(3600)) })
-        model.follow(build)
+        model.follow(build, isLatest: false)
         await until { model.timeline != nil }
         model.stop()
         #expect(!model.settled)
 
-        model.follow(build)
+        model.follow(build, isLatest: false)
         await until { log.calls.count == 2 }
         #expect(log.calls == ["timings \(build.id)", "timings \(build.id)"])
         #expect(model.timeline != nil)
         model.stop()
+    }
+
+    /// Answers one more script timing at each read, up to `limit`.
+    private func timingsModel(connections: Int, scriptLimit: Int = .max, log: CallLog) -> BuildTimingsModel {
+        var service = WorkspacesService(
+            workspaces: { _, _, _ in WorkspacesResponse(workspaces: [], count: 0) },
+            workspace: { _, _ in throw URLError(.timedOut) }
+        )
+        service.timings = { id in
+            log.append(id)
+            let scripts = min(log.calls.count - 1, scriptLimit)
+            return try TimingFixture.timings(
+                provisioner: [TimingFixture.provisioner("init", "x", 0, 1)],
+                scripts: (0..<scripts).map { TimingFixture.script("a-1", "s\($0)", 2, 3) },
+                connections: (0..<connections).map { TimingFixture.connection("a-\($0)", "main", 1, 2) }
+            )
+        }
+        return BuildTimingsModel(service: service, sleep: { _ in await Task.yield() })
+    }
+
+    /// The first agent alone, with `scripts` finished ones.
+    private func oneAgentBuild(lifecycle: WorkspaceAgentLifecycle, scripts: Int) throws -> WorkspaceBuild {
+        var build = try finished()
+        let resource = try #require(build.resources.firstIndex { !($0.agents ?? []).isEmpty })
+        build.resources = [build.resources[resource]]
+        var agent = try #require(build.resources[0].agents?.first)
+        agent.lifecycleState = lifecycle
+        agent.firstConnectedAt = Timestamp(date: referenceNow)
+        var script = try #require(agent.scripts.first)
+        script.status = .ok
+        agent.scripts = Array(repeating: script, count: scripts)
+        build.resources[0].agents = [agent]
+        return build
+    }
+
+    @Test("Timings are read while an agent starts, without the limit, and then until all are there")
+    func timingsReadWhileStarting() async throws {
+        let log = CallLog()
+        let model = timingsModel(connections: 1, scriptLimit: 1, log: log)
+        model.follow(try oneAgentBuild(lifecycle: .starting, scripts: 0), isLatest: true)
+        await until { log.calls.count > BuildTimingsModel.maxPolls + 5 }
+        #expect(!model.settled)
+        model.follow(try oneAgentBuild(lifecycle: .ready, scripts: 1), isLatest: true)
+        await until { model.settled }
+
+        // An older build's agent cannot be starting any more.
+        let old = timingsModel(connections: 1, log: CallLog())
+        old.follow(try oneAgentBuild(lifecycle: .starting, scripts: 0), isLatest: false)
+        await until { old.settled }
+    }
+
+    @Test("A timing that never comes ends the reads after a minute")
+    func lostTimingEndsTheReads() async throws {
+        let log = CallLog()
+        let model = timingsModel(connections: 1, scriptLimit: 1, log: log)
+        model.follow(try oneAgentBuild(lifecycle: .ready, scripts: 2), isLatest: true)
+        await until { model.settled }
+        #expect(log.calls.count == BuildTimingsModel.maxPolls)
+    }
+
+    @Test("A script that finishes later is read once more, and nothing is read without news")
+    func laterScriptReadsOnceMore() async throws {
+        let log = CallLog()
+        let model = timingsModel(connections: 1, log: log)
+        model.follow(try oneAgentBuild(lifecycle: .ready, scripts: 0), isLatest: true)
+        await until { model.settled }
+        #expect(log.calls.count == 1)
+        model.follow(try oneAgentBuild(lifecycle: .ready, scripts: 1), isLatest: true)
+        #expect(model.settled)
+        await until { log.calls.count == 2 && model.timeline?.scriptCount == 1 }
+        try await Task.sleep(for: .milliseconds(20))
+        model.follow(try oneAgentBuild(lifecycle: .ready, scripts: 1), isLatest: true)
+        model.follow(try oneAgentBuild(lifecycle: .ready, scripts: 0), isLatest: true)
+        try await Task.sleep(for: .milliseconds(20))
+        #expect(log.calls.count == 2)
     }
 
     @Test("The running latest build streams, then reads its log once it finished")
