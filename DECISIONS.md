@@ -1740,3 +1740,20 @@ the last chosen projects and the remembered scope. The differences:
   search scopes.
 - The full list has a search field but no organization groups.
 - Another window has its own project and does not keep it.
+
+### P70 The time of each finished turn (2026-12-26)
+
+Both apps follow coder/coder#32972, which is newer than the pinned commit. iOS
+leads (#239).
+
+- The newest finished turn shows its time after the Attachments and Sources
+  pills, or under its steps when it ends in them. A turn that is still working
+  shows none.
+- The label is the time for today, the weekday for the past six days, then the
+  month and day, with the year when it differs. `shared/goldens/turn-time/` has
+  the cases. Unlike the web, it follows the device's region and 24-hour setting.
+- The web shows an earlier turn's time on hover. The apps have it in the long
+  press menu of the message that started the turn, as "Finished" with the full
+  date and time. That keeps dates out of the chat. On iPad the answer's menu has
+  it too.
+- A screen reader reads the label as "Finished" with the full date and time.

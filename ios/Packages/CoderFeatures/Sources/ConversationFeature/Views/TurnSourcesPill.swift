@@ -1,21 +1,39 @@
 import DesignKit
 import SwiftUI
 
-/// The turn's attachments and sources pills, in the web's action bar order
-/// (`MessageActions.tsx:163-176`).
+/// The turn's attachments and sources pills and the time it ended, in the
+/// web's action bar order (`MessageActions.tsx`).
 struct TurnPills: View {
     let attachments: [MessageAttachment]?
     let sources: [SourceLink]
+    var completedAt: Date?
     let evictedFileIDs: Set<String>
 
     var body: some View {
-        if attachments != nil || !sources.isEmpty {
+        if attachments != nil || !sources.isEmpty || completedAt != nil {
             HStack(spacing: 8) {
                 if let attachments {
                     TurnAttachmentsPill(attachments: attachments, evictedFileIDs: evictedFileIDs)
                 }
                 TurnSourcesPill(sources: sources)
+                if let completedAt { TurnTimeLabel(date: completedAt) }
             }
+        }
+    }
+}
+
+private struct TurnTimeLabel: View {
+    let date: Date
+
+    var body: some View {
+        // A chat left open past midnight changes to the weekday.
+        TimelineView(.everyMinute) { timeline in
+            Text(verbatim: turnTimeLabel(date, now: timeline.date))
+                .coderTextStyle(.caption)
+                .foregroundStyle(CoderColor.contentSecondary)
+                .monospacedDigit()
+                .lineLimit(1)
+                .accessibilityLabel(L10n.format("message.finished", turnTimeDetail(date)))
         }
     }
 }
