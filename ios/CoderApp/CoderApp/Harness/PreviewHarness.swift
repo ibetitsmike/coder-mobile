@@ -113,7 +113,7 @@ enum PreviewHarness {
         AsyncStream { continuation in
             let task = Task {
                 func send(_ revision: String, truncated: Bool = false) {
-                    continuation.yield(.frame(.text(#"{"revision":"\(revision)","truncated":\(truncated)}"#)))
+                    continuation.yield(.frame(.text(#"{"revision":"\#(revision)","truncated":\#(truncated)}"#)))
                 }
                 continuation.yield(.open)
                 send("a")
@@ -299,7 +299,7 @@ private struct PreviewHarnessScreen: View {
             print("DBG opened by itself: \(!panel.previews.isEmpty)")
             fflush(stdout)
             try? await Task.sleep(for: .seconds(2))
-            if panel.previews.isEmpty { panel.openPreview(PreviewHarness.target) }
+            if layout != .regular { panel.openPreview(PreviewHarness.target) }
         case .reopen:
             panel.openPreview(PreviewHarness.target)
             try? await Task.sleep(for: .seconds(12))

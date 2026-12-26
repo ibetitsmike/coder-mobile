@@ -25,6 +25,12 @@ private final class PreviewFactory {
     }
 }
 
+@MainActor
+private final class FakeHost: ChatPanelHosting {
+    var isBesideChat = false
+    var panelHasFocus = false
+}
+
 private final class Changed: @unchecked Sendable {
     var value = false
 }
@@ -94,10 +100,12 @@ struct PreviewTabsTests {
     @Test func livePreviewOpensOnlyBesideTheChat() async {
         let factory = PreviewFactory()
         let (model, _) = await previewPanel(factory)
+        let host = FakeHost()
+        model.host = host
         model.openLivePreviews([docs])
         #expect(model.previews.isEmpty)
 
-        model.isBesideChat = true
+        host.isBesideChat = true
         model.openLivePreviews([docs])
         #expect(model.activePreview?.label == "Docs site")
         #expect(model.tab == .preview)
@@ -107,8 +115,10 @@ struct PreviewTabsTests {
     @Test func livePreviewStaysInTheBackgroundWhileTheUserTypesInThePanel() async throws {
         let factory = PreviewFactory()
         let (model, _) = await previewPanel(factory)
-        model.isBesideChat = true
-        model.hasFocus = { true }
+        let host = FakeHost()
+        host.isBesideChat = true
+        host.panelHasFocus = true
+        model.host = host
         model.tab = .terminal
         model.openLivePreviews([docs])
         #expect(model.previews.map(\.label) == ["Docs site"])

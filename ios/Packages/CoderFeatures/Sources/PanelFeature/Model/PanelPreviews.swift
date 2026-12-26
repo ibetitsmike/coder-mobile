@@ -71,8 +71,8 @@ extension ChatPanelModel {
     /// coder/coder#33450). Never where the panel would cover the chat, and
     /// without taking the panel from a user who types in it.
     public func openLivePreviews(_ targets: [AppPreviewTarget]) {
-        guard isBesideChat else { return }
-        for target in targets { openPreview(target, inBackground: hasFocus()) }
+        guard let host, host.isBesideChat else { return }
+        for target in targets { openPreview(target, inBackground: host.panelHasFocus) }
     }
 
     /// The neighbor to the left, else to the right, becomes active; closing

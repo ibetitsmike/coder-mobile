@@ -132,7 +132,6 @@ struct ConversationWithPanel<Conversation: View>: View {
     @State private var hostWidth = 0.0
     @State private var conversationOffset = 0.0
     @State private var isVisible = false
-    @State private var focusProbe = PanelFocusProbe()
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.shellLayout) private var layout
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -198,7 +197,7 @@ struct ConversationWithPanel<Conversation: View>: View {
                     overview: overview, onOpenChat: onOpenChat, onViewWorkspace: onViewWorkspace, expanded: $expanded,
                     closeOverlay: overlaysChat ? { prefersOpen = false } : nil
                 ) { bridge.focusComposer() }
-                    .background(PanelFocusProbeView(probe: focusProbe))
+                    .background(PanelFocusProbeView(box: layoutBox))
                     .attachmentPresentation(attachments?.presenter)
                     .overlay {
                         if inspectorFocused {
@@ -257,15 +256,15 @@ struct ConversationWithPanel<Conversation: View>: View {
             PortsSheet(model: ports)
         }
         .onChange(of: isVisible && isRegular && !placement.isOverlay && scenePhase != .background, initial: true) { _, isBeside in
-            panel.isBesideChat = isBeside
+            layoutBox.isBesideChat = isBeside
         }
         .onDisappear {
             isVisible = false
-            panel.isBesideChat = false
+            layoutBox.isBesideChat = false
         }
         .onAppear {
             isVisible = true
-            panel.hasFocus = { [focusProbe] in focusProbe.containsFirstResponder }
+            panel.host = layoutBox
             layoutBox.isRegular = isRegular
             let sheet = showsSheet
             bridge.willFocus = { [layoutBox, $prefersOpen] in
@@ -331,31 +330,14 @@ struct ConversationWithPanel<Conversation: View>: View {
     }
 }
 
-/// Tells whether the keyboard is in the panel. SwiftUI's focus does not cover
-/// the terminal or a preview's page, so this looks for the first responder.
-@MainActor
-private final class PanelFocusProbe {
-    weak var view: UIView?
-
-    var containsFirstResponder: Bool {
-        guard let view, let window = view.window, let responder = Self.firstResponder(in: window) else { return false }
-        let frame = responder.convert(responder.bounds, to: nil)
-        return view.convert(view.bounds, to: nil).contains(CGPoint(x: frame.midX, y: frame.midY))
-    }
-
-    private static func firstResponder(in view: UIView) -> UIView? {
-        if view.isFirstResponder { return view }
-        return view.subviews.lazy.compactMap(firstResponder).first
-    }
-}
-
+/// Marks the panel's place in the window for `LayoutBox.panelHasFocus`.
 private struct PanelFocusProbeView: UIViewRepresentable {
-    let probe: PanelFocusProbe
+    let box: LayoutBox
 
     func makeUIView(context: Context) -> UIView {
         let view = UIView()
         view.isUserInteractionEnabled = false
-        probe.view = view
+        box.panelView = view
         return view
     }
 
@@ -391,11 +373,27 @@ private struct PanelSplit: Layout {
     }
 }
 
-/// The current layout, readable from a binding's setter after the fact.
+/// The current layout, readable from a binding's setter after the fact and
+/// by the panel's model.
 @MainActor
-private final class LayoutBox {
+private final class LayoutBox: ChatPanelHosting {
     var isRegular = false
     var overlaysChat = false
+    var isBesideChat = false
+    weak var panelView: UIView?
+
+    /// SwiftUI's focus does not cover the terminal or a preview's page, so
+    /// this looks for the first responder.
+    var panelHasFocus: Bool {
+        guard let panelView, let window = panelView.window, let responder = Self.firstResponder(in: window) else { return false }
+        let frame = responder.convert(responder.bounds, to: nil)
+        return panelView.convert(panelView.bounds, to: nil).contains(CGPoint(x: frame.midX, y: frame.midY))
+    }
+
+    private static func firstResponder(in view: UIView) -> UIView? {
+        if view.isFirstResponder { return view }
+        return view.subviews.lazy.compactMap(firstResponder).first
+    }
 }
 
 /// Per-window state shared by the panel host and the shell.

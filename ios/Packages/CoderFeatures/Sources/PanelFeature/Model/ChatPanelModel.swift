@@ -22,6 +22,15 @@ public enum PanelTab: String, Hashable, Sendable, CaseIterable {
     }
 }
 
+@MainActor
+public protocol ChatPanelHosting: AnyObject {
+    /// The panel is, or would open, next to the visible chat rather than
+    /// over it.
+    var isBesideChat: Bool { get }
+    /// The keyboard is in the panel.
+    var panelHasFocus: Bool { get }
+}
+
 /// The right panel of one conversation: its tabs and the watchers that
 /// run while the conversation is open, panel shown or not (the web's
 /// `useGitWatcher` lives on the chat page, `AgentChatPage.tsx:415-421`).
@@ -64,11 +73,8 @@ public final class ChatPanelModel {
 
     /// Auto-refresh by tab, for as long as the tab exists.
     @ObservationIgnored var previewAutoRefresh: [String: PreviewAutoRefresh] = [:]
-    /// The panel is, or would open, next to the visible chat rather than
-    /// over it. Set by the host.
-    @ObservationIgnored public var isBesideChat = false
-    /// The keyboard is in the panel. Set by the host.
-    @ObservationIgnored public var hasFocus: @MainActor () -> Bool = { false }
+    /// The view that shows the panel. A fold replaces it.
+    @ObservationIgnored public weak var host: (any ChatPanelHosting)?
 
     private var defaultTerminalHidden: Bool {
         didSet { persist(Self.hiddenKey(chatID), defaultTerminalHidden ? "true" : "false") }
