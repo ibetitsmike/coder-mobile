@@ -1,0 +1,255 @@
+{
+  "about": "Why a stop time changed (DECISIONS.md P79): deadlineChangeMessage in site/src/utils/schedule.tsx (coder/coder#31279), with the cases of its tests. required_stop is true while the app shows \"Required to stop soon\".",
+  "now": "2025-07-15T14:30:00Z",
+  "template": "Test Template",
+  "cases": [
+    {
+      "name": "activity, each name once",
+      "required_stop": false,
+      "change": {
+        "reason": "activity",
+        "changed_at": "2025-07-15T14:28:00Z",
+        "changed_by": null,
+        "sources": [
+          {
+            "type": "app",
+            "display_name": "VSCodium"
+          },
+          {
+            "type": "app",
+            "display_name": "VSCodium"
+          },
+          {
+            "type": "app",
+            "display_name": "Cursor"
+          }
+        ]
+      },
+      "text": "VSCodium and Cursor extended this deadline 2 minutes ago."
+    },
+    {
+      "name": "more than three names",
+      "required_stop": false,
+      "change": {
+        "reason": "activity",
+        "changed_at": "2025-07-15T14:28:00Z",
+        "changed_by": null,
+        "sources": [
+          {
+            "type": "app",
+            "display_name": "VSCodium"
+          },
+          {
+            "type": "app",
+            "display_name": "VSCodium"
+          },
+          {
+            "type": "app",
+            "display_name": "Cursor"
+          },
+          {
+            "type": "app",
+            "display_name": "SSH"
+          },
+          {
+            "type": "connection",
+            "display_name": "Open connection"
+          }
+        ]
+      },
+      "text": "VSCodium, Cursor, SSH, and 1 more extended this deadline 2 minutes ago."
+    },
+    {
+      "name": "a required stop",
+      "required_stop": true,
+      "change": {
+        "reason": "activity",
+        "changed_at": "2025-07-15T14:28:00Z",
+        "changed_by": null,
+        "sources": [
+          {
+            "type": "app",
+            "display_name": "VSCodium"
+          },
+          {
+            "type": "app",
+            "display_name": "VSCodium"
+          },
+          {
+            "type": "app",
+            "display_name": "Cursor"
+          },
+          {
+            "type": "app",
+            "display_name": "SSH"
+          },
+          {
+            "type": "connection",
+            "display_name": "Open connection"
+          }
+        ]
+      },
+      "text": "VSCodium, Cursor, SSH, and 1 more extended the autostop deadline 2 minutes ago."
+    },
+    {
+      "name": "unknown source types are left out",
+      "required_stop": false,
+      "change": {
+        "reason": "activity",
+        "changed_at": "2025-07-15T14:28:00Z",
+        "changed_by": null,
+        "sources": [
+          {
+            "type": "future",
+            "display_name": "Future"
+          },
+          {
+            "type": "app",
+            "display_name": "VSCodium"
+          }
+        ]
+      },
+      "text": "VSCodium extended this deadline 2 minutes ago."
+    },
+    {
+      "name": "activity without names",
+      "required_stop": false,
+      "change": {
+        "reason": "activity",
+        "changed_at": "2025-07-15T14:28:00Z",
+        "changed_by": null,
+        "sources": []
+      },
+      "text": "Activity extended this deadline 2 minutes ago."
+    },
+    {
+      "name": "a user",
+      "required_stop": false,
+      "change": {
+        "reason": "user_changed",
+        "changed_at": "2025-07-15T14:28:00Z",
+        "changed_by": {
+          "username": "ada"
+        },
+        "sources": []
+      },
+      "text": "ada changed this deadline 2 minutes ago."
+    },
+    {
+      "name": "an unknown user",
+      "required_stop": false,
+      "change": {
+        "reason": "user_changed",
+        "changed_at": "2025-07-15T14:28:00Z",
+        "changed_by": null,
+        "sources": []
+      },
+      "text": "A user changed this deadline 2 minutes ago."
+    },
+    {
+      "name": "autostop off",
+      "required_stop": false,
+      "change": {
+        "reason": "autostop_disabled",
+        "changed_at": "2025-07-15T14:28:00Z",
+        "changed_by": {
+          "username": "ada"
+        },
+        "sources": []
+      },
+      "text": "ada turned off autostop 2 minutes ago."
+    },
+    {
+      "name": "the template, by a user",
+      "required_stop": false,
+      "change": {
+        "reason": "template_schedule",
+        "changed_at": "2025-07-15T14:28:00Z",
+        "changed_by": {
+          "username": "ada"
+        },
+        "sources": []
+      },
+      "text": "ada changed the schedule for Test Template 2 minutes ago."
+    },
+    {
+      "name": "the template",
+      "required_stop": false,
+      "change": {
+        "reason": "template_schedule",
+        "changed_at": "2025-07-15T14:28:00Z",
+        "changed_by": null,
+        "sources": []
+      },
+      "text": "The schedule for Test Template changed 2 minutes ago."
+    },
+    {
+      "name": "a start",
+      "required_stop": false,
+      "change": {
+        "reason": "build",
+        "changed_at": "2025-07-15T14:28:00Z",
+        "changed_by": {
+          "username": "ada"
+        },
+        "sources": []
+      },
+      "text": "ada started this build 2 minutes ago."
+    },
+    {
+      "name": "a start by nobody",
+      "required_stop": false,
+      "change": {
+        "reason": "build",
+        "changed_at": "2025-07-15T14:28:00Z",
+        "changed_by": null,
+        "sources": []
+      },
+      "text": null
+    },
+    {
+      "name": "no reason",
+      "required_stop": false,
+      "change": {
+        "reason": null,
+        "changed_at": "2025-07-15T14:28:00Z",
+        "changed_by": null,
+        "sources": []
+      },
+      "text": "This deadline last changed 2 minutes ago."
+    },
+    {
+      "name": "no reason, a required stop",
+      "required_stop": true,
+      "change": {
+        "reason": null,
+        "changed_at": "2025-07-15T14:28:00Z",
+        "changed_by": null,
+        "sources": []
+      },
+      "text": "The autostop deadline last changed 2 minutes ago."
+    },
+    {
+      "name": "a new reason",
+      "required_stop": false,
+      "change": {
+        "reason": "future",
+        "changed_at": "2025-07-15T14:28:00Z",
+        "changed_by": null,
+        "sources": []
+      },
+      "text": "This deadline last changed 2 minutes ago."
+    },
+    {
+      "name": "no time",
+      "required_stop": false,
+      "change": {
+        "reason": null,
+        "changed_at": null,
+        "changed_by": null,
+        "sources": []
+      },
+      "text": null
+    }
+  ]
+}
