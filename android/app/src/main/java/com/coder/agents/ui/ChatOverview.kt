@@ -1,7 +1,10 @@
 package com.coder.agents.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.widget.Toast
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,9 +40,11 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -48,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.coder.agents.R
 import com.coder.agents.chats.ChatSummary
+import com.coder.agents.chats.pullRequest
 import com.coder.agents.conversation.BoundAgent
 import com.coder.agents.conversation.BoundWorkspace
 import com.coder.agents.conversation.ChatAttachment
@@ -68,6 +74,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import okhttp3.HttpUrl
 
 private const val collapsedRows = 3
 
@@ -351,7 +358,8 @@ private fun ColumnScope.Branches(overview: ChatOverview, onOpenGit: (GitView) ->
             },
             detail = if (branch.number == null || branch.diff.additions + branch.diff.deletions == 0) null
                 else ({ LineCounts(branch.diff.additions, branch.diff.deletions) }),
-            onClick = if (branch.selectable) ({ onOpenGit(GitView.Remote(branch.diff.ref)) }) else null)
+            onClick = if (branch.selectable) ({ onOpenGit(GitView.Remote(branch.diff.ref)) }) else null,
+            actions = branch.diff.pullRequest?.let { pullRequestActions(it) }.orEmpty())
     }
 }
 
@@ -423,22 +431,53 @@ private fun <T> ColumnScope.OverviewRows(items: List<T>, arrange: (List<T>) -> L
 
 @Composable
 private fun OverviewRow(icon: Int, label: String, subtitle: String? = null, tint: Color = CoderTheme.colors.contentSecondary,
-    detail: (@Composable () -> Unit)? = null, onClick: (() -> Unit)? = null) =
-    OverviewRow({ Icon(painterResource(icon), null, Modifier.size(20.dp), tint = tint) }, label, subtitle, detail, onClick)
+    detail: (@Composable () -> Unit)? = null, onClick: (() -> Unit)? = null, actions: List<RowAction> = emptyList()) =
+    OverviewRow({ Icon(painterResource(icon), null, Modifier.size(20.dp), tint = tint) }, label, subtitle, detail, onClick, actions)
 
+private class RowAction(val label: String, val icon: Int, val run: () -> Unit)
+
+/** OverviewPullRequestMenu.tsx. */
+@Composable
+private fun pullRequestActions(link: HttpUrl): List<RowAction> {
+    val context = LocalContext.current
+    val copy = stringResource(R.string.share_copy_link)
+    return listOf(
+        RowAction(stringResource(R.string.overview_open_pull_request), R.drawable.ic_external) { context.openWebLink(link) },
+        RowAction(copy, R.drawable.ic_copy_message) {
+            context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(copy, link.toString()))
+        })
+}
+
+// Hold the row for its actions.
 @Composable
 private fun OverviewRow(leading: @Composable () -> Unit, label: String, subtitle: String? = null,
-    detail: (@Composable () -> Unit)? = null, onClick: (() -> Unit)? = null) {
+    detail: (@Composable () -> Unit)? = null, onClick: (() -> Unit)? = null, actions: List<RowAction> = emptyList()) {
     val lines = if (onClick == null) Int.MAX_VALUE else 2
-    Row(Modifier.fillMaxWidth().then(if (onClick == null) Modifier else Modifier.clickable(role = Role.Button, onClick = onClick))
-        .heightIn(min = 48.dp).padding(vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        leading()
-        Column(Modifier.weight(1f)) {
-            Text(label, style = CoderTheme.type.listTitle, maxLines = lines, overflow = TextOverflow.Ellipsis)
-            if (subtitle != null) Text(subtitle, style = CoderTheme.type.caption, color = CoderTheme.colors.contentSecondary,
-                maxLines = lines, overflow = TextOverflow.Ellipsis)
+    var menu by remember { mutableStateOf(false) }
+    val gestures = when {
+        actions.isNotEmpty() -> Modifier.combinedClickable(role = Role.Button, onLongClick = { menu = true },
+            onClick = onClick ?: { menu = true })
+            .semantics { customActions = actions.map { CustomAccessibilityAction(it.label) { it.run(); true } } }
+        onClick != null -> Modifier.clickable(role = Role.Button, onClick = onClick)
+        else -> Modifier
+    }
+    Box {
+        Row(Modifier.fillMaxWidth().then(gestures).heightIn(min = 48.dp).padding(vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            leading()
+            Column(Modifier.weight(1f)) {
+                Text(label, style = CoderTheme.type.listTitle, maxLines = lines, overflow = TextOverflow.Ellipsis)
+                if (subtitle != null) Text(subtitle, style = CoderTheme.type.caption, color = CoderTheme.colors.contentSecondary,
+                    maxLines = lines, overflow = TextOverflow.Ellipsis)
+            }
+            detail?.invoke()
         }
-        detail?.invoke()
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = CoderTheme.colors.surfaceRaised) {
+            for (action in actions) DropdownMenuItem(text = { Text(action.label, style = CoderTheme.type.body) },
+                leadingIcon = { Icon(painterResource(action.icon), null, Modifier.size(20.dp)) }, onClick = {
+                    menu = false
+                    action.run()
+                })
+        }
     }
 }
