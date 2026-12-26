@@ -2012,11 +2012,13 @@ Both apps follow #244. Android leads. The shared cases are in
   list together with every chat that has a copy, because older saved chats are
   not on the first page.
 - Workspaces keep only the fields that the app shows, not the server's answer:
-  an agent's `environment_variables` and `scripts` and a resource's `metadata` are in
-  that answer.
-- Inline file bytes (`data` of a file part) are dropped. Tool output stays,
-  because it is part of the chat. The Terminal tab, build logs, parameters and
-  attachments are never saved.
+  an agent's `environment_variables` and `scripts` and a resource's
+  `metadata` are in that answer.
+- A message is saved as it came. Bytes inside a message stay (`data` of a file
+  part without a `file_id`, a screenshot in a tool result), because the stream
+  does not send an unchanged message again, and they count toward the size
+  limit. Files that are loaded by their ID, the Terminal tab, build logs and
+  parameters are never saved.
 
 **Opening a chat**
 

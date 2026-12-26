@@ -513,13 +513,15 @@
         "queued_messages": [
           {
             "id": 200,
-            "busy_behavior": "steer",
+            "chat_id": "20000000-0000-4000-8000-000000000244",
             "content": [
               {
                 "type": "text",
                 "text": "First queued prompt"
               }
             ],
+            "busy_behavior": "steer",
+            "created_at": "2026-12-26T10:00:00Z",
             "editing_since": null
           }
         ],
@@ -536,13 +538,15 @@
             "queued_messages": [
               {
                 "id": 201,
-                "busy_behavior": "queue",
+                "chat_id": "20000000-0000-4000-8000-000000000244",
                 "content": [
                   {
                     "type": "text",
                     "text": "Second queued prompt"
                   }
                 ],
+                "busy_behavior": "queue",
+                "created_at": "2026-12-26T10:00:00Z",
                 "editing_since": null
               }
             ]
@@ -603,13 +607,15 @@
         "queued_messages": [
           {
             "id": 201,
-            "busy_behavior": "queue",
+            "chat_id": "20000000-0000-4000-8000-000000000244",
             "content": [
               {
                 "type": "text",
                 "text": "Second queued prompt"
               }
             ],
+            "busy_behavior": "queue",
+            "created_at": "2026-12-26T10:00:00Z",
             "editing_since": null
           }
         ],
@@ -919,7 +925,9 @@
             "chat_id": "20000000-0000-4000-8000-000000000244",
             "retry": {
               "attempt": 1,
-              "error": "Try again"
+              "delay_ms": 1000,
+              "error": "Try again",
+              "retrying_at": "2026-12-26T10:00:00Z"
             }
           }
         ]
@@ -982,7 +990,7 @@
       }
     },
     {
-      "name": "a file part drops inline data",
+      "name": "a file part keeps inline data",
       "page": {
         "messages": [
           {
@@ -1074,7 +1082,8 @@
                 "type": "file",
                 "name": "notes.txt",
                 "media_type": "text/plain",
-                "text": ""
+                "text": "",
+                "data": "aGVsbG8="
               }
             ],
             "created_at": "2026-12-26T10:00:00Z"
