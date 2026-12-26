@@ -6,13 +6,17 @@ import androidx.compose.runtime.setValue
 import com.coder.agents.R
 import com.coder.agents.auth.Session
 import com.coder.agents.auth.coderHttp
-import com.coder.agents.auth.readSocket
+import com.coder.agents.auth.showOutage
+import com.coder.agents.auth.watch
 import com.coder.agents.wire.jsonBody
 import com.coder.agents.wire.validResourceId
 import com.coder.agents.wire.webLink
 import java.io.IOException
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import okhttp3.HttpUrl
@@ -29,6 +33,13 @@ internal data class InboxItem(val id: String, val content: String, val created: 
 internal data class Inbox(val items: List<InboxItem>, val unread: Int, val more: Boolean) {
     fun append(page: Inbox) = Inbox((items + page.items).distinctBy { it.id }, page.unread,
         page.more && page.items.lastOrNull()?.id != items.lastOrNull()?.id)
+
+    // Older pages stay below a newest page that reaches them (mergeNewestPage in NotificationsInbox.tsx).
+    fun renew(page: Inbox): Inbox {
+        val older = items.filterNot { item -> page.items.any { it.id == item.id } }
+        val reached = older.size < items.size
+        return if (older.isEmpty() || !reached) page else Inbox(page.items + older, page.unread, more)
+    }
 
     fun receive(update: InboxUpdate) = copy(unread = update.unread,
         items = listOf(update.item) + items.filterNot { it.id == update.item.id })
@@ -95,25 +106,31 @@ internal class InboxModel(private val session: Session, private val sockets: Web
     var disconnected by mutableStateOf(false)
         private set
 
-    // Ends with the connection.
-    suspend fun watch() {
+    suspend fun watch(): Nothing = coroutineScope {
         disconnected = false
-        var connected = false
-        try {
-            session.readSocket(api.watch, sockets, onOpen = {
-                connected = true
-                load()
-            }) { text ->
-                val update = runCatching { api.update(text) }.getOrNull() ?: return@readSocket
-                changes.withLock { inbox = inbox?.receive(update) }
-            }
-        } catch (_: IOException) {
-            if (!connected) load()
+        var loaded = false
+        val down = MutableStateFlow(true)
+        launch { down.showOutage { disconnected = it } }
+        session.watch({ api.watch }, sockets, onOpen = {
+            // The server does not send what a closed connection missed.
+            if (!load()) throw IOException()
+            loaded = true
+            down.value = false
+        }, onDisconnect = {
+            down.value = true
+            // The list also shows where only the connection fails.
+            if (!loaded) launch { loaded = load() || loaded }
+        }) { text ->
+            val update = runCatching { api.update(text) }.getOrNull() ?: return@watch
+            changes.withLock { inbox = inbox?.receive(update) }
         }
-        disconnected = true
     }
 
-    private suspend fun load() = change(R.string.inbox_error) { api.page(session.get(api.list())) }
+    // Once there is a list, a failed read waits for the next connection.
+    private suspend fun load() = change(R.string.inbox_error.takeIf { inbox == null }) {
+        val page = api.page(session.get(api.list()))
+        inbox?.renew(page) ?: page
+    }
 
     suspend fun more() = change(R.string.inbox_more_error) {
         val page = requireNotNull(inbox)
@@ -130,15 +147,17 @@ internal class InboxModel(private val session: Session, private val sockets: Web
         requireNotNull(inbox).markedAll()
     }
 
-    private suspend fun change(failure: Int, block: suspend () -> Inbox) = changes.withLock {
+    private suspend fun change(failure: Int?, block: suspend () -> Inbox): Boolean = changes.withLock {
         busy = true
         error = null
         try {
             inbox = block()
+            true
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
             error = failure
+            false
         } finally {
             busy = false
         }

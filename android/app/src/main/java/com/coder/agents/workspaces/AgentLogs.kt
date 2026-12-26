@@ -4,13 +4,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.coder.agents.auth.Session
-import com.coder.agents.auth.readSocket
+import com.coder.agents.auth.showOutage
+import com.coder.agents.auth.watch
 import com.coder.agents.wire.partTime
 import okhttp3.WebSocket
-import java.io.IOException
 import java.time.Instant
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONException
@@ -222,28 +224,23 @@ internal class AgentLogsModel(
         private set
     var loading by mutableStateOf(true)
         private set
-    // The stream ended without the screen closing it.
+    // The stream stays down and keeps trying to reconnect.
     var failed by mutableStateOf(false)
         private set
 
     private var lastId = 0L
 
-    suspend fun watch() {
+    suspend fun watch(): Nothing = coroutineScope {
         failed = false
         loading = entries.isEmpty()
-        try {
-            session.readSocket(requests.agentLogs(agentId, lastId), sockets) { frame ->
-                merge(frame)
-                // The server's first frame is empty when the agent has no logs.
-                loading = false
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: IOException) {
-            // A failed handshake shows the same failure notice as a closed socket.
+        val down = MutableStateFlow(true)
+        launch { down.showOutage { failed = it } }
+        session.watch({ requests.agentLogs(agentId, lastId) }, sockets, onOpen = {}, onDisconnect = { down.value = true }) { frame ->
+            merge(frame)
+            // The server's first frame is empty when the agent has no logs.
+            loading = false
+            down.value = false
         }
-        loading = false
-        failed = true
     }
 
     // Merges one frame; visible to tests. Returns whether the entries changed.

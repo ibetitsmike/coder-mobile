@@ -9,12 +9,19 @@ import com.coder.agents.openSocket
 import com.coder.agents.socketFactory
 import com.coder.agents.testSession
 import java.io.IOException
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Request
+import okhttp3.WebSocketListener
 import org.junit.Assert.*
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class InboxTest {
     private val root = "https://coder.example.com:8443/"
     private val api = InboxRequests(root.toHttpUrl())
@@ -59,61 +66,109 @@ class InboxTest {
         assertEquals(0, read.markedAll().unread)
     }
 
+    @Test fun `a newest page keeps the older pages only when it reaches them`() {
+        fun page(ids: IntRange) = api.page("""{"notifications":[${ids.joinToString { row(it) }}],"unread_count":9}""")
+        val loaded = page(11..35).append(page(36..40))
+        val renewed = loaded.renew(page(5..29))
+        assertEquals((5..40).map { "$it" }, renewed.items.map { it.id })
+        assertFalse(renewed.more)
+        assertEquals(page(50..74), loaded.renew(page(50..74)))
+        assertTrue(page(11..35).renew(page(11..35)).more)
+        assertEquals(page(1..2), page(1..1).renew(page(1..2)))
+    }
+
     private var readStatus = 200
     private var writeStatus = 200
-    private fun model(open: Boolean = true) = InboxModel(testSession { request ->
+    private var reads = 0
+    private var open: (WebSocketListener) -> Unit = { it.drop() }
+    private fun WebSocketListener.drop() = onFailure(TestSocket(Request.Builder().url(root).build()), IOException(), null)
+    private val model = InboxModel(testSession(ownThread = true) { request ->
         val body = when {
             request.url.encodedPath.endsWith("/read-status") -> """{"notification":${row(1, true)},"unread_count":1}"""
             request.url.queryParameter("starting_before") != null -> """{"notifications":[${row(3)}],"unread_count":2}"""
-            else -> """{"notifications":[${row(1)},${row(2)}],"unread_count":2}"""
+            else -> """{"notifications":[${row(1)},${row(2)}],"unread_count":2}""".also { reads++ }
         }
         answer(request, if (request.url.encodedPath == "/token") 400 else if (request.method == "GET") readStatus else writeStatus, body)
-    }, socketFactory(mapOf("/watch" to { listener ->
-        if (open) openSocket(listener, "not json", """{"notification":${row(0)},"unread_count":3}""")
-        listener.onFailure(TestSocket(Request.Builder().url(root).build()), IOException(), null)
-    })))
+    }, socketFactory(mapOf("/watch" to { open(it) })))
 
-    @Test fun `the connection loads the list and adds live notifications`() = runBlocking {
-        val model = model()
-        model.watch()
-        assertEquals(listOf("0", "1", "2"), model.inbox!!.items.map { it.id })
+    private val items get() = model.inbox!!.items.map { it.id }
+
+    private fun TestScope.start() = backgroundScope.launch { model.watch() }.also { runCurrent() }
+
+    @Test fun `the connection loads the list, adds live notifications and reads again after it returns`() = runTest {
+        lateinit var socket: WebSocketListener
+        open = { socket = it; openSocket(it, "not json", """{"notification":${row(0)},"unread_count":3}""") }
+        start()
+        assertEquals(listOf("0", "1", "2"), items)
         assertEquals(3, model.inbox!!.unread)
-        assertTrue(model.disconnected)
+        assertEquals(1, reads)
+        open = { openSocket(it) }
+        socket.drop()
+        advanceTimeBy(2_000)
+        assertEquals(2, reads)
+        assertEquals(2, model.inbox!!.unread)
+        advanceTimeBy(60_000)
+        assertFalse(model.disconnected)
         assertNull(model.error)
     }
 
-    @Test fun `the list loads without a connection and a failure keeps the last one`() = runBlocking {
-        val model = model(open = false)
-        model.watch()
-        assertEquals(2, model.inbox!!.items.size)
+    @Test fun `only a lasting outage shows, and the list loads without a connection`() = runTest {
+        start()
+        assertEquals(listOf("1", "2"), items)
+        advanceTimeBy(29_000)
+        assertFalse(model.disconnected)
+        advanceTimeBy(2_000)
+        assertTrue(model.disconnected)
+        assertEquals(1, reads)
+        open = { openSocket(it) }
+        advanceTimeBy(11_000)
+        assertFalse(model.disconnected)
+        assertEquals(2, reads)
+    }
+
+    @Test fun `a list that cannot load is an error only while there is none`() = runTest {
         readStatus = 500
-        model.watch()
+        open = { openSocket(it) }
+        start()
         assertEquals(R.string.inbox_error, model.error)
-        assertEquals(2, model.inbox!!.items.size)
+        readStatus = 200
+        advanceTimeBy(5_000)
+        assertNull(model.error)
+        assertEquals(2, items.size)
+    }
+
+    @Test fun `a server that connects but cannot answer keeps the list`() = runTest {
+        val first = start()
+        readStatus = 500
+        open = { openSocket(it) }
+        advanceTimeBy(20_000)
+        assertNull(model.error)
+        assertEquals(2, items.size)
+        advanceTimeBy(20_000)
+        assertTrue(model.disconnected)
+        first.cancel()
         model.more()
         assertEquals(R.string.inbox_more_error, model.error)
         readStatus = 200
         model.more()
-        assertEquals(listOf("1", "2", "3"), model.inbox!!.items.map { it.id })
+        assertEquals(listOf("1", "2", "3"), items)
         assertNull(model.error)
     }
 
-    @Test fun `only a confirmed mark changes the list`() {
-        val model = model(open = false)
-        runBlocking { model.watch() }
+    @Test fun `only a confirmed mark changes the list`() = runTest {
+        start()
         writeStatus = 500
-        runBlocking { model.mark("1") }
+        model.mark("1")
         assertEquals(R.string.inbox_mark_error, model.error)
         writeStatus = 401
-        assertThrows(SessionExpired::class.java) { runBlocking { model.markAll() } }
+        assertTrue(runCatching { model.markAll() }.exceptionOrNull() is SessionExpired)
         assertNull(model.error)
         assertFalse(model.busy)
         assertEquals(2, model.inbox!!.unread)
     }
 
-    @Test fun `marks show from their answers`() = runBlocking {
-        val model = model(open = false)
-        model.watch()
+    @Test fun `marks show from their answers`() = runTest {
+        start()
         model.mark("1")
         assertEquals(listOf(false, true), model.inbox!!.items.map { it.unread })
         assertEquals(1, model.inbox!!.unread)
