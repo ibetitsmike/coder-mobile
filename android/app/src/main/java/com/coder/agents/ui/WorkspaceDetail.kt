@@ -229,8 +229,8 @@ internal fun ScheduleSection(row: Workspace, now: Instant, canUpdate: Boolean, o
                 }
             }
         }
-        // The web has this in the stop time's tooltip, which it leaves out once
-        // the time has passed.
+        // Hide the reason without a server deadline change or known time, or while
+        // the workspace is shutting down. A required stop keeps its reason after the stop time.
         if (stop != Autostop.ShuttingDown) row.build.deadlineChange?.let { change ->
             deadlineMessage(change, row.template, stop == Autostop.RequiredSoon, now, noticeFormat(LocalContext.current))
         }?.let {

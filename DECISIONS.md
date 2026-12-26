@@ -1978,7 +1978,9 @@ Android leads. The shared cases are in
 
 - The reason, the time and who or what caused it show under the stop time. The
   web has them in a tooltip, which a phone lacks. The texts are the web's.
-- Nothing shows when the server does not send `deadline_change`, when it does not
-  know the time, or once the stop time has passed.
+- Nothing shows when the server does not send `deadline_change`, when it
+  does not know the time, or while the app says that the workspace is
+  shutting down. As on the web, a required stop keeps its reason even after
+  the stop time.
 - After the user moves the stop time or turns autostop off, the old reason goes
   away until the server sends the new one.
