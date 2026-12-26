@@ -1944,6 +1944,8 @@ the pinned commit. iOS leads (#241).
 - **iOS:** the page itself is kept for the three previews shown last, while the
   chat is open. A fourth preview, leaving the chat, or iOS ending the page's
   process in the background makes it load again.
+- **Android:** `PanelPreviews` keeps the pages of the 3 tabs shown last. A fourth
+  preview, reopening a preview, or dropping the chat makes it load again.
 - "Auto-refresh (partial)" means that some folders are not watched, and
   "Auto-refresh (reconnecting)" that the connection dropped.
 - Close code 4004 ends the watch until the preview is opened again. The apps treat

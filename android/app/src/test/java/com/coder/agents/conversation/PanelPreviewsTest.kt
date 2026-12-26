@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
@@ -93,6 +94,24 @@ class PanelPreviewsTest {
         assertNotSame(first, previews.model(tabs[1]))
     }
 
+    @Test fun `refresh state survives a reload and reopen but not closing the tab`() {
+        previews.open(target("a"))
+        val tab = previews.active!!
+        val refresh = previews.autoRefresh(tab)
+        refresh.message("a")
+        refresh.message("b")
+        previews.open(target("a", "Second"))
+        assertSame(refresh, previews.autoRefresh(previews.active!!))
+        assertEquals(1, refresh.changes)
+        refresh.close(code = PreviewAutoRefresh.unavailableCloseCode)
+        previews.open(target("a"))
+        assertSame(refresh, previews.autoRefresh(previews.active!!))
+        assertEquals(PreviewAutoRefresh.Status.Watching, refresh.status)
+        previews.close(tab.id)
+        previews.open(target("a"))
+        assertNotSame(refresh, previews.autoRefresh(previews.active!!))
+    }
+
     @Test fun `tabs follow the workspace, its agent and the experiment, and stay saved`() {
         previews.open(target("a"))
         for (other in listOf(view(workspace = "other"), view(agent = "second"), ConversationView())) {
@@ -111,6 +130,46 @@ class PanelPreviewsTest {
         assertEquals(R.string.preview_other_workspace, previews.blocked(target("a"), view(workspace = "other")))
         assertEquals(R.string.preview_other_workspace, previews.blocked(target("a"), view(agent = "second")))
         assertEquals(R.string.preview_owner_only, previews.blocked(target("a"), view(owner = "someone")))
+    }
+
+    @Test fun `live previews stay behind the current tab while its keyboard is focused`() {
+        previews.open(target("current"))
+        val current = previews.active!!
+        val model = previews.model(current)
+        previews.openPublished(listOf(liveMessage("new")), view(), inBackground = true)
+        assertEquals(current.id, previews.active?.id)
+        assertEquals(listOf("current", "new"), previews.tabs.map { it.target.slug.removePrefix("preview--") })
+        assertEquals(0, model.mount)
+        previews.openPublished(listOf(liveMessage("current", "Changed")), view(), inBackground = true)
+        assertEquals("current", previews.active?.target?.title)
+        assertEquals(0, model.mount)
+    }
+
+    @Test fun `foreground published previews select the new tab`() {
+        previews.open(target("current"))
+        previews.openPublished(listOf(liveMessage("new")), view(), inBackground = false)
+        assertEquals("new", previews.active?.target?.title)
+        assertEquals(listOf("current", "new"), previews.tabs.map { it.target.slug.removePrefix("preview--") })
+    }
+
+    @Test fun `published previews of another workspace open nothing`() {
+        previews.openPublished(listOf(liveMessage("other", workspace = "other")), view(), inBackground = false)
+        assertTrue(previews.tabs.isEmpty())
+    }
+
+    @Test fun `published previews from an MCP server open nothing`() {
+        previews.openPublished(listOf(liveMessage("mcp", mcpServer = "mcp-1")), view(), inBackground = false)
+        assertTrue(previews.tabs.isEmpty())
+    }
+
+    private fun liveMessage(slug: String, title: String = slug, workspace: String = "w",
+        mcpServer: String? = null): ChatMessage {
+        val result = JSONObject().put("title", title).put("workspace_id", workspace).put("agent_name", "main")
+            .put("preview_slug", "preview--$slug")
+        val part = JSONObject().put("type", "tool-result").put("tool_call_id", "call").put("tool_name", "open_preview")
+            .put("result", result)
+        if (mcpServer != null) part.put("mcp_server_config_id", mcpServer)
+        return ChatMessage(1, "tool", JSONArray().put(part).content())
     }
 
     @Test fun `an archived chat writes nothing`() {

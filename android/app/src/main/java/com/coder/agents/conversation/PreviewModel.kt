@@ -91,7 +91,8 @@ internal interface PreviewWebViewSlot {
 
 // parseOpenPreviewResult (OpenPreviewTool.tsx). coderd checks the slug and the
 // path in full on every request.
-internal fun parseOpenPreviewResult(result: JSONObject?): AppPreviewTarget? {
+internal fun parseOpenPreviewResult(result: JSONObject?, failed: Boolean = false): AppPreviewTarget? {
+    if (failed) return null
     fun text(key: String) = result?.opt(key) as? String
     val path = text("url_path")
     if (result?.has("url_path") == true && path?.startsWith("/") != true) return null
@@ -102,6 +103,24 @@ internal fun parseOpenPreviewResult(result: JSONObject?): AppPreviewTarget? {
         slug = text("preview_slug")?.takeIf { it.startsWith("preview--") } ?: return null,
         urlPath = path,
     )
+}
+
+internal data class PreviewPublication(
+    val target: AppPreviewTarget,
+    val mcpServerConfigId: String?,
+)
+
+// A durable tool message can contain only its result, without its call block.
+internal fun ChatMessage.previewPublications(): List<PreviewPublication> {
+    if (role != "tool") return emptyList()
+    val calls = content.blocks.filterIsInstance<MessageBlock.Tool>().associateBy { it.id }
+    return content.results.mapNotNull { (id, result) ->
+        val name = result.name ?: calls[id]?.name
+        if (name != "open_preview") return@mapNotNull null
+        val output = result.value.fields() ?: return@mapNotNull null
+        val target = parseOpenPreviewResult(output, result.failed) ?: return@mapNotNull null
+        PreviewPublication(target, result.mcpServerConfigId ?: calls[id]?.mcpServerConfigId)
+    }
 }
 
 // Control, format (including bidirectional overrides) and separator characters
