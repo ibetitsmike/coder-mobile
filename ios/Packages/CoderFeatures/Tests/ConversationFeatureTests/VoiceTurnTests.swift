@@ -33,7 +33,7 @@ private func result(_ id: String, _ name: String, _ value: String) -> String {
             message(5, "tool", result("t2", "edit_files", #"{"files":[]}"#) + "," + result("t3", "write_file", #"{}"#)),
             message(6, "assistant", text("Fixed. See [the diff](https://x.test).")),
         ].joined(separator: ",") + "]")
-        let reading = voiceTurnReading(turn, context: ToolPresentationContext())
+        let reading = voiceTurnReading(turn)
         #expect(reading.utterances == ["Fixed. See the diff.", "Ran 3 steps, changed 2 files."])
         #expect(reading.question == nil)
     }
@@ -45,7 +45,7 @@ private func result(_ id: String, _ name: String, _ value: String) -> String {
             message(3, "user", text("Hi")),
             message(4, "assistant", text("Hello there.")),
         ].joined(separator: ",") + "]")
-        #expect(voiceTurnReading(turn, context: ToolPresentationContext()).utterances == ["Hello there."])
+        #expect(voiceTurnReading(turn).utterances == ["Hello there."])
     }
 
     @Test func aQuestionCardIsPassedOnAndAPlanAsksForATap() throws {
@@ -55,10 +55,10 @@ private func result(_ id: String, _ name: String, _ value: String) -> String {
             message(2, "assistant", call("p", "propose_plan", #"{"path":"PLAN.md"}"#) + "," + call("q", "ask_user_question", question)),
             message(3, "tool", result("p", "propose_plan", ##"{"content":"# Plan"}"##) + "," + result("q", "ask_user_question", #"{}"#)),
         ].joined(separator: ",") + "]")
-        let reading = voiceTurnReading(turn, context: ToolPresentationContext())
+        let reading = voiceTurnReading(turn)
         #expect(reading.utterances == ["The plan is ready. Tap Implement to approve it."])
         #expect(reading.question?.toolID == "q")
-        #expect(reading.question?.isLatest == true)
+        #expect(reading.question?.isOpen == true)
         #expect(reading.question?.questions.first?.options.map(\.label) == ["Postgres"])
     }
 

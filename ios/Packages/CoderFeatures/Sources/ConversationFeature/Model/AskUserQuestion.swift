@@ -64,46 +64,56 @@ public func formatAnswerMessage(_ questions: [QuestionPrompt], _ answers: [Quest
     }.joined(separator: "\n")
 }
 
-/// Which question may still be answered and what answered the others.
+/// Which questions may still be answered and what answered the others.
 public struct AskUserQuestionTimeline: Hashable, Sendable {
-    public var latestToolID: String?
-    public var hasUserResponseAfterLatest = false
+    /// Every call since the last user message, oldest first. The web keeps
+    /// only the newest open; here one message answers them all (P37).
+    public var openToolIDs: [String] = []
     /// The text of the first user message after each question.
     public var responseTextByToolID: [String: String] = [:]
 
-    public init(latestToolID: String? = nil, hasUserResponseAfterLatest: Bool = false, responseTextByToolID: [String: String] = [:]) {
-        self.latestToolID = latestToolID
-        self.hasUserResponseAfterLatest = hasUserResponseAfterLatest
+    public init(openToolIDs: [String] = [], responseTextByToolID: [String: String] = [:]) {
+        self.openToolIDs = openToolIDs
         self.responseTextByToolID = responseTextByToolID
-    }
-
-    /// `isLatestAskUserQuestion` (`MessageBlocks.tsx:245-248`).
-    public func isLatest(_ toolID: String) -> Bool {
-        toolID == latestToolID && !hasUserResponseAfterLatest
     }
 }
 
-/// `ConversationTimeline.tsx:552-582`.
+/// `ConversationTimeline.tsx:552-582`, for every open call.
 public func buildAskUserQuestionTimeline(_ entries: [ParsedMessageEntry]) -> AskUserQuestionTimeline {
     var timeline = AskUserQuestionTimeline()
-    var pendingToolID: String?
     for entry in entries {
-        var toolIDInMessage: String?
-        for tool in entry.parsed.tools where tool.name == "ask_user_question" {
-            toolIDInMessage = tool.id
-            timeline.latestToolID = tool.id
-            timeline.hasUserResponseAfterLatest = false
+        for tool in entry.parsed.tools where tool.name == "ask_user_question" && !timeline.openToolIDs.contains(tool.id) {
+            timeline.openToolIDs.append(tool.id)
         }
-        if let toolIDInMessage { pendingToolID = toolIDInMessage }
-        if let pending = pendingToolID, entry.message.role == .user {
-            timeline.hasUserResponseAfterLatest = pending == timeline.latestToolID
+        if entry.message.role == .user {
             if let text = messageTextContent(entry.message.content) {
-                timeline.responseTextByToolID[pending] = text
+                for id in timeline.openToolIDs { timeline.responseTextByToolID[id] = text }
             }
-            pendingToolID = nil
+            timeline.openToolIDs = []
         }
     }
     return timeline
+}
+
+/// The card for every open question (P37): the newest call's, with the
+/// questions of all of them in order. Identical questions show once.
+func openQuestions(_ entries: [ParsedMessageEntry], timeline: AskUserQuestionTimeline) -> (presentation: ToolPresentation, form: QuestionForm)? {
+    var context = ToolPresentationContext()
+    context.askUserQuestions = timeline
+    let open = Set(timeline.openToolIDs)
+    var card: (presentation: ToolPresentation, form: QuestionForm)?
+    for tool in entries.flatMap(\.parsed.tools) where open.contains(tool.id) {
+        guard var presentation = presentTool(tool, context: context),
+              case .question(var form)? = presentation.interaction, form.status == .completed
+        else { continue }
+        var seen: Set<QuestionPrompt> = []
+        form.questions = ((card?.form.questions ?? []) + form.questions).filter { seen.insert($0).inserted }
+        form.cardID = card?.form.cardID ?? form.cardID
+        if card?.presentation.hookRewritten == true { presentation.hookRewritten = true }
+        presentation.interaction = .question(form)
+        card = (presentation, form)
+    }
+    return card
 }
 
 /// `getChatMessageTextContent`: the text parts joined, or nil when empty.

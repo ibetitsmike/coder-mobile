@@ -432,7 +432,7 @@ func textBody(_ text: String, model: String = glmID, busy: String? = nil, planMo
     private var question: QuestionForm {
         QuestionForm(
             toolID: "question", questions: [QuestionPrompt(header: "Scope", question: "Which?", options: [])],
-            status: .completed, isLatest: true, previousResponseText: nil
+            status: .completed, isOpen: true, previousResponseText: nil
         )
     }
 
@@ -470,9 +470,9 @@ func textBody(_ text: String, model: String = glmID, busy: String? = nil, planMo
         form.status = .running
         #expect(!fixture.composer.canEditAnswer(to: form))
         form.status = .completed
-        form.isLatest = false
+        form.isOpen = false
         #expect(!fixture.composer.canEditAnswer(to: form))
-        form.isLatest = true
+        form.isOpen = true
         form.previousResponseText = "Already answered"
         #expect(!fixture.composer.canEditAnswer(to: form))
     }

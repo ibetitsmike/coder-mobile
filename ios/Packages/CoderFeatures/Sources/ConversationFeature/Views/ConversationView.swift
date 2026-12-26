@@ -286,9 +286,9 @@ public struct ConversationView: View {
                 let room = screenRoom.map { $0.bottom - max($0.top, hostBarBottom ?? $0.top) - noticeHeight } ?? 640
                 let share: CGFloat = verticalSizeClass == .compact ? 0.72 : 0.55
                 AskUserQuestionCard(presentation: presentation, form: form, pinnedLimit: min(460, room * share))
-                    .id(form.toolID)
+                    .id(form.cardID)
                     .environment(composer)
-                    .environment(\.rowStateScope, RowStateScope(store: transcriptController.rowStore, path: RowStateScope.toolPath(form.toolID)))
+                    .environment(\.rowStateScope, RowStateScope(store: transcriptController.rowStore, path: RowStateScope.toolPath(form.cardID)))
             }
         }
         .padding(.horizontal, layout == .regular ? 16 : 10)
