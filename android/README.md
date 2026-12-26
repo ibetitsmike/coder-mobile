@@ -306,7 +306,8 @@ remain for the conversation.
 
 Use **Open panel** in a chat to see its overview: the summary, cost,
 workspace, repositories, branches, subagents and attachments. Each row opens
-what it names. Tap a section's heading to collapse it, which the app remembers
+what it names. Hold a pull request to open it in the browser or copy its link.
+Tap a section's heading to collapse it, which the app remembers
 for each chat. Branches start collapsed. The button beside a heading moves the
 section up or down, and the order is saved to your account. The **Git** tab lists tracked branches, pull requests and
 working changes from a connected workspace. A chat reopens on the tab you used
@@ -318,6 +319,11 @@ In your own chat, tap a source line
 or hold and drag across lines to comment. **Add to chat** puts the selection
 and note in your draft. **Commit** adds a request for the agent to commit and
 push. Neither action sends a message. Review the draft before tapping Send.
+
+When Coder cannot read a diff because the chat owner's Git sign-in is missing or
+was revoked, the **Git** tab says so. The owner can choose **Log in with** the
+provider, which opens the deployment's page in the browser. The diff loads again
+on return to the app.
 
 The **Terminal** tab opens shells in the chat's workspace. Each chat keeps its
 own terminal tabs. Hold a tab to close it. A stopped workspace can be started
@@ -445,6 +451,7 @@ Changing organizations keeps your prompt, clears both selections and asks
 before removing attachments tied to the previous organization.
 The first message uses the deployment's available models and your personal
 root override when applicable. Tap the model name to choose another model.
+**Favorites** lists the models you starred. Stars sync with your account.
 **Recent** lists the last three models you sent a message with on this device.
 The model list stays open so you can adjust **Effort** at the bottom when
 supported. Tap the checkmark to close it. Bars beside the model name show

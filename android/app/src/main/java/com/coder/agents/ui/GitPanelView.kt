@@ -57,6 +57,8 @@ internal fun GitPanelView(
     onCommit: () -> Unit,
     onAdd: (LineComment) -> Unit,
     onViewPr: (ChatDiff) -> Unit,
+    // Takes the place of the diff until the owner signs in to the Git provider.
+    signIn: (@Composable () -> Unit)? = null,
 ) {
     val colors = CoderTheme.colors
     val title = stringResource(when (tab) {
@@ -80,7 +82,7 @@ internal fun GitPanelView(
             val compact = maxHeight < 480.dp
             Column(Modifier.padding(top = if (pane) 12.dp else 0.dp)) {
                 GitFileList(views, selected, result, waiting, editable, ::select, { onNavigate(GitPanel(selected, it)) },
-                    onRefresh, if (compact) onCommit else null, onViewPr, scroll, Modifier.weight(1f))
+                    onRefresh, if (compact) onCommit else null, onViewPr, signIn, scroll, Modifier.weight(1f))
                 if (!compact && commit) CommitFooter(enabled, onCommit, outline = pane)
             }
         }
@@ -138,7 +140,7 @@ internal fun GitPanelView(
 @Composable
 private fun GitFileList(views: GitViews, selected: GitView?, result: Result<List<DiffFile>>?, waiting: Boolean,
     editable: Boolean, onSelect: (GitView) -> Unit, onFile: (String) -> Unit, onRefresh: () -> Unit,
-    inlineCommit: (() -> Unit)?, onViewPr: (ChatDiff) -> Unit, list: LazyListState, modifier: Modifier) {
+    inlineCommit: (() -> Unit)?, onViewPr: (ChatDiff) -> Unit, signIn: (@Composable () -> Unit)?, list: LazyListState, modifier: Modifier) {
     val colors = CoderTheme.colors
     val type = CoderTheme.type
     val repo = views.local(selected)
@@ -170,7 +172,7 @@ private fun GitFileList(views: GitViews, selected: GitView?, result: Result<List
                 if (added != 0 || deleted != 0) LineCounts(added, deleted)
             }
         }
-        if (files.isEmpty() && selected != null) item {
+        if (signIn != null) item { signIn() } else if (files.isEmpty() && selected != null) item {
             Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 val message = when {
                     result == null -> R.string.git_loading

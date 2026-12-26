@@ -244,9 +244,10 @@ class DesignActivity : ComponentActivity() {
                         "project-delete" -> DeleteProjectDialog(
                             ChatProject("p", "Platform API", "org", update = true, delete = true),
                             deleting = false, error = null, dismiss = ::finish) {}
-                        "06-conversation", "07-panel-git" -> {
+                        "06-conversation", "07-panel-git", "07-panel-git-sign-in" -> {
                             SampleThread(composer, { screen = "04-chats" }) { screen = "07-panel-git" }
                             if (screen == "07-panel-git") SampleGit(composer) { screen = "06-conversation" }
+                            if (screen == "07-panel-git-sign-in") SampleGitSignIn { screen = "06-conversation" }
                         }
                         "07-panel-terminal", "07-panel-terminal-stopped", "07-panel-add-panel" ->
                             SamplePanelTerminal(screen.orEmpty())
