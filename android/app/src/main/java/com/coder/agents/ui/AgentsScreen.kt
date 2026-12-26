@@ -61,6 +61,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 @Composable
@@ -313,7 +314,13 @@ internal fun AgentsScreen(
     val currentFeed by rememberUpdatedState(feed)
     val visible = selection.visible(conversation)
     val active by rememberUpdatedState(visible)
-    LaunchedEffect(feed, visible?.id) { feed.viewing(visible?.id) }
+    // The unread mark stays until the server has answered.
+    val readId by produceState<String?>(null, visible) {
+        value = null
+        visible?.view?.first { it.record != null && it.copiedAt == null }
+        value = visible?.id
+    }
+    LaunchedEffect(feed, readId) { feed.viewing(readId) }
     var loadedProjects by retain(source) { mutableStateOf<List<ChatProject>?>(null) }
     val projects = loadedProjects.orEmpty()
     var projectError by remember { mutableStateOf(false) }
@@ -378,7 +385,7 @@ internal fun AgentsScreen(
         ProjectScope(projects, selection.projectId, scopes?.name, scopes?.recent.orEmpty(), pins?.summaries, feed.rows.orEmpty(), source.userId)
     }
     LaunchedEffect(scopes, selection.projectId, scope.active?.name) { scopes?.choose(selection.projectId, scope.active?.name) }
-    LaunchedEffect(currentPageFeed, selection.chatId) { currentPageFeed?.viewing(selection.chatId) }
+    LaunchedEffect(currentPageFeed, readId) { currentPageFeed?.viewing(readId) }
     // Opening and leaving a chat reads it, which no watch event reports.
     LaunchedEffect(selection.chatId) { pins?.invalidate() }
     LaunchedEffect(lifecycle, source, revision) {
