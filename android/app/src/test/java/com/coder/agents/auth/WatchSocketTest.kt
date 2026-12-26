@@ -5,8 +5,10 @@ import com.coder.agents.answer
 import com.coder.agents.chats.DeploymentChats
 import com.coder.agents.testSession
 import java.io.IOException
+import java.net.ConnectException
 import java.net.InetAddress
 import java.net.ServerSocket
+import java.net.SocketTimeoutException
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 import kotlinx.coroutines.CompletableDeferred
@@ -25,7 +27,9 @@ import okhttp3.WebSocketListener
 import okio.ByteString.Companion.encodeUtf8
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WatchSocketTest {
@@ -191,5 +195,104 @@ class WatchSocketTest {
         assertEquals(listOf("open") + kinds + kinds.map { "child:$it" }, events)
         assertEquals(listOf("open", "created", "deleted", "status_change", "title_change", "action_required"), refreshes)
         assertEquals("a root chat and a child", 2, archived.size)
+    }
+
+    @Test fun `a stream that cannot connect means offline`() {
+        assertTrue(session.online.value)
+        val sockets = object : WebSocket.Factory {
+            override fun newWebSocket(request: Request, listener: WebSocketListener): WebSocket {
+                val socket = TestSocket(request)
+                listener.onFailure(socket, ConnectException(), null)
+                return socket
+            }
+        }
+        assertThrows(IOException::class.java) { runBlocking { session.readSocket(origin, sockets) {} } }
+        assertFalse(session.online.value)
+    }
+
+    @Test fun `a request that answers means online again`() {
+        for (status in listOf(200, 500)) {
+            val session = testSession { request -> answer(request, status, "") }
+            val sockets = object : WebSocket.Factory {
+                override fun newWebSocket(request: Request, listener: WebSocketListener): WebSocket {
+                    val socket = TestSocket(request)
+                    listener.onFailure(socket, ConnectException(), null)
+                    return socket
+                }
+            }
+            assertThrows(IOException::class.java) { runBlocking { session.readSocket(origin, sockets) {} } }
+            assertFalse(session.online.value)
+            if (status == 200) assertEquals("", runBlocking { session.get(origin) })
+            else {
+                val failure = assertThrows(HttpFailure::class.java) { runBlocking { session.get(origin) } }
+                assertEquals(500, failure.status)
+            }
+            assertTrue(session.online.value)
+        }
+    }
+
+    @Test fun `a stream that opens means online again`() {
+        var connections = 0
+        val sockets = object : WebSocket.Factory {
+            override fun newWebSocket(request: Request, listener: WebSocketListener): WebSocket {
+                val socket = TestSocket(request)
+                if (connections++ == 0) listener.onFailure(socket, ConnectException(), null)
+                else listener.onOpen(socket, answer(request, 101, ""))
+                return socket
+            }
+        }
+        assertThrows(IOException::class.java) { runBlocking { session.readSocket(origin, sockets) {} } }
+        assertFalse(session.online.value)
+        runBlocking {
+            val opened = CompletableDeferred<Unit>()
+            val job = launch {
+                session.readSocket(origin, sockets, onOpen = { opened.complete(Unit) }) {}
+            }
+            withTimeout(3000) { opened.await() }
+            assertTrue(session.online.value)
+            assertFalse(job.isCompleted)
+            job.cancelAndJoin()
+        }
+    }
+
+    @Test fun `a stream that drops after it was open does not mean offline`() {
+        var connections = 0
+        val sockets = object : WebSocket.Factory {
+            override fun newWebSocket(request: Request, listener: WebSocketListener): WebSocket {
+                val socket = TestSocket(request)
+                if (connections++ == 0) {
+                    listener.onFailure(socket, ConnectException(), null)
+                } else {
+                    listener.onOpen(socket, answer(request, 101, ""))
+                    listener.onFailure(socket, IOException(), null)
+                }
+                return socket
+            }
+        }
+        assertThrows(IOException::class.java) { runBlocking { session.readSocket(origin, sockets) {} } }
+        assertFalse(session.online.value)
+        assertThrows(IOException::class.java) { runBlocking { session.readSocket(origin, sockets) {} } }
+        assertTrue(session.online.value)
+    }
+
+    @Test fun `a refused stream does not mean offline`() {
+        assertTrue(session.online.value)
+        val sockets = object : WebSocket.Factory {
+            override fun newWebSocket(request: Request, listener: WebSocketListener): WebSocket {
+                val socket = TestSocket(request)
+                listener.onFailure(socket, IOException(), answer(request, 503, ""))
+                return socket
+            }
+        }
+        val failure = assertThrows(HttpFailure::class.java) { runBlocking { session.readSocket(origin, sockets) {} } }
+        assertEquals(503, failure.status)
+        assertTrue(session.online.value)
+    }
+
+    @Test fun `a request that times out does not mean offline`() {
+        val session = testSession { throw SocketTimeoutException() }
+        assertTrue(session.online.value)
+        assertThrows(SocketTimeoutException::class.java) { runBlocking { session.get(origin) } }
+        assertTrue(session.online.value)
     }
 }
