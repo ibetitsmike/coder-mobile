@@ -24,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -78,9 +79,12 @@ internal fun AccountGate(account: SignedIn, onBack: () -> Unit, content: @Compos
         account.unlockedWindows++
         onStopOrDispose { account.unlockedWindows-- }
     }
+    // The lock takes the content away while a picker or the camera is open. Their answer
+    // finds its way back only under the saved keys of the launchers.
+    val saved = rememberSaveableStateHolder()
     when {
         locked -> Unlock(onSuccess = { locked = false }, onSignOut = onBack)
-        configured -> content()
+        configured -> saved.SaveableStateProvider(account.session.account.windowKey) { content() }
         else -> {
             val secure = context.getSystemService(KeyguardManager::class.java).isDeviceSecure
             var choices by rememberSaveable(prefs, stateSaver = choicesSaver) {
