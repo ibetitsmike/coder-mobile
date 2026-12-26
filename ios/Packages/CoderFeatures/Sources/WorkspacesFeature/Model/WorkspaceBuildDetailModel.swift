@@ -56,8 +56,13 @@ public final class WorkspaceBuildDetailModel: Identifiable, Hashable {
 
     /// The detail's live copy while this is the latest build, else the row's.
     public var build: WorkspaceBuild {
-        if let latest = cache.data(workspaceKey, as: Workspace.self)?.latestBuild, latest.id == buildID { return latest }
-        return initial
+        latest ?? initial
+    }
+
+    /// The build from the live workspace, while it is the latest one.
+    private var latest: WorkspaceBuild? {
+        guard let latest = cache.data(workspaceKey, as: Workspace.self)?.latestBuild, latest.id == buildID else { return nil }
+        return latest
     }
 
     public func start() {
@@ -65,11 +70,22 @@ public final class WorkspaceBuildDetailModel: Identifiable, Hashable {
         sync()
         loadParameters()
         task = Task { [weak self] in
-            for await _ in Observations({ [weak self] in self?.build.job.completedAt }) {
+            for await _ in Observations({ [weak self] in self?.followed }) {
                 guard !Task.isCancelled else { break }
                 self?.sync()
             }
         }
+    }
+
+    /// What the log and the timeline follow.
+    private struct Followed: Sendable {
+        var completedAt: Timestamp?
+        var timings: ExpectedTimings
+    }
+
+    private var followed: Followed {
+        let build = build
+        return Followed(completedAt: build.job.completedAt, timings: ExpectedTimings(build, isLatest: latest != nil))
     }
 
     public func stop() {
@@ -84,7 +100,7 @@ public final class WorkspaceBuildDetailModel: Identifiable, Hashable {
     private func sync() {
         let build = build
         log.show(buildID: build.id, jobFinished: build.job.completedAt != nil)
-        timings.follow(build)
+        timings.follow(build, isLatest: latest != nil)
     }
 
     // MARK: Parameters

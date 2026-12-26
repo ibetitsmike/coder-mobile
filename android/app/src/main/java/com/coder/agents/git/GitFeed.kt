@@ -1,9 +1,12 @@
 package com.coder.agents.git
 
+import com.coder.agents.auth.HttpFailure
 import com.coder.agents.auth.Session
+import com.coder.agents.auth.optionalRequest
 import com.coder.agents.auth.watch
 import com.coder.agents.chats.DiffRef
 import com.coder.agents.conversation.ConversationRequests
+import com.coder.agents.wire.authCheck
 import com.coder.agents.wire.optional
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
@@ -65,6 +68,11 @@ internal fun ConversationRequests.diffUrl(ref: DiffRef): HttpUrl {
     return builder.build()
 }
 
+internal fun ConversationRequests.localFileUrl(root: String? = null, path: String? = null): HttpUrl =
+    chat.newBuilder().addPathSegments("diff/local-file").apply {
+        if (root != null && path != null) addQueryParameter("repo_root", root).addQueryParameter("path", path)
+    }.build()
+
 /** A diff the server cannot fetch until the chat's owner signs in to the Git provider again. */
 internal data class GitSignIn(val provider: String, val url: HttpUrl?, val failed: Boolean = false)
 
@@ -94,6 +102,37 @@ internal class GitFeed(
     @Volatile private var socket: WebSocket? = null
 
     fun refresh() = socket?.send("""{"type":"refresh"}""") == true
+
+    // The answer for one workspace. A failed question is asked again.
+    private var readable: Pair<String, Boolean>? = null
+
+    /** Whether the user may read the workspace's files and the server has the route for it (LocalDiffPanel.tsx, DECISIONS P71). */
+    suspend fun readsFiles(workspaceId: String): Boolean {
+        readable?.let { (id, known) -> if (id == workspaceId) return known }
+        val resource = JSONObject().put("resource_type", "workspace").put("resource_id", workspaceId)
+        val check = session.account.origin.authCheck(JSONObject().put("canReadFiles",
+            JSONObject().put("object", resource).put("action", "ssh")))
+        val known = optionalRequest { JSONObject(session.request(check)).optBoolean("canReadFiles") && hasFileRoute() } ?: return false
+        readable = workspaceId to known
+        return known
+    }
+
+    // Without parameters the route answers 400. An older server has no such route.
+    private suspend fun hasFileRoute() = try {
+        session.get(requests.localFileUrl())
+        true
+    } catch (failure: HttpFailure) {
+        when (failure.status) {
+            400 -> true
+            404 -> false
+            else -> throw failure
+        }
+    }
+
+    suspend fun workspaceText(root: String, path: String): WorkspaceText {
+        val body = session.get(requests.localFileUrl(root, path))
+        return withContext(Dispatchers.Default) { WorkspaceText(JSONObject(body).getString("contents")) }
+    }
 
     suspend fun remote(ref: DiffRef): RemoteDiff {
         val body = session.get(requests.diffUrl(ref))

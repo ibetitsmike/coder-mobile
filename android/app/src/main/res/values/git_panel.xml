@@ -29,6 +29,18 @@
     <string name="git_explain">Adds \"%1$s\" to your message. The agent runs git, not this app.</string>
     <string name="git_comment_hint" tools:ignore="TypographyEllipsis">Add a comment...</string>
     <string name="git_add">Add to chat</string>
+    <string name="git_more_context">More unchanged context may be available</string>
+    <string name="git_expand">Expand</string>
+    <string name="git_expand_all">Expand all</string>
+    <string name="git_expand_after" tools:ignore="PluralsCandidate">Show %1$d lines after the previous change</string>
+    <string name="git_expand_before" tools:ignore="PluralsCandidate">Show %1$d lines before the next change</string>
+    <string name="git_file_failed">Failed to load the file.</string>
+    <string name="git_file_changed">The file does not match this diff.</string>
+    <string name="git_file_changed_detail">Close any open comment, refresh the diff, then try again.</string>
+    <plurals name="git_unmodified_lines">
+        <item quantity="one">%1$d unmodified line</item>
+        <item quantity="other">%1$d unmodified lines</item>
+    </plurals>
     <plurals name="git_ahead">
         <item quantity="one">%1$d commit ahead of %2$s</item>
         <item quantity="other">%1$d commits ahead of %2$s</item>

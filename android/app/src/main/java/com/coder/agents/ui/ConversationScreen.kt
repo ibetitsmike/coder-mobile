@@ -570,8 +570,9 @@ private fun ConversationRow(item: ThreadItem.Row, view: ConversationView, transc
         val pills = row.pills.takeIf { !item.joined }
         val jumps = onPrevious != null || onNext != null
         if (row.copyText != null || pills != null || editId != null || jumps) {
-            FlowRow(Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp, if (row.role == "user") Alignment.End else Alignment.Start)) {
+            FinishedTooltip(row.finished) { FlowRow(Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp, if (row.role == "user") Alignment.End else Alignment.Start),
+                itemVerticalAlignment = Alignment.CenterVertically) {
                 if (editId != null && feed != null) IconButton(onClick = { feed.editHistory(editId) }) {
                     Icon(painterResource(R.drawable.ic_queue_edit), stringResource(R.string.conversation_edit),
                         Modifier.size(20.dp), tint = colors.contentSecondary)
@@ -581,8 +582,8 @@ private fun ConversationRow(item: ThreadItem.Row, view: ConversationView, transc
                     JumpButton(R.string.conversation_previous, up = true, onPrevious)
                     JumpButton(R.string.conversation_next, up = false, onNext)
                 }
-                if (pills != null) TurnPillButtons(row.attachments, row.sources)
-            }
+                if (pills != null) TurnPillButtons(pills)
+            } }
         }
     }
 }
@@ -606,16 +607,18 @@ private fun ReceiptStep(step: ThreadItem.Step, view: ConversationView, transcrip
                 ConversationBlock(step.blocks, messageId = null, step.endsLive, view, transcript, tools, feed)
             }
         }
-        if (step.pills != null) FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            TurnPillButtons(step.pills.attachments, step.pills.sources)
+        if (step.pills != null) FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp),
+            itemVerticalAlignment = Alignment.CenterVertically) {
+            TurnPillButtons(step.pills)
         }
     }
 }
 
 @Composable
-private fun TurnPillButtons(attachments: List<ChatAttachment>, sources: List<SourceLink>) {
-    if (attachments.isNotEmpty()) TurnAttachments(attachments)
-    if (sources.isNotEmpty()) Sources(sources)
+private fun TurnPillButtons(pills: TurnPills) {
+    if (pills.attachments.isNotEmpty()) TurnAttachments(pills.attachments)
+    if (pills.sources.isNotEmpty()) Sources(pills.sources)
+    if (pills.finished != null) TurnTime(pills.finished)
 }
 
 @Composable

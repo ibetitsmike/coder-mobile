@@ -241,16 +241,25 @@ public struct BuildTimeline: Hashable, Sendable {
     /// have one the timeline cannot open (`WorkspaceTimings.tsx:60-68`).
     public var isLoading: Bool
 
+    /// How many timings of each kind the answer had, whatever started the
+    /// script. They say whether it is complete.
+    var connectionCount: Int
+    var scriptCount: Int
+
     private var provisionerTimings: [ProvisionerTiming]
     private var scriptTimings: [AgentScriptTiming]
 
     public init(_ timings: WorkspaceBuildTimings) {
         provisionerTimings = timings.provisionerTimings
         isLoading = timings.provisionerTimings.isEmpty || timings.agentConnectionTimings.isEmpty
-        // The server can return one script more than once (coder/coder#15413):
-        // keep the latest run of each, in start order.
+        connectionCount = timings.agentConnectionTimings.count
+        scriptCount = timings.agentScriptTimings.count
+        // Scripts that run at stop or on a schedule are not part of the build
+        // (DECISIONS P75). The server can return one script more than once
+        // (coder/coder#15413): keep the latest run of each, in start order.
         var seen = Set<String>()
         scriptTimings = timings.agentScriptTimings
+            .filter { $0.stage == .start }
             .sorted { $0.startedAt > $1.startedAt }
             .filter { seen.insert("\($0.workspaceAgentID):\($0.displayName)").inserted }
             .sorted { $0.startedAt < $1.startedAt }
@@ -331,7 +340,7 @@ public struct BuildTimeline: Hashable, Sendable {
     /// The agent's startup scripts (`WorkspaceTimings.tsx:207-226`).
     public func scripts(_ stage: Stage) -> (range: TimeRange?, rows: [ScriptRow]) {
         guard case .agent(let agentID, _) = stage.section, stage.name == .start else { return (nil, []) }
-        let rows = scriptTimings.filter { $0.stage == .start && $0.workspaceAgentID == agentID }.enumerated().map { index, timing in
+        let rows = scriptTimings.filter { $0.workspaceAgentID == agentID }.enumerated().map { index, timing in
             ScriptRow(id: index, name: timing.displayName, status: timing.status, exitCode: timing.exitCode, range: Self.range(timing))
         }
         return (TimeRange.merge(rows.map(\.range)), rows)

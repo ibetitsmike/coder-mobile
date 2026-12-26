@@ -367,7 +367,7 @@ public final class WorkspaceDetailModel {
         guard let workspace else { return }
         syncAgents(workspace)
         syncBuildLog(workspace)
-        timings.follow(workspace.latestBuild)
+        timings.follow(workspace.latestBuild, isLatest: true)
         syncNoticeQueries(workspace)
         syncPendingNotice(workspace)
     }
