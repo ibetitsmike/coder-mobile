@@ -38,6 +38,7 @@ struct SignedInShell: View {
     @State private var agentsPath: [AgentsRoute] = []
     @State private var showsNewChat = false
     @State private var workspacesPath: [WorkspaceRoute] = []
+    @State private var showsTemplateUnavailable = false
     /// The workspace "Attach to a new chat" hands to screen 09.
     @State private var newChatWorkspace: Workspace?
     /// The project "New Chat in Project" hands to screen 09.
@@ -156,6 +157,12 @@ struct SignedInShell: View {
                 showsJump = false
                 newChat()
             })
+        }
+        .workspaceTemplateUnavailableAlert(isPresented: $showsTemplateUnavailable)
+        .onChange(of: listedWorkspace(workspacesPath.first)?.isTemplateAvailable == false) { _, isUnavailable in
+            guard isUnavailable else { return }
+            workspacesPath = []
+            showsTemplateUnavailable = true
         }
         .fullScreenCover(isPresented: $showsNewChat, onDismiss: {
             // One that came in while the page was sending.
@@ -721,6 +728,10 @@ struct SignedInShell: View {
     // MARK: Workspaces and settings
 
     private func openWorkspace(_ workspace: Workspace) {
+        guard workspace.isTemplateAvailable else {
+            showsTemplateUnavailable = true
+            return
+        }
         workspacesPath = [WorkspaceRoute(owner: workspace.ownerName, name: workspace.name)]
     }
 
@@ -747,9 +758,11 @@ struct SignedInShell: View {
         }
     }
 
-    private func workspaceID(_ route: WorkspaceRoute?) -> String? {
+    private func workspaceID(_ route: WorkspaceRoute?) -> String? { listedWorkspace(route)?.id }
+
+    private func listedWorkspace(_ route: WorkspaceRoute?) -> Workspace? {
         guard let route else { return nil }
-        return session.workspacesList.workspaces?.first { $0.ownerName == route.owner && $0.name == route.name }?.id
+        return session.workspacesList.workspaces?.first { $0.ownerName == route.owner && $0.name == route.name }
     }
 
     private func settingsView(selection: Binding<SettingsView.Route?>?) -> SettingsView {

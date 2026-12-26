@@ -40,6 +40,13 @@ struct WorkspaceBatchEligibilityTests {
         #expect(eligible(.update, workspaces) == ["outdated"])
     }
 
+    @Test("A workspace whose template is unavailable cannot be checked; without the field it can")
+    func templateUnavailable() throws {
+        #expect(!WorkspaceBatchEligibility.canCheck(try batchWorkspace("hidden", .running) { $0.templateLoaded = false }))
+        #expect(WorkspaceBatchEligibility.canCheck(try batchWorkspace("loaded", .running) { $0.templateLoaded = true }))
+        #expect(WorkspaceBatchEligibility.canCheck(try batchWorkspace("older-server", .running)))
+    }
+
     @Test("Favorite and Unfavorite take the user's own workspaces in the other state")
     func favorites() throws {
         let workspaces = [

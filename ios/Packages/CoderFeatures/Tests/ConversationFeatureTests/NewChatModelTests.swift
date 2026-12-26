@@ -287,6 +287,19 @@ struct NewChatModelTests {
         #expect(fixture.server.calls.filter { $0.hasPrefix("create ") }.count == 1)
     }
 
+    @Test("A workspace whose template is unavailable is not offered, even when it was the stored choice")
+    func templateUnavailable() async throws {
+        var list = try NewChatFixture.capturedWorkspaces()
+        let index = try #require(list.workspaces.firstIndex { $0.id == runningWorkspace })
+        list.workspaces[index].templateLoaded = false
+        let fixture = try NewChatFixture(storage: [NewChatModel.workspaceKey: runningWorkspace], workspaces: { [list] in list })
+        try await fixture.start()
+        defer { fixture.stop() }
+        #expect(fixture.model.pickerWorkspaces.count == list.workspaces.count - 1)
+        #expect(!fixture.model.workspaceOptions.contains { $0.id == runningWorkspace })
+        #expect(fixture.model.selectedWorkspace == nil)
+    }
+
     @Test("Plan first, a project, a workspace and an uploaded file all reach the body")
     func fullCreate() async throws {
         let fixture = try NewChatFixture()
