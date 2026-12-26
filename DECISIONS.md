@@ -2037,3 +2037,123 @@ control the app does not know. The app always creates for the user.
 agent and build. docker-go has two presets.
 
 `shared/fixtures/contracts/create-workspace.json` has the cases for both apps.
+
+### P82 Encrypted copies of chats and workspaces on the phone (2026-12-26)
+
+Both apps follow #244. Android leads. The shared cases are in
+`shared/fixtures/contracts/saved-chat.json`. Nothing of this is built yet.
+
+**What is saved**
+
+- A chat that was opened: its newest messages without gaps, the queue,
+  `snapshot_version`, `turn_start_id` and the chat itself. The file has the
+  shape of the newest messages page (`messages`, `queued_messages`, `has_more`,
+  `turn_start_id`, `snapshot_version`), so the normal decoder reads it and both
+  apps can share fixtures.
+- The unfiltered list of active chats (first page) and the user's own
+  workspaces.
+- Chats that were never opened are not fetched ahead. Offline their row says
+  that the chat is not saved on this phone. Offline the app shows the saved
+  list together with every chat that has a copy, because older saved chats are
+  not on the first page.
+- Workspaces keep only the fields that the app shows, not the server's answer:
+  an agent's `environment_variables` and `scripts` and a resource's
+  `metadata` are in that answer.
+- A message is saved as it came. Bytes inside a message stay (`data` of a file
+  part without a `file_id`, a screenshot in a tool result), because the stream
+  does not send an unchanged message again, and they count toward the size
+  limit. Files that are loaded by their ID, the Terminal tab, build logs and
+  parameters are never saved.
+
+**Opening a chat**
+
+- Show the copy, then open the stream with its `snapshot_version`, with no
+  messages page. The chat and the display preferences are read again next to
+  it.
+- A 400 when the stream opens: load the newest page and replace the copy.
+  Neither retries the same version for ever.
+- The saved `snapshot_version` is the highest one seen, not the next one. The
+  stream sends that version again, so a version that was only half applied
+  repairs itself.
+- A message, reset or queue event goes into the copy by the same rules as on
+  screen.
+- The copy is written when a turn ends and when the chat or the app is left,
+  not for every event. If the app is killed in between, the next stream sends
+  the difference from the older version.
+- Known limits: after a long absence the stream sends every changed message,
+  which can be more than one page. A database that was restored and has moved
+  past the saved version cannot be detected.
+
+**Encryption**
+
+- One random AES-256 data key for each signed-in account encrypts its files
+  with AES-GCM. The hardware key only wraps that data key: Android Keystore,
+  StrongBox if present; Secure Enclave on iOS. StrongBox is too slow for whole
+  chats.
+- The unwrapped data key is in memory only while the app is unlocked and in
+  front. When the user leaves, the app writes the copy first, then drops the
+  key and locks. If the system does not give enough time, it drops the write,
+  never the lock. The older copy stays valid.
+- iOS: files are excluded from backups and have complete file protection.
+  Keychain items stay after the app is deleted and files do not, so the first
+  start after an install deletes old wrapping keys. Without a Secure Enclave
+  there are no copies.
+- File names are an HMAC of the ID with the data key, in the app's no-backup
+  folder. Nothing about copies is logged.
+- A copy is bound to its account and ID (GCM additional data), so files cannot
+  be swapped.
+
+**Who may read them**
+
+- Only the unlocked app. Widgets, shortcuts, sharing, assistants and
+  notifications do not.
+- Background checks neither read nor write copies. They keep their own small
+  record as today. So the key can require an unlocked phone:
+  `WhenUnlockedThisDeviceOnly` on iOS, `setUnlockedDeviceRequired` on Android
+  15 and later (older versions have known faults with it).
+- With the app lock on, no copy is decrypted before the unlock.
+- A copy never marks a chat as read and never causes a notification, a sound
+  or an automatic preview.
+
+**Deleting**
+
+- Sign-out, removing a deployment and an ended session delete the wrapping
+  key, then the wrapped key, then the files. At app start, copies without a
+  signed-in account are deleted, in case the app was killed halfway.
+- A 403 or 404 for a chat deletes its copy. A chat that is missing from the
+  list is not proof, because the list has pages.
+- A key that is gone or no longer opens a file deletes all copies of that
+  account. A locked phone is not such a failure.
+- An unreadable or older file format counts as no copy.
+
+**Limits, for each account**
+
+- 100 chats, 50 MB in total, 2 MB for one chat. The newest messages that fit
+  stay and `has_more` becomes true. The cut is at the start of a turn. If the
+  newest turn alone is too big, the cut is inside it and `turn_start_id` is the
+  ID of its prompt, so the app loads the missing part when it is online.
+  Offline the app says that earlier steps are not saved. If the newest message
+  alone does not fit, there is no copy. The chats opened longest ago go first.
+- 30 days since the server last confirmed the copy, checked at app start, also
+  offline. This is the only protection when access ends while the phone is
+  offline.
+
+**Offline**
+
+- A saved status does not look live. A chat that was working says "Was
+  working", without a spinner or a running time, offline and before the first
+  answer.
+- A line at the top says "Offline. Saved 2 hours ago." It shows after the first
+  failed connection, not while a normal open is under way.
+- Drafts can still be written. Send and every other server action are disabled,
+  with "You're offline" as the reason. Nothing is queued.
+- Search, filters, archived chats and older messages say that they need a
+  connection.
+
+**Setting**
+
+- Settings > "Keep chats on this phone" for each account, on by default,
+  because the product owner wants chats to be readable offline. One line says
+  what is saved, that it is encrypted on this phone, and that signing out
+  deletes it. Turning it off deletes the key and all copies at once. The demo
+  saves nothing.
