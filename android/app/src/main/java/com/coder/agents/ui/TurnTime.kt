@@ -27,7 +27,6 @@ import com.coder.agents.R
 import com.coder.agents.conversation.turnTimeLabel
 import com.coder.agents.ui.theme.CoderTheme
 import java.time.Instant
-import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Date
 import kotlinx.coroutines.delay
@@ -44,7 +43,7 @@ internal fun TurnTime(finished: Instant, modifier: Modifier = Modifier) {
             while (true) {
                 now = Instant.now()
                 val zone = ZoneId.systemDefault()
-                delay(LocalDate.ofInstant(now, zone).plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - now.toEpochMilli() + 1)
+                delay(now.atZone(zone).toLocalDate().plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - now.toEpochMilli() + 1)
             }
         }
     }

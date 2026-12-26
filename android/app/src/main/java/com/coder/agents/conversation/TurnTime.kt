@@ -1,7 +1,6 @@
 package com.coder.agents.conversation
 
 import java.time.Instant
-import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
@@ -13,8 +12,8 @@ import java.util.Locale
  * separators, where the web is always en-US.
  */
 internal fun turnTimeLabel(at: Instant, now: Instant, zone: ZoneId, locale: Locale, clock24: Boolean, pattern: (skeleton: String) -> String): String {
-    val day = LocalDate.ofInstant(at, zone)
-    val today = LocalDate.ofInstant(now, zone)
+    val day = at.atZone(zone).toLocalDate()
+    val today = now.atZone(zone).toLocalDate()
     val skeleton = when {
         ChronoUnit.DAYS.between(day, today) <= 0 -> if (clock24) "Hm" else "hm"
         ChronoUnit.DAYS.between(day, today) < 7 -> "EEE"
