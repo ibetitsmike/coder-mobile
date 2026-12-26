@@ -1,10 +1,12 @@
 package com.coder.agents
 
+import android.annotation.SuppressLint
 import android.app.Application
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.KeyboardShortcutGroup
 import android.view.Menu
+import android.view.inputmethod.InputMethodManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -42,9 +44,29 @@ abstract class AppWindow : ComponentActivity() {
     override fun onKeyShortcut(keyCode: Int, event: KeyEvent): Boolean =
         KeyShortcut.of(keyCode, event.metaState)?.let(shortcuts::handle) == true || super.onKeyShortcut(keyCode, event)
 
+    // Public in Activity. Only AndroidX's own override has the restriction.
+    @SuppressLint("RestrictedApi")
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val shortcut = KeyShortcut.of(event.keyCode, event.metaState)?.takeIf { it.movesFocus }
+        if (shortcut != null && event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && !shortcuts.inTerminal &&
+            !(shortcut.scrolls && getSystemService(InputMethodManager::class.java).isAcceptingText) && shortcuts.handle(shortcut)
+        ) return true
+        return super.dispatchKeyEvent(event)
+    }
+
     override fun onProvideKeyboardShortcuts(data: MutableList<KeyboardShortcutGroup>, menu: Menu?, deviceId: Int) {
         super.onProvideKeyboardShortcuts(data, menu, deviceId)
         shortcuts.group(resources)?.let(data::add)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        startedWindows++
+    }
+
+    override fun onStop() {
+        startedWindows--
+        super.onStop()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -71,6 +93,10 @@ abstract class AppWindow : ComponentActivity() {
     @Composable
     internal abstract fun Content()
 }
+
+/** The app's windows on screen. Main thread only. */
+internal var startedWindows = 0
+    private set
 
 /** Keeps the shared model while a window exists, also while Android recreates that window. */
 internal class SignInLease : ViewModel() {

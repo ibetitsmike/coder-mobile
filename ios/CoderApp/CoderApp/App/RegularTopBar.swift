@@ -380,7 +380,8 @@ struct TwoPane<Leading: View, Detail: View>: View {
                 .environment(\.scrollTopFadeInset, CoderMetrics.space16)
                 .frame(width: sidebarWidth)
                 .frame(width: showsLeading ? sidebarWidth : 0, alignment: .trailing)
-                .clipped()
+                // The list scrolls on under the home indicator.
+                .mask { Rectangle().ignoresSafeArea(.container, edges: .bottom) }
                 .allowsHitTesting(showsLeading)
                 .accessibilityHidden(!showsLeading)
                 .overlay(alignment: .trailing) {

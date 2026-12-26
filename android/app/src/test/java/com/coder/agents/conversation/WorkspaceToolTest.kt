@@ -19,11 +19,12 @@ class WorkspaceToolTest {
 
     @Test fun `only completed create links use the result owner and workspace`() {
         val requests = BuildRequests("https://coder.example.com".toHttpUrl())
-        assertNull(requests.workspaceLink("create_workspace", output, true))
-        assertNull(requests.workspaceLink("start_workspace", output, false))
-        assertEquals("https://coder.example.com/@team/dev", requests.workspaceLink("create_workspace", output, false).toString())
+        assertNull(createdWorkspace("create_workspace", output, true))
+        assertNull(createdWorkspace("start_workspace", output, false))
+        assertEquals(CreatedWorkspace("team", "dev"), createdWorkspace("create_workspace", output, false))
+        assertEquals("https://coder.example.com/api/v2/users/team/workspace/dev", requests.workspace("team", "dev").toString())
         for (bad in listOf("", "..", "../escape", "a?b", JSONObject.NULL, 21)) {
-            assertNull(requests.workspaceLink("create_workspace", output.put("owner_name", bad), false))
+            assertNull(createdWorkspace("create_workspace", output.put("owner_name", bad), false))
         }
     }
 

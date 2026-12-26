@@ -101,7 +101,9 @@ internal class LocalViewerFile(private val source: LocalFile, private val info: 
     private fun unreadable() = FilePreview(failure = AttachmentFailure(media.rasterImage, expired = false))
 
     override suspend fun openVideo(cache: File): ParcelFileDescriptor = withContext(Dispatchers.IO) {
-        (source as? AttachmentFile)?.descriptor() ?: privateFile(cache) { sink -> source.open().use { it.copyTo(sink) } }
+        (source as? AttachmentFile)?.descriptor()
+            ?: (source as? SharedFile)?.let { ParcelFileDescriptor.open(it.file, ParcelFileDescriptor.MODE_READ_ONLY) }
+            ?: privateFile(cache) { sink -> source.open().use { it.copyTo(sink) } }
     }
 }
 

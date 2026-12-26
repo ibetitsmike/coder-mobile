@@ -22,6 +22,7 @@ import com.coder.agents.workspaces.BuildLogLine
 import com.coder.agents.workspaces.LiveBuildLog
 import com.coder.agents.workspaces.logStages
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.json.JSONObject
 
 internal val LocalWorkspaceLogs = staticCompositionLocalOf<WorkspaceToolLogs?> { null }
@@ -30,7 +31,10 @@ internal val LocalWorkspaceLogs = staticCompositionLocalOf<WorkspaceToolLogs?> {
 internal fun WorkspaceTool(name: String, label: String, output: JSONObject?, running: Boolean, failed: Boolean, view: ConversationView) {
     val logs = LocalWorkspaceLogs.current
     val context = LocalContext.current
-    val link = remember(logs, name, output, running) { logs?.requests?.workspaceLink(name, output, running) }
+    val created = remember(name, output, running) { createdWorkspace(name, output, running) }
+    val open = LocalOpenWorkspace.current
+    val scope = rememberCoroutineScope()
+    var opening by remember { mutableStateOf(false) }
     val target = view.logTarget(name, output, running)
     val body: (@Composable () -> Unit)? = if (target == null || logs == null) null else ({
         Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -42,9 +46,17 @@ internal fun WorkspaceTool(name: String, label: String, output: JSONObject?, run
         }
     })
     ToolCard(label, null, running, failed, initiallyExpanded = running, proseHeader = true, leadingIcon = { ToolIcon(name, running) },
-        actions = if (link == null) null else ({
-            IconButton(onClick = { context.openWebLink(link) }) {
-                Icon(painterResource(R.drawable.ic_external), stringResource(R.string.ws_tool_view),
+        actions = if (created == null || logs == null || open == null) null else ({
+            IconButton(enabled = !opening, onClick = {
+                opening = true
+                scope.launch {
+                    val id = logs.id(created)
+                    opening = false
+                    // The dashboard says why it cannot show a workspace.
+                    if (id != null) open(id) else context.openWebLink(logs.requests.dashboard(created.owner, created.name))
+                }
+            }) {
+                Icon(painterResource(R.drawable.ic_receipt_monitor), stringResource(R.string.ws_tool_view),
                     Modifier.size(16.dp), tint = CoderTheme.colors.contentSecondary)
             }
         }), content = body)

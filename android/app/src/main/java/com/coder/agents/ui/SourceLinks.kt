@@ -20,9 +20,7 @@ internal fun Sources(sources: List<SourceLink>) {
     var expanded by remember { mutableStateOf(false) }
     val context = LocalContext.current
     Box {
-        AssistChip(onClick = { expanded = true }, label = {
-            Text(stringResource(R.string.web_sources, sources.size), style = CoderTheme.type.caption)
-        })
+        TurnPill({ expanded = true }, stringResource(R.string.web_sources, sources.size))
         AgentMenu(expanded, onDismissRequest = { expanded = false }, modifier = Modifier.widthIn(max = 320.dp)) {
             for (source in sources) {
                 DropdownMenuItem(

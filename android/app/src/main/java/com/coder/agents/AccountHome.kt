@@ -35,7 +35,7 @@ internal fun AccountHome(model: SignInModel, signedIn: SignedIn, home: Home, sel
     AttachmentDownloads(session) {
         AccountGate(signedIn, onBack = ::signOut) {
             if (entry != null) entry()
-            else AgentsHome(signedIn, home, model.deployments.accounts.size, selection,
+            else AgentsHome(signedIn, home, model.choices.accounts.size, selection,
                 onSwitch = { switching = true }, onSignOut = ::signOut)
             if (switching) DeploymentSwitcher(model, onLeave, { switching = false })
         }
@@ -44,7 +44,7 @@ internal fun AccountHome(model: SignInModel, signedIn: SignedIn, home: Home, sel
 
 @Composable
 internal fun DeploymentSwitcher(model: SignInModel, onLeave: () -> Unit, dismiss: () -> Unit) =
-    DeploymentPicker(model.deployments, select = {
+    DeploymentPicker(model.choices, select = {
         dismiss()
         model.select(it)
         onLeave()
@@ -52,4 +52,4 @@ internal fun DeploymentSwitcher(model: SignInModel, onLeave: () -> Unit, dismiss
         dismiss()
         model.addDeployment(true, it?.host)
         onLeave()
-    }, dismiss = dismiss)
+    }, remove = model::remove, dismiss = dismiss)

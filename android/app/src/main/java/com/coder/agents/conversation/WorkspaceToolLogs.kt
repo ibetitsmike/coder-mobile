@@ -24,6 +24,10 @@ internal class WorkspaceToolLogs(
     val requests = builds.requests
     val completed = CompletedLogs(builds)
 
+    suspend fun id(workspace: CreatedWorkspace): String? = optionalRequest {
+        JSONObject(session.get(requests.workspace(workspace.owner, workspace.name))).getString("id")
+    }
+
     suspend fun overflow(id: String) = when (optionalRequest { builds.buildById(id).logsOverflowed }) {
         null -> Overflow.Unknown
         true -> Overflow.Truncated

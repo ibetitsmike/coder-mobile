@@ -173,7 +173,8 @@ class WatchSocketTest {
                 return socket
             }
         }
-        val chats = DeploymentChats(session, { _, _ -> }, sockets)
+        val archived = mutableListOf<String>()
+        val chats = DeploymentChats(session, { _, _ -> }, sockets) { archived.add(it) }
         val events = mutableListOf<String>()
         val refreshes = mutableListOf<String>()
         val done = CompletableDeferred<Unit>()
@@ -189,5 +190,6 @@ class WatchSocketTest {
         job.cancelAndJoin()
         assertEquals(listOf("open") + kinds + kinds.map { "child:$it" }, events)
         assertEquals(listOf("open", "created", "deleted", "status_change", "title_change", "action_required"), refreshes)
+        assertEquals("a root chat and a child", 2, archived.size)
     }
 }

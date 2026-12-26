@@ -1624,21 +1624,12 @@ default. O1 stays the dark theme.
 - The terminal stays dark in both themes, as on the web: its colors are made
   for a dark background. Live Activities stay dark as well.
 
-### P60 iOS shows a turn's attachments under the answer (2026-12-25)
+### P60 iOS shows a turn's attachments as the web's pill (2026-12-25)
 
-The product owner wants the files at the end of a turn to have previews that
-look nicer than the pill. This goes further than the web, where the pill opens
-a list (`TurnAttachments.tsx`):
-
-- Pictures show as they do in a message: one in its own shape, several as a
-  grid.
-- Other files are tiles, two in a row, with a PDF's first page or a text's
-  first lines. Up to four show.
-- "Show all" opens the list of every file when pictures or other files do not
-  fit.
-- Only pictures, PDFs and texts load by themselves. Any other file loads when
-  it is opened, as it can be large.
-- Expired and failed files keep their place and say so.
+Larger previews under the answer shipped in build 1476. The product owner found
+them overkill and asked for what the web does (`TurnAttachments.tsx`): one small
+"Attachments" pill with up to three thumbnails or file icons, then the count of
+the rest. A tap lists the files.
 
 ### P61 iOS: share into a chat (2026-12-25)
 
@@ -1679,3 +1670,73 @@ iOS whether a chat shows, so this row is always there.
   and after ten minutes a working chat reads "Was working".
 - With the app lock on it says that the lock hides the chats. Signing out and
   switching accounts remove them.
+
+### P64 Android opens links to chats and workspaces (2026-12-25)
+
+- The links are those of iOS under Android's own scheme, which already has the
+  OAuth callback: `com.coder.mobile://chat/<id>`, `workspace/<id>`, `new-chat`
+  and `agents` with the web's `prompt` and `debug_workspace_build`.
+- They name no deployment, so they open on the current one. They wait for
+  sign-in and the app lock.
+- Any website can offer such a link, so it only navigates or fills the draft.
+- iOS shows a link's prompt alone and leaves the saved draft aside. Android adds
+  it to the draft on a new line, as it does with shared text.
+
+### P65 Android takes any shared file (2026-12-25)
+
+This follows P56 for iOS, with these differences:
+
+- A shared file uploads when the user sends the chat, not at once, as before.
+- The app copies shared files to its cache, since the other app only lends them,
+  and deletes them when it starts again. There is no size limit of its own.
+- A picture in a format that chats do not take, such as HEIC, becomes WebP, as
+  before. Otherwise it would need a workspace.
+- Android has no way to limit the count in the share sheet. A share of more than
+  10 pictures or 10 other files is refused with a message.
+
+### P66 Android: share into a chat (2026-12-25)
+
+This follows P61 for iOS, with these differences:
+
+- The share sheet offers the last four chats the user opened on the open
+  deployment. Switching deployments removes them, because a share that switched
+  back would discard that deployment's drafts. It offers fewer where Android
+  allows the app fewer than seven shortcuts.
+- They also show in the launcher's long press menu, after "Needs you". Android
+  does not offer a chat for sharing that is hidden there.
+- A chat the user dragged to the Home Screen stays there, because an app cannot
+  remove it. It shows "Coder Agents" instead of its title when its deployment is not
+  open or the app has a lock, until the chat is opened again without one.
+- An ID in a share counts only if the app offered that chat itself.
+- There is no list of all chats in the share sheet, as PR #198 adds on iOS.
+
+### P67 Android keeps the web's attachments (2026-12-25)
+
+The product owner does not want the previews of P60 on Android: "I want it like
+web does it." A turn's files stay behind the small **Attachments** button of
+`TurnAttachments.tsx`, which now has the web's pill shape, as has **Sources**.
+There is no photo grid and no "Show in Chat", which the web does not have either.
+
+### P68 Android: help on the address screen (2026-12-25)
+
+This follows iOS, with these differences:
+
+- **Recent** lists only deployments this device signed out of, the last five.
+  Saved ones are under **Switch deployment**. Removing a saved deployment there
+  also keeps it off this list.
+- Tapping a recent deployment only fills in its address. The check then starts
+  by itself, as it does after typing.
+- A button removes a recent deployment, where iOS uses a swipe.
+
+### P69 Android: the project scope follows O8 (2026-12-25)
+
+Android's title menu now has O8's marks, the dot for unread chats elsewhere,
+the last chosen projects and the remembered scope. The differences:
+
+- The menu keeps its chat counts, which the server's summaries do not replace.
+- A mark sits on the project's tile: an octagon for needs attention, a spinner
+  for working and a dot for unread.
+- Search within a project has two chips under the field instead of the system's
+  search scopes.
+- The full list has a search field but no organization groups.
+- Another window has its own project and does not keep it.

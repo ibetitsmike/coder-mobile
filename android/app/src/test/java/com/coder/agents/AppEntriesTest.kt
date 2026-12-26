@@ -110,6 +110,56 @@ class AppEntriesTest {
         assertNull(entries.pending)
     }
 
+    @Test fun `a share opens the chat it was sent to, or a new one`() {
+        val share = IncomingShare("text", emptyList(), "chat:account:c1")
+        entries.receive(share)
+        entries.open(selection, "c1")
+        assertEquals("c1" to false, selection.chatId to selection.creating)
+        entries.receive(share)
+        entries.open(selection)
+        assertTrue(selection.creating)
+    }
+
+    @Test fun `a link opens a chat, a workspace or a new chat`() {
+        val id = "9e1f6c2a-3b4d-4e5f-8a7b-1c2d3e4f5a6b"
+        fun link(value: String) = AppLink.from("com.coder.mobile://$value")
+        assertEquals(AppLink.Chat(id), link("chat/$id"))
+        assertEquals(AppLink.Workspace(id), link("workspace/$id/"))
+        assertEquals(AppLink.NewChat(), link("new-chat"))
+        assertEquals(AppLink.Agents, link("agents"))
+        assertEquals(AppLink.Agents, link("agents?other=1&prompt=%20"))
+        for (bad in listOf("chat", "chat/", "chat/1", "chat/$id/x", "chat/..", "oauth2/callback?code=1", "agents/x", "")) assertNull(bad, link(bad))
+        assertNull(AppLink.from("coder-ios://chat/$id"))
+        assertNull(AppLink.from(null))
+        entries.receive(link("workspace/$id"))
+        entries.open(selection)
+        assertEquals(HomeSection.Workspaces to id, selection.section to selection.workspaceId)
+        entries.receive(link("chat/$id"))
+        entries.open(selection)
+        assertEquals(HomeSection.Agents to id, selection.section to selection.chatId)
+        assertFalse(selection.creating)
+        entries.receive(link("new-chat"))
+        entries.open(selection)
+        assertTrue(selection.creating)
+        assertNull(entries.pending)
+    }
+
+    @Test fun `a new chat link reads its parameters as the web does`() {
+        val build = "9e1f6c2a-3b4d-4e5f-8a7b-1c2d3e4f5a6b"
+        fun prompt(query: String) = (AppLink.from("com.coder.mobile://agents?$query") as AppLink.NewChat).prompt
+        assertEquals("Summarize my open PRs!", prompt("prompt=Summarize+my+open+PRs%21"))
+        assertEquals("1+1", prompt("prompt=1%2B1"))
+        assertEquals("100%", prompt("prompt=100%25"))
+        assertEquals("50% off%zz", prompt("prompt=50%+off%zz"))
+        assertEquals("line\nline", prompt("prompt=line%0Aline"))
+        assertEquals("  padded  ", prompt("prompt=%20%20padded%20%20"))
+        assertEquals("a=b", prompt("prompt=a=b"))
+        assertEquals("first", prompt("prompt=first&prompt=second"))
+        assertEquals("\uD83D\uDE80 launch", prompt("prompt=%F0%9F%9A%80%20launch"))
+        assertEquals(AppLink.NewChat("hi", build), AppLink.from("com.coder.mobile://agents?debug_workspace_build=$build&prompt=hi"))
+        assertEquals(AppLink.NewChat("hi"), AppLink.from("com.coder.mobile://agents?debug_workspace_build=nope&prompt=hi"))
+    }
+
     @Test fun `unrecognized actions never open a destination`() {
         for (action in listOf(null, "", "NEW_CHAT", "com.coder.agents.OPEN.chat-1", "com.coder.agents.WORKSPACES ")) {
             entries.receive(action)

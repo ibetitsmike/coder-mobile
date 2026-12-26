@@ -41,6 +41,8 @@ import com.coder.agents.ui.ChatSelection
 import com.coder.agents.ui.CoderSpinner
 import com.coder.agents.ui.DeploymentScreen
 import com.coder.agents.ui.HomeSection
+import com.coder.agents.ui.SessionEndedScreen
+import com.coder.agents.ui.SharedFile
 import com.coder.agents.ui.WelcomeScreen
 import com.coder.agents.ui.theme.CoderTheme
 import kotlinx.coroutines.CancellationException
@@ -82,13 +84,19 @@ class MainActivity : AppWindow() {
             }
             signedIn == null || model.adding -> {
                 var switching by remember(signedIn) { mutableStateOf(false) }
-                key(model.adding) {
-                    Onboarding(model, { switching = true }.takeIf { model.deployments.others.isNotEmpty() })
+                val ended = model.endedHost
+                if (ended != null) SessionEndedScreen(ended, onSignIn = { model.leaveEnded(ended) }, onSwitch = {
+                    switching = model.choices.others.isNotEmpty()
+                    model.leaveEnded(if (switching) null else "")
+                }) else key(model.adding) {
+                    Onboarding(model, { switching = true }.takeIf { model.choices.others.isNotEmpty() })
                 }
                 if (switching) DeploymentSwitcher(model, entries::clear, { switching = false })
             }
             else -> key(signedIn.session.account.preferenceKey) {
-                val selection = rememberSaveable(signedIn.session, saver = ChatSelection.saver) { ChatSelection() }
+                val selection = rememberSaveable(signedIn.session, saver = ChatSelection.saver) {
+                    ChatSelection().apply { projectId = signedIn.projectScope.id }
+                }
                 AccountHome(model, signedIn, signedIn.home, selection, onLeave = entries::clear,
                     entry = entries.pending?.let { { OpenEntry(it, entries, signedIn, selection) } })
             }
@@ -122,7 +130,10 @@ private fun OpenEntry(target: AppEntry, entries: AppEntries, signedIn: SignedIn,
     val context = LocalContext.current.applicationContext
     Box(contentAlignment = Alignment.Center) { CoderSpinner() }
     BackHandler { entries.clear() }
-    val waiting = target is IncomingShare && form.state.submitting
+    val waiting = (target is IncomingShare || target is AppLink.NewChat) && form.state.submitting
+    fun leaveChat(next: String?) {
+        if (next != null && next != selection.chatId) selection.chatId?.let(signedIn::conversation)?.let { if (it.windows == 0) it.endVisit() }
+    }
     LaunchedEffect(target, waiting) {
         if (waiting || entries.pending !== target) return@LaunchedEffect
         if (target is ChatRoute || target is AlertRoute || target is NamedChat) {
@@ -164,17 +175,39 @@ private fun OpenEntry(target: AppEntry, entries: AppEntries, signedIn: SignedIn,
                 return@LaunchedEffect
             }
             if (entries.pending !== target) return@LaunchedEffect
-            if (id != null && id != selection.chatId) selection.chatId?.let(signedIn::conversation)?.let { if (it.windows == 0) it.endVisit() }
+            leaveChat(id)
             entries.open(selection, id)
             return@LaunchedEffect
         }
-        if (target is IncomingShare) {
-            form.restoreDraft()
-            val files = target.images(context, form.state.draft.files)
+        if (target is AppLink.Chat) leaveChat(target.id)
+        if (target is AppLink.Workspace) workspaces.closeTerminal()
+        if (target is AppLink.NewChat) {
+            if (target.build != null) signedIn.loadChatAccess()
             if (entries.pending !== target) return@LaunchedEffect
-            if (files == null) {
-                Toast.makeText(context, R.string.attach_failed_read, Toast.LENGTH_LONG).show()
+            if (target.build != null && signedIn.debugsBuilds) {
+                selection.creatingProjectId = null
+                selection.debugBuild = target.build
+                form.enter(target.build)
+            } else if (target.prompt != null) form.share(target.prompt, emptyList())
+        }
+        if (target is IncomingShare) {
+            val files = if (target.tooMany) null else target.files(context)
+            if (entries.pending !== target) return@LaunchedEffect
+            if (files == null || files.sharesTooMany()) {
+                val message = if (files == null && !target.tooMany) R.string.attach_failed_read else R.string.share_too_many
+                files.orEmpty().forEach { (it.source as? SharedFile)?.file?.delete() }
+                Toast.makeText(context, message, Toast.LENGTH_LONG).show()
                 entries.clear()
+                return@LaunchedEffect
+            }
+            val picked = target.shortcut?.let { ShareTargets(context).chat(signedIn.session.account.windowKey, it) }?.let(signedIn::conversation)
+            // A new chat takes what the picked one no longer can.
+            val chat = picked?.takeIf { it.takesShares() }
+            if (entries.pending !== target) return@LaunchedEffect
+            if (chat != null) {
+                leaveChat(chat.id)
+                chat.share(target.text, files)
+                entries.open(selection, chat.id)
                 return@LaunchedEffect
             }
             form.share(target.text, files)
@@ -229,11 +262,13 @@ private fun Onboarding(model: SignInModel, onSwitch: (() -> Unit)?) {
             )
         }
         composable(deploymentRoute) {
+            LaunchedEffect(model.deployments) { model.loadRecents() }
             DeploymentScreen(
                 onBack = { if (model.adding) model.addDeployment(false) else nav.popBackStack() }, check = model.discovery::check,
                 onContinue = { model.begin(it.endpoints) }, busy = model.busy,
                 initialAddress = model.reconnectHost.orEmpty(),
                 signInError = model.signInError, onResetRecovery = model::resetSignInRecovery,
+                recents = model.recents, onRemoveRecent = model::removeRecent,
             )
             BackHandler(enabled = model.busy || model.adding) { model.addDeployment(false) }
         }

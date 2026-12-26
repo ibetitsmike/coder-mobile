@@ -76,6 +76,20 @@ class SavedSessionsTest {
         assertNull(disk)
     }
 
+    @Test fun `removing a deployment that is not open leaves the open one signed in`() = runBlocking<Unit> {
+        val accounts = saved.load()
+        val active = accounts.active!!
+        val session = saved.session(active)
+        val other = accounts.others.single()
+        saved.session(other).signOut()
+        assertEquals(listOf(other), removed)
+        assertSame(active, saved.deployments.active)
+        assertTrue(saved.deployments.others.isEmpty())
+        assertEquals(active.preferenceKey, Deployments.decode(disk).accounts.single().preferenceKey)
+        assertSame(session, saved.session(active))
+        assertThrows(SessionExpired::class.java) { runBlocking { saved.session(other) } }
+    }
+
     @Test fun `switching retires only the old session and does not cancel account checks`() = runBlocking {
         val accounts = saved.load()
         val account = accounts.active!!

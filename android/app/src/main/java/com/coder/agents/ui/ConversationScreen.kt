@@ -58,6 +58,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 internal val LocalOpenChat = compositionLocalOf<((String) -> Unit)?> { null }
+internal val LocalOpenWorkspace = compositionLocalOf<((String) -> Unit)?> { null }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -117,11 +118,12 @@ internal fun ConversationRoute(feed: ConversationFeed, onBack: () -> Unit, actio
     val imageConsent = retain(feed) { mutableStateSetOf<MarkdownImageConsent>() }
     val renders = retain(feed) { RenderCache() }
     ChatAttachments(feed, evicted) {
-        CompositionLocalProvider(LocalOpenChat provides onChat, LocalImageConsent provides imageConsent,
-            LocalRenderCache provides renders) {
+        CompositionLocalProvider(LocalOpenChat provides onChat, LocalOpenWorkspace provides onOpenWorkspace,
+            LocalImageConsent provides imageConsent, LocalRenderCache provides renders) {
             AgentPanes(width, true, list, chat = { split ->
                 Box(Modifier.graphicsLayer { alpha = fade.value }) {
-                    ConversationScreen(view, onBack.takeUnless { split }, onRetry = { retry++ }, onOlder = feed::older, feed = feed,
+                    val showList = LocalShowList.current
+                    ConversationScreen(view, onBack.takeUnless { split || showList != null }, onList = showList, onRetry = { retry++ }, onOlder = feed::older, feed = feed,
                         onPanel = if (chat == null) null else ::togglePanel, panelOpen = panelContent != null, unread = unread,
                         onActions = if (chat != null && feed.id !in actions.pending) ({ actions.show(feed.id) }) else null,
                         onWorkspace = {
@@ -161,7 +163,7 @@ private fun statusAnnouncement(chatId: String?, status: ChatStatus): String? {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ConversationScreen(view: ConversationView, onBack: (() -> Unit)?, onRetry: () -> Unit, onOlder: () -> Unit,
-    onPanel: (() -> Unit)? = null, panelOpen: Boolean = false, unread: Int = 0,
+    onPanel: (() -> Unit)? = null, panelOpen: Boolean = false, unread: Int = 0, onList: (() -> Unit)? = null,
     feed: ConversationFeed? = null, onActions: (() -> Unit)? = null, onWorkspace: () -> Unit = {}, composer: @Composable () -> Unit) {
     val colors = CoderTheme.colors
     val type = CoderTheme.type
@@ -172,7 +174,8 @@ internal fun ConversationScreen(view: ConversationView, onBack: (() -> Unit)?, o
         TopAppBar(
             windowInsets = WindowInsets(0),
             navigationIcon = {
-                if (panelOpen && onPanel != null && onBack == null) IconButton(onClick = onPanel) {
+                val showList = onList ?: onPanel?.takeIf { panelOpen && onBack == null }
+                if (showList != null) IconButton(onClick = showList) {
                     BadgedBox(badge = {
                         if (unread > 0) {
                             val label = pluralStringResource(R.plurals.chat_unread_count, unread, unread)
@@ -381,6 +384,26 @@ private fun BoxScope.ConversationThread(view: ConversationView, history: Convers
         follow = false
         scope.launch { list.animateScrollToItem(0) }
     }
+    fun jumpToLatest() {
+        scope.launch {
+            jumpFrom = null
+            list.animateScrollToItem((list.layoutInfo.totalItemsCount - 1).coerceAtLeast(0))
+            follow = true
+            list.requestScrollToItem(Int.MAX_VALUE)
+        }
+    }
+    KeyShortcuts {
+        when (it) {
+            KeyShortcut.Top -> {
+                jumpFrom = null
+                follow = false
+                scope.launch { list.animateScrollToItem(0) }
+            }
+            KeyShortcut.Latest -> jumpToLatest()
+            else -> return@KeyShortcuts false
+        }
+        true
+    }
     LaunchedEffect(jumpFrom, neighbors, start, view.paging) {
         val from = jumpFrom ?: return@LaunchedEffect
         val previous = neighbors[from]?.previous
@@ -476,12 +499,7 @@ private fun BoxScope.ConversationThread(view: ConversationView, history: Convers
     }
     // Growing text can overflow for one layout pass before the follow scroll lands.
     if (!follow && list.canScrollForward) {
-        FilledIconButton(onClick = { scope.launch {
-            jumpFrom = null
-            list.animateScrollToItem(list.layoutInfo.totalItemsCount - 1)
-            follow = true
-            list.requestScrollToItem(Int.MAX_VALUE)
-        } },
+        FilledIconButton(onClick = ::jumpToLatest,
             modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp).size(48.dp)) {
             Icon(painterResource(R.drawable.ic_up), stringResource(R.string.conversation_end), Modifier.graphicsLayer { rotationZ = 180f })
         }

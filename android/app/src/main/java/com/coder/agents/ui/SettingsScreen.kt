@@ -45,6 +45,7 @@ import com.coder.agents.SignedIn
 import com.coder.agents.alerts.NotificationChoices
 import com.coder.agents.alerts.NotificationKind
 import com.coder.agents.alerts.backgroundMinutesKey
+import com.coder.agents.alerts.completionSoundKey
 import com.coder.agents.conversation.VoiceSettings
 import com.coder.agents.ui.theme.CoderTheme
 import kotlinx.coroutines.delay
@@ -128,6 +129,7 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
         // Fixed while the page is open. A later answer counts the next time it opens.
         val secretsShown = remember { rows.secrets == true }
         val agentsShown = remember { rows.agents == true }
+        val manageShown = remember { rows.managesAgents && !demo }
         val usageShown = remember { account.usage.hasUsage }
         val proxyShown = remember { proxies.offersChoice }
         val voicePause = remember { if (context.offersVoice()) VoiceSettings.load(context.voicePreferences()).pause else null }
@@ -163,6 +165,7 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
                 }) { route = SettingsRoute.Mcp }
                 if (voicePause != null) SettingsLink(R.string.voice_settings, value = voicePause.label()) { route = SettingsRoute.Voice }
                 if (secretsShown) SettingsLink(R.string.secrets_title) { route = SettingsRoute.Secrets }
+                if (manageShown) DashboardLink(R.string.settings_manage_agents, origin.resolve("/ai/settings/coder-agents")!!)
             }
             if (!demo) {
                 Text(stringResource(R.string.settings_user), Modifier.semantics { heading() }, style = type.label, color = colors.contentSecondary)
@@ -266,6 +269,9 @@ internal fun NotificationSettings(prefs: SharedPreferences, origin: HttpUrl, onB
             }
         })
         if (!enabled) TextButton(onClick = { systemSettings(null) }) { Text(stringResource(R.string.allow_notifications)) }
+        SwitchGroup(listOf(SwitchRowSpec(R.string.completion_sound, R.string.completion_sound_sub, prefs.getBoolean(completionSoundKey, false), true) {
+            set(completionSoundKey, it)
+        }))
         BackgroundCheckSettings(prefs.getInt(backgroundMinutesKey, 0)) { value ->
             prefs.edit { putInt(backgroundMinutesKey, value) }
             revision++

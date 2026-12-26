@@ -23,6 +23,12 @@ the pasted path, query, or fragment. The app uses the same version policy as
 iOS: Coder v2.40.0 or newer, or a development build. The OAuth provider and
 dynamic client registration must be enabled.
 
+Before you enter an address, the page lists the last five deployments you
+signed out of on this device. Tap one to use its address, or remove it from
+the list. When a check fails, the page says what to check and shows the last
+request with its result. **Copy details** copies them for a bug report. They
+hold the address and versions, and no token.
+
 Select **Continue in Browser** to register a public client and sign in
 through the system browser with PKCE. OAuth requests stay on the HTTPS
 origin you entered. If a proxy or tunnel exposes a deployment that advertises
@@ -31,19 +37,27 @@ paths on the entered origin instead. It rejects mixed origins. Android
 Keystore protects the key used to encrypt registrations and saved sessions.
 
 Tap the avatar in the chat list or **Settings > Switch deployment** to see
-saved deployments. Choose **Add Deployment** to connect to another one, or
-use the pencil to start with a saved address. Changing the origin requires
+saved deployments. Choose **Add Deployment** to connect to another one,
+**Edit** to start with a saved address, or **Remove** to sign out of a
+deployment that is not open. Changing the origin requires
 its own sign-in and keeps the old deployment. One account per HTTPS origin
 can be saved. Only the selected deployment is active. Switching closes its
 chats and discards drafts without signing you out. Signing out
 revokes only the selected account. Use **Switch deployment** on Welcome to
 return to another saved account.
 
+If the session of the open deployment ends, the app names the deployment and
+offers **Sign In Again** and **Switch Deployment**.
+
 After sign-in, choose notification categories and an optional app lock.
 Android handles authentication on return to the app. **Settings > Notifications**
 controls device alerts and links to the deployment's notification settings.
 In **Settings**, change the app lock, theme or active account, or sign out.
 Blocked notification categories open Android settings. Foreground alerts do not require background checks.
+
+**Completion sound** is off by default. While the app is open, it plays when an
+agent finishes a turn in a chat that is not on screen. It follows silent mode,
+and stays quiet when a notification already makes a sound.
 
 **Background checks** is off by default. Choose 15, 30, 60 or 120 minutes
 for each saved account in **Settings > Notifications**. Changing the interval
@@ -66,6 +80,8 @@ Open **Settings > General** to edit personal instructions, choose how to
 show thinking, shell output and diffs, or change the hardware keyboard
 shortcut. These preferences sync with the deployment.
 Tap the information icons for details about each display option.
+**Settings > Manage agents** opens the deployment's agent settings in the
+browser for people who may change them.
 
 In a wide window, drag the handle between two panes to resize them, and
 double-tap it to go back to the default width. The app remembers the widths on
@@ -86,6 +102,9 @@ Android also lists them: press **Meta-/**.
 - **Ctrl-F** searches the current list.
 - **Ctrl-N** starts a chat.
 - **Ctrl-1**, **Ctrl-2** and **Ctrl-3** switch to Agents, Workspaces and Settings. **Ctrl-Comma** opens Settings too.
+- **Ctrl-Tab** and **Ctrl-Shift-Tab** open the next and the previous chat of the list, with the subagents it shows.
+- **Ctrl-Up** and **Ctrl-Down** jump to the top of a chat and to its latest message. In a text field they move the cursor.
+- **Ctrl-Alt-S** hides or shows the list beside a chat. Without the list, a button with the unread count brings it back.
 - **Ctrl-Alt-I** opens or closes a chat's panel. **Ctrl-Period** stops the agent.
 
 A terminal sends the Ctrl keys to its shell. Hold Shift too for the app's
@@ -150,12 +169,17 @@ details and require opening the app to act.
 
 In Agents, use the search and filter icons at the top of the list.
 Tap **All chats** to choose a project. Tap its name and choose
-**All chats** to clear the project without clearing your filter. Scroll to
+**All chats** to clear the project without clearing your filter. The app
+remembers the project for each account. The menu marks projects that need
+attention, are working or have unread chats, and **All projects** opens the
+full list with a search field. Scroll to
 load older pages, expand subagents and pull to refresh. The foreground
 watch updates rows and reloads the pages you viewed after a reconnect. Project
 counts appear once the unfiltered list has loaded completely. Search uses the
 deployment's search endpoint and shows up to 50 matches, including chats
 outside the current page. Search is not limited to active chats you created.
+With a project chosen, it covers that project, or every chat after you tap
+**All chats** under the search field.
 
 Choose **Manage projects** in the same menu to browse projects. Each row shows
 your own activity in the project and opens its page with the project's chats;
@@ -436,6 +460,11 @@ matching conversation. Add the **Agents** widget for up to three of your
 active chats, with requests for action first, followed by working and
 failed chats. Tap a row to open it, or **New Chat** to start a draft.
 
+Links open the app too: `com.coder.mobile://chat/<id>`,
+`com.coder.mobile://workspace/<id>` and `com.coder.mobile://new-chat`, on the
+deployment that is open. `com.coder.mobile://agents?prompt=<text>` adds the
+text to the new-chat draft. A link never sends a message.
+
 The widget follows the system theme and shows the deployment host, chat
 titles and statuses on your home screen. Enabling app lock or signing out
 hides these details and removes **Needs you**. Watch updates refresh the
@@ -443,12 +472,20 @@ widget while the app is open. Android controls background refresh timing.
 If a session needs refreshing, open the app. The app does not save a copy
 of the chat list to disk.
 
-Choose **Coder Agents** in the Android Sharesheet to add text, a link or
-images to the new-chat draft. Text appends on a new line. Shared images
-stay in memory, up to 10 MiB total, until you remove them, send the chat,
-sign out or lose the app process. Check the organization and the draft
-before tapping **Send**. Sharing alone never uploads an image or sends a
-message.
+Choose **Coder Agents** in the Android Sharesheet to add text, a link or files
+to the new-chat draft: up to 10 pictures and 10 other files at once. Text
+appends on a new line, and a page's title goes above its link. The app copies
+shared files to its cache and deletes them when it starts again. A file that
+only a workspace can take stays on the draft until you choose one. Check the
+organization and the draft before tapping **Send**. Sharing to the app alone
+never uploads a file or sends a message.
+
+The Sharesheet can also suggest up to four of your chats, the ones you opened
+last on the open deployment. Android ranks them. Tapping one opens that chat
+with the share in its draft, where files upload as picked ones do. If the chat
+is archived or gone, a new chat takes the share. The launcher icon's long press
+menu can list the same chats. Enabling app lock, switching
+deployments and signing out remove the suggestions, because they show titles.
 
 ## Assistants
 

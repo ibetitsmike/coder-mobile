@@ -69,12 +69,13 @@ internal class BuildRequests(private val origin: HttpUrl) {
         return dashboardRoot().addPathSegment("@$owner").addPathSegment(name)
     }
 
-    fun dashboard(row: Workspace? = null, version: String? = null): HttpUrl {
-        if (row == null) return dashboardRoot().addPathSegment("workspaces").build()
+    fun dashboard(row: Workspace, version: String? = null): HttpUrl {
         val url = workspacePage(row.ownerName, row.name)
         if (version != null) url.addPathSegments("settings/parameters").addQueryParameter("templateVersionId", version)
         return url.build()
     }
+
+    fun templates(): HttpUrl = dashboardRoot().addPathSegment("templates").build()
 
     fun dashboard(owner: String, name: String): HttpUrl = workspacePage(owner, name).build()
 
@@ -90,6 +91,7 @@ internal class BuildRequests(private val origin: HttpUrl) {
 
     fun workspace(row: Workspace) = workspace(row.id)
     fun workspace(id: String) = api("workspaces", id).build()
+    fun workspace(owner: String, name: String) = api("users", owner).addPathSegment("workspace").addPathSegment(name).build()
     fun watch(id: String) = api("workspaces", id).addPathSegment("watch-ws").build()
     fun agentMetadata(id: String) = api("workspaceagents", id).addPathSegment("watch-metadata-ws").build()
     fun listeningPorts(agentId: String) = api("workspaceagents", agentId).addPathSegment("listening-ports").build()

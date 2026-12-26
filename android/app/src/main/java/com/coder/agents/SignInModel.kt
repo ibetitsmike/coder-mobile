@@ -18,8 +18,10 @@ import com.coder.agents.auth.DeploymentDiscovery
 import com.coder.agents.auth.Deployments
 import com.coder.agents.auth.Endpoints
 import com.coder.agents.auth.OAuth
+import com.coder.agents.auth.RecentDeployments
 import com.coder.agents.auth.SavedSessions
 import com.coder.agents.auth.Session
+import com.coder.agents.auth.SessionExpired
 import com.coder.agents.auth.appLockKey
 import com.coder.agents.auth.callbackUri
 import com.coder.agents.auth.optionalRequest
@@ -28,6 +30,7 @@ import com.coder.agents.auth.send
 import com.coder.agents.chats.ChatQuery
 import com.coder.agents.chats.DeploymentChats
 import com.coder.agents.chats.ProjectPins
+import com.coder.agents.chats.ProjectScopeStore
 import com.coder.agents.conversation.ChatDraftStore
 import com.coder.agents.conversation.Composer
 import com.coder.agents.conversation.ConversationFeed
@@ -35,6 +38,7 @@ import com.coder.agents.conversation.PreviewSupport
 import com.coder.agents.conversation.previewModel
 import com.coder.agents.conversation.previewProfileName
 import com.coder.agents.conversation.UsageFeed
+import com.coder.agents.conversation.owned
 import com.coder.agents.conversation.WorkspaceToolLogs
 import com.coder.agents.conversation.NewChat
 import com.coder.agents.conversation.NewChatRequests
@@ -65,6 +69,8 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import net.openid.appauth.AuthorizationRequest
@@ -128,6 +134,7 @@ internal class SignedIn(
     val proxies = WorkspaceProxies(session, read, save)
     val settingsRows = SettingsRows(session)
     val skills = SkillDirectory(session)
+    val projectScope = ProjectScopeStore(read, save)
     private val pages = WorkspaceRequests(session.account.origin)
     private val terminalFor: ((String, TerminalTarget) -> TerminalHost)? =
         if (session.demo != null) null else { title, target -> TerminalHost(title, target, session, scope, proxies = proxies) }
@@ -148,7 +155,9 @@ internal class SignedIn(
     val home = newHome()
     val workspaceLogs = WorkspaceToolLogs(session, builds)
     val alerts = if (session.demo == null) AgentAlerts(application, session, prefs, scope, home.workspaces) else null
-    val chats = DeploymentChats(session, { chat, kind -> alerts?.observe(chat, kind) })
+    private val shares = ShareTargets(application)
+    val chats = DeploymentChats(session, { chat, kind -> alerts?.observe(chat, kind) },
+        onArchived = { shares.forget(session.account.windowKey, it) })
     val pins = ProjectPins(session)
     private val drafts = ConcurrentHashMap<String, Composer>()
     // The chats used last, which is the order of the map.
@@ -171,6 +180,14 @@ internal class SignedIn(
             JSONObject(session.request(NewChatRequests(session.account.origin).permissions())).getBoolean("createChat")
         }
         if (session.demo == null) loadExperiments()
+    }
+
+    /** Offers the open chat in the share sheet while it is the user's own and not archived. */
+    suspend fun suggestShares(feed: ConversationFeed) {
+        if (session.demo != null || lockEnabled) return
+        feed.view.mapNotNull { view -> view.record?.let { it.title to (view.owned && !it.archived) } }.distinctUntilChanged().collect { (title, offered) ->
+            if (offered) shares.offer(session.account.windowKey, feed.id, title) else shares.forget(session.account.windowKey, feed.id)
+        }
     }
 
     /** The deployment counts these. Nothing waits for it. */
@@ -235,6 +252,9 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
     private val saved = SavedSessions.get(application)
     private val previewProfiles = PreviewProfiles(application)
     val deployments get() = saved.deployments
+    private var removing by mutableStateOf(emptyList<Account>())
+    /** The saved deployments without those that are being removed, which can wait for a token refresh. */
+    val choices get() = Deployments(deployments.active, deployments.others - removing)
     var adding by mutableStateOf(false)
         private set
     var loading by mutableStateOf(true)
@@ -242,7 +262,13 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
     var busy by mutableStateOf(false)
         private set
     var error by mutableStateOf<Int?>(null)
+    private val recentStore = RecentDeployments(application)
+    var recents by mutableStateOf(emptyList<Pair<String, Long>>())
+        private set
     var reconnectHost: String? = null
+        private set
+    /** The deployment whose session ended while it was open, until the user chooses what to do. */
+    var endedHost by mutableStateOf<String?>(null)
         private set
     var signInError by mutableStateOf<Int?>(null)
         private set
@@ -254,6 +280,7 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
     init {
         RunningUploads.onBegin = { scheduleUploadJob(application) }
         viewModelScope.launch {
+            withContext(Dispatchers.IO) { discardOldShares(application) }
             try {
                 val accounts = saved.load()
                 previewProfiles.keepOnly(accounts.previewNames())
@@ -278,6 +305,11 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
             launch {
                 snapshotFlow { session?.takeUnless { busy || it.account === deployments.active } }
                     .collect { if (it != null) expired(it) }
+            }
+            launch {
+                snapshotFlow { busy to signedIn?.takeUnless { it.lockEnabled }?.session?.account?.windowKey }.collect { (busy, account) ->
+                    if (!busy) ShareTargets(application).keepOnly(account)
+                }
             }
             snapshotFlow { signedIn?.takeUnless { busy || it.lockEnabled } }.collectLatest { active ->
                 Launcher.sync(application, active)
@@ -309,6 +341,19 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
         if (account != null) previewProfiles.clear(previewProfileName(account.origin, account.id))
     }
 
+    fun loadRecents() {
+        viewModelScope.launch {
+            val stored = withContext(Dispatchers.IO) { recentStore.all }
+            val hidden = (deployments.accounts + removing).map { it.host }
+            recents = stored.filter { (host) -> host !in hidden }
+        }
+    }
+
+    fun removeRecent(host: String) {
+        recentStore.remove(host)
+        loadRecents()
+    }
+
     fun addDeployment(value: Boolean, initialHost: String? = null) {
         if (busy) return
         resetSignInRecovery()
@@ -317,7 +362,7 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
     }
 
     fun select(account: Account, onFailure: () -> Unit = {}) {
-        if (busy || account !in deployments.others) return onFailure()
+        if (busy || account !in choices.others) return onFailure()
         busy = true
         viewModelScope.launch {
             try {
@@ -349,7 +394,14 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
 
     fun resetSignInRecovery() {
         reconnectHost = null
+        endedHost = null
         signInError = null
+    }
+
+    /** Opens the address page with [host], or Welcome without one. */
+    fun leaveEnded(host: String?) {
+        reconnectHost = host
+        endedHost = null
     }
 
     fun begin(endpoints: Endpoints) {
@@ -358,7 +410,7 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
             addDeployment(false)
             return
         }
-        deployments.others.firstOrNull { it.origin == endpoints.origin }?.let {
+        choices.others.firstOrNull { it.origin == endpoints.origin }?.let {
             select(it)
             return
         }
@@ -492,12 +544,36 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
+    /** Signs out of a deployment that is not open. The open one has Sign out. */
+    fun remove(account: Account) {
+        if (busy || account !in choices.others) return
+        removing += account
+        viewModelScope.launch {
+            val prefs = getApplication<Application>().preferences(account)
+            PendingStarts(account.id, { prefs.getString(it, null) }) { key, value -> prefs.edit { putString(key, value) } }.clear()
+            try {
+                // This also ends its background checks, and its preview data goes with the saved account.
+                saved.session(account).signOut()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: SessionExpired) {
+                // A background check ended it first.
+            } catch (_: Exception) {
+                runCatching { saved.remove(account) }
+                error = R.string.revoke_failed
+            } finally {
+                removing -= account
+            }
+            removeRecent(account.host)
+        }
+    }
+
     private fun expired(current: Session) {
         if (current === session && !busy) {
             forgetActive()
             adding = false
-            reconnectHost = current.account.host
-            signInError = R.string.sign_in_again
+            resetSignInRecovery()
+            endedHost = current.account.host
         }
     }
 }
