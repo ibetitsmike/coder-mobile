@@ -13,8 +13,8 @@ public struct VoiceSettingsView: View {
     public var body: some View {
         List {
             pauseSection
-            voiceSection
             speedSection
+            voiceSection
             stepsSection
         }
         .listStyle(.insetGrouped)
