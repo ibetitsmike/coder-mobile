@@ -10,21 +10,28 @@ public protocol SpeechOutput: AnyObject {
     func stop()
 }
 
-/// `AVSpeechSynthesizer` with the voice chosen in Settings. Each utterance
+/// `AVSpeechSynthesizer` with the voice and speed chosen in Settings. Each utterance
 /// is logged as it starts, under `com.coder.ios` `voice`, so `log stream`
 /// shows what was read aloud.
 @MainActor
 public final class SystemSpeechOutput: NSObject, SpeechOutput {
     private let synthesizer = AVSpeechSynthesizer()
     private let voice: AVSpeechSynthesisVoice?
+    private let rate: Float
     private var unfinished: Set<ObjectIdentifier> = []
     private var finished: CheckedContinuation<Void, Never>?
 
-    public init(voiceIdentifier: String?, locale: Locale = .dictation) {
-        voice = voiceIdentifier.flatMap(AVSpeechSynthesisVoice.init(identifier:))
+    /// `usesAppAudio` is off for a sample outside voice mode: the system then
+    /// lowers other audio while it plays, and the app has no session to set up.
+    public init(settings: VoiceSettings, usesAppAudio: Bool = true, locale: Locale = .dictation) {
+        rate = settings.speed.rate
+        voice = settings.voiceIdentifier.flatMap(AVSpeechSynthesisVoice.init(identifier:))
             ?? AVSpeechSynthesisVoice(language: locale.identifier(.bcp47))
         super.init()
         synthesizer.delegate = self
+        #if os(iOS)
+        synthesizer.usesApplicationAudioSession = usesAppAudio
+        #endif
     }
 
     public func speak(_ utterances: [String]) async {
@@ -35,6 +42,7 @@ public final class SystemSpeechOutput: NSObject, SpeechOutput {
             for text in utterances {
                 let utterance = AVSpeechUtterance(string: text)
                 utterance.voice = voice
+                utterance.rate = rate
                 unfinished.insert(ObjectIdentifier(utterance))
                 synthesizer.speak(utterance)
             }
