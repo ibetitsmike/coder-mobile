@@ -13,6 +13,7 @@ public struct VoiceSettingsView: View {
     public var body: some View {
         List {
             pauseSection
+            speedSection
             voiceSection
             stepsSection
         }
@@ -23,31 +24,15 @@ public struct VoiceSettingsView: View {
         .navigationTitle(L10n.string("voice.title"))
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { model.reloadVoices() }
+        .onDisappear { model.stopSample() }
     }
 
     private var pauseSection: some View {
         Section {
             ForEach(VoiceSettings.SendAfterPause.allCases, id: \.self) { pause in
-                Button {
+                choiceRow(L10n.string(pauseLabelKey(pause)), isSelected: model.settings.sendAfterPause == pause) {
                     model.settings.sendAfterPause = pause
-                } label: {
-                    HStack {
-                        Text(L10n.string(pauseLabelKey(pause)))
-                            .coderTextStyle(.rowTitle)
-                            .foregroundStyle(CoderColor.contentPrimary)
-                        Spacer(minLength: 0)
-                        if model.settings.sendAfterPause == pause {
-                            Image(systemName: "checkmark")
-                                .font(.footnote.weight(.semibold))
-                                .foregroundStyle(CoderColor.contentPrimary)
-                        }
-                    }
-                    .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(L10n.string(pauseLabelKey(pause)))
-                .accessibilityAddTraits(model.settings.sendAfterPause == pause ? .isSelected : [])
-                .surfaceListRow(minHeight: 48)
             }
         } header: {
             SectionLabel(L10n.string("voice.pause.header")).padding(.horizontal, -16)
@@ -121,6 +106,40 @@ public struct VoiceSettingsView: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(caption.map { "\(title), \($0)" } ?? title)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .surfaceListRow(minHeight: 48)
+    }
+
+    private var speedSection: some View {
+        Section {
+            ForEach(VoiceSettings.Speed.allCases, id: \.self) { speed in
+                let multiple = (Double(speed.rawValue) ?? 1).formatted()
+                choiceRow(L10n.format("voice.speed.value", multiple), isSelected: model.settings.speed == speed) {
+                    model.choose(speed)
+                }
+            }
+        } header: {
+            SectionLabel(L10n.string("voice.speed.header")).padding(.horizontal, -16)
+        }
+    }
+
+    private func choiceRow(_ title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack {
+                Text(title)
+                    .coderTextStyle(.rowTitle)
+                    .foregroundStyle(CoderColor.contentPrimary)
+                Spacer(minLength: 0)
+                if isSelected {
+                    Image(systemName: "checkmark")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(CoderColor.contentPrimary)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .surfaceListRow(minHeight: 48)
     }

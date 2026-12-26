@@ -53,8 +53,9 @@ struct WorkingBlockView: View {
                 let header = item.block.receiptHeader(now: .now, spoken: true)
                 AccessibilityNotification.Announcement(receipt.spoken(header: header, expanded: true)).post()
             }
-            if item.attachments != nil || !item.sources.isEmpty {
-                TurnPills(attachments: item.attachments, sources: item.sources, evictedFileIDs: transcript.evictedFileIDs)
+            if item.attachments != nil || !item.sources.isEmpty || item.completedAt != nil {
+                TurnPills(attachments: item.attachments, sources: item.sources, completedAt: item.completedAt,
+                          evictedFileIDs: transcript.evictedFileIDs)
                     .padding(.top, 12)
             }
         }

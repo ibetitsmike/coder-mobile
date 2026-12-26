@@ -3,6 +3,7 @@ package com.coder.agents.conversation
 import com.coder.agents.answer
 import com.coder.agents.chats.ChatStatus
 import com.coder.agents.chats.ChatSummary
+import com.coder.agents.git.RemoteDiff
 import com.coder.agents.testAccount
 import com.coder.agents.testSession
 import com.coder.agents.chats.ChatWatch
@@ -952,7 +953,7 @@ class ConversationFeedTest {
             val id = if (url.queryParameter("branch") == "other") "b" else "c"
             200 to """{"chat_id":"$id"}"""
         }.git
-        assertEquals("", git.remote(DiffRef("", "")))
+        assertEquals(RemoteDiff(emptyList()), git.remote(DiffRef("", "")))
         val failure = runCatching { git.remote(DiffRef("", "other")) }.exceptionOrNull()
         assertTrue(failure is IOException)
     }

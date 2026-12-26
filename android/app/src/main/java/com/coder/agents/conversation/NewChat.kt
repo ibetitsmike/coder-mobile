@@ -84,6 +84,7 @@ internal class NewChat(
     // Outlives the screen, whose last change is saved as it closes.
     private val scope: CoroutineScope = CoroutineScope(Dispatchers.Unconfined),
     val recentModels: RecentModels = RecentModels(),
+    val favoriteModels: FavoriteModels = FavoriteModels(session, scope),
     private val save: (String, String?) -> Unit,
 ) {
     private val origin = session.account.origin

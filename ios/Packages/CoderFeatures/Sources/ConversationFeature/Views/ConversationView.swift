@@ -286,9 +286,9 @@ public struct ConversationView: View {
                 let room = screenRoom.map { $0.bottom - max($0.top, hostBarBottom ?? $0.top) - noticeHeight } ?? 640
                 let share: CGFloat = verticalSizeClass == .compact ? 0.72 : 0.55
                 AskUserQuestionCard(presentation: presentation, form: form, pinnedLimit: min(460, room * share))
-                    .id(form.toolID)
+                    .id(form.cardID)
                     .environment(composer)
-                    .environment(\.rowStateScope, RowStateScope(store: transcriptController.rowStore, path: RowStateScope.toolPath(form.toolID)))
+                    .environment(\.rowStateScope, RowStateScope(store: transcriptController.rowStore, path: RowStateScope.toolPath(form.cardID)))
             }
         }
         .padding(.horizontal, layout == .regular ? 16 : 10)
@@ -836,7 +836,7 @@ struct TimelineRowView: View {
             case .message(let entry, _, _):
                 switch entry.message.role {
                 case .user:
-                    UserBubble(entry: entry, neighbors: transcript.userNeighbors[row.id])
+                    UserBubble(entry: entry, neighbors: transcript.userNeighbors[row.id], turnEndedAt: transcript.turnTimes.byPrompt[row.id])
                 case .system:
                     SystemNotice(title: nil, text: entry.parsed.markdown)
                 default:
@@ -867,7 +867,8 @@ struct TimelineRowView: View {
                 tools: content.tools,
                 context: context,
                 sourceIndices: content.sourceIndices,
-                thinkingDurations: thinkingDurations(entry)
+                thinkingDurations: thinkingDurations(entry),
+                turnEndedAt: transcript.turnTimes.byRow[row.id]
             )
             // The pill and notices follow the whole message, so only the
             // slice that ends the row shows them.
@@ -880,6 +881,7 @@ struct TimelineRowView: View {
                     TurnPills(
                         attachments: transcript.turnAttachments[row.id],
                         sources: transcript.turnSources[row.id] ?? [],
+                        completedAt: transcript.turnTimes.shown(under: row.id),
                         evictedFileIDs: transcript.evictedFileIDs
                     )
                 }

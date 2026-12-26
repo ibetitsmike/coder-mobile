@@ -37,6 +37,19 @@ private struct MessageActions: View {
     }
 }
 
+/// The full time a turn ended, in a menu that is about the turn. The web
+/// shows an earlier turn's time on hover.
+private struct TurnTimeMenuRow: View {
+    let date: Date
+
+    var body: some View {
+        Section {
+            Button {} label: { Text(verbatim: L10n.format("message.finished", turnTimeDetail(date))) }
+                .disabled(true)
+        }
+    }
+}
+
 /// Measure the bubble at its ideal width first: the Markdown stack fills
 /// any finite width, even when the entire prompt is a single word.
 private struct PromptLayout: Layout {
@@ -55,6 +68,8 @@ private struct PromptLayout: Layout {
 struct UserBubble: View {
     let entry: ParsedMessageEntry
     var neighbors: UserMessageNeighbors?
+    /// When the turn this message started ended.
+    var turnEndedAt: Date?
     @Environment(ComposerModel.self) private var composer: ComposerModel?
     @Environment(\.userMessageJump) private var jump
     @Environment(\.shellLayout) private var layout
@@ -81,6 +96,7 @@ struct UserBubble: View {
                     jumpButton("message.jumpPrevious", systemImage: "chevron.up", to: neighbors.previous, jump)
                     jumpButton("message.jumpNext", systemImage: "chevron.down", to: neighbors.next, jump)
                 }
+                if let turnEndedAt { TurnTimeMenuRow(date: turnEndedAt) }
             }
         if layout == .regular {
             PromptLayout { bubble }
@@ -182,6 +198,8 @@ struct BlockList: View {
     /// part of one; durations and thinking state key by it.
     var sourceIndices: [Int]?
     var thinkingDurations: [Int: TimeInterval] = [:]
+    /// When the turn that ends with this message ended.
+    var turnEndedAt: Date?
     /// The live row draws a running foreground command as the working row.
     var workingCommandToolID: String?
     @Environment(\.shellLayout) private var layout
@@ -218,7 +236,10 @@ struct BlockList: View {
                 }
                 .stepContentPadding(insideReceipt)
                 if layout == .regular {
-                    response.contextMenu { MessageActions(text: text) }
+                    response.contextMenu {
+                        MessageActions(text: text)
+                        if let turnEndedAt { TurnTimeMenuRow(date: turnEndedAt) }
+                    }
                 } else {
                     response
                 }

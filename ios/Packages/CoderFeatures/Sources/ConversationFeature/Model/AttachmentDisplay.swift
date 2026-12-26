@@ -289,15 +289,15 @@ private func hasAnswer(_ entry: ParsedMessageEntry) -> Bool {
 
 /// `splitIntoTurns` (`workingBlockGrouping.ts:333-350`): user rows start a
 /// turn, assistant rows fill it, and non-message rows are skipped.
-private func splitIntoTurns(_ rows: [TimelineRow]) -> [[ParsedMessageEntry]] {
-    var turns: [[ParsedMessageEntry]] = [[]]
+private func splitIntoTurns(_ rows: [TimelineRow]) -> [(prompt: String?, entries: [ParsedMessageEntry])] {
+    var turns: [(prompt: String?, entries: [ParsedMessageEntry])] = [(nil, [])]
     for row in rows {
         guard case .message(let entry, _, _) = row else { continue }
         switch entry.message.role {
         case .user:
-            turns.append([])
+            turns.append((row.id, []))
         case .assistant:
-            turns[turns.count - 1].append(entry)
+            turns[turns.count - 1].entries.append(entry)
         default:
             break
         }
@@ -330,24 +330,43 @@ private func pillEntryIndex(_ turnEntries: [ParsedMessageEntry]) -> Int? {
         ?? turnEntries.lastIndex(where: isAgentAttachmentOnlyRow)
 }
 
-/// Each completed turn's pill row key and its assistant rows, and the newest
+/// Each completed turn's user row, pill row and assistant rows, and the newest
 /// turn's rows of only files while it may still add some
 /// (`getTurnPillsByRow`, coder/coder#33939).
 private func turnPills(
     _ rows: [TimelineRow], options: TurnPillOptions
-) -> (hosts: [(key: String, entries: [ParsedMessageEntry])], inlineKeys: Set<String>) {
+) -> (hosts: [TurnPillHost], inlineKeys: Set<String>) {
     let turns = splitIntoTurns(rows)
-    var hosts: [(key: String, entries: [ParsedMessageEntry])] = []
+    var hosts: [TurnPillHost] = []
     var inlineKeys: Set<String> = []
-    for (turnIndex, turnEntries) in turns.enumerated() {
+    for (turnIndex, (prompt, turnEntries)) in turns.enumerated() {
         guard let pillEntryIndex = pillEntryIndex(turnEntries) else { continue }
         if turnIndex == turns.count - 1, !hasNewestTurnEnded(turnEntries, pillEntryIndex: pillEntryIndex, options: options) {
             inlineKeys = Set(turnEntries.filter(isAgentAttachmentOnlyRow).map(displayMessageKey))
             continue
         }
-        hosts.append((displayMessageKey(turnEntries[pillEntryIndex]), turnEntries))
+        hosts.append(TurnPillHost(prompt: prompt, entry: turnEntries[pillEntryIndex], entries: turnEntries))
     }
     return (hosts, inlineKeys)
+}
+
+private struct TurnPillHost {
+    var prompt: String?
+    var entry: ParsedMessageEntry
+    var entries: [ParsedMessageEntry]
+    var key: String { displayMessageKey(entry) }
+}
+
+/// The time half of `getTurnPillsByRow`: a turn ended when its pill row did.
+func turnTimes(_ rows: [TimelineRow], options: TurnPillOptions) -> TurnTimes {
+    var times = TurnTimes()
+    for host in turnPills(rows, options: options).hosts {
+        let date = (host.entry.latestCreatedAt ?? host.entry.message.createdAt).date
+        times.byRow[host.key] = date
+        if let prompt = host.prompt { times.byPrompt[prompt] = date }
+        times.newestRow = host.key
+    }
+    return times
 }
 
 func inlineAttachmentRowKeys(_ rows: [TimelineRow], options: TurnPillOptions) -> Set<String> {

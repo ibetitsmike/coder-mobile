@@ -172,7 +172,7 @@ private func mergeReadFileMessageGroup(_ group: [ParsedMessageEntry]) -> ParsedM
     parsed.tools = group.flatMap(\.parsed.tools)
     parsed.blocks = group.flatMap(\.parsed.blocks)
     parsed.partBlockIndices = first.parsed.partBlockIndices
-    return ParsedMessageEntry(message: first.message, parsed: parsed, mergedFrom: group.map(\.message.id))
+    return ParsedMessageEntry(message: first.message, parsed: parsed, mergedFrom: group.map(\.message.id), latestCreatedAt: group.last?.message.createdAt)
 }
 
 /// A merged group keys off its newest member, which pagination never

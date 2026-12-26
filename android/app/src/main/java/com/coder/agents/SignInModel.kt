@@ -34,6 +34,7 @@ import com.coder.agents.chats.ProjectScopeStore
 import com.coder.agents.conversation.ChatDraftStore
 import com.coder.agents.conversation.Composer
 import com.coder.agents.conversation.ConversationFeed
+import com.coder.agents.conversation.FavoriteModels
 import com.coder.agents.conversation.PreviewSupport
 import com.coder.agents.conversation.previewModel
 import com.coder.agents.conversation.previewProfileName
@@ -150,6 +151,7 @@ internal class SignedIn(
     private val portProtocol = PortProtocolPreference(read, save)
     private val diffStyle = DiffStyle(read, save)
     private val recentModels = RecentModels(session.account.id, read, save)
+    private val favoriteModels = FavoriteModels(session, scope)
     private val homes = mutableListOf<Home>()
     /** The main window's. */
     val home = newHome()
@@ -198,7 +200,7 @@ internal class SignedIn(
     fun conversation(id: String): ConversationFeed = feeds[id] ?: ConversationFeed(session, id, drafts = drafts, preference = read,
         save = save, proxies = proxies, skillDirectory = skills, savedDrafts = savedDrafts, writes = writes,
         costVisible = chats::showsCost, chatCost = chats::chatCost,
-        terminalFor = terminalFor, portProtocol = portProtocol, diffStyle = diffStyle, recentModels = recentModels, previewSupport = previewSupport, uploadScope = scope).also {
+        terminalFor = terminalFor, portProtocol = portProtocol, diffStyle = diffStyle, recentModels = recentModels, favoriteModels = favoriteModels, previewSupport = previewSupport, uploadScope = scope).also {
         // A chat that a window shows stays, or that window and the next one to open it would each have their own.
         feeds.values.filter { feed -> feed.windows == 0 && !feed.uploading }.dropLast(keptFeeds - 1).forEach(::drop)
         feeds[id] = it
@@ -218,7 +220,7 @@ internal class SignedIn(
             pages.feed(query, session::request)
         },
         WorkspaceDetailFeed(session, builds.requests, regions = proxies.region, protocol = portProtocol),
-        NewChat(session, read, skills, writes, savedDrafts, scope, recentModels, save),
+        NewChat(session, read, skills, writes, savedDrafts, scope, recentModels, favoriteModels, save),
         JumpSearch(chats = { chats.page(ChatQuery(search = it), 0).rows },
             workspaces = { pages.load(WorkspaceQuery(search = it), 0, session::request).rows }),
     ).also(homes::add)

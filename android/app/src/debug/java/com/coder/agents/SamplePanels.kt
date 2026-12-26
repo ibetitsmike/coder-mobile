@@ -36,12 +36,14 @@ import com.coder.agents.ui.GitPanelView
 import com.coder.agents.ui.OpenPreviewTool
 import com.coder.agents.ui.PanelTabBar
 import com.coder.agents.ui.PanelTabs
+import com.coder.agents.ui.GitSignInCard
 import com.coder.agents.ui.PreviewPanel
 import com.coder.agents.ui.TerminalPanel
 import com.coder.agents.ui.theme.CoderTheme
 import com.coder.agents.workspaces.ListeningPort
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.first
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.json.JSONObject
 
 // Runs against the demo server with a terminal that only prints a sample.
@@ -207,4 +209,18 @@ internal fun SampleGit(composer: SampleComposer, pane: Boolean = false, expanded
             composer.add(it)
             if (pane) panel = panel.copy(comment = null) else dismiss()
         }, onViewPr = {})
+}
+
+@Composable
+internal fun SampleGitSignIn(dismiss: () -> Unit) {
+    val views = remember {
+        val diff = ChatDiff(DiffRef("https://example.com/coder/coder.git", "fix/provisioner-heartbeat-race"), "", null, 42, 7)
+        GitViews(sampleChats()[1].copy(diffs = listOf(diff), primary = diff), WorkingTree())
+    }
+    val panel = GitPanel(views.resolve(null), tab = PanelTab.Git)
+    GitPanelView(views, panel.selected, panel, Result.success(emptyList()), waiting = false, editable = true, pane = false,
+        pending = emptyList(), style = remember { DiffStyle() }, tab = PanelTab.Git,
+        tabs = { PanelTabs(false, tab = PanelTab.Git, tabs = listOf(PanelTab.Summary, PanelTab.Git)) {} },
+        onNavigate = { if (it == null) dismiss() }, onRefresh = {}, onCommit = {}, onAdd = {}, onViewPr = {},
+        signIn = { GitSignInCard(GitSignIn("GitHub", "https://coder.example.com/external-auth/github".toHttpUrl()), owned = true) {} })
 }

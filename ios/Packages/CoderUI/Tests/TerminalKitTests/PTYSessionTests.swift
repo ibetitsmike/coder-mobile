@@ -132,6 +132,58 @@ struct PTYSessionTests {
         #expect(host.generation == generation + 1)
         host.stop()
     }
+
+    @Test("A text size applies to the emulator and its session, and to the next one after a relaunch")
+    func textSize() async throws {
+        let name = "terminal-text-size-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let size = TerminalTextSize(defaults: defaults)
+        let harness = FakePTY()
+        let host = TerminalHost(target: target, sessionID: "s", service: harness.service, textSize: size)
+        host.terminalView.frame = CGRect(x: 0, y: 0, width: 390, height: 600)
+        host.terminalView.layoutIfNeeded()
+        let columns = host.terminalView.getTerminal().cols
+        host.attach()
+        await harness.send(.open)
+
+        // What a full-screen program sets.
+        host.terminalView.feed(text: "\u{1B}[?1h\u{1B}[?25l\u{1B}[?66h")
+        let modes = [1: true, 7: true, 25: false, 45: false, 66: true]
+        #expect(host.programModes() == modes)
+
+        size.set(20.4)
+        host.applyTextSize()
+        #expect(host.programModes() == modes)
+        // SwiftTerm reports the new grid on the next turn of the main queue.
+        await withCheckedContinuation { done in DispatchQueue.main.async { done.resume() } }
+        #expect(host.terminalView.font.pointSize == 20)
+        let terminal = host.terminalView.getTerminal()
+        #expect(terminal.cols < columns)
+        #expect(harness.sentStrings.last == #"{"height":\#(terminal.rows),"width":\#(terminal.cols)}"#)
+        #expect(!harness.sentStrings.contains { $0.contains("$y") })
+
+        // The size waits for the rest of a sequence.
+        await harness.send(.frame(.binary(Data("\u{1B}[3".utf8))))
+        size.set(24)
+        host.applyTextSize()
+        #expect(host.terminalView.font.pointSize == 20)
+        await harness.send(.frame(.binary(Data("1mred".utf8))))
+        #expect(host.terminalView.font.pointSize == 24)
+        #expect(terminal.getLine(row: 0)?.translateToString(trimRight: true) == "red")
+        size.set(20)
+        host.applyTextSize()
+
+        host.refresh()
+        #expect(host.terminalView.font.pointSize == 20)
+        host.stop()
+
+        #expect(TerminalTextSize(defaults: defaults).points == 20)
+        size.set(1)
+        #expect(size.points == TerminalTextSize.range.lowerBound)
+        size.set(500)
+        #expect(size.points == TerminalTextSize.range.upperBound)
+    }
     #endif
 
     @Test("The terminal backoff doubles from 2 s to a 64 s cap without jitter")

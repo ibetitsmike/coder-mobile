@@ -1244,13 +1244,13 @@ dashboard" under the form is gone for every form type the web has.
 - The demo's docker-node v12 has an IDEs multi-select and a Labels
   tag-select; storefront-api's form is unchanged.
 
-### P37 Open questions are gathered above the composer (Android, 2026-12-22)
+### P37 Open questions are gathered above the composer (2026-12-22)
 
 Mike asked for the agent's questions to be gathered and held above the
-composer, with an option to collapse them. On Android the card therefore
-covers every `ask_user_question` call since the last user message, where the
-web and iOS keep only the newest call interactive
-(`handoff/docs/07-behavior-conversation.md` section 5.7).
+composer, with an option to collapse them. The card therefore covers every
+`ask_user_question` call since the last user message, where the web keeps only
+the newest call interactive (`handoff/docs/07-behavior-conversation.md` section
+5.7). Android had this first; iOS follows it since 2026-12-26 (#236).
 
 - The questions page with Back and Next, identical questions show once, and
   one user message answers them all in the web's "1. Header: answer" format.
@@ -1258,6 +1258,8 @@ web and iOS keep only the newest call interactive
 - Any user message ends them, as it does for the newest call on the web.
 - A question that arrives later keeps the answers already given and opens a
   collapsed card again.
+- On iOS voice mode reads all open questions, and a notification has answer
+  buttons only when one question is open.
 
 ### P38 The Android terminal uses ConnectBot's termlib (2026-12-22)
 
@@ -1310,19 +1312,28 @@ Voice mode on Android follows iOS (O2). These parts differ:
 - Leaving the app or turning the screen off turns the microphone off until the
   user taps Unmute. The screen stays on while the microphone is on. A call also
   turns the microphone off, and unplugged headphones stop the reading.
-- Settings also has a speed. A new voice or speed plays a sample, because
-  Android's voices have no readable names.
+- A new voice plays a sample, because Android's voices have no readable names.
 - A Bluetooth headset plays the answers. Which microphone listens is up to the
   system's recognizer.
 - The Quick Settings tile takes the place of the iOS Control Center control.
 
+Both apps have a speed since 2026-12-26 (#237): 0.75, 1, 1.25, 1.5 and 2 times
+the voice's own. Choosing one plays a sample. iOS maps them to measured
+`AVSpeechUtterance.rate` values, as that rate is not a multiple. On Android 1 is
+the rate of the system's settings.
+
+On iOS the voice settings are one choice for every account on the device, the
+speed included, as Appearance is (P59). They fit how the user hears, not a
+deployment. This is an exception to the handoff's rule that device preferences
+are kept by deployment and user.
+
 ### P41 Android keeps the work beside a question folded (2026-12-23)
 
 An agent can ask a question, propose a plan or open a preview in the same
-message as other calls. The web and iOS then unfold that whole message, so its
-thinking and calls appear loose in the chat. Android leaves only the question,
-plan, preview or notice outside the working block, and the rest stays folded
-(product owner, 2026-12-23). The same goes for a call that waits for the user.
+message as other calls. The web then unfolds that whole message, so its thinking
+and calls appear loose in the chat. Android leaves only the question, plan,
+preview or notice outside the working block, and the rest stays folded, as iOS
+does under O15 (product owner, 2026-12-23). The same goes for a call that waits for the user.
 
 ### P42 Android assistant functions (2026-12-23)
 
@@ -1740,3 +1751,76 @@ the last chosen projects and the remembered scope. The differences:
   search scopes.
 - The full list has a search field but no organization groups.
 - Another window has its own project and does not keep it.
+
+### P70 The time of each finished turn (2026-12-26)
+
+Both apps follow coder/coder#32972, which is newer than the pinned commit. iOS
+leads (#239).
+
+- The newest finished turn shows its time after the Attachments and Sources
+  pills, or under its steps when it ends in them. A turn that is still working
+  shows none.
+- The label is the time for today, the weekday for the past six days, then the
+  month and day, with the year when it differs. `shared/goldens/turn-time/` has
+  the cases. Unlike the web, it follows the device's region and 24-hour setting.
+- The web shows an earlier turn's time on hover. The apps have it in the long
+  press menu of the message that started the turn, as "Finished" with the full
+  date and time. That keeps dates out of the chat. On iPad the answer's menu has
+  it too.
+- A screen reader reads the label as "Finished" with the full date and time.
+
+### P71 Working diffs can show the lines around a change (2026-12-26)
+
+Both apps can open the unchanged lines that the **Working** diff leaves out, as
+the web does since coder/coder#33181 (`LocalDiffPanel.tsx`,
+`reconstructDiffSides.ts`). Android leads, iOS follows.
+
+- **Who:** people with SSH access to the chat's workspace, asked with
+  `POST /api/v2/authcheck`. To find out whether the server has the route, the app
+  asks `GET /api/v2/chats/{chat}/diff/local-file` once without parameters: 400
+  means yes and 404 means no. The web does not check, but the apps also support
+  older servers. Without either, the diff looks as before.
+- **Where:** modified and renamed text files. Added and deleted files have no
+  hidden lines, and a patch always holds all of a symlink or submodule. Pull
+  request diffs and the demo have no control.
+- **Control:** a row in place of the hunk header says "24 unmodified lines". Up to
+  100 lines open at once. A longer stretch opens 100 lines from either end, or all
+  of it with "Expand all". The row before the first change opens from its end and
+  the row after the last change from its start. Until the file has loaded, that
+  last row says "More unchanged context may be available".
+- **Loading:** the first tap on a file reads it, and the app keeps the text until
+  the patch changes. It is never saved.
+- **Check:** every visible line must still match, with LF and CRLF equal. If not,
+  nothing opens and the app says "The file does not match this diff." and "Close
+  any open comment, refresh the diff, then try again." An edit to a hidden line
+  shows as unchanged until the next refresh, as on the web.
+- **Quoting:** an opened line has its old and its new number and quotes like a
+  visible one.
+- **Refresh:** a changed patch closes the opened lines. While a comment is open the
+  diff stays as it is and catches up afterwards.
+
+`shared/fixtures/contracts/local-diff-lines.json` has the web's test cases. Both
+apps test against it.
+
+### P72 iOS: the terminal's text size (2026-12-26)
+
+- A pinch changes the text size in whole points, from 8 to 32.
+  Every terminal on the device then uses it, also after a relaunch. Until then
+  the size follows Dynamic Type.
+- For VoiceOver the terminal is one adjustable element with its text size as the
+  value: a swipe up or down changes it. SwiftTerm 1.x has no VoiceOver support,
+  so the output itself is not read.
+- SwiftTerm 1.x soft resets the emulator when its font changes, so the app puts
+  the running program's modes back. The 2.0 pre-releases fix it.
+
+### P73 Deleting someone else's workspace needs the owner's name (2026-12-26)
+
+Both apps follow coder/coder#33446, which is newer than the pinned commit. iOS
+leads (#257).
+
+- Another user's workspace shows as `owner/name`, and that is what confirms its
+  delete. The name alone does not. The viewer's own workspaces need only the
+  name, as before.
+- This applies on the workspace's page and row, and to "Archive & delete
+  workspace". The web changed only the first two.
+- Names are compared exactly, with case.

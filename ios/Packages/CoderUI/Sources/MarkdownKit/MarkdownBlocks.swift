@@ -70,19 +70,9 @@ public func parseMarkdown(
     MarkdownConverter(source: source, options: options).blocks(Document(parsing: source, options: .disableSmartOpts))
 }
 
-/// The blocks of `source`, and whether its last block is a fenced code block
-/// whose closing fence has not arrived yet: streamdown's `isIncomplete`,
-/// which holds for the last block of a streaming message only.
-func parseMarkdownEndingInOpenFence(
-    _ source: String,
-    options: MarkdownParseOptions = MarkdownParseOptions()
-) -> (blocks: [MarkdownBlock], endsInOpenFence: Bool) {
-    let document = Document(parsing: source, options: .disableSmartOpts)
-    return (MarkdownConverter(source: source, options: options).blocks(document), endsInOpenFence(document, source: source))
-}
-
 /// Whether the last block of `document`, parsed from `source`, is a fenced
-/// code block whose closing fence has not arrived yet.
+/// code block whose closing fence has not arrived yet: streamdown's
+/// `isIncomplete`, which holds for the last block of a streaming message only.
 func endsInOpenFence(_ document: Document, source: String) -> Bool {
     guard document.childCount > 0,
           let last = document.child(at: document.childCount - 1) as? CodeBlock, let range = last.range

@@ -43,6 +43,7 @@ let package = Package(
                 "DesignKit",
                 "DiagramKit",
                 "HighlightKit",
+                .product(name: "RenderingAssets", package: "shared"),
                 .product(name: "CoderModels", package: "CoderCore"),
                 .product(name: "Markdown", package: "swift-markdown"),
             ],

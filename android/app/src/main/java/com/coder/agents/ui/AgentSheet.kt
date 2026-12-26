@@ -10,8 +10,10 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -29,6 +31,7 @@ internal fun AgentSheet(
 ) {
     val colors = CoderTheme.colors
     val currentCanHide by rememberUpdatedState(canHide)
+    val registry = LocalSaveableStateRegistry.current
     ModalBottomSheet(
         // Back reports a dismissal even when the state refused to hide.
         onDismissRequest = { if (currentCanHide()) onDismissRequest() },
@@ -45,6 +48,7 @@ internal fun AgentSheet(
                 BottomSheetDefaults.DragHandle(color = colors.surfaceQuaternary)
             }
         },
-        content = content,
+        // The sheet's window has a registry of its own, which the app lock would throw away with the sheet.
+        content = { CompositionLocalProvider(LocalSaveableStateRegistry provides registry) { content() } },
     )
 }
