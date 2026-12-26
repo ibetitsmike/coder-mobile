@@ -1982,3 +1982,25 @@ Android leads. The shared cases are in
   know the time, or once the stop time has passed.
 - After the user moves the stop time or turns autostop off, the old reason goes
   away until the server sends the new one.
+
+### P80 The account's default workspace schedule can be set in the app (2026-12-26)
+
+Both apps follow coder/coder#32987 to #32989 (#242), which are newer than the
+pinned commit. Android leads. The shared cases are in
+`shared/fixtures/contracts/account-schedule.json`.
+
+- **Place:** a **Workspace schedule** row under **Settings > User** opens the
+  form. The row is hidden when the server answers 404.
+- **Saving:** edits save by themselves after 1 second, and at once when the
+  page closes or the app goes to the background. An edit that is taken back is
+  not sent.
+- **Whole object:** every save replaces the whole object. The **Scope** part
+  (apply to existing workspaces and excluded workspaces) is always shown and
+  sent whenever it applies, so a save from the phone cannot clear it. While
+  **Apply to my existing workspaces** is on, every save also changes the
+  existing workspaces.
+- **Schedules the form cannot hold:** a part the user did not edit goes back
+  exactly as it came, because the form cannot hold every schedule.
+- **Not saved:** nothing is saved while autostart has no day or while all
+  workspaces are excluded.
+- **Hours:** hours are picked from the web's list.
