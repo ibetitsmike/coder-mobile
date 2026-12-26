@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import com.coder.agents.R
 import com.coder.agents.git.GitPanel
 import java.util.UUID
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -45,6 +46,8 @@ internal class PanelPreviews(
     private val saved: SavedPanelTabs,
     private val read: (String) -> String?,
 ) {
+    // Nobody collects while the chat is not on screen, so nothing opens then.
+    val published = MutableSharedFlow<List<ChatMessage>>(extraBufferCapacity = 16)
     private val activeKey = "agents.last-active-tab.$chatId"
     private var selectedId by mutableStateOf(read(activeKey))
 
@@ -71,15 +74,26 @@ internal class PanelPreviews(
     }
 
     // The same preview again takes the new title and loads again.
-    fun open(target: AppPreviewTarget) {
+    fun open(target: AppPreviewTarget, inBackground: Boolean = false) {
         val same = tabs.firstOrNull { it.target.copy(title = target.title) == target }
+        val current = same?.let { panel.value?.tab == PanelTab.Preview && active?.id == it.id } == true
+        if (inBackground && current) return
         val tab = PanelPreviewTab(same?.id ?: "preview-${UUID.randomUUID()}", target)
         val refresh = refreshes.getOrPut(tab.id) { PreviewAutoRefresh() }
         saved.previews = if (same == null) saved.previews + tab else saved.previews.map { if (it.id == tab.id) tab else it }
         saved.save()
         models[tab.id]?.reload()
         refresh.reopened()
-        select(tab.id)
+        if (!inBackground) select(tab.id)
+    }
+
+    fun openPublished(messages: List<ChatMessage>, view: ConversationView, inBackground: Boolean) {
+        if (!available(view)) return
+        for (publication in messages.flatMap { it.previewPublications() }) {
+            if (blocked(publication.target, view, publication.mcpServerConfigId) == null) {
+                open(publication.target, inBackground = inBackground)
+            }
+        }
     }
 
     fun close(id: String) {
@@ -111,7 +125,8 @@ internal class PanelPreviews(
     }
 
     // Why the reader cannot open this preview here, or null when they can.
-    fun blocked(target: AppPreviewTarget, view: ConversationView): Int? = when {
+    fun blocked(target: AppPreviewTarget, view: ConversationView, mcpServer: String? = null): Int? = when {
+        !mcpServer.isNullOrEmpty() -> R.string.preview_mcp_only
         target.workspaceId != view.record?.workspaceId || target.agentName != view.boundAgent?.name -> R.string.preview_other_workspace
         view.workspace?.ownerId != support.userId -> R.string.preview_owner_only
         else -> null

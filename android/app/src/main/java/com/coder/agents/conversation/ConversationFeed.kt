@@ -667,6 +667,8 @@ internal class ConversationFeed(
                     if (changes.any { (id, name) -> name == "create_workspace" && id !in previous }) refreshChat = true
                     if (after.workspaces != null) reloadWorkspaces()
                 }
+                val arrived = after.history!!.arrived
+                if (arrived.isNotEmpty()) previews?.published?.tryEmit(arrived)
                 if (refreshChat) refresh()
             } catch (_: JSONException) {
                 state.update { it.copy(notice = StreamNotice.Malformed) }

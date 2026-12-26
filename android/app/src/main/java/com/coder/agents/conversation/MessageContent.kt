@@ -32,6 +32,7 @@ internal data class ToolResult(
     val acp: AcpStream? = null,
     val mcpServerConfigId: String? = null,
     val media: ToolMedia? = null,
+    val name: String? = null,
 )
 
 internal data class MessageContent(
@@ -175,8 +176,9 @@ internal data class MessageContent(
             acp = acp,
             mcpServerConfigId = part.optional("mcp_server_config_id") ?: previous?.mcpServerConfigId,
             media = media,
+            name = name ?: old?.name ?: previous?.name,
         )
-        val toolName = name ?: old?.name
+        val toolName = name ?: old?.name ?: previous?.name
         val invalidate = streaming && final && toolName != null && toolName.isWorkspaceTool() && id !in workspaceChanges
         return copy(results = results + (id to result),
             workspaceChanges = if (invalidate) workspaceChanges + (id to toolName) else workspaceChanges)
