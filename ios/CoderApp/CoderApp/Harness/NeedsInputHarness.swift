@@ -13,12 +13,14 @@ enum NeedsInputHarness {
 
     /// `expandsSteps` opens the working block (`Agents-NeedsInput-Steps`).
     /// `besideCalls` asks the question in the message that also thinks and
-    /// calls other tools (`Debug-QuestionBesideCalls`).
-    static func view(expandsSteps: Bool = false, streaming: Bool = false, besideCalls: Bool = false) -> HarnessConversation {
+    /// calls other tools (`Debug-QuestionBesideCalls`). `asksAgain` asks a
+    /// second question 20 seconds later (`Debug-QuestionsGathered`).
+    static func view(expandsSteps: Bool = false, streaming: Bool = false, besideCalls: Bool = false, asksAgain: Bool = false) -> HarnessConversation {
         let now = Date()
         let chat = AgentsHarness.chat(
             3, "Migrate auth callbacks to OIDC", status: streaming ? "running" : "waiting", ago: 60, now: now, extra: [:]
         )
+        let laterQuestion = laterQuestionFrame(now: now)
         let frame = streaming ? ConversationHarness.runningToolFrame(chatID: chatID) : nil
         let page = AgentsHarness.decode(ChatMessagesResponse.self, [
             "messages": Array(messages(now: now, streaming: streaming, besideCalls: besideCalls).reversed()),
@@ -33,6 +35,11 @@ enum NeedsInputHarness {
                 AsyncStream { stream in
                     stream.yield(.open)
                     if let frame { stream.yield(.frame(.text(frame))) }
+                    guard asksAgain else { return }
+                    Task {
+                        try? await Task.sleep(for: .seconds(20))
+                        stream.yield(.frame(.text(laterQuestion)))
+                    }
                 }
             }
         )
@@ -45,6 +52,21 @@ enum NeedsInputHarness {
             composer: { ConversationHarness.composer(for: $0, chat: chat) },
             workspaceName: "auth-migration"
         )
+    }
+
+    private static func laterQuestionFrame(now: Date) -> String {
+        let questions: [[String: Any]] = [[
+            "header": "Testing", "question": "Which checks should I run?",
+            "options": [["label": "Run the unit tests", "description": "Check the callback handler"], ["label": "Run everything", "description": ""]],
+        ]]
+        let call: [String: Any] = ["type": "tool-call", "tool_call_id": "later_ask", "tool_name": "ask_user_question", "args": ["questions": questions]]
+        let result: [String: Any] = ["type": "tool-result", "tool_call_id": "later_ask", "tool_name": "ask_user_question", "result": [:] as [String: Any]]
+        let events = [(Int64(34), "assistant", call), (35, "tool", result)].map { id, role, part -> [String: Any] in
+            ["type": "message", "chat_id": chatID, "message": [
+                "id": id, "chat_id": chatID, "created_at": AgentsHarness.stamp(now), "role": role, "content": [part],
+            ] as [String: Any]]
+        }
+        return String(decoding: try! JSONSerialization.data(withJSONObject: events), as: UTF8.self)
     }
 
     private static func messages(now: Date, streaming: Bool, besideCalls: Bool) -> [[String: Any]] {

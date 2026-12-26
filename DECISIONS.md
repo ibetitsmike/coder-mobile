@@ -1244,13 +1244,13 @@ dashboard" under the form is gone for every form type the web has.
 - The demo's docker-node v12 has an IDEs multi-select and a Labels
   tag-select; storefront-api's form is unchanged.
 
-### P37 Open questions are gathered above the composer (Android, 2026-12-22)
+### P37 Open questions are gathered above the composer (2026-12-22)
 
 Mike asked for the agent's questions to be gathered and held above the
-composer, with an option to collapse them. On Android the card therefore
-covers every `ask_user_question` call since the last user message, where the
-web and iOS keep only the newest call interactive
-(`handoff/docs/07-behavior-conversation.md` section 5.7).
+composer, with an option to collapse them. The card therefore covers every
+`ask_user_question` call since the last user message, where the web keeps only
+the newest call interactive (`handoff/docs/07-behavior-conversation.md` section
+5.7). Android had this first; iOS follows it since 2026-12-26 (#236).
 
 - The questions page with Back and Next, identical questions show once, and
   one user message answers them all in the web's "1. Header: answer" format.
@@ -1258,6 +1258,8 @@ web and iOS keep only the newest call interactive
 - Any user message ends them, as it does for the newest call on the web.
 - A question that arrives later keeps the answers already given and opens a
   collapsed card again.
+- On iOS voice mode reads all open questions, and a notification has answer
+  buttons only when one question is open.
 
 ### P38 The Android terminal uses ConnectBot's termlib (2026-12-22)
 
@@ -1319,10 +1321,10 @@ Voice mode on Android follows iOS (O2). These parts differ:
 ### P41 Android keeps the work beside a question folded (2026-12-23)
 
 An agent can ask a question, propose a plan or open a preview in the same
-message as other calls. The web and iOS then unfold that whole message, so its
-thinking and calls appear loose in the chat. Android leaves only the question,
-plan, preview or notice outside the working block, and the rest stays folded
-(product owner, 2026-12-23). The same goes for a call that waits for the user.
+message as other calls. The web then unfolds that whole message, so its thinking
+and calls appear loose in the chat. Android leaves only the question, plan,
+preview or notice outside the working block, and the rest stays folded, as iOS
+does under O15 (product owner, 2026-12-23). The same goes for a call that waits for the user.
 
 ### P42 Android assistant functions (2026-12-23)
 

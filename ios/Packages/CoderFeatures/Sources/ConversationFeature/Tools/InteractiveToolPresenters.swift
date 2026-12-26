@@ -114,7 +114,7 @@ func presentAskUserQuestion(_ tool: MergedTool, _ context: ToolPresentationConte
         toolID: tool.id,
         questions: questions.map(filterOtherOptions),
         status: tool.status,
-        isLatest: context.askUserQuestions.isLatest(tool.id),
+        isOpen: context.askUserQuestions.openToolIDs.contains(tool.id),
         previousResponseText: context.askUserQuestions.responseTextByToolID[tool.id]
     )
     return ToolPresentation(

@@ -277,7 +277,7 @@ import Testing
             ]),
         ],
         status: .completed,
-        isLatest: true,
+        isOpen: true,
         previousResponseText: nil
     )
 

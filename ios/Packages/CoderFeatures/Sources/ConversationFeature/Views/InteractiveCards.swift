@@ -37,7 +37,8 @@ struct AskUserQuestionCard: View {
     @RowState("collapsed") private var collapsed = false
     @State private var controlsHeight: CGFloat = 0
     @Environment(ComposerModel.self) private var composer: ComposerModel?
-    @RowState("answers") private var answers: [QuestionAnswer?] = []
+    /// What the user chose, by question, as a later question can join them.
+    @RowState("answers") private var chosen: [QuestionPrompt: QuestionAnswer] = [:]
     @RowState("index") private var currentIndex = 0
     @RowState("submitted") private var submittedText: String? = nil
     @RowState("submitting") private var isSubmitting = false
@@ -48,9 +49,9 @@ struct AskUserQuestionCard: View {
         self.pinnedLimit = pinnedLimit
         self.presentation = presentation
         self.form = form
-        _answers = RowState(wrappedValue: form.questions.map(defaultAnswer), "answers")
     }
 
+    private var answers: [QuestionAnswer?] { form.questions.map { chosen[$0] ?? defaultAnswer($0) } }
     private var responseText: String? { form.previousResponseText ?? submittedText }
     private var showsAnswered: Bool { form.status == .completed && responseText != nil }
 
@@ -70,6 +71,8 @@ struct AskUserQuestionCard: View {
             if isInteractive {
                 pinnedForm(limit: pinnedLimit)
                     .padding(.bottom, 8)
+                    // A question that arrives later should not go unseen.
+                    .onChange(of: form.toolID) { collapsed = false }
             }
         } else if isInteractive {
             Label(L10n.string("tool.askUserQuestion.asking"), systemImage: presentation.icon)
@@ -111,7 +114,7 @@ struct AskUserQuestionCard: View {
                 }
                 .foregroundStyle(CoderColor.contentSecondary)
             }
-            if form.isLatest {
+            if form.isOpen {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(L10n.string("tool.askUserQuestion.submitted"))
                         .coderTextStyle(.meta)
@@ -379,7 +382,7 @@ struct AskUserQuestionCard: View {
     }
 
     private func select(_ answer: QuestionAnswer, at index: Int) {
-        answers[index] = answer
+        chosen[form.questions[index]] = answer
         submitError = nil
     }
 
