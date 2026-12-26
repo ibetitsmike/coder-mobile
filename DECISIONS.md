@@ -1803,3 +1803,25 @@ apps test against it.
   so the output itself is not read.
 - SwiftTerm 1.x soft resets the emulator when its font changes, so the app puts
   the running program's modes back. The 2.0 pre-releases fix it.
+
+### P74 The chat overview keeps current work visible (2026-12-26)
+
+Both apps follow coder/coder#33948, #33949, #33950 and #33951, which are newer
+than the pinned commit. iOS leads (#259).
+`shared/fixtures/contracts/overview-current-work.json` has the orders.
+
+- **Subagents:** requests for action, then other active ones, then the newest
+  idle or failed ones, five in all. An error is neither active nor idle: the
+  heading reads "0 of 2 active", not "All 2 idle".
+- **Branches:** first the open pull request of the branch the chat reported
+  last, even a draft, or else the open one it tracked last. Then the other open
+  ones by review state (approved, changes requested, in review, draft), then
+  branches without a pull request, unknown, merged and closed. The newest comes
+  first within a state. A repository's name repeats when the next row is from
+  another one.
+- **Repositories:** while the workspace's agent or its Git connection is away,
+  the last known names stay as "Last known repository", without a branch, counts
+  or an action. The next snapshot replaces them, even an empty one. They are not
+  saved.
+- **Attachments:** a turn's button and list have the newest file first. With
+  several sources, a picture in the overview is labeled You, Team or Agent.

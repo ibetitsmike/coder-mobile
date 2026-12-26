@@ -1,4 +1,5 @@
 import CoderModels
+import CoderTestSupport
 import Foundation
 @testable import PanelFeature
 import Testing
@@ -54,7 +55,7 @@ struct ChatOverviewTests {
         #expect(!result.repos[1].hasChanges)
     }
 
-    @Test func branchesIncludeRefsWithoutPRsAndPrioritizeApprovalsChangesAndPrimary() {
+    @Test func branchesIncludeRefsWithoutPRsAfterOpenPullRequests() {
         let primary = diffStatus(branch: "main")
         let chat = makeChat(diffStatus: primary, diffStatuses: [
             primary,
@@ -64,11 +65,43 @@ struct ChatOverviewTests {
             diffStatus(branch: "next", url: "https://github.com/coder/coder/pull/77", state: "open"),
         ])
         let result = overview(chat: chat).branches
-        #expect(result.rows.map(\.label) == ["#42 Fix", "#43 Pull request", "main", "#77 Pull request", "#44 Pull request"])
-        #expect(result.rows.map(\.state) == [.approved, .changes, .noPR, .review, .draft])
+        #expect(result.rows.map(\.label) == ["#77 Pull request", "#42 Fix", "#43 Pull request", "#44 Pull request", "main"])
+        #expect(result.rows.map(\.state) == [.review, .approved, .changes, .draft, .noPR])
         #expect(result.summary == "1 approved")
         #expect(result.title == "5 branches")
         #expect(!result.showRepoNames)
+    }
+
+    /// `shared/fixtures/contracts/overview-current-work.json`, for both apps.
+    @Test func theOrderMatchesTheSharedCases() throws {
+        let data = try Data(contentsOf: Fixture.root.appending(path: "contracts/overview-current-work.json"))
+        let cases = try #require(JSONSerialization.jsonObject(with: data) as? [String: [[String: Any]]])
+        for item in try #require(cases["subagents"]) {
+            let statuses = try #require(item["statuses"] as? [String])
+            let result = overview(chat: makeChat(extra: ["children": statuses.enumerated().map { child("\($0)", $1) }]))
+            #expect(result.shownSubagents.compactMap { Int($0.id) } == item["shown"] as? [Int], "\(item["name"] ?? "")")
+            let title = "Subagents \u{00B7} \(item["active"] ?? "") of \(statuses.count) active"
+            #expect(result.subagentsTitle == title)
+        }
+        for item in try #require(cases["branches"]) {
+            let statuses = try #require(item["statuses"] as? [[String: Any]])
+            let primary = try #require(item["primary"] as? Int)
+            let result = overview(chat: makeChat(diffStatus: statuses[primary], diffStatuses: statuses)).branches
+            let order = try #require(item["order"] as? [Int])
+            let names = order.map { statuses[$0]["git_branch"] as? String }
+            #expect(result.rows.map(\.status.gitBranch) == names, "\(item["name"] ?? "")")
+        }
+    }
+
+    @Test func lastKnownRepositoriesHaveNoBranchCountsOrAction() {
+        let repos = decodeFixture([WorkspaceAgentRepoChanges].self, [repo("/home/coder/api", branch: "main", diff: "+++ b/x\n+a\n")])
+        let result = ChatOverview(
+            chat: makeChat(), repositories: ["/home/coder/api": repos[0]],
+            repoStats: ["/home/coder/api": DiffStats(additions: 1, deletions: 0)],
+            lastKnownRoots: ["/home/coder/site", "/home/coder/api"], statusOverrides: [:], attachments: [], attachmentsFailed: false
+        )
+        #expect(result.repos.map(\.name) == ["api", "site"])
+        #expect(result.repos.allSatisfy { $0.isLastKnown && $0.branch.isEmpty && !$0.hasChanges })
     }
 
     @Test func branchGroupsQualifyAmbiguousPathsAndHandleDetachedRefs() {
@@ -94,7 +127,7 @@ struct ChatOverviewTests {
 
     @Test func branchSummaryPrecedence() {
         let unknown = diffStatus(branch: "a", prNumber: 1, state: "future")
-        let draft = diffStatus(branch: "b", prNumber: 2, draft: true)
+        let draft = diffStatus(branch: "b", prNumber: 2, state: "open", draft: true)
         let review = diffStatus(branch: "c", prNumber: 3, state: "open")
         #expect(overview(chat: makeChat(diffStatuses: [unknown])).branches.summary == "Status unknown")
         #expect(overview(chat: makeChat(diffStatuses: [unknown, draft])).branches.summary == "1 draft")
@@ -103,14 +136,14 @@ struct ChatOverviewTests {
 
     // MARK: Subagents
 
-    @Test func subagentsListThoseNeedingTheUserFirstAndIdleChildrenLast() {
+    @Test func subagentsListRequestsForActionFirstAndHistoryLast() {
         let chat = makeChat(extra: ["children": [
             child("a", "running"), child("b", "waiting"), child("c", "error"),
             child("d", "paused"), child("e", "requires_action"),
         ]])
         let result = overview(chat: chat)
-        #expect(result.shownSubagents.map(\.id) == ["c", "e", "a", "d", "b"])
-        #expect(result.subagentsTitle == "Subagents \u{00B7} 4 of 5 active")
+        #expect(result.shownSubagents.map(\.id) == ["e", "a", "d", "b", "c"])
+        #expect(result.subagentsTitle == "Subagents \u{00B7} 3 of 5 active")
     }
 
     @Test func subagentsCapAtFiveAndTheTitleCountsEveryChild() {

@@ -47,6 +47,7 @@ struct InspectorOverview: View {
             chat: panel.chat,
             repositories: panel.git.watcher.repositories,
             repoStats: panel.git.repoStats,
+            lastKnownRoots: panel.git.watcher.lastKnownRoots,
             statusOverrides: conversation?.subagentStatusOverrides ?? [:],
             attachments: conversation?.overviewAttachments ?? [],
             attachmentsFailed: conversation?.earlierAttachmentsFailed == true
@@ -174,17 +175,15 @@ struct InspectorOverview: View {
     @ViewBuilder
     private func branchRows(_ branches: OverviewBranches) -> some View {
         let list = ChatOverviewList(items: branches.rows, isExpanded: expandedLists.contains(.branches))
-        if branches.showRepoNames {
-            let groups = Dictionary(grouping: list.rows, by: \.repo)
-            ForEach(list.rows.filter { groups[$0.repo]?.first?.id == $0.id }) { first in
-                Label(branches.label(for: first.repo), systemImage: "folder")
+        ForEach(Array(list.rows.enumerated()), id: \.element.id) { index, row in
+            // The order is by state, so a repository can come up again.
+            if branches.showRepoNames, index == 0 || list.rows[index - 1].repo != row.repo {
+                Label(branches.label(for: row.repo), systemImage: "folder")
                     .coderTextStyle(.caption)
                     .foregroundStyle(CoderColor.contentSecondary)
                     .surfaceListRow()
-                ForEach(groups[first.repo] ?? []) { branchRow($0).surfaceListRow() }
             }
-        } else {
-            ForEach(list.rows) { branchRow($0).surfaceListRow() }
+            branchRow(row).surfaceListRow()
         }
         listToggle(.branches, title: list.toggleTitle)
     }
@@ -198,8 +197,9 @@ struct InspectorOverview: View {
         OverviewRow(
             icon: .symbol("folder"),
             label: repo.name,
-            subtitle: repo.branch.isEmpty ? L10n.string("overview.noBranch") : repo.branch,
-            detail: AnyView(repoDiffStat(repo.stats)),
+            subtitle: repo.isLastKnown ? L10n.string("overview.repo.lastKnown")
+                : repo.branch.isEmpty ? L10n.string("overview.noBranch") : repo.branch,
+            detail: repo.isLastKnown ? nil : AnyView(repoDiffStat(repo.stats)),
             action: repo.hasChanges ? { showGit(.local(repoRoot: repo.root)) } : nil
         )
     }
