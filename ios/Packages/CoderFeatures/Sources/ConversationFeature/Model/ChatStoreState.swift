@@ -192,6 +192,17 @@ private func queueHoldsResult(_ action: PendingAction, _ rows: [ChatQueuedMessag
     }
 }
 
+/// A position in the history that an older page was requested from.
+public struct HistoryPosition: Equatable, Sendable {
+    public var resetVersion: Int
+    public var generation: Int
+
+    public init(resetVersion: Int, generation: Int) {
+        self.resetVersion = resetVersion
+        self.generation = generation
+    }
+}
+
 /// The per-chat store state (`chatStore.ts:124-147`, `chatStore.ts:217-230`).
 public struct ChatStoreState: Sendable {
     public private(set) var messagesByID: [Int64: ChatMessage] = [:]
@@ -219,6 +230,9 @@ public struct ChatStoreState: Sendable {
     public private(set) var syncedSnapshotVersion = 0
     /// Every reset at or below this version is in the store.
     private(set) var historyResetVersion = 0
+    /// Grows when the whole history is replaced, because the restored server
+    /// can reuse a version.
+    private(set) var historyGeneration = 0
     private var nextPendingActionID = 1
     private var nextPendingRowID = maxSafeInteger
     /// The highest message ID and the queued row IDs the store has received.
@@ -233,6 +247,10 @@ public struct ChatStoreState: Sendable {
     public init() {}
 
     public var shownError: ChatDetailError? { streamFailure ?? clientError ?? turnError }
+
+    public var historyPosition: HistoryPosition {
+        HistoryPosition(resetVersion: historyResetVersion, generation: historyGeneration)
+    }
 
     /// The oldest stored message's ID. Unlike the oldest shown row, it is
     /// never a pending row's ID, so it is a valid `before_id`.
@@ -250,6 +268,20 @@ public struct ChatStoreState: Sendable {
         queuedMessages = page.queuedMessages
         hasMoreMessages = page.hasMore
         deliveredQueuedIDs = Set(page.messages.compactMap(\.queuedMessageID))
+    }
+
+    /// Replaces history after a server restore, whose message IDs and snapshot
+    /// version can be lower. Only a send that still waits for its reply
+    /// survives, because every other action names an ID of the old history.
+    /// History-derived IDs and replies are rebuilt from `page`.
+    public mutating func replaceHistory(with page: ChatMessagesResponse) {
+        highestMessageID = 0
+        receivedQueuedIDs = []
+        unconfirmedReplies = []
+        streamState = nil
+        pendingEntries.removeAll { !$0.action.isSend || $0.accepted != nil }
+        historyGeneration += 1
+        seed(page)
     }
 
     /// `writeMessages` (`chatStore.ts:360-392`): an identical message is a
@@ -294,12 +326,12 @@ public struct ChatStoreState: Sendable {
     }
 
     /// Adds an older page fetched before `oldestStoredMessageID`. Returns
-    /// false and drops the page when a history reset was applied during the
-    /// request, because it can hold messages the edit deleted; held messages
-    /// are never overwritten (`chatStore.ts:457-479`).
+    /// false and drops the page when the history changed during the request,
+    /// because it can hold messages the edit deleted or belong to the replaced
+    /// history; held messages are never overwritten (`chatStore.ts:457-479`).
     @discardableResult
-    public mutating func applyOlderPage(_ page: ChatMessagesResponse, requestedAtResetVersion resetVersion: Int) -> Bool {
-        guard resetVersion == historyResetVersion else { return false }
+    public mutating func applyOlderPage(_ page: ChatMessagesResponse, requestedAt position: HistoryPosition) -> Bool {
+        guard position == historyPosition else { return false }
         writeMessages(page.messages.filter { messagesByID[$0.id] == nil })
         hasMoreMessages = page.hasMore
         return true
