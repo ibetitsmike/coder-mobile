@@ -31,6 +31,8 @@ public protocol ChatStreamEffects: AnyObject {
     func patchListStatus(chatID: String, status: ChatStatus)
     func durableMessagesArrived(chatID: String, messages: [ChatMessage])
     func historyWasReset(chatID: String)
+    /// Messages with new IDs that arrived after the connection's catch-up.
+    func liveMessagesArrived(_ messages: [ChatMessage])
 }
 
 /// Applies chat stream frames to a `ChatStore` exactly as the web does.
@@ -52,6 +54,9 @@ public final class ChatStreamController {
     /// Set when the stream reports a completed turn, cleared by any other
     /// status. While set, parts are late leftovers and are dropped.
     private var streamReportedTurnCompleted = false
+    /// The server sends a connection's catch-up before its first status
+    /// (`catchUpDone`, `chatStore.ts`).
+    private var catchUpDone = false
     private var disposed = false
     /// Set by a frame that does not decode until the next socket opens:
     /// frames the socket delivered after it would move the resume version
@@ -87,6 +92,7 @@ public final class ChatStreamController {
     public func handleOpen() {
         guard !disposed else { return }
         awaitingReopen = false
+        catchUpDone = false
         store.batch { $0.resetTransportReplayState() }
         discardBufferedParts()
     }
@@ -157,11 +163,13 @@ public final class ChatStreamController {
         var needsStreamReset = false
         var listStatusPatches: [ChatStatus] = []
         var deliveredMessages: [ChatMessage] = []
+        var liveMessages: [ChatMessage] = []
         var historyReset = false
 
         store.batch { state in
-            func flushMessages() {
+            @MainActor func flushMessages() {
                 guard !pendingMessages.isEmpty else { return }
+                if catchUpDone { liveMessages += pendingMessages.filter { state.messagesByID[$0.id] == nil } }
                 state.upsertDurableMessages(pendingMessages)
                 deliveredMessages += pendingMessages
                 pendingMessages.removeAll()
@@ -215,6 +223,7 @@ public final class ChatStreamController {
                     state.retryState = nil
                     let previous = state.chatStatus
                     state.applyServerChatStatus(status)
+                    catchUpDone = true
                     if streamReportedTurnCompleted { discardBufferedParts() }
                     if status != .error {
                         store.cachedErrorReason = nil
@@ -232,6 +241,7 @@ public final class ChatStreamController {
                     // running status.
                     discardBufferedParts()
                     state.applyServerChatStatus(.error)
+                    catchUpDone = true
                     state.turnError = reason
                     state.streamState = nil
                     state.retryState = nil
@@ -271,6 +281,9 @@ public final class ChatStreamController {
         if historyReset {
             effects?.historyWasReset(chatID: chatID)
         }
+        // A later reset in the same batch can have deleted some.
+        liveMessages.removeAll { store.state.messagesByID[$0.id] == nil }
+        if !liveMessages.isEmpty { effects?.liveMessagesArrived(liveMessages) }
     }
 
     // MARK: Part buffer

@@ -5754,6 +5754,17 @@
         }
       }
     },
+    "tool.openPreview.builtInOnly": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only the built-in preview tool can open a preview."
+          }
+        }
+      }
+    },
     "tool.openPreview.defaultTitle": {
       "extractionState": "manual",
       "localizations": {
@@ -5804,7 +5815,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This preview belongs to a different workspace."
+            "value": "This preview belongs to a different workspace or agent."
           }
         }
       }

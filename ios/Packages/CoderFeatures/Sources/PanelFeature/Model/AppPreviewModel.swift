@@ -1,5 +1,6 @@
 import CoderAPI
 import CoderModels
+import CoderRealtime
 import CryptoKit
 import Foundation
 import Observation
@@ -12,20 +13,42 @@ public struct AppPreviewService: Sendable {
     /// A preview URL that signs the frame in to the preview's host.
     public var signIn: @Sendable (_ workspaceID: String, AppPreviewSignInRequest) async throws -> AppPreviewSignInResponse
 
+    /// The preview's changes on disk. The stream ends with `.closed` when the
+    /// server cannot watch it.
+    public var watch: @Sendable (_ workspaceID: String, AppPreviewSignInRequest) -> AsyncStream<RealtimeEvent>
+
     public init(
         address: @escaping @Sendable (String, AppPreviewSignInRequest) async throws -> AppPreviewSignInResponse,
-        signIn: @escaping @Sendable (String, AppPreviewSignInRequest) async throws -> AppPreviewSignInResponse
+        signIn: @escaping @Sendable (String, AppPreviewSignInRequest) async throws -> AppPreviewSignInResponse,
+        watch: @escaping @Sendable (String, AppPreviewSignInRequest) -> AsyncStream<RealtimeEvent> = { _, _ in AsyncStream { $0.finish() } }
     ) {
         self.address = address
         self.signIn = signIn
+        self.watch = watch
     }
 
     public static func live(client: APIClient) -> AppPreviewService {
         AppPreviewService(
             address: { try await client.send(API.getPreviewAddress(workspaceID: $0, request: $1)) },
-            signIn: { try await client.send(API.signInToPreview(workspaceID: $0, request: $1)) }
+            signIn: { try await client.send(API.signInToPreview(workspaceID: $0, request: $1)) },
+            watch: { workspaceID, request in
+                ReconnectingSocket(
+                    client: client,
+                    makeRequest: {
+                        API.watchAppPreview(workspaceID: workspaceID, agentName: request.agentName, previewSlug: request.previewSlug)
+                    },
+                    stopsOn: isPreviewWatchUnavailable
+                ).events()
+            }
         )
     }
+}
+
+/// The server cannot watch the preview, or has no such route: a deployment
+/// from before the watch answers the handshake with 404.
+@Sendable
+func isPreviewWatchUnavailable(_ closed: SocketClosed) -> Bool {
+    closed.closeCode == AppPreviewWatchEvent.unavailableCloseCode || closed.httpStatus == 404
 }
 
 /// The web view storage previews load with, one per account, so a preview
@@ -86,6 +109,8 @@ public final class AppPreviewModel: Identifiable {
     /// keeps the preview's page; nil for the sheet, whose web view goes
     /// with it.
     @ObservationIgnored let webViewSlot: AppPreviewWebViewSlot?
+    /// A panel tab hands it to the next model of the same preview.
+    var autoRefresh: PreviewAutoRefresh
     @ObservationIgnored private let service: AppPreviewService
     @ObservationIgnored private let fallbackMessage: String
 
@@ -94,6 +119,7 @@ public final class AppPreviewModel: Identifiable {
         self.service = service
         self.deploymentURL = deploymentURL
         self.dataStoreID = dataStoreID
+        autoRefresh = PreviewAutoRefresh { [watch = service.watch] in watch(target.workspaceID, target.request) }
         webViewSlot = keepsWebView ? AppPreviewWebViewSlot() : nil
         fallbackMessage = L10n.string("error.generic")
     }

@@ -39,33 +39,71 @@ struct AppPreviewFrameView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .task(id: ObjectIdentifier(model)) { await model.load() }
+        .onChange(of: model.autoRefresh.changes) { model.reload() }
     }
 
+    /// The switch moves under the host where both do not fit in one row.
     private var header: some View {
-        HStack(spacing: 8) {
-            if let host = model.host {
-                Text(verbatim: host)
-                    .coderTextStyle(.meta)
-                    .foregroundStyle(CoderColor.contentPrimary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) {
+                host
+                Spacer(minLength: 0)
+                autoRefreshSwitch
+                reloadButton
             }
-            Spacer(minLength: 0)
-            Button {
-                model.reload()
-            } label: {
-                Image(systemName: "arrow.clockwise")
-                    .font(.system(size: 15))
-                    .foregroundStyle(CoderColor.contentSecondary)
-                    .frame(width: CoderMetrics.touchTarget, height: CoderMetrics.touchTarget)
-                    .contentShape(Rectangle())
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 8) {
+                    host
+                    Spacer(minLength: 0)
+                    reloadButton
+                }
+                autoRefreshSwitch
+                    .padding(.trailing, CoderMetrics.space12)
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(L10n.string("preview.reload"))
         }
         .padding(.leading, CoderMetrics.space12)
         .padding(.trailing, 4)
         .background(CoderColor.surfacePrimary)
+    }
+
+    @ViewBuilder
+    private var host: some View {
+        if let host = model.host {
+            Text(verbatim: host)
+                .coderTextStyle(.meta)
+                .foregroundStyle(CoderColor.contentPrimary)
+                .lineLimit(1)
+                .truncationMode(.middle)
+        }
+    }
+
+    @ViewBuilder
+    private var autoRefreshSwitch: some View {
+        @Bindable var autoRefresh = model.autoRefresh
+        if autoRefresh.isOffered {
+            Toggle(isOn: $autoRefresh.isOn) {
+                Text(autoRefresh.label)
+                    .coderTextStyle(.meta)
+                    .foregroundStyle(CoderColor.contentSecondary)
+            }
+            .toggleStyle(.coderSwitch)
+            .frame(minHeight: CoderMetrics.touchTarget)
+            .help(autoRefresh.help ?? "")
+        }
+    }
+
+    private var reloadButton: some View {
+        Button {
+            model.reload()
+        } label: {
+            Image(systemName: "arrow.clockwise")
+                .font(.system(size: 15))
+                .foregroundStyle(CoderColor.contentSecondary)
+                .frame(width: CoderMetrics.touchTarget, height: CoderMetrics.touchTarget)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(L10n.string("preview.reload"))
     }
 
     @ViewBuilder
