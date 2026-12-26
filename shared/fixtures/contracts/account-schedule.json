@@ -263,6 +263,37 @@
       }
     },
     {
+      "name": "unknown fields go back unchanged",
+      "response": {
+        "autostart_schedule": "",
+        "future_schedule": {
+          "nested": [
+            1,
+            {
+              "enabled": true
+            }
+          ]
+        }
+      },
+      "edit": {
+        "autostop": {
+          "hours": "4"
+        }
+      },
+      "request": {
+        "autostart_schedule": "",
+        "ttl_ms": 14400000,
+        "future_schedule": {
+          "nested": [
+            1,
+            {
+              "enabled": true
+            }
+          ]
+        }
+      }
+    },
+    {
       "name": "no day is not saved",
       "response": {
         "autostart_schedule": "CRON_TZ=UTC 0 9 * * 1"

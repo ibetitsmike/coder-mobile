@@ -27,4 +27,5 @@
     <string name="default_schedule_row_none">No schedule</string>
     <string name="default_schedule_saved">Workspace schedule saved.</string>
     <string name="default_schedule_failed">The workspace schedule was not saved.</string>
+    <string name="default_schedule_changed_elsewhere">The schedule was changed somewhere else, so your change was not saved.</string>
 </resources>

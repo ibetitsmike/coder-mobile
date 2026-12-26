@@ -1996,13 +1996,17 @@ pinned commit. Android leads. The shared cases are in
 - **Saving:** edits save by themselves after 1 second, and at once when the
   page closes or the app goes to the background. An edit that is taken back is
   not sent.
+- **Old copies:** before every PUT the app reads the schedule again and blocks
+  a stale save. Returning to the foreground also reads without hiding the form.
+  The web does neither.
 - **Whole object:** every save replaces the whole object. The **Scope** part
-  (apply to existing workspaces and excluded workspaces) is always shown and
-  sent whenever it applies, so a save from the phone cannot clear it. While
-  **Apply to my existing workspaces** is on, every save also changes the
-  existing workspaces.
-- **Schedules the form cannot hold:** a part the user did not edit goes back
-  exactly as it came, because the form cannot hold every schedule.
+  (apply to existing workspaces and excluded workspaces) shows once the
+  workspaces are loaded or when the saved schedule has it on, and is sent with
+  every save, shown or not. While **Apply to my existing workspaces** is on,
+  every save also changes the existing workspaces.
+- **Unknown fields:** a save starts with a copy of the server's whole object,
+  so fields the app does not know go back unchanged. A part the user did not
+  edit goes back exactly as it came. The web does neither.
 - **Not saved:** nothing is saved while autostart has no day or while all
   workspaces are excluded.
 - **Hours:** hours are picked from the web's list.

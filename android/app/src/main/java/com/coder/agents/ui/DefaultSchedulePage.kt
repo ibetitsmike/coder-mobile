@@ -45,6 +45,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.coder.agents.R
 import com.coder.agents.ui.theme.CoderTheme
 import com.coder.agents.workspaces.AutostartForm
@@ -63,9 +64,14 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun DefaultSchedulePage(model: DefaultScheduleModel, onBack: () -> Unit) {
     var attempt by remember { mutableIntStateOf(0) }
+    var firstResume by remember(model) { mutableStateOf(true) }
     val scope = rememberCoroutineScope()
-    LaunchedEffect(model, attempt) { model.load() }
+    LaunchedEffect(model, attempt) { model.open(attempt > 0) }
     LaunchedEffect(model) { model.loadWorkspaces() }
+    LifecycleResumeEffect(model) {
+        if (firstResume) firstResume = false else model.refresh()
+        onPauseOrDispose { }
+    }
     LifecycleStartEffect(model) {
         model.shown = true
         onStopOrDispose {
@@ -76,6 +82,11 @@ internal fun DefaultSchedulePage(model: DefaultScheduleModel, onBack: () -> Unit
     SettingsPage(R.string.default_schedule_title, onBack) {
         Text(stringResource(R.string.default_schedule_description), style = CoderTheme.type.bodySmall,
             color = CoderTheme.colors.contentSecondary)
+        if (model.changedElsewhere) {
+            Text(stringResource(R.string.default_schedule_changed_elsewhere),
+                Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = CoderTheme.type.bodySmall,
+                color = CoderTheme.colors.contentWarning)
+        }
         val form = model.form
         val saved = model.saved
         when {
@@ -91,7 +102,7 @@ internal fun DefaultSchedulePage(model: DefaultScheduleModel, onBack: () -> Unit
                     onSwitch = { on -> model.edit { it.copy(autostart = it.autostart.copy(on = on)) } },
                     onEdit = { next -> model.edit { it.copy(autostart = next.copy(on = true)) } })
                 StopSection(form.autostop) { next -> model.edit { it.copy(autostop = next) } }
-                if (saved.form.appliesToExisting || !model.workspaces.isNullOrEmpty()) ScopeSection(model, form)
+                if (saved.form.appliesToExisting || model.workspaces != null) ScopeSection(model, form)
                 if (model.workspacesFailure != null) SettingsLoadError { scope.launch { model.loadWorkspaces() } }
             }
             model.failure != null -> SettingsLoadError { attempt++ }

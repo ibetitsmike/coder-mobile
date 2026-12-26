@@ -5,13 +5,17 @@ import com.coder.agents.answer
 import com.coder.agents.testSession
 import java.time.DayOfWeek
 import java.time.LocalTime
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import okio.Buffer
 import org.json.JSONArray
 import org.json.JSONObject
@@ -39,11 +43,18 @@ class DefaultScheduleTest {
 
     private var stored = """{"autostart_schedule":""}"""
     private var status = 200
+    private var putStatus = 200
     private var owned = listOf<String>()
+    private val gets = mutableListOf<String>()
     private val puts = mutableListOf<String>()
     private val announced = mutableListOf<Int>()
 
-    private fun TestScope.model(writes: CoroutineScope = this) = DefaultScheduleModel(testSession(ownThread = true) { request ->
+    private fun CoroutineScope.model(
+        writes: CoroutineScope = this,
+        ownThread: Boolean = true,
+        readGate: () -> CompletableDeferred<Unit>? = { null },
+        readStarted: () -> CompletableDeferred<Unit>? = { null },
+    ) = DefaultScheduleModel(testSession(ownThread = ownThread) { request ->
         when {
             status != 200 -> answer(request, status, "{}")
             request.url.encodedPath == "/api/v2/workspaces" -> {
@@ -58,8 +69,13 @@ class DefaultScheduleTest {
                 if (request.method == "PUT") {
                     stored = Buffer().also { request.body!!.writeTo(it) }.readUtf8()
                     puts += stored
+                    answer(request, putStatus, stored)
+                } else {
+                    gets += stored
+                    readStarted()?.complete(Unit)
+                    readGate()?.let { gate -> runBlocking { gate.await() } }
+                    answer(request, 200, stored)
                 }
-                answer(request, 200, stored)
             }
         }
     }, writes, zone) { announced += it }
@@ -202,5 +218,169 @@ class DefaultScheduleTest {
         assertTrue(model.allExcluded)
         advanceUntilIdle()
         assertEquals(emptyList<String>(), puts)
+    }
+
+    @Test fun `a change elsewhere blocks the put and the next edit saves`() = runTest {
+        stored = """{"autostart_schedule":"","ttl_ms":28800000}"""
+        val model = model()
+        model.load()
+        model.shown = true
+        stored = """{"ttl_ms":43200000,"autostart_schedule":""}"""
+        model.stopAfter("4")
+        advanceUntilIdle()
+        assertEquals(emptyList<String>(), puts)
+        assertTrue(model.changedElsewhere)
+        assertEquals("12", model.form!!.autostop.hours)
+        model.stopAfter("6")
+        advanceUntilIdle()
+        assertEquals(1, puts.size)
+        assertEquals(21_600_000L, JSONObject(puts.single()).getLong("ttl_ms"))
+        assertFalse(model.changedElsewhere)
+    }
+
+    @Test fun `a closed page announces a change elsewhere as a toast`() = runTest {
+        val model = model()
+        model.load()
+        stored = """{"autostart_schedule":"","ttl_ms":43200000}"""
+        model.stopAfter("4")
+        advanceUntilIdle()
+        assertEquals(emptyList<String>(), puts)
+        assertFalse(model.changedElsewhere)
+        assertEquals(listOf(R.string.default_schedule_changed_elsewhere), announced)
+    }
+
+    @Test fun `a lost put answer is recovered without a second put`() = runTest {
+        stored = """{"autostart_schedule":"","ttl_ms":28800000}"""
+        putStatus = 500
+        val model = model()
+        model.load()
+        model.shown = true
+        model.stopAfter("4")
+        advanceUntilIdle()
+        assertNotNull(model.saveError)
+        assertEquals(1, puts.size)
+        putStatus = 200
+        model.save()
+        advanceUntilIdle()
+        assertNull(model.saveError)
+        assertEquals(1, puts.size)
+        assertEquals("4", model.form!!.autostop.hours)
+        assertEquals(listOf(R.string.default_schedule_saved), announced)
+    }
+
+    @Test fun `a newer edit after a lost put is saved on top`() = runTest {
+        stored = """{"autostart_schedule":"","ttl_ms":28800000}"""
+        putStatus = 500
+        val model = model()
+        model.load()
+        model.shown = true
+        model.stopAfter("4")
+        advanceUntilIdle()
+        assertNotNull(model.saveError)
+        putStatus = 200
+        model.stopAfter("6")
+        advanceUntilIdle()
+        assertEquals(2, puts.size)
+        assertEquals(21_600_000L, JSONObject(puts.last()).getLong("ttl_ms"))
+        assertNull(model.saveError)
+    }
+
+    @Test fun `foreground refresh leaves a failed save alone`() = runTest {
+        stored = """{"autostart_schedule":"","ttl_ms":28800000}"""
+        putStatus = 500
+        val model = model()
+        model.load()
+        model.shown = true
+        model.stopAfter("4")
+        advanceUntilIdle()
+        assertNotNull(model.saveError)
+        stored = """{"autostart_schedule":"","ttl_ms":43200000}"""
+        model.refresh()
+        advanceUntilIdle()
+        assertEquals("4", model.form!!.autostop.hours)
+        assertNotNull(model.saveError)
+    }
+
+    @Test fun `key order does not look like a change elsewhere`() = runTest {
+        stored = """{"autostart_schedule":"","ttl_ms":28800000}"""
+        val model = model()
+        model.load()
+        stored = """{"ttl_ms":28800000,"autostart_schedule":""}"""
+        model.stopAfter("4")
+        advanceUntilIdle()
+        assertEquals(1, puts.size)
+        assertFalse(model.changedElsewhere)
+    }
+
+    @Test fun `foreground refresh shows new values without hiding the form`() = runTest {
+        stored = """{"autostart_schedule":"","ttl_ms":28800000}"""
+        val model = model()
+        model.load()
+        stored = """{"autostart_schedule":"","ttl_ms":43200000}"""
+        model.refresh()
+        advanceUntilIdle()
+        assertEquals("12", model.form!!.autostop.hours)
+        assertFalse(model.changedElsewhere)
+    }
+
+    @Test fun `the first page open does not repeat the preload`() = runTest {
+        val model = model()
+        model.load()
+        val reads = gets.size
+        model.open()
+        assertEquals(reads, gets.size)
+        model.open()
+        advanceUntilIdle()
+        assertEquals(reads + 1, gets.size)
+    }
+
+    @Test fun `a queued save does not overwrite a foreground refresh`() = runBlocking {
+        val writes = CoroutineScope(Dispatchers.Default)
+        var gate: CompletableDeferred<Unit>? = null
+        var started: CompletableDeferred<Unit>? = null
+        stored = """{"autostart_schedule":"","ttl_ms":28800000}"""
+        try {
+            val model = writes.model(ownThread = false, readGate = { gate }, readStarted = { started })
+            model.load()
+            model.edit { it.copy(autostop = AutostopForm(true, "4")) }
+            stored = """{"autostart_schedule":"","ttl_ms":43200000}"""
+            gate = CompletableDeferred()
+            started = CompletableDeferred()
+            val refreshing = model.refresh()
+            withTimeout(5_000) { started!!.await() }
+            model.flush()
+            gate!!.complete(Unit)
+            withTimeout(5_000) { refreshing.join() }
+            val drained = model.refresh()
+            withTimeout(5_000) { drained.join() }
+            assertEquals(emptyList<String>(), puts)
+            assertEquals("12", model.form!!.autostop.hours)
+        } finally {
+            writes.cancel()
+        }
+    }
+
+    @Test fun `an edit during a foreground read is not lost`() = runBlocking {
+        val writes = CoroutineScope(Dispatchers.Default)
+        var gate: CompletableDeferred<Unit>? = null
+        var started: CompletableDeferred<Unit>? = null
+        stored = """{"autostart_schedule":"","ttl_ms":28800000}"""
+        try {
+            val model = writes.model(ownThread = false, readGate = { gate }, readStarted = { started })
+            model.load()
+            stored = """{"autostart_schedule":"","ttl_ms":43200000}"""
+            gate = CompletableDeferred()
+            started = CompletableDeferred()
+            val refreshing = model.refresh()
+            withTimeout(5_000) { started!!.await() }
+            model.edit { it.copy(autostop = AutostopForm(true, "6")) }
+            val edited = model.form
+            gate!!.complete(Unit)
+            withTimeout(5_000) { refreshing.join() }
+            assertEquals(edited, model.form)
+            assertEquals("6", model.form!!.autostop.hours)
+        } finally {
+            writes.cancel()
+        }
     }
 }
