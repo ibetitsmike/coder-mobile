@@ -16,6 +16,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,19 +54,32 @@ import com.coder.agents.ui.theme.CoderTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 @Composable
-internal fun GitFileView(file: DiffFile, comment: LineComment?, pending: List<LineComment>, style: DiffStyle, editable: Boolean, pane: Boolean,
-    onChange: (LineComment?) -> Unit, onAdd: (LineComment) -> Unit, onBack: () -> Unit,
+internal fun GitFileView(current: DiffFile, comment: LineComment?, pending: List<LineComment>, style: DiffStyle, editable: Boolean, pane: Boolean,
+    readFile: (suspend (String) -> WorkspaceText)?, onChange: (LineComment?) -> Unit, onAdd: (LineComment) -> Unit, onBack: () -> Unit,
     previewList: @Composable () -> Unit, heading: @Composable () -> Unit, footer: @Composable () -> Unit) {
     val colors = CoderTheme.colors
     val type = CoderTheme.type
     val list = rememberLazyListState()
     val horizontal = rememberScrollState()
     var expanded by rememberSaveable { mutableStateOf(false) }
-    val rows = file.computed<List<SplitRow>?>(null) { splitRows() }
+    // New changes could remove the line that an open comment is about.
+    var held by retain { mutableStateOf(current) }
+    val file = if (comment == null) current else held
+    SideEffect { held = file }
+    val opener = retain(file) { LineOpener(file) }
+    val shown = shownDiff(file, opener, expandable = readFile != null || opener.text != null)
+    val rows = shown.rows
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val expand = { hidden: HiddenLines, start: Boolean, end: Boolean ->
+        scope.launch { opener.open(context, readFile, hidden, start, end) }
+        Unit
+    }
     // The layout that the list's position is for.
     var placed by rememberSaveable { mutableStateOf(false) }
     val content: @Composable ColumnScope.(Boolean) -> Unit = { wide ->
@@ -102,8 +116,8 @@ internal fun GitFileView(file: DiffFile, comment: LineComment?, pending: List<Li
                 !expanded && file.large -> OutlinedButton(onClick = { expanded = true }) {
                     Text(stringResource(R.string.git_show_diff))
                 }
-                !split -> GitDiff(file, null, pending, comment, editable && comment == null, list, horizontal, onChange)
-                rows != null -> GitDiff(file, rows, pending, comment, editable && comment == null, list, horizontal, onChange)
+                !split -> GitDiff(shown, null, pending, comment, editable && comment == null, list, horizontal, opener.loading, expand, onChange)
+                rows != null -> GitDiff(shown, rows, pending, comment, editable && comment == null, list, horizontal, opener.loading, expand, onChange)
             }
         }
         if (comment != null) GitComment(comment, editable, onChange, onAdd)
@@ -134,6 +148,21 @@ internal fun GitFileView(file: DiffFile, comment: LineComment?, pending: List<Li
     }
 }
 
+@Composable
+private fun shownDiff(file: DiffFile, opener: LineOpener, expandable: Boolean): ShownDiff {
+    val changed = file.computed(emptyMap()) { words(it).mapKeys { (index, _) -> lines[index] } }
+    val text = opener.text
+    val opened = opener.opened
+    // The last result stays until the next one is ready, so the rows do not flash.
+    val shown by produceState(ShownDiff(file), file, expandable, text, opened) {
+        value = withContext(Dispatchers.Default) {
+            val (full, hidden) = if (expandable) file.expanded(text, opened) else file to emptyMap()
+            ShownDiff(full, hidden, full.splitRows())
+        }
+    }
+    return ShownDiff(shown.file, shown.hidden, shown.rows, changed)
+}
+
 // Worked out off the main thread, because a file can have thousands of lines.
 @Composable
 private fun <T> DiffFile.computed(initial: T, compute: suspend DiffFile.(Context) -> T): T {
@@ -150,13 +179,14 @@ private suspend fun DiffFile.words(context: Context): Map<Int, List<IntRange>> {
 }
 
 @Composable
-private fun GitDiff(file: DiffFile, split: List<SplitRow>?, pending: List<LineComment>, comment: LineComment?, editable: Boolean,
-    list: LazyListState, horizontal: ScrollState, onSelect: (LineComment) -> Unit) {
+private fun GitDiff(shown: ShownDiff, split: List<SplitRow>?, pending: List<LineComment>, comment: LineComment?, editable: Boolean,
+    list: LazyListState, horizontal: ScrollState, loading: HiddenLines?, onExpand: (HiddenLines, start: Boolean, end: Boolean) -> Unit,
+    onSelect: (LineComment) -> Unit) {
+    val file = shown.file
     val markers = remember(file, pending) { file.markedLines(pending) }
     val selection = remember(file, comment?.reference) { file.markedLines(listOfNotNull(comment)) }
     var drag by remember(file) { mutableStateOf<IntRange?>(null) }
     val select by rememberUpdatedState(onSelect)
-    val words = file.computed(emptyMap()) { words(it) }
     val range = if (!editable) Modifier else Modifier.pointerInput(file, split) {
         var left = false
         fun line(y: Float): Int? {
@@ -203,13 +233,22 @@ private fun GitDiff(file: DiffFile, split: List<SplitRow>?, pending: List<LineCo
                     file.reference(index, index, old)?.let { onSelect(LineComment(it)) }
                 } else Modifier
                 GitLine(line, index in markers, index in selection || drag?.contains(index) == true,
-                    modifier.heightIn(min = height).then(click), words[index].orEmpty(), wraps, number)
+                    modifier.heightIn(min = height).then(click), shown.words[line].orEmpty(), wraps, number)
+            }
+            // The row that stands for the lines the diff leaves out, if they can open.
+            @Composable
+            fun hidden(index: Int): Boolean {
+                val lines = shown.hidden[index] ?: return false
+                HiddenLinesRow(lines, Modifier.width(width), loading = lines == loading) { start, end -> onExpand(lines, start, end) }
+                return true
             }
             if (split == null) LazyColumn(Modifier.fillMaxSize().horizontalScroll(horizontal).then(range), state = list) {
-                items(file.lines.size) { side(it, Modifier.widthIn(min = width)) }
+                items(file.lines.size) { if (!hidden(it)) side(it, Modifier.widthIn(min = width)) }
             } else LazyColumn(Modifier.fillMaxSize().then(range), state = list) {
                 items(split) { (left, right) ->
-                    if (left != null && file.lines[left].number == null) side(left, Modifier.fillMaxWidth(), wraps = true)
+                    if (left != null && file.lines[left].number == null) {
+                        if (!hidden(left)) side(left, Modifier.fillMaxWidth(), wraps = true)
+                    }
                     else Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
                         val half = Modifier.weight(1f).fillMaxHeight()
                         val missing = half.background(CoderTheme.colors.surfaceSecondary)

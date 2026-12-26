@@ -59,6 +59,8 @@ internal fun GitPanelView(
     onViewPr: (ChatDiff) -> Unit,
     // Takes the place of the diff until the owner signs in to the Git provider.
     signIn: (@Composable () -> Unit)? = null,
+    // Null where the diff cannot show more of its files.
+    readFile: (suspend (String) -> WorkspaceText)? = null,
 ) {
     val colors = CoderTheme.colors
     val title = stringResource(when (tab) {
@@ -111,7 +113,7 @@ internal fun GitPanelView(
         val repo = views.local(selected)
         val tracked = repo?.let(views::tracked) ?: views.remote(selected)
         key(selected, file.path) {
-            GitFileView(file, panel.comment, pending, style, editable, pane,
+            GitFileView(file, panel.comment, pending, style, editable, pane, readFile?.takeIf { file.expandable },
                 onChange = { onNavigate(panel.copy(comment = it)) }, onAdd = onAdd, onBack = back,
                 previewList = {
                     Column {

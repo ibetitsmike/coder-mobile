@@ -49,6 +49,8 @@ internal fun gitPanelContent(feed: ConversationFeed, view: ConversationView, cha
         else -> null
     }
     val files = result?.getOrNull()?.files
+    val readsFiles = if (local == null || workspace == null || panel.path == null) false
+        else key(git, workspace) { produceState(false) { value = git.readsFiles(workspace) }.value }
     val signIn = result?.getOrNull()?.signIn
     val context = LocalContext.current
     fun navigate(next: GitPanel?) { git.panel.value = next }
@@ -99,7 +101,8 @@ internal fun gitPanelContent(feed: ConversationFeed, view: ConversationView, cha
                 focus()
             }, onViewPr = { link ->
                 context.openWebLink(link.pullRequest)
-            }, signIn = signIn?.let { auth -> { GitSignInCard(auth, view.record?.owned == true) { revision++ } } })
+            }, signIn = signIn?.let { auth -> { GitSignInCard(auth, view.record?.owned == true) { revision++ } } },
+            readFile = if (local != null && readsFiles) ({ path -> git.workspaceText(local.root, path) }) else null)
     }
 }
 
