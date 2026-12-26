@@ -1757,3 +1757,36 @@ leads (#239).
   date and time. That keeps dates out of the chat. On iPad the answer's menu has
   it too.
 - A screen reader reads the label as "Finished" with the full date and time.
+
+### P71 Working diffs can show the lines around a change (2026-12-26)
+
+Both apps can open the unchanged lines that the **Working** diff leaves out, as
+the web does since coder/coder#33181 (`LocalDiffPanel.tsx`,
+`reconstructDiffSides.ts`). Android leads, iOS follows.
+
+- **Who:** people with SSH access to the chat's workspace, asked with
+  `POST /api/v2/authcheck`. To find out whether the server has the route, the app
+  asks `GET /api/v2/chats/{chat}/diff/local-file` once without parameters: 400
+  means yes and 404 means no. The web does not check, but the apps also support
+  older servers. Without either, the diff looks as before.
+- **Where:** modified and renamed text files. Added and deleted files have no
+  hidden lines, and a patch always holds all of a symlink or submodule. Pull
+  request diffs and the demo have no control.
+- **Control:** a row in place of the hunk header says "24 unmodified lines". Up to
+  100 lines open at once. A longer stretch opens 100 lines from either end, or all
+  of it with "Expand all". The row before the first change opens from its end and
+  the row after the last change from its start. Until the file has loaded, that
+  last row says "More unchanged context may be available".
+- **Loading:** the first tap on a file reads it, and the app keeps the text until
+  the patch changes. It is never saved.
+- **Check:** every visible line must still match, with LF and CRLF equal. If not,
+  nothing opens and the app says "The file does not match this diff." and "Close
+  any open comment, refresh the diff, then try again." An edit to a hidden line
+  shows as unchanged until the next refresh, as on the web.
+- **Quoting:** an opened line has its old and its new number and quotes like a
+  visible one.
+- **Refresh:** a changed patch closes the opened lines. While a comment is open the
+  diff stays as it is and catches up afterwards.
+
+`shared/fixtures/contracts/local-diff-lines.json` has the web's test cases. Both
+apps test against it.
