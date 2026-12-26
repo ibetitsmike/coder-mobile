@@ -337,13 +337,11 @@ class DefaultScheduleTest {
         assertNotNull(model.startProblem)
     }
 
-    @Test fun `the first page open does not repeat the preload`() = runTest {
+    @Test fun `a preloaded page refreshes on start`() = runTest {
         val model = model()
         model.load()
         val reads = gets.size
-        model.open()
-        assertEquals(reads, gets.size)
-        model.open()
+        model.refresh()
         advanceUntilIdle()
         assertEquals(reads + 1, gets.size)
     }

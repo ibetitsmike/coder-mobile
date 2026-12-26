@@ -1998,11 +1998,12 @@ pinned commit. Android leads. The shared cases are in
   not sent.
 - **Old copies:** before every PUT the app reads the schedule again and blocks
   a stale save. Returning to the foreground also reads without hiding the form.
-  The web does neither.
+  If the schedule changed somewhere else, the app shows the new values and says
+  that the change was not saved. The web does neither.
 - **Whole object:** every save replaces the whole object. The **Scope** part
-  (apply to existing workspaces and excluded workspaces) shows once the
-  workspaces are loaded or when the saved schedule has it on, and is sent with
-  every save, shown or not. While **Apply to my existing workspaces** is on,
+  (apply to existing workspaces and excluded workspaces) shows once the user's
+  workspaces are loaded, if there are any, or when the saved schedule has it on,
+  and is sent with every save, shown or not. While **Apply to my existing workspaces** is on,
   every save also changes the existing workspaces.
 - **Unknown fields:** a save starts with a copy of the server's whole object,
   so fields the app does not know go back unchanged. A part the user did not
