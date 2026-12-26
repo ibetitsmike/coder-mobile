@@ -56,6 +56,28 @@
         }
       }
     },
+    "diff.hidden.after": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show %@ lines after the previous change"
+          }
+        }
+      }
+    },
+    "diff.hidden.before": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show %@ lines before the next change"
+          }
+        }
+      }
+    },
     "diff.hidden.changed": {
       "extractionState": "manual",
       "localizations": {
@@ -78,6 +100,28 @@
         }
       }
     },
+    "diff.hidden.expand": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Expand"
+          }
+        }
+      }
+    },
+    "diff.hidden.expandAll": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Expand all"
+          }
+        }
+      }
+    },
     "diff.hidden.failed": {
       "extractionState": "manual",
       "localizations": {
@@ -85,6 +129,39 @@
           "stringUnit": {
             "state": "translated",
             "value": "Failed to load the file."
+          }
+        }
+      }
+    },
+    "diff.hidden.one": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 unmodified line"
+          }
+        }
+      }
+    },
+    "diff.hidden.other": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ unmodified lines"
+          }
+        }
+      }
+    },
+    "diff.hidden.unknown": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More unchanged context may be available"
           }
         }
       }
