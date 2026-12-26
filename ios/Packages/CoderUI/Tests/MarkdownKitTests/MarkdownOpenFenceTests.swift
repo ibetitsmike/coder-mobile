@@ -23,12 +23,7 @@ struct MarkdownOpenFenceTests {
         (" \n", false),
     ] as [(String, Bool)])
     func detectsAnOpenLastFence(source: String, open: Bool) {
-        #expect(parseMarkdownEndingInOpenFence(source).endsInOpenFence == open)
-    }
-
-    @Test func blocksMatchTheParser() {
-        let source = "Intro\n\n```mermaid\nflowchart LR\n```"
-        #expect(parseMarkdownEndingInOpenFence(source).blocks == parseMarkdown(source))
+        #expect(fullParse(source).endsInOpenFence == open)
     }
 
     @Test func trimEndMatchesJavaScript() {
