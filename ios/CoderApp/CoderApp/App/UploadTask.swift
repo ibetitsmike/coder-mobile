@@ -11,7 +11,7 @@ final class UploadTask {
     private static let log = Logger(subsystem: "com.coder.ios", category: "Uploads")
 
     static func activate() {
-        BackgroundUploads.shared.start = { status, stop in
+        BackgroundUploads.start = { status, stop in
             let task = UploadTask(status: status, stop: stop)
             return BackgroundUploads.Activity(update: task.update, end: task.end)
         }

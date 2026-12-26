@@ -1,7 +1,8 @@
 import Foundation
 
-/// Keeps the app running while files upload, so an upload goes on after the
-/// user leaves the app (DECISIONS P54). The app supplies the system's part.
+/// Keeps the app running while one account's files upload, so an upload goes
+/// on after the user leaves the app (DECISIONS P54). The app supplies the
+/// system's part.
 @MainActor
 public final class BackgroundUploads {
     /// What the system shows while the app is away. It names no file, because
@@ -32,11 +33,20 @@ public final class BackgroundUploads {
         }
     }
 
-    public static let shared = BackgroundUploads(storage: .userDefaults)
+    private static var accounts: [String: BackgroundUploads] = [:]
+
+    /// The uploads of one deployment and user. A session that signs in again
+    /// gets the same ones, as an upload can outlive the session before.
+    public static func account(_ scope: String) -> BackgroundUploads {
+        if let uploads = accounts[scope] { return uploads }
+        let uploads = BackgroundUploads(storage: .userDefaults, account: scope)
+        accounts[scope] = uploads
+        return uploads
+    }
 
     /// Asks the system to keep the app running. `stop` ends the uploads when
     /// the system takes that back.
-    public var start: (@MainActor (Status, _ stop: @escaping @MainActor () -> Void) -> Activity)?
+    public static var start: (@MainActor (Status, _ stop: @escaping @MainActor () -> Void) -> Activity)?
 
     private struct Upload {
         var name: String
@@ -49,17 +59,28 @@ public final class BackgroundUploads {
     private struct Hold {
         var names: [String]
         var scope: String
+        var prompt: String?
     }
 
-    private static let storageKey = "agents.running-uploads"
+    /// What was on its way in one composer when the app closed.
+    struct Interrupted: Codable {
+        var names: [String] = []
+        /// The stored draft that waited for the files.
+        var prompt: String?
+
+        var notice: String { L10n.format("upload.interrupted", names.formatted(.list(type: .and))) }
+    }
+
     private static let sendingShare = 0.9
 
     private let storage: DraftStorage
+    private let storageKey: String
+    private let start: @MainActor (Status, _ stop: @escaping @MainActor () -> Void) -> Activity?
     private let interval: Duration
     private var uploads: [UUID: Upload] = [:]
     private var holds: [UUID: Hold] = [:]
-    /// File names by scope from a run of the app that ended while they uploaded.
-    private var interrupted: [String: [String]]
+    /// By scope, from a run of the app that ended while files uploaded.
+    private var interrupted: [String: Interrupted]
 
     // One run of uploads, from the first file to the last.
     private var activity: Activity?
@@ -72,11 +93,22 @@ public final class BackgroundUploads {
     private var wasStopped = false
     private var hasFailure = false
 
-    init(storage: DraftStorage, interval: Duration = .seconds(1)) {
+    public convenience init(storage: DraftStorage, account: String = "") {
+        self.init(storage: storage, account: account, interval: .seconds(1)) { Self.start?($0, $1) }
+    }
+
+    init(
+        storage: DraftStorage,
+        account: String = "",
+        interval: Duration,
+        start: @escaping @MainActor (Status, _ stop: @escaping @MainActor () -> Void) -> Activity?
+    ) {
         self.storage = storage
+        self.start = start
+        storageKey = "agents.running-uploads.\(account)"
         self.interval = interval
-        interrupted = storage.read(Self.storageKey)
-            .flatMap { try? JSONDecoder().decode([String: [String]].self, from: Data($0.utf8)) } ?? [:]
+        interrupted = storage.read(storageKey)
+            .flatMap { try? JSONDecoder().decode([String: Interrupted].self, from: Data($0.utf8)) } ?? [:]
     }
 
     /// Runs one upload. It throws `UploadStopped` when the system ends it.
@@ -116,10 +148,11 @@ public final class BackgroundUploads {
     }
 
     /// Counts files that upload one after the other as one run, which goes on
-    /// until the returned closure is called.
-    func hold(_ files: [(name: String, bytes: Int)], scope: String) -> @MainActor () -> Void {
+    /// until the returned closure is called. `prompt` is the draft that waits
+    /// for them.
+    func hold(_ files: [(name: String, bytes: Int)], scope: String, prompt: String? = nil) -> @MainActor () -> Void {
         let id = UUID()
-        holds[id] = Hold(names: files.map(\.name), scope: scope)
+        holds[id] = Hold(names: files.map(\.name), scope: scope, prompt: prompt)
         expectedFiles = fileCount + files.count
         expectedBytes = doneBytes + uploads.values.reduce(0) { $0 + $1.bytes } + files.reduce(0) { $0 + $1.bytes }
         changed()
@@ -129,11 +162,11 @@ public final class BackgroundUploads {
         }
     }
 
-    /// The notice about files that were uploading when the app closed, once.
-    func takeInterruptedNotice(scope: String) -> String? {
-        guard let names = interrupted.removeValue(forKey: scope), !names.isEmpty else { return nil }
+    /// What was uploading when the app closed, once.
+    func takeInterrupted(scope: String) -> Interrupted? {
+        guard let taken = interrupted.removeValue(forKey: scope) else { return nil }
         record()
-        return L10n.format("upload.interrupted", names.formatted(.list(type: .and)))
+        return taken
     }
 
     private var sentFraction: Double {
@@ -149,7 +182,7 @@ public final class BackgroundUploads {
     private func changed() {
         record()
         guard uploads.isEmpty, holds.isEmpty else {
-            if activity == nil, !wasStopped, let start {
+            if ticker == nil {
                 activity = start(status) { [weak self] in self?.stop() }
                 ticker = Task { [weak self, interval] in
                     while (try? await Task.sleep(for: interval)) != nil { self?.tick() }
@@ -182,13 +215,16 @@ public final class BackgroundUploads {
 
     /// Saves which files are on their way, for the next launch.
     private func record() {
-        var names = interrupted
-        for hold in holds.values { names[hold.scope, default: []] += hold.names }
-        for upload in uploads.values where !(names[upload.scope]?.contains(upload.name) ?? false) {
-            names[upload.scope, default: []].append(upload.name)
+        var running = interrupted
+        for hold in holds.values {
+            running[hold.scope, default: Interrupted()].names += hold.names
+            running[hold.scope]?.prompt = hold.prompt
         }
-        let value = names.isEmpty ? nil : (try? JSONEncoder().encode(names)).map { String(decoding: $0, as: UTF8.self) }
-        storage.write(Self.storageKey, value)
+        for upload in uploads.values where !(running[upload.scope]?.names.contains(upload.name) ?? false) {
+            running[upload.scope, default: Interrupted()].names.append(upload.name)
+        }
+        let value = running.isEmpty ? nil : (try? JSONEncoder().encode(running)).map { String(decoding: $0, as: UTF8.self) }
+        storage.write(storageKey, value)
     }
 }
 

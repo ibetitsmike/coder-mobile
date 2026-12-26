@@ -15,8 +15,8 @@ struct BackgroundUploadsTests {
         var ends: [Bool] = []
         var stop: () -> Void = {}
 
-        func attach(to uploads: BackgroundUploads) {
-            uploads.start = { status, stop in
+        func uploads(interval: Duration = .seconds(1)) -> BackgroundUploads {
+            BackgroundUploads(storage: .inMemory(), interval: interval) { status, stop in
                 self.starts += 1
                 self.last = status
                 self.stop = stop
@@ -46,8 +46,7 @@ struct BackgroundUploadsTests {
     }
 
     @Test func oneTaskCoversUploadsThatOverlapAndEndsWithTheLast() async throws {
-        let uploads = BackgroundUploads(storage: .inMemory()), system = FakeSystem()
-        system.attach(to: uploads)
+        let system = FakeSystem(), uploads = system.uploads()
         let first = Gate(), second = Gate()
         let a = Task { try await uploads.run(name: "a", bytes: 10, scope: "c", operation: first.upload) }
         try await until { first.hasStarted }
@@ -68,8 +67,7 @@ struct BackgroundUploadsTests {
     }
 
     @Test func progressFollowsTheBytesAndNeverLooksStalled() async throws {
-        let uploads = BackgroundUploads(storage: .inMemory(), interval: .milliseconds(1)), system = FakeSystem()
-        system.attach(to: uploads)
+        let system = FakeSystem(), uploads = system.uploads(interval: .milliseconds(1))
         let gate = Gate()
         let run = Task { try await uploads.run(name: "a", bytes: 100, scope: "c", operation: gate.upload) }
         try await until { gate.hasStarted }
@@ -88,8 +86,7 @@ struct BackgroundUploadsTests {
     }
 
     @Test func aStopFromTheSystemFailsTheUploads() async throws {
-        let uploads = BackgroundUploads(storage: .inMemory()), system = FakeSystem()
-        system.attach(to: uploads)
+        let system = FakeSystem(), uploads = system.uploads()
         let gate = Gate()
         let run = Task { try await uploads.run(name: "a", bytes: 1, scope: "c", operation: gate.upload) }
         try await until { gate.hasStarted }
@@ -101,8 +98,7 @@ struct BackgroundUploadsTests {
     }
 
     @Test func aHoldKeepsOneTaskBetweenFiles() async throws {
-        let uploads = BackgroundUploads(storage: .inMemory()), system = FakeSystem()
-        system.attach(to: uploads)
+        let system = FakeSystem(), uploads = system.uploads()
         let endHold = uploads.hold([("a", 10), ("b", 10)], scope: "new")
         #expect(system.last?.fileCount == 2)
         let gate = Gate()
@@ -126,16 +122,17 @@ struct BackgroundUploadsTests {
         let run = Task { try await uploads.run(name: "big.zip", bytes: 1, scope: "c", operation: gate.upload) }
         try await until { gate.hasStarted }
         // The same launch says nothing about a file that is still on its way.
-        #expect(uploads.takeInterruptedNotice(scope: "c") == nil)
+        #expect(uploads.takeInterrupted(scope: "c") == nil)
 
         let next = BackgroundUploads(storage: storage)
-        #expect(next.takeInterruptedNotice(scope: "other") == nil)
-        #expect(next.takeInterruptedNotice(scope: "c") == L10n.format("upload.interrupted", "big.zip"))
-        #expect(next.takeInterruptedNotice(scope: "c") == nil)
+        #expect(next.takeInterrupted(scope: "other") == nil)
+        #expect(BackgroundUploads(storage: storage, account: "other").takeInterrupted(scope: "c") == nil)
+        #expect(next.takeInterrupted(scope: "c")?.notice == L10n.format("upload.interrupted", "big.zip"))
+        #expect(next.takeInterrupted(scope: "c") == nil)
 
         gate.open()
         _ = try await run.value
-        #expect(BackgroundUploads(storage: storage).takeInterruptedNotice(scope: "c") == nil)
+        #expect(BackgroundUploads(storage: storage).takeInterrupted(scope: "c") == nil)
     }
 
     @Test func aReopenedChatSaysWhichFileDidNotFinish() async throws {

@@ -1555,7 +1555,7 @@ A file that goes to the chat's workspace has no size cap in the app.
     A workspace file has its Retry button.
   - Closing the app from the app switcher ends the upload. The chat, or New chat,
     then names the files that did not finish the next time it opens. New chat
-    keeps its text.
+    also brings back its prompt. The record belongs to one deployment and user.
   - A file that still waits for its workspace to start does not wait in the
     background.
 

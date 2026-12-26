@@ -141,9 +141,9 @@ public final class NewChatModel {
         currentUserID: String? = nil,
         dictationEngine: (any DictationEngine)? = nil,
         heldFilesInterval: Duration = .seconds(3),
-        uploads: BackgroundUploads = .shared
+        uploads: BackgroundUploads? = nil
     ) {
-        self.uploads = uploads
+        self.uploads = uploads ?? BackgroundUploads(storage: .inMemory())
         self.service = service
         self.heldFilesInterval = heldFilesInterval
         self.currentUserID = currentUserID
@@ -873,6 +873,7 @@ public final class NewChatModel {
         text = draft.text
         chips = draft.chips
         usesStoredDraft = true
+        showInterruptedUploads()
         debugPrefill = outcome
         focusRequest += 1
     }
@@ -952,30 +953,25 @@ public final class NewChatModel {
 
     /// Says which files were uploading when the app closed, and brings back
     /// the prompt that waited for them. The draft keeps no files, so they
-    /// have to be added again.
+    /// have to be added again. A page opened for a link or a failed build has
+    /// its own prompt and leaves this to the next one.
     func showInterruptedUploads() {
-        guard let notice = uploads.takeInterruptedNotice(scope: draftStorageKey) else { return }
-        showNotice(notice, style: .warning)
-        let prompt = storage.read(sendingPromptKey)
-        storage.write(sendingPromptKey, nil)
-        guard usesStoredDraft, text.isEmpty, chips.isEmpty, let prompt else { return }
-        let draft = EditorContent(storedDraft: prompt)
+        guard usesStoredDraft, let interrupted = uploads.takeInterrupted(scope: draftStorageKey) else { return }
+        showNotice(interrupted.notice, style: .warning)
+        guard let prompt = interrupted.prompt else { return }
+        let draft = restoredDraft(failed: EditorContent(storedDraft: prompt), typed: EditorContent(text: text, chips: chips))
         text = draft.text
         chips = draft.chips
     }
 
-    private var sendingPromptKey: String { draftStorageKey + ".sending" }
-
     /// Uploading can take long enough for the app to be closed, so the prompt
-    /// is stored until it is sent. It has its own key, as another New chat
-    /// page must not show it meanwhile.
+    /// is stored with the files until it is sent. It is not the draft, as
+    /// another New chat page must not show it meanwhile.
     private func holdUploads(of files: [ComposerAttachment]) -> @MainActor () -> Void {
-        storage.write(sendingPromptKey, EditorContent(text: text, chips: chips).storedDraft)
-        let end = uploads.hold(files.map { ($0.name, Int($0.size)) }, scope: draftStorageKey)
-        return { [storage, sendingPromptKey] in
-            storage.write(sendingPromptKey, nil)
-            end()
-        }
+        uploads.hold(
+            files.map { ($0.name, Int($0.size)) }, scope: draftStorageKey,
+            prompt: EditorContent(text: text, chips: chips).storedDraft
+        )
     }
 
     /// Creates the chat and returns it, or nil when the page stays.
