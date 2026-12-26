@@ -46,7 +46,7 @@ struct VoiceSettingsTests {
         let defaults = try #require(UserDefaults(suiteName: "VoiceSettingsTests"))
         defaults.removePersistentDomain(forName: "VoiceSettingsTests")
         #expect(VoiceSettings.load(from: defaults) == VoiceSettings())
-        let settings = VoiceSettings(sendAfterPause: .tapToSend, voiceIdentifier: "voice", speaksSteps: true)
+        let settings = VoiceSettings(sendAfterPause: .tapToSend, voiceIdentifier: "voice", speed: .faster, speaksSteps: true)
         settings.save(to: defaults)
         #expect(VoiceSettings.load(from: defaults) == settings)
     }

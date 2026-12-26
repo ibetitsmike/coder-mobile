@@ -1310,11 +1310,15 @@ Voice mode on Android follows iOS (O2). These parts differ:
 - Leaving the app or turning the screen off turns the microphone off until the
   user taps Unmute. The screen stays on while the microphone is on. A call also
   turns the microphone off, and unplugged headphones stop the reading.
-- Settings also has a speed. A new voice or speed plays a sample, because
-  Android's voices have no readable names.
+- A new voice plays a sample, because Android's voices have no readable names.
 - A Bluetooth headset plays the answers. Which microphone listens is up to the
   system's recognizer.
 - The Quick Settings tile takes the place of the iOS Control Center control.
+
+Both apps have a speed since 2026-12-26 (#237): 0.75, 1, 1.25, 1.5 and 2 times
+the voice's own. Choosing one plays a sample. iOS maps them to measured
+`AVSpeechUtterance.rate` values, as that rate is not a multiple. On Android 1 is
+the rate of the system's settings.
 
 ### P41 Android keeps the work beside a question folded (2026-12-23)
 

@@ -22,6 +22,31 @@ struct VoiceSettingsTests {
         #expect(defaults.string(forKey: "voice.sendAfterPause") == "2.5")
     }
 
+    @Test("Choosing a speed saves it and reads a sample, which leaving the screen stops")
+    func speedPlaysASample() async throws {
+        final class Speech: SpeechOutput {
+            var spoken: [String] = []
+            var stops = 0
+            func speak(_ utterances: [String]) async { spoken += utterances }
+            func stop() { stops += 1 }
+        }
+        let defaults = try #require(UserDefaults(suiteName: UUID().uuidString))
+        var made: [(settings: VoiceSettings, speech: Speech)] = []
+        let model = VoiceSettingsModel(defaults: defaults, makeSpeech: {
+            made.append(($0, Speech()))
+            return made[made.count - 1].speech
+        })
+        model.choose(.faster)
+        model.choose(.fastest)
+        while made.last?.speech.spoken.isEmpty == true { await Task.yield() }
+        #expect(made.map(\.settings.speed) == [.faster, .fastest])
+        #expect(made[0].speech.stops == 1)
+        #expect(made[1].speech.spoken == ["This is how answers sound."])
+        #expect(VoiceSettings.load(from: defaults).speed == .fastest)
+        model.stopSample()
+        #expect(made[1].speech.stops == 1)
+    }
+
     @Test("A refused Personal Voice request records the denial")
     func deniedPersonalVoice() async {
         let model = VoiceSettingsModel(
