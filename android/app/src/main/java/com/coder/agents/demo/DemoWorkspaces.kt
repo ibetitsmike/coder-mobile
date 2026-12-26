@@ -95,6 +95,8 @@ internal class DemoWorkspaces(fixture: (String) -> String, private val now: () -
                 segments.last() == "favorite" -> { row.put("favorite", method == "PUT"); "" }
                 segments.last() == "dormant" -> { row.remove("dormant_at"); "" }
                 segments.last() == "extend" -> extend(row, body)
+                segments.last() == "autostart" -> { row.put("autostart_schedule", body.getString("schedule")); "" }
+                segments.last() == "ttl" -> autostop(row, body)
                 segments.last() != "builds" -> null
                 method == "GET" -> page(url, histories.getJSONArray(id).rows()).toString()
                 method == "POST" -> build(id, row, body).toString()
@@ -119,6 +121,15 @@ internal class DemoWorkspaces(fixture: (String) -> String, private val now: () -
                 ?.let { listOf(JSONArray(it).toString()) }
             else -> null
         }
+    }
+
+    // putWorkspaceTTL: a running build without autostop keeps only the
+    // template's own deadline.
+    private fun autostop(row: JSONObject, body: JSONObject): String {
+        row.put("ttl_ms", body.opt("ttl_ms"))
+        val build = row.getJSONObject("latest_build")
+        if (body.isNull("ttl_ms") && build.getString("transition") == "start") build.put("deadline", build.opt("max_deadline"))
+        return ""
     }
 
     // putExtendWorkspace, as the server writes it: the new deadline lands on
@@ -163,6 +174,7 @@ internal class DemoWorkspaces(fixture: (String) -> String, private val now: () -
             val max = updated.plusSeconds(24L * 3600)
             val deadline = if (index == running.lastIndex) max else updated.plusSeconds(6L * 3600)
             build.put("deadline", deadline.toString()).put("max_deadline", max.toString())
+            row.put("ttl_ms", 8L * 3_600_000)
         }
     }
 

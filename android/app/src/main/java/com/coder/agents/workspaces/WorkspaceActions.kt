@@ -196,6 +196,17 @@ internal class BuildRequests(private val origin: HttpUrl) {
         return Request.Builder().url(url).put(JSONObject().put("deadline", deadline.toString()).jsonBody()).build()
     }
 
+    // putWorkspaceAutostart and putWorkspaceAutostop (api.ts:1597-1617).
+    fun autostart(workspaceId: String, schedule: String): Request {
+        val url = api("workspaces", workspaceId).addPathSegment("autostart").build()
+        return Request.Builder().url(url).put(JSONObject().put("schedule", schedule).jsonBody()).build()
+    }
+
+    fun autostop(workspaceId: String, ttl: Long?): Request {
+        val url = api("workspaces", workspaceId).addPathSegment("ttl").build()
+        return Request.Builder().url(url).put(JSONObject().put("ttl_ms", ttl ?: JSONObject.NULL).jsonBody()).build()
+    }
+
     fun favorite(row: Workspace, on: Boolean): Request {
         val url = api("workspaces", row.id).addPathSegment("favorite").build()
         return Request.Builder().url(url).method(if (on) "PUT" else "DELETE", ByteArray(0).toRequestBody()).build()

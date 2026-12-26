@@ -119,6 +119,7 @@ class DesignActivity : ComponentActivity() {
                         )
                         "04-chats", "05-chat-actions", "05-chat-actions-pinned", "09-workspaces",
                         "10-workspace-actions", "10-workspace-delete", "22-workspace-schedule", "22-workspace-schedule-limit",
+                        "22-workspace-schedule-form", "22-workspace-schedule-form-limited",
                         "23-agent-logs", "24-workspace-notices", "25-workspace-parameters", "25-workspace-parameters-viewer",
                         "26-workspace-terminal", "26-workspace-terminal-exited", "26-workspace-terminal-offline", "26-workspace-terminal-starting", "26-workspace-terminal-error",
                         "27-workspace-ports", "27-workspace-ports-share", "27-workspace-ports-viewer",
@@ -131,7 +132,8 @@ class DesignActivity : ComponentActivity() {
                                 ChatSelection().apply {
                                     if (expanded) chatId = "2"
                                     if (screen in setOf("09-workspaces", "10-workspace-actions", "10-workspace-delete",
-                                            "22-workspace-schedule", "22-workspace-schedule-limit", "23-agent-logs",
+                                            "22-workspace-schedule", "22-workspace-schedule-limit",
+                                            "22-workspace-schedule-form", "22-workspace-schedule-form-limited", "23-agent-logs",
                                             "24-workspace-notices", "25-workspace-parameters", "25-workspace-parameters-viewer") ||
                                         screen.orEmpty().let { it.startsWith("26-") || it.startsWith("27-") || it.startsWith("29-") || it.startsWith("30-") }) section = HomeSection.Workspaces
                                 }

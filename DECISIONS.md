@@ -1943,3 +1943,29 @@ the pinned commit. iOS leads (#241).
   would try forever.
 
 `shared/fixtures/contracts/live-previews.json` has the cases for both.
+
+### P78 A workspace's schedule can be edited in the app (2026-12-26)
+
+Both apps have the web's schedule form (#242), which overrides "workspace
+settings" in the out of scope list of `handoff/docs/01-product-brief.md` for the
+schedule alone. Android leads. The shared cases are in
+`shared/fixtures/contracts/workspace-schedule.json`.
+
+- **Place:** a **Schedule** row on the workspace's page opens a sheet. The +1
+  hour and minus buttons still move only the current stop time.
+- **Like the web:** the texts, the defaults when a switch turns on, the
+  template's limits, and the two requests, each sent only when its part changed.
+  After new autostop hours are saved for a running workspace, the app asks about
+  a restart. Without permission to update the workspace the form is read-only,
+  and prebuilt workspaces have none.
+- **Days the template blocks:** they cannot be picked, and the default leaves
+  them out. The web's default includes them.
+- **Hours keep their fraction:** a workspace that stops after 90 minutes shows
+  1.5. The web shows 2.
+- **No time zone in the schedule:** it shows as UTC, which is how the server
+  reads it. The web shows the browser's zone.
+- **Schedules the form cannot hold:** the API allows more than one start a day.
+  The start time then shows "Not set", and nothing changes until the user edits
+  autostart and picks a time.
+- **A save that fails halfway:** the saved part stays saved, and another try
+  sends only the other part.

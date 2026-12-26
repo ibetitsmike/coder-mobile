@@ -549,6 +549,10 @@ workspace with them. An update that needs new values opens the same form.
 Values stay in memory. Without permission to update the workspace you see the
 latest build's values and a dashboard link.
 
+**Schedule** sets the days and time the workspace starts by itself, and after how
+many hours it stops. The template can block either part or some days. New hours
+apply from the next start, so for a running workspace the app offers a restart.
+
 **Ports** appear with the apps of a connected agent when the deployment has a
 wildcard host. Tap a port to open it in the browser. **Open ports** sets HTTP or
 HTTPS for them, connects to a port that was not detected, and lists the shared

@@ -25,7 +25,22 @@
     "deprecated": false,
     "deprecation_message": "",
     "require_active_version": false,
-    "allow_user_cancel_workspace_jobs": false
+    "allow_user_cancel_workspace_jobs": false,
+    "default_ttl_ms": 28800000,
+    "activity_bump_ms": 3600000,
+    "allow_user_autostart": true,
+    "allow_user_autostop": true,
+    "autostart_requirement": {
+      "days_of_week": [
+        "monday",
+        "tuesday",
+        "wednesday",
+        "thursday",
+        "friday",
+        "saturday",
+        "sunday"
+      ]
+    }
   },
   {
     "id": "97534b4f-1e74-5338-b575-3c97f47f0a42",
@@ -53,6 +68,19 @@
     "deprecated": false,
     "deprecation_message": "",
     "require_active_version": false,
-    "allow_user_cancel_workspace_jobs": false
+    "allow_user_cancel_workspace_jobs": false,
+    "default_ttl_ms": 28800000,
+    "activity_bump_ms": 3600000,
+    "allow_user_autostart": true,
+    "allow_user_autostop": false,
+    "autostart_requirement": {
+      "days_of_week": [
+        "monday",
+        "tuesday",
+        "wednesday",
+        "thursday",
+        "friday"
+      ]
+    }
   }
 ]
