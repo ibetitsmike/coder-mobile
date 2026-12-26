@@ -73,6 +73,7 @@ public final class GitPanelModel {
 
     @ObservationIgnored let cache: QueryCache
     @ObservationIgnored let fetchDiff: @Sendable (_ chatID: String, _ ref: DiffStatusRef?) async throws -> ChatDiffContents
+    @ObservationIgnored let localFiles: LocalFileReader?
     @ObservationIgnored let preferences: PanelPreferences
     @ObservationIgnored public weak var composer: (any PanelComposer)?
     /// "Review": returns to the conversation, where the pending comments
@@ -82,6 +83,7 @@ public final class GitPanelModel {
     /// The last remote diff and its files. Comparing a diff with the one the
     /// cache still holds is instant, hashing it is not.
     @ObservationIgnored private var remoteFiles: (diff: String, files: [GitFileDiff])?
+    private var fileAccess: (workspaceID: String, isAllowed: Bool)?
 
     public init(
         chatID: String,
@@ -89,6 +91,7 @@ public final class GitPanelModel {
         watcher: GitWatcher,
         preferences: PanelPreferences,
         deploymentURL: URL? = nil,
+        localFiles: LocalFileReader? = nil,
         fetchDiff: @escaping @Sendable (String, DiffStatusRef?) async throws -> ChatDiffContents
     ) {
         self.chatID = chatID
@@ -97,6 +100,7 @@ public final class GitPanelModel {
         self.preferences = preferences
         self.deploymentURL = deploymentURL
         self.fetchDiff = fetchDiff
+        self.localFiles = localFiles
         diffStyle = preferences.read(PanelPreferences.diffStyleKey).flatMap(DiffStyle.init(rawValue:)) ?? .unified
     }
 
@@ -108,7 +112,8 @@ public final class GitPanelModel {
         preferences: PanelPreferences = .userDefaults
     ) -> GitPanelModel {
         GitPanelModel(
-            chatID: chatID, cache: cache, watcher: watcher, preferences: preferences, deploymentURL: client.baseURL
+            chatID: chatID, cache: cache, watcher: watcher, preferences: preferences, deploymentURL: client.baseURL,
+            localFiles: .live(chatID: chatID, client: client)
         ) { chatID, ref in
             try await client.send(API.getChatDiffContents(chatID: chatID, ref: ref))
         }
@@ -144,6 +149,24 @@ public final class GitPanelModel {
             remoteDiffStats: remoteDiffStats,
             primaryRefID: primaryRefID
         )
+    }
+
+    public var canOpenHiddenLines: Bool {
+        guard case .local = effectiveView,
+              let workspaceID = chat?.workspaceID,
+              let fileAccess,
+              fileAccess.workspaceID == workspaceID else { return false }
+        return fileAccess.isAllowed
+    }
+
+    public func checkFileAccess() async {
+        guard let localFiles,
+              let workspaceID = chat?.workspaceID,
+              fileAccess?.workspaceID != workspaceID else { return }
+        do {
+            let isAllowed = try await localFiles.isAvailable(workspaceID)
+            fileAccess = (workspaceID, isAllowed)
+        } catch {}
     }
 
     public var items: [GitViewItem] {
