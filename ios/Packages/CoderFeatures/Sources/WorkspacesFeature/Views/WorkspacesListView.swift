@@ -61,6 +61,11 @@ public struct WorkspacesListView: View {
 
     private var canCreate: Bool { templates?.canCreate == true && !isSelecting }
 
+    private var showsCreateRow: Bool {
+        guard canCreate, let workspaces = model.workspaces else { return false }
+        return !workspaces.isEmpty || model.query != WorkspaceFilterQuery.fallback
+    }
+
     /// Select's place in the compact bar: not where the status bar shares
     /// the row (Duo closed), which has room for Search and Filter only.
     private var barHasSelect: Bool {
@@ -353,9 +358,9 @@ public struct WorkspacesListView: View {
                             .listRowBackground(Color.clear)
                             .selectionDisabled()
                     }
-                    // The bar has no room for it on a phone. An empty list
-                    // has its own button.
-                    if canCreate, model.workspaces?.isEmpty == false {
+                    // The bar has no room for the button on a phone. Only the
+                    // default empty list has its own button.
+                    if showsCreateRow {
                         Button { isCreating = true } label: {
                             // A list row would spread a `Label` over its icon column.
                             HStack(spacing: CoderMetrics.space8) {
