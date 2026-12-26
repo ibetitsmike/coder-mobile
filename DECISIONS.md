@@ -781,6 +781,8 @@ that filters the selected tab's lines. Copy and Share (in place of the web's
 per-source download) hand over the lines shown, as plain text without ANSI
 codes, in a `{agent}-{suffix}.txt` file named as the web's download. A
 stream that ends shows "Unable to watch …" inline with Retry, not a toast.
+On Android the stream reconnects by itself, so the notice shows only after 30
+seconds without one, as on the web since coder/coder#33452.
 
 ### P22 A sub-agent's parent and pull requests in the chat header (iOS only, 2026-12-10)
 

@@ -74,7 +74,9 @@ app lock. Signing out stops that account's checks and clears its alerts.
 Tap the bell in the chat list to see the deployment's **Inbox**. The badge
 counts unread notifications, not unread chats. Mark individual notifications
 or all of them as read, open actions in a browser, or load older notifications.
-The inbox receives live updates while the app is open.
+The inbox receives live updates while the app is open. After a lost connection
+it reads the newest page again, and a notice shows only after 30 seconds without
+one. Startup logs do the same and go on after the last line.
 
 Open **Settings > General** to edit personal instructions, choose how to
 show thinking, shell output and diffs, or change the hardware keyboard

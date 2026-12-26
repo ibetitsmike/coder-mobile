@@ -6,6 +6,8 @@ import com.coder.agents.auth.coderHttp
 import com.coder.agents.testSession
 import java.io.IOException
 import java.time.Instant
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -186,16 +188,16 @@ class AgentLogsTest {
             }
         }
         val logs = AgentLogsModel("agent-1", session, BuildRequests(origin), sockets)
-        withTimeout(3000) { logs.watch() }
-        assertTrue(logs.failed)
+        val watch = launch { logs.watch() }
+        withTimeout(5000) { while (requests.size < 2) delay(20) }
+        watch.cancel()
+        assertFalse(logs.failed)
         assertFalse(logs.loading)
         assertEquals(listOf(3L, 1L, 2L), logs.entries.map { it.id })
         assertEquals("/api/v2/workspaceagents/agent-1/logs", requests[0].url.encodedPath)
         assertEquals("true", requests[0].url.queryParameter("follow"))
         assertEquals("0", requests[0].url.queryParameter("after"))
         // The resume replays nothing: no duplicate or missing line.
-        withTimeout(3000) { logs.watch() }
-        assertEquals(listOf(3L, 1L, 2L), logs.entries.map { it.id })
         assertEquals("3", requests[1].url.queryParameter("after"))
     }
 

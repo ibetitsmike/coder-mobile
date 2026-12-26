@@ -6,7 +6,9 @@ import kotlin.random.Random
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.channels.trySendBlocking
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.collectLatest
 import okhttp3.HttpUrl
 import okhttp3.Request
 import okhttp3.Response
@@ -27,8 +29,8 @@ internal suspend fun Session.watch(
         val url = requestUrl()
         try {
             readSocket(url, sockets, onOpen = { socket ->
-                backoff = 1000L
                 onOpen(socket)
+                backoff = 1000L
             }, onText = onText)
         } catch (_: IOException) {
             // A failed handshake and a disconnect follow the same retry schedule.
@@ -38,6 +40,15 @@ internal suspend fun Session.watch(
         delay(retryIn)
         backoff = (backoff * 2).coerceAtMost(maxBackoff)
     }
+}
+
+/**
+ * Tells [show] about a stream that stays down. A server restart ends a stream
+ * for less time than this (OUTAGE_NOTICE_MS in streamNotice.ts).
+ */
+internal suspend fun Flow<Boolean>.showOutage(show: (Boolean) -> Unit) = collectLatest { down ->
+    if (down) delay(30_000)
+    show(down)
 }
 
 internal suspend fun Session.readSocket(
