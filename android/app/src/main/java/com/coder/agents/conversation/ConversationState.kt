@@ -59,7 +59,7 @@ internal data class ConversationState(
         val before = messages.firstOrNull()?.id ?: return this
         val earlier = page.messages().filter { it.id < before }
         return copy(messages = earlier + messages, hasMore = earlier.isNotEmpty() && page.optBoolean("has_more"),
-            turnStartId = page.turnStartId())
+            turnStartId = page.turnStartId()?.takeIf { earlier.isNotEmpty() } ?: turnStartId)
     }
 
     fun frame(text: String): ConversationState {

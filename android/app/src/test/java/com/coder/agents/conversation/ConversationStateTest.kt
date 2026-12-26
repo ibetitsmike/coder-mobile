@@ -106,6 +106,18 @@ class ConversationStateTest {
         assertEquals(next, next.applyEvent(reset))
     }
 
+    @Test fun `an older page without messages or a turn start keeps the known turn start`() {
+        val state = ConversationState.seed("root", JSONObject(
+            """{"messages":[{"id":10,"role":"user","content":[]}],"has_more":true,
+            "snapshot_version":1,"turn_start_id":10}"""))
+        val noMessages = JSONObject("""{"messages":[],"has_more":true,"snapshot_version":1,
+            "turn_start_id":9}""")
+        assertEquals(10L, state.older(noMessages, state).turnStartId)
+        val noTurnStart = JSONObject("""{"messages":[{"id":9,"role":"user","content":[]}],
+            "has_more":true,"snapshot_version":1}""")
+        assertEquals(10L, state.older(noTurnStart, state).turnStartId)
+    }
+
     @Test fun `independent child status does not advance the parent cursor or reorder the queue`() {
         val state = empty.frame("""[{"type":"queue_update","snapshot_version":4,"queued_messages":[
             {"id":10,"busy_behavior":"steer","content":[]},{"id":7,"busy_behavior":"queue","content":[]}]},

@@ -53,21 +53,21 @@ class ChatCopyTest {
         val page = contract.getJSONArray("updates").getJSONObject(0).getJSONObject("page")
         val older = olderPage()
         var state = ConversationState.seed(CHAT_ID, page)
-        state = state.older(older, state.resetVersion)
+        state = state.older(older, state)
         var saved = state.encodeCopy(chat, Int.MAX_VALUE)!!
         assertEquals(listOf(103L, 102L, 101L, 100L, 99L), saved.ids())
         assertEquals(90L, saved.getLong("turn_start_id"))
         assertTrue(saved.getBoolean("has_more"))
 
         var reset = ConversationState.seed(CHAT_ID, page)
-        val requestedAtReset = reset.resetVersion
+        val requestedAtReset = reset
         reset = reset.frame("""[{"type":"history_reset","chat_id":"$CHAT_ID","snapshot_version":2,
             "history_reset":{"from_message_id":102}}]""")
         saved = reset.older(older, requestedAtReset).encodeCopy(chat, Int.MAX_VALUE)!!
         assertFalse(saved.ids().contains(99L))
         assertEquals(100L, saved.getLong("turn_start_id"))
 
-        saved = reset.older(older, reset.resetVersion).encodeCopy(chat, Int.MAX_VALUE)!!
+        saved = reset.older(older, reset).encodeCopy(chat, Int.MAX_VALUE)!!
         assertTrue(saved.ids().contains(99L))
         assertEquals(90L, saved.getLong("turn_start_id"))
     }
