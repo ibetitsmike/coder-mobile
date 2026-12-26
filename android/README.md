@@ -53,8 +53,15 @@ After sign-in, choose notification categories and an optional app lock.
 Android handles authentication on return to the app. **Settings > Notifications**
 controls device alerts and links to the deployment's notification settings.
 In **Settings**, change the app lock, theme or active account, or sign out.
-**Keep chats on this phone** is on by default. Chats you open are saved encrypted on this phone, so they open at once and without a connection. Each account keeps at most 100 chats, and copies expire 30 days after the last contact with the server. Signing out deletes them. Turning the setting off deletes them at once. The demo saves nothing.
 Blocked notification categories open Android settings. Foreground alerts do not require background checks.
+
+**Keep chats on this phone** is on by default for each account. The chats you
+open are saved encrypted, so they open at once and stay readable when the
+connection drops. The app keeps up to 100 chats and 50 MB for each account, and
+deletes a copy 30 days after the server last confirmed it. Turning the setting
+off or signing out deletes them at once. The demo saves nothing. The chat list
+is not saved yet, so without a connection you can open a chat only from a list
+that is already loaded.
 
 **Completion sound** is off by default. While the app is open, it plays when an
 agent finishes a turn in a chat that is not on screen. It follows silent mode,
