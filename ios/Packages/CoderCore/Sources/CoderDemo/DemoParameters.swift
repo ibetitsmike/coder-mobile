@@ -64,6 +64,23 @@ enum DemoParameters {
         ],
     ]
 
+    /// `GET .../presets`: two sizes for docker-go, none for docker-node.
+    static func presets(_ versionID: String) -> [TemplateVersionPreset] {
+        guard versionID == templateVersionID else { return [] }
+        return [
+            TemplateVersionPreset(
+                id: "de300000-0000-4000-8000-000000000001", name: "Standard",
+                parameters: [.init(name: "cpu", value: "4"), .init(name: "memory", value: "8")],
+                isDefault: true, description: "4 cores and 8 GB, enough for most services."
+            ),
+            TemplateVersionPreset(
+                id: "de300000-0000-4000-8000-000000000002", name: "Large",
+                parameters: [.init(name: "cpu", value: "8"), .init(name: "memory", value: "16")],
+                description: "8 cores and 16 GB for large builds."
+            ),
+        ]
+    }
+
     /// `POST .../dynamic-parameters/evaluate` for the inputs: each value as
     /// given, else the default, with the provider's diagnostics
     /// (`terraform-provider-coder` `validValue`). The server answers every

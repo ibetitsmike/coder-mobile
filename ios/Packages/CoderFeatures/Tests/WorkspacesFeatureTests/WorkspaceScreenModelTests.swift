@@ -322,7 +322,7 @@ struct WorkspaceDetailModelTests {
         let parameters = try #require(h.detail.parameters)
         #expect(parameters.workspaceID == workspace.id)
         parameters.load()
-        await until { parameters.rows.map(\.value) == ["eu"] }
+        await until { parameters.form.rows.map(\.value) == ["eu"] }
         #expect(h.log.calls.contains("parameters \(workspace.latestBuild.id)"))
         h.detail.stop()
     }

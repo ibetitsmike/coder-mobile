@@ -182,6 +182,26 @@ extension API {
         APIRequest(method: .get, path: "/api/v2/templateversions/\(versionID)")
     }
 
+    /// `getTemplateVersionPresets` (`api.ts:1402-1409`), null for a version
+    /// without presets.
+    public static func getTemplateVersionPresets(versionID: String) -> APIRequest<[TemplateVersionPreset]?> {
+        APIRequest(method: .get, path: "/api/v2/templateversions/\(versionID)/presets")
+    }
+
+    /// `getTemplateVersionExternalAuth` (`api.ts:1115-1124`).
+    public static func getTemplateVersionExternalAuth(versionID: String, userID: String) -> APIRequest<[TemplateVersionExternalAuth]> {
+        APIRequest(
+            method: .get,
+            path: "/api/v2/templateversions/\(versionID)/external-auth",
+            query: [URLQueryItem(name: "user_id", value: userID)]
+        )
+    }
+
+    /// `createWorkspace` (`api.ts:1568-1578`).
+    public static func createWorkspace(userID: String, request: CreateWorkspaceRequest) -> APIRequest<Workspace> {
+        APIRequest.json(.post, "/api/v2/users/\(userID)/workspaces", body: request)
+    }
+
     /// `getDynamicParameters` (`api.ts:2704-2734`) through
     /// `getTemplateVersionDynamicParameters` (`api.ts:1126-1131`): the old
     /// build parameters become `inputs`, a later duplicate name winning.
@@ -402,5 +422,15 @@ extension AuthorizationRequest {
             WorkspacePermission.updateWorkspaceVersion: AuthorizationCheck(object: template, action: .update),
             WorkspacePermission.deleteFailedWorkspace: AuthorizationCheck(object: template, action: .update),
         ])
+    }
+
+    /// `createWorkspaceForUserID` for each organization, keyed by its ID
+    /// (`workspacePermissionsByOrganization`, `queries/organizations.ts:381-418`).
+    public static func createWorkspace(organizationIDs: Set<String>, ownerID: String) -> AuthorizationRequest {
+        AuthorizationRequest(checks: Dictionary(uniqueKeysWithValues: organizationIDs.map { id in
+            (id, AuthorizationCheck(
+                object: AuthorizationObject(resourceType: .workspace, ownerID: ownerID, organizationID: id), action: .create
+            ))
+        }))
     }
 }

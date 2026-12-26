@@ -439,6 +439,10 @@ public final class NewChatModel {
         workspace.id == selectedWorkspaceID || !showsOrganizations || workspace.organizationID == effectiveOrganization?.id
     }
 
+    /// The organization a workspace created for the draft must be in; nil when
+    /// the deployment shows no organizations.
+    var newWorkspaceOrganizationID: String? { showsOrganizations ? effectiveOrganization?.id : nil }
+
     /// `effectiveWorkspaceId`: a stored id outside the list is ignored for
     /// now, not deleted.
     public var selectedWorkspaceID: String? {
@@ -457,6 +461,14 @@ public final class NewChatModel {
         storedWorkspaceID = next
         if entryProject == nil { storage.write(Self.workspaceKey, next) }
         dropQueuedWorkspaceFilesIfNeeded()
+    }
+
+    /// A workspace just created from the picker. The list is read again
+    /// first, as a workspace it lacks does not count as selected.
+    func attachCreatedWorkspace(_ workspace: Workspace) async {
+        await cache.refetch(Self.workspacesKey)
+        guard workspace.id != selectedWorkspaceID, isWorkspaceSelectable(workspace) else { return }
+        toggleWorkspace(workspace)
     }
 
     /// `canUploadWorkspaceFiles`: the workspace has a connected root agent.

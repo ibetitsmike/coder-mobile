@@ -108,7 +108,7 @@ struct WorkspaceInfoSections: View {
             case .failed:
                 WorkspaceLoadErrorView(error: parameters.error, onRetry: parameters.retry).surfaceListRow()
             case .loaded:
-                let rows = parameters.rows
+                let rows = parameters.form.rows
                 if let version = parameters.versionNote {
                     Text(verbatim: version).coderTextStyle(.caption).surfaceListRow()
                 }
