@@ -589,7 +589,7 @@
       ]
     },
     {
-      "name": "a reconnect reloads, as it could have missed a change",
+      "name": "a changed revision after a reconnect reloads",
       "steps": [
         {
           "event": "open",
@@ -621,6 +621,43 @@
           "revision": "b",
           "label": "Auto-refresh",
           "changes": 1,
+          "watches": true
+        }
+      ]
+    },
+    {
+      "name": "the same revision after a reconnect keeps the page",
+      "steps": [
+        {
+          "event": "open",
+          "label": null,
+          "changes": 0,
+          "watches": true
+        },
+        {
+          "event": "message",
+          "revision": "a",
+          "label": "Auto-refresh",
+          "changes": 0,
+          "watches": true
+        },
+        {
+          "event": "disconnect",
+          "label": "Auto-refresh (reconnecting)",
+          "changes": 0,
+          "watches": true
+        },
+        {
+          "event": "open",
+          "label": "Auto-refresh",
+          "changes": 0,
+          "watches": true
+        },
+        {
+          "event": "message",
+          "revision": "a",
+          "label": "Auto-refresh",
+          "changes": 0,
           "watches": true
         }
       ]
