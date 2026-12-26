@@ -109,7 +109,7 @@ private fun DiffFile.isLong(): Boolean {
     var end = 0
     for (line in lines) {
         if (line.kind != '@') continue
-        val (first, count) = line.text.newRange() ?: continue
+        val (_, _, first, count) = line.text.hunkRange() ?: continue
         val start = if (count == 0) first else first - 1
         rows += maxOf(start - end, 0)
         end = start + count

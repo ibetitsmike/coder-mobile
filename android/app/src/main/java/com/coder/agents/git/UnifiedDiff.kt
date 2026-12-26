@@ -4,18 +4,21 @@ import java.io.ByteArrayOutputStream
 
 internal data class DiffLine(val kind: Char, val text: String, val oldNumber: Int? = null, val newNumber: Int? = null)
 
-internal data class DiffFile(val path: String, val oldPath: String?, val status: String, val lines: List<DiffLine>) {
+internal data class DiffFile(val path: String, val oldPath: String?, val status: String, val lines: List<DiffLine>,
+    // A symlink or a submodule, which a patch always holds in full.
+    val whole: Boolean = false) {
     val additions = lines.count { it.kind == '+' }
     val deletions = lines.count { it.kind == '-' }
     val large get() = additions + deletions > 400
 }
 
+private val fileMode = Regex("""^(index \S+|new mode) 1[26]0000$""")
 private val hunkHeader = Regex("""^@@ -(\d{1,10})(?:,(\d{1,10}))? \+(\d{1,10})(?:,(\d{1,10}))? @@""")
 
-/** The first line and the line count of a hunk header's new side. */
-internal fun String.newRange(): Pair<Int, Int>? {
+/** The first line and the line count of a hunk header's old side, then of its new side. */
+internal fun String.hunkRange(): List<Int>? {
     val groups = hunkHeader.find(this)?.groupValues ?: return null
-    return (groups[3].toIntOrNull() ?: return null) to (groups[4].ifEmpty { "1" }.toIntOrNull() ?: return null)
+    return groups.drop(1).map { it.ifEmpty { "1" }.toIntOrNull() ?: return null }
 }
 
 private class Hunk(private var old: Int, private var left: Int, private var new: Int, private var right: Int) {
@@ -29,8 +32,7 @@ private class Hunk(private var old: Int, private var left: Int, private var new:
 
     companion object {
         fun parse(header: String): Hunk? {
-            val groups = hunkHeader.find(header)?.groupValues ?: return null
-            val (old, left, new, right) = groups.drop(1).map { it.ifEmpty { "1" }.toIntOrNull() ?: return null }
+            val (old, left, new, right) = header.hunkRange() ?: return null
             if (old == 0 && left > 0 || new == 0 && right > 0) return null
             if (old.toLong() + left - 1 > Int.MAX_VALUE || new.toLong() + right - 1 > Int.MAX_VALUE) return null
             return Hunk(old, left, new, right)
@@ -42,12 +44,13 @@ private class Patch {
     var before: String? = null
     var after: String? = null
     var mode = "M"
+    var whole = false
     val lines = mutableListOf<DiffLine>()
 
     fun file(): DiffFile? {
         val path = (if (mode == "D") before else after)?.takeIf { it.isNotBlank() } ?: return null
         val old = before?.takeIf { it != path && it.isNotBlank() }
-        return DiffFile(path, old, if (old != null && mode == "M") "R" else mode, lines)
+        return DiffFile(path, old, if (old != null && mode == "M") "R" else mode, lines, whole)
     }
 }
 
@@ -105,6 +108,7 @@ internal fun parseUnifiedDiff(text: String): List<DiffFile> {
             line.startsWith("Binary files ") && line.endsWith(" and /dev/null differ") -> patch.mode = "D"
             line.startsWith("new file mode ") -> patch.mode = "A"
             line.startsWith("deleted file mode ") -> patch.mode = "D"
+            fileMode.containsMatchIn(line) -> patch.whole = true
             line.startsWith("rename from ") -> patch.before = gitPath(line.removePrefix("rename from "))
             line.startsWith("rename to ") -> patch.after = gitPath(line.removePrefix("rename to "))
             line.startsWith("@@ ") -> {
