@@ -85,6 +85,7 @@ class WorkspaceBatchTest {
         workspace("mine", "failed") { put("favorite", true) }
         workspace("going", "deleting")
         workspace("queued", "pending")
+        workspace("locked", "running") { put("template_loaded", false) }
         val batch = batch(*rows.keys.toTypedArray())
         assertEquals(listOf("on", "off", "old", "asleep", "theirs", "mine"), batch.rows.map { it.id })
         assertTrue(batch.allSelected)
@@ -237,11 +238,13 @@ class WorkspaceBatchTest {
         assertEquals(BatchAction.Update, batch.finished?.action)
     }
 
-    @Test fun `a new query clears the checks and a row that left the list loses its own`() = runTest(dispatcher) {
+    @Test fun `a new query clears the checks and a row that left the list or lost its template loses its own`() = runTest(dispatcher) {
         workspace("a", "running")
         workspace("b", "running")
-        val batch = batch("a", "b")
+        workspace("c", "running")
+        val batch = batch("a", "b", "c")
         rows.remove("a")
+        rows.getValue("c").put("template_loaded", false)
         loaded.feed.refresh()
         runCurrent()
         batch.listChanged()

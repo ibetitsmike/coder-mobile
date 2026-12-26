@@ -1887,3 +1887,23 @@ pinned commit. Android leads (#258).
   read once more. That does not change the timeline.
 
 `shared/fixtures/contracts/build-timings.json` has the cases for both.
+
+### P76 Workspaces whose template the user cannot see (2026-12-26)
+
+Both apps follow coder/coder#33302, which is newer than the pinned commit.
+Android leads (#260). The server lists such a workspace with
+`template_loaded: false` and zero values for the template's settings, and it
+answers the workspace's own routes with an error. Without the field nothing
+changes.
+
+- **Row:** the web's warning icon stands beside the name and reads "Template
+  unavailable". The status stays. The app has no quick actions for the row.
+- **Tap:** a dialog has the web's text: "This workspace's template was deleted
+  or you don't have permission to view it, so you can't open or manage it." The
+  web shows it on hover. An open page whose row loses its template
+  closes to the list with the same dialog.
+- **Bulk actions:** the row cannot be selected, and a selected row that loses
+  its template is dropped.
+- **Chats:** New chat and the composer's workspace list leave it out.
+- Nothing else reads the template's settings there. The row is never outdated
+  and has no required version.
