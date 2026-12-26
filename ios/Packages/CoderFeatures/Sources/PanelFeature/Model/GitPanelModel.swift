@@ -61,9 +61,19 @@ public final class GitPanelModel {
     public private(set) var diffStyle: DiffStyle
     public var wrapsLines = false
     public var toast: CoderToast?
+    /// The Working diff while a comment is open. It catches up when the comment closes.
+    private var heldFiles: (repoRoot: String, files: [GitFileDiff])?
     /// The one open inline comment input (`CommentableDiffViewer.tsx:205-206`)
     /// and its text.
-    public var commentBox: DiffCommentBox?
+    public var commentBox: DiffCommentBox? {
+        didSet {
+            if commentBox == nil {
+                heldFiles = nil
+            } else if oldValue == nil, case .local(let root) = effectiveView {
+                heldFiles = (root, watcher.prepared[root]?.files ?? [])
+            }
+        }
+    }
     public var commentDraft = ""
     /// The file whose diff is open: pushed on compact, scrolled to in the
     /// inline list on regular, so a fold or unfold keeps it (docs/11).
@@ -292,7 +302,8 @@ public final class GitPanelModel {
     // MARK: Files
 
     func files(forRepo root: String) -> [GitFileDiff] {
-        watcher.prepared[root]?.files ?? []
+        if let heldFiles, heldFiles.repoRoot == root { return heldFiles.files }
+        return watcher.prepared[root]?.files ?? []
     }
 
     private func remoteFiles(_ diff: String?) -> [GitFileDiff] {
