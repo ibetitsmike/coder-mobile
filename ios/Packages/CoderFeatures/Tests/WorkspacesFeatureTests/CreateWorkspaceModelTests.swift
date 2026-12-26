@@ -1,0 +1,310 @@
+import CoderAPI
+import CoderModels
+import CoderTestSupport
+import Foundation
+import QueryCache
+import Testing
+@testable import WorkspacesFeature
+
+/// A template version whose evaluation answers with the inputs over its
+/// defaults, and records what it was asked.
+@MainActor
+private final class CreateServer {
+    var defaults: [(name: String, value: String)] = [("region", "us"), ("size", "small")]
+    var immutable: Set<String> = []
+    var diagnostics: [String: FriendlyDiagnostic] = [:]
+    var presets: [TemplateVersionPreset] = []
+    var auth: [TemplateVersionExternalAuth] = []
+    var createError: (any Error)?
+    private(set) var evaluated: [[String: String]] = []
+    private(set) var created: [(user: String, request: CreateWorkspaceRequest)] = []
+    private(set) var authReads = 0
+
+    let template = Template(
+        id: "t", organizationID: "o", organizationName: "acme", name: "go", displayName: "Go", activeVersionID: "stale"
+    )
+
+    var service: WorkspacesService {
+        var service = WorkspacesService(
+            workspaces: { _, _, _ in WorkspacesResponse(workspaces: [], count: 0) },
+            workspace: { _, _ in throw URLError(.badURL) }
+        )
+        service.template = { [template] _ in
+            var template = template
+            template.activeVersionID = "v2"
+            return template
+        }
+        service.presets = { [self] _ in await presets }
+        service.externalAuth = { [self] _, _ in await readAuth() }
+        service.evaluateParameters = { [self] version, owner, values in
+            #expect(version == "v2" && owner == "me")
+            return await evaluate(values)
+        }
+        service.createWorkspace = { [self] user, request in try await create(user, request) }
+        return service
+    }
+
+    private func readAuth() -> [TemplateVersionExternalAuth] {
+        authReads += 1
+        return auth
+    }
+
+    private func evaluate(_ values: [WorkspaceBuildParameter]) -> DynamicParametersResponse {
+        let inputs = Dictionary(uniqueKeysWithValues: values.map { ($0.name, $0.value) })
+        evaluated.append(inputs)
+        return DynamicParametersResponse(id: 0, parameters: defaults.enumerated().map { index, parameter in
+            PreviewParameter(
+                name: parameter.name, displayName: "", description: "", ephemeral: false,
+                value: NullHCLString(value: inputs[parameter.name] ?? parameter.value, valid: true),
+                mutable: !immutable.contains(parameter.name), order: index, formType: "dropdown",
+                diagnostics: diagnostics[parameter.name].map { [$0] } ?? []
+            )
+        })
+    }
+
+    private func create(_ user: String, _ request: CreateWorkspaceRequest) throws -> Workspace {
+        created.append((user, request))
+        if let createError { throw createError }
+        return try Fixture.workspace { $0.name = request.name }
+    }
+
+    func model(sleep: @escaping @Sendable (Duration) async throws -> Void = { _ in }) -> CreateWorkspaceModel {
+        CreateWorkspaceModel(
+            template: template, userID: "me", deploymentURL: URL(string: "https://coder.example.com")!,
+            service: service, cache: QueryCache(), sleep: sleep
+        )
+    }
+
+    func loaded() async -> CreateWorkspaceModel {
+        let model = model()
+        model.load()
+        await settle(model)
+        return model
+    }
+}
+
+@MainActor
+private func settle(_ model: CreateWorkspaceModel) async {
+    await until { model.phase == .loaded && !model.form.hasUnevaluatedValues }
+}
+
+@MainActor
+struct CreateWorkspaceModelTests {
+    private static func shared(_ key: String) throws -> [[String: Any]] {
+        let data = try Data(contentsOf: Fixture.root.appending(path: "contracts/create-workspace.json"))
+        return try #require((JSONSerialization.jsonObject(with: data) as? [String: Any])?[key] as? [[String: Any]])
+    }
+
+    @Test("Names follow the shared cases")
+    func names() async throws {
+        let model = CreateServer().model()
+        for item in try Self.shared("names") {
+            let name = try #require(item["name"] as? String)
+            model.name = name
+            let error: String? = switch item["error"] as? String {
+            case "characters": L10n.string("create.name.characters")
+            case "tooLong": L10n.format("create.name.tooLong", 32)
+            default: nil
+            }
+            #expect(model.nameError == error, "\(name)")
+        }
+    }
+
+    @Test("Presets and evaluations follow the shared cases")
+    func forms() async throws {
+        for item in try Self.shared("forms") {
+            let comment = Comment(rawValue: item["name"] as? String ?? "")
+            let server = CreateServer()
+            server.defaults = try #require(item["parameters"] as? [String: String]).sorted { $0.key < $1.key }.map { ($0.key, $0.value) }
+            server.presets = try JSONDecoder().decode(
+                [TemplateVersionPreset].self, from: JSONSerialization.data(withJSONObject: #require(item["presets"]))
+            )
+            let model = server.model()
+            for step in try #require(item["steps"] as? [[String: Any]]) {
+                switch step["event"] as? String {
+                case "load": model.load()
+                case "edit": model.form.setValue(try #require(step["value"] as? String), for: try #require(step["parameter"] as? String))
+                case "preset": model.selectPreset(step["id"] as? String)
+                default: Issue.record("unknown step")
+                }
+                await settle(model)
+                #expect(server.evaluated.last == step["evaluates"] as? [String: String], comment)
+                #expect(model.rows.map(\.name) == step["shows"] as? [String], comment)
+                #expect(model.selectedPresetID == step["preset"] as? String, comment)
+            }
+            model.name = "blue-fox-7"
+            model.submit()
+            await until { model.created != nil }
+            let request = try #require(server.created.first?.request)
+            #expect(Dictionary(uniqueKeysWithValues: request.richParameterValues.map { ($0.name, $0.value) }) == item["creates"] as? [String: String], comment)
+            #expect(request.templateVersionPresetID == model.selectedPresetID, comment)
+        }
+    }
+
+    @Test("Creating sends the name and the active version for the user, and hands on the workspace")
+    func create() async throws {
+        let server = CreateServer()
+        server.immutable = ["size"]
+        let model = await server.loaded()
+        #expect(!model.canSubmit)
+        // An immutable parameter takes its value now.
+        model.form.setValue("large", for: "size")
+        await settle(model)
+        model.name = "web"
+        #expect(model.canSubmit)
+        model.submit()
+        #expect(model.isCreating && !model.canSubmit)
+        await until { model.created != nil }
+        #expect(server.created.first?.user == "me")
+        #expect(server.created.first?.request == CreateWorkspaceRequest(
+            templateVersionID: "v2", name: "web",
+            richParameterValues: [.init(name: "region", value: "us"), .init(name: "size", value: "large")]
+        ))
+    }
+
+    @Test("A refused workspace keeps the form, and a new name clears the error")
+    func createFails() async throws {
+        let server = CreateServer()
+        server.createError = APIError.http(status: 409, response: APIErrorResponse(
+            message: "Workspace \"web\" already exists.",
+            validations: [ValidationError(field: "name", detail: "This value is already in use and should be unique.")]
+        ), body: nil)
+        let model = await server.loaded()
+        model.name = "web"
+        model.submit()
+        await until { !model.isCreating }
+        #expect(model.formErrorText?.title == "Workspace \"web\" already exists.")
+        #expect(model.created == nil && model.canSubmit)
+        model.name = "web2"
+        #expect(model.formErrorText == nil)
+    }
+
+    @Test("A preset parameter with a problem shows, and holds the submit back")
+    func presetDiagnostic() async {
+        let server = CreateServer()
+        server.presets = [TemplateVersionPreset(id: "p", name: "P", parameters: [.init(name: "size", value: "huge")], isDefault: true)]
+        server.diagnostics["size"] = FriendlyDiagnostic(severity: .error, summary: "Not an option", detail: "")
+        let model = await server.loaded()
+        model.name = "web"
+        #expect(model.rows.map(\.name) == ["region", "size"])
+        #expect(model.rows.last?.disabled == true)
+        #expect(!model.canSubmit)
+    }
+
+    @Test("A required sign-in holds the submit back until the browser finished it")
+    func requiredSignIn() async {
+        let server = CreateServer()
+        server.auth = [
+            TemplateVersionExternalAuth(id: "github", displayName: "GitHub", authenticateURL: "https://x", authenticated: false),
+            TemplateVersionExternalAuth(id: "jira", displayName: "Jira", authenticateURL: "https://y", authenticated: false, optional: true),
+        ]
+        let model = await server.loaded()
+        model.name = "web"
+        model.form.setValue("eu", for: "region")
+        await settle(model)
+        #expect(!model.canSubmit)
+        server.auth[0].authenticated = true
+        model.waitForSignIn("github")
+        await until { model.signIns["github"] == .idle }
+        #expect(model.canSubmit)
+        #expect(model.form.value("region") == "eu")
+    }
+
+    @Test("A sign-in is given up after a minute, and can be checked again")
+    func abandonedSignIn() async {
+        let server = CreateServer()
+        server.auth = [TemplateVersionExternalAuth(id: "github", displayName: "GitHub", authenticateURL: "https://x", authenticated: false)]
+        let model = await server.loaded()
+        let before = server.authReads
+        model.waitForSignIn("github")
+        await until { model.signIns["github"] == .abandoned }
+        #expect(server.authReads - before == 60)
+        server.auth[0].authenticated = true
+        model.waitForSignIn("github")
+        await until { model.hasRequiredSignIns }
+    }
+
+    @Test("A failed load can be retried")
+    func loadFails() async {
+        let server = CreateServer()
+        var service = server.service
+        let calls = CallLog()
+        service.presets = { _ in
+            calls.append("presets")
+            if calls.calls.count == 1 { throw URLError(.timedOut) }
+            return []
+        }
+        let model = CreateWorkspaceModel(
+            template: server.template, userID: "me", deploymentURL: URL(string: "https://coder.example.com")!, service: service, cache: QueryCache()
+        )
+        model.load()
+        await until { model.phase == .failed }
+        #expect(model.errorText != nil)
+        await Task.yield()
+        model.load()
+        await until { model.phase == .loaded }
+        #expect(model.dashboardURL.absoluteString == "https://coder.example.com/templates/acme/go/workspace")
+    }
+
+    @Test("Suggested names are valid")
+    func suggestions() {
+        let model = CreateServer().model()
+        for _ in 0..<200 {
+            model.name = WorkspaceNameGenerator.make()
+            #expect(model.nameError == nil, "\(model.name)")
+        }
+    }
+}
+
+@MainActor
+struct WorkspaceTemplatesModelTests {
+    private func model(_ templates: [Template], allowed: Set<String>) -> WorkspaceTemplatesModel {
+        var service = CreateServer().service
+        service.templates = { templates }
+        service.creatableOrganizations = { ids, user in
+            #expect(user == "me")
+            return ids.intersection(allowed)
+        }
+        return WorkspaceTemplatesModel(service: service, userID: "me", deploymentURL: URL(string: "https://x")!, cache: QueryCache())
+    }
+
+    private func template(_ name: String, _ organization: String, users: Int, title: String = "") -> Template {
+        Template(
+            id: name, organizationID: organization, organizationName: organization, name: name, displayName: title,
+            activeVersionID: "v", activeUserCount: users
+        )
+    }
+
+    @Test("Only templates of organizations the user may create in, the most used first")
+    func filterAndOrder() async {
+        let model = model(
+            [template("a", "one", users: 1), template("b", "two", users: 9), template("c", "one", users: 5), template("d", "one", users: 1)],
+            allowed: ["one"]
+        )
+        #expect(!model.canCreate)
+        await model.refresh()
+        #expect(model.templates?.map(\.name) == ["c", "a", "d"])
+        #expect(model.canCreate && !model.isDenied)
+    }
+
+    @Test("Without permission the entry points stay hidden; without templates nobody is denied")
+    func denied() async {
+        let denied = model([template("a", "one", users: 1)], allowed: [])
+        await denied.refresh()
+        #expect(!denied.canCreate && denied.isDenied)
+        let empty = model([], allowed: ["one"])
+        await empty.refresh()
+        #expect(!empty.canCreate && !empty.isDenied)
+    }
+
+    @Test("Search takes either name; a missing count reads as nobody")
+    func searchAndCount() {
+        let go = template("docker-go", "one", users: -1, title: "Go on Docker")
+        #expect(WorkspaceTemplatesModel.matches(go, "GO ON"))
+        #expect(WorkspaceTemplatesModel.matches(go, "docker-"))
+        #expect(!WorkspaceTemplatesModel.matches(go, "node"))
+        #expect(WorkspaceTemplatesModel.developers(go) == "No developers")
+        #expect(WorkspaceTemplatesModel.developers(template("x", "one", users: 1)) == "1 developer")
+        #expect(WorkspaceTemplatesModel.developers(template("x", "one", users: 3)) == "3 developers")
+    }
+}

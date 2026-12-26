@@ -4,6 +4,7 @@ import CoderTestSupport
 import CoderVoice
 import Foundation
 import QueryCache
+import Synchronization
 import Testing
 @testable import ConversationFeature
 
@@ -318,6 +319,21 @@ struct NewChatModelTests {
         #expect(body.contains(#""content":[{"text":"Go","type":"text"},{"file_id":"file-1","type":"file"}]"#))
         #expect(body.contains(#""plan_mode":"plan""#))
         #expect(body.contains(#""workspace_id":"\#(runningWorkspace)""#))
+    }
+
+    @Test("A workspace created from the picker is attached to the draft once the list has it")
+    func attachesCreatedWorkspace() async throws {
+        let full = try NewChatFixture.capturedWorkspaces()
+        let created = try #require(full.workspaces.first { $0.id == runningWorkspace })
+        let list = Mutex(WorkspacesResponse(workspaces: full.workspaces.filter { $0.id != created.id }, count: full.count - 1))
+        let fixture = try NewChatFixture(workspaces: { list.withLock { $0 } })
+        try await fixture.start()
+        defer { fixture.stop() }
+        fixture.model.text = "Fix the login"
+        list.withLock { $0 = full }
+        await fixture.model.attachCreatedWorkspace(created)
+        #expect(fixture.model.selectedWorkspaceID == created.id)
+        #expect(fixture.model.text == "Fix the login")
     }
 
     @Test("Choosing the selected workspace again clears it")

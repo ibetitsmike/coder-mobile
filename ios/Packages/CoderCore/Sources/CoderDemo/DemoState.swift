@@ -77,6 +77,8 @@ struct DemoState: Sendable {
     var buildParameters: [String: [WorkspaceBuildParameter]] = [:]
     /// The agents of each stopped workspace, which a start brings back.
     var parkedAgents: [String: [JSONValue]]
+    /// The workspace whose logs a new workspace's first build repeats.
+    var firstBuildSource: [String: String] = [:]
     var projects: [JSONValue]
     /// The demo user's pinned projects and their `pin_order`.
     var projectPins: [String: Int] = [:]

@@ -128,6 +128,30 @@ import Testing
         #expect(try await client.send(API.getWorkspace(workspaceID: workspace.id)).latestBuild.id == started.latestBuild.id)
     }
 
+    @Test func aNewWorkspaceBuildsAndGetsItsOwnAgent() async throws {
+        let user = try await client.send(API.getAuthenticatedUser())
+        for template in try await client.send(API.getTemplates()) {
+            let version = template.activeVersionID
+            _ = try await client.send(API.getTemplateVersionPresets(versionID: version))
+            #expect(try await client.send(API.getTemplateVersionExternalAuth(versionID: version, userID: user.id)).isEmpty)
+            let request = CreateWorkspaceRequest(
+                templateVersionID: version, name: "new-\(template.name)", richParameterValues: [.init(name: "project", value: "demo")]
+            )
+            let created = try await client.send(API.createWorkspace(userID: user.id, request: request))
+            #expect(created.name == request.name && created.templateID == template.id)
+            #expect(created.latestBuild.buildNumber == 1 && created.latestBuild.status == .starting)
+            #expect(created.latestBuild.resources.allSatisfy { ($0.agents ?? []).isEmpty })
+            let logs = try await client.send(API.getWorkspaceBuildLogs(buildID: created.latestBuild.id))
+            #expect(!logs.isEmpty)
+            let running = try #require(try await watch(created.id, until: .running) {}.last)
+            let agent = try #require(running.latestBuild.resources.first?.agents?.first)
+            #expect(try await workspaces().filter { $0.latestBuild.resources.contains { ($0.agents ?? []).contains { $0.id == agent.id } } }.count == 1)
+            #expect(try await !client.send(API.getWorkspaceAgentLogs(agentID: agent.id)).isEmpty)
+            #expect(try await client.send(API.getWorkspaceBuilds(workspaceID: created.id)).count == 1)
+            await #expect(throws: APIError.self) { try await client.send(API.createWorkspace(userID: user.id, request: request)) }
+        }
+    }
+
     @Test func aWorkspaceThatBeganStoppedStartsWithItsAgent() async throws {
         let workspace = try #require(try await workspaces().first { $0.latestBuild.status == .stopped })
         let frames = try await watch(workspace.id, until: .running) {

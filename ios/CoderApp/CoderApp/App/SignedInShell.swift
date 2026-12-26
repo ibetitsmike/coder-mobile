@@ -305,6 +305,13 @@ struct SignedInShell: View {
         .onChange(of: session.chatActions.archivedAndDeletedChatID) { _, archivedID in
             if let archivedID { leaveArchivedChat(archivedID, cache: session.cache) }
         }
+        .environment(\.newWorkspaceFlow, NewWorkspaceFlow(
+            isAvailable: { [templates = session.workspaceTemplates] in templates.canCreate },
+            prepare: { [templates = session.workspaceTemplates] in await templates.refresh() },
+            content: { [templates = session.workspaceTemplates] onCreated in
+                AnyView(CreateWorkspaceView(templates: templates, onCreated: onCreated))
+            }
+        ))
         .environment(\.accountButton, AccountButtonContext(
             name: accountName, host: session.account.deployment.displayHost, picture: session.account.picture,
             open: { showingSwitcher = true }
@@ -745,7 +752,8 @@ struct SignedInShell: View {
                 selection = .agents
                 agentsPath = [.chat(chatID)]
             },
-            batch: session.workspaceBatch
+            batch: session.workspaceBatch,
+            templates: session.workspaceTemplates
         )
     }
 

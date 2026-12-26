@@ -1946,3 +1946,46 @@ the pinned commit. iOS leads (#241).
   would try forever.
 
 `shared/fixtures/contracts/live-previews.json` has the cases for both.
+
+### P79 Creating a workspace (2026-12-26)
+
+The product owner wants workspaces created in the app (#243). This overrides the
+out of scope list of `handoff/docs/01-product-brief.md`. iOS leads. Source:
+`site/src/pages/CreateWorkspacePage/` at the pinned commit.
+
+**Where:** the Workspaces list, its empty state and New chat's workspace picker.
+They show only once the app knows a template the user can create a workspace
+from: one of an organization where the check `create` on their own `workspace`
+passes. The empty state tells a user without that permission to ask an
+administrator.
+
+**Template:** a searchable list, by either name, with the most used first.
+
+**Form:**
+
+- The template is read again first, so the form uses its active version now.
+- The name starts empty, as on the web, with a suggestion to take. The rules are
+  the web's: letters, digits and single dashes, 32 characters at most.
+- The parameters use the form of P33 and P36. Unlike there, an immutable
+  parameter takes a value, and only the values that the user or a preset set are
+  sent for evaluation. The template still derives the others from them.
+- The default preset is chosen. A preset's parameters are locked, and hidden
+  unless "Show preset parameters" is on or one has a problem. "None" keeps the
+  last values and unlocks them.
+- External sign-ins open in the browser. The app asks every second for a minute
+  whether it is done, and once when the user returns, and the form keeps its
+  values. After the minute a button checks again. Only required ones hold the
+  submit back.
+- The request goes on if the screen closes. Values stay in memory only.
+
+**After:** the workspace's page opens with its first build. From New chat the
+draft stays instead, with the new workspace attached, because leaving it would
+interrupt what the user was writing.
+
+**Dashboard:** a link under the form opens the web's form, for another owner or a
+control the app does not know. The app always creates for the user.
+
+**Demo:** the new workspace is a copy of the template's first one, with its own
+agent and build. docker-go has two presets.
+
+`shared/fixtures/contracts/create-workspace.json` has the cases for both apps.

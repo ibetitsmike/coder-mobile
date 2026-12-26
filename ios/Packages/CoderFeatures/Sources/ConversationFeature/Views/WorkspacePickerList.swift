@@ -10,11 +10,18 @@ struct WorkspacePickerList: View {
     let selectedID: String?
     let isSelectable: (Workspace) -> Bool
     var footer: String?
+    var onCreate: (() -> Void)?
     let onSelect: (Workspace) -> Void
     @State private var query = ""
 
     var body: some View {
         List {
+            if let onCreate {
+                Button(action: onCreate) {
+                    Label(L10n.string("newChat.workspace.create"), systemImage: "plus")
+                        .foregroundStyle(CoderColor.contentLink)
+                }
+            }
             Section {
                 rows
             } footer: {

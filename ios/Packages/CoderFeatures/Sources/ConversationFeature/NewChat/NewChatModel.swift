@@ -459,6 +459,14 @@ public final class NewChatModel {
         dropQueuedWorkspaceFilesIfNeeded()
     }
 
+    /// A workspace just created from the picker. The list is read again
+    /// first, as a workspace it lacks does not count as selected.
+    func attachCreatedWorkspace(_ workspace: Workspace) async {
+        await cache.refetch(Self.workspacesKey)
+        guard workspace.id != selectedWorkspaceID, isWorkspaceSelectable(workspace) else { return }
+        toggleWorkspace(workspace)
+    }
+
     /// `canUploadWorkspaceFiles`: the workspace has a connected root agent.
     var canUploadWorkspaceFiles: Bool {
         guard let selectedWorkspace else { return false }
