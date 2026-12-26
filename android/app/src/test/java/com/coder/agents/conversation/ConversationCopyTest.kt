@@ -1,0 +1,288 @@
+package com.coder.agents.conversation
+
+import com.coder.agents.answer
+import com.coder.agents.auth.JvmCopyKeyStore
+import com.coder.agents.auth.SavedCopies
+import com.coder.agents.testAccount
+import com.coder.agents.testSession
+import java.io.File
+import java.io.IOException
+import java.nio.file.Files
+import java.time.Instant
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.Request
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import okio.ByteString
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Before
+import org.junit.Test
+
+class ConversationCopyTest {
+    private val origin = "https://coder.example.com/".toHttpUrl()
+    private val opened = Channel<Socket>(Channel.UNLIMITED)
+    private val workspaces = Channel<Socket>(Channel.UNLIMITED)
+    @Volatile private var offline = false
+    private lateinit var root: File
+    private lateinit var copies: SavedCopies
+    private var confirmedAt = 1_234L
+
+    @Before fun setUp() {
+        root = Files.createTempDirectory("conversation-copies").toFile()
+        copies = SavedCopies(File(root, "account"), JvmCopyKeyStore(), clock = { confirmedAt })
+        runBlocking { copies.open() }
+    }
+
+    @After fun tearDown() {
+        root.deleteRecursively()
+    }
+
+    private class Socket(private val request: Request, val listener: WebSocketListener) : WebSocket {
+        val cancelled = CompletableDeferred<Unit>()
+        override fun request() = request
+        override fun cancel() { cancelled.complete(Unit) }
+        override fun queueSize() = 0L
+        val sent = mutableListOf<String>()
+        override fun send(text: String) = sent.add(text)
+        override fun send(bytes: ByteString) = error("read only")
+        override fun close(code: Int, reason: String?) = true
+    }
+
+    private fun titled(title: String) =
+        """{"id":"c","title":"$title","status":"waiting","owner_id":"user","organization_id":"o"}"""
+
+    private fun copyPage(version: Long = 7, title: String = "Saved") = JSONObject()
+        .put("messages", JSONArray().put(JSONObject().put("id", 30).put("role", "user")))
+        .put("snapshot_version", version)
+        .put("has_more", true)
+        .put("chat", JSONObject(titled(title)))
+
+    private suspend fun saveCopy(page: JSONObject) {
+        copies.write("chat:c", page.toString().toByteArray(Charsets.UTF_8))
+    }
+
+    private fun feed(
+        loadRecord: () -> Pair<Int, String> = { 200 to titled("Current") },
+        write: (Request) -> Pair<Int, String> = { 405 to "" },
+        mcp: () -> Pair<Int, String> = { 200 to "[]" },
+        noModels: Boolean = false,
+        preferences: () -> String = { """{"thinking_display_mode":"always_expanded","agent_chat_send_shortcut":"modifier_enter"}""" },
+        prompts: () -> Pair<Int, String> = { 404 to "" },
+        savedDrafts: ChatDraftStore? = null,
+        copyStore: SavedCopies? = copies,
+        streamStatus: (Request) -> Int? = { null },
+        history: (HttpUrl) -> Pair<Int, String>,
+    ): ConversationFeed {
+        val session = testSession(testAccount(access = "auth")) { request ->
+            if (offline) throw IOException()
+            val (code, value) = if (request.url.encodedPath == "/api/v2/authcheck") 200 to """{"editDeploymentConfig":false}"""
+            else if (request.method != "GET") write(request) else when (request.url.encodedPath) {
+                "/api/v2/users/me/preferences" -> 200 to preferences()
+                "/api/v2/workspaces/work" -> 200 to """{"id":"work","name":"example"}"""
+                "/api/v2/chats/c" -> loadRecord()
+                "/api/v2/chats/c/prompts" -> prompts()
+                "/api/v2/chats/config/user-compaction-thresholds" -> 200 to """{"thresholds":[{"model_config_id":"m","threshold_percent":75}]}"""
+                "/api/v2/organizations/o/chats/model-overrides" -> 503 to ""
+                "/api/v2/organizations/o/chats/models" -> if (noModels) 200 to """{"models":[],"providers":[]}""" else 200 to
+                    """{"providers":[{"id":"p","type":"demo","available":true}],
+                    "models":[{"id":"m","ai_provider_id":"p","model":"demo","enabled":true,"organization_id":"o"}]}"""
+                "/api/v2/organizations/o/mcp-servers" -> mcp()
+                else -> history(request.url)
+            }
+            answer(request, code, value)
+        }
+        return ConversationFeed(session, "c", object : WebSocket.Factory {
+            override fun newWebSocket(request: Request, listener: WebSocketListener): WebSocket {
+                val socket = Socket(request, listener)
+                if (offline) return socket.also { listener.onFailure(it, IOException(), null) }
+                val rejected = if (request.url.encodedPath == "/api/v2/chats/c/stream") streamStatus(request) else null
+                if (rejected != null) {
+                    listener.onFailure(socket, IOException(), answer(request, rejected, ""))
+                    return socket
+                }
+                listener.onOpen(socket, answer(request, 101, ""))
+                if (request.url.encodedPath == "/api/v2/workspaces/work/watch-ws") workspaces.trySend(socket)
+                else opened.trySend(socket)
+                return socket
+            }
+        }, savedDrafts = savedDrafts, copies = copyStore)
+    }
+
+    @Test fun `a saved copy opens without a messages page and refreshes`() = runBlocking {
+        saveCopy(copyPage())
+        val release = CountDownLatch(1)
+        val recordStarted = CountDownLatch(1)
+        val messagePages = AtomicInteger()
+        val feed = feed(loadRecord = {
+            recordStarted.countDown()
+            check(release.await(5, TimeUnit.SECONDS))
+            200 to titled("Current")
+        }) { url ->
+            if (url.encodedPath == "/api/v2/chats/c/messages") messagePages.incrementAndGet()
+            404 to ""
+        }
+        withTimeout(6000) {
+            val job = launch { feed.run() }
+            try {
+                val socket = opened.receive()
+                assertEquals("snapshot_version=7", socket.request().url.query)
+                val saved = feed.view.first { it.copiedAt != null }
+                assertEquals(Instant.ofEpochMilli(confirmedAt), saved.copiedAt)
+                assertEquals("Saved", saved.record?.title)
+                assertEquals(listOf(30L), saved.history?.messages?.map { it.id })
+                recordStarted.await()
+                assertEquals(0, messagePages.get())
+                release.countDown()
+                val current = feed.view.first { it.record?.title == "Current" && it.copiedAt == null }
+                assertEquals(listOf(30L), current.history?.messages?.map { it.id })
+                assertEquals(0, messagePages.get())
+            } finally {
+                release.countDown()
+                job.cancelAndJoin()
+            }
+        }
+    }
+
+    @Test fun `a stream event is added to the saved messages`() = runBlocking {
+        saveCopy(copyPage())
+        val feed = feed { 404 to "" }
+        withTimeout(6000) {
+            val job = launch { feed.run() }
+            try {
+                val socket = opened.receive()
+                assertEquals("snapshot_version=7", socket.request().url.query)
+                socket.listener.onMessage(socket, """[{"type":"message","snapshot_version":8,"message":{"id":31,"role":"assistant"}}]""")
+                val updated = feed.view.first { it.history?.messages?.map { it.id } == listOf(30L, 31L) }
+                assertEquals(8L, updated.history?.version)
+            } finally {
+                job.cancelAndJoin()
+            }
+        }
+    }
+
+    @Test fun `invalid saved bytes are deleted and normal history loads`() = runBlocking {
+        copies.write("chat:c", "not json".toByteArray(Charsets.UTF_8))
+        val feed = feed { url ->
+            if (url.encodedPath == "/api/v2/chats/c/messages") 200 to
+                """{"messages":[{"id":30,"role":"user"}],"snapshot_version":4,"has_more":false}"""
+            else 404 to ""
+        }
+        withTimeout(6000) {
+            val job = launch { feed.run() }
+            try {
+                val socket = opened.receive()
+                assertEquals("snapshot_version=4", socket.request().url.query)
+                val loaded = feed.view.first { it.history?.version == 4L && it.record?.title == "Current" }
+                assertNull(loaded.copiedAt)
+                assertNull(copies.read("chat:c"))
+            } finally {
+                job.cancelAndJoin()
+            }
+        }
+    }
+
+    @Test fun `a saved copy without a usable version is deleted`() = runBlocking {
+        saveCopy(copyPage(version = 0))
+        val feed = feed { url ->
+            if (url.encodedPath == "/api/v2/chats/c/messages") 200 to
+                """{"messages":[{"id":30,"role":"user"}],"snapshot_version":4,"has_more":false}"""
+            else 404 to ""
+        }
+        withTimeout(6000) {
+            val job = launch { feed.run() }
+            try {
+                val socket = opened.receive()
+                assertEquals("snapshot_version=4", socket.request().url.query)
+                val loaded = feed.view.first { it.history?.version == 4L && it.record?.title == "Current" }
+                assertNull(loaded.copiedAt)
+                assertNull(copies.read("chat:c"))
+            } finally {
+                job.cancelAndJoin()
+            }
+        }
+    }
+
+    @Test fun `a rejected saved version loads the newest page`() = runBlocking {
+        saveCopy(copyPage())
+        val streams = AtomicInteger()
+        val pages = AtomicInteger()
+        val feed = feed(streamStatus = {
+            if (streams.incrementAndGet() == 1) 400 else null
+        }) { url ->
+            if (url.encodedPath == "/api/v2/chats/c/messages") {
+                pages.incrementAndGet()
+                200 to """{"messages":[{"id":10,"role":"user"}],"snapshot_version":2,"has_more":false}"""
+            } else 404 to ""
+        }
+        withTimeout(6000) {
+            val job = launch { feed.run() }
+            try {
+                val replaced = feed.view.first {
+                    it.history?.version == 2L && it.history?.messages?.map { message -> message.id } == listOf(10L)
+                }
+                assertEquals(2L, replaced.history?.version)
+                assertEquals(1, pages.get())
+                val reopened = opened.receive()
+                assertEquals("snapshot_version=2", reopened.request().url.query)
+            } finally {
+                job.cancelAndJoin()
+            }
+        }
+    }
+
+    @Test fun `a saved copy stays visible without a network`() = runBlocking {
+        saveCopy(copyPage())
+        offline = true
+        val feed = feed { 200 to "" }
+        withTimeout(6000) {
+            val job = launch { feed.run() }
+            try {
+                val lost = feed.view.first { it.notice == StreamNotice.Reconnecting }
+                assertEquals(Instant.ofEpochMilli(confirmedAt), lost.copiedAt)
+                assertNull(lost.failure)
+                assertEquals("Saved", lost.record?.title)
+                assertEquals(listOf(30L), lost.history?.messages?.map { it.id })
+            } finally {
+                job.cancelAndJoin()
+            }
+        }
+    }
+
+    @Test fun `a saved draft is restored with the saved copy`() = runBlocking {
+        saveCopy(copyPage())
+        var disk: JSONObject? = null
+        val savedDrafts = ChatDraftStore({ disk }, { disk = it?.let { row -> JSONObject(row.toString()) } })
+        savedDrafts.save("c", ComposerDraft(text = "Saved draft"), organization = "o")
+        val release = CountDownLatch(1)
+        val feed = feed(loadRecord = {
+            check(release.await(5, TimeUnit.SECONDS))
+            200 to titled("Current")
+        }, savedDrafts = savedDrafts) { 404 to "" }
+        withTimeout(6000) {
+            val job = launch { feed.run() }
+            try {
+                val saved = feed.view.first { it.copiedAt != null }
+                assertEquals("Saved draft", saved.composer.draft.text)
+                assertEquals("Saved", saved.record?.title)
+            } finally {
+                release.countDown()
+                job.cancelAndJoin()
+            }
+        }
+    }
+}

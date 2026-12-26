@@ -322,7 +322,7 @@ class SavedCopiesTest {
     }
 }
 
-private class JvmCopyKeyStore : CopyKeyStore {
+internal class JvmCopyKeyStore : CopyKeyStore {
     private var wrappingKey = SecretKeySpec(ByteArray(32) { (it + 1).toByte() }, "AES")
     private val random = SecureRandom()
     val deleted = mutableListOf<String>()
