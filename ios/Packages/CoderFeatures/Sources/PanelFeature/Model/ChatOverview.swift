@@ -22,6 +22,9 @@ public struct ChatOverview: Equatable, Sendable {
         /// Empty when HEAD is on no branch, such as a detached HEAD.
         public var branch: String
         public var stats: DiffStats
+        /// Known from before the agent or its Git socket went away, so its
+        /// branch and counts may be old.
+        public var isLastKnown = false
         public var id: String { root }
     }
 
@@ -43,17 +46,20 @@ public struct ChatOverview: Equatable, Sendable {
         chat: Chat?,
         repositories: [String: WorkspaceAgentRepoChanges],
         repoStats: [String: DiffStats],
+        lastKnownRoots: [String]? = nil,
         statusOverrides: [String: ChatStatus],
         attachments: [ChatOverviewAttachment],
         attachmentsFailed: Bool
     ) {
-        repos = repositories
-            .map { root, repo in
-                Repo(
+        repos = (lastKnownRoots ?? Array(repositories.keys))
+            .map { root in
+                let repo = lastKnownRoots == nil ? repositories[root] : nil
+                return Repo(
                     root: root,
                     name: GitViews.repoLabel(root),
-                    branch: repo.branch.trimmingCharacters(in: .whitespacesAndNewlines),
-                    stats: repoStats[root] ?? .zero
+                    branch: repo?.branch.trimmingCharacters(in: .whitespacesAndNewlines) ?? "",
+                    stats: repo == nil ? .zero : repoStats[root] ?? .zero,
+                    isLastKnown: repo == nil
                 )
             }
             .sorted { $0.root.localizedCompare($1.root) == .orderedAscending }
@@ -75,32 +81,29 @@ public struct ChatOverview: Equatable, Sendable {
     }
 
     public var shownSubagents: [Subagent] {
-        let urgent = subagents.filter { Self.needsUser($0.status) }
-        let active = subagents.filter { !Self.needsUser($0.status) && !Self.isIdle($0.status) }
-        let idle = subagents.filter { Self.isIdle($0.status) }
-        return Array((urgent + active + idle).prefix(Self.maxSubagentRows))
+        let urgent = subagents.filter { $0.status == .requiresAction }
+        let active = subagents.filter { $0.status != .requiresAction && Self.isActive($0.status) }
+        // Children come newest first, so old errors go with the idle ones.
+        let history = subagents.filter { !Self.isActive($0.status) }
+        return Array((urgent + active + history).prefix(Self.maxSubagentRows))
     }
 
     /// The heading counts every subagent, so a chat whose subagents are all
-    /// idle still shows the count.
+    /// idle still shows the count. An error is neither active nor idle.
     public var subagentsTitle: String {
-        let nonIdle = subagents.filter { !Self.isIdle($0.status) }.count
-        if nonIdle == 0 {
+        let active = subagents.count { Self.isActive($0.status) }
+        if active == 0, !subagents.contains(where: { $0.status == .error }) {
             return subagents.count == 1 ? L10n.string("overview.subagents.idle")
                 : L10n.format("overview.subagents.allIdle", String(subagents.count))
         }
-        return L10n.format("overview.subagents.title", String(nonIdle), String(subagents.count))
+        return L10n.format("overview.subagents.title", String(active), String(subagents.count))
     }
 
     /// The sidebar already lists all the children, so Overview has no "Show more" for them.
     static let maxSubagentRows = 5
     static let maxListRows = 3
 
-    static func isIdle(_ status: ChatStatus) -> Bool { status == .waiting }
-
-    static func needsUser(_ status: ChatStatus) -> Bool {
-        status == .error || status == .requiresAction
-    }
+    static func isActive(_ status: ChatStatus) -> Bool { status != .waiting && status != .error }
 }
 
 extension ChatOverview.Repo {

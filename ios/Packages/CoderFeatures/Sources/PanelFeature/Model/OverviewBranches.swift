@@ -10,9 +10,16 @@ struct OverviewBranches: Equatable, Sendable {
                 switch self {
                 case .approved: 0
                 case .changes: 1
-                default: 2
+                case .review: 2
+                case .draft: 3
+                case .noPR, .detached: 4
+                case .unknown: 5
+                case .merged: 6
+                case .closed: 7
                 }
             }
+
+            var isOpen: Bool { priority <= Self.draft.priority }
 
             var label: String {
                 switch self {
@@ -39,10 +46,11 @@ struct OverviewBranches: Equatable, Sendable {
                 label = "#\(number) \(title.isEmpty ? L10n.string("overview.pullRequest") : title)"
                 if status.pullRequestState == "merged" { state = .merged }
                 else if status.pullRequestState == "closed" { state = .closed }
+                else if status.pullRequestState != "open" { state = .unknown }
                 else if status.pullRequestDraft { state = .draft }
                 else if status.changesRequested { state = .changes }
                 else if status.approved == true { state = .approved }
-                else { state = status.pullRequestState == "open" ? .review : .unknown }
+                else { state = .review }
             } else {
                 let branch = [status.gitBranch, status.headBranch].compactMap { $0 }.first { !$0.isEmpty }
                 label = branch ?? L10n.string("overview.noBranch")
@@ -83,9 +91,15 @@ struct OverviewBranches: Equatable, Sendable {
     init(chat: Chat?) {
         let primary = chat?.diffStatus.map(GitViews.viewID(for:)) ?? "remote"
         let refs = chat?.diffStatuses ?? [chat?.diffStatus].compactMap { $0 }
-        rows = refs.reversed().map { Row(status: $0, primary: primary) }.sorted { a, b in
-            if a.state.priority != b.state.priority { return a.state.priority < b.state.priority }
-            return a.id == primary && b.id != primary
+        // `orderBranches` (coder/coder#33950): the open pull request of the
+        // branch the chat reported last, or else the one it tracked last, then
+        // the others by review state, newest first.
+        let newestFirst = refs.reversed().map { Row(status: $0, primary: primary) }
+        let open = newestFirst.filter(\.state.isOpen)
+        let current = (open.first { $0.id == primary } ?? open.first)?.id
+        rows = newestFirst.sorted { a, b in
+            if (a.id == current) != (b.id == current) { return a.id == current }
+            return a.state.priority < b.state.priority
         }
         repos = Set(rows.compactMap(\.repo))
         showRepoNames = Set(rows.filter(\.isPullRequest).compactMap(\.repo)).count > 1
