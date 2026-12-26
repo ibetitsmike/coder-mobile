@@ -1768,6 +1768,9 @@ leads (#239).
   date and time. That keeps dates out of the chat. On iPad the answer's menu has
   it too.
 - A screen reader reads the label as "Finished" with the full date and time.
+- Android keeps **Copy** first, then the pills and the time. A long press on a
+  message selects its text there, so an earlier turn's time shows when you hold
+  the buttons under the message that started it.
 
 ### P71 Working diffs can show the lines around a change (2026-12-26)
 
