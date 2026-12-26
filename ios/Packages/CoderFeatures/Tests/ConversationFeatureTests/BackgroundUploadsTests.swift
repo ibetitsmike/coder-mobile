@@ -137,4 +137,26 @@ struct BackgroundUploadsTests {
         _ = try await run.value
         #expect(BackgroundUploads(storage: storage).takeInterruptedNotice(scope: "c") == nil)
     }
+
+    @Test func aReopenedChatSaysWhichFileDidNotFinish() async throws {
+        let fixture = try ComposerFixture()
+        let storage = DraftStorage.inMemory()
+        let uploads = BackgroundUploads(storage: storage)
+        let gate = Gate()
+        let scope = fixture.conversation.chatID
+        let run = Task { try await uploads.run(name: "big.zip", bytes: 1, scope: scope, operation: gate.upload) }
+        try await until { gate.hasStarted }
+
+        let composer = ComposerModel(
+            conversation: fixture.conversation, service: fixture.composer.service, cache: fixture.cache,
+            currentUserID: nil, drafts: fixture.drafts, uploads: BackgroundUploads(storage: storage)
+        )
+        composer.showInterruptedUploads()
+        #expect(composer.notice?.text == L10n.format("upload.interrupted", "big.zip"))
+        composer.notice = nil
+        composer.showInterruptedUploads()
+        #expect(composer.notice == nil)
+        gate.open()
+        _ = try await run.value
+    }
 }

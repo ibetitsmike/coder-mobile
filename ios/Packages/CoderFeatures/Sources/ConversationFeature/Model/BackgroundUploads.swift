@@ -51,7 +51,6 @@ public final class BackgroundUploads {
         var scope: String
     }
 
-    static let newChatScope = "new"
     private static let storageKey = "agents.running-uploads"
     private static let sendingShare = 0.9
 

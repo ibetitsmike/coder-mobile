@@ -654,11 +654,12 @@ public final class NewChatModel {
         let id = plan.attachment.id
         let service = service
         let uploads = uploads
+        let draftStorageKey = draftStorageKey
         let providerLabel = selectedModel.map { $0.providerLabel ?? $0.provider }
         uploadTasks[id] = Task {
             defer { self.uploadTasks[id] = nil }
             await runAttachmentUpload(plan, providerLabel: providerLabel, load: load, upload: { name, mediaType, data in
-                let response = try await uploads.run(name: name, bytes: data.count, scope: BackgroundUploads.newChatScope) { _ in
+                let response = try await uploads.run(name: name, bytes: data.count, scope: draftStorageKey) { _ in
                     try await service.uploadFile(organizationID, name, mediaType, data)
                 }
                 return .chatFile(fileID: response.id)
@@ -949,10 +950,32 @@ public final class NewChatModel {
 
     // MARK: Create (06 section 8.8)
 
-    /// Says which files were uploading when the app closed. The draft keeps
-    /// no files, so they have to be added again.
+    /// Says which files were uploading when the app closed, and brings back
+    /// the prompt that waited for them. The draft keeps no files, so they
+    /// have to be added again.
     func showInterruptedUploads() {
-        if let text = uploads.takeInterruptedNotice(scope: BackgroundUploads.newChatScope) { showNotice(text, style: .warning) }
+        guard let notice = uploads.takeInterruptedNotice(scope: draftStorageKey) else { return }
+        showNotice(notice, style: .warning)
+        let prompt = storage.read(sendingPromptKey)
+        storage.write(sendingPromptKey, nil)
+        guard usesStoredDraft, text.isEmpty, chips.isEmpty, let prompt else { return }
+        let draft = EditorContent(storedDraft: prompt)
+        text = draft.text
+        chips = draft.chips
+    }
+
+    private var sendingPromptKey: String { draftStorageKey + ".sending" }
+
+    /// Uploading can take long enough for the app to be closed, so the prompt
+    /// is stored until it is sent. It has its own key, as another New chat
+    /// page must not show it meanwhile.
+    private func holdUploads(of files: [ComposerAttachment]) -> @MainActor () -> Void {
+        storage.write(sendingPromptKey, EditorContent(text: text, chips: chips).storedDraft)
+        let end = uploads.hold(files.map { ($0.name, Int($0.size)) }, scope: draftStorageKey)
+        return { [storage, sendingPromptKey] in
+            storage.write(sendingPromptKey, nil)
+            end()
+        }
     }
 
     /// Creates the chat and returns it, or nil when the page stays.
@@ -999,13 +1022,9 @@ public final class NewChatModel {
         )
         isSubmitting = true
         createError = nil
-        // An upload can take long enough for the app to be closed, so the
-        // prompt stays stored until it is sent.
-        if usesStoredDraft, workspaceFiles.isEmpty { storage.write(draftStorageKey, nil) }
+        if usesStoredDraft { storage.write(draftStorageKey, nil) }
         // The message goes out after the last upload, also in the background.
-        let endHold = workspaceFiles.isEmpty ? nil : uploads.hold(
-            workspaceFiles.map { ($0.name, Int($0.size)) }, scope: BackgroundUploads.newChatScope
-        )
+        let endHold = workspaceFiles.isEmpty ? nil : holdUploads(of: workspaceFiles)
         defer { endHold?() }
         var created = false
         defer { if !created { isSubmitting = false } }
@@ -1044,7 +1063,6 @@ public final class NewChatModel {
                 }
             }
         }
-        if usesStoredDraft { storage.write(draftStorageKey, nil) }
         if let modelID = request.modelConfigID {
             RecentModels.record(modelID, in: storage, userID: currentUserID)
             recentModelIDs = RecentModels.read(storage, userID: currentUserID)
@@ -1086,7 +1104,7 @@ public final class NewChatModel {
             updateAttachment(id) { $0.beginUpload() }
             do {
                 let response = try await uploads.run(
-                    name: file.name, bytes: data.count, scope: BackgroundUploads.newChatScope,
+                    name: file.name, bytes: data.count, scope: draftStorageKey,
                     onProgress: { fraction in self.updateAttachment(id) { $0.reportUploaded(fraction) } },
                     operation: { [service] in try await service.uploadWorkspaceFile(chatID, file.name, file.mediaType, data, $0) }
                 )
