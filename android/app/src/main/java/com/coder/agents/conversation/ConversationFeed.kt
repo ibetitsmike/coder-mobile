@@ -46,6 +46,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -59,6 +60,8 @@ import okhttp3.WebSocket
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
+
+private const val chatCopyBytes = 2 * 1024 * 1024
 
 internal data class DisplayPreferences(
     val thinking: String = Auto,
@@ -91,6 +94,7 @@ internal data class ChatRecord(
     val linkedFiles: Set<String>? = null,
     val buildId: String? = null,
     val queuedForCapacity: Boolean = false,
+    val server: ServerRow? = null,
 )
 
 internal enum class LoadFailure { Missing, Failed }
@@ -503,7 +507,7 @@ internal class ConversationFeed(
         } catch (error: HttpFailure) {
             when (error.status) {
                 400 -> state.update { it.copy(failure = LoadFailure.Failed) }
-                404 -> state.update { it.copy(failure = LoadFailure.Missing) }
+                404, 403 -> state.update { it.copy(failure = LoadFailure.Missing) }
                 else -> throw error
             }
         } finally {
@@ -513,6 +517,7 @@ internal class ConversationFeed(
             }
             // A visit ends by cancellation, which would cut this short once it suspends.
             withContext(NonCancellable) {
+                if (state.value.failure == LoadFailure.Missing) copies?.delete(copyName)
                 keepDraft()
                 state.update { if (it.failure == null && it.history != null) it.left(it.history) else ConversationView(failure = it.failure) }
             }
@@ -530,6 +535,20 @@ internal class ConversationFeed(
         if (composer.draft == ComposerDraft() && composer.error == null && composer.editing == null) drafts.remove(id)
         else drafts[id] = Composer(draft = composer.draft.parked(), error = composer.error,
             editing = composer.editing?.let { it.copy(previous = it.previous.parked()) })
+    }
+
+    private suspend fun writeCopy(copies: SavedCopies) {
+        val view = state.value
+        val record = view.record ?: return
+        val server = record.server ?: return
+        val history = view.history ?: return
+        val chat = JSONObject(server.json.toString())
+            .put("title", record.title)
+            .put("archived", record.archived)
+            .put("status", view.status?.wire)
+        val page = history.encodeCopy(chat, chatCopyBytes)
+        if (page == null) copies.delete(copyName)
+        else copies.write(copyName, page.toString().toByteArray(Charsets.UTF_8))
     }
 
     // What a visit leaves on screen for the next one.
@@ -556,7 +575,7 @@ internal class ConversationFeed(
             state.value = initial
             fresh.complete(Unit)
         } catch (e: IOException) {
-            state.value = ConversationView(failure = if (e is HttpFailure && e.status == 404) LoadFailure.Missing else LoadFailure.Failed)
+            state.value = ConversationView(failure = if (e is HttpFailure && (e.status == 404 || e.status == 403)) LoadFailure.Missing else LoadFailure.Failed)
             return@coroutineScope
         } catch (_: JSONException) {
             state.value = ConversationView(failure = LoadFailure.Failed)
@@ -576,6 +595,17 @@ internal class ConversationFeed(
                     // StateFlow conflates intermediate keystrokes. Leaving the chat flushes the final value.
                     if (!draft.empty) delay(250)
                 }
+            }
+        }
+        if (copies != null) launch {
+            // Do not write before this visit has confirmed the chat with the server.
+            fresh.await()
+            try {
+                state.map { it.active }.distinctUntilChanged().drop(1).collect { active ->
+                    if (!active) writeCopy(copies)
+                }
+            } finally {
+                withContext(NonCancellable) { writeCopy(copies) }
             }
         }
         launch {
@@ -776,7 +806,7 @@ internal class ConversationFeed(
             chat.optional("workspace_id")?.takeIf(::validResourceId), chat.optJSONObject("last_error")?.optional("message"),
             settings, settings.owner == session.account.id, titleUpdatedAt, chat.optional("agent_id"),
             chat.optJSONObject("context")?.let(PinnedContext::decode), summary, chat.linkedChatFiles(),
-            chat.string("build_id").takeIf(::validWorkspaceId), chat.opt("queued_for_capacity") == true)
+            chat.string("build_id").takeIf(::validWorkspaceId), chat.opt("queued_for_capacity") == true, ServerRow(chat))
     }
 
     private suspend fun loadParent() {

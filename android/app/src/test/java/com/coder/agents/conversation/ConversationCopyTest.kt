@@ -15,6 +15,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -63,8 +64,8 @@ class ConversationCopyTest {
         override fun close(code: Int, reason: String?) = true
     }
 
-    private fun titled(title: String) =
-        """{"id":"c","title":"$title","status":"waiting","owner_id":"user","organization_id":"o"}"""
+    private fun titled(title: String, status: String = "waiting") =
+        """{"id":"c","title":"$title","status":"$status","owner_id":"user","organization_id":"o"}"""
 
     private fun copyPage(version: Long = 7, title: String = "Saved") = JSONObject()
         .put("messages", JSONArray().put(JSONObject().put("id", 30).put("role", "user")))
@@ -74,6 +75,25 @@ class ConversationCopyTest {
 
     private suspend fun saveCopy(page: JSONObject) {
         copies.write("chat:c", page.toString().toByteArray(Charsets.UTF_8))
+    }
+
+    private suspend fun readCopy() = JSONObject(copies.read("chat:c")!!.bytes.decodeToString())
+
+    private suspend fun waitForCopy(predicate: (JSONObject) -> Boolean): JSONObject = withTimeout(5000) {
+        while (true) {
+            val saved = copies.read("chat:c")
+            if (saved != null) {
+                val page = JSONObject(saved.bytes.decodeToString())
+                if (predicate(page)) return@withTimeout page
+            }
+            delay(10)
+        }
+        error("unreachable")
+    }
+
+    private fun JSONObject.ids(): List<Long> {
+        val rows = getJSONArray("messages")
+        return List(rows.length()) { rows.getJSONObject(it).getLong("id") }
     }
 
     private fun feed(
@@ -283,6 +303,127 @@ class ConversationCopyTest {
                 release.countDown()
                 job.cancelAndJoin()
             }
+        }
+    }
+
+    @Test fun `a turn end writes before the chat is read again`() = runBlocking {
+        val reads = AtomicInteger()
+        val refreshStarted = CountDownLatch(1)
+        val releaseRefresh = CountDownLatch(1)
+        val feed = feed(loadRecord = {
+            if (reads.incrementAndGet() == 1) 200 to titled("Current", "running")
+            else {
+                refreshStarted.countDown()
+                check(releaseRefresh.await(5, TimeUnit.SECONDS))
+                200 to titled("Current", "running")
+            }
+        }) { 200 to copyPage().toString() }
+        withTimeout(6000) {
+            val job = launch { feed.run() }
+            try {
+                val socket = opened.receive()
+                socket.listener.onMessage(socket, """[{"type":"message","snapshot_version":8,"message":{"id":31,"role":"assistant"}}]""")
+                socket.listener.onMessage(socket, """[{"type":"status","snapshot_version":9,"status":{"status":"waiting"}}]""")
+                check(refreshStarted.await(5, TimeUnit.SECONDS))
+                val saved = waitForCopy {
+                    it.ids() == listOf(31L, 30L) && it.getJSONObject("chat").getString("status") == "waiting"
+                }
+                assertEquals(9L, saved.getLong("snapshot_version"))
+            } finally {
+                releaseRefresh.countDown()
+                job.cancelAndJoin()
+            }
+        }
+    }
+
+    @Test fun `leaving writes the last stream version`() = runBlocking {
+        val feed = feed(loadRecord = { 200 to titled("Current", "running") }) { 200 to copyPage().toString() }
+        withTimeout(6000) {
+            val job = launch { feed.run() }
+            try {
+                val socket = opened.receive()
+                socket.listener.onMessage(socket, """[{"type":"message","snapshot_version":8,"message":{"id":31,"role":"assistant"}}]""")
+                feed.view.first { it.history?.version == 8L }
+            } finally {
+                job.cancelAndJoin()
+            }
+            val saved = readCopy()
+            assertEquals(8L, saved.getLong("snapshot_version"))
+            assertEquals(listOf(31L, 30L), saved.ids())
+        }
+    }
+
+    @Test fun `leaving before a fresh record keeps the old copy`() = runBlocking {
+        saveCopy(copyPage())
+        val recordStarted = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val feed = feed(loadRecord = {
+            recordStarted.countDown()
+            check(release.await(5, TimeUnit.SECONDS))
+            200 to titled("Current")
+        }) { 404 to "" }
+        withTimeout(6000) {
+            val job = launch { feed.run() }
+            try {
+                opened.receive()
+                feed.view.first { it.copiedAt != null }
+                check(recordStarted.await(5, TimeUnit.SECONDS))
+                confirmedAt = 9_999
+                job.cancel()
+                release.countDown()
+                job.join()
+                val saved = copies.read("chat:c")!!
+                assertEquals(1_234L, saved.confirmedAt)
+                assertEquals("Saved", JSONObject(saved.bytes.decodeToString()).getJSONObject("chat").getString("title"))
+            } finally {
+                release.countDown()
+                job.cancelAndJoin()
+            }
+        }
+    }
+
+    @Test fun `leaving a running chat saves its running status`() = runBlocking {
+        val feed = feed(loadRecord = { 200 to titled("Current", "running") }) { 200 to copyPage().toString() }
+        withTimeout(6000) {
+            val job = launch { feed.run() }
+            try {
+                opened.receive()
+                feed.view.first { it.composer.connected }
+            } finally {
+                job.cancelAndJoin()
+            }
+            assertEquals("running", readCopy().getJSONObject("chat").getString("status"))
+        }
+    }
+
+    @Test fun `a missing chat on refresh deletes its copy`() = runBlocking {
+        for (status in listOf(404, 403)) {
+            saveCopy(copyPage())
+            val feed = feed(loadRecord = { status to "" }) { 404 to "" }
+            withTimeout(5000) { feed.run() }
+            assertEquals(LoadFailure.Missing, feed.view.value.failure)
+            assertNull(copies.read("chat:c"))
+        }
+    }
+
+    @Test fun `an oversized newest message deletes the older copy`() = runBlocking {
+        val feed = feed(loadRecord = { 200 to titled("Current", "running") }) { 200 to copyPage().toString() }
+        withTimeout(10000) {
+            val job = launch { feed.run() }
+            try {
+                val socket = opened.receive()
+                feed.view.first { it.history?.version == 7L && it.record?.status?.wire == "running" }
+                saveCopy(copyPage())
+                val message = JSONObject().put("id", 31).put("role", "assistant")
+                    .put("content", JSONArray()).put("padding", "x".repeat(2 * 1024 * 1024 + 1))
+                val frame = JSONArray().put(JSONObject().put("type", "message")
+                    .put("snapshot_version", 8).put("message", message)).toString()
+                socket.listener.onMessage(socket, frame)
+                feed.view.first { it.history?.messages?.any { row -> row.id == 31L } == true }
+            } finally {
+                job.cancelAndJoin()
+            }
+            assertNull(copies.read("chat:c"))
         }
     }
 }
