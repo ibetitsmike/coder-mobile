@@ -47,9 +47,10 @@ internal class SavedCopies(
         unlocked = true
     }
 
-    suspend fun close() = withContext(Dispatchers.IO) {
+    suspend fun close() {
+        // Clear unlocked on the caller's thread so a direct open cannot be undone.
         unlocked = false
-        lock.withLock { if (!unlocked) clearKey() }
+        withContext(Dispatchers.IO) { lock.withLock { if (!unlocked) clearKey() } }
     }
 
     suspend fun read(name: String): SavedCopy? = withContext(Dispatchers.IO) { lock.withLock {
@@ -70,9 +71,10 @@ internal class SavedCopies(
     suspend fun prune() =
         withContext(Dispatchers.IO) { lock.withLock { pruneLocked() } }
 
-    suspend fun deleteAll() = withContext(Dispatchers.IO) {
+    suspend fun deleteAll() {
+        // Clear unlocked on the caller's thread so a direct open cannot be undone.
         unlocked = false
-        lock.withLock { deleteAllLocked() }
+        withContext(Dispatchers.IO) { lock.withLock { deleteAllLocked() } }
     }
 
     private fun ready(): Boolean {

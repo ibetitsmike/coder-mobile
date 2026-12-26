@@ -14,6 +14,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -354,6 +355,31 @@ class ConversationCopyTest {
             assertEquals(8L, saved.getLong("snapshot_version"))
             assertEquals(listOf(31L, 30L), saved.ids())
         }
+    }
+
+    @Test fun `visitEnded waits for a cancelled visit to write its copy`() = runBlocking {
+        val feed = feed(loadRecord = { 200 to titled("Current", "running") }) { 200 to copyPage().toString() }
+        withTimeout(6000) {
+            val job = launch { feed.run() }
+            try {
+                val socket = opened.receive()
+                socket.listener.onMessage(socket, """[{"type":"message","snapshot_version":8,"message":{"id":31,"role":"assistant"}}]""")
+                feed.view.first { it.history?.version == 8L }
+                val ending = launch(start = CoroutineStart.UNDISPATCHED) { feed.visitEnded() }
+                assertFalse(ending.isCompleted)
+                job.cancel()
+                ending.join()
+                assertEquals(8L, readCopy().getLong("snapshot_version"))
+                job.join()
+            } finally {
+                job.cancelAndJoin()
+            }
+        }
+    }
+
+    @Test fun `visitEnded returns without a visit`() = runBlocking {
+        val feed = feed(history = { 404 to "" })
+        withTimeout(1000) { feed.visitEnded() }
     }
 
     @Test fun `leaving before a fresh record keeps the old copy`() = runBlocking {

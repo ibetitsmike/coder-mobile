@@ -388,6 +388,9 @@ internal class ConversationFeed(
         git.panel.value = null
     }
 
+    /** Waits until a visit that is ending has saved what it leaves. */
+    suspend fun visitEnded() = visit.withLock {}
+
     tailrec fun toggleMcp(id: String) {
         val before = state.value
         if (!before.editable || before.composer.pending != null) return

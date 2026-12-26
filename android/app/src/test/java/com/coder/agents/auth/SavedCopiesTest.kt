@@ -102,6 +102,18 @@ class SavedCopiesTest {
         assertNull(copies.read("chat:one"))
     }
 
+    @Test fun `open after close starts keeps the store usable`() = runBlocking {
+        val copies = store()
+        copies.open()
+        copies.write("chat:old", "old".toByteArray())
+        val closing = launch(start = CoroutineStart.UNDISPATCHED) { copies.close() }
+        copies.open()
+        closing.join()
+        val bytes = "new payload".toByteArray()
+        copies.write("chat:new", bytes)
+        assertArrayEquals(bytes, copies.read("chat:new")!!.bytes)
+    }
+
     @Test fun `open during a waiting close keeps the store usable`() = runBlocking {
         val copies = store()
         copies.open()
@@ -139,6 +151,18 @@ class SavedCopiesTest {
         copies.deleteAll()
         copies.write("chat:one", "payload".toByteArray())
         assertFalse(accountDir().exists())
+    }
+
+    @Test fun `open after deleteAll starts keeps the store usable`() = runBlocking {
+        val copies = store()
+        copies.open()
+        copies.write("chat:old", "old".toByteArray())
+        val deleting = launch(start = CoroutineStart.UNDISPATCHED) { copies.deleteAll() }
+        copies.open()
+        deleting.join()
+        val bytes = "new payload".toByteArray()
+        copies.write("chat:new", bytes)
+        assertArrayEquals(bytes, copies.read("chat:new")!!.bytes)
     }
 
     @Test fun `closed store ignores reads and writes`() = runBlocking {
