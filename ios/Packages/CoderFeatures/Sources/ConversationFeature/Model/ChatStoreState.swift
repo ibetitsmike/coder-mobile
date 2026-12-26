@@ -252,6 +252,17 @@ public struct ChatStoreState: Sendable {
         deliveredQueuedIDs = Set(page.messages.compactMap(\.queuedMessageID))
     }
 
+    /// Replaces history after a server restore, whose message IDs and snapshot
+    /// version can be lower. Only pending requests not yet accepted survive;
+    /// history-derived IDs and replies are rebuilt from `page`.
+    public mutating func replaceHistory(with page: ChatMessagesResponse) {
+        highestMessageID = 0
+        receivedQueuedIDs = []
+        unconfirmedReplies = []
+        pendingEntries.removeAll { $0.accepted != nil }
+        seed(page)
+    }
+
     /// `writeMessages` (`chatStore.ts:360-392`): an identical message is a
     /// no-op and a changed one replaces the held copy.
     private mutating func writeMessages(_ messages: [ChatMessage]) {

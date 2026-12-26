@@ -12,15 +12,47 @@ private struct FixedToken: CredentialProvider {
     func refreshedToken(after failedToken: String) async throws -> String { "t" }
 }
 
-/// Opens every connection, sends `frames(attempt)` back to back and keeps
-/// it open, as a server does between batches.
+private struct PageFetchFailure: Error {}
+
+private final class PageFetchScript: @unchecked Sendable {
+    private let lock = NSLock()
+    private var calls = 0
+    private let pages: [ChatMessagesResponse]
+    private let failingCalls: Set<Int>
+
+    init(pages: [ChatMessagesResponse], failingCalls: Set<Int> = []) {
+        self.pages = pages
+        self.failingCalls = failingCalls
+    }
+
+    var count: Int { lock.withLock { calls } }
+
+    func fetch() throws -> ChatMessagesResponse {
+        let call = lock.withLock { () -> Int in
+            defer { calls += 1 }
+            return calls
+        }
+        guard call < pages.count, !failingCalls.contains(call) else { throw PageFetchFailure() }
+        return pages[call]
+    }
+}
+
+/// Opens connections unless `reject(attempt)` supplies a handshake close.
+/// Accepted connections send `frames(attempt)` back to back and stay open.
 private final class StayOpenConnector: WebSocketConnecting, @unchecked Sendable {
     private let lock = NSLock()
     private var recorded: [URLRequest] = []
     private var open = 0
     private let frames: @Sendable (Int) -> [String]
+    private let reject: @Sendable (Int) -> SocketClosed?
 
-    init(frames: @escaping @Sendable (Int) -> [String]) { self.frames = frames }
+    init(
+        frames: @escaping @Sendable (Int) -> [String],
+        reject: @escaping @Sendable (Int) -> SocketClosed? = { _ in nil }
+    ) {
+        self.frames = frames
+        self.reject = reject
+    }
 
     var requests: [URLRequest] { lock.withLock { recorded } }
     var liveConnections: Int { lock.withLock { open } }
@@ -35,9 +67,14 @@ private final class StayOpenConnector: WebSocketConnecting, @unchecked Sendable 
     func connect(_ request: URLRequest) -> AsyncThrowingStream<SocketSignal, any Error> {
         let attempt = lock.withLock { () -> Int in
             recorded.append(request)
-            open += 1
             return recorded.count - 1
         }
+        if let closed = reject(attempt) {
+            return AsyncThrowingStream { continuation in
+                continuation.finish(throwing: closed)
+            }
+        }
+        lock.withLock { open += 1 }
         let frames = frames(attempt)
         return AsyncThrowingStream { continuation in
             continuation.onTermination = { _ in self.lock.withLock { self.open -= 1 } }
@@ -61,21 +98,52 @@ private func queueUpdate(chatID: String, version: Int) -> String {
         try WireJSON.decoder.decode(Chat.self, from: Fixture.data("chat", "no-children"))
     }
 
+    private func makePage(chatID: String, version: Int, ids: [Int64]) -> ChatMessagesResponse {
+        let messages = ids.map {
+            ChatMessage(
+                id: $0,
+                chatID: chatID,
+                createdAt: Timestamp(date: Date(timeIntervalSince1970: 1)),
+                role: .user
+            )
+        }
+        return ChatMessagesResponse(
+            messages: messages,
+            queuedMessages: [],
+            hasMore: false,
+            snapshotVersion: version
+        )
+    }
+
+    private func sendAction(chatID: String, text: String) -> PendingAction {
+        .send(
+            chatID: chatID,
+            content: [.text(ChatTextPart(text: text))],
+            modelConfigID: nil,
+            busyBehavior: .queue
+        )
+    }
+
     /// A visit whose stream is the real `ReconnectingSocket` over `connector`.
-    private func visit(_ connector: StayOpenConnector) throws -> (ConversationModel, Task<Void, Never>) {
+    private func visit(
+        _ connector: StayOpenConnector,
+        fetch: ChatMessagesFetch? = nil
+    ) throws -> (ConversationModel, Task<Void, Never>) {
         let chat = try chat()
         let page = try Fixture.page("chat-messages", "no-children")
+        let fetchMessages: ChatMessagesFetch = fetch ?? { _, _, _ in page }
         let client = APIClient(baseURL: URL(string: "https://coder.example.com")!, credentials: FixedToken())
         let model = ConversationModel(
             chatID: chat.id,
             service: ConversationService(
                 getChat: { chat },
-                fetchMessages: { _, _, _ in page },
+                fetchMessages: fetchMessages,
                 streamEvents: { snapshotVersion, trigger in
                     let socket = ReconnectingSocket(
                         client: client,
                         makeRequest: { API.streamChat(chatID: chat.id, snapshotVersion: await snapshotVersion()) },
                         trigger: trigger,
+                        stopsOn: ConversationService.rejectsResume,
                         connector: connector,
                         sleep: { _ in }
                     ).events()
@@ -191,6 +259,136 @@ private func queueUpdate(chatID: String, version: Int) -> String {
         try await until { connector.liveConnections == 0 }
         try await Task.sleep(for: .milliseconds(100))
         #expect(connector.requests.count == 4)
+    }
+
+    @Test func aRejectedFirstHandshakeReloadsHistoryAndResumesAtItsVersion() async throws {
+        let chatID = try chat().id
+        let initial = makePage(chatID: chatID, version: 100, ids: [100, 101])
+        let restored = makePage(chatID: chatID, version: 20, ids: [2, 3])
+        let initialVersion = try #require(initial.snapshotVersion)
+        let restoredVersion = try #require(restored.snapshotVersion)
+        let fetches = PageFetchScript(pages: [initial, restored])
+        let connector = StayOpenConnector(
+            frames: { _ in [] },
+            reject: { attempt in attempt == 0 ? SocketClosed(httpStatus: 400) : nil }
+        )
+        let (model, run) = try visit(connector, fetch: { _, _, _ in try fetches.fetch() })
+        defer { run.cancel() }
+
+        try await until {
+            connector.requests.count == 2 && model.store?.state.syncedSnapshotVersion == restoredVersion
+        }
+        #expect(fetches.count == 2)
+        #expect(connector.handshakeVersions == [String(initialVersion), String(restoredVersion)])
+        #expect(model.store?.state.orderedMessageIDs == restored.messages.map(\.id))
+        #expect(model.store?.state.streamFailure == nil)
+        #expect(!model.isStreamStopped)
+    }
+
+    @Test func twoRejectedHandshakesStopUntilRetry() async throws {
+        let chatID = try chat().id
+        let initial = makePage(chatID: chatID, version: 100, ids: [100])
+        let restored = makePage(chatID: chatID, version: 20, ids: [2])
+        let initialVersion = try #require(initial.snapshotVersion)
+        let restoredVersion = try #require(restored.snapshotVersion)
+        let fetches = PageFetchScript(pages: [initial, restored])
+        let connector = StayOpenConnector(
+            frames: { _ in [] },
+            reject: { attempt in attempt < 2 ? SocketClosed(httpStatus: 400) : nil }
+        )
+        let (model, run) = try visit(connector, fetch: { _, _, _ in try fetches.fetch() })
+        defer { run.cancel() }
+
+        try await until {
+            model.isStreamStopped && fetches.count == 2 && connector.requests.count == 2
+        }
+        #expect(connector.handshakeVersions == [String(initialVersion), String(restoredVersion)])
+        #expect(model.store?.state.streamFailure?.message == L10n.string("conversation.stream.rejected"))
+
+        model.retryStream()
+        try await until {
+            connector.requests.count == 3 && model.store?.state.streamFailure == nil
+        }
+        #expect(fetches.count == 2)
+        #expect(connector.handshakeVersions == [String(initialVersion), String(restoredVersion), String(restoredVersion)])
+        #expect(!model.isStreamStopped)
+    }
+
+    @Test func aFailedReloadStopsAndRetryReopens() async throws {
+        let chatID = try chat().id
+        let initial = makePage(chatID: chatID, version: 100, ids: [100])
+        let restored = makePage(chatID: chatID, version: 20, ids: [2])
+        let fetches = PageFetchScript(pages: [initial, restored], failingCalls: [1])
+        let connector = StayOpenConnector(
+            frames: { _ in [] },
+            reject: { attempt in attempt == 0 ? SocketClosed(httpStatus: 400) : nil }
+        )
+        let (model, run) = try visit(connector, fetch: { _, _, _ in try fetches.fetch() })
+        defer { run.cancel() }
+
+        try await until {
+            model.isStreamStopped && fetches.count == 2 && connector.requests.count == 1
+        }
+        #expect(model.store?.state.streamFailure?.message == L10n.string("conversation.stream.rejected"))
+        #expect(model.store?.state.orderedMessageIDs == initial.messages.map(\.id))
+
+        model.retryStream()
+        try await until {
+            connector.requests.count == 2 && model.store?.state.streamFailure == nil
+        }
+        #expect(fetches.count == 2)
+        #expect(!model.isStreamStopped)
+    }
+
+    @Test func aRejectionAfterAnOpenReloadsAgain() async throws {
+        let chatID = try chat().id
+        let initial = makePage(chatID: chatID, version: 100, ids: [100])
+        let firstReload = makePage(chatID: chatID, version: 50, ids: [5])
+        let secondReload = makePage(chatID: chatID, version: 10, ids: [1])
+        let initialVersion = try #require(initial.snapshotVersion)
+        let firstVersion = try #require(firstReload.snapshotVersion)
+        let secondVersion = try #require(secondReload.snapshotVersion)
+        let fetches = PageFetchScript(pages: [initial, firstReload, secondReload])
+        let connector = StayOpenConnector(
+            frames: { attempt in attempt == 1 ? ["{not json"] : [] },
+            reject: { attempt in
+                (attempt == 0 || attempt == 2) ? SocketClosed(httpStatus: 400) : nil
+            }
+        )
+        let (model, run) = try visit(connector, fetch: { _, _, _ in try fetches.fetch() })
+        defer { run.cancel() }
+
+        try await until {
+            connector.requests.count == 4 && model.store?.state.syncedSnapshotVersion == secondVersion
+        }
+        #expect(fetches.count == 3)
+        #expect(connector.handshakeVersions == [
+            String(initialVersion), String(firstVersion), String(firstVersion), String(secondVersion)
+        ])
+        #expect(model.store?.state.orderedMessageIDs == secondReload.messages.map(\.id))
+        #expect(model.store?.state.streamFailure == nil)
+        #expect(!model.isStreamStopped)
+    }
+
+    @Test func replacingHistoryDropsOldMessagesAndAcceptedSends() {
+        let chatID = fixtureChatID
+        let oldPage = makePage(chatID: chatID, version: 100, ids: [90, 91])
+        let newPage = makePage(chatID: chatID, version: 2, ids: [1])
+        var state = ChatStoreState()
+        state.seed(oldPage)
+        let waiting = state.beginPendingAction(sendAction(chatID: chatID, text: "waiting"))
+        let replied = state.beginPendingAction(sendAction(chatID: chatID, text: "replied"))
+        state.acceptPendingSend(
+            actionID: replied,
+            reply: CreateChatMessageResponse(queuedMessageID: 999)
+        )
+
+        state.replaceHistory(with: newPage)
+
+        #expect(state.syncedSnapshotVersion == 2)
+        #expect(state.orderedMessageIDs == [1])
+        #expect(state.messagesByID[90] == nil)
+        #expect(state.pendingEntries.map(\.actionID) == [waiting])
     }
 
     /// Visit 1 is left during its page fetch, which ignores the cancel (a
