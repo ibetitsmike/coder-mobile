@@ -18,6 +18,10 @@
     <string name="git_no_pushed">No pushed changes yet</string>
     <string name="git_no_diff">No file changes to display.</string>
     <string name="git_loading">Loading diff</string>
+    <string name="git_sign_in_title">%1$s authentication required</string>
+    <string name="git_sign_in_owner">Your %1$s account is not linked, or its authorization expired or was revoked. Log in to view this diff.</string>
+    <string name="git_sign_in_viewer">The chat owner must log in with %1$s before this diff can be shown.</string>
+    <string name="git_sign_in">Log in with %1$s</string>
     <string name="git_split_diff">Show both sides</string>
     <string name="git_show_diff">Show diff</string>
     <string name="git_commit">Commit</string>
