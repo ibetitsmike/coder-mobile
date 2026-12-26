@@ -187,7 +187,9 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
             if (!demo) {
                 Text(stringResource(R.string.lock_group), style = type.label, color = colors.contentSecondary)
                 SwitchGroup(listOf(SwitchRowSpec(R.string.lock_title, R.string.lock_sub,
-                    secure && account.lockEnabled, secure, account::lock)))
+                    secure && account.lockEnabled, secure, account::lock),
+                    SwitchRowSpec(R.string.keep_chats_title, R.string.keep_chats_sub,
+                        account.keepsChats, true, account::keepChats)))
             }
             ChoiceField(stringResource(R.string.settings_theme), Appearance.entries, account.appearance, text = { option ->
                 stringResource(when (option) {

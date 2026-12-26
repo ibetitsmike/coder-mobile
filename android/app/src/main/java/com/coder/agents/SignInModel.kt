@@ -26,6 +26,7 @@ import com.coder.agents.auth.Session
 import com.coder.agents.auth.SessionExpired
 import com.coder.agents.auth.appLockKey
 import com.coder.agents.auth.callbackUri
+import com.coder.agents.auth.keepChatsKey
 import com.coder.agents.auth.optionalRequest
 import com.coder.agents.auth.preferences
 import com.coder.agents.auth.send
@@ -115,13 +116,16 @@ internal class SignedIn(
     var lockEnabled by mutableStateOf(prefs.getBoolean(appLockKey, false))
         private set
 
+    var keepsChats by mutableStateOf(prefs.getBoolean(keepChatsKey, true))
+        private set
+
     /** Windows on screen past the app lock. One opened from them needs no second unlock. */
     var unlockedWindows = 0
         private set
 
     fun windowUnlocked() {
         unlockedWindows++
-        if (unlockedWindows == 1) copies?.open()
+        if (unlockedWindows == 1 && keepsChats) copies?.open()
     }
 
     fun windowLeft() {
@@ -134,6 +138,13 @@ internal class SignedIn(
         lockEnabled = value
         prefs.edit { putBoolean(appLockKey, value) }
         if (!value) chats.attentionChanges.trySend(Unit)
+    }
+
+    fun keepChats(value: Boolean) {
+        if (keepsChats == value) return
+        keepsChats = value
+        prefs.edit { putBoolean(keepChatsKey, value) }
+        if (value) copies?.open() else scope.launch { copies?.deleteAll() }
     }
 
     fun choose(value: Appearance) {
