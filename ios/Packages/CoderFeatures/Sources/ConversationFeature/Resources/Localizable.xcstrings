@@ -3763,6 +3763,17 @@
         }
       }
     },
+    "newChat.workspace.create": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New workspace"
+          }
+        }
+      }
+    },
     "newChat.workspace.empty": {
       "extractionState": "manual",
       "localizations": {

@@ -29,6 +29,14 @@ public struct WorkspacesService: Sendable {
         _ templateVersionID: String, _ ownerID: String, _ values: [WorkspaceBuildParameter]
     ) async throws -> DynamicParametersResponse
 
+    // Creating a workspace.
+    public var presets: @Sendable (_ templateVersionID: String) async throws -> [TemplateVersionPreset]
+    public var externalAuth: @Sendable (_ templateVersionID: String, _ userID: String) async throws -> [TemplateVersionExternalAuth]
+    /// The organizations of `organizationIDs` the user may create a
+    /// workspace of their own in.
+    public var creatableOrganizations: @Sendable (_ organizationIDs: Set<String>, _ userID: String) async throws -> Set<String>
+    public var createWorkspace: @Sendable (_ userID: String, CreateWorkspaceRequest) async throws -> Workspace
+
     // Builds.
     public var build: @Sendable (_ owner: String, _ name: String, _ number: Int) async throws -> WorkspaceBuild
     /// A page of the build history, newest first.
@@ -86,6 +94,12 @@ public struct WorkspacesService: Sendable {
         evaluateParameters: @escaping @Sendable (String, String, [WorkspaceBuildParameter]) async throws -> DynamicParametersResponse = { _, _, _ in
             DynamicParametersResponse(id: 1, parameters: [])
         },
+        presets: @escaping @Sendable (String) async throws -> [TemplateVersionPreset] = { _ in [] },
+        externalAuth: @escaping @Sendable (String, String) async throws -> [TemplateVersionExternalAuth] = { _, _ in [] },
+        creatableOrganizations: @escaping @Sendable (Set<String>, String) async throws -> Set<String> = { _, _ in [] },
+        createWorkspace: @escaping @Sendable (String, CreateWorkspaceRequest) async throws -> Workspace = { _, _ in
+            throw URLError(.unsupportedURL)
+        },
         build: @escaping @Sendable (String, String, Int) async throws -> WorkspaceBuild = { _, _, _ in throw URLError(.unsupportedURL) },
         builds: @escaping @Sendable (String, Int, Int) async throws -> [WorkspaceBuild] = { _, _, _ in [] },
         start: @escaping @Sendable (String, String) async throws -> WorkspaceBuild = { _, _ in throw URLError(.unsupportedURL) },
@@ -128,6 +142,10 @@ public struct WorkspacesService: Sendable {
         self.resolveAutostart = resolveAutostart
         self.buildParameters = buildParameters
         self.evaluateParameters = evaluateParameters
+        self.presets = presets
+        self.externalAuth = externalAuth
+        self.creatableOrganizations = creatableOrganizations
+        self.createWorkspace = createWorkspace
         self.build = build
         self.builds = builds
         self.start = start
@@ -175,6 +193,14 @@ public struct WorkspacesService: Sendable {
             evaluateParameters: { version, owner, values in
                 try await client.send(API.evaluateDynamicParameters(templateVersionID: version, ownerID: owner, buildParameters: values))
             },
+            presets: { try await client.send(API.getTemplateVersionPresets(versionID: $0)) ?? [] },
+            externalAuth: { try await client.send(API.getTemplateVersionExternalAuth(versionID: $0, userID: $1)) },
+            creatableOrganizations: { ids, userID in
+                guard !ids.isEmpty else { return [] }
+                let allowed = try await client.send(API.checkAuthorization(.createWorkspace(organizationIDs: ids, ownerID: userID)))
+                return ids.filter { allowed[$0] == true }
+            },
+            createWorkspace: { try await client.send(API.createWorkspace(userID: $0, request: $1)) },
             build: { owner, name, number in
                 try await client.send(API.getWorkspaceBuildByNumber(username: owner, workspaceName: name, buildNumber: number))
             },

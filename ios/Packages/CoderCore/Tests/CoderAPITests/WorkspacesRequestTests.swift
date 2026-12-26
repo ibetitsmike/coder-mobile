@@ -21,6 +21,36 @@ struct WorkspacesRequestTests {
         )
     }
 
+    @Test("createWorkspace sends the version, name, values and preset (api.ts:1568-1578)")
+    func create() {
+        expectGolden(
+            API.createWorkspace(userID: "u1", request: CreateWorkspaceRequest(
+                templateVersionID: "v1", name: "web", richParameterValues: [.init(name: "region", value: "eu")], templateVersionPresetID: "p1"
+            )),
+            method: "POST",
+            url: "\(base)/api/v2/users/u1/workspaces",
+            body: #"{"name":"web","rich_parameter_values":[{"name":"region","value":"eu"}],"template_version_id":"v1","template_version_preset_id":"p1"}"#
+        )
+    }
+
+    @Test("The create form's reads: presets, external sign-ins and permission by organization")
+    func createReads() throws {
+        expectGolden(
+            API.getTemplateVersionPresets(versionID: "v1"), method: "GET", url: "\(base)/api/v2/templateversions/v1/presets"
+        )
+        expectGolden(
+            API.getTemplateVersionExternalAuth(versionID: "v1", userID: "u1"),
+            method: "GET", url: "\(base)/api/v2/templateversions/v1/external-auth?user_id=u1"
+        )
+        let checks = AuthorizationRequest.createWorkspace(organizationIDs: ["o1"], ownerID: "u1").checks
+        #expect(checks["o1"]?.action == .create)
+        #expect(checks["o1"]?.object == AuthorizationObject(resourceType: .workspace, ownerID: "u1", organizationID: "o1"))
+        // A version without presets, and a preset without parameters.
+        #expect(try JSONDecoder().decode([TemplateVersionPreset]?.self, from: Data("null".utf8)) == nil)
+        let preset = try JSONDecoder().decode(TemplateVersionPreset.self, from: Data(#"{"ID":"p","Name":"P","Parameters":null,"Default":true}"#.utf8))
+        #expect(preset.isDefault && preset.parameters.isEmpty)
+    }
+
     @Test("getWorkspaces drops an empty q like getURLWithSearchParams")
     func listEmptyQuery() {
         expectGolden(

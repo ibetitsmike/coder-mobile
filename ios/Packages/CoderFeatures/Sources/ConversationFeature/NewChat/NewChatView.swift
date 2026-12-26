@@ -752,6 +752,8 @@ private struct ChatAccessDeniedAlert: View {
 private struct NewChatWorkspacePicker: View {
     @Bindable var model: NewChatModel
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.newWorkspaceFlow) private var newWorkspace
+    @State private var isCreating = false
 
     var body: some View {
         NavigationStack {
@@ -759,7 +761,8 @@ private struct NewChatWorkspacePicker: View {
                 workspaces: model.pickerWorkspaces,
                 selectedID: model.selectedWorkspaceID,
                 isSelectable: model.isWorkspaceSelectable,
-                footer: L10n.string("newChat.workspace.footer")
+                footer: L10n.string("newChat.workspace.footer"),
+                onCreate: newWorkspace?.isAvailable(model.newWorkspaceOrganizationID) == true ? { isCreating = true } : nil
             ) { workspace in
                 model.toggleWorkspace(workspace)
                 dismiss()
@@ -769,6 +772,16 @@ private struct NewChatWorkspacePicker: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(L10n.string("attachment.done")) { dismiss() }
+                }
+            }
+            .task { await newWorkspace?.prepare() }
+            .sheet(isPresented: $isCreating) {
+                // The draft stays, with the new workspace attached to it.
+                newWorkspace?.content(model.newWorkspaceOrganizationID) { workspace in
+                    Task {
+                        await model.attachCreatedWorkspace(workspace)
+                        dismiss()
+                    }
                 }
             }
         }

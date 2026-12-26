@@ -4,6 +4,7 @@ import SwiftUI
 struct WorkspaceSidebarHeader: View {
     let model: WorkspacesListModel
     let batch: WorkspaceBatchModel?
+    var onCreate: (() -> Void)?
     @Binding var searchText: String
     let searchFocus: FocusState<Bool>.Binding
     let focusList: () -> Void
@@ -17,6 +18,16 @@ struct WorkspaceSidebarHeader: View {
                     .foregroundStyle(CoderColor.contentPrimary)
                     .accessibilityAddTraits(.isHeader)
             } trailing: {
+                if let onCreate {
+                    Button(action: onCreate) {
+                        Image(systemName: "plus")
+                            .frame(width: CoderMetrics.touchTarget, height: CoderMetrics.touchTarget)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .hoverEffect(.highlight)
+                    .accessibilityLabel(L10n.string("create.title"))
+                }
                 if let batch {
                     Button {
                         if batch.isSelecting { batch.end() } else { batch.begin() }
