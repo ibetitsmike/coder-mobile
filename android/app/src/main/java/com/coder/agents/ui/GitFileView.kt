@@ -116,8 +116,8 @@ internal fun GitFileView(current: DiffFile, comment: LineComment?, pending: List
                 !expanded && file.large -> OutlinedButton(onClick = { expanded = true }) {
                     Text(stringResource(R.string.git_show_diff))
                 }
-                !split -> GitDiff(shown, null, pending, comment, editable && comment == null, list, horizontal, opener.loading, expand, onChange)
-                rows != null -> GitDiff(shown, rows, pending, comment, editable && comment == null, list, horizontal, opener.loading, expand, onChange)
+                !split -> GitDiff(shown, null, pending, comment, editable && comment == null, list, horizontal, opener, expand, onChange)
+                rows != null -> GitDiff(shown, rows, pending, comment, editable && comment == null, list, horizontal, opener, expand, onChange)
             }
         }
         if (comment != null) GitComment(comment, editable, onChange, onAdd)
@@ -180,7 +180,7 @@ private suspend fun DiffFile.words(context: Context): Map<Int, List<IntRange>> {
 
 @Composable
 private fun GitDiff(shown: ShownDiff, split: List<SplitRow>?, pending: List<LineComment>, comment: LineComment?, editable: Boolean,
-    list: LazyListState, horizontal: ScrollState, loading: HiddenLines?, onExpand: (HiddenLines, start: Boolean, end: Boolean) -> Unit,
+    list: LazyListState, horizontal: ScrollState, opener: LineOpener, onExpand: (HiddenLines, start: Boolean, end: Boolean) -> Unit,
     onSelect: (LineComment) -> Unit) {
     val file = shown.file
     val markers = remember(file, pending) { file.markedLines(pending) }
@@ -239,7 +239,7 @@ private fun GitDiff(shown: ShownDiff, split: List<SplitRow>?, pending: List<Line
             @Composable
             fun hidden(index: Int): Boolean {
                 val lines = shown.hidden[index] ?: return false
-                HiddenLinesRow(lines, Modifier.width(width), loading = lines == loading) { start, end -> onExpand(lines, start, end) }
+                HiddenLinesRow(lines, Modifier.width(width), loading = lines == opener.loading, opener.failure?.takeIf { it.at == lines }) { start, end -> onExpand(lines, start, end) }
                 return true
             }
             if (split == null) LazyColumn(Modifier.fillMaxSize().horizontalScroll(horizontal).then(range), state = list) {

@@ -1,11 +1,11 @@
 package com.coder.agents.ui
 
 import android.content.Context
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -23,8 +23,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.coder.agents.R
 import com.coder.agents.auth.HttpFailure
@@ -51,23 +53,31 @@ internal class LineOpener(private val file: DiffFile) {
     /** The stretch that waits for the file. */
     var loading by mutableStateOf<HiddenLines?>(null)
         private set
+    /** Why the last tap opened nothing. */
+    var failure by mutableStateOf<LineFailure?>(null)
+        private set
 
     suspend fun open(context: Context, read: (suspend (String) -> WorkspaceText)?, hidden: HiddenLines, start: Boolean, end: Boolean) {
         if (loading != null) return
+        failure = null
         if (text == null) {
             if (read == null) return
             loading = hidden
             try {
                 val loaded = read(file.path)
                 if (!withContext(Dispatchers.Default) { file.matches(loaded) }) {
-                    return context.fail(context.getString(R.string.git_file_changed), context.getString(R.string.git_file_changed_detail))
+                    failure = LineFailure(hidden, context.getString(R.string.git_file_changed), context.getString(R.string.git_file_changed_detail))
+                    return
                 }
                 text = loaded
             } catch (error: IOException) {
                 val http = error as? HttpFailure
-                return context.fail(http?.apiMessage?.ifBlank { null } ?: context.getString(R.string.git_file_failed), http?.detail)
+                failure = LineFailure(hidden, http?.apiMessage?.ifBlank { null } ?: context.getString(R.string.git_file_failed),
+                    http?.detail?.ifBlank { null })
+                return
             } catch (_: JSONException) {
-                return context.fail(context.getString(R.string.git_file_failed), null)
+                failure = LineFailure(hidden, context.getString(R.string.git_file_failed), null)
+                return
             } finally {
                 loading = null
             }
@@ -79,10 +89,9 @@ internal class LineOpener(private val file: DiffFile) {
             fromEnd = before.fromEnd + if (end) step else 0,
         ))
     }
-
-    private fun Context.fail(message: String, detail: String?) =
-        Toast.makeText(this, listOfNotNull(message, detail?.ifBlank { null }).joinToString("\n"), Toast.LENGTH_LONG).show()
 }
+
+internal data class LineFailure(val at: HiddenLines, val message: String, val detail: String?)
 
 /** A diff with its opened lines, and all that the rows need from it. [rows] is null until it is worked out. */
 internal class ShownDiff(val file: DiffFile, val hidden: Map<Int, HiddenLines> = emptyMap(), val rows: List<SplitRow>? = null,
@@ -90,7 +99,7 @@ internal class ShownDiff(val file: DiffFile, val hidden: Map<Int, HiddenLines> =
 
 /** @pierre/diffs' separator: one tap opens a short stretch, a long one opens in steps from either end. */
 @Composable
-internal fun HiddenLinesRow(lines: HiddenLines, modifier: Modifier, loading: Boolean, onOpen: (start: Boolean, end: Boolean) -> Unit) {
+internal fun HiddenLinesRow(lines: HiddenLines, modifier: Modifier, loading: Boolean, failure: LineFailure?, onOpen: (start: Boolean, end: Boolean) -> Unit) {
     val colors = CoderTheme.colors
     val style = CoderTheme.type.bodySmall
     val step = expandedAtOnce
@@ -116,7 +125,11 @@ internal fun HiddenLinesRow(lines: HiddenLines, modifier: Modifier, loading: Boo
             lines.last -> icon(R.drawable.ic_down)
             else -> icon(R.drawable.ic_chevrons_up_down)
         }
-        Text(label, Modifier.weight(1f, fill = false), style = style, color = colors.contentSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Column(Modifier.weight(1f, fill = false).padding(vertical = 6.dp)) {
+            Text(label, style = style, color = colors.contentSecondary)
+            if (failure != null) Text(listOfNotNull(failure.message, failure.detail).joinToString(" "),
+                Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = style, color = colors.contentDestructive)
+        }
         if (lines.inSteps && !loading) TextButton(onClick = { onOpen(true, true) }) {
             Text(stringResource(R.string.git_expand_all), style = style)
         }
