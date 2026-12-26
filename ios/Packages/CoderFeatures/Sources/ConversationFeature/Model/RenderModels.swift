@@ -163,6 +163,8 @@ public struct ParsedMessageEntry: Hashable, Sendable, Identifiable {
     /// IDs of the messages folded into this entry when consecutive
     /// `read_file` runs are merged into one row.
     public var mergedFrom: [Int64]?
+    /// When the newest merged message was created, as `message` is the oldest.
+    var latestCreatedAt: Timestamp?
 
     public var id: Int64 { message.id }
 }
