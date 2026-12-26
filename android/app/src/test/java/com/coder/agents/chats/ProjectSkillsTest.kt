@@ -157,6 +157,7 @@ class ProjectSkillsTest {
         assertEquals("plain text goes on", parse("name: a", "description: plain text", "  goes on").description)
         assertEquals("a \"b\" \\ é", parse("name: a", "description: \"a \\\"b\\\" \\\\ \\u00e9\"").description)
         assertNull(parse("name: a", "disable-model-invocation: \"true\"").modelInvocable)
+        assertEquals(true, parse("name: a", "disable-model-invocation: false").modelInvocable)
         assertEquals(false, parse("name: a", "disable-model-invocation: true # manual only", "").modelInvocable)
         assertEquals(false, parse("name: a", "disable-model-invocation:", "  true").modelInvocable)
         assertEquals("A \uD83D\uDE00 é\tz", parse("name: a", """description: "\x41 \U0001F600 \u00e9\tz"""").description)

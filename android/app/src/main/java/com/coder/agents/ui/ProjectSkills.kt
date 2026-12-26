@@ -226,7 +226,7 @@ private fun SkillRow(
 }
 
 @Composable
-private fun SkillBadge(label: String) {
+internal fun SkillBadge(label: String) {
     val colors = CoderTheme.colors
     Text(
         label,
@@ -383,7 +383,7 @@ private fun SkillEditorFields(editor: ProjectSkillEditor) {
 }
 
 @Composable
-private fun SkillSwitch(title: Int, help: Int, checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
+internal fun SkillSwitch(title: Int, help: Int, checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
     Row(
         Modifier.fillMaxWidth().toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onChange),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
