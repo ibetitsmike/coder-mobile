@@ -1,6 +1,7 @@
 package com.coder.agents.conversation
 
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -76,6 +77,17 @@ class SpawnModelTest {
         assertEquals("low", clamped.effort(null))
         assertEquals("low", clamped.effort("low"))
         assertNull(SpawnModel.decode(body(default = "low", max = "ultra"), "m1")!!.effort("high"))
+    }
+
+    @Test fun `the levels the server offers win over the configured bounds`() {
+        fun model(levels: String, default: String?) = SpawnModel.decode(JSONObject(body(default = "low", max = "medium"))
+            .put("reasoning_efforts", JSONArray(levels)).put("default_reasoning_effort", default).toString(), "m1")!!
+        val sparse = model("""["low","medium","xhigh"]""", "medium")
+        assertEquals("xhigh", sparse.effort("high"))
+        assertEquals("medium", sparse.effort(null))
+        assertEquals("xhigh", model("""["low","xhigh"]""", null).effort(null))
+        assertNull(model("""["none","low"]""", "none").effort(null))
+        assertNull(model("[]", null).effort("high"))
     }
 
     @Test fun `effort returns nothing when the effective value is none`() {

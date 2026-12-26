@@ -30,8 +30,24 @@ internal data class ChatModel(
 
     fun matches(query: String) = search.contains(query.trim(), ignoreCase = true)
 
-    fun effort(requested: String?): String? = requested?.takeIf { it in efforts }
-        ?: defaultEffort?.takeIf { it in efforts } ?: efforts.lastOrNull()
+    fun effort(requested: String?) = resolveEffort(requested, efforts, defaultEffort)
+}
+
+// Lowest first (codersdk.ChatModelReasoningEffortValues).
+internal val effortScale = listOf("none", "minimal", "low", "medium", "high", "xhigh", "max")
+
+/**
+ * The level the server runs a request at (resolveReasoningEffort in
+ * reasoningEffort.ts): the lowest offered one that is not below the request,
+ * else the highest. A level the scale does not have counts only if it is offered.
+ */
+internal fun resolveEffort(requested: String?, efforts: List<String>, default: String?): String? {
+    val wanted = effortScale.indexOf(requested)
+    return when {
+        requested != null && requested in efforts -> requested
+        wanted >= 0 -> efforts.firstOrNull { effortScale.indexOf(it) >= wanted } ?: efforts.lastOrNull()
+        else -> default?.takeIf { it in efforts } ?: efforts.lastOrNull()
+    }
 }
 
 internal data class ModelCatalog(

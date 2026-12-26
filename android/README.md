@@ -461,7 +461,8 @@ root override when applicable. Tap the model name to choose another model.
 **Recent** lists the last three models you sent a message with on this device.
 The model list stays open so you can adjust **Effort** at the bottom when
 supported. Tap the checkmark to close it. Bars beside the model name show
-the effort. Long names are shortened to leave room for actions. You can
+the effort. If a model no longer offers your level, the next higher one it offers
+applies, else its highest, as on the server. Long names are shortened to leave room for actions. You can
 answer questions in the conversation, provide your own answer or review a
 proposed plan before tapping Implement.
 
