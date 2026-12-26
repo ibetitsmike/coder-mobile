@@ -22,6 +22,7 @@
     <string name="conversation_retrying">Retrying request shortly.</string>
     <string name="conversation_interrupting">Interrupting</string>
     <string name="conversation_running">Running</string>
+    <string name="conversation_was_working">Was working</string>
     <string name="tool_policy">Modified by policy</string>
     <string name="tool_media_image">Image from tool result</string>
     <string name="tool_media_unavailable">%1$s content is not previewable.</string>

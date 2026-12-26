@@ -149,9 +149,9 @@ internal fun ConversationRoute(feed: ConversationFeed, onBack: () -> Unit, actio
 }
 
 @Composable
-private fun statusAnnouncement(chatId: String?, status: ChatStatus): String? {
+private fun statusAnnouncement(chatId: String?, status: ChatStatus?): String? {
     var previous by remember(chatId) { mutableStateOf<ChatStatus?>(null) }
-    val finished = remember(chatId, status) { previous == ChatStatus.Running && status.finished }
+    val finished = remember(chatId, status) { previous == ChatStatus.Running && status?.finished == true }
     SideEffect { previous = status }
     return when {
         status == ChatStatus.RequiresAction -> stringResource(R.string.conversation_needs_you)
@@ -215,8 +215,10 @@ internal fun ConversationScreen(view: ConversationView, onBack: (() -> Unit)?, o
                         }
                         Text(view.record?.title.orEmpty(), style = type.barTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    view.status?.let { status ->
-                        val label = chatStatus(status) ?: status.wire
+                    if (view.status != null || view.wasWorking) {
+                        val status = view.status
+                        val label = status?.let { chatStatus(it) ?: it.wire }
+                            ?: stringResource(R.string.conversation_was_working)
                         val announcement = statusAnnouncement(feed?.id, status)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(label, Modifier.semantics {

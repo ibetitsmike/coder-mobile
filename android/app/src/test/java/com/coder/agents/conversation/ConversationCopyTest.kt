@@ -3,6 +3,7 @@ package com.coder.agents.conversation
 import com.coder.agents.answer
 import com.coder.agents.auth.JvmCopyKeyStore
 import com.coder.agents.auth.SavedCopies
+import com.coder.agents.chats.ChatStatus
 import com.coder.agents.testAccount
 import com.coder.agents.testSession
 import java.io.File
@@ -30,7 +31,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -426,4 +429,149 @@ class ConversationCopyTest {
             assertNull(copies.read("chat:c"))
         }
     }
+
+    @Test fun `a saved running status waits for the chat to be read again`() = runBlocking {
+        saveCopy(copyPage().put("chat", JSONObject(titled("Saved", "running"))))
+        val recordStarted = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val feed = feed(loadRecord = {
+            recordStarted.countDown()
+            check(release.await(5, TimeUnit.SECONDS))
+            200 to titled("Current", "running")
+        }) { 404 to "" }
+        withTimeout(6000) {
+            val job = launch { feed.run() }
+            try {
+                opened.receive()
+                val saved = feed.view.first { it.copiedAt != null }
+                assertNull(saved.status)
+                assertFalse(saved.active)
+                assertTrue(saved.wasWorking)
+                check(recordStarted.await(5, TimeUnit.SECONDS))
+                release.countDown()
+                val current = feed.view.first { it.copiedAt == null && it.record?.title == "Current" }
+                assertEquals(ChatStatus.Running, current.status)
+                assertFalse(current.wasWorking)
+            } finally {
+                release.countDown()
+                job.cancelAndJoin()
+            }
+        }
+    }
+
+    @Test fun `a stream status makes a saved running chat live`() = runBlocking {
+        saveCopy(copyPage().put("chat", JSONObject(titled("Saved", "running"))))
+        val recordStarted = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val feed = feed(loadRecord = {
+            recordStarted.countDown()
+            check(release.await(5, TimeUnit.SECONDS))
+            200 to titled("Current", "running")
+        }) { 404 to "" }
+        withTimeout(6000) {
+            val job = launch { feed.run() }
+            try {
+                val socket = opened.receive()
+                feed.view.first { it.copiedAt != null }
+                check(recordStarted.await(5, TimeUnit.SECONDS))
+                socket.listener.onMessage(socket,
+                    """[{"type":"status","snapshot_version":8,"status":{"status":"running"}}]""")
+                val live = feed.view.first { it.copiedAt != null && it.history?.status == ChatStatus.Running }
+                assertEquals(ChatStatus.Running, live.status)
+                assertFalse(live.wasWorking)
+            } finally {
+                release.countDown()
+                job.cancelAndJoin()
+            }
+        }
+    }
+
+    @Test fun `a saved waiting status is not a working copy`() = runBlocking {
+        saveCopy(copyPage().put("chat", JSONObject(titled("Saved", "waiting"))))
+        val release = CountDownLatch(1)
+        val feed = feed(loadRecord = {
+            check(release.await(5, TimeUnit.SECONDS))
+            200 to titled("Current", "waiting")
+        }) { 404 to "" }
+        withTimeout(6000) {
+            val job = launch { feed.run() }
+            try {
+                val saved = feed.view.first { it.copiedAt != null }
+                assertEquals(ChatStatus.Waiting, saved.status)
+                assertFalse(saved.wasWorking)
+            } finally {
+                release.countDown()
+                job.cancelAndJoin()
+            }
+        }
+    }
+
+    @Test fun `a copy cut inside its last turn loads older messages once`() = runBlocking {
+        saveCopy(copyPage().put("turn_start_id", 20))
+        val recordStarted = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val messagePages = AtomicInteger()
+        val feed = feed(loadRecord = {
+            recordStarted.countDown()
+            check(release.await(5, TimeUnit.SECONDS))
+            200 to titled("Current")
+        }) { url ->
+            if (url.encodedPath == "/api/v2/chats/c/messages") {
+                messagePages.incrementAndGet()
+                200 to """{"messages":[{"id":10,"role":"user"}],"snapshot_version":7,"has_more":false}"""
+            } else 404 to ""
+        }
+        withTimeout(6000) {
+            val job = launch { feed.run() }
+            try {
+                feed.view.first { it.copiedAt != null }
+                check(recordStarted.await(5, TimeUnit.SECONDS))
+                assertEquals(0, messagePages.get())
+                release.countDown()
+                val loaded = feed.view.first {
+                    it.copiedAt == null && it.history?.messages?.map { message -> message.id } == listOf(10L, 30L)
+                }
+                assertEquals(listOf(10L, 30L), loaded.history?.messages?.map { message -> message.id })
+                assertEquals(1, messagePages.get())
+            } finally {
+                release.countDown()
+                job.cancelAndJoin()
+            }
+        }
+    }
+
+    @Test fun `a copy cut at its last turn does not load older messages`() = runBlocking {
+        saveCopy(copyPage().put("turn_start_id", 30))
+        val recordStarted = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val messageRequested = CountDownLatch(1)
+        val messagePages = AtomicInteger()
+        val feed = feed(loadRecord = {
+            recordStarted.countDown()
+            check(release.await(5, TimeUnit.SECONDS))
+            200 to titled("Current")
+        }) { url ->
+            if (url.encodedPath == "/api/v2/chats/c/messages") {
+                messagePages.incrementAndGet()
+                messageRequested.countDown()
+                200 to """{"messages":[{"id":10,"role":"user"}],"snapshot_version":7,"has_more":false}"""
+            } else 404 to ""
+        }
+        withTimeout(6000) {
+            val job = launch { feed.run() }
+            try {
+                feed.view.first { it.copiedAt != null }
+                check(recordStarted.await(5, TimeUnit.SECONDS))
+                assertEquals(0, messagePages.get())
+                release.countDown()
+                feed.view.first { it.copiedAt == null && it.record?.title == "Current" }
+                assertFalse(messageRequested.await(100, TimeUnit.MILLISECONDS))
+                assertEquals(0, messagePages.get())
+            } finally {
+                release.countDown()
+                job.cancelAndJoin()
+            }
+        }
+    }
+
 }

@@ -150,7 +150,9 @@ internal data class ConversationView(
     val uploadGate get() = record?.workspaceId?.let {
         workspace?.uploadGate(record.agent, starting) ?: if (workspaceFailed) UploadGate.Closed else UploadGate.Starting
     }
-    val status get() = history?.status ?: record?.status
+    /** The turn in the saved copy was not over. Whether it still runs is not known. */
+    val wasWorking get() = copiedAt != null && history?.status == null && record?.status?.active == true
+    val status get() = history?.status ?: record?.status?.takeUnless { wasWorking }
     val active get() = status?.active == true
     // The stream can end the turn before the record is read again.
     val queuedForCapacity get() = record?.queuedForCapacity == true && status == ChatStatus.Running
@@ -639,6 +641,11 @@ internal class ConversationFeed(
             launch { loadCapacity() }
             launch { previews?.load() }
             if (returning) launch {
+                val history = state.value.history
+                val turnStart = history?.turnStartId
+                val first = history?.messages?.firstOrNull()
+                // The size limit can cut a copy inside its last turn.
+                if (turnStart != null && first != null && turnStart < first.id) older()
                 val version = orderVersion
                 val preferences = preferences() ?: return@launch
                 state.update { view ->
