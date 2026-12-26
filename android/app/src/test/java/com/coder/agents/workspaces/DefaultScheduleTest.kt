@@ -197,6 +197,47 @@ class DefaultScheduleTest {
         assertEquals(listOf(R.string.default_schedule_saved, R.string.default_schedule_failed), announced)
     }
 
+    @Test fun `reopening settings keeps a failed schedule edit`() = runTest {
+        stored = """{"autostart_schedule":"","ttl_ms":28800000}"""
+        putStatus = 500
+        val model = model()
+        model.load()
+        model.stopAfter("4")
+        runCurrent()
+        model.flush()
+        advanceUntilIdle()
+        assertNotNull(model.saveError)
+        assertEquals(1, puts.size)
+        stored = """{"autostart_schedule":"","ttl_ms":28800000}"""
+
+        // This is the call SettingsScreen makes when it opens again.
+        val reads = gets.size
+        model.loadOrRefresh()
+        advanceUntilIdle()
+
+        assertEquals(reads + 1, gets.size)
+        assertEquals("4", model.form!!.autostop.hours)
+        assertNotNull(model.saveError)
+        putStatus = 200
+        model.save()
+        advanceUntilIdle()
+        assertEquals(2, puts.size)
+        assertEquals(14_400_000L, JSONObject(puts.last()).getLong("ttl_ms"))
+        assertNull(model.saveError)
+    }
+
+    @Test fun `opening after a failed first load can retry`() = runTest {
+        status = 500
+        val model = model()
+        model.loadOrRefresh()
+        assertNotNull(model.failure)
+        status = 200
+        model.loadOrRefresh()
+        assertNull(model.failure)
+        assertEquals(true, model.offered)
+        assertNotNull(model.form)
+    }
+
     @Test fun `an older deployment does not offer it`() = runTest {
         val model = model()
         status = 500

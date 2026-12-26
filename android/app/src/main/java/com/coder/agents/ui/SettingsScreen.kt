@@ -122,7 +122,7 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
             account.proxies.refetchIfStale()
         }
         launch {
-            account.defaultSchedule.load()
+            account.defaultSchedule.loadOrRefresh()
         }
         delay(settingsWait)
         waited = true

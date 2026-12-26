@@ -2003,7 +2003,8 @@ pinned commit. Android leads. The shared cases are in
   form. The row is hidden when the server answers 404.
 - **Saving:** edits save by themselves after 1 second, and at once when the
   page closes or the app goes to the background. An edit that is taken back is
-  not sent.
+  not sent. An edit whose save failed stays until it is saved or the app is
+  closed.
 - **Old copies:** before every PUT the app reads the schedule again and blocks
   a stale save. Returning to the foreground also reads without hiding the form.
   If the schedule changed somewhere else, the app shows the new values and says

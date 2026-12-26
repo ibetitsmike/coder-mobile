@@ -45,6 +45,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.coder.agents.R
 import com.coder.agents.ui.theme.CoderTheme
 import com.coder.agents.workspaces.AutostartForm
@@ -64,11 +65,13 @@ import kotlinx.coroutines.launch
 internal fun DefaultSchedulePage(model: DefaultScheduleModel, onBack: () -> Unit) {
     var attempt by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
-    LaunchedEffect(model, attempt) { if (model.form == null) model.load() }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle, model, attempt) {
+        lifecycle.repeatOnStart { model.loadOrRefresh() }
+    }
     LaunchedEffect(model) { model.loadWorkspaces() }
     LifecycleStartEffect(model) {
         model.shown = true
-        if (model.form != null) model.refresh()
         onStopOrDispose {
             model.shown = false
             model.flush()

@@ -182,6 +182,11 @@ internal class DefaultScheduleModel(private val session: Session, private val wr
         }
     }
 
+    /** Loads the first form, or refreshes without discarding an existing edit. */
+    suspend fun loadOrRefresh() {
+        if (form == null) load() else refresh()
+    }
+
     /** Reads for the foreground without discarding a form that is being edited. */
     fun refresh(): Job {
         val before = form
