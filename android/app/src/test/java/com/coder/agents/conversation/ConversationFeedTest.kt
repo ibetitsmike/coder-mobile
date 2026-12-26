@@ -619,13 +619,15 @@ class ConversationFeedTest {
                 olderAnswered.countDown()
                 200 to """{"messages":[{"id":5,"role":"user"}],"has_more":false}"""
             } else if (newestPages.incrementAndGet() == 1) 200 to
-                """{"messages":[{"id":30,"role":"user"}],"snapshot_version":10,"has_more":true}"""
+                """{"messages":[{"id":30,"role":"user"}],"snapshot_version":2,"has_more":true}"""
             else 200 to """{"messages":[{"id":10,"role":"user"}],"snapshot_version":2,"has_more":false}"""
         }
         withTimeout(8000) {
             val job = launch { feed.run() }
             val first = opened.receive()
-            feed.view.first { it.history?.version == 10L && it.composer.connected }
+            feed.view.first { it.history?.version == 2L && it.composer.connected }
+            first.listener.onMessage(first, """[{"type":"message","snapshot_version":10,"message":{"id":31,"role":"assistant"}}]""")
+            feed.view.first { it.history?.version == 10L }
             feed.older()
             feed.view.first { it.paging == Paging.Loading }
             olderStarted.await()
