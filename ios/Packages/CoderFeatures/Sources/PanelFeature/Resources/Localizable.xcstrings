@@ -56,6 +56,39 @@
         }
       }
     },
+    "diff.hidden.changed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The file does not match this diff."
+          }
+        }
+      }
+    },
+    "diff.hidden.changed.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close any open comment, refresh the diff, then try again."
+          }
+        }
+      }
+    },
+    "diff.hidden.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Failed to load the file."
+          }
+        }
+      }
+    },
     "diff.nextFile": {
       "extractionState": "manual",
       "localizations": {
