@@ -127,7 +127,7 @@ struct WorkspaceParametersScreen: View {
         Section {
             Button(action: model.submit) {
                 HStack(spacing: CoderMetrics.space8) {
-                    if model.submission != nil {
+                    if model.submission != nil || model.isEvaluatingSubmit {
                         ProgressView().tint(CoderColor.contentInvert)
                     }
                     Text(verbatim: model.submitLabel)

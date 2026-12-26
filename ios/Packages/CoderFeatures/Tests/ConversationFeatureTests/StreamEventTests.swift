@@ -134,6 +134,7 @@ struct StreamEventTests {
         #expect(replay.messageIDs.count == 10)
 
         let reset = #"[{"type":"history_reset","chat_id":"\#(chat)","history_reset":{"from_message_id":792291},"snapshot_version":30}]"#
+        let position = replay.store.state.historyPosition
         replay.feed(json: reset)
         #expect(replay.messageIDs == [792284, 792290])
         #expect(replay.effects.resets == 1)
@@ -141,7 +142,7 @@ struct StreamEventTests {
 
         // An older page requested before the reset could hold deleted rows.
         let older = ChatMessagesResponse(messages: [], queuedMessages: [], hasMore: false)
-        #expect(!replay.store.batchResult { $0.applyOlderPage(older, requestedAtResetVersion: 7) })
+        #expect(!replay.store.batchResult { $0.applyOlderPage(older, requestedAt: position) })
     }
 
     @Test("Parts after a completed turn are late leftovers and are dropped")

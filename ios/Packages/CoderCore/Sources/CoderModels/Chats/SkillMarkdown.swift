@@ -89,7 +89,11 @@ public enum SkillMarkdown {
         if name.isEmpty { throw SkillMarkdownError("Skill name is required.") }
         if body.isEmpty { throw SkillMarkdownError("Skill body is required.") }
         var values = SkillFormValues(name: name, description: description, body: body)
-        if attributes["disable-model-invocation"] == .bool(true) { values.modelInvocable = false }
+        // The web's `parseSkillMarkdown` and this iOS parser invert any boolean;
+        // other values leave `modelInvocable` unset.
+        if case .bool(let disabled)? = attributes["disable-model-invocation"] {
+            values.modelInvocable = !disabled
+        }
         return values
     }
 
