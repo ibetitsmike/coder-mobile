@@ -7,9 +7,14 @@ import java.nio.ByteBuffer
 import java.nio.file.Files
 import java.security.GeneralSecurityException
 import java.security.SecureRandom
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
@@ -56,11 +61,84 @@ class SavedCopiesTest {
         assertNull(copies.read("chat:secret"))
         now = 3_000
         copies.open()
+        copies.read("chat:any")
         assertFalse(File(accountDir(), ".leftover.tmp").exists())
         now = 4_000
         val copy = copies.read("chat:secret")!!
         assertArrayEquals(bytes, copy.bytes)
         assertEquals(2_000, copy.confirmedAt)
+    }
+
+    @Test fun `a new store reads a copy after open`() = runBlocking {
+        val older = store()
+        older.open()
+        older.write("chat:secret", "payload".toByteArray())
+        older.close()
+
+        val reopened = store()
+        reopened.open()
+        assertArrayEquals("payload".toByteArray(), reopened.read("chat:secret")!!.bytes)
+    }
+
+    @Test fun `a key that cannot be made is tried once per unlock`() = runBlocking {
+        keys.failWrap = true
+        val copies = store()
+        copies.open()
+        assertNull(copies.read("chat:one"))
+        copies.write("chat:one", "payload".toByteArray())
+        assertNull(copies.read("chat:one"))
+        assertEquals(1, keys.wrapCalls)
+
+        copies.open()
+        assertNull(copies.read("chat:one"))
+        assertEquals(2, keys.wrapCalls)
+    }
+
+    @Test fun `close prevents a later read from reopening`() = runBlocking {
+        val copies = store()
+        copies.open()
+        copies.write("chat:one", "payload".toByteArray())
+        copies.close()
+        assertNull(copies.read("chat:one"))
+    }
+
+    @Test fun `open during a waiting close keeps the store usable`() = runBlocking {
+        val copies = store()
+        copies.open()
+        copies.write("chat:old", "old".toByteArray())
+        copies.close()
+        keys.lost = true
+        val deleting = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        keys.onDelete = {
+            deleting.countDown()
+            check(release.await(5, TimeUnit.SECONDS))
+        }
+        copies.open()
+        val opening = launch(Dispatchers.IO) { copies.read("chat:any") }
+        check(deleting.await(5, TimeUnit.SECONDS))
+
+        val closing = launch(Dispatchers.IO, start = CoroutineStart.UNDISPATCHED) { copies.close() }
+        copies.open()
+        release.countDown()
+        opening.join()
+        closing.join()
+        keys.onDelete = null
+        keys.lost = true
+        keys.failWrap = true
+
+        val bytes = "new payload".toByteArray()
+        copies.write("chat:new", bytes)
+        assertArrayEquals(bytes, copies.read("chat:new")!!.bytes)
+    }
+
+    @Test fun `write after deleteAll does not recreate the folder`() = runBlocking {
+        val copies = store()
+        copies.open()
+        copies.write("chat:one", "payload".toByteArray())
+        copies.deleteAll()
+        copies.write("chat:one", "payload".toByteArray())
+        assertFalse(accountDir().exists())
     }
 
     @Test fun `closed store ignores reads and writes`() = runBlocking {
@@ -154,8 +232,10 @@ class SavedCopiesTest {
         copies.write("chat:one", "payload".toByteArray())
         val oldFiles = dataFiles()
         keys.lost = true
+        copies.close()
 
         copies.open()
+        copies.read("chat:any")
         assertTrue(keys.deleted.isNotEmpty())
         assertTrue(oldFiles.all { !it.exists() })
         assertTrue(dataFiles().isEmpty())
@@ -167,6 +247,7 @@ class SavedCopiesTest {
         copies.open()
         copies.write("chat:old", "old".toByteArray())
         keys.lost = true
+        copies.close()
         copies.open()
 
         val bytes = "new payload".toByteArray()
@@ -281,12 +362,34 @@ class SavedCopiesTest {
         keep.write("chat:keep", "keep".toByteArray())
         remove.write("chat:remove", "remove".toByteArray())
 
-        SavedCopies.cleanup(root, setOf("keep"), keys)
+        SavedCopies.cleanup(root, setOf("keep"), keys, clock = { now })
         assertTrue(accountDir("keep").exists())
         assertFalse(accountDir("remove").exists())
         assertEquals(1, keys.deleted.size)
         assertTrue(keys.deleted.single().endsWith("remove"))
         assertArrayEquals("keep".toByteArray(), keep.read("chat:keep")!!.bytes)
+    }
+
+    @Test fun `cleanup prunes a retained closed store without its key`() = runBlocking {
+        val base = 1_000_000L
+        now = base
+        val copies = store("keep")
+        copies.open()
+        copies.write("chat:old", "old".toByteArray())
+        val oldFile = dataFiles("keep").single()
+        now = base + 100
+        copies.write("chat:new", "new".toByteArray())
+        val newFile = dataFiles("keep").single { it != oldFile }
+        copies.close()
+        now = base + SavedCopies.MAX_AGE_MILLIS + 50
+
+        SavedCopies.cleanup(root, setOf("keep"), keys, clock = { now })
+
+        assertFalse(oldFile.exists())
+        assertTrue(newFile.exists())
+        assertTrue(File(accountDir("keep"), "key").isFile)
+        copies.open()
+        assertArrayEquals("new".toByteArray(), copies.read("chat:new")!!.bytes)
     }
 
     @Test fun `an unreadable file does not delete the others`() = runBlocking {
@@ -327,10 +430,14 @@ internal class JvmCopyKeyStore : CopyKeyStore {
     private val random = SecureRandom()
     val deleted = mutableListOf<String>()
     var lost = false
+    var failWrap = false
     var failDelete = false
+    var wrapCalls = 0
     var onDelete: (() -> Unit)? = null
 
     override fun wrap(dataKey: ByteArray, alias: String): ByteArray {
+        wrapCalls++
+        if (failWrap) throw IOException()
         if (lost) {
             wrappingKey = SecretKeySpec(ByteArray(32).also(random::nextBytes), "AES")
             lost = false

@@ -8,6 +8,7 @@ import java.io.*
 import java.nio.ByteBuffer
 import java.nio.file.*
 import java.security.*
+import java.util.concurrent.ConcurrentHashMap
 import javax.crypto.*
 import javax.crypto.spec.*
 import kotlinx.coroutines.*
@@ -33,35 +34,55 @@ internal class SavedCopies(
     private val alias = KEY_ALIAS_PREFIX + directory.name
     private var dataKey: ByteArray? = null
     private var nameKey: ByteArray? = null
+    @Volatile private var unlocked = false
+    private var tried = false
 
     constructor(context: Context, account: Account) : this(
         File(File(context.noBackupFilesDir, "copies"), copiesFolderName(account)), AndroidCopyKeyStore(),
         locked = { context.getSystemService(KeyguardManager::class.java).isDeviceLocked },
     )
 
-    suspend fun open() = withContext(Dispatchers.IO) { lock.withLock { openLocked() } }
+    fun open() {
+        tried = false
+        unlocked = true
+    }
 
-    suspend fun close() = withContext(Dispatchers.IO) { lock.withLock { clearKey() } }
+    suspend fun close() = withContext(Dispatchers.IO) {
+        unlocked = false
+        lock.withLock { if (!unlocked) clearKey() }
+    }
 
     suspend fun read(name: String): SavedCopy? = withContext(Dispatchers.IO) { lock.withLock {
-        val key = dataKey ?: return@withLock null
-        readLocked(name, key, nameKey!!)
+        if (!ready()) return@withLock null
+        readLocked(name, dataKey!!, nameKey!!)
     } }
 
     suspend fun write(name: String, bytes: ByteArray) = withContext(Dispatchers.IO) { lock.withLock {
-        val key = dataKey ?: return@withLock
-        try { writeLocked(name, bytes, key, nameKey!!) } catch (_: IOException) { }
+        if (!ready()) return@withLock
+        try { writeLocked(name, bytes, dataKey!!, nameKey!!) } catch (_: IOException) { }
     } }
 
     suspend fun delete(name: String) = withContext(Dispatchers.IO) { lock.withLock {
-        val key = nameKey ?: return@withLock
-        attempt { fileFor(name, key).delete() }
+        if (!ready()) return@withLock
+        attempt { fileFor(name, nameKey!!).delete() }
     } }
 
     suspend fun prune() =
         withContext(Dispatchers.IO) { lock.withLock { pruneLocked() } }
 
-    suspend fun deleteAll() = withContext(Dispatchers.IO) { lock.withLock { deleteAllLocked() } }
+    suspend fun deleteAll() = withContext(Dispatchers.IO) {
+        unlocked = false
+        lock.withLock { deleteAllLocked() }
+    }
+
+    private fun ready(): Boolean {
+        if (!unlocked) return false
+        if (dataKey == null && !tried) {
+            tried = true
+            openLocked()
+        }
+        return dataKey != null
+    }
 
     private fun openLocked() {
         if (locked()) { clearKey(); return }
@@ -134,7 +155,6 @@ internal class SavedCopies(
     }
 
     private fun pruneLocked() {
-        if (dataKey == null) return
         val entries = storedFiles()
         val cutoff = clock() - MAX_AGE_MILLIS
         val (expired, remaining) = entries.partition { it.confirmedAt <= cutoff }
@@ -211,16 +231,25 @@ internal class SavedCopies(
         const val MAX_ACCOUNT_BYTES = 50L * 1024 * 1024
         const val MAX_AGE_MILLIS = 30L * 24 * 60 * 60 * 1000
         private val cleanupLock = Mutex()
+        private val stores = ConcurrentHashMap<String, SavedCopies>()
+
+        fun of(context: Context, account: Account): SavedCopies {
+            val folder = copiesFolderName(account)
+            return stores.computeIfAbsent(folder) { SavedCopies(context.applicationContext, account) }
+        }
 
         suspend fun cleanup(context: Context, accounts: List<Account>) {
             val retained = accounts.mapTo(mutableSetOf(), ::copiesFolderName)
             cleanup(File(context.noBackupFilesDir, "copies"), retained, AndroidCopyKeyStore())
         }
 
-        suspend fun cleanup(root: File, retained: Set<String>, keyStore: CopyKeyStore) =
+        suspend fun cleanup(root: File, retained: Set<String>, keyStore: CopyKeyStore,
+            clock: () -> Long = { System.currentTimeMillis() }) =
             withContext(Dispatchers.IO) { cleanupLock.withLock {
-                root.listFiles().orEmpty().filter { it.isDirectory && it.name !in retained }.forEach {
-                    SavedCopies(it, keyStore).deleteAll()
+                root.listFiles().orEmpty().filter { it.isDirectory }.forEach {
+                    // Deleting an account's copies must also take the key from the store its chats use.
+                    val copies = stores[it.name] ?: SavedCopies(it, keyStore, clock = clock)
+                    if (it.name in retained) copies.prune() else copies.deleteAll()
                 }
             } }
     }
