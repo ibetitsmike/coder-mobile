@@ -133,11 +133,11 @@ public final class WorkspaceBuildDetailModel: Identifiable, Hashable {
         let values = try await service.buildParameters(build.id)
         guard !values.isEmpty else { return [] }
         let evaluated = try? await service.evaluateParameters(build.templateVersionID, build.workspaceOwnerID, values)
-        let known = await WorkspaceParametersModel.sorted(evaluated?.parameters ?? [])
+        let known = await ParameterForm.sorted(evaluated?.parameters ?? [])
         var rows: [Parameter] = []
         for parameter in known {
             guard let value = values.first(where: { $0.name == parameter.name })?.value else { continue }
-            let shown = await WorkspaceParametersModel.displayValue(value, parameter: parameter)
+            let shown = await ParameterForm.displayValue(value, parameter: parameter)
             rows.append(Parameter(
                 name: parameter.name,
                 title: parameter.displayName.isEmpty ? parameter.name : parameter.displayName,

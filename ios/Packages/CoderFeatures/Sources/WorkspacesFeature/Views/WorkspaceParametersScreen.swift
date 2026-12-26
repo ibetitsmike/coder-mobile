@@ -29,7 +29,7 @@ struct WorkspaceParametersScreen: View {
                 Section {
                     loadError.listRowBackground(Color.clear)
                 }
-            case .loaded where model.rows.isEmpty:
+            case .loaded where model.form.rows.isEmpty:
                 Section {
                     Text(L10n.string("parameters.empty"))
                         .coderTextStyle(.callout)
@@ -38,7 +38,7 @@ struct WorkspaceParametersScreen: View {
                 }
                 if !model.isForm { editSection }
             case .loaded:
-                let rows = model.rows
+                let rows = model.form.rows
                 if let note = model.versionNote {
                     // A header, so it starts where the parameters' intro does.
                     Section {
@@ -63,7 +63,7 @@ struct WorkspaceParametersScreen: View {
                     }
                 }
                 // A section each, so the cards keep the sections' spacing.
-                ForEach(Array(model.diagnostics.enumerated()), id: \.offset) { _, diagnostic in
+                ForEach(Array(model.form.diagnostics.enumerated()), id: \.offset) { _, diagnostic in
                     Section {
                         ParameterDiagnosticBox(diagnostic: diagnostic).cardListRow()
                     }
@@ -71,7 +71,7 @@ struct WorkspaceParametersScreen: View {
                 Section {
                     ForEach(rows) { row in
                         if model.isForm {
-                            WorkspaceParameterFieldView(row: row, model: model, revealed: $revealed).surfaceListRow()
+                            WorkspaceParameterFieldView(row: row, form: model.form, revealed: $revealed).surfaceListRow()
                         } else {
                             WorkspaceParameterRowView(row: row).surfaceListRow()
                         }
@@ -177,7 +177,7 @@ struct WorkspaceParametersScreen: View {
     /// The web explains each badge in a tooltip; a phone has no hover, so
     /// the explanations sit under the list for the badges it shows.
     @ViewBuilder
-    private func badgeHelp(_ rows: [WorkspaceParametersModel.Row]) -> some View {
+    private func badgeHelp(_ rows: [ParameterForm.Row]) -> some View {
         let help = [
             rows.contains(where: \.immutable)
                 ? (L10n.string("parameters.immutable"), CoderColor.warning, L10n.string("parameters.immutable.help")) : nil,
@@ -219,7 +219,7 @@ struct WorkspaceParametersScreen: View {
 
 /// `DynamicParameter.tsx` `ParameterLabel` and the value it holds.
 struct WorkspaceParameterRowView: View {
-    let row: WorkspaceParametersModel.Row
+    let row: ParameterForm.Row
 
     var body: some View {
         VStack(alignment: .leading, spacing: CoderMetrics.space4) {
@@ -257,7 +257,7 @@ struct WorkspaceParameterRowView: View {
 
 /// A value as the read-only screen shows it: dots for a masked one.
 struct WorkspaceParameterValueText: View {
-    let row: WorkspaceParametersModel.Row
+    let row: ParameterForm.Row
 
     var body: some View {
         if row.masked {

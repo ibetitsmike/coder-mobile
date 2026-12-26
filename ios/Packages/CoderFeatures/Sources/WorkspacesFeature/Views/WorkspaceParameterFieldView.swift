@@ -9,8 +9,8 @@ import SwiftUI
 /// One field of the form: `DynamicParameter.tsx`'s label, its control and
 /// its diagnostics.
 struct WorkspaceParameterFieldView: View {
-    let row: WorkspaceParametersModel.Row
-    let model: WorkspaceParametersModel
+    let row: ParameterForm.Row
+    let form: ParameterForm
     @Binding var revealed: Set<String>
 
     var body: some View {
@@ -57,11 +57,11 @@ struct WorkspaceParameterFieldView: View {
     }
 
     private var text: Binding<String> {
-        Binding(get: { row.rawValue }, set: { model.setValue($0, for: row.name) })
+        Binding(get: { row.rawValue }, set: { form.setValue($0, for: row.name) })
     }
 
     private var isOn: Binding<Bool> {
-        Binding(get: { row.rawValue == "true" }, set: { model.setValue($0 ? "true" : "false", for: row.name) })
+        Binding(get: { row.rawValue == "true" }, set: { form.setValue($0 ? "true" : "false", for: row.name) })
     }
 
     @ViewBuilder
@@ -90,7 +90,7 @@ struct WorkspaceParameterFieldView: View {
                 sections: [SelectSection(id: "options", options: options.map { SelectOption(id: $0.value.value, title: $0.name) })],
                 selectedID: row.rawValue,
                 isDisabled: row.disabled,
-                onSelect: { model.setValue($0, for: row.name) }
+                onSelect: { form.setValue($0, for: row.name) }
             ) {
                 HStack(spacing: CoderMetrics.space8) {
                     let selected = options.first { $0.value.value == row.rawValue }?.name
@@ -129,7 +129,7 @@ struct WorkspaceParameterFieldView: View {
             let value = Double(row.rawValue).map { Swift.min(Swift.max($0, Double(min)), Double(max)) } ?? Double(min)
             HStack(spacing: CoderMetrics.space12) {
                 Slider(
-                    value: Binding(get: { value }, set: { model.setValue(String(Int($0.rounded())), for: row.name) }),
+                    value: Binding(get: { value }, set: { form.setValue(String(Int($0.rounded())), for: row.name) }),
                     in: Double(min)...Double(Swift.max(max, min + 1)),
                     step: 1
                 )
@@ -144,7 +144,7 @@ struct WorkspaceParameterFieldView: View {
         case .multiSelect(let options):
             multiSelect(options)
         case .tags:
-            ParameterTagsField(row: row, model: model)
+            ParameterTagsField(row: row, form: form)
         case .error:
             EmptyView()
         case .readOnly:
@@ -157,7 +157,7 @@ struct WorkspaceParameterFieldView: View {
     /// popover with checks and search. A value that is no option keeps a
     /// chip with the value itself.
     private func multiSelect(_ options: [PreviewParameterOption]) -> some View {
-        let values = WorkspaceParametersModel.listValues(row.rawValue)
+        let values = ParameterForm.listValues(row.rawValue)
         let popover = SelectPopover(
             // Names only, as the dropdown shows them: the web keeps an
             // option's description in a hover tooltip.
@@ -165,7 +165,7 @@ struct WorkspaceParameterFieldView: View {
             selectedIDs: Set(values),
             search: SelectSearch(prompt: L10n.string("parameters.searchOptions"), emptyText: L10n.string("parameters.noResults")),
             isDisabled: row.disabled,
-            onSelect: { model.toggleOption($0, for: row.name) }
+            onSelect: { form.toggleOption($0, for: row.name) }
         ) {
             HStack(spacing: CoderMetrics.space8) {
                 if values.isEmpty {
@@ -186,7 +186,7 @@ struct WorkspaceParameterFieldView: View {
         return HStack(alignment: .center, spacing: CoderMetrics.space8) {
             if !values.isEmpty {
                 ParameterChips(values: values, names: Dictionary(options.map { ($0.value.value, $0.name) }) { first, _ in first }, removable: !row.disabled) {
-                    model.removeListValue($0, for: row.name)
+                    form.removeListValue($0, for: row.name)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -244,7 +244,7 @@ struct WorkspaceParameterFieldView: View {
     private func radioOption(_ option: PreviewParameterOption) -> some View {
         let selected = row.rawValue == option.value.value
         return Button {
-            model.setValue(option.value.value, for: row.name)
+            form.setValue(option.value.value, for: row.name)
         } label: {
             HStack(alignment: .firstTextBaseline, spacing: CoderMetrics.space8) {
                 Image(systemName: selected ? "largecircle.fill.circle" : "circle")
@@ -357,21 +357,21 @@ private struct ParameterChips: View {
 /// With a hardware keyboard, Delete in the empty field takes the last tag
 /// back to edit it; the software keyboard sends SwiftUI no such key.
 private struct ParameterTagsField: View {
-    let row: WorkspaceParametersModel.Row
-    let model: WorkspaceParametersModel
+    let row: ParameterForm.Row
+    let form: ParameterForm
     @FocusState private var focused: Bool
 
     private var draft: Binding<String> {
-        Binding(get: { model.tagDrafts[row.name] ?? "" }, set: { model.setTagDraft($0, for: row.name) })
+        Binding(get: { form.tagDrafts[row.name] ?? "" }, set: { form.setTagDraft($0, for: row.name) })
     }
 
     var body: some View {
-        let values = WorkspaceParametersModel.listValues(row.rawValue)
+        let values = ParameterForm.listValues(row.rawValue)
         VStack(alignment: .leading, spacing: CoderMetrics.space4) {
             VStack(alignment: .leading, spacing: CoderMetrics.space4) {
                 if !values.isEmpty {
                     ParameterChips(values: values, names: [:], removable: !row.disabled) {
-                        model.removeListValue($0, for: row.name)
+                        form.removeListValue($0, for: row.name)
                     }
                 }
                 if !row.disabled {
@@ -383,14 +383,14 @@ private struct ParameterTagsField: View {
                         .submitLabel(.done)
                         .focused($focused)
                         .frame(minHeight: CoderMetrics.touchTarget - CoderMetrics.space8)
-                        .onSubmit { model.commitTagDraft(for: row.name) }
+                        .onSubmit { form.commitTagDraft(for: row.name) }
                         .onChange(of: focused) { _, isFocused in
-                            if !isFocused { model.commitTagDraft(for: row.name) }
+                            if !isFocused { form.commitTagDraft(for: row.name) }
                         }
                         .onKeyPress(.delete) {
                             guard draft.wrappedValue.isEmpty, let last = values.last else { return .ignored }
-                            model.removeListValue(last, for: row.name)
-                            model.setTagDraft(last, for: row.name)
+                            form.removeListValue(last, for: row.name)
+                            form.setTagDraft(last, for: row.name)
                             return .handled
                         }
                 }
