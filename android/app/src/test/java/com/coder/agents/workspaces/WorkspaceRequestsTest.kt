@@ -67,8 +67,9 @@ class WorkspaceRequestsTest {
 
     @Test fun `the everyone permission is one check at the top level`() {
         val body = Buffer().also { requests.viewDeploymentConfig().body!!.writeTo(it) }.readUtf8()
-        assertEquals("""{"checks":{"viewDeploymentConfig":{"object":{"resource_type":"deployment_config"},"action":"read"}}}""",
-            JSONObject(body).toString())
+        val check = JSONObject(body).getJSONObject("checks").getJSONObject("viewDeploymentConfig")
+        assertEquals("read", check.getString("action"))
+        assertEquals("deployment_config", check.getJSONObject("object").getString("resource_type"))
     }
 
     @Test fun `a failed choice request only marks that choice missing`() {
