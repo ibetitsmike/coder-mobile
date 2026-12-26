@@ -357,11 +357,15 @@ public struct WorkspacesListView: View {
                     // has its own button.
                     if canCreate, model.workspaces?.isEmpty == false {
                         Button { isCreating = true } label: {
-                            Label(L10n.string("create.title"), systemImage: "plus")
-                                .coderTextStyle(.callout)
-                                .foregroundStyle(CoderColor.contentLink)
-                                .frame(maxWidth: .infinity, minHeight: CoderMetrics.touchTarget, alignment: .leading)
-                                .contentShape(Rectangle())
+                            // A list row would spread a `Label` over its icon column.
+                            HStack(spacing: CoderMetrics.space8) {
+                                Image(systemName: "plus").accessibilityHidden(true)
+                                Text(L10n.string("create.title"))
+                            }
+                            .coderTextStyle(.callout)
+                            .foregroundStyle(CoderColor.contentLink)
+                            .frame(maxWidth: .infinity, minHeight: CoderMetrics.touchTarget, alignment: .leading)
+                            .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .listRowInsets(EdgeInsets())

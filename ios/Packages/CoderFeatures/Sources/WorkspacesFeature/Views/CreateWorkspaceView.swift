@@ -11,9 +11,11 @@ public struct CreateWorkspaceView: View {
     let onCreated: (Workspace) -> Void
 
     @Environment(\.dismiss) private var dismiss
-    @State private var path: [CreateWorkspaceModel] = []
+    @State private var path: [CreateWorkspaceModel]
 
-    public init(templates: WorkspaceTemplatesModel, onCreated: @escaping (Workspace) -> Void) {
+    /// With a `template` it opens on that template's form.
+    public init(templates: WorkspaceTemplatesModel, template: Template? = nil, onCreated: @escaping (Workspace) -> Void) {
+        _path = State(initialValue: template.map { [templates.makeForm($0)] } ?? [])
         self.templates = templates
         self.onCreated = onCreated
     }
@@ -34,6 +36,7 @@ public struct CreateWorkspaceView: View {
                 }
         }
         .interactiveDismissDisabled(!path.isEmpty)
+        .presentationSizing(.page)
     }
 }
 
@@ -221,6 +224,7 @@ struct CreateWorkspaceForm: View {
                 .autocorrectionDisabled()
                 .submitLabel(.done)
                 .foregroundStyle(CoderColor.contentPrimary)
+                .accessibilityLabel(L10n.string("create.name"))
                 .modifier(ParameterFieldChrome(disabled: !model.canEdit))
                 .disabled(!model.canEdit)
             if let error = model.nameError {
