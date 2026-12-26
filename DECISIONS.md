@@ -2071,7 +2071,8 @@ agent and build. docker-go has two presets.
 ### P82 Encrypted copies of chats and workspaces on the phone (2026-12-26)
 
 Both apps follow #244. Android leads. The shared cases are in
-`shared/fixtures/contracts/saved-chat.json`. Nothing of this is built yet.
+`shared/fixtures/contracts/saved-chat.json`. Android keeps the chats. The saved
+lists and the offline texts are still missing there.
 
 **What is saved**
 

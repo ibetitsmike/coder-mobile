@@ -20,11 +20,13 @@ import com.coder.agents.auth.Deployments
 import com.coder.agents.auth.Endpoints
 import com.coder.agents.auth.OAuth
 import com.coder.agents.auth.RecentDeployments
+import com.coder.agents.auth.SavedCopies
 import com.coder.agents.auth.SavedSessions
 import com.coder.agents.auth.Session
 import com.coder.agents.auth.SessionExpired
 import com.coder.agents.auth.appLockKey
 import com.coder.agents.auth.callbackUri
+import com.coder.agents.auth.keepChatsKey
 import com.coder.agents.auth.optionalRequest
 import com.coder.agents.auth.preferences
 import com.coder.agents.auth.send
@@ -69,7 +71,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlinx.coroutines.flow.collectLatest
@@ -113,14 +117,35 @@ internal class SignedIn(
     var lockEnabled by mutableStateOf(prefs.getBoolean(appLockKey, false))
         private set
 
+    var keepsChats by mutableStateOf(prefs.getBoolean(keepChatsKey, true))
+        private set
+
     /** Windows on screen past the app lock. One opened from them needs no second unlock. */
     var unlockedWindows = 0
+        private set
+
+    fun windowUnlocked() {
+        unlockedWindows++
+        if (unlockedWindows == 1 && keepsChats) copies?.open()
+    }
+
+    fun windowLeft() {
+        unlockedWindows--
+        if (unlockedWindows == 0) closeCopies()
+    }
 
     fun lock(value: Boolean) {
         if (lockEnabled == value) return
         lockEnabled = value
         prefs.edit { putBoolean(appLockKey, value) }
         if (!value) chats.attentionChanges.trySend(Unit)
+    }
+
+    fun keepChats(value: Boolean) {
+        if (keepsChats == value) return
+        keepsChats = value
+        prefs.edit { putBoolean(keepChatsKey, value) }
+        if (value) copies?.open() else scope.launch { copies?.deleteAll() }
     }
 
     fun choose(value: Appearance) {
@@ -167,6 +192,7 @@ internal class SignedIn(
         onArchived = { shares.forget(session.account.windowKey, it) })
     val pins = ProjectPins(session)
     private val drafts = ConcurrentHashMap<String, Composer>()
+    private val copies = if (session.demo != null) null else SavedCopies.of(application, session.account)
     // The chats used last, which is the order of the map.
     private val feeds = LinkedHashMap<String, ConversationFeed>(16, 0.75f, true)
 
@@ -203,7 +229,7 @@ internal class SignedIn(
     }
 
     fun conversation(id: String): ConversationFeed = feeds[id] ?: ConversationFeed(session, id, drafts = drafts, preference = read,
-        save = save, proxies = proxies, skillDirectory = skills, savedDrafts = savedDrafts, writes = writes,
+        save = save, proxies = proxies, skillDirectory = skills, savedDrafts = savedDrafts, copies = copies, writes = writes,
         costVisible = chats::showsCost, chatCost = chats::chatCost,
         terminalFor = terminalFor, portProtocol = portProtocol, diffStyle = diffStyle, recentModels = recentModels, favoriteModels = favoriteModels, previewSupport = previewSupport, uploadScope = scope).also {
         // A chat that a window shows stays, or that window and the next one to open it would each have their own.
@@ -238,10 +264,21 @@ internal class SignedIn(
         }
     }
 
+    private fun closeCopies() {
+        val visits = feeds.values.toList()
+        // The chats write their copies first, but the key never stays longer than this, also when closing the app cancels the scope.
+        scope.launch {
+            try { withTimeoutOrNull(2_000) { visits.forEach { it.visitEnded() } } } finally {
+                if (unlockedWindows == 0) withContext(NonCancellable) { copies?.close() }
+            }
+        }
+    }
+
     fun close() {
         alerts?.close()
         homes.toList().forEach { it.workspaces.cancel() }
         writes.cancel()
+        closeCopies()
         feeds.values.toList().forEach(::drop)
     }
 }
@@ -290,6 +327,7 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
             withContext(Dispatchers.IO) { discardOldShares(application) }
             try {
                 val accounts = saved.load()
+                SavedCopies.cleanup(application, accounts.accounts)
                 previewProfiles.keepOnly(accounts.previewNames())
                 accounts.active?.let { attach(it) }
             } catch (e: CancellationException) {
