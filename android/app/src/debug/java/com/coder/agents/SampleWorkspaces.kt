@@ -188,7 +188,8 @@ internal fun sampleWorkspaces(scope: CoroutineScope, screen: String,
     }
     val rows = listOf(
         row("coder-dev-demo", "Coder dev", BuildStatus.Running, 0, "2").let {
-            it.copy(build = it.build.copy(deadline = now.plusSeconds(4L * 3600), updated = now), agents = listOf(
+            it.copy(build = it.build.copy(deadline = now.plusSeconds(4L * 3600), updated = now), ttl = 28_800_000,
+                autostartSchedule = "CRON_TZ=Europe/Berlin 30 09 * * 1-5", agents = listOf(
                 WorkspaceAgent("sample-agent", "main", "connected", when (screen) {
                     "26-workspace-terminal-starting" -> "starting"
                     "26-workspace-terminal-error" -> "start_error"
@@ -229,7 +230,9 @@ internal fun sampleWorkspaces(scope: CoroutineScope, screen: String,
                 else """{"share":${screen == "30-workspace-sharing"},"start":true,"stop":true,"update":true,"deleteFailedWorkspace":true}"""
             "logs" -> "[]"
             "next" -> """{"id":"next","template_id":"template","message":""}"""
-            "extend" -> ""
+            "extend", "autostart", "ttl" -> ""
+            "template" -> """{"allow_user_autostart":true,"allow_user_autostop":${!screen.endsWith("-limited")},"default_ttl_ms":28800000,
+                "activity_bump_ms":3600000,"autostart_requirement":{"days_of_week":["monday","tuesday","wednesday","thursday","friday"]}}"""
             "parameters" -> parameters.values("mobile-app").toString()
             "evaluate" -> {
                 val inputs = JSONObject(Buffer().also { request.body!!.writeTo(it) }.readUtf8()).getJSONObject("inputs")
@@ -260,6 +263,7 @@ internal fun sampleWorkspaceSelection(screen: String) = when (screen) {
     "10-workspace-delete" -> WorkspaceSelection(actions = "legacy-auth", deleting = true)
     "22-workspace-schedule", "25-workspace-parameters", "25-workspace-parameters-viewer", "27-workspace-ports" ->
         WorkspaceSelection(page = "coder-dev-demo")
+    "22-workspace-schedule-form", "22-workspace-schedule-form-limited" -> WorkspaceSelection(page = "coder-dev-demo", schedule = true)
     "22-workspace-schedule-limit" -> WorkspaceSelection(page = "quota-api")
     "23-agent-logs" -> WorkspaceSelection(page = "coder-dev-demo", logs = "agent")
     "24-workspace-notices" -> WorkspaceSelection(page = "edge-runner")

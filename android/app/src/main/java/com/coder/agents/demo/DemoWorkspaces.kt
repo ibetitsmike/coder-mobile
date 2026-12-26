@@ -95,6 +95,8 @@ internal class DemoWorkspaces(fixture: (String) -> String, private val now: () -
                 segments.last() == "favorite" -> { row.put("favorite", method == "PUT"); "" }
                 segments.last() == "dormant" -> { row.remove("dormant_at"); "" }
                 segments.last() == "extend" -> extend(row, body)
+                segments.last() == "autostart" -> { row.put("autostart_schedule", body.getString("schedule")); "" }
+                segments.last() == "ttl" -> autostop(row, body)
                 segments.last() != "builds" -> null
                 method == "GET" -> page(url, histories.getJSONArray(id).rows()).toString()
                 method == "POST" -> build(id, row, body).toString()
@@ -119,6 +121,15 @@ internal class DemoWorkspaces(fixture: (String) -> String, private val now: () -
                 ?.let { listOf(JSONArray(it).toString()) }
             else -> null
         }
+    }
+
+    // putWorkspaceTTL: a running build without autostop keeps only the
+    // template's own deadline.
+    private fun autostop(row: JSONObject, body: JSONObject): String {
+        row.put("ttl_ms", body.opt("ttl_ms"))
+        val build = row.getJSONObject("latest_build")
+        if (body.isNull("ttl_ms") && build.getString("transition") == "start") build.put("deadline", build.opt("max_deadline"))
+        return ""
     }
 
     // putExtendWorkspace, as the server writes it: the new deadline lands on
@@ -163,6 +174,7 @@ internal class DemoWorkspaces(fixture: (String) -> String, private val now: () -
             val max = updated.plusSeconds(24L * 3600)
             val deadline = if (index == running.lastIndex) max else updated.plusSeconds(6L * 3600)
             build.put("deadline", deadline.toString()).put("max_deadline", max.toString())
+            row.put("ttl_ms", 8L * 3_600_000)
         }
     }
 
@@ -196,6 +208,10 @@ internal class DemoWorkspaces(fixture: (String) -> String, private val now: () -
             workspace.put("outdated", version != workspace.getString("template_active_version_id"))
             agents.optJSONArray(id)?.let { resource.put("agents", it) }
             workspace.put("health", JSONObject().put("healthy", true).put("failing_agents", JSONArray()))
+            // The server counts the stop time from the start.
+            val ttl = workspace.optLong("ttl_ms")
+            build.remove("max_deadline")
+            if (ttl > 0) build.put("deadline", Instant.parse(stamp).plusMillis(ttl).toString()) else build.remove("deadline")
         } else {
             resource.optJSONArray("agents")?.takeIf { it.length() > 0 }?.let { agents.put(id, it) }
             resource.put("agents", JSONArray())

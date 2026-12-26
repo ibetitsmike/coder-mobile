@@ -160,6 +160,17 @@ internal class WorkspaceBuilds(
         send(requests.extend(workspaceId, deadline))
     }
 
+    suspend fun templateSchedule(row: Workspace): TemplateSchedule =
+        withContext(decoding) { decodeTemplateSchedule(get(requests.template(row))) }
+
+    suspend fun setAutostart(workspaceId: String, schedule: String) {
+        send(requests.autostart(workspaceId, schedule))
+    }
+
+    suspend fun setAutostop(workspaceId: String, ttl: Long?) {
+        send(requests.autostop(workspaceId, ttl))
+    }
+
     private suspend fun siteOwner(): Boolean {
         val roles = JSONObject(get(requests.me)).getJSONArray("roles")
         return (0 until roles.length()).any { index ->

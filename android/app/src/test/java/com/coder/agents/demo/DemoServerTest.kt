@@ -285,6 +285,28 @@ class DemoServerTest {
         }
     }
 
+    @Test fun `new autostop hours move the demo deadline at the next start and turning it off clears it`() = runBlocking {
+        demo { session ->
+            withTimeout(10_000) {
+                val builds = WorkspaceBuilds(origin, send = session::request)
+                suspend fun rows() = decodeWorkspacePage(session.get(WorkspaceRequests(origin).page("owner:me", 0))).rows
+                val row = rows().first { it.build.status == BuildStatus.Running && it.build.deadline != null }
+                suspend fun current() = rows().first { it.id == row.id }
+                assertTrue(builds.templateSchedule(row).autostart)
+                builds.setAutostart(row.id, "CRON_TZ=UTC 30 09 * * 1-5")
+                builds.setAutostop(row.id, 7_200_000)
+                assertEquals("CRON_TZ=UTC 30 09 * * 1-5", current().autostartSchedule)
+                assertEquals(row.build.deadline, current().build.deadline)
+                builds.run(current(), WorkspaceAction.Restart) {}
+                val restarted = current()
+                assertEquals(restarted.build.created!!.plusSeconds(7_200), restarted.build.deadline)
+                builds.setAutostop(row.id, null)
+                assertNull(current().ttl)
+                assertNull(current().build.deadline)
+            }
+        }
+    }
+
     @Test fun `a chat created in the demo can be shared and unshared`() = runBlocking {
         demo { session ->
             val body = """{"content":[{"type":"text","text":"hello"}]}""".toRequestBody("application/json".toMediaType())

@@ -71,6 +71,9 @@ internal data class Workspace(
     // False when the viewer cannot read the template. Its settings are then
     // zero values, and the server refuses to open or change the workspace.
     val templateLoaded: Boolean = true,
+    /** Milliseconds from a start to the automatic stop. Null when autostop is off. */
+    val ttl: Long? = null,
+    val prebuild: Boolean = false,
 )
 
 internal data class WorkspaceResource(val id: String, val type: String, val name: String)
@@ -146,6 +149,8 @@ internal fun decodeWorkspace(row: JSONObject): Workspace {
         resources = decodeWorkspaceResources(latest),
         organizationId = row.string("organization_id")?.takeIf(::validResourceId),
         templateLoaded = row.templateLoaded,
+        ttl = row.optLong("ttl_ms").takeIf { it > 0 },
+        prebuild = row.optBoolean("is_prebuild"),
     )
 }
 

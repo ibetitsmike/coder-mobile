@@ -299,6 +299,7 @@ internal fun AgentChip(
     modifier: Modifier = Modifier,
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
+    enabled: Boolean = true,
 ) {
     val colors = CoderTheme.colors
     val fill = selectionColor(selected, colors.surfaceTertiary)
@@ -309,6 +310,7 @@ internal fun AgentChip(
         selected = selected,
         onClick = onClick,
         modifier = modifier,
+        enabled = enabled,
         label = { Text(label, style = CoderTheme.type.bodySmall, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         trailingIcon = trailing,
         leadingIcon = if (selected) {
@@ -316,7 +318,7 @@ internal fun AgentChip(
         } else leading,
         shape = RoundedCornerShape(6.dp),
         border = FilterChipDefaults.filterChipBorder(
-            enabled = true,
+            enabled = enabled,
             selected = selected,
             borderColor = edge,
             selectedBorderColor = edge,
