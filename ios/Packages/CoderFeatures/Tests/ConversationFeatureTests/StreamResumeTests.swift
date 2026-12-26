@@ -38,20 +38,24 @@ private final class PageFetchScript: @unchecked Sendable {
 }
 
 /// Opens connections unless `reject(attempt)` supplies a handshake close.
-/// Accepted connections send `frames(attempt)` back to back and stay open.
+/// Accepted connections send `frames(attempt)` back to back and stay open
+/// unless `drop(attempt)` is true.
 private final class StayOpenConnector: WebSocketConnecting, @unchecked Sendable {
     private let lock = NSLock()
     private var recorded: [URLRequest] = []
     private var open = 0
     private let frames: @Sendable (Int) -> [String]
     private let reject: @Sendable (Int) -> SocketClosed?
+    private let drop: @Sendable (Int) -> Bool
 
     init(
         frames: @escaping @Sendable (Int) -> [String],
-        reject: @escaping @Sendable (Int) -> SocketClosed? = { _ in nil }
+        reject: @escaping @Sendable (Int) -> SocketClosed? = { _ in nil },
+        drop: @escaping @Sendable (Int) -> Bool = { _ in false }
     ) {
         self.frames = frames
         self.reject = reject
+        self.drop = drop
     }
 
     var requests: [URLRequest] { lock.withLock { recorded } }
@@ -80,6 +84,7 @@ private final class StayOpenConnector: WebSocketConnecting, @unchecked Sendable 
             continuation.onTermination = { _ in self.lock.withLock { self.open -= 1 } }
             continuation.yield(.open)
             for frame in frames { continuation.yield(.frame(.text(frame))) }
+            if drop(attempt) { continuation.finish() }
         }
     }
 }
@@ -314,6 +319,32 @@ private func queueUpdate(chatID: String, version: Int) -> String {
         #expect(!model.isStreamStopped)
     }
 
+    @Test func aRetryFromTheOldSocketDoesNotHideARejectedResume() async throws {
+        let chatID = try chat().id
+        let initial = makePage(chatID: chatID, version: 100, ids: [100])
+        let restored = makePage(chatID: chatID, version: 20, ids: [2])
+        let fetches = PageFetchScript(pages: [initial, restored])
+        let retry = #"[{"type":"retry","chat_id":"\#(chatID)","retry":{"attempt":2,"delay_ms":4000,"error":"Rate limited","kind":"rate_limit","provider":"openai","retrying_at":"2026-02-01T20:33:00.001233Z"}}]"#
+        let connector = StayOpenConnector(
+            frames: { attempt in attempt == 0 ? [retry] : [] },
+            reject: { attempt in attempt > 0 ? SocketClosed(httpStatus: 400) : nil },
+            drop: { attempt in attempt == 0 }
+        )
+        let (model, run) = try visit(connector, fetch: { _, _, _ in try fetches.fetch() })
+        defer { run.cancel() }
+
+        try await until {
+            model.isStreamStopped && fetches.count == 2 && connector.requests.count == 3
+        }
+        let state = try #require(model.store?.state)
+        let failure = try #require(state.streamFailure)
+        #expect(failure.message == L10n.string("conversation.stream.rejected"))
+        #expect(state.retryState == nil)
+        let transcript = try #require(model.transcript)
+        #expect(transcript.liveStatus.phase == .failed(failure))
+        #expect(transcript.isStreamStopped)
+    }
+
     @Test func aFailedReloadStopsAndRetryReopens() async throws {
         let chatID = try chat().id
         let initial = makePage(chatID: chatID, version: 100, ids: [100])
@@ -372,16 +403,30 @@ private func queueUpdate(chatID: String, version: Int) -> String {
 
     @Test func replacingHistoryDropsOldMessagesAndAcceptedSends() {
         let chatID = fixtureChatID
-        let oldPage = makePage(chatID: chatID, version: 100, ids: [90, 91])
+        var oldPage = makePage(chatID: chatID, version: 100, ids: [90, 91])
+        oldPage.queuedMessages = [
+            ChatQueuedMessage(
+                id: 500,
+                chatID: chatID,
+                content: [.text(ChatTextPart(text: "queued"))],
+                busyBehavior: .queue,
+                createdAt: Timestamp(date: Date(timeIntervalSince1970: 1))
+            )
+        ]
         let newPage = makePage(chatID: chatID, version: 2, ids: [1])
         var state = ChatStoreState()
         state.seed(oldPage)
+        _ = state.beginPendingAction(
+            .edit(editedMessageID: 90, content: [.text(ChatTextPart(text: "edited"))])
+        )
+        _ = state.beginPendingAction(.deleteQueued(queuedMessageID: 500))
         let waiting = state.beginPendingAction(sendAction(chatID: chatID, text: "waiting"))
         let replied = state.beginPendingAction(sendAction(chatID: chatID, text: "replied"))
         state.acceptPendingSend(
             actionID: replied,
             reply: CreateChatMessageResponse(queuedMessageID: 999)
         )
+        state.streamState = StreamState()
 
         state.replaceHistory(with: newPage)
 
@@ -389,6 +434,30 @@ private func queueUpdate(chatID: String, version: Int) -> String {
         #expect(state.orderedMessageIDs == [1])
         #expect(state.messagesByID[90] == nil)
         #expect(state.pendingEntries.map(\.actionID) == [waiting])
+        #expect(state.view.messages == newPage.messages)
+        #expect(state.streamState == nil)
+        #expect(state.view.streamState == nil)
+    }
+
+    @Test func replacingHistoryRejectsOldPagesWhenTheResetVersionIsReused() {
+        let chatID = fixtureChatID
+        var state = ChatStoreState()
+        state.seed(makePage(chatID: chatID, version: 2, ids: [2]))
+        state.advanceSnapshotVersion(10)
+        let oldPosition = state.historyPosition
+
+        state.replaceHistory(with: makePage(chatID: chatID, version: 2, ids: [1]))
+
+        let oldPage = makePage(chatID: chatID, version: 2, ids: [0])
+        let oldApplied = state.applyOlderPage(oldPage, requestedAt: oldPosition)
+        #expect(!oldApplied)
+        #expect(state.orderedMessageIDs == [1])
+
+        let newPosition = state.historyPosition
+        let newPage = makePage(chatID: chatID, version: 2, ids: [3])
+        let newApplied = state.applyOlderPage(newPage, requestedAt: newPosition)
+        #expect(newApplied)
+        #expect(state.orderedMessageIDs == [1, 3])
     }
 
     /// Visit 1 is left during its page fetch, which ignores the cancel (a

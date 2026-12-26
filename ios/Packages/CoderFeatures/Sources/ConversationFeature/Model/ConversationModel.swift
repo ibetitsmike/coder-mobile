@@ -640,7 +640,7 @@ public final class ConversationModel {
                 reloadAttempted = false
             }
             if end.isRejected {
-                // Reload only once until a socket opens, since the same stale version will reject again.
+                // Only once until a socket opens: a page just loaded that is rejected too would be again.
                 if !reloadAttempted {
                     onStreamConnection?(false)
                     do {
@@ -656,6 +656,8 @@ public final class ConversationModel {
                 }
                 store.batch {
                     $0.streamFailure = ChatDetailError(message: L10n.string("conversation.stream.rejected"))
+                    // An old retry must not hide this failure and its Retry button.
+                    $0.retryState = nil
                 }
                 isStreamStopped = true
             }
@@ -743,14 +745,17 @@ public final class ConversationModel {
               let oldestID = store.state.oldestStoredMessageID
         else { return }
         isFetchingOlderMessages = true
-        let resetVersion = store.state.historyResetVersion
+        let position = store.state.historyPosition
         let fetch = service.fetchMessages
         let request = Task {
             do {
                 let page = try await fetchMessagesPage(beforeID: oldestID, fetch: fetch)
-                store.batch { $0.applyOlderPage(page, requestedAtResetVersion: resetVersion) }
+                store.batch { $0.applyOlderPage(page, requestedAt: position) }
             } catch {
-                hasFetchOlderError = true
+                // A reset or replacement makes this failure belong to the old request.
+                if store.state.historyPosition == position {
+                    hasFetchOlderError = true
+                }
             }
             isFetchingOlderMessages = false
             olderFetch = nil

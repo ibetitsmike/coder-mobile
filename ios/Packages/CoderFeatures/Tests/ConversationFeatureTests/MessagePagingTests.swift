@@ -75,7 +75,8 @@ struct MessagePagingTests {
 
         // The older page overlaps the stored one by one message.
         let older = ChatMessagesResponse(messages: Array(page.messages.dropFirst(9)), queuedMessages: [], hasMore: false)
-        let applied = store.batchResult { $0.applyOlderPage(older, requestedAtResetVersion: 4) }
+        let position = store.state.historyPosition
+        let applied = store.batchResult { $0.applyOlderPage(older, requestedAt: position) }
         #expect(applied)
         #expect(store.state.orderedMessageIDs == page.messages.map(\.id).reversed())
         #expect(!store.state.hasMoreMessages)
