@@ -306,6 +306,16 @@ func blockTurnSources(
     }
 }
 
+/// `getBlockTurnRowKey`: the time to show under a block that the newest
+/// finished turn ends in.
+func blockTurnTime(_ block: WorkingBlock, rows: [TimelineRow], times: TurnTimes) -> Date? {
+    for slice in block.slices {
+        let row = rows[slice.rowIndex]
+        if let time = times.shown(under: row.id), sliceEndsRow(row, slice) { return time }
+    }
+    return nil
+}
+
 /// `sliceEndsRow` (`workingBlockGrouping.ts:438-447`).
 private func sliceEndsRow(_ row: TimelineRow, _ slice: RowSlice) -> Bool {
     guard case .message(let entry, _, _) = row, let pieceRange = slice.pieceRange else { return false }

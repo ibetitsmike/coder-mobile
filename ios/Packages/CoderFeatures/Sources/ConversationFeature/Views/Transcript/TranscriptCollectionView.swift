@@ -580,6 +580,8 @@ final class TranscriptViewController: UIViewController, UICollectionViewDelegate
                     hasher.combine(isAfterEditedMessage(slice.row, editedID: content.editedMessageID))
                     hasher.combine(transcript.turnAttachments[slice.row.id])
                     hasher.combine(transcript.turnSources[slice.row.id])
+                    hasher.combine(transcript.turnTimes.shown(under: slice.row.id))
+                    hasher.combine(transcript.turnTimes.byRow[slice.row.id] ?? transcript.turnTimes.byPrompt[slice.row.id])
                 case .block(let block):
                     hasher.combine(block.id)
                     hasher.combine(block.block.stepCount)
@@ -590,6 +592,7 @@ final class TranscriptViewController: UIViewController, UICollectionViewDelegate
                     hasher.combine(block.isExpanded)
                     hasher.combine(block.attachments)
                     hasher.combine(block.sources)
+                    hasher.combine(block.completedAt)
                     hasher.combine(block.slices.first.map { isAfterEditedMessage($0.row, editedID: content.editedMessageID) })
                     for slice in block.slices { combine(slice, into: &hasher, transcript: transcript) }
                 case nil:

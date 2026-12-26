@@ -1,0 +1,13 @@
+{
+  "timeZone": "America/New_York",
+  "locale": "en-US",
+  "cases": [
+    { "name": "today", "completedAt": "2026-03-10T09:29:00Z", "now": "2026-03-10T19:00:00Z", "label": "5:29 AM" },
+    { "name": "a server clock ahead of the device", "completedAt": "2026-03-11T05:10:00Z", "now": "2026-03-11T03:59:00Z", "label": "1:10 AM" },
+    { "name": "just after midnight", "completedAt": "2026-03-10T03:59:00Z", "now": "2026-03-10T04:01:00Z", "label": "Mon" },
+    { "name": "six days ago, across the clock change", "completedAt": "2026-03-05T04:59:00Z", "now": "2026-03-10T19:00:00Z", "label": "Wed" },
+    { "name": "seven days ago", "completedAt": "2026-03-03T19:00:00Z", "now": "2026-03-10T19:00:00Z", "label": "Mar 3" },
+    { "name": "last year within a week", "completedAt": "2025-12-30T19:00:00Z", "now": "2026-01-02T19:00:00Z", "label": "Tue" },
+    { "name": "another year", "completedAt": "2025-11-14T19:00:00Z", "now": "2026-03-10T19:00:00Z", "label": "Nov 14, 2025" }
+  ]
+}

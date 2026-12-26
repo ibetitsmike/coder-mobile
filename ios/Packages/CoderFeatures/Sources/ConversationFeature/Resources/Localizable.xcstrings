@@ -3224,6 +3224,17 @@
         }
       }
     },
+    "message.finished": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finished %@"
+          }
+        }
+      }
+    },
     "message.jumpNext": {
       "extractionState": "manual",
       "localizations": {
