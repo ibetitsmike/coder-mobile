@@ -1,0 +1,125 @@
+{
+  "about": "Which effort a request runs at: resolveReasoningEffort in site/src/pages/AgentsPage/utils/reasoningEffort.ts (coder/coder#33093) and ReasoningEfforts.Resolve on the server (coder/coder#33092). The cases without a usable default are for older servers.",
+  "cases": [
+    {
+      "name": "an offered level stays",
+      "requested": "medium",
+      "efforts": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "default": "low",
+      "effort": "medium"
+    },
+    {
+      "name": "a missing level moves up",
+      "requested": "medium",
+      "efforts": [
+        "minimal",
+        "low",
+        "high",
+        "xhigh"
+      ],
+      "default": "low",
+      "effort": "high"
+    },
+    {
+      "name": "a level above all of them gets the highest",
+      "requested": "max",
+      "efforts": [
+        "minimal",
+        "low",
+        "high",
+        "xhigh"
+      ],
+      "default": "low",
+      "effort": "xhigh"
+    },
+    {
+      "name": "a level below all of them gets the lowest",
+      "requested": "none",
+      "efforts": [
+        "minimal",
+        "low",
+        "high",
+        "xhigh"
+      ],
+      "default": "low",
+      "effort": "minimal"
+    },
+    {
+      "name": "none is a level like the others",
+      "requested": "none",
+      "efforts": [
+        "none",
+        "high"
+      ],
+      "default": "high",
+      "effort": "none"
+    },
+    {
+      "name": "no request gets the default",
+      "requested": null,
+      "efforts": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "default": "low",
+      "effort": "low"
+    },
+    {
+      "name": "an unknown request gets the default",
+      "requested": "bogus",
+      "efforts": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "default": "low",
+      "effort": "low"
+    },
+    {
+      "name": "levels are compared exactly",
+      "requested": " High ",
+      "efforts": [
+        "minimal",
+        "low",
+        "high",
+        "xhigh"
+      ],
+      "default": "low",
+      "effort": "low"
+    },
+    {
+      "name": "without a usable default the highest is used",
+      "requested": "bogus",
+      "efforts": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "default": "bogus",
+      "effort": "high"
+    },
+    {
+      "name": "without any default the highest is used",
+      "requested": null,
+      "efforts": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "default": null,
+      "effort": "high"
+    },
+    {
+      "name": "a model without levels has no effort",
+      "requested": "high",
+      "efforts": [],
+      "default": "low",
+      "effort": null
+    }
+  ]
+}

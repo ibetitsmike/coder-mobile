@@ -1,5 +1,6 @@
 package com.coder.agents.conversation
 
+import com.coder.agents.wire.optional
 import org.json.JSONException
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -70,9 +71,15 @@ class ComposerCatalogTest {
     @Test fun `effort accepts new values but never sends one the selected model does not list`() {
         val model = catalog().options.first()
         assertEquals("future", model.effort("future"))
-        assertEquals("medium", model.effort("high"))
         assertEquals("future", model.copy(defaultEffort = null).effort(null))
         assertNull(model.copy(efforts = emptyList()).effort("future"))
+    }
+
+    @Test fun `a level the model does not offer resolves like on the server`() {
+        val cases = JSONObject(javaClass.getResourceAsStream("/contracts/effort-fallback.json")!!.reader().readText()).getJSONArray("cases").objects()
+        assertTrue(cases.isNotEmpty())
+        for (case in cases) assertEquals(case.getString("name"), case.optional("effort"),
+            resolveEffort(case.optional("requested"), case.getJSONArray("efforts").strings(), case.optional("default")))
     }
 
     @Test fun `the explicit effort default takes precedence when the model advertises it`() {

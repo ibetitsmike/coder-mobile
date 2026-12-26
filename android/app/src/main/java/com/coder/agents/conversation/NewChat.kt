@@ -60,8 +60,7 @@ internal data class NewChatState(
     val skillScope get() = organization?.let { SkillScope(it, project) }
     val model get() = options?.catalog?.selected(draft.model, options.personal.model)
     val effort get() = model?.let { selected ->
-        selected.effort(draft.effort?.takeIf { it in selected.efforts }
-            ?: options?.personal?.takeIf { it.model == selected.id }?.effort)
+        selected.effort(draft.effort ?: options?.personal?.takeIf { it.model == selected.id }?.effort)
     }
     val canDraft get() = !denied && !loading && !submitting && created == null &&
         organization != null && options?.organization == organization
