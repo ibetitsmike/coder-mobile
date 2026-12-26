@@ -31,6 +31,7 @@ internal class PreviewSupport(
     // The deployment's open-preview experiment.
     val enabled: () -> Boolean,
     val load: suspend () -> Unit,
+    val watch: suspend (AppPreviewTarget, PreviewAutoRefresh) -> Unit = { _, _ -> },
     val model: (AppPreviewTarget) -> PreviewModel,
 )
 
@@ -49,6 +50,8 @@ internal class PanelPreviews(
 
     // The least recently shown first.
     private val models = LinkedHashMap<String, PreviewModel>(4, 0.75f, true)
+    // Refresh state belongs to the saved tab, not to a possibly evicted page.
+    private val refreshes = mutableMapOf<String, PreviewAutoRefresh>()
 
     // Only previews of the chat's workspace, while it has their agent.
     val tabs: List<PanelPreviewTab>
@@ -71,9 +74,11 @@ internal class PanelPreviews(
     fun open(target: AppPreviewTarget) {
         val same = tabs.firstOrNull { it.target.copy(title = target.title) == target }
         val tab = PanelPreviewTab(same?.id ?: "preview-${UUID.randomUUID()}", target)
+        val refresh = refreshes.getOrPut(tab.id) { PreviewAutoRefresh() }
         saved.previews = if (same == null) saved.previews + tab else saved.previews.map { if (it.id == tab.id) tab else it }
         saved.save()
         models[tab.id]?.reload()
+        refresh.reopened()
         select(tab.id)
     }
 
@@ -81,6 +86,7 @@ internal class PanelPreviews(
         val before = tabs
         val wasActive = active?.id == id
         models.remove(id)?.close()
+        refreshes.remove(id)
         saved.previews = saved.previews.filter { it.id != id }
         saved.save()
         if (!wasActive) return
@@ -90,6 +96,11 @@ internal class PanelPreviews(
         saved.persist(activeKey, next?.id ?: "summary")
         if (next == null) panel.update { it?.copy(tab = PanelTab.Summary) }
     }
+
+    fun autoRefresh(tab: PanelPreviewTab): PreviewAutoRefresh =
+        refreshes.getOrPut(tab.id) { PreviewAutoRefresh() }
+
+    suspend fun watch(tab: PanelPreviewTab, refresh: PreviewAutoRefresh) = support.watch(tab.target, refresh)
 
     fun model(tab: PanelPreviewTab): PreviewModel {
         models[tab.id]?.let { return it }

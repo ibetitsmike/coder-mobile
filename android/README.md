@@ -354,6 +354,10 @@ agent's preview card shows the page in the **Preview** tab. Only the workspace's
 owner can open it. The page has its own cookies and storage, apart from the app
 and from your other accounts. Signing out removes them. An upload field on the
 page opens the system file picker, and the page gets only the files you pick.
+While a file preview is on screen, it loads again by itself when its files change.
+**Auto-refresh** is on for each new tab. The switch stops and starts that watch,
+and reports partial folders or a reconnecting connection. It appears once the
+server is watching the preview; a port preview has no switch.
 
 In a chat you own, type a message and tap Send. The software keyboard’s Return
 key adds a line. While the agent works, tap Send to steer the current turn or

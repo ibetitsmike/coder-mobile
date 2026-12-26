@@ -16,6 +16,10 @@ import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import okio.ByteString
 
+// Session.watch has Nothing callers. A terminal watch unwinds through this
+// control-flow exception instead of changing their signatures.
+internal class WatchStopped : RuntimeException()
+
 internal suspend fun Session.watch(
     requestUrl: () -> HttpUrl,
     sockets: WebSocket.Factory = coderHttp,
@@ -23,6 +27,7 @@ internal suspend fun Session.watch(
     onDisconnect: (Long) -> Unit = {},
     maxBackoff: Long = 10_000L,
     onRejected: suspend (HttpFailure) -> Boolean = { false },
+    onClose: (Int) -> Unit = {},
     onText: suspend (String) -> Unit,
 ): Nothing {
     var backoff = 1000L
@@ -34,9 +39,9 @@ internal suspend fun Session.watch(
                 opened = true
                 onOpen(socket)
                 backoff = 1000L
-            }, onText = onText)
+            }, onClose = onClose, onText = onText)
         } catch (error: IOException) {
-            if (!opened && error is HttpFailure && error.status == 400 && onRejected(error)) continue
+            if (!opened && error is HttpFailure && onRejected(error)) continue
             // A failed handshake and a disconnect follow the same retry schedule.
         }
         val retryIn = (backoff * Random.nextDouble(0.7, 1.3)).roundToLong().coerceAtMost(maxBackoff)
@@ -59,12 +64,14 @@ internal suspend fun Session.readSocket(
     url: HttpUrl,
     sockets: WebSocket.Factory,
     onOpen: suspend (WebSocket) -> Unit = {},
+    onClose: (Int) -> Unit = {},
     onText: suspend (String) -> Unit,
 ) = readFrames(url, sockets) { frame ->
     when (frame) {
         is SocketFrame.Open -> onOpen(frame.socket)
         is SocketFrame.Text -> onText(frame.value)
-        is SocketFrame.Bytes, is SocketFrame.Closing -> {}
+        is SocketFrame.Bytes -> {}
+        is SocketFrame.Closing -> onClose(frame.code)
     }
 }
 

@@ -93,6 +93,24 @@ class PanelPreviewsTest {
         assertNotSame(first, previews.model(tabs[1]))
     }
 
+    @Test fun `refresh state survives a reload and reopen but not closing the tab`() {
+        previews.open(target("a"))
+        val tab = previews.active!!
+        val refresh = previews.autoRefresh(tab)
+        refresh.message("a")
+        refresh.message("b")
+        previews.open(target("a", "Second"))
+        assertSame(refresh, previews.autoRefresh(previews.active!!))
+        assertEquals(1, refresh.changes)
+        refresh.close(code = PreviewAutoRefresh.unavailableCloseCode)
+        previews.open(target("a"))
+        assertSame(refresh, previews.autoRefresh(previews.active!!))
+        assertEquals(PreviewAutoRefresh.Status.Watching, refresh.status)
+        previews.close(tab.id)
+        previews.open(target("a"))
+        assertNotSame(refresh, previews.autoRefresh(previews.active!!))
+    }
+
     @Test fun `tabs follow the workspace, its agent and the experiment, and stay saved`() {
         previews.open(target("a"))
         for (other in listOf(view(workspace = "other"), view(agent = "second"), ConversationView())) {

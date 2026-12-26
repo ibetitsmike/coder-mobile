@@ -619,6 +619,7 @@ internal class ConversationFeed(
             requestUrl = { requests.stream(state.value.history!!.version) },
             sockets = sockets,
             onRejected = { error ->
+                if (error.status != 400) return@watch false
                 // A 400 rejects the snapshot position after a restore; it is not a dropped connection.
                 if (reloadAfterReject) throw error
                 try {
