@@ -26,6 +26,7 @@ public final class TerminalHost {
     public private(set) var isKeyboardShown = false
     public private(set) var isRefreshing = false
 
+    let textSize: TerminalTextSize
     @ObservationIgnored public private(set) var terminalView: SwiftTerm.TerminalView
     @ObservationIgnored public var onShellExit: ((_ hadFocus: Bool) -> Void)?
     @ObservationIgnored public var focusOnNextAttach: Bool?
@@ -41,15 +42,18 @@ public final class TerminalHost {
     @ObservationIgnored private var detachTimer: Task<Void, Never>?
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     @ObservationIgnored private var controlObserver: NSObjectProtocol?
+    @ObservationIgnored private var output = EscapeSequenceTracker()
     @ObservationIgnored private lazy var delegate = Delegate(host: self)
 
-    public init(target: TerminalTarget, sessionID: String, service: TerminalService, idleDetach: Duration = .seconds(30)) {
+    public init(target: TerminalTarget, sessionID: String, service: TerminalService, idleDetach: Duration = .seconds(30),
+                textSize: TerminalTextSize = .shared) {
         self.target = target
         self.sessionID = sessionID
         self.service = service
         self.idleDetach = idleDetach
+        self.textSize = textSize
         session = PTYSession(target: target, sessionID: sessionID, service: service)
-        terminalView = Self.makeView()
+        terminalView = Self.makeView(textSize: textSize.points)
         install()
         let center = NotificationCenter.default
         observers = [
@@ -142,7 +146,7 @@ public final class TerminalHost {
         stop()
         terminalView.terminalDelegate = nil
         session = PTYSession(target: target, sessionID: sessionID, service: service)
-        terminalView = Self.makeView()
+        terminalView = Self.makeView(textSize: textSize.points)
         install()
         generation += 1
     }
@@ -193,8 +197,12 @@ public final class TerminalHost {
     private func install() {
         let view = terminalView
         view.terminalDelegate = delegate
-        session.onOutput = { [weak view] data in
+        output = EscapeSequenceTracker()
+        session.onOutput = { [weak self, weak view] data in
             view?.feed(byteArray: ArraySlice(data))
+            guard let self, view === terminalView else { return }
+            output.consume(data)
+            applyTextSize()
         }
         controlObserver.map(NotificationCenter.default.removeObserver)
         isControlActive = false
@@ -205,13 +213,43 @@ public final class TerminalHost {
         }
     }
 
-    static func makeView() -> SwiftTerm.TerminalView {
-        let view = SwiftTerm.TerminalView(frame: .zero, font: TerminalAppearance.font())
+    /// Gives the emulator the current text size. It then reports its new
+    /// columns and rows, which go to the session. Output that stopped inside
+    /// an escape sequence has to end first.
+    func applyTextSize() {
+        let size = textSize.points
+        guard terminalView.font.pointSize != size, !output.isInsideSequence else { return }
+        // SwiftTerm 1.x soft resets the emulator with a new font, which would
+        // show the cursor and change the arrow keys under a running program.
+        // 2.0 will not (`applyCellDimensionChange`).
+        let modes = programModes()
+        Self.setFonts(terminalView, size: size)
+        terminalView.feed(text: modes.map { "\u{1B}[?\($0.key)\($0.value ? "h" : "l")" }.joined())
+    }
+
+    /// The private modes a soft reset clears: cursor keys, wraparound, the
+    /// cursor, reverse wraparound and the keypad. The emulator answers a mode
+    /// query (DECRQM) as if to the program, so the delegate keeps the answer.
+    func programModes() -> [Int: Bool] {
+        delegate.heldInput = ""
+        terminalView.feed(text: [1, 7, 25, 45, 66].map { "\u{1B}[?\($0)$p" }.joined())
+        defer { delegate.heldInput = nil }
+        let answers = (delegate.heldInput ?? "").matches(of: /\[\?(\d+);([12])\$y/)
+        return Dictionary(answers.compactMap { match in Int(match.1).map { ($0, match.2 == "1") } }, uniquingKeysWith: { $1 })
+    }
+
+    private static func setFonts(_ view: SwiftTerm.TerminalView, size: CGFloat) {
+        let regular = TerminalAppearance.font(size: size)
+        let bold = TerminalAppearance.font(size: size, bold: true)
+        view.setFonts(normal: regular, bold: bold, italic: regular, boldItalic: bold)
+    }
+
+    static func makeView(textSize: CGFloat) -> SwiftTerm.TerminalView {
+        let view = SwiftTerm.TerminalView(frame: .zero, font: TerminalAppearance.font(size: textSize))
         // Let SwiftTerm own Escape, arrows and Control chords while focused.
         // Command-C copies its selection and Command-V pastes into the PTY.
         view.accessibilityIdentifier = PaneInput.terminal
-        let bold = TerminalAppearance.font(bold: true)
-        view.setFonts(normal: TerminalAppearance.font(), bold: bold, italic: TerminalAppearance.font(), boldItalic: bold)
+        setFonts(view, size: textSize)
         // The extra keys row replaces SwiftTerm's own accessory bar.
         view.inputAccessoryView = nil
         view.keyboardAppearance = .dark
@@ -226,6 +264,8 @@ public final class TerminalHost {
     @MainActor
     final class Delegate: @preconcurrency TerminalViewDelegate {
         weak var host: TerminalHost?
+        /// Set while the host itself queries the emulator.
+        var heldInput: String?
 
         init(host: TerminalHost) {
             self.host = host
@@ -239,7 +279,12 @@ public final class TerminalHost {
         }
 
         func send(source: SwiftTerm.TerminalView, data: ArraySlice<UInt8>) {
-            host?.session.send(input: String(decoding: data, as: UTF8.self))
+            let input = String(decoding: data, as: UTF8.self)
+            if heldInput != nil {
+                heldInput? += input
+            } else {
+                host?.session.send(input: input)
+            }
         }
 
         func requestOpenLink(source: SwiftTerm.TerminalView, link: String, params: [String: String]) {
@@ -265,11 +310,10 @@ public final class TerminalHost {
 /// Mono (`DEFAULT_TERMINAL_FONT`, `site/src/theme/constants.ts:36`); the
 /// palette is xterm.js's default, which the web does not override.
 enum TerminalAppearance {
-    static func font(bold: Bool = false) -> UIFont {
+    static func font(size: CGFloat, bold: Bool = false) -> UIFont {
         CoderFonts.register()
         let face: CoderFonts.Face = bold ? .codeMedium : .codeRegular
-        let base = UIFont(name: face.name, size: 13) ?? .monospacedSystemFont(ofSize: 13, weight: bold ? .medium : .regular)
-        return UIFontMetrics(forTextStyle: .body).scaledFont(for: base, maximumPointSize: 22)
+        return UIFont(name: face.name, size: size) ?? .monospacedSystemFont(ofSize: size, weight: bold ? .medium : .regular)
     }
 
     /// The palette is for a dark background, which the web's terminal keeps

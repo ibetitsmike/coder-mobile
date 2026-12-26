@@ -1,0 +1,89 @@
+{
+  "comment": "Which workspace files fit a working diff, and the old file that they give (reconstructDiffSides.test.ts, coder/coder#33181). `old` is null when the file must be rejected. LF and CRLF count as equal.",
+  "cases": [
+    {
+      "name": "several hunks",
+      "patch": "diff --git a/file.txt b/file.txt\nindex ac9837c..3150ef4 100644\n--- a/file.txt\n+++ b/file.txt\n@@ -1,5 +1,5 @@\n line 1\n-line 2\n+LINE 2\n line 3\n line 4\n line 5\n@@ -12,7 +12,8 @@ line 11\n line 12\n line 13\n line 14\n-line 15\n+LINE 15\n+extra\n line 16\n line 17\n line 18\n@@ -25,6 +26,5 @@ line 24\n line 25\n line 26\n line 27\n-line 28\n line 29\n line 30\n",
+      "contents": "line 1\nLINE 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\nline 11\nline 12\nline 13\nline 14\nLINE 15\nextra\nline 16\nline 17\nline 18\nline 19\nline 20\nline 21\nline 22\nline 23\nline 24\nline 25\nline 26\nline 27\nline 29\nline 30\n",
+      "old": "line 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\nline 11\nline 12\nline 13\nline 14\nline 15\nline 16\nline 17\nline 18\nline 19\nline 20\nline 21\nline 22\nline 23\nline 24\nline 25\nline 26\nline 27\nline 28\nline 29\nline 30\n"
+    },
+    {
+      "name": "a renamed file",
+      "patch": "diff --git a/old.txt b/file.txt\nsimilarity index 90%\nrename from old.txt\nrename to file.txt\nindex ac9837c..3150ef4 100644\n--- a/old.txt\n+++ b/file.txt\n@@ -1,5 +1,5 @@\n line 1\n-line 2\n+LINE 2\n line 3\n line 4\n line 5\n@@ -12,7 +12,8 @@ line 11\n line 12\n line 13\n line 14\n-line 15\n+LINE 15\n+extra\n line 16\n line 17\n line 18\n@@ -25,6 +26,5 @@ line 24\n line 25\n line 26\n line 27\n-line 28\n line 29\n line 30\n",
+      "contents": "line 1\nLINE 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\nline 11\nline 12\nline 13\nline 14\nLINE 15\nextra\nline 16\nline 17\nline 18\nline 19\nline 20\nline 21\nline 22\nline 23\nline 24\nline 25\nline 26\nline 27\nline 29\nline 30\n",
+      "old": "line 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\nline 11\nline 12\nline 13\nline 14\nline 15\nline 16\nline 17\nline 18\nline 19\nline 20\nline 21\nline 22\nline 23\nline 24\nline 25\nline 26\nline 27\nline 28\nline 29\nline 30\n"
+    },
+    {
+      "name": "an insertion without context",
+      "patch": "diff --git a/file.txt b/file.txt\nindex ac9837c..d267a80 100644\n--- a/file.txt\n+++ b/file.txt\n@@ -3,0 +4 @@ line 3\n+new\n",
+      "contents": "line 1\nline 2\nline 3\nnew\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\nline 11\nline 12\nline 13\nline 14\nline 15\nline 16\nline 17\nline 18\nline 19\nline 20\nline 21\nline 22\nline 23\nline 24\nline 25\nline 26\nline 27\nline 28\nline 29\nline 30\n",
+      "old": "line 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\nline 11\nline 12\nline 13\nline 14\nline 15\nline 16\nline 17\nline 18\nline 19\nline 20\nline 21\nline 22\nline 23\nline 24\nline 25\nline 26\nline 27\nline 28\nline 29\nline 30\n"
+    },
+    {
+      "name": "a deletion without context",
+      "patch": "diff --git a/file.txt b/file.txt\nindex ac9837c..185c76b 100644\n--- a/file.txt\n+++ b/file.txt\n@@ -3,2 +2,0 @@ line 2\n-line 3\n-line 4\n",
+      "contents": "line 1\nline 2\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\nline 11\nline 12\nline 13\nline 14\nline 15\nline 16\nline 17\nline 18\nline 19\nline 20\nline 21\nline 22\nline 23\nline 24\nline 25\nline 26\nline 27\nline 28\nline 29\nline 30\n",
+      "old": "line 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\nline 11\nline 12\nline 13\nline 14\nline 15\nline 16\nline 17\nline 18\nline 19\nline 20\nline 21\nline 22\nline 23\nline 24\nline 25\nline 26\nline 27\nline 28\nline 29\nline 30\n"
+    },
+    {
+      "name": "an emptied file",
+      "patch": "diff --git a/file.txt b/file.txt\nindex ac9837c..e69de29 100644\n--- a/file.txt\n+++ b/file.txt\n@@ -1,30 +0,0 @@\n-line 1\n-line 2\n-line 3\n-line 4\n-line 5\n-line 6\n-line 7\n-line 8\n-line 9\n-line 10\n-line 11\n-line 12\n-line 13\n-line 14\n-line 15\n-line 16\n-line 17\n-line 18\n-line 19\n-line 20\n-line 21\n-line 22\n-line 23\n-line 24\n-line 25\n-line 26\n-line 27\n-line 28\n-line 29\n-line 30\n",
+      "contents": "",
+      "old": "line 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\nline 11\nline 12\nline 13\nline 14\nline 15\nline 16\nline 17\nline 18\nline 19\nline 20\nline 21\nline 22\nline 23\nline 24\nline 25\nline 26\nline 27\nline 28\nline 29\nline 30\n"
+    },
+    {
+      "name": "missing final newlines",
+      "patch": "diff --git a/file.txt b/file.txt\nindex 97e839d..f7c5268 100644\n--- a/file.txt\n+++ b/file.txt\n@@ -27,4 +27,5 @@ line 26\n line 27\n line 28\n line 29\n-line 30\n\\ No newline at end of file\n+line 30\n+line 31\n\\ No newline at end of file\n",
+      "contents": "line 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\nline 11\nline 12\nline 13\nline 14\nline 15\nline 16\nline 17\nline 18\nline 19\nline 20\nline 21\nline 22\nline 23\nline 24\nline 25\nline 26\nline 27\nline 28\nline 29\nline 30\nline 31",
+      "old": "line 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\nline 11\nline 12\nline 13\nline 14\nline 15\nline 16\nline 17\nline 18\nline 19\nline 20\nline 21\nline 22\nline 23\nline 24\nline 25\nline 26\nline 27\nline 28\nline 29\nline 30"
+    },
+    {
+      "name": "CRLF line endings",
+      "patch": "diff --git a/file.txt b/file.txt\nindex 86696a9..a991222 100644\n--- a/file.txt\n+++ b/file.txt\n@@ -6,7 +6,7 @@ line 5\n line 6\r\n line 7\r\n line 8\r\n-line 9\r\n+LINE 9\r\n line 10\r\n line 11\r\n line 12\r\n",
+      "contents": "line 1\r\nline 2\r\nline 3\r\nline 4\r\nline 5\r\nline 6\r\nline 7\r\nline 8\r\nLINE 9\r\nline 10\r\nline 11\r\nline 12\r\n",
+      "old": "line 1\r\nline 2\r\nline 3\r\nline 4\r\nline 5\r\nline 6\r\nline 7\r\nline 8\r\nline 9\r\nline 10\r\nline 11\r\nline 12\r\n"
+    },
+    {
+      "name": "an LF patch of a file checked out with CRLF",
+      "patch": "diff --git a/file.txt b/file.txt\nindex 624b469..e5d20fe 100644\n--- a/file.txt\n+++ b/file.txt\n@@ -6,7 +6,7 @@ line 5\n line 6\n line 7\n line 8\n-line 9\n+LINE 9\n line 10\n line 11\n line 12\n",
+      "contents": "line 1\r\nline 2\r\nline 3\r\nline 4\r\nline 5\r\nline 6\r\nline 7\r\nline 8\r\nLINE 9\r\nline 10\r\nline 11\r\nline 12\r\n",
+      "old": "line 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\nline 11\nline 12\n"
+    },
+    {
+      "name": "a CRLF patch of a file checked out with LF",
+      "patch": "diff --git a/file.txt b/file.txt\nindex 86696a9..a991222 100644\n--- a/file.txt\n+++ b/file.txt\n@@ -6,7 +6,7 @@ line 5\n line 6\r\n line 7\r\n line 8\r\n-line 9\r\n+LINE 9\r\n line 10\r\n line 11\r\n line 12\r\n",
+      "contents": "line 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nLINE 9\nline 10\nline 11\nline 12\n",
+      "old": "line 1\r\nline 2\r\nline 3\r\nline 4\r\nline 5\r\nline 6\r\nline 7\r\nline 8\r\nline 9\r\nline 10\r\nline 11\r\nline 12\r\n"
+    },
+    {
+      "name": "a visible line changed",
+      "patch": "diff --git a/file.txt b/file.txt\nindex ac9837c..3150ef4 100644\n--- a/file.txt\n+++ b/file.txt\n@@ -1,5 +1,5 @@\n line 1\n-line 2\n+LINE 2\n line 3\n line 4\n line 5\n@@ -12,7 +12,8 @@ line 11\n line 12\n line 13\n line 14\n-line 15\n+LINE 15\n+extra\n line 16\n line 17\n line 18\n@@ -25,6 +26,5 @@ line 24\n line 25\n line 26\n line 27\n-line 28\n line 29\n line 30\n",
+      "contents": "line 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\nline 11\nline 12\nline 13\nline 14\nLINE 15\nextra\nline 16\nline 17\nline 18\nline 19\nline 20\nline 21\nline 22\nline 23\nline 24\nline 25\nline 26\nline 27\nline 29\nline 30\n",
+      "old": null
+    },
+    {
+      "name": "its lines shifted",
+      "patch": "diff --git a/file.txt b/file.txt\nindex ac9837c..3150ef4 100644\n--- a/file.txt\n+++ b/file.txt\n@@ -1,5 +1,5 @@\n line 1\n-line 2\n+LINE 2\n line 3\n line 4\n line 5\n@@ -12,7 +12,8 @@ line 11\n line 12\n line 13\n line 14\n-line 15\n+LINE 15\n+extra\n line 16\n line 17\n line 18\n@@ -25,6 +26,5 @@ line 24\n line 25\n line 26\n line 27\n-line 28\n line 29\n line 30\n",
+      "contents": "inserted\nline 1\nLINE 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\nline 11\nline 12\nline 13\nline 14\nLINE 15\nextra\nline 16\nline 17\nline 18\nline 19\nline 20\nline 21\nline 22\nline 23\nline 24\nline 25\nline 26\nline 27\nline 29\nline 30\n",
+      "old": null
+    },
+    {
+      "name": "it was truncated",
+      "patch": "diff --git a/file.txt b/file.txt\nindex ac9837c..3150ef4 100644\n--- a/file.txt\n+++ b/file.txt\n@@ -1,5 +1,5 @@\n line 1\n-line 2\n+LINE 2\n line 3\n line 4\n line 5\n@@ -12,7 +12,8 @@ line 11\n line 12\n line 13\n line 14\n-line 15\n+LINE 15\n+extra\n line 16\n line 17\n line 18\n@@ -25,6 +26,5 @@ line 24\n line 25\n line 26\n line 27\n-line 28\n line 29\n line 30\n",
+      "contents": "line 1\nLINE 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\nline 11\nline 12\nline 13\nline 14\nLINE 15\nextra\nline 16\nline 17\nline 18\nline 19\nline 20\nline 21\nline 22\nline 23\nline 24\nline 25\nline 26\n",
+      "old": null
+    },
+    {
+      "name": "lines follow the old file's unterminated last line",
+      "patch": "diff --git a/file.txt b/file.txt\nindex b6e8bba..86e67fc 100644\n--- a/file.txt\n+++ b/file.txt\n@@ -1,2 +1,2 @@\n first\n-old\n\\ No newline at end of file\n+new\n",
+      "contents": "first\nnew\nappended\n",
+      "old": null
+    },
+    {
+      "name": "the final newline was removed",
+      "patch": "diff --git a/file.txt b/file.txt\nindex 81d69cd..86e67fc 100644\n--- a/file.txt\n+++ b/file.txt\n@@ -1,2 +1,2 @@\n first\n-old\n+new\n",
+      "contents": "first\nnew",
+      "old": null
+    }
+  ]
+}

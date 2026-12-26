@@ -215,14 +215,7 @@ struct DurableTranscriptParse {
         persistedTools = parsed.flatMap(\.parsed.tools)
         let timeline = buildAskUserQuestionTimeline(parsed)
         askUserQuestions = timeline
-        if let id = timeline.latestToolID, timeline.isLatest(id),
-           let tool = parsed.reversed().lazy.filter({ $0.message.role == .assistant })
-                .flatMap(\.parsed.tools).first(where: { $0.id == id && $0.name == "ask_user_question" }),
-           tool.status == .completed {
-            var context = ToolPresentationContext()
-            context.askUserQuestions = timeline
-            pendingQuestion = presentTool(tool, context: context)
-        }
+        pendingQuestion = openQuestions(parsed, timeline: timeline)?.presentation
         evictedFileIDs = deriveEvictedFileIDs(entries: parsed, chatFiles: key.chatFiles)
         chatImages = messageAttachments(messages).reversed()
             .map(\.file)
