@@ -21,6 +21,7 @@ internal data class WorkspaceAccess(val start: Boolean, val stop: Boolean, val u
     val orphan: Boolean = false, val read: Boolean = false, val share: Boolean = false)
 
 internal fun Workspace.actions(access: WorkspaceAccess): List<WorkspaceAction> = buildList {
+    if (!templateLoaded) return@buildList
     if (dormant) {
         if (access.update) add(WorkspaceAction.Activate)
         return@buildList

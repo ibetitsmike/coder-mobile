@@ -1,4 +1,5 @@
 import CoderModels
+import CoderTestSupport
 import Foundation
 import Testing
 @testable import WorkspacesFeature
@@ -146,6 +147,49 @@ struct BuildTimelineTests {
         #expect(rows.map(\.status) == [.ok, .ok])
         #expect(!start.failed)
         #expect(start.visibleResources == 2)
+    }
+
+    @Test("The shared cases drop other stages and say when to read again")
+    func sharedCases() throws {
+        let url = Fixture.sharedRoot.appending(path: "fixtures/contracts/build-timings.json")
+        let shared = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        for item in try #require(shared["timelines"] as? [[String: Any]]) {
+            let name = Comment(rawValue: item["name"] as? String ?? "")
+            let timeline = BuildTimeline(try decodeJSON(WorkspaceBuildTimings.self, try #require(item["timings"])))
+            #expect(timeline.total.map { $0.duration * 1000 } == item["total_ms"] as? Double, name)
+            #expect(timeline.total == timeline.chartRange, name)
+            let start = try #require(timeline.stages.first { $0.name == .start })
+            #expect(timeline.scripts(start).rows.map(\.name) == item["scripts"] as? [String], name)
+            #expect(start.failed == item["failed"] as? Bool, name)
+        }
+
+        struct Read: Decodable {
+            struct Agent: Decodable {
+                struct Script: Decodable { var status: WorkspaceAgentScriptStatus? }
+                var lifecycle_state: WorkspaceAgentLifecycle
+                var first_connected_at: Timestamp?
+                var scripts: [Script]
+            }
+            var name: String, agents: [Agent], connections: Int, scripts: Int, again: Bool
+        }
+        let resources = try Fixture.workspace().latestBuild.resources
+        let captured = try #require(resources.flatMap { $0.agents ?? [] }.first { !$0.scripts.isEmpty })
+        for read in try decodeJSON([Read].self, try #require(shared["reads"])) {
+            let agents = read.agents.map { item in
+                var agent = captured
+                agent.lifecycleState = item.lifecycle_state
+                agent.firstConnectedAt = item.first_connected_at
+                agent.scripts = item.scripts.map {
+                    var script = captured.scripts[0]
+                    script.status = $0.status
+                    return script
+                }
+                return agent
+            }
+            let expected = ExpectedTimings(agents: agents, isLatest: true)
+            let again = expected.isStarting || expected.isMissing(connections: read.connections, scripts: read.scripts)
+            #expect(again == read.again, Comment(rawValue: read.name))
+        }
     }
 
     @Test("An exit failure marks the startup stage; each status reads the web's legend and tooltip")

@@ -96,6 +96,7 @@ private struct NewChatPage: View {
         .mcpConnectionsSheet($mcpManageTarget, page: mcpConnectionsPage)
         .attachmentPickers(showsFiles: $showsFiles, showsPhotos: $showsPhotos, showsCamera: $showsCamera, attach: attachHandler)
         .task { await model.load() }
+        .task { model.showInterruptedUploads() }
         .task { await model.loadDebugPrefill() }
         .task { await model.setup.observe() }
         .task(id: model.effectiveOrganization?.id) { await model.loadOrganization() }

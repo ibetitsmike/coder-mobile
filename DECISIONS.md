@@ -1541,7 +1541,25 @@ A file that goes to the chat's workspace has no size cap in the app.
   dropped connection says so. A failed file has a Retry button. In New chat it
   queues the file for the next send.
 - A file queued in New chat reads "Waiting to upload...", not "In workspace".
-- An upload does not go on while iOS suspends the app.
+- An upload goes on after the user leaves the app (2026-12-26, #238). The app
+  asks for a continued processing task once files have uploaded for two seconds,
+  or when the user leaves earlier. iOS shows it with its progress and a way to
+  stop it. The text counts the files and names none, because it also shows on
+  the Lock Screen.
+  - A background `URLSession` was the other choice. It repeats a failed request
+    by itself, which could store the file twice, it cannot renew the token, and
+    New chat would still have to send its message after the upload.
+  - The server is silent until the workspace has the whole file, and iOS ends a
+    task that looks stalled. So the last tenth of the progress is that wait, and
+    the progress creeps on between known steps.
+  - One task covers New chat from the upload to the sent message.
+  - When iOS or the user stops the task while the app is away, the file says so.
+    A workspace file has its Retry button.
+  - Closing the app from the app switcher ends the upload. The chat, or New chat,
+    then names the files that did not finish the next time it opens. New chat
+    also brings back its prompt. The record belongs to one deployment and user.
+  - A file that still waits for its workspace to start does not wait in the
+    background.
 
 A stopped workspace also takes files, in a chat and in New chat.
 
@@ -1871,3 +1889,23 @@ pinned commit. Android leads (#258).
   read once more. That does not change the timeline.
 
 `shared/fixtures/contracts/build-timings.json` has the cases for both.
+
+### P76 Workspaces whose template the user cannot see (2026-12-26)
+
+Both apps follow coder/coder#33302, which is newer than the pinned commit.
+Android leads (#260). The server lists such a workspace with
+`template_loaded: false` and zero values for the template's settings, and it
+answers the workspace's own routes with an error. Without the field nothing
+changes.
+
+- **Row:** the web's warning icon stands beside the name and reads "Template
+  unavailable". The status stays. The app has no quick actions for the row.
+- **Tap:** a dialog has the web's text: "This workspace's template was deleted
+  or you don't have permission to view it, so you can't open or manage it." The
+  web shows it on hover. An open page whose row loses its template
+  closes to the list with the same dialog.
+- **Bulk actions:** the row cannot be selected, and a selected row that loses
+  its template is dropped.
+- **Chats:** New chat and the composer's workspace list leave it out.
+- Nothing else reads the template's settings there. The row is never outdated
+  and has no required version.

@@ -559,6 +559,9 @@ star on its page or from the quick actions. Favorites come first in the list.
 **Attach to a new chat** in both places opens New chat with your workspace
 selected, in the workspace's organization. It needs permission to create chats.
 Other operations depend on your permissions, the template and the current build. For a dormant workspace, use **Activate** first.
+A warning icon marks a workspace whose template was deleted or is hidden from
+you. The server lists it but refuses the rest, so a tap only says why, and it
+is not offered to chats or to bulk actions (`DECISIONS.md` P76).
 A running workspace with a deadline shows when it stops. With permission to
 update it, move that time an hour earlier or later on its page.
 Activation alone does not start a build. Restart waits for
@@ -567,7 +570,8 @@ the workspace when you open it again, unless someone else has built the
 workspace since. A restart with changed parameters does not do this, because
 values stay in memory only. Parameter changes and settings stay in the dashboard.
 
-**Delete** on the page or in the quick actions asks for the workspace name.
+**Delete** on the page or in the quick actions asks for the workspace name,
+or `owner/name` for someone else's workspace (`DECISIONS.md` P73).
 The page follows the delete build and closes when the workspace is gone. After
 a failed or canceled build, template admins can also skip resource cleanup.
 

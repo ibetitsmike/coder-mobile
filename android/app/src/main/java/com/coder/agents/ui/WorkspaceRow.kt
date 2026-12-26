@@ -52,6 +52,7 @@ internal data class WorkspaceRowData(
     val caption: String? = null,
     val highlight: Boolean = false,
     val favorite: Boolean = false,
+    val templateLoaded: Boolean = true,
 )
 
 // Keep clock ticks out of the fade target. Only the displayed timestamp matters.
@@ -74,6 +75,7 @@ internal fun Workspace.rowData(userId: String, icon: ImageBitmap?, caption: Stri
         caption = caption,
         highlight = highlight,
         favorite = favorite,
+        templateLoaded = templateLoaded,
     )
 }
 
@@ -105,6 +107,8 @@ internal fun WorkspaceRow(row: WorkspaceRowData, now: Instant, modifier: Modifie
                 Text(row.name, Modifier.weight(1f, fill = false), style = CoderTheme.type.listTitle,
                     maxLines = if (largeText || header) 2 else 1, overflow = TextOverflow.Ellipsis)
                 if (row.favorite) Icon(painterResource(R.drawable.ic_star), stringResource(R.string.ws_favorite), Modifier.size(14.dp))
+                if (!row.templateLoaded) Icon(painterResource(R.drawable.ic_warning), stringResource(R.string.ws_template_unavailable),
+                    Modifier.size(14.dp), tint = colors.contentWarning)
             }
             Text(
                 row.subtitle(now),

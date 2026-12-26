@@ -75,19 +75,19 @@ internal fun DeleteDialog(title: String, name: String, label: String, mismatch: 
     )
 }
 
-// WorkspaceDeleteDialog.tsx.
+// WorkspaceDeleteDialog.tsx. `name` has the owner for someone else's workspace.
 @Composable
-internal fun DeleteWorkspaceDialog(row: Workspace, canOrphan: Boolean, now: Instant, dismiss: () -> Unit,
+internal fun DeleteWorkspaceDialog(row: Workspace, name: String, canOrphan: Boolean, now: Instant, dismiss: () -> Unit,
     confirm: (orphan: Boolean) -> Unit) {
     val colors = CoderTheme.colors
     val type = CoderTheme.type
     var orphan by rememberSaveable { mutableStateOf(false) }
-    DeleteDialog(stringResource(R.string.ws_delete_title), row.name, stringResource(R.string.ws_delete_name), R.string.ws_delete_mismatch,
+    DeleteDialog(stringResource(R.string.ws_delete_title), name, stringResource(R.string.ws_delete_name), R.string.ws_delete_mismatch,
         dismiss, { confirm(orphan && canOrphan) }, options = { if (canOrphan) OrphanOption(orphan) { orphan = it } }) {
         Row(Modifier.fillMaxWidth().border(1.dp, colors.borderDefault, RoundedCornerShape(8.dp)).padding(12.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f)) {
-                Text(row.name, color = colors.contentPrimary, style = type.listTitle)
+                Text(name, color = colors.contentPrimary, style = type.listTitle)
                 Text(stringResource(R.string.ws_delete_entity), color = colors.contentSecondary, style = type.caption)
             }
             row.created?.let {
@@ -98,7 +98,7 @@ internal fun DeleteWorkspaceDialog(row: Workspace, canOrphan: Boolean, now: Inst
             }
         }
         Text(stringResource(R.string.ws_delete_irreversible), style = type.body)
-        Text(stringResource(R.string.ws_delete_type, row.name), style = type.body)
+        Text(stringResource(R.string.ws_delete_type, name), style = type.body)
     }
 }
 

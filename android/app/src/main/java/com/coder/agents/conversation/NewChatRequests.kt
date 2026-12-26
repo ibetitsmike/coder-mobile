@@ -7,6 +7,7 @@ import com.coder.agents.wire.jsonBody
 import com.coder.agents.wire.optional
 import com.coder.agents.wire.organization
 import com.coder.agents.wire.validResourceId
+import com.coder.agents.workspaces.templateLoaded
 import okhttp3.HttpUrl
 import okhttp3.Request
 import org.json.JSONArray
@@ -18,10 +19,8 @@ internal data class ModelOverride(val model: String? = null, val effort: String?
 
 internal fun decodeWorkspaces(body: String): List<ChatWorkspace> {
     val rows = JSONObject(body).getJSONArray("workspaces")
-    return List(rows.length()) { index ->
-        val row = rows.getJSONObject(index)
-        decodeChatWorkspace(row)
-    }.filter { validResourceId(it.id) }.distinctBy { it.id }
+    // A chat cannot use a workspace whose template the user cannot read.
+    return List(rows.length()) { rows.getJSONObject(it) }.filter { it.templateLoaded }.map(::decodeChatWorkspace).filter { validResourceId(it.id) }.distinctBy { it.id }
 }
 
 internal fun decodeChatWorkspace(row: JSONObject): ChatWorkspace {

@@ -297,7 +297,7 @@ internal fun ChatActionHost(
                     scope.launch { state.snackbar.showSnackbar(message) }
                 }
             }
-            workspace?.let { ArchiveAndDeleteDialog(it.name, state::dismiss) { write(ChatEdit.ArchiveAndDelete(it)) } }
+            workspace?.let { ArchiveAndDeleteDialog(it.displayName(source.userId), state::dismiss) { write(ChatEdit.ArchiveAndDelete(it)) } }
         }
     }
 }
