@@ -177,7 +177,7 @@ struct AttachmentDisplayTests {
         let byRow = turnAttachmentsByRow(rows([user, working, answer]), options: TurnPillOptions())
         let key = displayMessageKey(entry(answer))
         #expect(byRow.count == 1)
-        #expect(byRow[key]?.map(\.id) == ["2:2", "3:1"])
+        #expect(byRow[key]?.map(\.id) == ["3:1", "2:2"])
     }
 
     @Test("The newest turn of an active chat with no answer hosts no pill")

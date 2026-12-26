@@ -252,7 +252,7 @@ struct WorkingBlocksPiecesTests {
         ]
     }
 
-    @Test("lists each turn's agent files on its last assistant row")
+    @Test("lists each turn's agent files newest first on its last assistant row")
     func listsEachTurnsAgentFilesOnLastAssistantRow() {
         let messages = [
             fx.user("Build the first report"),
@@ -266,7 +266,7 @@ struct WorkingBlocksPiecesTests {
 
         #expect(pills(rows) == [
             "message:\(messages[1].id)": ["old"],
-            "message:\(messages[5].id)": ["a", "b"],
+            "message:\(messages[5].id)": ["b", "a"],
         ])
     }
 

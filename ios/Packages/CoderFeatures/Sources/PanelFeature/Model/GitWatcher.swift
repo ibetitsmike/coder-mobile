@@ -40,6 +40,14 @@ public final class GitWatcher {
     /// Each repo's counts and files, worked out off the main actor when its
     /// diff arrived. Keyed like `repositories`.
     private(set) var prepared: [String: PreparedDiff] = [:]
+    /// The roots from before the agent went away. The next snapshot replaces
+    /// them, even an empty one.
+    private var previousRoots: [String]?
+    /// Set while the agent or its socket is away and until the next snapshot
+    /// (`staleRepoRoots`, coder/coder#33951).
+    public var lastKnownRoots: [String]? {
+        !hasReceivedChanges && !repositories.isEmpty ? Array(repositories.keys) : previousRoots
+    }
 
     struct PreparedDiff: Sendable {
         var stats: DiffStats
@@ -84,6 +92,7 @@ public final class GitWatcher {
         }
         isConnected = false
         hasReceivedChanges = false
+        if !repositories.isEmpty { previousRoots = Array(repositories.keys) }
         repositories = [:]
         prepared = [:]
     }
@@ -119,6 +128,7 @@ public final class GitWatcher {
         if isFirstChanges {
             // The first message of a connection is the full state.
             isFirstChanges = false
+            previousRoots = nil
             if !repositories.isEmpty {
                 repositories = [:]
                 prepared = [:]

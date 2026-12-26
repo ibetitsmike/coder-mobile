@@ -6,7 +6,7 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 
-// A timing that the server never saves ends the reads after a minute (DECISIONS P74).
+// A timing that the server never saves ends the reads after a minute (DECISIONS P75).
 internal const val maxTimingReads = 60
 
 /** What a build says about its agents, and so which timings its timeline should have (workspaceBuildTimings, workspaceBuilds.ts). */

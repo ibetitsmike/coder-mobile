@@ -8,6 +8,7 @@ import android.view.MotionEvent
 import android.view.ViewGroup
 import android.webkit.PermissionRequest
 import android.webkit.RenderProcessGoneDetail
+import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -73,6 +74,7 @@ internal class PreviewWebView(context: Context, private val model: PreviewModel)
     private var owner: Any? = null
     private var loaded: AppPreviewSignInResponse? = null
     private var mount = -1
+    val files = PreviewFiles()
 
     init {
         check(previewsSupported())
@@ -120,6 +122,9 @@ internal class PreviewWebView(context: Context, private val model: PreviewModel)
         }
         web.webChromeClient = object : WebChromeClient() {
             override fun onPermissionRequest(request: PermissionRequest) = request.deny()
+
+            override fun onShowFileChooser(view: WebView, answer: ValueCallback<Array<Uri>>, params: FileChooserParams) =
+                files.ask(params, answer)
         }
         WebViewCompat.addWebMessageListener(web, bridge, setOf(origin)) { _, message, source, isMainFrame, _ ->
             if (isMainFrame && source.isOn(origin)) message.data?.let { model.signInNeeded(it, mount) }
@@ -127,8 +132,9 @@ internal class PreviewWebView(context: Context, private val model: PreviewModel)
         WebViewCompat.addDocumentStartJavaScript(web, listenerScript, setOf(origin))
     }
 
-    fun attach(context: Context, owner: Any): WebView {
+    fun attach(context: Context, owner: Any, pickers: PreviewFiles.Pickers): WebView {
         this.owner = owner
+        files.pickers = pickers
         current.baseContext = context
         (web.parent as? ViewGroup)?.removeView(web)
         web.onResume()
@@ -139,6 +145,7 @@ internal class PreviewWebView(context: Context, private val model: PreviewModel)
     fun detach(owner: Any) {
         if (this.owner !== owner) return
         this.owner = null
+        files.pickers = null
         (web.parent as? ViewGroup)?.removeView(web)
         web.onPause()
         current.baseContext = app
@@ -153,6 +160,7 @@ internal class PreviewWebView(context: Context, private val model: PreviewModel)
 
     override fun release() {
         owner = null
+        files.picked(emptyList())
         (web.parent as? ViewGroup)?.removeView(web)
         web.destroy()
     }

@@ -881,7 +881,7 @@ page (`WorkspaceTimings.tsx`). The app shows it collapsed under the
 detail's agents for the latest build, and on every "Build #N". A stage with more than one resource or script opens its rows,
 pushed on a phone and in a sheet on a wide screen.
 
-The app reads the timings once the job completed. P74 says when it reads them
+The app reads the timings once the job completed. P75 says when it reads them
 again. A screen left before the reads ended reads again when it returns. The web keeps a timeline with no provisioner or no agent
 connection timings in its loading state for good, which a stop or delete
 build always is. The app hides the timeline once the reads end with
@@ -1823,7 +1823,29 @@ leads (#257).
   workspace". The web changed only the first two.
 - Names are compared exactly, with case.
 
-### P74 The build timeline counts only start scripts (2026-12-26)
+### P74 The chat overview keeps current work visible (2026-12-26)
+
+Both apps follow coder/coder#33948, #33949, #33950 and #33951, which are newer
+than the pinned commit. iOS leads (#259).
+`shared/fixtures/contracts/overview-current-work.json` has the orders.
+
+- **Subagents:** requests for action, then other active ones, then the newest
+  idle or failed ones, five in all. An error is neither active nor idle: the
+  heading reads "0 of 2 active", not "All 2 idle".
+- **Branches:** first the open pull request of the branch the chat reported
+  last, even a draft, or else the open one it tracked last. Then the other open
+  ones by review state (approved, changes requested, in review, draft), then
+  branches without a pull request, unknown, merged and closed. The newest comes
+  first within a state. A repository's name repeats when the next row is from
+  another one.
+- **Repositories:** while the workspace's agent or its Git connection is away,
+  the last known names stay as "Last known repository", without a branch, counts
+  or an action. The next snapshot replaces them, even an empty one. They are not
+  saved.
+- **Attachments:** a turn's button and list have the newest file first. With
+  several sources, a picture in the overview is labeled You, Team or Agent.
+
+### P75 The build timeline counts only start scripts (2026-12-26)
 
 Both apps follow coder/coder#33087 and coder/coder#33086, which are newer than the
 pinned commit. Android leads (#258).
