@@ -1,0 +1,1537 @@
+{
+  "about": "Encrypted copies of chats and workspaces (DECISIONS.md P82), with stream merge, trim, and workspace field cases.",
+  "limits": {
+    "chats": 100,
+    "account_bytes": 52428800,
+    "chat_bytes": 2097152,
+    "days": 30
+  },
+  "size_rule": "The size of a message is the number of UTF-8 bytes of its compact JSON with sorted keys.",
+  "updates": [
+    {
+      "name": "a new message",
+      "page": {
+        "messages": [
+          {
+            "id": 103,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "Old answer"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          },
+          {
+            "id": 102,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Old prompt"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          },
+          {
+            "id": 101,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "Earlier answer"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          },
+          {
+            "id": 100,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Earlier prompt"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          }
+        ],
+        "queued_messages": [],
+        "has_more": false,
+        "turn_start_id": 100,
+        "snapshot_version": 1
+      },
+      "frames": [
+        [
+          {
+            "type": "message",
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "snapshot_version": 2,
+            "message": {
+              "id": 104,
+              "chat_id": "20000000-0000-4000-8000-000000000244",
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "New answer"
+                }
+              ],
+              "created_at": "2026-12-26T10:00:00Z"
+            }
+          }
+        ]
+      ],
+      "saved": {
+        "messages": [
+          {
+            "id": 104,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "New answer"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          },
+          {
+            "id": 103,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "Old answer"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          },
+          {
+            "id": 102,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Old prompt"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          },
+          {
+            "id": 101,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "Earlier answer"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          },
+          {
+            "id": 100,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Earlier prompt"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          }
+        ],
+        "queued_messages": [],
+        "has_more": false,
+        "turn_start_id": 100,
+        "snapshot_version": 2
+      }
+    },
+    {
+      "name": "a changed message with the same id",
+      "page": {
+        "messages": [
+          {
+            "id": 103,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "Old answer"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          },
+          {
+            "id": 102,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Old prompt"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          },
+          {
+            "id": 101,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "Earlier answer"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          },
+          {
+            "id": 100,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Earlier prompt"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          }
+        ],
+        "queued_messages": [],
+        "has_more": false,
+        "turn_start_id": 100,
+        "snapshot_version": 1
+      },
+      "frames": [
+        [
+          {
+            "type": "message",
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "snapshot_version": 2,
+            "message": {
+              "id": 103,
+              "chat_id": "20000000-0000-4000-8000-000000000244",
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Revised answer"
+                }
+              ],
+              "created_at": "2026-12-26T10:00:00Z"
+            }
+          }
+        ]
+      ],
+      "saved": {
+        "messages": [
+          {
+            "id": 103,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "Revised answer"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          },
+          {
+            "id": 102,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Old prompt"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          },
+          {
+            "id": 101,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "Earlier answer"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          },
+          {
+            "id": 100,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Earlier prompt"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          }
+        ],
+        "queued_messages": [],
+        "has_more": false,
+        "turn_start_id": 100,
+        "snapshot_version": 2
+      }
+    },
+    {
+      "name": "an edit resets history and then sends new messages",
+      "page": {
+        "messages": [
+          {
+            "id": 103,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "Old answer"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          },
+          {
+            "id": 102,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Old prompt"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          },
+          {
+            "id": 101,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "Earlier answer"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          },
+          {
+            "id": 100,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Earlier prompt"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          }
+        ],
+        "queued_messages": [],
+        "has_more": false,
+        "turn_start_id": 100,
+        "snapshot_version": 1
+      },
+      "frames": [
+        [
+          {
+            "type": "history_reset",
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "snapshot_version": 2,
+            "history_reset": {
+              "from_message_id": 102
+            }
+          }
+        ],
+        [
+          {
+            "type": "message",
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "snapshot_version": 3,
+            "message": {
+              "id": 104,
+              "chat_id": "20000000-0000-4000-8000-000000000244",
+              "role": "user",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "New prompt"
+                }
+              ],
+              "created_at": "2026-12-26T10:00:00Z"
+            }
+          }
+        ],
+        [
+          {
+            "type": "message",
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "snapshot_version": 3,
+            "message": {
+              "id": 105,
+              "chat_id": "20000000-0000-4000-8000-000000000244",
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "New answer"
+                }
+              ],
+              "created_at": "2026-12-26T10:00:00Z"
+            }
+          }
+        ]
+      ],
+      "saved": {
+        "messages": [
+          {
+            "id": 105,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "New answer"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          },
+          {
+            "id": 104,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "New prompt"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          },
+          {
+            "id": 101,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "Earlier answer"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          },
+          {
+            "id": 100,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Earlier prompt"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          }
+        ],
+        "queued_messages": [],
+        "has_more": false,
+        "turn_start_id": 100,
+        "snapshot_version": 3
+      }
+    },
+    {
+      "name": "a queue change replaces the queue",
+      "page": {
+        "messages": [
+          {
+            "id": 103,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "Old answer"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          },
+          {
+            "id": 102,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Old prompt"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          },
+          {
+            "id": 101,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "Earlier answer"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          },
+          {
+            "id": 100,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Earlier prompt"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          }
+        ],
+        "queued_messages": [
+          {
+            "id": 200,
+            "busy_behavior": "steer",
+            "content": [
+              {
+                "type": "text",
+                "text": "First queued prompt"
+              }
+            ],
+            "editing_since": null
+          }
+        ],
+        "has_more": false,
+        "turn_start_id": 100,
+        "snapshot_version": 1
+      },
+      "frames": [
+        [
+          {
+            "type": "queue_update",
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "snapshot_version": 2,
+            "queued_messages": [
+              {
+                "id": 201,
+                "busy_behavior": "queue",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Second queued prompt"
+                  }
+                ],
+                "editing_since": null
+              }
+            ]
+          }
+        ]
+      ],
+      "saved": {
+        "messages": [
+          {
+            "id": 103,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "Old answer"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          },
+          {
+            "id": 102,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Old prompt"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          },
+          {
+            "id": 101,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "Earlier answer"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          },
+          {
+            "id": 100,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Earlier prompt"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          }
+        ],
+        "queued_messages": [
+          {
+            "id": 201,
+            "busy_behavior": "queue",
+            "content": [
+              {
+                "type": "text",
+                "text": "Second queued prompt"
+              }
+            ],
+            "editing_since": null
+          }
+        ],
+        "has_more": false,
+        "turn_start_id": 100,
+        "snapshot_version": 2
+      }
+    },
+    {
+      "name": "a reset without its messages repairs after reopen",
+      "page": {
+        "messages": [
+          {
+            "id": 103,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "Old answer"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          },
+          {
+            "id": 102,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Old prompt"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          },
+          {
+            "id": 101,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "Earlier answer"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          },
+          {
+            "id": 100,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Earlier prompt"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          }
+        ],
+        "queued_messages": [],
+        "has_more": false,
+        "turn_start_id": 100,
+        "snapshot_version": 1
+      },
+      "frames": [
+        [
+          {
+            "type": "history_reset",
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "snapshot_version": 2,
+            "history_reset": {
+              "from_message_id": 102
+            }
+          }
+        ]
+      ],
+      "saved": {
+        "messages": [
+          {
+            "id": 101,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "Earlier answer"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          },
+          {
+            "id": 100,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Earlier prompt"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          }
+        ],
+        "queued_messages": [],
+        "has_more": false,
+        "turn_start_id": 100,
+        "snapshot_version": 2
+      },
+      "after_reopen": [
+        [
+          {
+            "type": "history_reset",
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "snapshot_version": 2,
+            "history_reset": {
+              "from_message_id": 102
+            }
+          }
+        ],
+        [
+          {
+            "type": "message",
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "snapshot_version": 2,
+            "message": {
+              "id": 104,
+              "chat_id": "20000000-0000-4000-8000-000000000244",
+              "role": "user",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "New prompt"
+                }
+              ],
+              "created_at": "2026-12-26T10:00:00Z"
+            }
+          }
+        ],
+        [
+          {
+            "type": "message",
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "snapshot_version": 2,
+            "message": {
+              "id": 105,
+              "chat_id": "20000000-0000-4000-8000-000000000244",
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "New answer"
+                }
+              ],
+              "created_at": "2026-12-26T10:00:00Z"
+            }
+          }
+        ]
+      ],
+      "saved_after_reopen": {
+        "messages": [
+          {
+            "id": 105,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "New answer"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          },
+          {
+            "id": 104,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "New prompt"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          },
+          {
+            "id": 101,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "Earlier answer"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          },
+          {
+            "id": 100,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Earlier prompt"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          }
+        ],
+        "queued_messages": [],
+        "has_more": false,
+        "turn_start_id": 100,
+        "snapshot_version": 2
+      }
+    },
+    {
+      "name": "transient events change nothing saved",
+      "page": {
+        "messages": [
+          {
+            "id": 103,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "Old answer"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          },
+          {
+            "id": 102,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Old prompt"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          },
+          {
+            "id": 101,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "Earlier answer"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          },
+          {
+            "id": 100,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Earlier prompt"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          }
+        ],
+        "queued_messages": [],
+        "has_more": false,
+        "turn_start_id": 100,
+        "snapshot_version": 1
+      },
+      "frames": [
+        [
+          {
+            "type": "status",
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "status": {
+              "status": "running"
+            }
+          }
+        ],
+        [
+          {
+            "type": "message_part",
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "message_part": {
+              "part": {
+                "type": "text",
+                "text": "Transient"
+              }
+            }
+          }
+        ],
+        [
+          {
+            "type": "preview_reset",
+            "chat_id": "20000000-0000-4000-8000-000000000244"
+          }
+        ],
+        [
+          {
+            "type": "retry",
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "retry": {
+              "attempt": 1,
+              "error": "Try again"
+            }
+          }
+        ]
+      ],
+      "saved": {
+        "messages": [
+          {
+            "id": 103,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "Old answer"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          },
+          {
+            "id": 102,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Old prompt"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          },
+          {
+            "id": 101,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "Earlier answer"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          },
+          {
+            "id": 100,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Earlier prompt"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          }
+        ],
+        "queued_messages": [],
+        "has_more": false,
+        "turn_start_id": 100,
+        "snapshot_version": 1
+      }
+    },
+    {
+      "name": "a file part drops inline data",
+      "page": {
+        "messages": [
+          {
+            "id": 103,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "Old answer"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          },
+          {
+            "id": 102,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Old prompt"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          },
+          {
+            "id": 101,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "Earlier answer"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          },
+          {
+            "id": 100,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Earlier prompt"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          }
+        ],
+        "queued_messages": [],
+        "has_more": false,
+        "turn_start_id": 100,
+        "snapshot_version": 1
+      },
+      "frames": [
+        [
+          {
+            "type": "message",
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "snapshot_version": 2,
+            "message": {
+              "id": 104,
+              "chat_id": "20000000-0000-4000-8000-000000000244",
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "file",
+                  "name": "notes.txt",
+                  "media_type": "text/plain",
+                  "text": "",
+                  "data": "aGVsbG8="
+                }
+              ],
+              "created_at": "2026-12-26T10:00:00Z"
+            }
+          }
+        ]
+      ],
+      "saved": {
+        "messages": [
+          {
+            "id": 104,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "assistant",
+            "content": [
+              {
+                "type": "file",
+                "name": "notes.txt",
+                "media_type": "text/plain",
+                "text": ""
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          },
+          {
+            "id": 103,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "Old answer"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          },
+          {
+            "id": 102,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Old prompt"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          },
+          {
+            "id": 101,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "Earlier answer"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          },
+          {
+            "id": 100,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Earlier prompt"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          }
+        ],
+        "queued_messages": [],
+        "has_more": false,
+        "turn_start_id": 100,
+        "snapshot_version": 2
+      }
+    }
+  ],
+  "trims": [
+    {
+      "name": "everything fits",
+      "page": {
+        "messages": [
+          {
+            "id": 4,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "Answer four"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          },
+          {
+            "id": 3,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Prompt three"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          },
+          {
+            "id": 2,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "Answer two"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          },
+          {
+            "id": 1,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Prompt one"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          }
+        ],
+        "queued_messages": [],
+        "has_more": false,
+        "turn_start_id": 1,
+        "snapshot_version": 1
+      },
+      "chat_bytes": 633,
+      "saved": {
+        "messages": [
+          {
+            "id": 4,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "Answer four"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          },
+          {
+            "id": 3,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Prompt three"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          },
+          {
+            "id": 2,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "Answer two"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          },
+          {
+            "id": 1,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Prompt one"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          }
+        ],
+        "queued_messages": [],
+        "has_more": false,
+        "turn_start_id": 1,
+        "snapshot_version": 1
+      }
+    },
+    {
+      "name": "the cut is at a turn start although a few more messages fit",
+      "page": {
+        "messages": [
+          {
+            "id": 7,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "Newest answer"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          },
+          {
+            "id": 6,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Newest prompt"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          },
+          {
+            "id": 5,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "Middle follow-up with enough text to make this turn large"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          },
+          {
+            "id": 4,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "Middle answer"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          },
+          {
+            "id": 3,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Middle prompt"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          },
+          {
+            "id": 2,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "Older answer"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          },
+          {
+            "id": 1,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Oldest prompt"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          }
+        ],
+        "queued_messages": [],
+        "has_more": false,
+        "turn_start_id": 1,
+        "snapshot_version": 1
+      },
+      "chat_bytes": 691,
+      "saved": {
+        "messages": [
+          {
+            "id": 7,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "Newest answer"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          },
+          {
+            "id": 6,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Newest prompt"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          }
+        ],
+        "queued_messages": [],
+        "has_more": true,
+        "turn_start_id": 6,
+        "snapshot_version": 1
+      }
+    },
+    {
+      "name": "the newest turn is too big and the cut is inside it",
+      "page": {
+        "messages": [
+          {
+            "id": 6,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "Newest answer with a long text that makes this turn too large"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          },
+          {
+            "id": 5,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Newest prompt"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          },
+          {
+            "id": 4,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "Older answer"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          },
+          {
+            "id": 3,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Older prompt"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          }
+        ],
+        "queued_messages": [],
+        "has_more": false,
+        "turn_start_id": 3,
+        "snapshot_version": 1
+      },
+      "chat_bytes": 211,
+      "saved": {
+        "messages": [
+          {
+            "id": 6,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "Newest answer with a long text that makes this turn too large"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          }
+        ],
+        "queued_messages": [],
+        "has_more": true,
+        "turn_start_id": 5,
+        "snapshot_version": 1
+      }
+    },
+    {
+      "name": "the newest message alone does not fit",
+      "page": {
+        "messages": [
+          {
+            "id": 2,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "Newest answer is too large"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          },
+          {
+            "id": 1,
+            "chat_id": "20000000-0000-4000-8000-000000000244",
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Prompt"
+              }
+            ],
+            "created_at": "2026-12-26T10:00:00Z"
+          }
+        ],
+        "queued_messages": [],
+        "has_more": false,
+        "turn_start_id": 1,
+        "snapshot_version": 1
+      },
+      "chat_bytes": 175,
+      "saved": null
+    }
+  ],
+  "workspace_fields": {
+    "server": {
+      "id": "20000000-0000-4000-8000-000000000246",
+      "name": "sample workspace",
+      "owner_id": "20000000-0000-4000-8000-000000000247",
+      "latest_build": {
+        "id": "20000000-0000-4000-8000-000000000248",
+        "resources": [
+          {
+            "id": "20000000-0000-4000-8000-000000000249",
+            "name": "workspace",
+            "metadata": {
+              "internal_note": "sample metadata secret",
+              "token": "sample metadata token"
+            },
+            "agents": [
+              {
+                "id": "20000000-0000-4000-8000-00000000024A",
+                "name": "main",
+                "environment_variables": {
+                  "API_TOKEN": "sample environment secret",
+                  "PUBLIC_VALUE": "sample public value"
+                },
+                "startup_script": "echo sample startup secret"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "never_saved": [
+      "environment_variables",
+      "metadata",
+      "startup_script"
+    ]
+  }
+}
