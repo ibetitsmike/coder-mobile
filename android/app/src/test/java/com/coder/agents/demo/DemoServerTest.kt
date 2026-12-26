@@ -28,7 +28,7 @@ import com.coder.agents.workspaces.ParametersRequired
 import com.coder.agents.workspaces.WorkspaceAction
 import com.coder.agents.workspaces.loadNotices
 import com.coder.agents.workspaces.WorkspaceBuilds
-import com.coder.agents.workspaces.startupScripts
+import com.coder.agents.workspaces.expectedTimings
 import com.coder.agents.workspaces.WorkspaceNotices
 import com.coder.agents.workspaces.WorkspaceRequests
 import com.coder.agents.workspaces.canOrphan
@@ -142,7 +142,7 @@ class DemoServerTest {
                 val timeline = builds.timings(entry.build.id)
                 val start = entry.build.transition == "start" && entry.build.jobStatus == BuildStatus.Succeeded
                 assertEquals(start, timeline.drawable)
-                if (start) assertTrue(timeline.reported >= entry.agents.startupScripts)
+                if (start) assertFalse(entry.agents.expectedTimings(latest = false).missing(timeline))
             }
         }
     }

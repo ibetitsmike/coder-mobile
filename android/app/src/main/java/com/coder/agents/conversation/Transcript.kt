@@ -2,6 +2,7 @@ package com.coder.agents.conversation
 
 import androidx.compose.runtime.Immutable
 import com.coder.agents.chats.ChatStatus
+import java.time.Instant
 
 // A row is composed again only when it is unequal to the last one. So it gets no draft and
 // no queue, which change with every key press, and live content only if it asks for it.
@@ -31,6 +32,8 @@ internal data class TranscriptRow(
     val modelSteps: Int = 0,
     val working: Boolean = false,
     val expansionKeys: List<String> = emptyList(),
+    // When the turn that this user message started ended.
+    val finished: Instant? = null,
 ) {
     val steps get() = expansionKeys.isNotEmpty()
     // Fold eligibility counts activities, not the model steps shown in the receipt header.
@@ -106,7 +109,7 @@ internal class Transcript(
     private fun resolvesChildren(live: Map<String, ToolResult>) = live.keys.any { it in unresolvedChildren }
     private val lastTurn = messages.indexOfLast { it.startsTurn } + 1
     private val earlier by lazy(LazyThreadSafetyMode.NONE) {
-        fold(durable.shown.subList(0, lastTurn), ended = true, partial = hasMore, live = null, pills = durable.pills)
+        fold(durable.shown.subList(0, lastTurn), ended = true, partial = hasMore, live = null, ends = durable.turns)
     }
     private val lastAssistant = messages.lastOrNull { it.role == "user" || it.role == "assistant" }
         ?.takeIf { it.role == "assistant" }
@@ -124,7 +127,7 @@ internal class Transcript(
                 if (content === row.content) row else row.copy(content = content)
             }
         }
-        val pills by lazy(LazyThreadSafetyMode.NONE) { shown.turnPills(active, compacting) }
+        val turns by lazy(LazyThreadSafetyMode.NONE) { shown.turnEnds(active, compacting) }
         val children by lazy(LazyThreadSafetyMode.NONE) {
             if (resolvesChildren(live)) ChildTools(messages, results, live) else durableChildren
         }
@@ -178,19 +181,19 @@ internal class Transcript(
     fun rows(live: MessageContent, tools: Tools = tools(live.results)): List<TranscriptRow> {
         val current = tools.visible(live)
         val history = if (resolvesChildren(live.results)) tools else durable
-        val tail = fold(history.shown.subList(lastTurn, messages.size), !open, hasMore && lastTurn == 0, tools.folded(current), history.pills)
+        val tail = fold(history.shown.subList(lastTurn, messages.size), !open, hasMore && lastTurn == 0, tools.folded(current), history.turns)
         return earlier + tail
     }
 
     private fun fold(turns: List<ChatMessage>, ended: Boolean, partial: Boolean, live: MessageContent?,
-        pills: Map<Long, TurnPills>): List<TranscriptRow> {
+        ends: TurnEnds): List<TranscriptRow> {
         val anchor = if (live != null && lastTurn > 0) messages[lastTurn - 1].id.toString() else "start"
         val group = WorkingBlocks(ended, partial, results, kept, anchor, streamAfter)
         for (message in turns) {
             val content = durable.folded(message.content)
-            val row = TranscriptRow(message.id.toString(), message.role, content.blocks, pills = pills[message.id],
+            val row = TranscriptRow(message.id.toString(), message.role, content.blocks, pills = ends.pills[message.id],
                 copyText = message.copyText(), editableId = message.id.takeIf { message.draft != null },
-                messageId = message.durableId)
+                messageId = message.durableId, finished = ends.finished[message.id])
             group.add(row, content.workByBlock, boundary = message.startsTurn) {
                 status == ChatStatus.RequiresAction && !ended && pending(it.id) && live?.results?.get(it.id)?.streaming != false
             }

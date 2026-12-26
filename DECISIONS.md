@@ -881,10 +881,8 @@ page (`WorkspaceTimings.tsx`). The app shows it collapsed under the
 detail's agents for the latest build, and on every "Build #N". A stage with more than one resource or script opens its rows,
 pushed on a phone and in a sheet on a wide screen.
 
-The web reads the timings once the job completed and then every second
-until every startup script reported, without end. The app stops after a
-minute, and a screen left before the reads ended reads again when it
-returns. The web keeps a timeline with no provisioner or no agent
+The app reads the timings once the job completed. P75 says when it reads them
+again. A screen left before the reads ended reads again when it returns. The web keeps a timeline with no provisioner or no agent
 connection timings in its loading state for good, which a stop or delete
 build always is. The app hides the timeline once the reads end with
 nothing to draw, so a stopped workspace does not show a spinner.
@@ -1768,6 +1766,9 @@ leads (#239).
   date and time. That keeps dates out of the chat. On iPad the answer's menu has
   it too.
 - A screen reader reads the label as "Finished" with the full date and time.
+- Android keeps **Copy** first, then the pills and the time. A long press on a
+  message selects its text there, so an earlier turn's time shows when you hold
+  the buttons under the message that started it.
 - On iOS the row starts with Copy message (#271), by the web's rule: the
   message has text, no files, and ends in text. Answers of earlier turns have it
   too. Android already had it.
@@ -1850,6 +1851,25 @@ than the pinned commit. iOS leads (#259).
 - **Attachments:** a turn's button and list have the newest file first. With
   several sources, a picture in the overview is labeled You, Team or Agent.
 
+### P75 The build timeline counts only start scripts (2026-12-26)
+
+Both apps follow coder/coder#33087 and coder/coder#33086, which are newer than the
+pinned commit. Android leads (#258).
+
+- Timings of scripts that ran at stop or on a schedule are dropped first. The
+  total, the bars and the rule that a repeated script keeps its latest run then
+  all use the same ones.
+- The apps read the timings again each second while an agent of the latest build
+  is starting. After that they read until the answer has as many connections and
+  scripts as the build reports: agents that connected once, and scripts with a
+  status, whatever started them.
+- The web has no limit for the second part. The apps stop after a minute, as
+  before, because a timing that the server lost never comes.
+- When the build reports more later, such as a cron script that ran, the apps
+  read once more. That does not change the timeline.
+
+`shared/fixtures/contracts/build-timings.json` has the cases for both.
+
 ### P76 Workspaces whose template the user cannot see (2026-12-26)
 
 Both apps follow coder/coder#33302, which is newer than the pinned commit.
@@ -1862,8 +1882,8 @@ changes.
   unavailable". The status stays. The app has no quick actions for the row.
 - **Tap:** a dialog has the web's text: "This workspace's template was deleted
   or you don't have permission to view it, so you can't open or manage it." The
-  web shows it on hover. An open page that loses its template, and a link to
-  such a workspace, end in the list with the same dialog.
+  web shows it on hover. An open page whose row loses its template
+  closes to the list with the same dialog.
 - **Bulk actions:** the row cannot be selected, and a selected row that loses
   its template is dropped.
 - **Chats:** New chat and the composer's workspace list leave it out.

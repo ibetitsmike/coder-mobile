@@ -48,7 +48,9 @@ internal fun ColumnScope.BuildPage(builds: WorkspaceBuilds, row: Workspace, entr
         build.error?.let { Text(it, Modifier.padding(horizontal = 4.dp), style = CoderTheme.type.bodySmall, color = CoderTheme.colors.contentDestructive) }
         // WorkspaceBuildPageView.tsx:210-226.
         if (build.transition == "delete" && build.jobStatus == BuildStatus.Failed) OrphanNotice("coder rm ${row.ownerName}/${row.name} --orphan")
-        BuildTimelineSection(builds, build, entry.agents.startupScripts, onStage)
+        // The row follows the latest build live.
+        val latest = build.id == row.build.id
+        BuildTimelineSection(builds, build, (if (latest) row.agents else entry.agents).expectedTimings(latest), onStage)
         val logs = LocalWorkspaceLogs.current
         var retries by remember(build.id) { mutableIntStateOf(0) }
         if (logs != null) DetailSection(stringResource(R.string.ws_build_log), outlined = true) {

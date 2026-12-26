@@ -2,12 +2,15 @@ package com.coder.agents.conversation
 
 import com.coder.agents.chats.ChatStatus
 import com.coder.agents.wire.optional
+import com.coder.agents.wire.partTime
+import java.time.Instant
 import org.json.JSONArray
 import org.json.JSONObject
 
 internal data class ChatMessage(val id: Long, val role: String, val content: MessageContent, val queuedId: Long? = null,
     val usage: TokenUsage? = null, val model: String? = null, val draft: ComposerDraft? = null,
-    val fileIds: List<String> = emptyList(), private val hiddenPrompt: Boolean = false) {
+    val fileIds: List<String> = emptyList(), private val hiddenPrompt: Boolean = false,
+    val createdAt: Instant? = null) {
     // Empty prompts separate turns, but hidden metadata can also decode to zero blocks.
     val startsTurn get() = role == "user" && !hiddenPrompt
 }
@@ -123,7 +126,7 @@ private fun JSONObject.message(): ChatMessage {
     val draft = if (role == "user" && id > 0 && !id.isPendingId()) parts?.editableDraft(history = true) else null
     return ChatMessage(id, role, parts.content(), if (isNull("queued_message_id")) null else getLong("queued_message_id"),
         contextUsage(), optional("model_config_id"), draft, parts.referencedChatFiles(),
-        role == "user" && parts.hidesTurn())
+        role == "user" && parts.hidesTurn(), partTime("created_at"))
 }
 
 private fun JSONArray?.hidesTurn(): Boolean {

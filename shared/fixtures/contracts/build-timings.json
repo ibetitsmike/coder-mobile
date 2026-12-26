@@ -1,0 +1,336 @@
+{
+  "comment": "The build timeline counts only scripts of the start stage (coder/coder#33087). `reads` says when the latest build is read again (coder/coder#33086): `connections` and `scripts` are how many timings of each kind the last answer had.",
+  "timelines": [
+    {
+      "name": "a cron script that ran six hours later",
+      "timings": {
+        "provisioner_timings": [
+          {
+            "job_id": "j",
+            "started_at": "2026-01-01T09:00:00Z",
+            "ended_at": "2026-01-01T09:00:20Z",
+            "stage": "apply",
+            "source": "docker",
+            "action": "create",
+            "resource": "docker_container.workspace"
+          }
+        ],
+        "agent_connection_timings": [
+          {
+            "started_at": "2026-01-01T09:00:20Z",
+            "ended_at": "2026-01-01T09:00:30Z",
+            "stage": "connect",
+            "workspace_agent_id": "a1",
+            "workspace_agent_name": "main"
+          }
+        ],
+        "agent_script_timings": [
+          {
+            "started_at": "2026-01-01T09:00:30Z",
+            "ended_at": "2026-01-01T09:01:00Z",
+            "exit_code": 0,
+            "stage": "start",
+            "status": "ok",
+            "display_name": "Install tools",
+            "workspace_agent_id": "a1",
+            "workspace_agent_name": "main"
+          },
+          {
+            "started_at": "2026-01-01T15:00:00Z",
+            "ended_at": "2026-01-01T15:00:05Z",
+            "exit_code": 0,
+            "stage": "cron",
+            "status": "ok",
+            "display_name": "Clean up",
+            "workspace_agent_id": "a1",
+            "workspace_agent_name": "main"
+          }
+        ]
+      },
+      "total_ms": 60000,
+      "scripts": [
+        "Install tools"
+      ],
+      "failed": false
+    },
+    {
+      "name": "a cron script with the name of a start script",
+      "timings": {
+        "provisioner_timings": [
+          {
+            "job_id": "j",
+            "started_at": "2026-01-01T09:00:00Z",
+            "ended_at": "2026-01-01T09:00:20Z",
+            "stage": "apply",
+            "source": "docker",
+            "action": "create",
+            "resource": "docker_container.workspace"
+          }
+        ],
+        "agent_connection_timings": [
+          {
+            "started_at": "2026-01-01T09:00:20Z",
+            "ended_at": "2026-01-01T09:00:30Z",
+            "stage": "connect",
+            "workspace_agent_id": "a1",
+            "workspace_agent_name": "main"
+          }
+        ],
+        "agent_script_timings": [
+          {
+            "started_at": "2026-01-01T09:00:30Z",
+            "ended_at": "2026-01-01T09:00:50Z",
+            "exit_code": 0,
+            "stage": "start",
+            "status": "ok",
+            "display_name": "Sync",
+            "workspace_agent_id": "a1",
+            "workspace_agent_name": "main"
+          },
+          {
+            "started_at": "2026-01-01T15:00:00Z",
+            "ended_at": "2026-01-01T15:00:05Z",
+            "exit_code": 1,
+            "stage": "cron",
+            "status": "exit_failure",
+            "display_name": "Sync",
+            "workspace_agent_id": "a1",
+            "workspace_agent_name": "main"
+          }
+        ]
+      },
+      "total_ms": 50000,
+      "scripts": [
+        "Sync"
+      ],
+      "failed": false
+    },
+    {
+      "name": "a stop script",
+      "timings": {
+        "provisioner_timings": [
+          {
+            "job_id": "j",
+            "started_at": "2026-01-01T09:00:00Z",
+            "ended_at": "2026-01-01T09:00:20Z",
+            "stage": "apply",
+            "source": "docker",
+            "action": "create",
+            "resource": "docker_container.workspace"
+          }
+        ],
+        "agent_connection_timings": [
+          {
+            "started_at": "2026-01-01T09:00:20Z",
+            "ended_at": "2026-01-01T09:00:30Z",
+            "stage": "connect",
+            "workspace_agent_id": "a1",
+            "workspace_agent_name": "main"
+          }
+        ],
+        "agent_script_timings": [
+          {
+            "started_at": "2026-01-01T09:00:30Z",
+            "ended_at": "2026-01-01T09:01:00Z",
+            "exit_code": 0,
+            "stage": "start",
+            "status": "ok",
+            "display_name": "Install tools",
+            "workspace_agent_id": "a1",
+            "workspace_agent_name": "main"
+          },
+          {
+            "started_at": "2026-01-01T15:00:00Z",
+            "ended_at": "2026-01-01T15:00:09Z",
+            "exit_code": 0,
+            "stage": "stop",
+            "status": "ok",
+            "display_name": "Save state",
+            "workspace_agent_id": "a1",
+            "workspace_agent_name": "main"
+          }
+        ]
+      },
+      "total_ms": 60000,
+      "scripts": [
+        "Install tools"
+      ],
+      "failed": false
+    },
+    {
+      "name": "only a cron script",
+      "timings": {
+        "provisioner_timings": [
+          {
+            "job_id": "j",
+            "started_at": "2026-01-01T09:00:00Z",
+            "ended_at": "2026-01-01T09:00:20Z",
+            "stage": "apply",
+            "source": "docker",
+            "action": "create",
+            "resource": "docker_container.workspace"
+          }
+        ],
+        "agent_connection_timings": [
+          {
+            "started_at": "2026-01-01T09:00:20Z",
+            "ended_at": "2026-01-01T09:00:30Z",
+            "stage": "connect",
+            "workspace_agent_id": "a1",
+            "workspace_agent_name": "main"
+          }
+        ],
+        "agent_script_timings": [
+          {
+            "started_at": "2026-01-01T15:00:00Z",
+            "ended_at": "2026-01-01T15:00:05Z",
+            "exit_code": 0,
+            "stage": "cron",
+            "status": "ok",
+            "display_name": "Clean up",
+            "workspace_agent_id": "a1",
+            "workspace_agent_name": "main"
+          }
+        ]
+      },
+      "total_ms": 30000,
+      "scripts": [],
+      "failed": false
+    }
+  ],
+  "reads": [
+    {
+      "name": "an agent that never connected",
+      "agents": [
+        {
+          "lifecycle_state": "created",
+          "scripts": [
+            {
+              "display_name": "Install",
+              "run_on_start": true
+            }
+          ]
+        }
+      ],
+      "connections": 0,
+      "scripts": 0,
+      "again": false
+    },
+    {
+      "name": "an agent that is starting",
+      "agents": [
+        {
+          "lifecycle_state": "starting",
+          "scripts": [
+            {
+              "display_name": "Install",
+              "run_on_start": true
+            }
+          ],
+          "first_connected_at": "2026-01-01T09:00:30Z"
+        }
+      ],
+      "connections": 1,
+      "scripts": 0,
+      "again": true
+    },
+    {
+      "name": "a connection that is not in the answer yet",
+      "agents": [
+        {
+          "lifecycle_state": "ready",
+          "scripts": [],
+          "first_connected_at": "2026-01-01T09:00:30Z"
+        }
+      ],
+      "connections": 0,
+      "scripts": 0,
+      "again": true
+    },
+    {
+      "name": "a finished script that is not in the answer yet",
+      "agents": [
+        {
+          "lifecycle_state": "ready",
+          "scripts": [
+            {
+              "display_name": "Install",
+              "run_on_start": true,
+              "status": "ok"
+            }
+          ],
+          "first_connected_at": "2026-01-01T09:00:30Z"
+        }
+      ],
+      "connections": 1,
+      "scripts": 0,
+      "again": true
+    },
+    {
+      "name": "a cron script that has not run",
+      "agents": [
+        {
+          "lifecycle_state": "ready",
+          "scripts": [
+            {
+              "display_name": "Install",
+              "run_on_start": true,
+              "status": "ok"
+            },
+            {
+              "display_name": "Clean up",
+              "run_on_start": false
+            }
+          ],
+          "first_connected_at": "2026-01-01T09:00:30Z"
+        }
+      ],
+      "connections": 1,
+      "scripts": 1,
+      "again": false
+    },
+    {
+      "name": "a dev container script that finished too",
+      "agents": [
+        {
+          "lifecycle_state": "ready",
+          "scripts": [
+            {
+              "display_name": "Install",
+              "run_on_start": true,
+              "status": "ok"
+            },
+            {
+              "display_name": "Dev Container (app)",
+              "run_on_start": false,
+              "status": "ok"
+            }
+          ],
+          "first_connected_at": "2026-01-01T09:00:30Z"
+        }
+      ],
+      "connections": 1,
+      "scripts": 2,
+      "again": false
+    },
+    {
+      "name": "more timings than scripts",
+      "agents": [
+        {
+          "lifecycle_state": "ready",
+          "scripts": [
+            {
+              "display_name": "Install",
+              "run_on_start": true,
+              "status": "ok"
+            }
+          ],
+          "first_connected_at": "2026-01-01T09:00:30Z"
+        }
+      ],
+      "connections": 1,
+      "scripts": 3,
+      "again": false
+    }
+  ]
+}
