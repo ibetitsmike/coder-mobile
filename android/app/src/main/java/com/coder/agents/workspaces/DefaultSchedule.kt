@@ -12,6 +12,7 @@ import java.time.DayOfWeek
 import java.time.LocalTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -146,7 +147,7 @@ internal class DefaultScheduleModel(private val session: Session, private val wr
             val rows = LinkedHashMap<String, Workspace>()
             var offset = 0
             do {
-                val page = requests.load(WorkspaceQuery("owner:me"), offset, session::request)
+                val page = requests.load(WorkspaceQuery(), offset, session::request)
                 page.rows.associateByTo(rows) { it.id }
                 offset += page.rows.size
             } while (page.rows.isNotEmpty() && offset < page.total)
@@ -179,7 +180,7 @@ internal class DefaultScheduleModel(private val session: Session, private val wr
     fun save() {
         // Taken now, because the page may load again while an earlier save runs.
         val next = form ?: return
-        writes.launch { requesting.withLock { send(next) } }
+        writes.launch(start = CoroutineStart.UNDISPATCHED) { requesting.withLock { send(next) } }
     }
 
     private suspend fun send(next: DefaultSchedule) {

@@ -29,6 +29,13 @@ class DefaultScheduleTest {
     private fun cases(key: String) = contract.getJSONArray(key).let { rows -> List(rows.length()) { rows.getJSONObject(it) } }
     private fun JSONArray.strings() = List(length(), ::getString)
     private fun JSONArray.days() = strings().map { DayOfWeek.valueOf(it.uppercase()) }.toSet()
+    private fun JSONObject.values() = mutableMapOf<String, String>().also { values ->
+        val keys = keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            values[key] = get(key).toString()
+        }
+    }
 
     private var stored = """{"autostart_schedule":""}"""
     private var status = 200
@@ -94,7 +101,7 @@ class DefaultScheduleTest {
             }
             advanceUntilIdle()
             val expected = case.optJSONObject("request")
-            assertEquals(name, listOfNotNull(expected?.toMap()), puts.map { JSONObject(it).toMap() })
+            assertEquals(name, listOfNotNull(expected?.values()), puts.map { JSONObject(it).values() })
         }
     }
 

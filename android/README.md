@@ -85,6 +85,12 @@ Tap the information icons for details about each display option.
 **Settings > Manage agents** opens the deployment's agent settings in the
 browser for people who may change them.
 
+**Settings > Workspace schedule** sets when new workspaces start and stop
+automatically. Its row is under **User** and is hidden when the server answers
+404. Edits save after 1 second, or at once when the page closes or the app goes
+to the background. **Scope** can also apply the schedule to existing workspaces,
+except the excluded ones.
+
 In a wide window, drag the handle between two panes to resize them, and
 double-tap it to go back to the default width. The app remembers the widths on
 this device. When a fold separates the panes, they keep to the fold.
