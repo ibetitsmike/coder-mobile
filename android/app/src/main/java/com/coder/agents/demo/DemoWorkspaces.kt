@@ -24,6 +24,7 @@ internal class DemoWorkspaces(fixture: (String) -> String, private val now: () -
     private val agentLogs = JSONObject(fixture("agent-logs"))
     private val agents = JSONObject(fixture("stopped-agents"))
     private val parameters = DemoParameters(fixture)
+    private var defaultSchedule = JSONObject().put("autostart_schedule", "")
 
     // The web's filter tokens (filterQuery.ts FILTER_TOKEN_RE), then bare terms.
     private val filterTerm = Regex("""([\w-]+):"([^"]+)"|([\w-]+):(\S+)|\S+""")
@@ -58,6 +59,10 @@ internal class DemoWorkspaces(fixture: (String) -> String, private val now: () -
         val id = segments.getOrNull(3) ?: ""
         val row = workspaces[id]
         return when (segments[2]) {
+            "users" -> if (segments.last() != "workspace-schedule") null else {
+                if (method == "PUT") saveDefault(body)
+                defaultSchedule.toString()
+            }
             "templates" -> if (id.isEmpty()) {
                 // The server omits deprecated templates from the list by
                 // default (coderd/templates.go), unlike the single template.
@@ -125,6 +130,18 @@ internal class DemoWorkspaces(fixture: (String) -> String, private val now: () -
 
     private fun deadlineChange(reason: String, row: JSONObject) = JSONObject().put("reason", reason)
         .put("changed_at", Instant.now().toString()).put("changed_by", JSONObject().put("username", row.getString("owner_name")))
+
+    // putUserDefaultWorkspaceSchedule: while the option is on, every save also
+    // goes to the user's workspaces.
+    private fun saveDefault(body: JSONObject) {
+        defaultSchedule = body
+        if (!body.optBoolean("apply_to_existing_workspaces")) return
+        val excluded = body.optJSONArray("excluded_workspace_ids")?.let { ids -> List(ids.length(), ids::getString) }.orEmpty()
+        for (row in workspaces.values) {
+            if (row.getString("id") in excluded) continue
+            row.put("autostart_schedule", body.getString("autostart_schedule")).put("ttl_ms", body.opt("ttl_ms"))
+        }
+    }
 
     // putWorkspaceTTL: a running build without autostop keeps only the
     // template's own deadline.
