@@ -84,6 +84,7 @@ public final class GitPanelModel {
     @ObservationIgnored let cache: QueryCache
     @ObservationIgnored let fetchDiff: @Sendable (_ chatID: String, _ ref: DiffStatusRef?) async throws -> ChatDiffContents
     @ObservationIgnored let localFiles: LocalFileReader?
+    @ObservationIgnored private let hiddenLines: HiddenLinesModel?
     @ObservationIgnored let preferences: PanelPreferences
     @ObservationIgnored public weak var composer: (any PanelComposer)?
     /// "Review": returns to the conversation, where the pending comments
@@ -111,6 +112,7 @@ public final class GitPanelModel {
         self.deploymentURL = deploymentURL
         self.fetchDiff = fetchDiff
         self.localFiles = localFiles
+        self.hiddenLines = localFiles.map { HiddenLinesModel(read: $0.read) }
         diffStyle = preferences.read(PanelPreferences.diffStyleKey).flatMap(DiffStyle.init(rawValue:)) ?? .unified
     }
 
@@ -169,6 +171,11 @@ public final class GitPanelModel {
         return fileAccess.isAllowed
     }
 
+    var fileAccessID: String? {
+        if case .local = effectiveView { return chat?.workspaceID }
+        return nil
+    }
+
     public func checkFileAccess() async {
         guard let localFiles,
               let workspaceID = chat?.workspaceID,
@@ -177,6 +184,18 @@ public final class GitPanelModel {
             let isAllowed = try await localFiles.isAvailable(workspaceID)
             fileAccess = (workspaceID, isAllowed)
         } catch {}
+    }
+
+    func hiddenLines(in file: GitFileDiff) -> HiddenLinesDisplay? {
+        guard canOpenHiddenLines, case .local(let root) = effectiveView,
+              let expanded = hiddenLines?.expanded(root: root, file: file) else { return nil }
+        let state = hiddenLines?.state(root: root, file: file)
+        return HiddenLinesDisplay(expanded: expanded, loading: state?.loading, failure: state?.failure)
+    }
+
+    func openHiddenLines(_ hidden: HiddenLines, _ end: HiddenLinesModel.End, in file: GitFileDiff) async {
+        guard case .local(let root) = effectiveView, let hiddenLines else { return }
+        await hiddenLines.open(hidden, end, root: root, file: file)
     }
 
     public var items: [GitViewItem] {

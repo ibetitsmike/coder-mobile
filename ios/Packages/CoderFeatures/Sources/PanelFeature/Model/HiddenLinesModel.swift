@@ -3,6 +3,12 @@ import DiffKit
 import Foundation
 import Observation
 
+struct HiddenLinesDisplay: Equatable {
+    let expanded: ExpandedDiff
+    let loading: Int?
+    let failure: HiddenLinesModel.Failure?
+}
+
 /// The unchanged lines a user opened in the Working diff (DECISIONS P71). Never saved.
 @MainActor
 @Observable

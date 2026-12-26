@@ -42,6 +42,7 @@ struct GitPanelView: View {
         }
         .overlay(alignment: .top) { CoderToastOverlay(toast: $model.toast) }
         .task(id: model.remoteDiffKey) { await model.observeRemoteDiff() }
+        .task(id: model.fileAccessID) { await model.checkFileAccess() }
     }
 
     /// The inline files when they show unified: a collection view keeps the
