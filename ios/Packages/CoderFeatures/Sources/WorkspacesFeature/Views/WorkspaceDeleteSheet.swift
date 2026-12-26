@@ -2,7 +2,8 @@ import CoderModels
 import DesignKit
 import SwiftUI
 
-/// `WorkspaceDeleteDialog.tsx`: type the name to delete one workspace.
+/// `WorkspaceDeleteDialog.tsx`: type the name to delete one workspace, with
+/// its owner's when it is not the viewer's.
 struct WorkspaceDeleteSheet: View {
     let prompt: WorkspaceDeletePrompt
     let actions: WorkspaceActionsModel
@@ -16,7 +17,8 @@ struct WorkspaceDeleteSheet: View {
     private static let docsURL = URL(string: "https://coder.com/docs/workspaces/workspace-management#workspace-resources")!
 
     private var workspace: Workspace { prompt.workspace }
-    private var isConfirmed: Bool { typedName == workspace.name }
+    private var name: String { workspace.deletionName(viewerID: actions.currentUserID) }
+    private var isConfirmed: Bool { typedName == name }
     private var showsMismatch: Bool { !isConfirmed && !typedName.isEmpty && (!isFocused || submittedInvalid) }
 
     var body: some View {
@@ -30,7 +32,7 @@ struct WorkspaceDeleteSheet: View {
                         .surfaceListRow()
                 }
                 Section {
-                    TextField(L10n.string("delete.field"), text: $typedName, prompt: Text(verbatim: workspace.name))
+                    TextField(L10n.string("delete.field"), text: $typedName, prompt: Text(verbatim: name))
                         .coderTextStyle(.body)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
@@ -45,7 +47,7 @@ struct WorkspaceDeleteSheet: View {
                         }
                         .surfaceListRow()
                 } header: {
-                    Text(L10n.format("delete.typeToConfirm", workspace.name))
+                    Text(L10n.format("delete.typeToConfirm", name))
                         .coderTextStyle(.callout)
                         .foregroundStyle(CoderColor.contentSecondary)
                         .textCase(nil)
@@ -85,7 +87,7 @@ struct WorkspaceDeleteSheet: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: CoderMetrics.space4))
             : AnyLayout(HStackLayout(spacing: CoderMetrics.space12))
         return layout {
-            Text(verbatim: workspace.name)
+            Text(verbatim: name)
                 .coderTextStyle(.rowTitle)
                 .foregroundStyle(CoderColor.contentPrimary)
                 .frame(maxWidth: .infinity, alignment: .leading)
