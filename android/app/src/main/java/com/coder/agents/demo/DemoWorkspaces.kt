@@ -123,12 +123,17 @@ internal class DemoWorkspaces(fixture: (String) -> String, private val now: () -
         }
     }
 
+    private fun deadlineChange(reason: String, row: JSONObject) = JSONObject().put("reason", reason)
+        .put("changed_at", Instant.now().toString()).put("changed_by", JSONObject().put("username", row.getString("owner_name")))
+
     // putWorkspaceTTL: a running build without autostop keeps only the
     // template's own deadline.
     private fun autostop(row: JSONObject, body: JSONObject): String {
         row.put("ttl_ms", body.opt("ttl_ms"))
         val build = row.getJSONObject("latest_build")
-        if (body.isNull("ttl_ms") && build.getString("transition") == "start") build.put("deadline", build.opt("max_deadline"))
+        if (body.isNull("ttl_ms") && build.getString("transition") == "start") {
+            build.put("deadline", build.opt("max_deadline")).put("deadline_change", deadlineChange("autostop_disabled", row))
+        }
         return ""
     }
 
@@ -137,6 +142,7 @@ internal class DemoWorkspaces(fixture: (String) -> String, private val now: () -
     private fun extend(row: JSONObject, body: JSONObject): String? {
         val deadline = body.optString("deadline").takeIf { it.isNotEmpty() } ?: return null
         row.getJSONObject("latest_build").put("deadline", deadline).put("updated_at", Instant.now().toString())
+            .put("deadline_change", deadlineChange("user_changed", row))
         return JSONObject().put("message", "Deadline updated to $deadline.").toString()
     }
 
@@ -175,6 +181,9 @@ internal class DemoWorkspaces(fixture: (String) -> String, private val now: () -
             val deadline = if (index == running.lastIndex) max else updated.plusSeconds(6L * 3600)
             build.put("deadline", deadline.toString()).put("max_deadline", max.toString())
             row.put("ttl_ms", 8L * 3_600_000)
+            if (index == 0) build.put("deadline_change", JSONObject().put("reason", "activity")
+                .put("changed_at", Instant.now().minusSeconds(12 * 60).toString())
+                .put("sources", JSONArray().put(JSONObject().put("type", "chat_heartbeat").put("display_name", "Coder Agents"))))
         }
     }
 
@@ -211,6 +220,7 @@ internal class DemoWorkspaces(fixture: (String) -> String, private val now: () -
             // The server counts the stop time from the start.
             val ttl = workspace.optLong("ttl_ms")
             build.remove("max_deadline")
+            build.put("deadline_change", deadlineChange("build", workspace))
             if (ttl > 0) build.put("deadline", Instant.parse(stamp).plusMillis(ttl).toString()) else build.remove("deadline")
         } else {
             resource.optJSONArray("agents")?.takeIf { it.length() > 0 }?.let { agents.put(id, it) }

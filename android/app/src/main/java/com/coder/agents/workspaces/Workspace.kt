@@ -30,6 +30,8 @@ internal data class WorkspaceBuild(
     val reason: String? = null,
     /** How many provisioners can run the build. Null when the server does not say. */
     val provisioners: Int? = null,
+    /** Null on older servers. */
+    val deadlineChange: DeadlineChange? = null,
 ) {
     val active get() = status.changing
 
@@ -113,6 +115,7 @@ internal fun decodeWorkspaceBuild(row: JSONObject, workspaceId: String): Workspa
         completed = job?.time("completed_at"),
         reason = row.string("reason"),
         provisioners = (row.optJSONObject("matched_provisioners")?.opt("count") as? Number)?.toInt(),
+        deadlineChange = row.optJSONObject("deadline_change")?.let(::decodeDeadlineChange),
     )
 }
 
@@ -176,4 +179,5 @@ internal fun JSONObject.time(key: String): Instant? = try {
     null
 }
 
-internal fun Workspace.withDeadline(deadline: Instant) = copy(build = build.copy(deadline = deadline))
+// The old reason does not explain the new stop time.
+internal fun Workspace.withDeadline(deadline: Instant?) = copy(build = build.copy(deadline = deadline, deadlineChange = null))

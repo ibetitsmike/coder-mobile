@@ -213,7 +213,7 @@ internal class ScheduleModel(private val builds: WorkspaceBuilds, private val ro
                 savedStop = stop
                 // Without autostop the server leaves a running build only the
                 // template's own deadline (putWorkspaceTTL).
-                show { if (ttl != null) it.copy(ttl = ttl) else it.copy(ttl = null, build = it.build.copy(deadline = it.build.maxDeadline)) }
+                show { if (ttl != null) it.copy(ttl = ttl) else it.copy(ttl = null).withDeadline(it.build.maxDeadline) }
             }
             saved = Saved(restart)
         } catch (e: CancellationException) {
