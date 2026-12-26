@@ -157,6 +157,15 @@ public struct ChatDiffContents: Codable, Hashable, Sendable {
     }
 }
 
+/// `ChatDiffFileContents`: a file of the chat's workspace as it is now.
+public struct ChatDiffFileContents: Codable, Hashable, Sendable {
+    public var contents: String
+
+    public init(contents: String) {
+        self.contents = contents
+    }
+}
+
 extension Chat {
     /// The chat whose tree a cost covers: the first non-empty of
     /// `root_chat_id`, `parent_chat_id` and `id` (`getChatCostTreeID`,

@@ -22,6 +22,19 @@ extension API {
         return APIRequest(method: .get, path: "/api/v2/chats/\(chatID)/diff", query: query)
     }
 
+    public static func getChatDiffLocalFile(chatID: String, repoRoot: String, path: String) -> APIRequest<ChatDiffFileContents> {
+        APIRequest(
+            method: .get,
+            path: "/api/v2/chats/\(chatID)/diff/local-file",
+            query: [URLQueryItem(name: "repo_root", value: repoRoot), URLQueryItem(name: "path", value: path)]
+        )
+    }
+
+    /// Without parameters the route answers 400, and a server without it 404 (DECISIONS P71).
+    public static func probeChatDiffLocalFile(chatID: String) -> APIRequest<EmptyResponse> {
+        APIRequest(method: .get, path: "/api/v2/chats/\(chatID)/diff/local-file", decoding: .empty)
+    }
+
     /// `getChatCost` (`api.ts:3468-3477`), `GET /api/v2/chats/{chatID}/cost`.
     public static func getChatCost(chatID: String) -> APIRequest<ChatCost> {
         APIRequest(method: .get, path: "/api/v2/chats/\(chatID)/cost")

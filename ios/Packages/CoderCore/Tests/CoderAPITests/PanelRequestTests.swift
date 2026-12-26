@@ -38,6 +38,24 @@ struct PanelRequestTests {
         )
     }
 
+    @Test("getChatDiffLocalFile encodes the repository root and path")
+    func diffLocalFile() {
+        expectGolden(
+            API.getChatDiffLocalFile(chatID: chatID, repoRoot: "/home/coder/my repo", path: "src/a+b&c.txt"),
+            method: "GET",
+            url: "https://coder.example.com/api/v2/chats/\(chatID)/diff/local-file?repo_root=%2Fhome%2Fcoder%2Fmy+repo&path=src%2Fa%2Bb%26c.txt"
+        )
+    }
+
+    @Test("probeChatDiffLocalFile sends no query")
+    func probeDiffLocalFile() {
+        expectGolden(
+            API.probeChatDiffLocalFile(chatID: chatID),
+            method: "GET",
+            url: "https://coder.example.com/api/v2/chats/\(chatID)/diff/local-file"
+        )
+    }
+
     @Test("getChatCost gets the chat cost")
     func chatCost() {
         expectGolden(
