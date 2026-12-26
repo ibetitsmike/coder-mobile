@@ -565,7 +565,8 @@ the workspace when you open it again, unless someone else has built the
 workspace since. A restart with changed parameters does not do this, because
 values stay in memory only. Parameter changes and settings stay in the dashboard.
 
-**Delete** on the page or in the quick actions asks for the workspace name.
+**Delete** on the page or in the quick actions asks for the workspace name,
+or `owner/name` for someone else's workspace (`DECISIONS.md` P73).
 The page follows the delete build and closes when the workspace is gone. After
 a failed or canceled build, template admins can also skip resource cleanup.
 
