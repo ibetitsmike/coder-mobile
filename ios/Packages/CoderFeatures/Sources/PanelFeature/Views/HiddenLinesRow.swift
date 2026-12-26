@@ -37,9 +37,11 @@ struct HiddenLinesRow: View {
                         if isLoading { ProgressView().controlSize(.small) }
                         else {
                             Image(systemName: lines.isFirst ? "chevron.up" : lines.isLast ? "chevron.down" : "chevron.up.chevron.down")
+                                .foregroundStyle(CoderColor.contentSecondary).accessibilityHidden(true)
                         }
                         text
                     }
+                    .padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
                 }
                 .disabled(isLoading)
                 .accessibilityHint(L10n.string("diff.hidden.expand"))
@@ -53,7 +55,7 @@ struct HiddenLinesRow: View {
 
     private func row<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         content().frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            .padding(.horizontal, lines.opensInSteps ? 4 : 12)
+            .padding(.horizontal, lines.opensInSteps ? 4 : 0)
             .background(CoderColor.surfaceSecondary).buttonStyle(.plain)
     }
 
@@ -65,13 +67,15 @@ struct HiddenLinesRow: View {
                 if !lines.isLast { stepButton("chevron.up", end: .end, key: "diff.hidden.before") }
             }
             text
-            if !isLoading { Button(L10n.string("diff.hidden.expandAll")) { onOpen(.all) } }
+            if !isLoading { Button { onOpen(.all) } label: {
+                Text(L10n.string("diff.hidden.expandAll")).coderTextStyle(.meta).foregroundStyle(CoderColor.contentLink).fixedSize()
+                    .padding(.horizontal, 8).frame(minHeight: 44).contentShape(Rectangle())
+            } }
         }
     }
 
     private func stepButton(_ image: String, end: HiddenLinesModel.End, key: String) -> some View {
-        Button { onOpen(end) } label: { Image(systemName: image) }
-            .frame(width: 44, height: 44).contentShape(Rectangle())
+        Button { onOpen(end) } label: { Image(systemName: image).frame(width: 44, height: 44).contentShape(Rectangle()).foregroundStyle(CoderColor.contentSecondary) }
             .accessibilityLabel(L10n.format(key, HiddenLines.linesPerStep.formatted()))
     }
 
