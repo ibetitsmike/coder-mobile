@@ -625,7 +625,7 @@ public final class WorkspaceActionsModel {
     /// `deleteWorkspaceMutation` (`WorkspaceMoreActions.tsx:99-112`).
     func confirmDelete(_ prompt: WorkspaceDeletePrompt, typedName: String, orphan: Bool) {
         let workspace = prompt.workspace
-        guard typedName == workspace.name else { return }
+        guard typedName == workspace.deletionName(viewerID: currentUserID) else { return }
         deletePrompt = nil
         guard canDelete(workspace) else { return }
         let orphan = orphan && canOrphan(workspace)

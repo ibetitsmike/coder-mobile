@@ -439,6 +439,9 @@ enum ScreenHarness {
         Route(ids: ["Debug-QuestionBesideCalls"]) { _ in
             AnyView(NeedsInputHarness.view(besideCalls: true))
         },
+        Route(ids: ["Debug-QuestionsGathered"]) { _ in
+            AnyView(NeedsInputHarness.view(asksAgain: true))
+        },
         Route(ids: ["Agents-NeedsInput-Steps"]) { _ in
             AnyView(NeedsInputHarness.view(expandsSteps: true))
         },

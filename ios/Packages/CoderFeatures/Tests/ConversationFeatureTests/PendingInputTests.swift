@@ -90,7 +90,7 @@ private let asked = PendingInput.question(AskedQuestion(
         #expect(pendingInput(plain) == nil)
     }
 
-    @Test func pinnedQuestionFollowsTheLatestUnansweredToolAcrossStreamingAndReplies() throws {
+    @Test func pinnedQuestionGathersUnansweredToolsAcrossStreamingAndReplies() throws {
         var state = ChatStoreState()
         state.applyServerChatStatus(.running)
         func pinned() -> QuestionForm? {
@@ -106,14 +106,16 @@ private let asked = PendingInput.question(AskedQuestion(
         ]))
         state.applyMessageParts([.text(ChatTextPart(text: "Continuing"))])
         #expect(pinned()?.toolID == "first")
-        #expect(pinned()?.isLatest == true)
+        #expect(pinned()?.isOpen == true)
         state.upsertDurableMessages(try messages([
             message(4, "assistant", call("second", "ask_user_question")),
             message(5, "tool", result("second", "ask_user_question", question)),
         ]))
         state.applyServerChatStatus(.waiting)
         #expect(pinned()?.toolID == "second")
-        #expect(pinned()?.questions.first?.question == "Which database?")
+        #expect(pinned()?.cardID == "first")
+        // The second call asks the same question again.
+        #expect(pinned()?.questions.map(\.question) == ["Which database?"])
         state.upsertDurableMessages(try messages([message(6, "user", text("Postgres"))]))
         #expect(pinned() == nil)
         state.upsertDurableMessages(try messages([
@@ -121,6 +123,25 @@ private let asked = PendingInput.question(AskedQuestion(
             message(8, "tool", result("failed", "ask_user_question", error: true)),
         ]))
         #expect(pinned() == nil)
+    }
+
+    @Test func questionsOfSeveralCallsWaitTogether() throws {
+        let region = #"{"questions":[{"question":"Which region?","options":[{"label":"EU","description":""}]}]}"#
+        let rows = try messages([
+            message(1, "user", text("Add storage")),
+            message(2, "assistant", call("q1", "ask_user_question", question)),
+            message(3, "tool", result("q1", "ask_user_question")),
+            message(4, "assistant", call("q2", "ask_user_question", region)),
+            message(5, "tool", result("q2", "ask_user_question")),
+            message(6, "assistant", call("q3", "ask_user_question", region)),
+            message(7, "tool", result("q3", "ask_user_question", error: true)),
+        ])
+        #expect(pendingInput(rows) == .question(AskedQuestion(toolID: "q2", text: "Which database?", single: nil)))
+        let entries = parseMessagesWithMergedTools(rows)
+        let form = try #require(openQuestions(entries, timeline: buildAskUserQuestionTimeline(entries))?.form)
+        #expect(form.cardID == "q1")
+        #expect(form.questions.map(\.question) == ["Which database?", "Which region?"])
+        #expect(voiceTurnReading(entries).question == form)
     }
 
     @Test func fetchesTheNewestPageWithoutTheStream() async throws {

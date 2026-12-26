@@ -3,7 +3,7 @@ import Foundation
 
 /// What voice mode reads when a turn ends: the
 /// final answer, one line for the tool calls, the plan's tap prompt, and
-/// the question card to answer by voice.
+/// the open questions to answer by voice.
 public struct VoiceTurnReading: Hashable, Sendable {
     public var utterances: [String]
     public var question: QuestionForm?
@@ -12,7 +12,7 @@ public struct VoiceTurnReading: Hashable, Sendable {
 /// The turn is everything after the last user message. The answer is the
 /// text after its last tool call, as the narration before it was the
 /// agent thinking aloud.
-public func voiceTurnReading(_ entries: [ParsedMessageEntry], context: ToolPresentationContext) -> VoiceTurnReading {
+public func voiceTurnReading(_ entries: [ParsedMessageEntry]) -> VoiceTurnReading {
     let start = (entries.lastIndex { $0.message.role == .user }).map { $0 + 1 } ?? entries.startIndex
     let turn = entries[start...].filter { $0.message.role == .assistant }
 
@@ -41,13 +41,7 @@ public func voiceTurnReading(_ entries: [ParsedMessageEntry], context: ToolPrese
     if tools.contains(where: { $0.name == "propose_plan" && !$0.isError }) {
         utterances.append(L10n.string("voice.plan.ready"))
     }
-    var context = context
-    context.askUserQuestions = buildAskUserQuestionTimeline(entries)
-    let question = tools.last { $0.name == "ask_user_question" }
-        .flatMap { presentTool($0, context: context)?.interaction }
-        .flatMap { interaction -> QuestionForm? in
-            if case .question(let form) = interaction { form } else { nil }
-        }
+    let question = openQuestions(entries, timeline: buildAskUserQuestionTimeline(entries))?.form
     return VoiceTurnReading(utterances: utterances, question: question)
 }
 

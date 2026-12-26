@@ -92,7 +92,7 @@ enum VoiceModeHarness {
             QuestionOption(label: "Keep both", description: ""),
         ])],
         status: .completed,
-        isLatest: true,
+        isOpen: true,
         previousResponseText: nil
     )
 
