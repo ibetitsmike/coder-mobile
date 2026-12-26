@@ -359,7 +359,7 @@ private fun ColumnScope.Branches(overview: ChatOverview, onOpenGit: (GitView) ->
             detail = if (branch.number == null || branch.diff.additions + branch.diff.deletions == 0) null
                 else ({ LineCounts(branch.diff.additions, branch.diff.deletions) }),
             onClick = if (branch.selectable) ({ onOpenGit(GitView.Remote(branch.diff.ref)) }) else null,
-            link = branch.diff.pullRequest)
+            actions = branch.diff.pullRequest?.let { pullRequestActions(it) }.orEmpty())
     }
 }
 
@@ -431,55 +431,53 @@ private fun <T> ColumnScope.OverviewRows(items: List<T>, arrange: (List<T>) -> L
 
 @Composable
 private fun OverviewRow(icon: Int, label: String, subtitle: String? = null, tint: Color = CoderTheme.colors.contentSecondary,
-    detail: (@Composable () -> Unit)? = null, onClick: (() -> Unit)? = null, link: HttpUrl? = null) =
-    PullRequestMenu(link, onClick) { modifier ->
-        OverviewRow({ Icon(painterResource(icon), null, Modifier.size(20.dp), tint = tint) }, label, subtitle, detail,
-            onClick, modifier)
-    }
+    detail: (@Composable () -> Unit)? = null, onClick: (() -> Unit)? = null, actions: List<RowAction> = emptyList()) =
+    OverviewRow({ Icon(painterResource(icon), null, Modifier.size(20.dp), tint = tint) }, label, subtitle, detail, onClick, actions)
 
-/** Hold the row to open its pull request or copy the link (OverviewPullRequestMenu.tsx). */
+private class RowAction(val label: String, val icon: Int, val run: () -> Unit)
+
+/** OverviewPullRequestMenu.tsx. */
 @Composable
-private fun PullRequestMenu(link: HttpUrl?, onClick: (() -> Unit)?, row: @Composable (Modifier?) -> Unit) {
-    if (link == null) return row(null)
+private fun pullRequestActions(link: HttpUrl): List<RowAction> {
     val context = LocalContext.current
-    val copyLabel = stringResource(R.string.share_copy_link)
-    val actions = listOf(
-        Triple(stringResource(R.string.overview_open_pull_request), R.drawable.ic_external) { context.openWebLink(link) },
-        Triple(copyLabel, R.drawable.ic_copy_message) {
-            context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(copyLabel, link.toString()))
+    val copy = stringResource(R.string.share_copy_link)
+    return listOf(
+        RowAction(stringResource(R.string.overview_open_pull_request), R.drawable.ic_external) { context.openWebLink(link) },
+        RowAction(copy, R.drawable.ic_copy_message) {
+            context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(copy, link.toString()))
         })
-    var open by remember { mutableStateOf(false) }
-    Box {
-        row(Modifier.combinedClickable(role = Role.Button, onLongClick = { open = true }, onClick = onClick ?: { open = true })
-            .semantics {
-                customActions = actions.map { (label, _, run) -> CustomAccessibilityAction(label) { run(); true } }
-            })
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = CoderTheme.colors.surfaceRaised) {
-            for ((label, icon, run) in actions) DropdownMenuItem(text = { Text(label, style = CoderTheme.type.body) },
-                leadingIcon = { Icon(painterResource(icon), null, Modifier.size(20.dp)) }, onClick = {
-                    open = false
-                    run()
-                })
-        }
-    }
 }
 
+// Hold the row for its actions.
 @Composable
 private fun OverviewRow(leading: @Composable () -> Unit, label: String, subtitle: String? = null,
-    detail: (@Composable () -> Unit)? = null, onClick: (() -> Unit)? = null,
-    // Takes the place of the plain click.
-    gestures: Modifier? = null) {
+    detail: (@Composable () -> Unit)? = null, onClick: (() -> Unit)? = null, actions: List<RowAction> = emptyList()) {
     val lines = if (onClick == null) Int.MAX_VALUE else 2
-    Row(Modifier.fillMaxWidth()
-        .then(gestures ?: if (onClick == null) Modifier else Modifier.clickable(role = Role.Button, onClick = onClick))
-        .heightIn(min = 48.dp).padding(vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        leading()
-        Column(Modifier.weight(1f)) {
-            Text(label, style = CoderTheme.type.listTitle, maxLines = lines, overflow = TextOverflow.Ellipsis)
-            if (subtitle != null) Text(subtitle, style = CoderTheme.type.caption, color = CoderTheme.colors.contentSecondary,
-                maxLines = lines, overflow = TextOverflow.Ellipsis)
+    var menu by remember { mutableStateOf(false) }
+    val gestures = when {
+        actions.isNotEmpty() -> Modifier.combinedClickable(role = Role.Button, onLongClick = { menu = true },
+            onClick = onClick ?: { menu = true })
+            .semantics { customActions = actions.map { CustomAccessibilityAction(it.label) { it.run(); true } } }
+        onClick != null -> Modifier.clickable(role = Role.Button, onClick = onClick)
+        else -> Modifier
+    }
+    Box {
+        Row(Modifier.fillMaxWidth().then(gestures).heightIn(min = 48.dp).padding(vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            leading()
+            Column(Modifier.weight(1f)) {
+                Text(label, style = CoderTheme.type.listTitle, maxLines = lines, overflow = TextOverflow.Ellipsis)
+                if (subtitle != null) Text(subtitle, style = CoderTheme.type.caption, color = CoderTheme.colors.contentSecondary,
+                    maxLines = lines, overflow = TextOverflow.Ellipsis)
+            }
+            detail?.invoke()
         }
-        detail?.invoke()
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = CoderTheme.colors.surfaceRaised) {
+            for (action in actions) DropdownMenuItem(text = { Text(action.label, style = CoderTheme.type.body) },
+                leadingIcon = { Icon(painterResource(action.icon), null, Modifier.size(20.dp)) }, onClick = {
+                    menu = false
+                    action.run()
+                })
+        }
     }
 }
