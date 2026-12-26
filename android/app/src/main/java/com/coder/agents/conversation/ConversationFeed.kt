@@ -178,6 +178,7 @@ internal class ConversationFeed(
     val recentModels: RecentModels = RecentModels(),
     // Outlives the screen, so a big file keeps uploading through a rotation or a look at another chat.
     private val uploadScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+    val favoriteModels: FavoriteModels = FavoriteModels(session, uploadScope),
 ) : ChatFiles {
     val origin get() = session.account.origin
     val userId get() = session.account.id
