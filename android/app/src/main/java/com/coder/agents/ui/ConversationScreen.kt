@@ -54,6 +54,7 @@ import java.time.Duration
 import java.time.Instant
 import java.time.format.DateTimeParseException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -66,6 +67,15 @@ internal fun ConversationRoute(feed: ConversationFeed, onBack: () -> Unit, actio
     width: Dp, list: @Composable (Boolean) -> Unit, unread: Int, onChat: (String) -> Unit,
     onOpenWorkspace: (String) -> Unit, speaking: Boolean = false, onSpeaking: () -> Unit = {}) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    var opensBeside by remember { mutableStateOf(false) }
+    var typingInPanel by remember { mutableStateOf(false) }
+    LaunchedEffect(feed, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            feed.previews?.published?.collect { messages ->
+                if (opensBeside) feed.previews?.openPublished(messages, feed.view.value, typingInPanel)
+            }
+        }
+    }
     var retry by remember { mutableIntStateOf(0) }
     LaunchedEffect(feed, lifecycle, retry) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { feed.run() }
@@ -139,7 +149,10 @@ internal fun ConversationRoute(feed: ConversationFeed, onBack: () -> Unit, actio
                         ComposerBar(view, feed, pick, if (focusComposer) ({ focusComposer = false }) else null, voice.open)
                     }
                 }
-            }, panel = panelContent)
+            }, panel = panelContent, onAutoOpenLayout = { beside, panelHasFocus ->
+                opensBeside = beside && chat != null
+                typingInPanel = panelHasFocus
+            })
             openWorkspace?.takeIf { it == view.record?.workspaceId }?.let { id ->
                 ChatWorkspaceSheet(feed, view, id, onView = { onOpenWorkspace(id) }) { openWorkspace = null }
             }

@@ -31,6 +31,8 @@ public final class WorkspaceParametersModel: Identifiable, Hashable {
     public private(set) var phase: Phase = .loading
     public private(set) var error: (any Error)?
     public private(set) var submission: Submission?
+    /// A tag typed last is evaluated before the submit goes on.
+    public private(set) var isEvaluatingSubmit = false
     /// A submit's error, shown above the form.
     public private(set) var submitError: (any Error)?
     /// "Restart your workspace?" is on screen.
@@ -102,7 +104,7 @@ public final class WorkspaceParametersModel: Identifiable, Hashable {
     /// The form takes input now: loaded, nothing submitting, and the
     /// workspace can take a build.
     public var canEdit: Bool {
-        guard isForm, let actions, phase == .loaded, submission == nil else { return false }
+        guard isForm, let actions, phase == .loaded, submission == nil, !isEvaluatingSubmit else { return false }
         let current = current
         guard actions.sequences[current.id] == nil, actions.inFlight[current.id] == nil else { return false }
         return actions.abilities(current).canAcceptJobs
@@ -223,7 +225,24 @@ public final class WorkspaceParametersModel: Identifiable, Hashable {
         // A tap on the button does not end editing on iOS, as clicking it
         // blurs the web's `TagInput` first, so text still being typed in a
         // tag field is added here, before the confirmation and the build.
+        // The template then sees the tag first.
         form.commitTagDrafts()
+        if !form.hasUnevaluatedValues {
+            continueSubmit()
+            return
+        }
+        isEvaluatingSubmit = true
+        let form = form
+        Task { [weak self] in
+            let evaluated = await form.commitTagDraftsAndEvaluate()
+            guard let self else { return }
+            self.isEvaluatingSubmit = false
+            if evaluated { self.continueSubmit() }
+        }
+    }
+
+    private func continueSubmit() {
+        guard canEdit else { return }
         let submitted = form.buildParameters { $0.mutable }
         if current.latestBuild.status == .running {
             pendingRestart = submitted

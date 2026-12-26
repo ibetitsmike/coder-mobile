@@ -75,11 +75,15 @@ struct SkillMarkdownTests {
         #expect(throws: SkillMarkdownError("Missing closing frontmatter delimiter.")) { try SkillMarkdown.parse("---\nname: test-skill\nBody") }
     }
 
-    @Test("disable-model-invocation: true turns off automatic use")
+    @Test("disable-model-invocation booleans invert automatic use")
     func modelInvocation() throws {
         let values = try SkillMarkdown.parse("---\nname: a\ndisable-model-invocation: true\n---\nBody")
         #expect(values.modelInvocable == false)
+        let enabled = try SkillMarkdown.parse("---\nname: a\ndisable-model-invocation: false\n---\nBody")
+        #expect(enabled.modelInvocable == true)
         #expect(try SkillMarkdown.parse("---\nname: a\n---\nBody").modelInvocable == nil)
+        let nonBoolean = try SkillMarkdown.parse("---\nname: a\ndisable-model-invocation: \"yes\"\n---\nBody")
+        #expect(nonBoolean.modelInvocable == nil)
     }
 
     @Test("Builds backend-compatible markdown that parses back")

@@ -761,6 +761,82 @@ struct WorkspaceParametersFormTests {
         #expect(h.model.form.value("labels") == #"["ios"]"#)
     }
 
+    @Test("Submit evaluates a typed tag before sending dependent values")
+    func submitEvaluatesTypedTagBeforeBuild() async throws {
+        let evaluator = EvaluateServer()
+        evaluator.automatic = { inputs in
+            var response = Self.lists(inputs)
+            if inputs["labels"] == #"["alpha","beta"]"# {
+                response.parameters[0].value = Self.value(#"["jetbrains"]"#)
+            }
+            return response
+        }
+        let h = harness(try stopped(), evaluator: evaluator, configure: {
+            $0.buildParameters = { _ in [WorkspaceBuildParameter(name: "labels", value: #"["alpha"]"#)] }
+        })
+        await loaded(h)
+        h.model.form.setTagDraft("beta", for: "labels")
+        await until { h.model.canSubmit }
+        h.model.submit()
+        await until { h.model.finished }
+        #expect(h.model.form.value("ides") == #"["jetbrains"]"#)
+        #expect(h.log.calls.last { $0.hasPrefix("start") }?.hasSuffix(#"ides=["jetbrains"],labels=["alpha","beta"]"#) == true)
+    }
+
+    @Test("An evaluation diagnostic prevents a build and leaves the form editable")
+    func submitTagDraftErrorDiagnostic() async throws {
+        let evaluator = EvaluateServer()
+        evaluator.automatic = { inputs in
+            var response = Self.lists(inputs)
+            if inputs["labels"] == #"["alpha","beta"]"# {
+                response.diagnostics = [FriendlyDiagnostic(severity: .error, summary: "Invalid tags")]
+            }
+            return response
+        }
+        let h = harness(try Fixture.workspace(), evaluator: evaluator, configure: {
+            $0.buildParameters = { _ in [WorkspaceBuildParameter(name: "labels", value: #"["alpha"]"#)] }
+        })
+        await loaded(h)
+        h.model.form.setTagDraft("beta", for: "labels")
+        await until { h.model.canSubmit }
+        h.model.submit()
+        await until { !h.model.isEvaluatingSubmit && h.model.form.diagnostics.contains { $0.severity == .error } }
+        #expect(!h.model.confirmingRestart)
+        #expect(!h.log.calls.contains { $0.hasPrefix("start") || $0.hasPrefix("stop") })
+        #expect(h.model.canEdit)
+        #expect(h.model.form.rows.allSatisfy { !$0.disabled })
+    }
+
+    @Test("A running workspace asks about restart only after the tag evaluation")
+    func restartWaitsForTagEvaluation() async throws {
+        let gate = SleepGate()
+        let evaluator = EvaluateServer()
+        evaluator.automatic = { Self.lists($0) }
+        let h = harness(try Fixture.workspace(), evaluator: evaluator, configure: { service in
+            service.buildParameters = { _ in [WorkspaceBuildParameter(name: "labels", value: #"["alpha"]"#)] }
+            let evaluate = service.evaluateParameters
+            service.evaluateParameters = { version, owner, values in
+                if values.contains(where: { $0.name == "labels" && $0.value == #"["alpha","beta"]"# }) {
+                    await gate.sleep(.zero)
+                }
+                return try await evaluate(version, owner, values)
+            }
+        })
+        await loaded(h)
+        h.model.form.setTagDraft("beta", for: "labels")
+        await until { h.model.canSubmit }
+        h.model.submit()
+        #expect(h.model.isEvaluatingSubmit)
+        #expect(!h.model.canEdit)
+        #expect(!h.model.confirmingRestart)
+        await until { gate.pending > 0 }
+        #expect(!h.model.confirmingRestart)
+        gate.release()
+        await until { h.model.confirmingRestart }
+        #expect(!h.model.isEvaluatingSubmit)
+        #expect(h.evaluator.requests.last?["labels"] == #"["alpha","beta"]"#)
+    }
+
     @Test("Submit adds the text still typed in a tag field, before a start and before the restart confirmation")
     func submitAddsPendingTagText() async throws {
         let stopped = try listHarness([WorkspaceBuildParameter(name: "labels", value: #"["alpha"]"#)])
@@ -778,7 +854,7 @@ struct WorkspaceParametersFormTests {
         running.model.form.setTagDraft("beta", for: "labels")
         await until { running.model.canSubmit }
         running.model.submit()
-        #expect(running.model.confirmingRestart)
+        await until { running.model.confirmingRestart }
         #expect(running.model.form.value("labels") == #"["alpha","beta"]"#)
         running.model.confirmRestart()
         await until { running.model.finished }

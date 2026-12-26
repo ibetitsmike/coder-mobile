@@ -41,6 +41,7 @@ import com.coder.agents.conversation.FavoriteModels
 import com.coder.agents.conversation.PreviewSupport
 import com.coder.agents.conversation.previewModel
 import com.coder.agents.conversation.previewProfileName
+import com.coder.agents.conversation.watchPreview
 import com.coder.agents.conversation.UsageFeed
 import com.coder.agents.conversation.owned
 import com.coder.agents.conversation.WorkspaceToolLogs
@@ -169,7 +170,8 @@ internal class SignedIn(
         if (session.demo != null) null else { title, target -> TerminalHost(title, target, session, scope, proxies = proxies) }
     private var experiments by mutableStateOf<Set<Any>?>(null)
     private val previewSupport = if (session.demo != null) null else PreviewSupport(session.account.id,
-        { experiments?.contains("open-preview") == true }, ::loadExperiments) { target -> previewModel(session, scope, target) }
+        { experiments?.contains("open-preview") == true }, ::loadExperiments,
+        watch = { target, refresh -> session.watchPreview(target, refresh) }) { target -> previewModel(session, scope, target) }
     var createsChats by mutableStateOf<Boolean?>(null)
         private set
     /** Whether a failed build offers an agent (canDebugWithAgents, WorkspaceBuildFailedAlert.tsx:22-23). */

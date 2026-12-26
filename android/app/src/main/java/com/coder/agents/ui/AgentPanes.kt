@@ -59,6 +59,7 @@ internal fun AgentPanes(
     list: @Composable (Boolean) -> Unit,
     chat: @Composable (Boolean) -> Unit,
     panel: (@Composable (Boolean) -> Unit)? = null,
+    onAutoOpenLayout: ((Boolean, Boolean) -> Unit)? = null,
 ) {
     val rail = width >= railThreshold
     val fold = if (rail) separatingFold() else null
@@ -68,11 +69,16 @@ internal fun AgentPanes(
         val hinge = fold?.relativeTo(position, maxWidth)
         val open = panel != null
         var chatFocused by remember { mutableStateOf(false) }
+        var panelFocused by remember { mutableStateOf(false) }
         val keyboard = WindowInsets.isImeVisible && chatFocused
+        val panelKeyboard = open && WindowInsets.isImeVisible && panelFocused
         val widths = LocalPaneWidths.current
         val fitted = paneSplit(width, maxWidth, maxHeight, open, keyboard, hinge, widths[open])
         val hidden = fitted != null && selected && !open && widths.listHidden
         val split = fitted.takeUnless { hidden }
+        val beside = selected && (if (open) split != null else
+            paneSplit(width, maxWidth, maxHeight, true, keyboard, hinge, widths[true]) != null)
+        SideEffect { onAutoOpenLayout?.invoke(beside, panelKeyboard) }
         KeyShortcuts {
             if (it != KeyShortcut.ToggleList || !selected || open || fitted == null) return@KeyShortcuts false
             widths.toggleList()
@@ -101,7 +107,8 @@ internal fun AgentPanes(
         if (panel != null) {
             val state = rememberSaveableStateHolder()
             if (!(rail && split == null && keyboard)) state.SaveableStateProvider("git") {
-                Box(if (split != null) side(false) else Modifier) { panel(split != null) }
+                Box((if (split != null) side(false) else Modifier)
+                    .onFocusChanged { panelFocused = it.hasFocus }) { panel(split != null) }
             }
         }
         if (split?.range != null) {

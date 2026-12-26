@@ -68,11 +68,11 @@ struct UserMessageNeighborsTests {
         }
         #expect(transcript().userNeighbors[key(prompt)] == UserMessageNeighbors(previous: nil, next: key(latest)))
 
-        let version = store.state.historyResetVersion
+        let position = store.state.historyPosition
         let applied = store.batchResult {
             $0.applyOlderPage(
                 ChatMessagesResponse(messages: [oldReply, oldest], queuedMessages: [], hasMore: false),
-                requestedAtResetVersion: version
+                requestedAt: position
             )
         }
         #expect(applied)

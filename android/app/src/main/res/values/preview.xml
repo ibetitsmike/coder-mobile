@@ -5,6 +5,11 @@
     <string name="preview_agent_disconnected">The preview will be available once the workspace agent reconnects.</string>
     <string name="preview_loading">Loading preview</string>
     <string name="preview_reload">Reload preview</string>
+    <string name="preview_auto_refresh">Auto-refresh</string>
+    <string name="preview_auto_refresh_partial">Auto-refresh (partial)</string>
+    <string name="preview_auto_refresh_partial_help">Some subdirectories are excluded or exceed the watch limit and will not trigger auto-refresh</string>
+    <string name="preview_auto_refresh_reconnecting">Auto-refresh (reconnecting)</string>
+    <string name="preview_auto_refresh_reconnecting_help">Preview file watcher disconnected; retrying</string>
     <string name="preview_unsupported">Update Android System WebView to show previews.</string>
     <string name="preview_load_failed">Failed to load the preview.</string>
     <string name="preview_open">Open preview</string>

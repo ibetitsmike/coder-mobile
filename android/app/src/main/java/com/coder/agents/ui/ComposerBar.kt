@@ -307,6 +307,9 @@ internal fun TextFieldValue.insertAtSelection(value: String) = TextFieldValue(
 
 private fun PlatformKey.isSoftwareKey() = device?.isVirtual != false || flags and PlatformKey.FLAG_SOFT_KEYBOARD != 0
 
+// Start of the text in the message box.
+private val noticeInset = 24.dp
+
 @Composable
 private fun ComposerNotices(view: ConversationView, feed: ConversationFeed) {
     val colors = CoderTheme.colors
@@ -324,10 +327,10 @@ private fun ComposerNotices(view: ConversationView, feed: ConversationFeed) {
         view.selectedModel == null -> R.string.composer_model_none
         else -> null
     }
-    if (message != null) Text(stringResource(message), style = type.bodySmall, color = colors.contentSecondary)
-    if (state.mcpFailed) Text(stringResource(R.string.mcp_load_failed), style = type.bodySmall, color = colors.contentSecondary)
+    if (message != null) Text(stringResource(message), Modifier.padding(horizontal = noticeInset), style = type.bodySmall, color = colors.contentSecondary)
+    if (state.mcpFailed) Text(stringResource(R.string.mcp_load_failed), Modifier.padding(horizontal = noticeInset), style = type.bodySmall, color = colors.contentSecondary)
     if (state.catalogFailed || state.mcpFailed) {
-        TextButton(onClick = feed::reloadCatalog) { Text(stringResource(R.string.chat_retry)) }
+        TextButton(onClick = feed::reloadCatalog, Modifier.padding(horizontal = noticeInset - 12.dp)) { Text(stringResource(R.string.chat_retry)) }
     }
     state.error?.let { error ->
         val label = when {
@@ -357,10 +360,10 @@ private fun ComposerNotices(view: ConversationView, feed: ConversationFeed) {
         }
     }
     view.commandCandidate?.takeIf { view.canSend && view.sendAction() == null }?.let {
-        Text(stringResource(R.string.command_checking, it.trigger), style = type.bodySmall, color = colors.contentSecondary)
+        Text(stringResource(R.string.command_checking, it.trigger), Modifier.padding(horizontal = noticeInset), style = type.bodySmall, color = colors.contentSecondary)
     }
     if (state.permission == QueuePermission.Failed) {
-        TextButton(onClick = feed::retryPermissions) { Text(stringResource(R.string.composer_queue_retry)) }
+        TextButton(onClick = feed::retryPermissions, Modifier.padding(horizontal = noticeInset - 12.dp)) { Text(stringResource(R.string.composer_queue_retry)) }
     }
 }
 

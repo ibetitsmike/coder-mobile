@@ -2894,6 +2894,17 @@
         }
       }
     },
+    "conversation.stream.rejected": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live updates stopped because the server could not resume this chat. Retry to reconnect."
+          }
+        }
+      }
+    },
     "conversation.stream.stopped": {
       "extractionState": "manual",
       "localizations": {

@@ -44,15 +44,19 @@ internal data class ConversationState(
     private val turnCompleted: Boolean = false,
     val promptRevision: Long = 0,
     val turnStartId: Long? = null,
+    private val catchUpDone: Boolean = false,
+    /** The last frame's messages that are new since the stream caught up. */
+    val arrived: List<ChatMessage> = emptyList(),
 ) {
     val shownLive get() = if (pending.editedId == null) live else MessageContent()
     val shownMessages get() = pending.messages(messages)
     val shownQueue by lazy(LazyThreadSafetyMode.PUBLICATION) { pending.queue(queue) }
 
     // The live part stays until the stream is open again and repeats it.
-    fun nextVisit() = copy(status = null, error = null, subagentStatus = emptyMap(), turnCompleted = false)
+    fun nextVisit() = copy(status = null, error = null, subagentStatus = emptyMap(), turnCompleted = false,
+        catchUpDone = false)
 
-    fun reopened() = copy(live = MessageContent(), retry = null)
+    fun reopened() = copy(live = MessageContent(), retry = null, catchUpDone = false)
 
     fun older(page: JSONObject, requested: ConversationState): ConversationState {
         if (requested.resetVersion != resetVersion || requested.historyGeneration != historyGeneration) return this
@@ -64,8 +68,9 @@ internal data class ConversationState(
 
     fun frame(text: String): ConversationState {
         val events = JSONArray(text)
-        var state = this
+        var state = if (arrived.isEmpty()) this else copy(arrived = emptyList())
         var changed: MutableList<ChatMessage>? = null
+        var fresh: MutableList<ChatMessage>? = null
         fun history() = changed ?: messages.toMutableList().also { changed = it }
         for (index in 0 until events.length()) {
             val event = events.getJSONObject(index)
@@ -96,6 +101,8 @@ internal data class ConversationState(
                             state = state.copy(promptRevision = state.promptRevision + 1)
                         }
                     }
+                    if (position >= 0) fresh?.replaceAll { if (it.id == message.id) message else it }
+                    else if (state.catchUpDone) fresh = (fresh ?: mutableListOf()).also { it += message }
                     state.copy(pending = state.pending.message(message, changed ?: messages),
                         live = if (message.role == "assistant") MessageContent() else state.live, retry = null)
                 }
@@ -104,14 +111,16 @@ internal data class ConversationState(
                     val from = event.optJSONObject("history_reset")?.getLong("from_message_id") ?: continue
                     if (version <= state.resetVersion) continue
                     history().removeAll { it.id >= from }
+                    fresh?.removeAll { it.id >= from }
                     state.copy(resetVersion = version, live = MessageContent(), promptRevision = state.promptRevision + 1)
                 }
                 "preview_reset" -> state.copy(live = MessageContent())
                 "status" -> if (status == null) state else state.copy(
-                    status = status, turnCompleted = status.finished,
+                    catchUpDone = true, status = status, turnCompleted = status.finished,
                     error = state.error.takeIf { status == ChatStatus.Error }, retry = null,
                 )
-                "error" -> state.copy(status = ChatStatus.Error, error = TurnError(event.optJSONObject("error")?.optional("message")),
+                "error" -> state.copy(catchUpDone = true, status = ChatStatus.Error,
+                    error = TurnError(event.optJSONObject("error")?.optional("message")),
                     live = MessageContent(), retry = null, turnCompleted = false)
                 "retry" -> {
                     val retry = event.optJSONObject("retry") ?: continue
@@ -121,7 +130,8 @@ internal data class ConversationState(
                 else -> state
             }
         }
-        return changed?.let { state.copy(messages = it) } ?: state
+        if (changed == null && fresh == null) return state
+        return state.copy(messages = changed ?: messages, arrived = fresh ?: emptyList())
     }
 
     companion object {
