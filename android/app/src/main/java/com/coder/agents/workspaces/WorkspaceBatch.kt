@@ -53,7 +53,7 @@ internal class UpdateGroups(rows: List<Workspace>) {
 private val anyAccess = WorkspaceAccess(start = true, stop = true, update = true, siteOwner = false)
 
 internal val Workspace.selectable get() =
-    build.status != BuildStatus.Deleting && build.status != BuildStatus.Pending && build.status != BuildStatus.Deleted
+    templateLoaded && build.status != BuildStatus.Deleting && build.status != BuildStatus.Pending && build.status != BuildStatus.Deleted
 
 private fun Workspace.can(action: BatchAction) = when (action) {
     BatchAction.Start -> build.status == BuildStatus.Stopped && WorkspaceAction.Start in actions(anyAccess)
@@ -129,9 +129,9 @@ internal class WorkspaceBatch(private val controller: WorkspaceController, priva
         if (selecting && !running) reset(selecting = true)
     }
 
-    // A row that left the list loses its check.
+    // A row that left the list or lost its template loses its check.
     fun listChanged() {
-        if (!running && controller.feed.page != null) checked = checked intersect listed.mapTo(HashSet()) { it.id }
+        if (!running && controller.feed.page != null) checked = checked intersect listed.filter { it.templateLoaded }.mapTo(HashSet()) { it.id }
     }
 
     fun eligible(action: BatchAction): List<Workspace> = rows.filter { row ->

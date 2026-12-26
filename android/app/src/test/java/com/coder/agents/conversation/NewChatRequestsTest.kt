@@ -47,7 +47,8 @@ class NewChatRequestsTest {
         assertEquals("$host/api/v2/organizations/org/members/me/chats/model-overrides", requests.overrides("org").toString())
         assertThrows(IllegalArgumentException::class.java) { requests.overrides("../a") }
         assertEquals(listOf(ChatWorkspace("w", "sample", "o", bound = BoundWorkspace("sample"))),
-            decodeWorkspaces("""{"workspaces":[{"id":"w","name":"sample","organization_id":"o"}]}"""))
+            decodeWorkspaces("""{"workspaces":[{"id":"w","name":"sample","organization_id":"o"},
+                {"id":"x","name":"locked","organization_id":"o","template_loaded":false}]}"""))
         assertEquals(ModelOverride("m", "low"), rootOverride("""{"enabled":true,"root":{
             "mode":"model","model_config_id":"m","is_set":true,"reasoning_effort":"low"}}"""))
         for (mode in listOf("chat_default", "future")) {

@@ -554,6 +554,9 @@ star on its page or from the quick actions. Favorites come first in the list.
 **Attach to a new chat** in both places opens New chat with your workspace
 selected, in the workspace's organization. It needs permission to create chats.
 Other operations depend on your permissions, the template and the current build. For a dormant workspace, use **Activate** first.
+A warning icon marks a workspace whose template was deleted or is hidden from
+you. The server lists it but refuses the rest, so a tap only says why, and it
+is not offered to chats or to bulk actions (`DECISIONS.md` P76).
 A running workspace with a deadline shows when it stops. With permission to
 update it, move that time an hour earlier or later on its page.
 Activation alone does not start a build. Restart waits for
