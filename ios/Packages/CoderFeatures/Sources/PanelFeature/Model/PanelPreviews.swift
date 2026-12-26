@@ -43,22 +43,36 @@ extension ChatPanelModel {
         tab = .preview
     }
 
-    /// `openPreviewTab` (`AgentChatPageView.tsx:575-606`): the same preview
-    /// again takes the call's title and loads again; a new one is added.
-    /// Either way the panel shows it.
-    public func openPreview(_ target: AppPreviewTarget) {
-        focusRequest += 1
+    /// `openPreviewTab` (`rightPanelTabs.ts`): the same preview again takes
+    /// the call's title and loads again; a new one is added. The panel shows
+    /// it, unless it opens in the background.
+    public func openPreview(_ target: AppPreviewTarget, inBackground: Bool = false) {
+        let id: String
         if let existing = previews.first(where: { $0.opens(target) }),
            let index = previewTabs.firstIndex(where: { $0.id == existing.id }) {
+            id = existing.id
+            // The user is in this preview, so it stays as it is.
+            if inBackground, effectiveTab == .preview, activePreview?.id == id { return }
             previewTabs[index].label = target.title
-            dropPreviewHost(existing.id)
-            previewReloads[existing.id, default: 0] += 1
-            selectPreview(existing.id)
-            return
+            dropPreviewHost(id)
+            previewAutoRefresh[id]?.previewReopened()
+            previewReloads[id, default: 0] += 1
+        } else {
+            let tab = PanelPreviewTab.make(target)
+            previewTabs.append(tab)
+            id = tab.id
         }
-        let tab = PanelPreviewTab.make(target)
-        previewTabs.append(tab)
-        selectPreview(tab.id)
+        guard !inBackground else { return }
+        focusRequest += 1
+        selectPreview(id)
+    }
+
+    /// Opens previews the agent just published (`openLivePreviews`,
+    /// coder/coder#33450). Never where the panel would cover the chat, and
+    /// without taking the panel from a user who types in it.
+    public func openLivePreviews(_ targets: [AppPreviewTarget]) {
+        guard isBesideChat else { return }
+        for target in targets { openPreview(target, inBackground: hasFocus()) }
     }
 
     /// The neighbor to the left, else to the right, becomes active; closing
@@ -68,6 +82,7 @@ extension ChatPanelModel {
         let wasActive = activePreview?.id == id
         dropPreviewHost(id)
         previewReloads[id] = nil
+        previewAutoRefresh[id] = nil
         previewTabs.removeAll { $0.id == id }
         guard wasActive, let index = previews.firstIndex(where: { $0.id == id }) else { return }
         let neighbor = index > 0 ? previews[index - 1] : previews.dropFirst(index + 1).first
@@ -89,6 +104,11 @@ extension ChatPanelModel {
             return host
         }
         guard let host = previewSupport?.makeModel(tab.target(id: tab.id)) else { return nil }
+        if let autoRefresh = previewAutoRefresh[tab.id] {
+            host.autoRefresh = autoRefresh
+        } else {
+            previewAutoRefresh[tab.id] = host.autoRefresh
+        }
         previewHosts[tab.id] = host
         previewRecency.append(tab.id)
         while previewRecency.count > Self.livePreviewLimit {

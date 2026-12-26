@@ -184,6 +184,8 @@ public final class ConversationModel {
     /// The stream is about to connect: the server may accept it, and mark
     /// the chat read, before the app sees it open.
     @ObservationIgnored public var onStreamStart: (@MainActor () -> Void)?
+    /// New messages the open stream delivered, without its catch-up.
+    @ObservationIgnored public var onLiveMessages: (@MainActor ([ChatMessage]) -> Void)?
     /// The persisted messages' spawn model IDs, rescanned only when the
     /// page's message count or end IDs change; a 2,000 message scan takes
     /// about 1.5 ms in a debug build and the waiter rechecks on every chunk.
@@ -760,6 +762,10 @@ extension ConversationModel: ChatStreamEffects {
             cache.invalidate(.key(.chatPrompts(chatID: chatID)))
         }
         cache.invalidateChatSearches()
+    }
+
+    public func liveMessagesArrived(_ messages: [ChatMessage]) {
+        onLiveMessages?(messages)
     }
 
     public func historyWasReset(chatID: String) {

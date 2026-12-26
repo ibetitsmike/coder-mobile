@@ -131,6 +131,9 @@ struct ConversationWithPanel<Conversation: View>: View {
     @State private var layoutBox = LayoutBox()
     @State private var hostWidth = 0.0
     @State private var conversationOffset = 0.0
+    @State private var isVisible = false
+    @State private var focusProbe = PanelFocusProbe()
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.shellLayout) private var layout
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -195,6 +198,7 @@ struct ConversationWithPanel<Conversation: View>: View {
                     overview: overview, onOpenChat: onOpenChat, onViewWorkspace: onViewWorkspace, expanded: $expanded,
                     closeOverlay: overlaysChat ? { prefersOpen = false } : nil
                 ) { bridge.focusComposer() }
+                    .background(PanelFocusProbeView(probe: focusProbe))
                     .attachmentPresentation(attachments?.presenter)
                     .overlay {
                         if inspectorFocused {
@@ -252,7 +256,16 @@ struct ConversationWithPanel<Conversation: View>: View {
         .sheet(item: $panel.portsSheet) { ports in
             PortsSheet(model: ports)
         }
+        .onChange(of: isVisible && isRegular && !placement.isOverlay && scenePhase != .background, initial: true) { _, isBeside in
+            panel.isBesideChat = isBeside
+        }
+        .onDisappear {
+            isVisible = false
+            panel.isBesideChat = false
+        }
         .onAppear {
+            isVisible = true
+            panel.hasFocus = { [focusProbe] in focusProbe.containsFirstResponder }
             layoutBox.isRegular = isRegular
             let sheet = showsSheet
             bridge.willFocus = { [layoutBox, $prefersOpen] in
@@ -316,6 +329,37 @@ struct ConversationWithPanel<Conversation: View>: View {
     private var placement: InspectorPlacement {
         InspectorPlacement(windowWidth: windowWidth, hostWidth: hostWidth, preferredWidth: storedWidth, expanded: expanded)
     }
+}
+
+/// Tells whether the keyboard is in the panel. SwiftUI's focus does not cover
+/// the terminal or a preview's page, so this looks for the first responder.
+@MainActor
+private final class PanelFocusProbe {
+    weak var view: UIView?
+
+    var containsFirstResponder: Bool {
+        guard let view, let window = view.window, let responder = Self.firstResponder(in: window) else { return false }
+        let frame = responder.convert(responder.bounds, to: nil)
+        return view.convert(view.bounds, to: nil).contains(CGPoint(x: frame.midX, y: frame.midY))
+    }
+
+    private static func firstResponder(in view: UIView) -> UIView? {
+        if view.isFirstResponder { return view }
+        return view.subviews.lazy.compactMap(firstResponder).first
+    }
+}
+
+private struct PanelFocusProbeView: UIViewRepresentable {
+    let probe: PanelFocusProbe
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.isUserInteractionEnabled = false
+        probe.view = view
+        return view
+    }
+
+    func updateUIView(_ view: UIView, context: Context) {}
 }
 
 /// The chat and, while it shows, the panel at the trailing edge, both sized

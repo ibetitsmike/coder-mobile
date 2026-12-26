@@ -67,3 +67,16 @@ public struct AppPreviewSignInResponse: Codable, Hashable, Sendable {
         self.sandbox = sandbox
     }
 }
+
+/// `AppPreviewWatchEvent`: sent when the preview watch opens and after a
+/// change on disk that may affect the preview.
+public struct AppPreviewWatchEvent: Codable, Hashable, Sendable {
+    /// Only equality has a meaning. Every connection starts with a new one,
+    /// even when no file changed.
+    public var revision: String
+    /// Some served paths do not report their changes.
+    public var truncated: Bool?
+
+    /// The close code for a preview that cannot be watched, such as a port.
+    public static let unavailableCloseCode = 4004
+}

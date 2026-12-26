@@ -62,6 +62,14 @@ public final class ChatPanelModel {
     /// Live preview hosts, least recently shown first.
     @ObservationIgnored var previewRecency: [String] = []
 
+    /// Auto-refresh by tab, for as long as the tab exists.
+    @ObservationIgnored var previewAutoRefresh: [String: PreviewAutoRefresh] = [:]
+    /// The panel is, or would open, next to the visible chat rather than
+    /// over it. Set by the host.
+    @ObservationIgnored public var isBesideChat = false
+    /// The keyboard is in the panel. Set by the host.
+    @ObservationIgnored public var hasFocus: @MainActor () -> Bool = { false }
+
     private var defaultTerminalHidden: Bool {
         didSet { persist(Self.hiddenKey(chatID), defaultTerminalHidden ? "true" : "false") }
     }
