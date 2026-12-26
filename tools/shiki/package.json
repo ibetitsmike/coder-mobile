@@ -2,7 +2,7 @@
   "name": "coder-ios-shiki",
   "private": true,
   "type": "module",
-  "description": "Builds HighlightKit's shiki bundle and Android's remend bundle from the versions the pinned web uses (site/pnpm-lock.yaml).",
+  "description": "Builds the shiki and remend bundles both apps use from the versions the pinned web uses (site/pnpm-lock.yaml).",
   "dependencies": {
     "esbuild": "0.28.2",
     "remend": "1.3.1",

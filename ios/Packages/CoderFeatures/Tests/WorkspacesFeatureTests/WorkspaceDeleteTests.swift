@@ -16,7 +16,8 @@ struct WorkspaceDeleteTests {
         var service = stubService(workspace, log: log)
         edit(&service)
         return WorkspaceActionsModel(
-            cache: cache, service: service, deploymentURL: URL(string: "https://coder.example.com")!, isOwner: false, sleep: { _ in }
+            cache: cache, service: service, deploymentURL: URL(string: "https://coder.example.com")!, isOwner: false,
+            currentUserID: workspace.ownerID, sleep: { _ in }
         )
     }
 
@@ -69,6 +70,22 @@ struct WorkspaceDeleteTests {
         #expect(log.calls == ["delete \(workspace.id) orphan=false"])
         let key = QueryKey.workspaceByOwnerAndName(owner: workspace.ownerName, name: workspace.name)
         #expect(cache.data(key, as: Workspace.self)?.latestBuild.transition == .delete)
+    }
+
+    @Test("Another user's workspace needs its owner's name too")
+    func otherOwner() async throws {
+        let workspace = try Fixture.workspace()
+        cache.setWorkspace(workspace)
+        let actions = model(workspace)
+        actions.currentUserID = "someone-else"
+        actions.perform(.delete, on: workspace, surface: .list)
+        let prompt = try #require(actions.deletePrompt)
+        actions.confirmDelete(prompt, typedName: workspace.name, orphan: false)
+        #expect(actions.deletePrompt == prompt)
+        actions.confirmDelete(prompt, typedName: "\(workspace.ownerName)/\(workspace.name)", orphan: false)
+        #expect(actions.deletePrompt == nil)
+        try await settle(actions, workspace)
+        #expect(log.calls == ["delete \(workspace.id) orphan=false"])
     }
 
     @Test("Orphan needs a failed or canceled build and deleteFailedWorkspace", arguments: [

@@ -216,7 +216,7 @@ public final class VoiceModeModel {
 
     private func readTurn() {
         guard let transcript = conversation.transcript else { return }
-        var reading = voiceTurnReading(transcript.parsedMessages, context: context)
+        var reading = voiceTurnReading(transcript.parsedMessages)
         if transcript.liveStatus.isFailed {
             reading.utterances.append(L10n.string("voice.turn.failed"))
         }

@@ -83,7 +83,7 @@ final class RecordingAudio {
         for _ in 0..<300 where speech.spoken.isEmpty {
             try await Task.sleep(for: .milliseconds(10))
         }
-        let reading = voiceTurnReading(fixture.conversation.transcript?.parsedMessages ?? [], context: ToolPresentationContext())
+        let reading = voiceTurnReading(fixture.conversation.transcript?.parsedMessages ?? [])
         #expect(!reading.utterances.isEmpty)
         #expect(speech.spoken == [reading.utterances])
         #expect(!audio.events.contains("earcon"))

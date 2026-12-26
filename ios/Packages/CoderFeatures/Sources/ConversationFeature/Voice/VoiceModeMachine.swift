@@ -195,7 +195,7 @@ public struct VoiceModeMachine: Hashable, Sendable {
 
         case .turnEnded(let answer, let form):
             var utterances = answer
-            if let form, form.isLatest, form.previousResponseText == nil, !form.questions.isEmpty {
+            if let form, form.isOpen, form.previousResponseText == nil, !form.questions.isEmpty {
                 let flow = QuestionFlow(toolID: form.toolID, questions: form.questions)
                 question = flow
                 utterances += Self.read(flow)

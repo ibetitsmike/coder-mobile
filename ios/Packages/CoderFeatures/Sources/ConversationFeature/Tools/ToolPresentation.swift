@@ -264,19 +264,22 @@ public enum ToolInteraction: Hashable, Sendable {
 /// The `ask_user_question` form (`AskUserQuestionTool.tsx`).
 public struct QuestionForm: Hashable, Sendable {
     public var toolID: String
+    /// The oldest call on a gathered card, which later calls do not change.
+    var cardID: String
     /// Options the model labelled "other" are already removed.
     public var questions: [QuestionPrompt]
     public var status: ToolStatus
-    /// The latest question with no user message after it.
-    public var isLatest: Bool
+    /// No user message has come after the call.
+    public var isOpen: Bool
     /// The text of the user message that answered it.
     public var previousResponseText: String?
 
-    public init(toolID: String, questions: [QuestionPrompt], status: ToolStatus, isLatest: Bool, previousResponseText: String?) {
+    public init(toolID: String, questions: [QuestionPrompt], status: ToolStatus, isOpen: Bool, previousResponseText: String?) {
         self.toolID = toolID
+        cardID = toolID
         self.questions = questions
         self.status = status
-        self.isLatest = isLatest
+        self.isOpen = isOpen
         self.previousResponseText = previousResponseText
     }
 }

@@ -50,7 +50,7 @@ struct InteractiveToolPresenterTests {
     @Test("A question becomes a form with the parsed questions and options")
     func askForm() throws {
         var context = ToolPresentationContext()
-        context.askUserQuestions = AskUserQuestionTimeline(latestToolID: "call")
+        context.askUserQuestions = AskUserQuestionTimeline(openToolIDs: ["call"])
         let card = try #require(presentTool(tool(
             "ask_user_question",
             args: #"{"questions":[{"header":"Scope","question":"Which module first?","options":[{"label":"Models","description":"Start here"},{"label":"UI","description":"Later"}]}]}"#
@@ -60,7 +60,7 @@ struct InteractiveToolPresenterTests {
             QuestionOption(label: "Models", description: "Start here"),
             QuestionOption(label: "UI", description: "Later"),
         ])])
-        #expect(form.isLatest)
+        #expect(form.isOpen)
         #expect(form.previousResponseText == nil)
         #expect(form.status == .completed)
     }
@@ -69,8 +69,6 @@ struct InteractiveToolPresenterTests {
     func askAnswered() throws {
         var context = ToolPresentationContext()
         context.askUserQuestions = AskUserQuestionTimeline(
-            latestToolID: "call",
-            hasUserResponseAfterLatest: true,
             responseTextByToolID: ["call": "Models"]
         )
         let card = try #require(presentTool(tool(
@@ -78,7 +76,7 @@ struct InteractiveToolPresenterTests {
             args: #"{"questions":[{"header":"Scope","question":"Which module first?","options":[{"label":"Models","description":"Start here"}]}]}"#
         ), context: context))
         let form = try #require(form(card))
-        #expect(!form.isLatest)
+        #expect(!form.isOpen)
         #expect(form.previousResponseText == "Models")
     }
 
@@ -131,7 +129,7 @@ struct InteractiveToolPresenterTests {
         #expect(form(card)?.questions.first?.options == [QuestionOption(label: "Yes", description: "go")])
     }
 
-    @Test("The latest question is answerable until a user message follows it")
+    @Test("Every question is open until a user message, which answers them all")
     func timeline() {
         func entry(_ id: Int64, _ role: ChatMessageRole, tools: [String] = [], text: String? = nil) -> ParsedMessageEntry {
             var parsed = ParsedMessageContent()
@@ -146,19 +144,18 @@ struct InteractiveToolPresenterTests {
             entry(1, .assistant, tools: ["q1"]),
             entry(2, .user, text: "Yes"),
             entry(3, .assistant, tools: ["q2"]),
+            entry(4, .assistant, tools: ["q3"]),
         ])
-        #expect(first.latestToolID == "q2")
-        #expect(first.isLatest("q2"))
-        #expect(!first.isLatest("q1"))
+        #expect(first.openToolIDs == ["q2", "q3"])
         #expect(first.responseTextByToolID == ["q1": "Yes"])
 
         let answered = buildAskUserQuestionTimeline([
-            entry(1, .assistant, tools: ["q1"]),
+            entry(1, .assistant, tools: ["q1", "q2"]),
             entry(2, .user, text: "Other: later"),
             entry(3, .user, text: "ignored"),
         ])
-        #expect(!answered.isLatest("q1"))
-        #expect(answered.responseTextByToolID == ["q1": "Other: later"])
+        #expect(answered.openToolIDs.isEmpty)
+        #expect(answered.responseTextByToolID == ["q1": "Other: later", "q2": "Other: later"])
     }
 
     @Test("Answers are formatted as the web sends them")

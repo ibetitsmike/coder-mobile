@@ -712,7 +712,7 @@ public final class ComposerModel {
     public var canSubmitChatTurn: Bool { !isInputDisabled && !isSubmissionPending }
 
     func canEditAnswer(to form: QuestionForm) -> Bool {
-        form.status == .completed && form.isLatest && form.previousResponseText == nil && !isInputDisabled
+        form.status == .completed && form.isOpen && form.previousResponseText == nil && !isInputDisabled
     }
 
     /// `canSend` (`AgentChatInput.tsx:778-784`).

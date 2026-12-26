@@ -31,6 +31,7 @@ public struct ConversationTranscript: Sendable {
     var inlineAttachmentRows: Set<String>
     /// Each finished turn's citations, keyed by the row that shows the pill.
     public var turnSources: [String: [SourceLink]]
+    var turnTimes: TurnTimes
     /// Files the chat record no longer lists (`deriveEvictedFileIds`).
     public var evictedFileIDs: Set<String>
     /// The chat's raster images, oldest first, so the viewer swipes between them.
@@ -106,6 +107,7 @@ public struct ConversationTranscript: Sendable {
         )
         turnAttachments = turnAttachmentsByRow(rows, options: pillOptions)
         turnSources = turnSourcesByRow(rows, options: pillOptions)
+        turnTimes = ConversationFeature.turnTimes(rows, options: pillOptions)
         inlineAttachmentRows = inlineAttachmentRowKeys(rows, options: pillOptions)
         layout = groupWorkingBlocks(rows, entries: parsed, options: GroupWorkingBlocksOptions(
             hasMoreMessages: state.hasMoreMessages,
@@ -148,7 +150,8 @@ public struct ConversationTranscript: Sendable {
                     expansionKeys: keys,
                     isExpanded: expandedBlocks[expandedKey] ?? expandsByDefault,
                     attachments: blockTurnAttachments(block, rows: rows, turnAttachmentsByRow: turnAttachments),
-                    sources: blockTurnSources(block, rows: rows, turnSourcesByRow: turnSources)
+                    sources: blockTurnSources(block, rows: rows, turnSourcesByRow: turnSources),
+                    completedAt: blockTurnTime(block, rows: rows, times: turnTimes)
                 ))
             }
         }
@@ -212,14 +215,7 @@ struct DurableTranscriptParse {
         persistedTools = parsed.flatMap(\.parsed.tools)
         let timeline = buildAskUserQuestionTimeline(parsed)
         askUserQuestions = timeline
-        if let id = timeline.latestToolID, timeline.isLatest(id),
-           let tool = parsed.reversed().lazy.filter({ $0.message.role == .assistant })
-                .flatMap(\.parsed.tools).first(where: { $0.id == id && $0.name == "ask_user_question" }),
-           tool.status == .completed {
-            var context = ToolPresentationContext()
-            context.askUserQuestions = timeline
-            pendingQuestion = presentTool(tool, context: context)
-        }
+        pendingQuestion = openQuestions(parsed, timeline: timeline)?.presentation
         evictedFileIDs = deriveEvictedFileIDs(entries: parsed, chatFiles: key.chatFiles)
         chatImages = messageAttachments(messages).reversed()
             .map(\.file)
@@ -246,9 +242,10 @@ struct TranscriptBlock: Hashable, Sendable {
     var slices: [TranscriptSlice]
     var expansionKeys: [String]
     var isExpanded: Bool
-    /// The turn's pill when its host row ends inside the block.
+    /// The turn's pills and time when its host row ends inside the block.
     var attachments: [MessageAttachment]?
     var sources: [SourceLink]
+    var completedAt: Date?
 }
 
 enum TranscriptItem: Hashable, Sendable, Identifiable {
