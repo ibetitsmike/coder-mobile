@@ -1936,9 +1936,14 @@ the pinned commit. iOS leads (#241).
 - A file preview loads again when its files change, while it is on screen. The
   switch "Auto-refresh" is on for each new tab. It shows once the server watches
   the preview, so a preview of a port has none.
-- Each connection starts with a new revision, so a preview also loads again when
-  the user returns to it. A change could have been missed meanwhile. The page then
-  starts at the top.
+- A connection starts with the current revision. The page loads again only if that
+  differs from the last one seen, and then starts at the top. The agent keeps its
+  watcher while nobody is connected, so returning to an unchanged preview keeps
+  the page and its position. A replaced watcher (more than 32 previews, an agent
+  restart, a Windows agent) has a new revision even if no file changed.
+- **iOS:** the page itself is kept for the three previews shown last, while the
+  chat is open. A fourth preview, leaving the chat, or iOS ending the page's
+  process in the background makes it load again.
 - "Auto-refresh (partial)" means that some folders are not watched, and
   "Auto-refresh (reconnecting)" that the connection dropped.
 - Close code 4004 ends the watch until the preview is opened again. The apps treat

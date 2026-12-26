@@ -55,7 +55,7 @@ public final class PreviewAutoRefresh {
             if status == .reconnecting { status = .watching }
         case .frame(let frame):
             guard let event = try? JSONDecoder().decode(AppPreviewWatchEvent.self, from: frame.data), !event.revision.isEmpty else { return }
-            // Also after a reconnect, which could have missed a change.
+            // Also after a reconnect: a change meanwhile has a new revision.
             if let revision, revision != event.revision { changes += 1 }
             revision = event.revision
             isPartial = event.truncated ?? false
