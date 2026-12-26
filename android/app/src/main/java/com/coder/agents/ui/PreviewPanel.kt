@@ -75,10 +75,11 @@ private fun PreviewFrame(model: PreviewModel, phase: PreviewPhase.Frame, title: 
     if (!remember { previewsSupported() }) return PreviewNotice(stringResource(R.string.preview_unsupported))
     OneWindow(model.holder) {
         val owner = remember(model) { Any() }
+        val pickers = rememberPreviewPickers { (model.slot as? PreviewWebView)?.files }
         AndroidView(modifier = Modifier.fillMaxSize(),
             factory = { context ->
                 val web = model.slot as? PreviewWebView ?: PreviewWebView(context, model).also { model.slot = it }
-                web.attach(context, owner)
+                web.attach(context, owner, pickers)
             },
             update = { (model.slot as? PreviewWebView)?.show(phase.address, model.mount, title) },
             onRelease = { (model.slot as? PreviewWebView)?.detach(owner) })
