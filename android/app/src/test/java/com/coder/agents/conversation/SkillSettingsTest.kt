@@ -16,17 +16,18 @@ class SkillSettingsTest {
     private val origin = "https://coder.example.com:8443/".toHttpUrl()
     private val personal = PersonalSkillRequests(origin)
 
-    @Test fun `personal writes use the original name and send only the changed field`() {
+    @Test fun `personal writes use the original name and send only the changed fields`() {
         val list = "${origin}api/experimental/users/me/skills"
         assertEquals(list, personal.list.toString())
-        val create = personal.save(null, "file")
+        val create = personal.save(null, "file", true)
         assertEquals("POST", create.method)
         assertEquals(list, create.url.toString())
-        create.assertBody("""{"content":"file"}""")
-        val edit = personal.save("example", "new")
+        create.assertBody("""{"content":"file","model_invocable":true}""")
+        val edit = personal.save("example", "new", false)
         assertEquals("PATCH", edit.method)
         assertEquals("$list/example", edit.url.toString())
-        edit.assertBody("""{"content":"new"}""")
+        edit.assertBody("""{"content":"new","model_invocable":false}""")
+        personal.save("example", null, false).assertBody("""{"model_invocable":false}""")
         val toggle = personal.enable("example", false)
         assertEquals("PATCH", toggle.method)
         assertEquals(edit.url, toggle.url)
@@ -34,6 +35,21 @@ class SkillSettingsTest {
         assertEquals("DELETE", personal.delete("example").method)
         assertEquals(edit.url, personal.delete("example").url)
         assertThrows(IllegalArgumentException::class.java) { personal.delete("..") }
+    }
+
+    @Test fun `the file and the switch agree on automatic use`() {
+        fun file(setting: String) = "---\nname: a\n$setting\n---\n"
+        val on = SkillEditor("a", file(""))
+        val off = on.edited(file("disable-model-invocation: true"))
+        assertFalse(off.modelInvocable)
+        assertTrue(off.edited(file("disable-model-invocation: false")).modelInvocable)
+        // Other edits leave the switch where the user put it.
+        val chosen = off.copy(modelInvocable = true)
+        assertTrue(chosen.edited(off.content + "more").modelInvocable)
+        assertFalse(off.edited("---").modelInvocable)
+        assertFalse(off.imported(file("")).modelInvocable)
+        assertTrue(off.copy(name = null).imported(file("")).modelInvocable)
+        assertFalse(on.imported(file("disable-model-invocation: true")).modelInvocable)
     }
 
     @Test fun `organization preference writes never edit the shared skill`() {
@@ -77,7 +93,7 @@ class SkillSettingsTest {
         val body = when {
             path.endsWith("/skill-preferences") -> """{"members_can_disable_skills":true,"disabled_skill_ids":[${if (request.method == "GET") "" else "\"one\""}]}"""
             path.endsWith("/skills") -> list
-            else -> """{"content":"# File"}"""
+            else -> """{"content":"# File","model_invocable":false}"""
         }
         answer(request, if (path == "/token") 400 else if (request.method == "GET") readStatus else writeStatus, body)
     }
@@ -116,14 +132,14 @@ class SkillSettingsTest {
         val list = SkillList(session, directory)
         list.load()
         list.open("one")
-        assertEquals(SkillEditor("one", "# File"), list.editor)
+        assertEquals(SkillEditor("one", "# File", modelInvocable = false), list.editor)
         writeStatus = 500
-        list.save("# New")
+        list.save(list.editor!!.edited("# New"))
         assertEquals("one", list.editor?.name)
         assertTrue(list.failure is HttpFailure)
         writeStatus = 200
         readStatus = 500
-        list.save("# New")
+        list.save(list.editor!!.edited("# New"))
         assertNull(list.editor)
         assertNull(list.failure)
         assertTrue(list.failed)

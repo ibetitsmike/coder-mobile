@@ -56,27 +56,39 @@ internal data class ParsedSkillMarkdown(
     val name: String,
     val description: String,
     val body: String,
-    // null keeps the editor's current value; false comes from
-    // disable-model-invocation: true.
+    // From disable-model-invocation. Null keeps the editor's current value.
     val modelInvocable: Boolean? = null,
 )
 
 // parseSkillMarkdown projects a SKILL.md file into editor fields. It only
 // lifts what the form needs; the API re-validates on save.
 internal fun parseSkillMarkdown(content: String): ParsedSkillMarkdown {
+    val (attributes, body) = splitSkillMarkdown(content)
+    val name = attributes.text("name")
+    val description = attributes.text("description")
+    if (name.isEmpty()) throw SkillMarkdownException("Skill name is required.")
+    if (body.isEmpty()) throw SkillMarkdownException("Skill body is required.")
+    return ParsedSkillMarkdown(name, description, body,
+        modelInvocable = attributes.modelInvocable)
+}
+
+/** The automatic use that a SKILL.md file sets, also when the file is unfinished. */
+internal fun skillModelInvocable(content: String): Boolean? = try {
+    splitSkillMarkdown(content).first.modelInvocable
+} catch (_: SkillMarkdownException) {
+    null
+}
+
+private fun splitSkillMarkdown(content: String): Pair<Map<*, *>, String> {
     val lines = content.removePrefix("\uFEFF").split("\n")
     if (lines.first().trim() != "---") throw SkillMarkdownException("Missing opening frontmatter delimiter.")
     val closing = (1 until lines.size).firstOrNull { lines[it].trim() == "---" }
         ?: throw SkillMarkdownException("Missing closing frontmatter delimiter.")
-    val attributes = readFrontmatter(lines.subList(1, closing).joinToString("\n"))
-    val name = attributes.text("name")
-    val description = attributes.text("description")
-    val body = lines.drop(closing + 1).joinToString("\n").trim()
-    if (name.isEmpty()) throw SkillMarkdownException("Skill name is required.")
-    if (body.isEmpty()) throw SkillMarkdownException("Skill body is required.")
-    return ParsedSkillMarkdown(name, description, body,
-        modelInvocable = if (attributes["disable-model-invocation"] == true) false else null)
+    return readFrontmatter(lines.subList(1, closing).joinToString("\n")) to lines.drop(closing + 1).joinToString("\n").trim()
 }
+
+// Like the server, only a boolean counts.
+private val Map<*, *>.modelInvocable get() = (this["disable-model-invocation"] as? Boolean)?.not()
 
 private fun Map<*, *>.text(key: String): String {
     if (key !in this) return ""

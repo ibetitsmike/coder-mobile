@@ -56,6 +56,15 @@ struct PanelRequestTests {
         )
     }
 
+    @Test("watchAppPreview names the agent and the preview in the query")
+    func watchPreview() {
+        expectGolden(
+            API.watchAppPreview(workspaceID: "ws-1", agentName: "main", previewSlug: "preview--0123abcd"),
+            method: "GET",
+            url: "https://coder.example.com/api/experimental/workspaces/ws-1/app-previews/watch?agent_name=main&preview_slug=preview--0123abcd"
+        )
+    }
+
     @Test("getPreviewAddress posts the preview without a region, and signInToPreview posts the same body")
     func previewRequests() {
         let workspaceID = "7b1d2e3f-0000-4000-8000-000000000001"

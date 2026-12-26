@@ -3,6 +3,17 @@ import ConversationFeature
 import Observation
 import PanelFeature
 
+extension SignedInSession {
+    func previewAccess(_ panel: ChatPanelModel) -> ToolPreviewAccess? {
+        ToolPreviewAccess(
+            experiments: experiments,
+            workspace: panel.workspace.workspace,
+            agentName: panel.agent?.name,
+            currentUserID: account.userID
+        )
+    }
+}
+
 /// The models of one open conversation, kept above the layout so a fold or
 /// unfold rebuilds only views: the stream, the composer's text, a pending
 /// answer, line comments and the panel survive (docs/11 "Fold and unfold
@@ -53,6 +64,10 @@ final class ChatScreenModels {
             isEnabled: { [weak session] in session?.experiments.contains(.openPreview) == true },
             makeModel: { [weak session] target in session?.makePreview(target) }
         )
+        conversation.onLiveMessages = { [weak session, weak panel] messages in
+            guard let panel, let access = session?.previewAccess(panel) else { return }
+            panel.openLivePreviews(access.livePreviews(in: messages))
+        }
         let watch = panel.workspace
         conversation.buildLogs.watchedWorkspace = { [weak watch] in watch?.workspace }
         agentsList = session.agentsList

@@ -98,7 +98,10 @@ private fun SkillSection(list: SkillList) {
             Column(Modifier.weight(1f).heightIn(min = 48.dp).clickable(enabled = !busy, role = Role.Button) {
                 scope.launch { list.open(skill.name) }
             }) {
-                Text(skill.name, style = CoderTheme.type.listTitle)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                    Text(skill.name, style = CoderTheme.type.listTitle)
+                    if (!skill.modelInvocable) SkillBadge(stringResource(R.string.project_skills_row_manual_only))
+                }
                 Text(skill.description, style = CoderTheme.type.listSupporting, color = CoderTheme.colors.contentSecondary,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
@@ -141,8 +144,9 @@ private fun SkillSection(list: SkillList) {
 }
 
 @Composable
-private fun SkillFile(initial: SkillEditor, readOnly: Boolean, busy: Boolean, error: String?, close: () -> Unit, save: (String) -> Unit) {
-    var value by retain(initial) { mutableStateOf(initial.content) }
+private fun SkillFile(initial: SkillEditor, readOnly: Boolean, busy: Boolean, error: String?, close: () -> Unit, save: (SkillEditor) -> Unit) {
+    var skill by retain(initial) { mutableStateOf(initial) }
+    val value = skill.content
     val tooLarge = value.toByteArray().size > SKILL_MAX_SIZE_BYTES
     var importError by remember { mutableStateOf<Int?>(null) }
     var reading by remember { mutableStateOf(false) }
@@ -159,7 +163,7 @@ private fun SkillFile(initial: SkillEditor, readOnly: Boolean, busy: Boolean, er
                 importError = when {
                     content == null -> R.string.skills_size
                     content.isBlank() -> R.string.skills_file_empty
-                    else -> { value = content; null }
+                    else -> { skill = skill.imported(content); null }
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -180,14 +184,16 @@ private fun SkillFile(initial: SkillEditor, readOnly: Boolean, busy: Boolean, er
                     importError = R.string.skills_file_error
                 }
             }) { Text(stringResource(R.string.skills_import)) }
-            OutlinedTextField(value, { value = it; importError = null }, readOnly = readOnly || busy || reading, textStyle = CoderTheme.type.code,
+            OutlinedTextField(value, { skill = skill.edited(it); importError = null }, readOnly = readOnly || busy || reading, textStyle = CoderTheme.type.code,
                 modifier = Modifier.fillMaxWidth(), minLines = 8, maxLines = 16, isError = tooLarge,
                 label = { Text(stringResource(R.string.skills_file)) }, placeholder = { Text(stringResource(R.string.skills_hint)) })
+            SkillSwitch(R.string.project_skills_editor_invocable, R.string.project_skills_editor_invocable_help,
+                skill.modelInvocable, !readOnly && !busy && !reading) { skill = skill.copy(modelInvocable = it) }
             val message = if (tooLarge) stringResource(R.string.skills_size) else importError?.let { stringResource(it) } ?: error
             if (message != null) Text(message, color = CoderTheme.colors.contentDestructive)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = close, enabled = !busy) { Text(stringResource(if (readOnly) android.R.string.ok else android.R.string.cancel)) }
-                if (!readOnly) Button(onClick = { save(value) }, enabled = !busy && !reading && !tooLarge && value.isNotBlank() && value != initial.content) {
+                if (!readOnly) Button(onClick = { save(skill) }, enabled = !busy && !reading && !tooLarge && value.isNotBlank() && skill != initial) {
                     Text(stringResource(if (initial.name == null) R.string.skills_create else R.string.skills_save))
                 }
             }

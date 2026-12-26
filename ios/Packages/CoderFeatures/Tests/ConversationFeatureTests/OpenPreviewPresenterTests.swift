@@ -88,7 +88,7 @@ struct OpenPreviewPresenterTests {
         #expect(try present(result: .object(result), access: nil).preview == nil)
         #expect(try present(result: nil, status: .running).preview == nil)
 
-        let other = "This preview belongs to a different workspace."
+        let other = "This preview belongs to a different workspace or agent."
         let reader = ToolPreviewAccess(workspaceID: "ws-1", agentName: "main", unavailableReason: "Only the owner.")
         #expect(try present(result: .object(result), access: reader).preview == .unavailable("Only the owner."))
         let otherWorkspace = ToolPreviewAccess(workspaceID: "ws-2", agentName: "main", unavailableReason: "Only the owner.")
@@ -109,5 +109,34 @@ struct OpenPreviewPresenterTests {
         #expect(ToolPreviewAccess(experiments: [], workspace: workspace, agentName: "main", currentUserID: "me") == nil)
         #expect(ToolPreviewAccess(experiments: [.openPreview], workspace: nil, agentName: "main", currentUserID: "me") == nil)
         #expect(ToolPreviewAccess(experiments: [.openPreview], workspace: workspace, agentName: nil, currentUserID: "me") == nil)
+    }
+
+    @Test("A tool of an MCP server with the same name opens nothing")
+    func mcpTool() throws {
+        let tool = MergedTool(
+            id: "t1", name: "open_preview", result: .object(result), isError: false, status: .completed, mcpServerConfigID: "mcp-1"
+        )
+        var context = ToolPresentationContext()
+        context.previewAccess = ToolPreviewAccess(workspaceID: "ws-1", agentName: "main")
+        #expect(presentOpenPreview(tool, context)?.preview == .unavailable("Only the built-in preview tool can open a preview."))
+    }
+
+    /// `auto_open` in `shared/fixtures/contracts/live-previews.json`, for both apps.
+    @Test("Only previews published after the catch-up open by themselves")
+    func livePreviews() throws {
+        let data = try Data(contentsOf: Fixture.root.appending(path: "contracts/live-previews.json"))
+        let cases = try #require((JSONSerialization.jsonObject(with: data) as? [String: Any])?["auto_open"] as? [[String: Any]])
+        #expect(!cases.isEmpty)
+        for item in cases {
+            let effects = RecordingEffects()
+            let controller = ChatStreamController(store: ChatStore(chatID: "chat"), effects: effects)
+            for frames in try #require(item["connections"] as? [[[[String: Any]]]]) {
+                controller.handleOpen()
+                for frame in frames { controller.handleFrame(try JSONSerialization.data(withJSONObject: frame)) }
+            }
+            let isOwner = item["owner"] as? Bool ?? true
+            let access = ToolPreviewAccess(workspaceID: "ws-1", agentName: "main", unavailableReason: isOwner ? nil : "Not yours")
+            #expect(access.livePreviews(in: effects.live).map(\.slug) == item["opened"] as? [String], "\(item["name"] ?? "")")
+        }
     }
 }

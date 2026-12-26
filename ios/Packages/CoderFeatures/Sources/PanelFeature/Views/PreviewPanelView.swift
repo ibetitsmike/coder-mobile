@@ -5,6 +5,7 @@ import SwiftUI
 /// preview (`RightPanel/PreviewPanel.tsx`).
 struct PreviewPanelView: View {
     let model: ChatPanelModel
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         VStack(spacing: 0) {
@@ -32,8 +33,14 @@ struct PreviewPanelView: View {
     @ViewBuilder
     private var content: some View {
         if let tab = model.activePreview, let preview = model.previewModel(for: tab) {
-            AppPreviewPane(model: preview, isAgentConnected: model.isPreviewAgentConnected(tab))
+            let isConnected = model.isPreviewAgentConnected(tab)
+            let isWatching = isConnected && scenePhase != .background && preview.autoRefresh.shouldWatch
+            AppPreviewPane(model: preview, isAgentConnected: isConnected)
                 .id(ObjectIdentifier(preview))
+                // Outside the identity: a reopened preview keeps its watch.
+                .task(id: isWatching ? ObjectIdentifier(preview.autoRefresh) : nil) {
+                    if isWatching { await preview.autoRefresh.run() }
+                }
         }
     }
 }

@@ -123,7 +123,9 @@ load earlier messages when needed.
 
 In **Settings > Skills**, tap a personal skill to edit its `SKILL.md` or
 choose **Add skill** to paste or import a file. Use the switches to control
-which skills are available to agents. Organization skills are read-only;
+which skills are available to agents. **Agents can use it automatically** in the
+editor follows the file's `disable-model-invocation`; when off, the list shows
+**Manual only**. Organization skills are read-only;
 your organization can allow you to turn them off for your own chats. The
 row menu downloads one skill. **Export all** saves a ZIP for the section.
 
@@ -461,7 +463,8 @@ root override when applicable. Tap the model name to choose another model.
 **Recent** lists the last three models you sent a message with on this device.
 The model list stays open so you can adjust **Effort** at the bottom when
 supported. Tap the checkmark to close it. Bars beside the model name show
-the effort. Long names are shortened to leave room for actions. You can
+the effort. If a model no longer offers your level, the next higher one it offers
+applies, else its highest, as on the server. Long names are shortened to leave room for actions. You can
 answer questions in the conversation, provide your own answer or review a
 proposed plan before tapping Implement.
 

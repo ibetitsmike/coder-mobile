@@ -58,10 +58,12 @@ final class RecordingEffects: ChatStreamEffects {
     var statuses: [ChatStatus] = []
     var delivered: [Int64] = []
     var resets = 0
+    var live: [ChatMessage] = []
 
     func patchListStatus(chatID: String, status: ChatStatus) { statuses.append(status) }
     func durableMessagesArrived(chatID: String, messages: [ChatMessage]) { delivered += messages.map(\.id) }
     func historyWasReset(chatID: String) { resets += 1 }
+    func liveMessagesArrived(_ messages: [ChatMessage]) { live += messages }
 }
 
 extension StreamState {

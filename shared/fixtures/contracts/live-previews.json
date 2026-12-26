@@ -1,0 +1,747 @@
+{
+  "auto_open": [
+    {
+      "name": "a message after the first status opens",
+      "connections": [
+        [
+          [
+            {
+              "type": "status",
+              "chat_id": "chat",
+              "status": {
+                "status": "running"
+              }
+            }
+          ],
+          [
+            {
+              "type": "message",
+              "chat_id": "chat",
+              "snapshot_version": 1,
+              "message": {
+                "id": 1,
+                "chat_id": "chat",
+                "created_at": "2026-12-26T10:00:00Z",
+                "role": "tool",
+                "content": [
+                  {
+                    "type": "tool-result",
+                    "tool_call_id": "call-1",
+                    "tool_name": "open_preview",
+                    "result": {
+                      "title": "Docs",
+                      "workspace_id": "ws-1",
+                      "agent_name": "main",
+                      "preview_slug": "preview--docs"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        ]
+      ],
+      "opened": [
+        "preview--docs"
+      ]
+    },
+    {
+      "name": "catch-up before the first status opens nothing",
+      "connections": [
+        [
+          [
+            {
+              "type": "message",
+              "chat_id": "chat",
+              "snapshot_version": 1,
+              "message": {
+                "id": 1,
+                "chat_id": "chat",
+                "created_at": "2026-12-26T10:00:00Z",
+                "role": "tool",
+                "content": [
+                  {
+                    "type": "tool-result",
+                    "tool_call_id": "call-1",
+                    "tool_name": "open_preview",
+                    "result": {
+                      "title": "Docs",
+                      "workspace_id": "ws-1",
+                      "agent_name": "main",
+                      "preview_slug": "preview--docs"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "type": "status",
+              "chat_id": "chat",
+              "status": {
+                "status": "running"
+              }
+            }
+          ]
+        ]
+      ],
+      "opened": []
+    },
+    {
+      "name": "one frame with a status between two messages opens only the second",
+      "connections": [
+        [
+          [
+            {
+              "type": "message",
+              "chat_id": "chat",
+              "snapshot_version": 1,
+              "message": {
+                "id": 1,
+                "chat_id": "chat",
+                "created_at": "2026-12-26T10:00:00Z",
+                "role": "tool",
+                "content": [
+                  {
+                    "type": "tool-result",
+                    "tool_call_id": "call-1",
+                    "tool_name": "open_preview",
+                    "result": {
+                      "title": "Docs",
+                      "workspace_id": "ws-1",
+                      "agent_name": "main",
+                      "preview_slug": "preview--old"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "type": "status",
+              "chat_id": "chat",
+              "status": {
+                "status": "running"
+              }
+            },
+            {
+              "type": "message",
+              "chat_id": "chat",
+              "snapshot_version": 2,
+              "message": {
+                "id": 2,
+                "chat_id": "chat",
+                "created_at": "2026-12-26T10:00:00Z",
+                "role": "tool",
+                "content": [
+                  {
+                    "type": "tool-result",
+                    "tool_call_id": "call-2",
+                    "tool_name": "open_preview",
+                    "result": {
+                      "title": "Docs",
+                      "workspace_id": "ws-1",
+                      "agent_name": "main",
+                      "preview_slug": "preview--docs"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        ]
+      ],
+      "opened": [
+        "preview--docs"
+      ]
+    },
+    {
+      "name": "a reconnect has its own catch-up",
+      "connections": [
+        [
+          [
+            {
+              "type": "status",
+              "chat_id": "chat",
+              "status": {
+                "status": "running"
+              }
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "type": "message",
+              "chat_id": "chat",
+              "snapshot_version": 1,
+              "message": {
+                "id": 1,
+                "chat_id": "chat",
+                "created_at": "2026-12-26T10:00:00Z",
+                "role": "tool",
+                "content": [
+                  {
+                    "type": "tool-result",
+                    "tool_call_id": "call-1",
+                    "tool_name": "open_preview",
+                    "result": {
+                      "title": "Docs",
+                      "workspace_id": "ws-1",
+                      "agent_name": "main",
+                      "preview_slug": "preview--missed"
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          [
+            {
+              "type": "status",
+              "chat_id": "chat",
+              "status": {
+                "status": "running"
+              }
+            }
+          ],
+          [
+            {
+              "type": "message",
+              "chat_id": "chat",
+              "snapshot_version": 2,
+              "message": {
+                "id": 2,
+                "chat_id": "chat",
+                "created_at": "2026-12-26T10:00:00Z",
+                "role": "tool",
+                "content": [
+                  {
+                    "type": "tool-result",
+                    "tool_call_id": "call-2",
+                    "tool_name": "open_preview",
+                    "result": {
+                      "title": "Docs",
+                      "workspace_id": "ws-1",
+                      "agent_name": "main",
+                      "preview_slug": "preview--docs"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        ]
+      ],
+      "opened": [
+        "preview--docs"
+      ]
+    },
+    {
+      "name": "a revised message is not new",
+      "connections": [
+        [
+          [
+            {
+              "type": "message",
+              "chat_id": "chat",
+              "snapshot_version": 1,
+              "message": {
+                "id": 1,
+                "chat_id": "chat",
+                "created_at": "2026-12-26T10:00:00Z",
+                "role": "tool",
+                "content": [
+                  {
+                    "type": "tool-result",
+                    "tool_call_id": "call-1",
+                    "tool_name": "open_preview",
+                    "result": {
+                      "title": "Docs",
+                      "workspace_id": "ws-1",
+                      "agent_name": "main",
+                      "preview_slug": "preview--docs"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "type": "status",
+              "chat_id": "chat",
+              "status": {
+                "status": "running"
+              }
+            }
+          ],
+          [
+            {
+              "type": "message",
+              "chat_id": "chat",
+              "snapshot_version": 1,
+              "message": {
+                "id": 1,
+                "chat_id": "chat",
+                "created_at": "2026-12-26T10:00:00Z",
+                "role": "tool",
+                "content": [
+                  {
+                    "type": "tool-result",
+                    "tool_call_id": "call-1",
+                    "tool_name": "open_preview",
+                    "result": {
+                      "title": "Docs",
+                      "workspace_id": "ws-1",
+                      "agent_name": "main",
+                      "preview_slug": "preview--docs"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        ]
+      ],
+      "opened": []
+    },
+    {
+      "name": "a history reset in the same frame removes the message",
+      "connections": [
+        [
+          [
+            {
+              "type": "status",
+              "chat_id": "chat",
+              "status": {
+                "status": "running"
+              }
+            }
+          ],
+          [
+            {
+              "type": "message",
+              "chat_id": "chat",
+              "snapshot_version": 5,
+              "message": {
+                "id": 5,
+                "chat_id": "chat",
+                "created_at": "2026-12-26T10:00:00Z",
+                "role": "tool",
+                "content": [
+                  {
+                    "type": "tool-result",
+                    "tool_call_id": "call-5",
+                    "tool_name": "open_preview",
+                    "result": {
+                      "title": "Docs",
+                      "workspace_id": "ws-1",
+                      "agent_name": "main",
+                      "preview_slug": "preview--docs"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "type": "history_reset",
+              "chat_id": "chat",
+              "snapshot_version": 6,
+              "history_reset": {
+                "from_message_id": 5
+              }
+            }
+          ]
+        ]
+      ],
+      "opened": []
+    },
+    {
+      "name": "an MCP result never opens",
+      "connections": [
+        [
+          [
+            {
+              "type": "status",
+              "chat_id": "chat",
+              "status": {
+                "status": "running"
+              }
+            }
+          ],
+          [
+            {
+              "type": "message",
+              "chat_id": "chat",
+              "snapshot_version": 1,
+              "message": {
+                "id": 1,
+                "chat_id": "chat",
+                "created_at": "2026-12-26T10:00:00Z",
+                "role": "tool",
+                "content": [
+                  {
+                    "type": "tool-result",
+                    "tool_call_id": "call-1",
+                    "tool_name": "open_preview",
+                    "result": {
+                      "title": "Docs",
+                      "workspace_id": "ws-1",
+                      "agent_name": "main",
+                      "preview_slug": "preview--docs"
+                    },
+                    "mcp_server_config_id": "mcp-1"
+                  }
+                ]
+              }
+            }
+          ]
+        ]
+      ],
+      "opened": []
+    },
+    {
+      "name": "a failed call never opens",
+      "connections": [
+        [
+          [
+            {
+              "type": "status",
+              "chat_id": "chat",
+              "status": {
+                "status": "running"
+              }
+            }
+          ],
+          [
+            {
+              "type": "message",
+              "chat_id": "chat",
+              "snapshot_version": 1,
+              "message": {
+                "id": 1,
+                "chat_id": "chat",
+                "created_at": "2026-12-26T10:00:00Z",
+                "role": "tool",
+                "content": [
+                  {
+                    "type": "tool-result",
+                    "tool_call_id": "call-1",
+                    "tool_name": "open_preview",
+                    "result": {
+                      "title": "Docs",
+                      "workspace_id": "ws-1",
+                      "agent_name": "main",
+                      "preview_slug": "preview--docs"
+                    },
+                    "is_error": true
+                  }
+                ]
+              }
+            }
+          ]
+        ]
+      ],
+      "opened": []
+    },
+    {
+      "name": "another workspace or agent never opens",
+      "connections": [
+        [
+          [
+            {
+              "type": "status",
+              "chat_id": "chat",
+              "status": {
+                "status": "running"
+              }
+            }
+          ],
+          [
+            {
+              "type": "message",
+              "chat_id": "chat",
+              "snapshot_version": 1,
+              "message": {
+                "id": 1,
+                "chat_id": "chat",
+                "created_at": "2026-12-26T10:00:00Z",
+                "role": "tool",
+                "content": [
+                  {
+                    "type": "tool-result",
+                    "tool_call_id": "call-1",
+                    "tool_name": "open_preview",
+                    "result": {
+                      "title": "Docs",
+                      "workspace_id": "ws-2",
+                      "agent_name": "main",
+                      "preview_slug": "preview--docs"
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          [
+            {
+              "type": "message",
+              "chat_id": "chat",
+              "snapshot_version": 2,
+              "message": {
+                "id": 2,
+                "chat_id": "chat",
+                "created_at": "2026-12-26T10:00:00Z",
+                "role": "tool",
+                "content": [
+                  {
+                    "type": "tool-result",
+                    "tool_call_id": "call-2",
+                    "tool_name": "open_preview",
+                    "result": {
+                      "title": "Docs",
+                      "workspace_id": "ws-1",
+                      "agent_name": "other",
+                      "preview_slug": "preview--docs"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        ]
+      ],
+      "opened": []
+    },
+    {
+      "name": "only the workspace's owner",
+      "owner": false,
+      "connections": [
+        [
+          [
+            {
+              "type": "status",
+              "chat_id": "chat",
+              "status": {
+                "status": "running"
+              }
+            }
+          ],
+          [
+            {
+              "type": "message",
+              "chat_id": "chat",
+              "snapshot_version": 1,
+              "message": {
+                "id": 1,
+                "chat_id": "chat",
+                "created_at": "2026-12-26T10:00:00Z",
+                "role": "tool",
+                "content": [
+                  {
+                    "type": "tool-result",
+                    "tool_call_id": "call-1",
+                    "tool_name": "open_preview",
+                    "result": {
+                      "title": "Docs",
+                      "workspace_id": "ws-1",
+                      "agent_name": "main",
+                      "preview_slug": "preview--docs"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        ]
+      ],
+      "opened": []
+    }
+  ],
+  "auto_refresh": [
+    {
+      "name": "the first revision only shows the switch, and a new one reloads",
+      "steps": [
+        {
+          "event": "open",
+          "label": null,
+          "changes": 0,
+          "watches": true
+        },
+        {
+          "event": "message",
+          "revision": "a",
+          "label": "Auto-refresh",
+          "changes": 0,
+          "watches": true
+        },
+        {
+          "event": "message",
+          "revision": "a",
+          "label": "Auto-refresh",
+          "changes": 0,
+          "watches": true
+        },
+        {
+          "event": "message",
+          "revision": "b",
+          "label": "Auto-refresh",
+          "changes": 1,
+          "watches": true
+        }
+      ]
+    },
+    {
+      "name": "a reconnect reloads, as it could have missed a change",
+      "steps": [
+        {
+          "event": "open",
+          "label": null,
+          "changes": 0,
+          "watches": true
+        },
+        {
+          "event": "message",
+          "revision": "a",
+          "label": "Auto-refresh",
+          "changes": 0,
+          "watches": true
+        },
+        {
+          "event": "disconnect",
+          "label": "Auto-refresh (reconnecting)",
+          "changes": 0,
+          "watches": true
+        },
+        {
+          "event": "open",
+          "label": "Auto-refresh",
+          "changes": 0,
+          "watches": true
+        },
+        {
+          "event": "message",
+          "revision": "b",
+          "label": "Auto-refresh",
+          "changes": 1,
+          "watches": true
+        }
+      ]
+    },
+    {
+      "name": "partial until a complete revision",
+      "steps": [
+        {
+          "event": "message",
+          "revision": "a",
+          "truncated": true,
+          "label": "Auto-refresh (partial)",
+          "changes": 0,
+          "watches": true
+        },
+        {
+          "event": "message",
+          "revision": "b",
+          "label": "Auto-refresh",
+          "changes": 1,
+          "watches": true
+        }
+      ]
+    },
+    {
+      "name": "close code 4004 hides the switch until the preview opens again",
+      "steps": [
+        {
+          "event": "message",
+          "revision": "a",
+          "label": "Auto-refresh",
+          "changes": 0,
+          "watches": true
+        },
+        {
+          "event": "close",
+          "code": 4004,
+          "label": null,
+          "changes": 0,
+          "watches": false
+        },
+        {
+          "event": "reopen",
+          "label": null,
+          "changes": 0,
+          "watches": true
+        },
+        {
+          "event": "message",
+          "revision": "b",
+          "label": "Auto-refresh",
+          "changes": 0,
+          "watches": true
+        }
+      ]
+    },
+    {
+      "name": "a deployment without the route answers 404, which ends the watch too",
+      "steps": [
+        {
+          "event": "close",
+          "http_status": 404,
+          "label": null,
+          "changes": 0,
+          "watches": false
+        }
+      ]
+    },
+    {
+      "name": "off stops the watch, and a reopen keeps it off",
+      "steps": [
+        {
+          "event": "message",
+          "revision": "a",
+          "label": "Auto-refresh",
+          "changes": 0,
+          "watches": true
+        },
+        {
+          "event": "off",
+          "label": "Auto-refresh",
+          "changes": 0,
+          "watches": false
+        },
+        {
+          "event": "reopen",
+          "label": "Auto-refresh",
+          "changes": 0,
+          "watches": false
+        },
+        {
+          "event": "on",
+          "label": "Auto-refresh",
+          "changes": 0,
+          "watches": true
+        },
+        {
+          "event": "message",
+          "revision": "b",
+          "label": "Auto-refresh",
+          "changes": 1,
+          "watches": true
+        }
+      ]
+    },
+    {
+      "name": "off hides the reconnecting state",
+      "steps": [
+        {
+          "event": "disconnect",
+          "label": "Auto-refresh (reconnecting)",
+          "changes": 0,
+          "watches": true
+        },
+        {
+          "event": "off",
+          "label": "Auto-refresh",
+          "changes": 0,
+          "watches": false
+        }
+      ]
+    }
+  ]
+}

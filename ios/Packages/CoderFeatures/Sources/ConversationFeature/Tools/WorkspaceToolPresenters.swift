@@ -460,15 +460,33 @@ func presentOpenPreview(_ tool: MergedTool, _ context: ToolPresentationContext) 
         isError: tool.isError
     )
     if let preview, let access = context.previewAccess {
-        if preview.workspaceID != access.workspaceID || preview.agentName != access.agentName {
-            presentation.preview = .unavailable(L10n.string("tool.openPreview.otherWorkspace"))
-        } else if let reason = access.unavailableReason {
-            presentation.preview = .unavailable(reason)
-        } else {
-            presentation.preview = .open(preview)
-        }
+        presentation.preview = access.action(for: preview, mcpServerConfigID: tool.mcpServerConfigID)
     }
     return presentation
+}
+
+extension ToolPreviewAccess {
+    func action(for preview: AppPreviewTarget, mcpServerConfigID: String?) -> ToolPreviewAction {
+        // An MCP server can name its own tool `open_preview`.
+        if nonEmpty(mcpServerConfigID) != nil {
+            return .unavailable(L10n.string("tool.openPreview.builtInOnly"))
+        }
+        if preview.workspaceID != workspaceID || preview.agentName != agentName {
+            return .unavailable(L10n.string("tool.openPreview.otherWorkspace"))
+        }
+        return unavailableReason.map(ToolPreviewAction.unavailable) ?? .open(preview)
+    }
+
+    /// The previews that new messages published and this reader may open
+    /// (`livePreviews`, `OpenPreviewTool.tsx`).
+    public func livePreviews(in messages: [ChatMessage]) -> [AppPreviewTarget] {
+        messages.filter { $0.role == .tool }.flatMap { parseMessageContent($0.content).toolResults }.compactMap { tool in
+            guard tool.name == "open_preview", !tool.isError,
+                  let preview = parseOpenPreviewResult(tool.result, toolID: tool.id),
+                  case .open = action(for: preview, mcpServerConfigID: tool.mcpServerConfigID) else { return nil }
+            return preview
+        }
+    }
 }
 
 /// `parseOpenPreviewResult` (`OpenPreviewTool.tsx:20-50`). coderd checks the
