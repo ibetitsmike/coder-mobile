@@ -1978,7 +1978,7 @@ schedule alone. Android leads. The shared cases are in
 - **A save that fails halfway:** the saved part stays saved, and another try
   sends only the other part.
 
-### P79 Creating a workspace (2026-12-26)
+### P81 Creating a workspace (2026-12-26)
 
 The product owner wants workspaces created in the app (#243). This overrides the
 out of scope list of `handoff/docs/01-product-brief.md`. iOS leads. Source:
