@@ -223,7 +223,13 @@ internal fun WorkspaceScreen(
     }
     val row = listed ?: linked?.takeIf { it.id == selection.page }
     if (selection.page != null && page != null && row == null) LaunchedEffect(selection.page) { selection.page = null; controller.closeParameters() }
-    if (row != null) {
+    // The server refuses this workspace's page, so the list stays and says why.
+    var unavailable by rememberSaveable { mutableStateOf(false) }
+    if (row?.templateLoaded == false) LaunchedEffect(row.id) {
+        selection.page = null
+        controller.closeParameters()
+        unavailable = true
+    } else if (row != null) {
         Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             WorkspaceActions(controller, detail, detail.current(row), now, icons?.image(row.templateIcon), onChat,
                 dashboard = { version -> visit { dashboard(row, version) } }, dismiss = { selection.page = null }, selection, asPage = true, onAttach = onAttach, onDebug = onDebug)
@@ -294,7 +300,7 @@ internal fun WorkspaceScreen(
                         caption?.let { stringResource(it) }, caption == R.string.ws_filter_outdated)
                     if (batch.selecting) BatchRow(batch, row, content, now, enabled = error == null, modifier)
                     else LiveRow(content, modifier.combinedClickable(enabled = error == null, onClick = { selection.page = row.id },
-                        onLongClick = { selection.actions = row.id }, onLongClickLabel = title)) { WorkspaceRow(it, now) }
+                        onLongClick = if (row.templateLoaded) ({ selection.actions = row.id }) else null, onLongClickLabel = title)) { WorkspaceRow(it, now) }
                 }
                 if (feed.nextOffset != null && error == null && !feed.loading) item {
                     LaunchedEffect(feed, feed.nextOffset) { feed.more() }
@@ -306,6 +312,10 @@ internal fun WorkspaceScreen(
         if (batch.selecting) BatchBar(batch, enabled = error == null)
     }
     BatchReviews(batch, now)
+    if (unavailable) AlertDialog(onDismissRequest = { unavailable = false },
+        title = { Text(stringResource(R.string.ws_template_unavailable), style = CoderTheme.type.heading) },
+        text = { Text(stringResource(R.string.ws_template_unavailable_detail), style = CoderTheme.type.body) },
+        confirmButton = { TextButton(onClick = { unavailable = false }) { Text(stringResource(android.R.string.ok)) } })
     controller.requestedLog?.let { row ->
         BuildLog(controller.builds, row, now) { controller.requestedLog = null }
     }
@@ -316,7 +326,7 @@ internal fun WorkspaceScreen(
     }
     if (selection.actions != null && page != null) {
         val row = rows.firstOrNull { it.id == selection.actions }
-        if (row == null || error != null) LaunchedEffect(selection.actions) { selection.actions = null }
+        if (row?.templateLoaded != true || error != null) LaunchedEffect(selection.actions) { selection.actions = null }
         else WorkspaceActions(controller, null, row, now, icons?.image(row.templateIcon), onChat,
             dashboard = { version -> visit { dashboard(row, version) } }, dismiss = { selection.actions = null }, selection, onAttach = onAttach)
     }

@@ -34,6 +34,8 @@
     <string name="ws_used">%1$s · used %2$s ago</string>
     <string name="ws_used_date">%1$s · %2$s</string>
     <string name="ws_started">%1$s · started by you %2$s ago</string>
+    <string name="ws_template_unavailable">Template unavailable</string>
+    <string name="ws_template_unavailable_detail">This workspace\'s template was deleted or you don\'t have permission to view it, so you can\'t open or manage it.</string>
     <string name="ws_open_failed">Couldn\'t open the workspace.</string>
     <string name="ws_build_failed">Build failed</string>
     <string name="ws_actions">Workspace actions</string>

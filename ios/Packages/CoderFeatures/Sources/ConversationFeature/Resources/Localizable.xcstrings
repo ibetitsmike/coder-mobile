@@ -6942,6 +6942,72 @@
         }
       }
     },
+    "upload.background.finishing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for the server"
+          }
+        }
+      }
+    },
+    "upload.background.sending": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sending to Coder"
+          }
+        }
+      }
+    },
+    "upload.background.title.one": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uploading %lld file"
+          }
+        }
+      }
+    },
+    "upload.background.title.other": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uploading %lld files"
+          }
+        }
+      }
+    },
+    "upload.interrupted": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The app closed before %@ finished uploading. Add it again."
+          }
+        }
+      }
+    },
+    "upload.stopped": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The upload stopped while the app was in the background."
+          }
+        }
+      }
+    },
     "voice.accept": {
       "extractionState": "manual",
       "localizations": {

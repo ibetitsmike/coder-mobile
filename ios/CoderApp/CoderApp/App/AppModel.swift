@@ -88,6 +88,7 @@ final class SignedInSession: Identifiable {
     /// live in memory: the New chat draft has one key for every deployment,
     /// so a demo that wrote it would change the draft of a real one.
     let drafts: DraftStorage
+    let uploads: BackgroundUploads
     @ObservationIgnored var inboxWatch: Task<Void, Never>?
     /// Where Siri, a shortcut or a control asked to go; the shell follows
     /// it once the app is unlocked and clears it.
@@ -125,6 +126,7 @@ final class SignedInSession: Identifiable {
             WebOrigin(url) == WebOrigin(fetcher.origin) ? try await fetcher.fetchSameOrigin(url) : try await fetcher.fetchExternal(url)
         }
         let scope = NotificationSettings.scope(deployment: account.deployment.rawValue, userID: account.userID)
+        uploads = demo == nil ? .account(scope) : BackgroundUploads(storage: .inMemory())
         let pins = ProjectPins(cache: cache, service: .live(client: client))
         self.pins = pins
         let agentsList = AgentsListModel(
@@ -237,7 +239,8 @@ final class SignedInSession: Identifiable {
             debugBuildID: debugBuildID,
             linkPrompt: linkPrompt,
             currentUserID: account.userID,
-            dictationEngine: Voice.dictationEngine
+            dictationEngine: Voice.dictationEngine,
+            uploads: uploads
         )
     }
 

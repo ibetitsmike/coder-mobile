@@ -68,6 +68,9 @@ internal data class Workspace(
     val resources: List<WorkspaceResource> = emptyList(),
     val organizationId: String? = null,
     val ownerAvatarUrl: String? = null,
+    // False when the viewer cannot read the template. Its settings are then
+    // zero values, and the server refuses to open or change the workspace.
+    val templateLoaded: Boolean = true,
 )
 
 internal data class WorkspaceResource(val id: String, val type: String, val name: String)
@@ -142,6 +145,7 @@ internal fun decodeWorkspace(row: JSONObject): Workspace {
         agents = decodeWorkspaceAgents(latest),
         resources = decodeWorkspaceResources(latest),
         organizationId = row.string("organization_id")?.takeIf(::validResourceId),
+        templateLoaded = row.templateLoaded,
     )
 }
 
@@ -151,6 +155,9 @@ private fun decodeWorkspaceResources(build: JSONObject): List<WorkspaceResource>
         .map { WorkspaceResource(it.optString("id"), it.optString("type"), it.optString("name")) }
         .sortedWith(compareBy({ it.type }, { it.name }, { it.id }))
 }
+
+// Older servers leave such workspaces out and do not send the field.
+internal val JSONObject.templateLoaded get() = optBoolean("template_loaded", true)
 
 internal fun JSONObject.string(key: String) = (opt(key) as? String)?.takeIf { it.isNotBlank() }
 

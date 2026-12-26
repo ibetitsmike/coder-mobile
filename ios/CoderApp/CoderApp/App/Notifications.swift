@@ -289,6 +289,7 @@ private final class RefreshCompletion {
 final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         LocalNotifications.shared.activate()
+        UploadTask.activate()
         // At every launch: even a launch that never registers may have to
         // remove the row an earlier one left.
         LocalNotifications.shared.pushDevice.start()

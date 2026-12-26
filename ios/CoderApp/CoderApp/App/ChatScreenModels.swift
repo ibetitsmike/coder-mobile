@@ -48,7 +48,8 @@ final class ChatScreenModels {
             currentUserID: session.account.userID,
             drafts: session.drafts,
             dictationEngine: Voice.dictationEngine,
-            voiceModeEngine: Voice.conversationEngine
+            voiceModeEngine: Voice.conversationEngine,
+            uploads: session.uploads
         )
         panel = ChatPanelModel.live(
             chatID: chatID, cache: session.cache, client: session.client, hasTerminal: !session.isDemo,

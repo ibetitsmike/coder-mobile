@@ -14,6 +14,7 @@ public final class NewChatModel {
     @ObservationIgnored let service: NewChatService
     @ObservationIgnored let cache: QueryCache
     @ObservationIgnored private let storage: DraftStorage
+    @ObservationIgnored private let uploads: BackgroundUploads
 
     /// The prompt. Writes persist the draft (06 section 8.7).
     public var text: String {
@@ -139,8 +140,10 @@ public final class NewChatModel {
         linkPrompt: String? = nil,
         currentUserID: String? = nil,
         dictationEngine: (any DictationEngine)? = nil,
-        heldFilesInterval: Duration = .seconds(3)
+        heldFilesInterval: Duration = .seconds(3),
+        uploads: BackgroundUploads? = nil
     ) {
+        self.uploads = uploads ?? BackgroundUploads(storage: .inMemory())
         self.service = service
         self.heldFilesInterval = heldFilesInterval
         self.currentUserID = currentUserID
@@ -650,11 +653,16 @@ public final class NewChatModel {
         guard !plan.attachment.isFailed else { return }
         let id = plan.attachment.id
         let service = service
+        let uploads = uploads
+        let draftStorageKey = draftStorageKey
         let providerLabel = selectedModel.map { $0.providerLabel ?? $0.provider }
         uploadTasks[id] = Task {
             defer { self.uploadTasks[id] = nil }
             await runAttachmentUpload(plan, providerLabel: providerLabel, load: load, upload: { name, mediaType, data in
-                .chatFile(fileID: try await service.uploadFile(organizationID, name, mediaType, data).id)
+                let response = try await uploads.run(name: name, bytes: data.count, scope: draftStorageKey) { _ in
+                    try await service.uploadFile(organizationID, name, mediaType, data)
+                }
+                return .chatFile(fileID: response.id)
             }, update: { self.updateAttachment(id, $0) })
         }
     }
@@ -865,6 +873,7 @@ public final class NewChatModel {
         text = draft.text
         chips = draft.chips
         usesStoredDraft = true
+        showInterruptedUploads()
         debugPrefill = outcome
         focusRequest += 1
     }
@@ -942,6 +951,29 @@ public final class NewChatModel {
 
     // MARK: Create (06 section 8.8)
 
+    /// Says which files were uploading when the app closed, and brings back
+    /// the prompt that waited for them. The draft keeps no files, so they
+    /// have to be added again. A page opened for a link or a failed build has
+    /// its own prompt and leaves this to the next one.
+    func showInterruptedUploads() {
+        guard usesStoredDraft, let interrupted = uploads.takeInterrupted(scope: draftStorageKey) else { return }
+        showNotice(interrupted.notice, style: .warning)
+        guard let prompt = interrupted.prompt else { return }
+        let draft = restoredDraft(failed: EditorContent(storedDraft: prompt), typed: EditorContent(text: text, chips: chips))
+        text = draft.text
+        chips = draft.chips
+    }
+
+    /// Uploading can take long enough for the app to be closed, so the prompt
+    /// is stored with the files until it is sent. It is not the draft, as
+    /// another New chat page must not show it meanwhile.
+    private func holdUploads(of files: [ComposerAttachment]) -> @MainActor () -> Void {
+        uploads.hold(
+            files.map { ($0.name, Int($0.size)) }, scope: draftStorageKey,
+            prompt: EditorContent(text: text, chips: chips).storedDraft
+        )
+    }
+
     /// Creates the chat and returns it, or nil when the page stays.
     public func send() async -> Chat? {
         if dictation.isRecording { acceptDictation() }
@@ -987,6 +1019,9 @@ public final class NewChatModel {
         isSubmitting = true
         createError = nil
         if usesStoredDraft { storage.write(draftStorageKey, nil) }
+        // The message goes out after the last upload, also in the background.
+        let endHold = workspaceFiles.isEmpty ? nil : holdUploads(of: workspaceFiles)
+        defer { endHold?() }
         var created = false
         defer { if !created { isSubmitting = false } }
         let chat: Chat
@@ -1064,9 +1099,11 @@ public final class NewChatModel {
             let id = file.id
             updateAttachment(id) { $0.beginUpload() }
             do {
-                let response = try await service.uploadWorkspaceFile(chatID, file.name, file.mediaType, data) { fraction in
-                    Task { @MainActor in self.updateAttachment(id) { $0.reportUploaded(fraction) } }
-                }
+                let response = try await uploads.run(
+                    name: file.name, bytes: data.count, scope: draftStorageKey,
+                    onProgress: { fraction in self.updateAttachment(id) { $0.reportUploaded(fraction) } },
+                    operation: { [service] in try await service.uploadWorkspaceFile(chatID, file.name, file.mediaType, data, $0) }
+                )
                 // Queued again: a failed send archives this chat, and the
                 // next one uploads the file to its own.
                 updateAttachment(id) { $0.status = .uploaded }

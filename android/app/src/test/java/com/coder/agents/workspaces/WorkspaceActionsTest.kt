@@ -46,6 +46,7 @@ class WorkspaceActionsTest {
         }
         assertTrue(row.copy(build = build.copy(external = true)).actions(full).isEmpty())
         assertTrue(row.copy(deleting = true).actions(full).isEmpty())
+        assertTrue(row.copy(dormant = true, templateLoaded = false).actions(full).isEmpty())
     }
 
     @Test fun `dormant workspaces offer activation alone and require update permission`() {
