@@ -14,6 +14,7 @@ import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
@@ -39,6 +40,7 @@ import com.coder.agents.workspaces.WorkspaceDetailFeed
 import com.coder.agents.workspaces.WorkspaceSchedule
 import com.coder.agents.workspaces.WorkspaceSharingModel
 import com.coder.agents.workspaces.autostop
+import com.coder.agents.workspaces.deadlineMessage
 import com.coder.agents.workspaces.logText
 import com.coder.agents.workspaces.showsPorts
 import com.coder.agents.workspaces.expectedTimings
@@ -226,6 +228,13 @@ internal fun ScheduleSection(row: Workspace, now: Instant, canUpdate: Boolean, o
                     Text(stringResource(R.string.ws_schedule_add_hour), style = CoderTheme.type.button)
                 }
             }
+        }
+        // The web has this in the stop time's tooltip, which it leaves out once
+        // the time has passed.
+        if (stop != Autostop.ShuttingDown) row.build.deadlineChange?.let { change ->
+            deadlineMessage(change, row.template, stop == Autostop.RequiredSoon, now, noticeFormat(LocalContext.current))
+        }?.let {
+            Text(it, Modifier.padding(start = 32.dp, bottom = 12.dp), style = CoderTheme.type.caption, color = colors.contentSecondary)
         }
     }
 }

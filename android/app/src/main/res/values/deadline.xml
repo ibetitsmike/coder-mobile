@@ -1,0 +1,16 @@
+<resources>
+    <string name="deadline_this">this deadline</string>
+    <string name="deadline_autostop">the autostop deadline</string>
+    <string name="deadline_someone">A user</string>
+    <string name="deadline_build">%1$s started this build %2$s ago.</string>
+    <string name="deadline_activity">%1$s extended %2$s %3$s ago.</string>
+    <string name="deadline_activity_unnamed">Activity</string>
+    <string name="deadline_user">%1$s changed %2$s %3$s ago.</string>
+    <string name="deadline_autostop_off">%1$s turned off autostop %2$s ago.</string>
+    <string name="deadline_template">The schedule for %1$s changed %2$s ago.</string>
+    <string name="deadline_template_by">%1$s changed the schedule for %2$s %3$s ago.</string>
+    <string name="deadline_unknown">%1$s last changed %2$s ago.</string>
+    <string name="deadline_two">%1$s and %2$s</string>
+    <string name="deadline_list">%1$s, and %2$s</string>
+    <string name="deadline_more">%1$d more</string>
+</resources>
