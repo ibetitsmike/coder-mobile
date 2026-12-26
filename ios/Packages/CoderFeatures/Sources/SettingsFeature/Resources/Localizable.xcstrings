@@ -2843,6 +2843,39 @@
         }
       }
     },
+    "voice.speed.header": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speed"
+          }
+        }
+      }
+    },
+    "voice.speed.sample": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This is how answers sound."
+          }
+        }
+      }
+    },
+    "voice.speed.value": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@×"
+          }
+        }
+      }
+    },
     "voice.steps": {
       "extractionState": "manual",
       "localizations": {
