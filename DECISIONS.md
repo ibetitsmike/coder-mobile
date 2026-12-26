@@ -881,10 +881,8 @@ page (`WorkspaceTimings.tsx`). The app shows it collapsed under the
 detail's agents for the latest build, and on every "Build #N". A stage with more than one resource or script opens its rows,
 pushed on a phone and in a sheet on a wide screen.
 
-The web reads the timings once the job completed and then every second
-until every startup script reported, without end. The app stops after a
-minute, and a screen left before the reads ended reads again when it
-returns. The web keeps a timeline with no provisioner or no agent
+The app reads the timings once the job completed. P75 says when it reads them
+again. A screen left before the reads ended reads again when it returns. The web keeps a timeline with no provisioner or no agent
 connection timings in its loading state for good, which a stop or delete
 build always is. The app hides the timeline once the reads end with
 nothing to draw, so a stopped workspace does not show a spinner.
@@ -1849,3 +1847,22 @@ than the pinned commit. iOS leads (#259).
   saved.
 - **Attachments:** a turn's button and list have the newest file first. With
   several sources, a picture in the overview is labeled You, Team or Agent.
+
+### P75 The build timeline counts only start scripts (2026-12-26)
+
+Both apps follow coder/coder#33087 and coder/coder#33086, which are newer than the
+pinned commit. Android leads (#258).
+
+- Timings of scripts that ran at stop or on a schedule are dropped first. The
+  total, the bars and the rule that a repeated script keeps its latest run then
+  all use the same ones.
+- The apps read the timings again each second while an agent of the latest build
+  is starting. After that they read until the answer has as many connections and
+  scripts as the build reports: agents that connected once, and scripts with a
+  status, whatever started them.
+- The web has no limit for the second part. The apps stop after a minute, as
+  before, because a timing that the server lost never comes.
+- When the build reports more later, such as a cron script that ran, the apps
+  read once more. That does not change the timeline.
+
+`shared/fixtures/contracts/build-timings.json` has the cases for both.

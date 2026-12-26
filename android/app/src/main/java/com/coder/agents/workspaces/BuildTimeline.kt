@@ -92,7 +92,8 @@ internal data class BuildTimeline(
     val total: TimeRange?,
     // Both the provisioner and an agent reported (WorkspaceTimings.tsx:60-68).
     val drawable: Boolean,
-    // Every script timing the server sent, repeats included.
+    // Every connection and script timing the server sent, repeats and other stages included.
+    val connections: Int,
     val reported: Int,
 ) {
     // The bars' scale: only the shown stages (StagesChart.tsx:79-81).
@@ -110,9 +111,10 @@ internal fun decodeBuildTimeline(body: String): BuildTimeline {
     val reported = data.timings("agent_script_timings") { row, range ->
         ScriptTiming(row.optString("display_name"), row.optString("status"), row.optInt("exit_code"), range)
     }
+    // Scripts also run at stop and on a schedule, which can be hours after the build.
     // The server can return one script more than once (coder/coder#15413): the
     // latest run of each stays, in start order.
-    val scripts = reported.sortedByDescending { it.range.start }.distinctBy { it.agentId to it.value.name }
+    val scripts = reported.filter { it.stage == TimingStage.Start.wire }.sortedByDescending { it.range.start }.distinctBy { it.agentId to it.value.name }
         .sortedBy { it.range.start }
     val provisioning = listOf(TimingStage.Init, TimingStage.Plan, TimingStage.Apply, TimingStage.Graph).map { stage ->
         val rows = resources.filter { it.stage == stage.wire }
@@ -122,13 +124,13 @@ internal fun decodeBuildTimeline(body: String): BuildTimeline {
     val agents = connections.distinctBy { it.agentId }.flatMap { agent ->
         listOf(TimingStage.Connect, TimingStage.Start).map { stage ->
             val connects = connections.filter { it.stage == stage.wire && it.agentId == agent.agentId }
-            val runs = scripts.filter { it.stage == stage.wire && it.agentId == agent.agentId }
+            val runs = if (stage == TimingStage.Start) scripts.filter { it.agentId == agent.agentId } else emptyList()
             TimelineStage(stage, agent.agentId, agent.value, (connects + runs).map { it.range }.merged(),
                 scripts = runs.map { it.value })
         }
     }
     return BuildTimeline(provisioning + agents, (resources + connections + scripts).map { it.range }.merged(),
-        drawable = resources.isNotEmpty() && connections.isNotEmpty(), reported = reported.size)
+        drawable = resources.isNotEmpty() && connections.isNotEmpty(), connections = connections.size, reported = reported.size)
 }
 
 private fun <T> JSONObject.timings(key: String, value: (JSONObject, TimeRange) -> T): List<Timed<T>> {

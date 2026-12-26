@@ -41,7 +41,7 @@ import com.coder.agents.workspaces.WorkspaceSharingModel
 import com.coder.agents.workspaces.autostop
 import com.coder.agents.workspaces.logText
 import com.coder.agents.workspaces.showsPorts
-import com.coder.agents.workspaces.startupScripts
+import com.coder.agents.workspaces.expectedTimings
 import com.coder.agents.workspaces.timeLeft
 import java.time.Instant
 import java.time.ZoneId
@@ -151,7 +151,7 @@ internal fun WorkspaceDetail(
                     onTerminal = if (!controller.hasTerminal) null else { app ->
                         controller.openTerminal(row, agent, app.name ?: app.slug, app.command)
                     }, onPorts = { selection.ports = agent.id })
-                BuildTimelineSection(controller.builds, row.build, row.agents.startupScripts) { stage = it }
+                BuildTimelineSection(controller.builds, row.build, row.agents.expectedTimings(latest = true)) { stage = it }
                 row.chatId?.let { chat ->
                     DetailSection(stringResource(R.string.ws_chats)) {
                         DetailLink(stringResource(R.string.ws_open_chat), onClick = { onChat(chat) },
