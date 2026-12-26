@@ -1,7 +1,10 @@
 package com.coder.agents.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.widget.Toast
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,9 +40,11 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -48,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.coder.agents.R
 import com.coder.agents.chats.ChatSummary
+import com.coder.agents.chats.pullRequest
 import com.coder.agents.conversation.BoundAgent
 import com.coder.agents.conversation.BoundWorkspace
 import com.coder.agents.conversation.ChatAttachment
@@ -68,6 +74,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import okhttp3.HttpUrl
 
 private const val collapsedRows = 3
 
@@ -351,7 +358,8 @@ private fun ColumnScope.Branches(overview: ChatOverview, onOpenGit: (GitView) ->
             },
             detail = if (branch.number == null || branch.diff.additions + branch.diff.deletions == 0) null
                 else ({ LineCounts(branch.diff.additions, branch.diff.deletions) }),
-            onClick = if (branch.selectable) ({ onOpenGit(GitView.Remote(branch.diff.ref)) }) else null)
+            onClick = if (branch.selectable) ({ onOpenGit(GitView.Remote(branch.diff.ref)) }) else null,
+            link = branch.diff.pullRequest)
     }
 }
 
@@ -423,14 +431,47 @@ private fun <T> ColumnScope.OverviewRows(items: List<T>, arrange: (List<T>) -> L
 
 @Composable
 private fun OverviewRow(icon: Int, label: String, subtitle: String? = null, tint: Color = CoderTheme.colors.contentSecondary,
-    detail: (@Composable () -> Unit)? = null, onClick: (() -> Unit)? = null) =
-    OverviewRow({ Icon(painterResource(icon), null, Modifier.size(20.dp), tint = tint) }, label, subtitle, detail, onClick)
+    detail: (@Composable () -> Unit)? = null, onClick: (() -> Unit)? = null, link: HttpUrl? = null) =
+    PullRequestMenu(link, onClick) { modifier ->
+        OverviewRow({ Icon(painterResource(icon), null, Modifier.size(20.dp), tint = tint) }, label, subtitle, detail,
+            onClick, modifier)
+    }
+
+/** Hold the row to open its pull request or copy the link (OverviewPullRequestMenu.tsx). */
+@Composable
+private fun PullRequestMenu(link: HttpUrl?, onClick: (() -> Unit)?, row: @Composable (Modifier?) -> Unit) {
+    if (link == null) return row(null)
+    val context = LocalContext.current
+    val copyLabel = stringResource(R.string.share_copy_link)
+    val actions = listOf(
+        Triple(stringResource(R.string.overview_open_pull_request), R.drawable.ic_external) { context.openWebLink(link) },
+        Triple(copyLabel, R.drawable.ic_copy_message) {
+            context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(copyLabel, link.toString()))
+        })
+    var open by remember { mutableStateOf(false) }
+    Box {
+        row(Modifier.combinedClickable(role = Role.Button, onLongClick = { open = true }, onClick = onClick ?: { open = true })
+            .semantics {
+                customActions = actions.map { (label, _, run) -> CustomAccessibilityAction(label) { run(); true } }
+            })
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = CoderTheme.colors.surfaceRaised) {
+            for ((label, icon, run) in actions) DropdownMenuItem(text = { Text(label, style = CoderTheme.type.body) },
+                leadingIcon = { Icon(painterResource(icon), null, Modifier.size(20.dp)) }, onClick = {
+                    open = false
+                    run()
+                })
+        }
+    }
+}
 
 @Composable
 private fun OverviewRow(leading: @Composable () -> Unit, label: String, subtitle: String? = null,
-    detail: (@Composable () -> Unit)? = null, onClick: (() -> Unit)? = null) {
+    detail: (@Composable () -> Unit)? = null, onClick: (() -> Unit)? = null,
+    // Takes the place of the plain click.
+    gestures: Modifier? = null) {
     val lines = if (onClick == null) Int.MAX_VALUE else 2
-    Row(Modifier.fillMaxWidth().then(if (onClick == null) Modifier else Modifier.clickable(role = Role.Button, onClick = onClick))
+    Row(Modifier.fillMaxWidth()
+        .then(gestures ?: if (onClick == null) Modifier else Modifier.clickable(role = Role.Button, onClick = onClick))
         .heightIn(min = 48.dp).padding(vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         leading()
