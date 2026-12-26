@@ -404,7 +404,10 @@ public final class NewChatModel {
     /// the entry the conversation's plus menu reads too.
     static let workspacesKey = QueryKey.workspacesAll(q: "owner:me")
 
-    public var workspaces: [Workspace]? { cache.data(Self.workspacesKey, as: WorkspacesResponse.self)?.workspaces }
+    /// A chat cannot use a workspace whose template the user cannot see.
+    public var workspaces: [Workspace]? {
+        cache.data(Self.workspacesKey, as: WorkspacesResponse.self)?.workspaces.filter(\.isTemplateAvailable)
+    }
 
     /// `workspacesQuery.error` (`AgentCreateForm.tsx:981`), kept beside the
     /// cached list when a refetch fails.

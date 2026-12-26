@@ -75,7 +75,7 @@ struct WorkspaceStartPage: View {
     var body: some View {
         DetailChooser(symbol: "display", title: "Choose a workspace",
                       description: "Open a workspace to see its status, agent chats and build history.") {
-            if let workspaces = model.workspaces, !workspaces.isEmpty {
+            if let workspaces = model.workspaces?.filter(\.isTemplateAvailable), !workspaces.isEmpty {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Recently used")
                         .coderTextStyle(.label)

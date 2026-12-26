@@ -303,6 +303,38 @@ struct PreviewTabsTests {
         #expect(one !== other)
     }
 
+    @Test func returningToAnUnchangedPreviewKeepsItsScrollPosition() async throws {
+        let preview = previewModel(docs, keepsWebView: true)
+        let pane = AnyView(AppPreviewPane(model: preview, isAgentConnected: true))
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 700))
+        let host = UIHostingController(rootView: pane)
+        window.rootViewController = host
+        window.isHidden = false
+        defer { window.isHidden = true }
+        let web = try await webView(in: host.view)
+        // The preview scrolls inside the wrapper's frame.
+        web.loadHTMLString("""
+        <iframe style="position:fixed;inset:0;width:100%;height:100%;border:0" srcdoc="<div style='height:5000px'></div>"></iframe>
+        """, baseURL: preview.deploymentURL)
+        let scroll = "frames[0]?.document.body?.scrollHeight > 4000 ? (frames[0].scrollTo(0, 1200), frames[0].scrollY) : 0"
+        var position = 0
+        for _ in 0..<200 where position != 1200 {
+            try await Task.sleep(for: .milliseconds(10))
+            position = try await web.evaluateJavaScript(scroll) as? Int ?? 0
+        }
+        #expect(position == 1200)
+        // WebKit loses a scripted scroll that it has not drawn yet.
+        try await Task.sleep(for: .milliseconds(300))
+
+        host.rootView = AnyView(EmptyView())
+        for _ in 0..<200 where web.window != nil { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(web.window == nil)
+        host.rootView = pane
+        #expect(try await webView(in: host.view) === web)
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(try await web.evaluateJavaScript("frames[0].scrollY") as? Int == 1200)
+    }
+
     @Test func reopeningTheShownPreviewIsObserved() async throws {
         let factory = PreviewFactory()
         let (model, _) = await previewPanel(factory)
