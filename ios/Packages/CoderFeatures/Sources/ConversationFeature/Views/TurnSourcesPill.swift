@@ -1,23 +1,60 @@
 import DesignKit
 import SwiftUI
+import UIKit
 
-/// The turn's attachments and sources pills and the time it ended, in the
-/// web's action bar order (`MessageActions.tsx`).
+/// Copy message, the turn's attachments and sources pills and the time it
+/// ended, in the web's action bar order (`MessageActions.tsx`).
 struct TurnPills: View {
+    /// The answer's Markdown, when it can be copied.
+    var copyText: String?
     let attachments: [MessageAttachment]?
     let sources: [SourceLink]
     var completedAt: Date?
     let evictedFileIDs: Set<String>
 
     var body: some View {
-        if attachments != nil || !sources.isEmpty || completedAt != nil {
-            HStack(spacing: 8) {
+        if copyText != nil || attachments != nil || !sources.isEmpty || completedAt != nil {
+            FlowRow(lineSpacing: 0) {
+                if let copyText { CopyMessageButton(text: copyText) }
                 if let attachments {
                     TurnAttachmentsPill(attachments: attachments, evictedFileIDs: evictedFileIDs)
                 }
                 TurnSourcesPill(sources: sources)
                 if let completedAt { TurnTimeLabel(date: completedAt) }
             }
+        }
+    }
+}
+
+/// `CopyButton`: a check mark confirms the copy for a moment.
+private struct CopyMessageButton: View {
+    let text: String
+    @State private var copies = 0
+    @State private var showsCheck = false
+
+    var body: some View {
+        Button {
+            UIPasteboard.general.string = text
+            copies += 1
+            showsCheck = true
+            AccessibilityNotification.Announcement(L10n.string("message.copied")).post()
+        } label: {
+            Image(systemName: showsCheck ? "checkmark" : "doc.on.doc")
+                .coderTextStyle(.callout)
+                .foregroundStyle(CoderColor.contentSecondary)
+                .contentTransition(.symbolEffect(.replace))
+                // The icon lines up with the answer's text.
+                .frame(minWidth: CoderMetrics.touchTarget, minHeight: CoderMetrics.touchTarget, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        // The target takes the row's gap, so the pills stay close to the icon.
+        .padding(.trailing, -8)
+        .accessibilityLabel(L10n.string("message.copy"))
+        .sensoryFeedback(.success, trigger: copies)
+        .task(id: copies) {
+            guard copies > 0, (try? await Task.sleep(for: .seconds(2))) != nil else { return }
+            showsCheck = false
         }
     }
 }

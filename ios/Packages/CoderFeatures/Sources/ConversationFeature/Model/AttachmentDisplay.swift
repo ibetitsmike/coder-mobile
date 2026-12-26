@@ -374,11 +374,12 @@ func inlineAttachmentRowKeys(_ rows: [TimelineRow], options: TurnPillOptions) ->
 }
 
 /// The attachments half of `getTurnPillsByRow` (`workingBlockGrouping.ts:390-436`):
-/// files keyed by each completed turn's last eligible assistant row.
+/// files, newest first (coder/coder#33948), keyed by each completed turn's
+/// last eligible assistant row.
 func turnAttachmentsByRow(_ rows: [TimelineRow], options: TurnPillOptions) -> [String: [MessageAttachment]] {
     var attachmentsByRow: [String: [MessageAttachment]] = [:]
     for host in turnPills(rows, options: options).hosts {
-        let attachments = host.entries.flatMap { messageFileAttachments($0.message) }
+        let attachments = messageAttachments(host.entries.map(\.message))
         if !attachments.isEmpty {
             attachmentsByRow[host.key] = attachments
         }

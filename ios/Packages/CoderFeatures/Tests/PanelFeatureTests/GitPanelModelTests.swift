@@ -1,5 +1,6 @@
 import CoderAPI
 import CoderModels
+import CoderRealtime
 import DesignKit
 import DiffKit
 import Foundation
@@ -26,6 +27,29 @@ private func makeModel(
 
 @MainActor
 struct GitWatcherTests {
+    @Test func theLastRootsStayKnownUntilTheNextSnapshot() async {
+        let harness = WatcherHarness()
+        await harness.send(.open)
+        #expect(harness.watcher.lastKnownRoots == nil)
+        await harness.send(changesFrame([repo("/a", diff: sampleDiff)]))
+        #expect(harness.watcher.lastKnownRoots == nil)
+        // The socket alone goes away: the panel keeps its diff.
+        await harness.send(.disconnected(ReconnectSchedule(attempt: 1, delayMilliseconds: 1, retryingAt: .now)))
+        #expect(harness.watcher.lastKnownRoots == ["/a"])
+        #expect(!harness.watcher.repositories.isEmpty)
+        await harness.send(.open)
+        #expect(harness.watcher.lastKnownRoots == ["/a"])
+        await harness.send(changesFrame([]))
+        #expect(harness.watcher.lastKnownRoots == nil)
+        #expect(harness.watcher.repositories.isEmpty)
+
+        // The agent goes away: only the roots stay.
+        await harness.send(changesFrame([repo("/b")]))
+        await harness.finish()
+        #expect(harness.watcher.repositories.isEmpty)
+        #expect(harness.watcher.lastKnownRoots == ["/b"])
+    }
+
     @Test func firstChangesReplaceLaterOnesUpsertAndRemove() async {
         let harness = WatcherHarness()
         await harness.send(.open)

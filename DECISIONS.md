@@ -1771,6 +1771,9 @@ leads (#239).
 - Android keeps **Copy** first, then the pills and the time. A long press on a
   message selects its text there, so an earlier turn's time shows when you hold
   the buttons under the message that started it.
+- On iOS the row starts with Copy message (#271), by the web's rule: the
+  message has text, no files, and ends in text. Answers of earlier turns have it
+  too. Android already had it.
 
 ### P71 Working diffs can show the lines around a change (2026-12-26)
 
@@ -1827,3 +1830,25 @@ leads (#257).
 - This applies on the workspace's page and row, and to "Archive & delete
   workspace". The web changed only the first two.
 - Names are compared exactly, with case.
+
+### P74 The chat overview keeps current work visible (2026-12-26)
+
+Both apps follow coder/coder#33948, #33949, #33950 and #33951, which are newer
+than the pinned commit. iOS leads (#259).
+`shared/fixtures/contracts/overview-current-work.json` has the orders.
+
+- **Subagents:** requests for action, then other active ones, then the newest
+  idle or failed ones, five in all. An error is neither active nor idle: the
+  heading reads "0 of 2 active", not "All 2 idle".
+- **Branches:** first the open pull request of the branch the chat reported
+  last, even a draft, or else the open one it tracked last. Then the other open
+  ones by review state (approved, changes requested, in review, draft), then
+  branches without a pull request, unknown, merged and closed. The newest comes
+  first within a state. A repository's name repeats when the next row is from
+  another one.
+- **Repositories:** while the workspace's agent or its Git connection is away,
+  the last known names stay as "Last known repository", without a branch, counts
+  or an action. The next snapshot replaces them, even an empty one. They are not
+  saved.
+- **Attachments:** a turn's button and list have the newest file first. With
+  several sources, a picture in the overview is labeled You, Team or Agent.
