@@ -110,6 +110,30 @@ enum AttachmentsHarness {
         return HarnessConversation(model: model(number: number, messages: messages), attachments: loader())
     }
 
+    /// Copy message under an earlier turn's answer, and next to every pill
+    /// and the time under the newest one.
+    static func turnActions() -> HarnessConversation {
+        let number = 28
+        let source: (String, String) -> [String: Any] = { ["type": "source", "url": $0, "title": $1] }
+        let messages = [
+            message(number: number, id: 1, role: "user", secondsAgo: 900, content: [text("Which test is flaky?")]),
+            message(number: number, id: 2, role: "assistant", secondsAgo: 880, content: [
+                text("**TestReconnect** in `agent/agent_test.go` fails about once in 40 runs."),
+            ]),
+            message(number: number, id: 3, role: "user", secondsAgo: 600, content: [text("Make a chart and look for a known cause.")]),
+            message(number: number, id: 4, role: "assistant", secondsAgo: 580, content: [
+                file(fileID(14), name: "flaky-runs.png", mediaType: "image/png"),
+                file(fileID(15), name: "flaky-report.pdf", mediaType: "application/pdf"),
+            ]),
+            message(number: number, id: 5, role: "assistant", secondsAgo: 560, content: [
+                text("The chart shows the failures since Monday. The Go issue tracker has the same race in `time.Timer`."),
+                source("https://go.dev/doc/go1.25", "Go 1.25 Release Notes"),
+                source("https://github.com/golang/go/issues/71234", "time: Timer race"),
+            ]),
+        ]
+        return HarnessConversation(model: model(number: number, messages: messages), attachments: loader())
+    }
+
     /// A turn with more files than the pill has thumbnails for.
     static func turnPillMany() -> HarnessConversation {
         let number = 27
