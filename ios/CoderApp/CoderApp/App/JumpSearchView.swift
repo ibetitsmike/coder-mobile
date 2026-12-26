@@ -186,7 +186,8 @@ struct JumpSearchView: View {
     private func searchWorkspaces(_ query: String) async {
         do {
             if !query.isEmpty { try await Task.sleep(for: .milliseconds(300)) }
-            var filter = WorkspaceFilterQuery(WorkspaceFilterQuery.fallback)
+            // A search also finds the workspaces shared with the user.
+            var filter = WorkspaceFilterQuery("user:me")
             filter.freeText = query
             let page = try await session.workspacesService.workspaces(filter.query, WorkspacesListModel.pageSize, 0)
             guard !Task.isCancelled else { return }
