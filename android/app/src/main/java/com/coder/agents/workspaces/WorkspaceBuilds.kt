@@ -46,11 +46,9 @@ internal data class HistoricalBuild(
     val initiatorName: String?,
     val reason: String?,
     val url: HttpUrl,
-    // The build's agents, for the startup scripts its timeline waits for.
+    // The build's agents, for the timings its timeline waits for.
     val agents: List<WorkspaceAgent> = emptyList(),
 )
-
-internal val List<WorkspaceAgent>.startupScripts get() = sumOf { agent -> agent.scripts.count { it.runOnStart } }
 
 // One parameter value a build ran with. Null when it must not be shown.
 internal data class BuildValue(val title: String, val value: String?)
