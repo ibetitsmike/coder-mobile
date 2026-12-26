@@ -216,6 +216,7 @@ struct CreateWorkspaceForm: View {
             Text(L10n.string("create.name"))
                 .coderTextStyle(.rowTitle)
                 .foregroundStyle(CoderColor.contentPrimary)
+                .fixedSize(horizontal: false, vertical: true)
                 .accessibilityHidden(true)
             TextField(L10n.string("create.name"), text: Binding(
                 get: { model.name }, set: { model.name = $0.trimmingCharacters(in: .whitespaces) }
@@ -252,17 +253,20 @@ struct CreateWorkspaceForm: View {
                 StackingRow(fills: true, spacerMinLength: CoderMetrics.space8, stackedSpacing: CoderMetrics.space8) {
                     HStack(spacing: CoderMetrics.space8) {
                         ProjectIcon(name: auth.displayName, icon: auth.displayIcon)
-                        Text(verbatim: auth.displayName)
-                            .coderTextStyle(.rowTitle)
-                            .foregroundStyle(CoderColor.contentPrimary)
-                        if !auth.authenticated, auth.optional != true {
-                            CapsuleBadge(L10n.string("parameters.required"), color: CoderColor.warning)
+                        FlowRow(spacing: CoderMetrics.space8) {
+                            Text(verbatim: auth.displayName)
+                                .coderTextStyle(.rowTitle)
+                                .foregroundStyle(CoderColor.contentPrimary)
+                            if !auth.authenticated, auth.optional != true {
+                                CapsuleBadge(L10n.string("parameters.required"), color: CoderColor.warning)
+                            }
                         }
                     }
                     .accessibilityElement(children: .combine)
                 } trailing: {
                     signIn(auth)
                 }
+                .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
                 .surfaceListRow()
             }
         } header: {
@@ -273,9 +277,12 @@ struct CreateWorkspaceForm: View {
     @ViewBuilder
     private func signIn(_ auth: TemplateVersionExternalAuth) -> some View {
         if auth.authenticated {
-            Label(L10n.string("create.externalAuth.done"), systemImage: "checkmark")
-                .coderTextStyle(.callout)
-                .foregroundStyle(CoderColor.contentSecondary)
+            HStack(spacing: CoderMetrics.space4) {
+                Image(systemName: "checkmark").accessibilityHidden(true)
+                Text(L10n.string("create.externalAuth.done"))
+            }
+            .coderTextStyle(.callout)
+            .foregroundStyle(CoderColor.contentSecondary)
         } else {
             let state = model.signIns[auth.id]
             HStack(spacing: CoderMetrics.space8) {
