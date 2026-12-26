@@ -75,6 +75,7 @@ class ConversationFeedTest {
         prompts: () -> Pair<Int, String> = { 404 to "" },
         drafts: MutableMap<String, Composer> = mutableMapOf(),
         savedDrafts: ChatDraftStore? = null,
+        streamStatus: (Request) -> Int? = { null },
         history: (HttpUrl) -> Pair<Int, String>,
     ): ConversationFeed {
         val session = testSession(testAccount(access = "auth")) { request ->
@@ -99,6 +100,11 @@ class ConversationFeedTest {
             override fun newWebSocket(request: Request, listener: WebSocketListener): WebSocket {
                 val socket = Socket(request, listener)
                 if (offline) return socket.also { listener.onFailure(it, IOException(), null) }
+                val rejected = if (request.url.encodedPath == "/api/v2/chats/c/stream") streamStatus(request) else null
+                if (rejected != null) {
+                    listener.onFailure(socket, IOException(), answer(request, rejected, ""))
+                    return socket
+                }
                 listener.onOpen(socket, answer(request, 101, ""))
                 if (request.url.encodedPath == "/api/v2/workspaces/work/watch-ws") workspaces.trySend(socket)
                 else opened.trySend(socket)
@@ -491,6 +497,149 @@ class ConversationFeedTest {
             withTimeout(3000) { feed.run() }
             assertEquals(LoadFailure.Failed, feed.view.value.failure)
             assertTrue(opened.tryReceive().isFailure)
+        }
+    }
+
+    @Test fun `a rejected snapshot reloads the newest page and keeps the draft`() = runBlocking {
+        val pages = AtomicInteger()
+        val streams = AtomicInteger()
+        val releasePage = CountDownLatch(1)
+        val old = """{"messages":[{"id":30,"role":"user"}],"snapshot_version":4,"has_more":true}"""
+        val replacement = """{"messages":[{"id":10,"role":"user"}],"snapshot_version":2,"has_more":false}"""
+        val feed = feed(record = titled("Chat"), streamStatus = {
+            if (streams.incrementAndGet() == 1) 400 else null
+        }) { url ->
+            if (url.encodedPath != "/api/v2/chats/c/messages") 404 to ""
+            else if (pages.incrementAndGet() == 1) 200 to old else {
+                check(releasePage.await(5, TimeUnit.SECONDS))
+                200 to replacement
+            }
+        }
+        withTimeout(6000) {
+            val job = launch { feed.run() }
+            feed.view.first { it.editable }
+            feed.edit { it.copy(text = "keep") }
+            releasePage.countDown()
+            val reopened = opened.receive()
+            assertEquals("snapshot_version=2", reopened.request().url.query)
+            val view = feed.view.first { it.history?.version == 2L && it.composer.connected }
+            assertEquals(listOf(10L), view.history!!.messages.map { it.id })
+            assertEquals("keep", view.composer.draft.text)
+            assertEquals("Chat", view.record?.title)
+            assertEquals(2, pages.get())
+            job.cancelAndJoin()
+        }
+    }
+
+    @Test fun `two rejected snapshots stop with a retryable failure`() = runBlocking {
+        val pages = AtomicInteger()
+        val streams = AtomicInteger()
+        val rejectAgain = CountDownLatch(1)
+        val feed = feed(record = titled("Chat"), streamStatus = {
+            when (streams.incrementAndGet()) {
+                2 -> {
+                    check(rejectAgain.await(5, TimeUnit.SECONDS))
+                    400
+                }
+                1 -> 400
+                else -> null
+            }
+        }) { url ->
+            if (url.encodedPath != "/api/v2/chats/c/messages") 404 to ""
+            else if (pages.incrementAndGet() == 1) 200 to newest
+            else 200 to """{"messages":[{"id":10,"role":"user"}],"snapshot_version":2}"""
+        }
+        withTimeout(5000) {
+            val job = launch { feed.run() }
+            feed.view.first { it.editable }
+            feed.edit { it.copy(text = "keep") }
+            rejectAgain.countDown()
+            job.join()
+            assertEquals(LoadFailure.Failed, feed.view.value.failure)
+            assertNull(feed.view.value.history)
+            assertEquals(2, streams.get())
+            assertEquals(2, pages.get())
+            assertTrue(opened.tryReceive().isFailure)
+
+            val retry = launch { feed.run() }
+            val reopened = opened.receive()
+            assertEquals("snapshot_version=2", reopened.request().url.query)
+            val view = feed.view.first { it.history?.version == 2L && it.composer.connected }
+            assertEquals("keep", view.composer.draft.text)
+            assertEquals(3, streams.get())
+            assertEquals(3, pages.get())
+            retry.cancelAndJoin()
+        }
+    }
+
+    @Test fun `a failed recovery page uses backoff and the next rejection reloads again`() = runBlocking {
+        val pages = AtomicInteger()
+        val streams = AtomicInteger()
+        val feed = feed(streamStatus = {
+            if (streams.incrementAndGet() <= 2) 400 else null
+        }) { url ->
+            if (url.encodedPath != "/api/v2/chats/c/messages") 404 to ""
+            else when (pages.incrementAndGet()) {
+                1 -> 200 to newest
+                2 -> 503 to ""
+                else -> 200 to """{"messages":[{"id":10,"role":"user"}],"snapshot_version":2}"""
+            }
+        }
+        withTimeout(7000) {
+            val job = launch { feed.run() }
+            val reopened = opened.receive()
+            assertEquals("snapshot_version=2", reopened.request().url.query)
+            val view = feed.view.first { it.history?.version == 2L && it.composer.connected }
+            assertEquals(listOf(10L), view.history!!.messages.map { it.id })
+            assertEquals(3, streams.get())
+            assertEquals(3, pages.get())
+            job.cancelAndJoin()
+        }
+    }
+
+    @Test fun `an older page requested before a lower replacement is discarded`() = runBlocking {
+        val newestPages = AtomicInteger()
+        val streams = AtomicInteger()
+        val olderStarted = CountDownLatch(1)
+        val releaseOlder = CountDownLatch(1)
+        val olderAnswered = CountDownLatch(1)
+        val rejected = CompletableDeferred<Unit>()
+        val feed = feed(streamStatus = {
+            when (streams.incrementAndGet()) {
+                2 -> {
+                    rejected.complete(Unit)
+                    400
+                }
+                else -> null
+            }
+        }) { url ->
+            if (url.queryParameter("before_id") != null) {
+                olderStarted.countDown()
+                check(releaseOlder.await(5, TimeUnit.SECONDS))
+                olderAnswered.countDown()
+                200 to """{"messages":[{"id":5,"role":"user"}],"has_more":false}"""
+            } else if (newestPages.incrementAndGet() == 1) 200 to
+                """{"messages":[{"id":30,"role":"user"}],"snapshot_version":2,"has_more":true}"""
+            else 200 to """{"messages":[{"id":10,"role":"user"}],"snapshot_version":2,"has_more":false}"""
+        }
+        withTimeout(8000) {
+            val job = launch { feed.run() }
+            val first = opened.receive()
+            feed.view.first { it.history?.version == 2L && it.composer.connected }
+            first.listener.onMessage(first, """[{"type":"message","snapshot_version":10,"message":{"id":31,"role":"assistant"}}]""")
+            feed.view.first { it.history?.version == 10L }
+            feed.older()
+            feed.view.first { it.paging == Paging.Loading }
+            olderStarted.await()
+            first.listener.onFailure(first, IOException(), null)
+            rejected.await()
+            feed.view.first { it.history?.version == 2L }
+            releaseOlder.countDown()
+            olderAnswered.await()
+            feed.view.first { it.paging == Paging.Ready }
+            assertEquals(listOf(10L), feed.view.value.history!!.messages.map { it.id })
+            assertEquals(2L, feed.view.value.history!!.resetVersion)
+            job.cancelAndJoin()
         }
     }
 

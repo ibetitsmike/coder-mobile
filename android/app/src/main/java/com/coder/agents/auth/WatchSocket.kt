@@ -22,17 +22,21 @@ internal suspend fun Session.watch(
     onOpen: suspend (WebSocket) -> Unit,
     onDisconnect: (Long) -> Unit = {},
     maxBackoff: Long = 10_000L,
+    onRejected: suspend (HttpFailure) -> Boolean = { false },
     onText: suspend (String) -> Unit,
 ): Nothing {
     var backoff = 1000L
     while (true) {
         val url = requestUrl()
+        var opened = false
         try {
             readSocket(url, sockets, onOpen = { socket ->
+                opened = true
                 onOpen(socket)
                 backoff = 1000L
             }, onText = onText)
-        } catch (_: IOException) {
+        } catch (error: IOException) {
+            if (!opened && error is HttpFailure && error.status == 400 && onRejected(error)) continue
             // A failed handshake and a disconnect follow the same retry schedule.
         }
         val retryIn = (backoff * Random.nextDouble(0.7, 1.3)).roundToLong().coerceAtMost(maxBackoff)

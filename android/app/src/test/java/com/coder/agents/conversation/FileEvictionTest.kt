@@ -51,7 +51,7 @@ class FileEvictionTest {
         val older = JSONObject().put("id", 7).put("role", "tool").put("content", content(result("video", "image")))
         fun page(row: JSONObject) = JSONObject().put("messages", content(row)).put("snapshot_version", 1)
         val seed = ConversationState.seed("chat", page(head))
-        val all = seed.older(page(older), 1)
+        val all = seed.older(page(older), seed)
         fun evicted(state: ConversationState) = evictedChatFiles(state.messages.flatMap { it.fileIds }, setOf("keep"))
         assertEquals(emptySet<String>(), evicted(seed))
         assertEquals(setOf("video", "image"), evicted(all))

@@ -26,6 +26,7 @@ internal data class ConversationState(
     val hasMore: Boolean,
     val version: Long,
     val resetVersion: Long = version,
+    val historyGeneration: Long = 0,
     val status: ChatStatus? = null,
     val live: MessageContent = MessageContent(),
     val error: TurnError? = null,
@@ -44,8 +45,8 @@ internal data class ConversationState(
 
     fun reopened() = copy(live = MessageContent(), retry = null)
 
-    fun older(page: JSONObject, requestedAtReset: Long): ConversationState {
-        if (requestedAtReset != resetVersion) return this
+    fun older(page: JSONObject, requested: ConversationState): ConversationState {
+        if (requested.resetVersion != resetVersion || requested.historyGeneration != historyGeneration) return this
         val before = messages.firstOrNull()?.id ?: return this
         val earlier = page.messages().filter { it.id < before }
         return copy(messages = earlier + messages, hasMore = earlier.isNotEmpty() && page.optBoolean("has_more"))
