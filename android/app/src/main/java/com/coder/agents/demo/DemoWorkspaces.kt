@@ -208,6 +208,10 @@ internal class DemoWorkspaces(fixture: (String) -> String, private val now: () -
             workspace.put("outdated", version != workspace.getString("template_active_version_id"))
             agents.optJSONArray(id)?.let { resource.put("agents", it) }
             workspace.put("health", JSONObject().put("healthy", true).put("failing_agents", JSONArray()))
+            // The server counts the stop time from the start.
+            val ttl = workspace.optLong("ttl_ms")
+            build.remove("max_deadline")
+            if (ttl > 0) build.put("deadline", Instant.parse(stamp).plusMillis(ttl).toString()) else build.remove("deadline")
         } else {
             resource.optJSONArray("agents")?.takeIf { it.length() > 0 }?.let { agents.put(id, it) }
             resource.put("agents", JSONArray())
