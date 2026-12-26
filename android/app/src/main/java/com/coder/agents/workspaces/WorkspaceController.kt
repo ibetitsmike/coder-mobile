@@ -55,9 +55,11 @@ internal class WorkspaceController(
     private val writes = mutableStateMapOf<WorkspaceWrite, Job>()
     private val favorites = mutableMapOf<String, Job>()
     private val extends = mutableStateMapOf<String, Extend>()
+    private val schedules = mutableSetOf<Job>()
     private val errors = mutableStateListOf<WorkspaceFailure>()
     val failure get() = errors.firstOrNull()
     var extended by mutableStateOf<Workspace?>(null)
+    var scheduled by mutableStateOf<Workspace?>(null)
     val batch = WorkspaceBatch(this, scope)
 
     fun apply(query: WorkspaceQuery) {
@@ -281,13 +283,32 @@ internal class WorkspaceController(
         return job
     }
 
+    // Runs here, so rotating the phone does not stop a save.
+    fun submitSchedule(model: ScheduleModel, row: Workspace, detail: WorkspaceDetailFeed? = null): Job {
+        val job = scope.launch(start = CoroutineStart.LAZY) {
+            try {
+                model.save { update ->
+                    feed.patch(row.id, update)
+                    detail?.patch(row.id, update)
+                }
+                if (model.saved != null) scheduled = row
+                changed()
+            } finally {
+                schedules.remove(coroutineContext.job)
+            }
+        }
+        schedules += job
+        job.start()
+        return job
+    }
+
     /** Closes what a window shows, and returns once what it started is done, such as a restart. */
     suspend fun finish() {
         closeTerminal()
         closeParameters()
         batch.join()
         do {
-            val jobs = writes.values + favorites.values + extends.values.map { it.job }
+            val jobs = writes.values + favorites.values + extends.values.map { it.job } + schedules
             jobs.joinAll()
         } while (jobs.isNotEmpty())
     }
@@ -300,6 +321,7 @@ internal class WorkspaceController(
         writes.clear()
         favorites.values.toList().forEach { it.cancel() }
         favorites.clear()
+        schedules.toList().forEach { it.cancel() }
         val waiting = extends.values.map { it.job }
         extends.clear()
         waiting.forEach { it.cancel() }

@@ -1,0 +1,37 @@
+<resources>
+    <string name="schedule_title">Schedule</string>
+    <string name="schedule_prebuild">Prebuilt workspaces ignore workspace-level scheduling until they are claimed.</string>
+    <string name="schedule_no_permission">You don\'t have permissions to update the schedule for this workspace.</string>
+    <string name="schedule_autostart">Autostart</string>
+    <string name="schedule_autostart_detail">Select the time and days of week on which you want the workspace starting automatically.</string>
+    <string name="schedule_autostart_enable">Enable autostart</string>
+    <string name="schedule_autostart_blocked">The template for this workspace does not allow modification of autostart.</string>
+    <string name="schedule_time">Start time</string>
+    <string name="schedule_not_set">Not set</string>
+    <string name="schedule_zone">Timezone</string>
+    <string name="schedule_zone_search">Search timezones</string>
+    <string name="schedule_zone_none">No timezone found.</string>
+    <string name="schedule_autostop">Autostop</string>
+    <string name="schedule_autostop_detail">Set how many hours should elapse after the workspace started before the workspace automatically shuts down.</string>
+    <string name="schedule_autostop_bump">This will be extended by %1$s after last activity in the workspace was detected.</string>
+    <string name="schedule_autostop_enable">Enable autostop</string>
+    <string name="schedule_autostop_blocked">The template for this workspace does not allow modification of autostop.</string>
+    <string name="schedule_hours">Time until shutdown (hours)</string>
+    <string name="schedule_stop_after">Your workspace will shut down %1$s after its next start.</string>
+    <string name="schedule_never_stops">Your workspace will not automatically shut down.</string>
+    <string name="schedule_need_time">Start time is required when autostart is enabled.</string>
+    <string name="schedule_need_day">Must set at least one day of week if autostart is enabled.</string>
+    <string name="schedule_need_hours">Time until shutdown must be greater than zero when autostop is enabled.</string>
+    <string name="schedule_too_many_hours">Please enter a limit that is less than or equal to 30 days (720 hours).</string>
+    <string name="schedule_save">Save</string>
+    <string name="schedule_failed">Failed to update schedule. Please try again.</string>
+    <string name="ws_schedule_saved">Schedule for workspace \"%1$s\" updated successfully.</string>
+    <string name="schedule_restart_title">Restart workspace?</string>
+    <string name="schedule_restart_detail">Would you like to restart your workspace now to apply your new autostop setting, or let it apply after your next workspace start?</string>
+    <string name="schedule_restart">Restart</string>
+    <string name="schedule_restart_later">Apply later</string>
+    <plurals name="schedule_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+</resources>

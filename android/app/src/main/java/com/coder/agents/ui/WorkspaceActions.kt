@@ -8,6 +8,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -161,6 +162,9 @@ internal fun WorkspaceActions(
                 DetailLink(stringResource(R.string.parameters_title), { controller.openParameters(row) },
                     icon = { DetailIcon(R.drawable.ic_settings) }) { Chevron(false) }
                 HorizontalDivider(color = colors.borderDefault)
+                DetailLink(stringResource(R.string.schedule_title), { selection.schedule = true },
+                    icon = { DetailIcon(R.drawable.ic_clock) }) { Chevron(false) }
+                HorizontalDivider(color = colors.borderDefault)
                 sharing?.let { sharing ->
                     val manage = sharing == SharingAccess.Manage
                     DetailLink(stringResource(if (manage) R.string.ws_sharing_share else R.string.ws_sharing_view),
@@ -218,6 +222,23 @@ internal fun WorkspaceActions(
     }
     confirming?.takeIf { it in available }?.let { action ->
         BuildConfirmation(builds, row, action, { confirming = null }) { submit(action) }
+    }
+    var askRestart by rememberSaveable(row.build.id) { mutableStateOf(false) }
+    if (selection.schedule && asPage) {
+        val model = retain(row.id) { ScheduleModel(builds, row) }
+        LaunchedEffect(model.saved) {
+            model.saved?.let {
+                askRestart = it.needsRestart && row.build.status == BuildStatus.Running
+                selection.schedule = false
+            }
+        }
+        ScheduleSheet(model, row, canEdit = access?.update, onDismiss = { selection.schedule = false }) {
+            controller.submitSchedule(model, row, detail)
+        }
+    }
+    if (askRestart && WorkspaceAction.Restart in actions) ScheduleRestartDialog({ askRestart = false }) {
+        askRestart = false
+        submit(WorkspaceAction.Restart)
     }
     if (selection.deleting) DeleteWorkspaceDialog(row, row.displayName(controller.userId), row.canOrphan(access), now, { selection.deleting = false }) { orphan ->
         selection.deleting = false
