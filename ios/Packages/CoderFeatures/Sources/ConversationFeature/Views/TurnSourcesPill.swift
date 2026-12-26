@@ -1,8 +1,8 @@
 import DesignKit
 import SwiftUI
 
-/// The turn's attachments, then its sources pill, in the web's action bar
-/// order (`MessageActions.tsx:163-176`).
+/// The turn's attachments and sources pills, in the web's action bar order
+/// (`MessageActions.tsx:163-176`).
 struct TurnPills: View {
     let attachments: [MessageAttachment]?
     let sources: [SourceLink]
@@ -10,9 +10,9 @@ struct TurnPills: View {
 
     var body: some View {
         if attachments != nil || !sources.isEmpty {
-            VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
                 if let attachments {
-                    TurnAttachmentsView(attachments: attachments, evictedFileIDs: evictedFileIDs)
+                    TurnAttachmentsPill(attachments: attachments, evictedFileIDs: evictedFileIDs)
                 }
                 TurnSourcesPill(sources: sources)
             }
@@ -39,31 +39,31 @@ struct TurnSourcesPill: View {
                         ForEach(unique.prefix(Self.stackMax), id: \.url) { _ in
                             Image(systemName: "globe")
                                 .font(.system(size: 11))
-                                .foregroundStyle(CoderColor.contentSecondary)
+                                .foregroundStyle(CoderColor.contentPrimary)
                                 .frame(width: 20, height: 20)
-                                .background(Circle().fill(CoderColor.surfaceSecondary))
-                                .overlay(Circle().strokeBorder(CoderColor.surfaceSecondary, lineWidth: 1))
+                                .background(Circle().fill(CoderColor.surfaceTertiary))
+                                .overlay(Circle().strokeBorder(CoderColor.surfaceTertiary, lineWidth: 1))
                         }
                         let overflow = unique.count - Self.stackMax
                         if overflow > 0 {
                             Text(verbatim: "+\(overflow)")
                                 .font(.system(size: 10, weight: .medium))
-                                .foregroundStyle(CoderColor.contentSecondary)
+                                .foregroundStyle(CoderColor.contentPrimary)
                                 .frame(minWidth: 20, minHeight: 20)
                                 .padding(.horizontal, 2)
-                                .background(Capsule().fill(CoderColor.surfaceSecondary))
+                                .background(Capsule().fill(CoderColor.surfaceTertiary))
                                 .fixedSize()
                         }
                     }
                     .accessibilityHidden(true)
                     Text(L10n.string("message.sources.title"))
                         .coderTextStyle(.caption)
-                        .foregroundStyle(CoderColor.contentSecondary)
+                        .foregroundStyle(CoderColor.contentPrimary)
                 }
                 .padding(.leading, 2)
                 .padding(.trailing, 8)
                 .frame(minHeight: 24)
-                .background(Capsule().fill(CoderColor.surfaceSecondary))
+                .background(Capsule().fill(CoderColor.surfaceTertiary))
                 .frame(minHeight: CoderMetrics.touchTarget)
                 .contentShape(Rectangle())
             }

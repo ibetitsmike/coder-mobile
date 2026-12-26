@@ -276,17 +276,6 @@
         }
       }
     },
-    "attachment.showAll": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show all %lld attachments"
-          }
-        }
-      }
-    },
     "attachment.showInChat": {
       "extractionState": "manual",
       "localizations": {
@@ -492,6 +481,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Attachments"
+          }
+        }
+      }
+    },
+    "attachment.turnPill.a11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Attachments (%lld)"
           }
         }
       }
