@@ -218,7 +218,7 @@ internal class DefaultScheduleModel(private val session: Session, private val wr
                 try {
                     val answer = decodeDefaultSchedule(session.get(url), zone)
                     if (revision == editRevision && !hadFailure && saveError == null && form == before &&
-                        waiting?.isActive != true) {
+                        form == saved?.form && waiting?.isActive != true) {
                         saved = answer
                         form = answer.form
                         offered = true

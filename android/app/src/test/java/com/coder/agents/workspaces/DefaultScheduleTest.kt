@@ -323,6 +323,20 @@ class DefaultScheduleTest {
         assertFalse(model.changedElsewhere)
     }
 
+    @Test fun `foreground refresh keeps an unsaved invalid edit`() = runTest {
+        stored = """{"autostart_schedule":"CRON_TZ=UTC 0 9 * * 1"}"""
+        val model = model()
+        model.load()
+        model.edit { it.copy(autostart = it.autostart.copy(on = true, days = emptySet())) }
+        advanceUntilIdle()
+        assertNotNull(model.startProblem)
+        stored = """{"autostart_schedule":"CRON_TZ=UTC 0 9 * * 1","ttl_ms":43200000}"""
+        model.refresh()
+        advanceUntilIdle()
+        assertEquals(emptySet<DayOfWeek>(), model.form!!.autostart.days)
+        assertNotNull(model.startProblem)
+    }
+
     @Test fun `the first page open does not repeat the preload`() = runTest {
         val model = model()
         model.load()
