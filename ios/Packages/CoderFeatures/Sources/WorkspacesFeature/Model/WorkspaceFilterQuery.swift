@@ -6,8 +6,9 @@ import Foundation
 /// `site/src/pages/WorkspacesPage/filter/WorkspacesFilter.tsx`): one chip per
 /// key in first-seen order, the last value winning, then free text.
 public struct WorkspaceFilterQuery: Equatable, Sendable {
-    /// `fallbackFilter` (`WorkspacesPage.tsx:96-97`).
-    public static let fallback = "user:me"
+    /// `fallbackFilter` (`WorkspacesPage.tsx`, coder/coder#33710): the
+    /// viewer's own workspaces. "Include shared workspaces" widens it.
+    public static let fallback = "owner:me"
 
     /// The chip keys of the workspace categories (`categoryChipKeys`): owner
     /// with its `user` scope toggle, status, the attributes, template and organization.

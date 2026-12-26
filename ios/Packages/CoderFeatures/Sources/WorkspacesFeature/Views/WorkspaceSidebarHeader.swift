@@ -61,7 +61,7 @@ struct WorkspaceSidebarHeader: View {
 
     private var field: some View {
         let chips = model.filter.chips
-        let inline = chips.count == 1 && chips.first?.key == "user" && chips.first?.value == "me"
+        let inline = chips == WorkspaceFilterQuery(WorkspaceFilterQuery.fallback).chips
             && dynamicTypeSize <= .large && searchText.isEmpty
         return VStack(alignment: .leading, spacing: 0) {
             if !inline && !chips.isEmpty {
