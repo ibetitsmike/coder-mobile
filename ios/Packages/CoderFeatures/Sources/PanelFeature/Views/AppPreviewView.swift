@@ -86,8 +86,7 @@ struct AppPreviewFrameView: View {
                     .coderTextStyle(.meta)
                     .foregroundStyle(CoderColor.contentSecondary)
             }
-            .toggleStyle(.switch)
-            .controlSize(.mini)
+            .toggleStyle(.coderSwitch)
             .frame(minHeight: CoderMetrics.touchTarget)
             .help(autoRefresh.help ?? "")
         }

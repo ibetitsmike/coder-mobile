@@ -92,7 +92,8 @@ struct PreviewTabsTests {
     }
 
     @Test func livePreviewOpensOnlyBesideTheChat() async {
-        let (model, _) = await previewPanel(PreviewFactory())
+        let factory = PreviewFactory()
+        let (model, _) = await previewPanel(factory)
         model.openLivePreviews([docs])
         #expect(model.previews.isEmpty)
 
@@ -127,7 +128,8 @@ struct PreviewTabsTests {
     }
 
     @Test func reopenKeepsTheAutoRefreshSwitch() async throws {
-        let (model, _) = await previewPanel(PreviewFactory())
+        let factory = PreviewFactory()
+        let (model, _) = await previewPanel(factory)
         model.openPreview(docs)
         let tab = try #require(model.activePreview)
         try #require(model.previewModel(for: tab)).autoRefresh.isOn = false

@@ -1,6 +1,7 @@
 #if DEBUG
 import CoderAPI
 import CoderModels
+import CoderRealtime
 import ConversationFeature
 import DesignKit
 import Foundation
@@ -23,6 +24,7 @@ enum PreviewHarness {
         "Debug-OpenPreview-PanelMedium",
         "Debug-OpenPreview-Restore",
         "Debug-OpenPreview-PanelReopen",
+        "Debug-OpenPreview-PanelLive",
     ]
 
     static func screen(_ id: String) -> AnyView? {
@@ -49,6 +51,8 @@ enum PreviewHarness {
             return AnyView(PreviewHarnessScreen(access: owner, start: .restore))
         case "Debug-OpenPreview-PanelReopen":
             return AnyView(PreviewHarnessScreen(access: owner, start: .reopen))
+        case "Debug-OpenPreview-PanelLive":
+            return AnyView(PreviewHarnessScreen(access: owner, start: .live))
         default:
             return nil
         }
@@ -104,7 +108,28 @@ enum PreviewHarness {
         return ToolMediaHarness.model(n, chat, history)
     }
 
-    static func preview(_ target: AppPreviewTarget, addressFails: Bool) -> AppPreviewModel {
+    /// Every state of the auto-refresh switch, 5 s each, then a last reload.
+    nonisolated private static func watch() -> AsyncStream<RealtimeEvent> {
+        AsyncStream { continuation in
+            let task = Task {
+                func send(_ revision: String, truncated: Bool = false) {
+                    continuation.yield(.frame(.text(#"{"revision":"\(revision)","truncated":\(truncated)}"#)))
+                }
+                continuation.yield(.open)
+                send("a")
+                try await Task.sleep(for: .seconds(5))
+                send("b", truncated: true)
+                try await Task.sleep(for: .seconds(5))
+                continuation.yield(.disconnected(ReconnectSchedule(attempt: 1, delayMilliseconds: 5000, retryingAt: Date() + 5)))
+                try await Task.sleep(for: .seconds(5))
+                continuation.yield(.open)
+                send("c")
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+
+    static func preview(_ target: AppPreviewTarget, addressFails: Bool, isWatched: Bool) -> AppPreviewModel {
         let service = AppPreviewService(
             address: { _, request in
                 if addressFails {
@@ -121,7 +146,8 @@ enum PreviewHarness {
                 fflush(stdout)
                 let port = try await HarnessPreviewHost.port()
                 return address(port: port, path: request.urlPath ?? "/", query: "coder_signin=demo")
-            }
+            },
+            watch: { _, _ in isWatched ? watch() : AsyncStream { $0.finish() } }
         )
         return AppPreviewModel(
             target: target,
@@ -134,12 +160,12 @@ enum PreviewHarness {
 
     /// The panel fixture with previews on. `restores` keeps its tabs in
     /// `UserDefaults`, so a relaunch shows them again.
-    static func panel(addressFails: Bool, agentStatus: String, restores: Bool) -> ChatPanelModel {
+    static func panel(addressFails: Bool, agentStatus: String, restores: Bool, isWatched: Bool) -> ChatPanelModel {
         let panel = PanelHarness.panel(agentStatus: agentStatus, preferences: restores ? .userDefaults : nil)
         panel.previewSupport = PanelPreviewSupport(isEnabled: { true }) { target in
             print("DBG preview tab \(target.title)")
             fflush(stdout)
-            return preview(target, addressFails: addressFails)
+            return preview(target, addressFails: addressFails, isWatched: isWatched)
         }
         return panel
     }
@@ -166,6 +192,9 @@ private struct PreviewHarnessScreen: View {
         case fromMediumSheet
         /// Opens two previews unless the saved tabs bring them back.
         case restore
+        /// The agent publishes a preview, which opens by itself beside the
+        /// chat. On a phone it does not, so the user opens it.
+        case live
         /// Opens the docs, then the same call again 12 s later, time to
         /// change the page by hand.
         case reopen
@@ -188,7 +217,7 @@ private struct PreviewHarnessScreen: View {
         context.previewAccess = access
         let conversation = PreviewHarness.model()
         let composer = ConversationHarness.composer(for: conversation)
-        let panel = PreviewHarness.panel(addressFails: addressFails, agentStatus: agentStatus, restores: start == .restore)
+        let panel = PreviewHarness.panel(addressFails: addressFails, agentStatus: agentStatus, restores: start == .restore, isWatched: start == .live)
         _conversation = State(initialValue: conversation)
         _composer = State(initialValue: composer)
         _bridge = State(initialValue: ComposerPanelBridge(composer: composer))
@@ -265,6 +294,12 @@ private struct PreviewHarnessScreen: View {
             panel.tab = .summary
             try? await Task.sleep(for: .seconds(3))
             panel.openPreview(PreviewHarness.target)
+        case .live:
+            panel.openLivePreviews([PreviewHarness.target])
+            print("DBG opened by itself: \(!panel.previews.isEmpty)")
+            fflush(stdout)
+            try? await Task.sleep(for: .seconds(2))
+            if panel.previews.isEmpty { panel.openPreview(PreviewHarness.target) }
         case .reopen:
             panel.openPreview(PreviewHarness.target)
             try? await Task.sleep(for: .seconds(12))
