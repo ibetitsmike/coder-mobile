@@ -16,6 +16,7 @@ import org.json.JSONObject
 private const val hourMillis = 3_600_000L
 private const val maxAutostopMillis = 30L * 24 * hourMillis
 private val timeZonePrefix = Regex("""^CRON_TZ=(\S+)\s+""")
+internal val weekdays = DayOfWeek.entries.toSet() - DayOfWeek.SATURDAY - DayOfWeek.SUNDAY
 private val dayNames = listOf("SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT")
 
 // What the schedule form needs of a template.
@@ -65,7 +66,7 @@ internal data class AutostartForm(
     companion object {
         // defaultSchedule (schedule.ts:51-62), without days the template blocks.
         fun default(template: TemplateSchedule, zone: String) = AutostartForm(true,
-            (DayOfWeek.entries - DayOfWeek.SATURDAY - DayOfWeek.SUNDAY).filter { it in template.days }.toSet(),
+            weekdays.intersect(template.days),
             LocalTime.of(9, 30), zone)
     }
 }
@@ -139,7 +140,7 @@ internal fun scheduleZones(all: Set<String> = ZoneId.getAvailableZoneIds()): Lis
 
 private val tzShortNames = setOf("EST", "HST", "MST")
 
-private fun phoneZone() = try {
+internal fun phoneZone() = try {
     ZoneId.systemDefault().id.takeIf { it in scheduleZones() }
 } catch (_: DateTimeException) {
     null
