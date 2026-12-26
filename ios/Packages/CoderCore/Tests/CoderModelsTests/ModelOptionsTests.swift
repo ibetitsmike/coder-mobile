@@ -1,4 +1,5 @@
 import CoderModels
+import CoderTestSupport
 import Foundation
 import Testing
 @testable import CoderModels
@@ -255,6 +256,32 @@ struct ModelOptionsTests {
         #expect(pickReasoningEffort("bogus", efforts: efforts, defaultValue: "bogus") == "high")
         #expect(pickReasoningEffort(nil, efforts: efforts, defaultValue: nil) == "high")
         #expect(pickReasoningEffort(nil, efforts: [], defaultValue: "low") == nil)
+    }
+
+    @Test("Reasoning effort picking follows the shared fallback cases")
+    func sharedReasoningEffortFallback() throws {
+        struct FixtureCases: Decodable {
+            struct Case: Decodable {
+                let name: String
+                let requested: String?
+                let efforts: [String]
+                let `default`: String?
+                let effort: String?
+            }
+
+            let cases: [Case]
+        }
+
+        let data = try Data(contentsOf: Fixture.root.appending(path: "contracts/effort-fallback.json"))
+        let fixture = try WireJSON.decoder.decode(FixtureCases.self, from: data)
+        #expect(!fixture.cases.isEmpty)
+        for testCase in fixture.cases {
+            let comment = Comment(rawValue: testCase.name)
+            #expect(
+                pickReasoningEffort(testCase.requested, efforts: testCase.efforts, defaultValue: testCase.default) == testCase.effort,
+                comment
+            )
+        }
     }
 
     @Test("formatContextLimit matches the web's K and M rounding")

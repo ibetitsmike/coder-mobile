@@ -170,6 +170,9 @@ struct SkillsModelTests {
         edit.importMarkdown()
         #expect(edit.values.modelInvocable == false)
         #expect(edit.importStatus?.detail == "Updated description, body, and automatic use. Kept the existing name.")
+        edit.importText = "---\nname: other\ndescription: New\ndisable-model-invocation: false\n---\nNew body"
+        edit.importMarkdown()
+        #expect(edit.values.modelInvocable == true)
         edit.importFile(Data(count: 64 * 1024 + 1))
         #expect(edit.importStatus?.title == "File is too large")
         #expect(edit.importStatus?.detail == "Choose a file that is 64.0 KiB or smaller.")
