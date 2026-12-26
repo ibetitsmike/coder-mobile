@@ -33,9 +33,10 @@ public enum WorkspaceBatchOutcome: Equatable, Sendable {
 /// checked (`batchActions.ts:32-130`, `WorkspacesPageView.tsx:134-158`,
 /// `WorkspacesTable.tsx:404-406`).
 public enum WorkspaceBatchEligibility {
-    /// Deleting and pending workspaces cannot be checked.
+    /// Deleting and pending workspaces cannot be checked, nor one whose
+    /// template is unavailable.
     public static func canCheck(_ workspace: Workspace) -> Bool {
-        workspace.latestBuild.status != .deleting && workspace.latestBuild.status != .pending
+        workspace.isTemplateAvailable && workspace.latestBuild.status != .deleting && workspace.latestBuild.status != .pending
     }
 
     /// `busy` are workspaces with a request or a restart or update

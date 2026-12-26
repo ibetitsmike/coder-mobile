@@ -5259,6 +5259,28 @@
         }
       }
     },
+    "templateUnavailable.message": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This workspace's template was deleted or you don't have permission to view it, so you can't open or manage it."
+          }
+        }
+      }
+    },
+    "templateUnavailable.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Template unavailable"
+          }
+        }
+      }
+    },
     "timeline.collapsed": {
       "extractionState": "manual",
       "localizations": {
