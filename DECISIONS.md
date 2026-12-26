@@ -1757,3 +1757,15 @@ leads (#239).
   date and time. That keeps dates out of the chat. On iPad the answer's menu has
   it too.
 - A screen reader reads the label as "Finished" with the full date and time.
+
+### P72 Deleting someone else's workspace needs the owner's name (2026-12-26)
+
+Both apps follow coder/coder#33446, which is newer than the pinned commit. iOS
+leads (#257).
+
+- Another user's workspace shows as `owner/name`, and that is what confirms its
+  delete. The name alone does not. The viewer's own workspaces need only the
+  name, as before.
+- This applies on the workspace's page and row, and to "Archive & delete
+  workspace". The web changed only the first two.
+- Names are compared exactly, with case.

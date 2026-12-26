@@ -197,7 +197,8 @@ struct ArchiveAndDeleteSheet: View {
     @State private var typedName = ""
     @Environment(\.dismiss) private var dismiss
 
-    private var canDelete: Bool { typedName == confirmation.workspace.name }
+    private var name: String { confirmation.workspace.deletionName(viewerID: actions.currentUserID) }
+    private var canDelete: Bool { typedName == name }
 
     var body: some View {
         NavigationStack {
@@ -217,7 +218,7 @@ struct ArchiveAndDeleteSheet: View {
                         .autocorrectionDisabled()
                         .onSubmit(confirm)
                 } header: {
-                    Text(L10n.format("delete.typeToConfirm", confirmation.workspace.name))
+                    Text(L10n.format("delete.typeToConfirm", name))
                         .textCase(nil)
                 }
             }
