@@ -1,4 +1,5 @@
 import Foundation
+import Markdown
 import Testing
 @testable import MarkdownKit
 
@@ -72,18 +73,20 @@ struct MarkdownStreamBlocksTests {
         "text\n    not code\n\n    code\n\nafter",
         "a  \nb\\\nc\n\nd",
         "\tTab start\n\n\t\tcode",
+        "a\r\nb\r\n\r\n# c\r\nd\r\n\r\ne",
+        "a\rb\r\r# c\rd\r\re",
         "emoji 🚀 first\n\n## Ünïcode heading\n\nlast",
     ]
 
     /// Every prefix, one character per frame as the reveal grows it.
     static func mismatches(in text: String, options: MarkdownParseOptions = MarkdownParseOptions()) -> [String] {
-        let parser = MarkdownStreamParser()
+        let parser = MarkdownStreamParser(repair: { text, _ in text })
         var prefix = ""
         var mismatches: [String] = []
         for character in text {
             prefix.append(character)
             let streamed = parser.parse(prefix, options: options)
-            let full = parseMarkdownEndingInOpenFence(prefix, options: options)
+            let full = fullParse(prefix, options: options)
             if streamed.blocks != full.blocks || streamed.endsInOpenFence != full.endsInOpenFence {
                 mismatches.append(prefix)
             }
@@ -117,7 +120,7 @@ struct MarkdownStreamBlocksTests {
         #expect(random.isEmpty)
         for path in (environment["MARKDOWN_STREAM_FILES"] ?? "").split(separator: ":") {
             let text = try String(contentsOfFile: String(path), encoding: .utf8)
-            let parser = MarkdownStreamParser()
+            let parser = MarkdownStreamParser(repair: { text, _ in text })
             var prefix = ""
             var wholeTextFrames = 0
             for character in text {
@@ -149,7 +152,7 @@ struct MarkdownStreamBlocksTests {
     }
 
     @Test func aDefinitionThatArrivesLaterResolvesTheEarlierBlock() {
-        let parser = MarkdownStreamParser()
+        let parser = MarkdownStreamParser(repair: { text, _ in text })
         let before = "see [docs] here\n\nmore\n\n"
         #expect(parser.parse(before, options: MarkdownParseOptions()).blocks == parseMarkdown(before))
         let after = before + "[docs]: https://coder.com\n\nend"
@@ -157,10 +160,10 @@ struct MarkdownStreamBlocksTests {
         #expect(parseMarkdown(after).first == .paragraph([.text("see "), .link(destination: "https://coder.com", children: [.text("docs")]), .text(" here")]))
     }
 
-    @Test(arguments: ["note[^1]\n\nmore\n\n[^1]: https://coder.com\n", "see [docs]\n\n[docs]: /u\n\nend", "```go\nm[k]: v\n```\n\npara\n\nnext", "a\r\nb\r\n\r\n# c\r\nd"])
-    func textWithADefinitionMarkerOrACarriageReturnParsesWhole(text: String) {
+    @Test(arguments: ["note[^1]\n\nmore\n\n[^1]: https://coder.com\n", "see [docs]\n\n[docs]: /u\n\nend", "```go\nm[k]: v\n```\n\npara\n\nnext"])
+    func textWithADefinitionMarkerParsesWhole(text: String) {
         #expect(Self.mismatches(in: text).isEmpty)
-        let parser = MarkdownStreamParser()
+        let parser = MarkdownStreamParser(repair: { text, _ in text })
         _ = parser.parse(text, options: MarkdownParseOptions())
         #expect(parser.parsesWholeText)
         _ = parser.parse(text + "\n\nmore", options: MarkdownParseOptions())
@@ -170,7 +173,7 @@ struct MarkdownStreamBlocksTests {
     }
 
     @Test func aTextThatDoesNotExtendThePreviousOneParsesAgain() {
-        let parser = MarkdownStreamParser()
+        let parser = MarkdownStreamParser(repair: { text, _ in text })
         let options = MarkdownParseOptions()
         _ = parser.parse("# One\n\nfirst para\n\nsecond", options: options)
         for text in ["# Two\n\nfirst para\n\nsecond", "# One\n\nfirst", "", "# One\n\nfirst para\n\nsecond"] {
@@ -185,7 +188,7 @@ struct MarkdownStreamBlocksTests {
     /// the block that is still growing plus the line after it.
     @Test func eachFrameParsesOnlyTheGrowingBlocks() {
         let text = String(repeating: Self.harnessAnswer + "\n\n", count: 3)
-        let parser = MarkdownStreamParser()
+        let parser = MarkdownStreamParser(repair: { text, _ in text })
         var prefix = ""
         var largestTail = 0
         for character in text {
@@ -196,6 +199,10 @@ struct MarkdownStreamBlocksTests {
         let largestBlock = text.components(separatedBy: "\n\n").map(\.utf8.count).max() ?? 0
         #expect(largestTail <= largestBlock * 2 + 2)
     }
+}
+
+func fullParse(_ source: String, options: MarkdownParseOptions = MarkdownParseOptions()) -> (blocks: [MarkdownBlock], endsInOpenFence: Bool) {
+    (parseMarkdown(source, options: options), endsInOpenFence(Document(parsing: source, options: .disableSmartOpts), source: source))
 }
 
 /// A seeded generator, so a failing random document repeats.

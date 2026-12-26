@@ -23,6 +23,8 @@ with the following third-party material.
 - **shiki** and the TextMate grammars it uses, bundled in HighlightKit.
   Their copyright notices and licenses are in
   `shared/rendering/assets/shiki/NOTICE`.
+- **remend**, bundled in MarkdownKit. Its copyright notice and license are in
+  `shared/rendering/assets/remend/LICENSE`.
 
 ## Data
 

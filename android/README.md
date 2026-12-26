@@ -697,11 +697,10 @@ adb shell cmd uimode night no
 Geist, Geist Mono, the Lucide icon paths, autolink-java and SnakeYAML Engine
 ship with their respective licenses in `app/src/main/assets/licenses/`.
 
-Gradle packages Shiki and Mermaid directly from `shared/rendering/assets/`. No Swift or Node build is required.
+Gradle packages Shiki, Mermaid and remend directly from `shared/rendering/assets/`. No Swift or Node build is required.
 The Mermaid and DOMPurify notices ship in `mermaid/NOTICE`.
 Shiki and grammar notices ship in `shiki/NOTICE`, including the Apache 2.0
-license for the generated `@pierre/diffs` file type table. The bundled
-remend script and notice ship in `app/src/main/assets/remend/`. To verify the
-assets with Node installed, run `tools/shiki/build.sh --check`,
-`tools/mermaid/build.sh --check` and `tools/worddiff/goldens.sh --check`
+license for the generated `@pierre/diffs` file type table. The remend
+notice ships in `remend/LICENSE`. To verify the assets with Node installed,
+run `tools/shiki/build.sh --check`, `tools/mermaid/build.sh --check` and `tools/worddiff/goldens.sh --check`
 from the repository root.
