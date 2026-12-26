@@ -322,7 +322,7 @@ extension VoiceModeModel {
             composer: composer,
             conversation: conversation,
             engine: engine,
-            speech: SystemSpeechOutput(voiceIdentifier: settings.voiceIdentifier),
+            speech: SystemSpeechOutput(settings: settings),
             settings: settings,
             context: context,
             audio: .system()
