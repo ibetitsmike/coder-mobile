@@ -169,6 +169,20 @@ public struct ChatSummaryAttachments: View {
                         .overlay {
                             ImageAttachmentView(file: item.file, fillsTile: true) { failedImageIDs.insert(item.id) }
                         }
+                        .overlay(alignment: .bottomLeading) {
+                            if list.options.count > 2 {
+                                Text(verbatim: OverviewAttachmentList.source(item, ownerID: chat.ownerID, viewerID: viewer).label)
+                                    .coderTextStyle(.caption, size: 11)
+                                    .foregroundStyle(CoderColor.contentPrimary)
+                                    .lineLimit(1)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(CoderColor.surfaceSecondary, in: RoundedRectangle(cornerRadius: 4))
+                                    .padding(4)
+                                    .allowsHitTesting(false)
+                                    .accessibilityHidden(true)
+                            }
+                        }
                         .clipShape(RoundedRectangle(cornerRadius: CoderMetrics.tileRadius))
                         .accessibilityHint(sourceLabel(item, chat: chat, viewer: viewer))
                 }

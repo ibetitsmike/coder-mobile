@@ -155,6 +155,7 @@ let package = Package(
                 .product(name: "CoderRealtime", package: "CoderCore"),
                 .product(name: "QueryCache", package: "CoderCore"),
                 .product(name: "DiffKit", package: "CoderUI"),
+                .product(name: "CoderTestSupport", package: "CoderCore"),
                 .product(name: "MarkdownKit", package: "CoderUI"),
             ]
         ),
