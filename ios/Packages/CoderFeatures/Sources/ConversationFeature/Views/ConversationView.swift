@@ -267,6 +267,7 @@ public struct ConversationView: View {
         .task(id: model.chat?.organizationID) { await composer?.observeModels() }
         .task(id: model.chat?.organizationID) { await composer?.observeMCPServers() }
         .task { await composer?.observeWorkspaceOptions() }
+        .task { composer?.showInterruptedUploads() }
         .task { await composer?.observeKeyboardQueries() }
         .task(id: [model.chat?.organizationID, model.chat?.projectID]) { await composer?.observeSlashQueries() }
         .onDisappear {

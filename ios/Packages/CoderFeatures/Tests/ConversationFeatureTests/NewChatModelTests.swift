@@ -1042,7 +1042,30 @@ struct NewChatModelTests {
         #expect(calls[0].contains(#""content":[]"#))
         #expect(calls[1] == "workspaceUpload \(chatID) notes.zip")
         #expect(calls[2].hasPrefix("send \(chatID) "))
+        #expect(fixture.storage.read(NewChatModel.draftKey) == nil)
         #expect(calls[2].contains(#"{"text":"Read it","type":"text"},{"type":"workspace-file-reference""#))
+    }
+
+    @Test("A prompt whose upload ended with the app comes back in the next New chat, but not in a linked one")
+    func interruptedUpload() async throws {
+        let fixture = try NewChatFixture()
+        let storage = DraftStorage.inMemory()
+        let prompt = EditorContent(text: "Read it", chips: []).storedDraft
+        _ = BackgroundUploads(storage: storage).hold([("notes.zip", 3)], scope: NewChatModel.draftKey, prompt: prompt)
+        let uploads = BackgroundUploads(storage: storage)
+
+        let linked = NewChatModel(
+            service: fixture.model.service, cache: fixture.model.cache, storage: fixture.storage, linkPrompt: "Linked", uploads: uploads
+        )
+        linked.showInterruptedUploads()
+        #expect(linked.text == "Linked")
+        #expect(linked.notice == nil)
+
+        let model = NewChatModel(service: fixture.model.service, cache: fixture.model.cache, storage: fixture.storage, uploads: uploads)
+        #expect(model.text.isEmpty)
+        model.showInterruptedUploads()
+        #expect(model.text == "Read it")
+        #expect(model.notice?.text == L10n.format("upload.interrupted", "notes.zip"))
     }
 
     @Test("A failed workspace upload archives the empty chat and stays")
