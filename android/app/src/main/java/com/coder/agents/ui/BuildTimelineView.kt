@@ -55,12 +55,12 @@ private fun TimelineStage.section() =
 
 // WorkspaceTimings.tsx:101-140. It shows only for a completed build.
 @Composable
-internal fun BuildTimelineSection(builds: WorkspaceBuilds, build: WorkspaceBuild, scripts: Int, onStage: (TimelineStage) -> Unit) {
+internal fun BuildTimelineSection(builds: WorkspaceBuilds, build: WorkspaceBuild, expected: ExpectedTimings, onStage: (TimelineStage) -> Unit) {
     if (build.completed == null) return
     val timings = retain(builds, build.id) { BuildTimings { builds.timings(build.id) } }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var attempt by remember(timings) { mutableIntStateOf(0) }
-    LaunchedEffect(lifecycle, timings, scripts, attempt) { lifecycle.repeatOnStart { timings.load(scripts) } }
+    LaunchedEffect(lifecycle, timings, expected, attempt) { lifecycle.repeatOnStart { timings.load(expected) } }
     if (timings.empty) return
     val timeline = timings.timeline?.takeIf { it.drawable }
     var expanded by rememberSaveable(build.id) { mutableStateOf(false) }
