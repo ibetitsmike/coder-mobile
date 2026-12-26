@@ -624,7 +624,8 @@ internal class ConversationFeed(
                 try {
                     val replacement = newestHistory()
                     state.update { view ->
-                        val history = replacement.copy(promptRevision = view.history!!.promptRevision + 1)
+                        val history = replacement.copy(promptRevision = view.history!!.promptRevision + 1,
+                            historyGeneration = view.history!!.historyGeneration + 1)
                         view.copy(history = history, composer = view.composer.copy(connected = false)).followQueue()
                     }
                     reloadAfterReject = true
@@ -913,9 +914,10 @@ internal class ConversationFeed(
             try {
                 state.update {
                     when {
-                        history.resetVersion != it.history!!.resetVersion -> it.copy(paging = Paging.Ready)
+                        history.resetVersion != it.history!!.resetVersion ||
+                            history.historyGeneration != it.history!!.historyGeneration -> it.copy(paging = Paging.Ready)
                         page == null -> it.copy(paging = Paging.Failed)
-                        else -> it.copy(history = it.history.older(page, history.resetVersion), paging = Paging.Ready)
+                        else -> it.copy(history = it.history.older(page, history), paging = Paging.Ready)
                     }
                 }
             } catch (_: JSONException) {
