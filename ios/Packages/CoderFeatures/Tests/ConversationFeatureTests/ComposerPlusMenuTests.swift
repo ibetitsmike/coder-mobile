@@ -90,6 +90,32 @@ struct ComposerPlusMenuTests {
         try await fixture.until { composer.workspaceOptions != nil }
     }
 
+    @Test("A workspace whose template is unavailable is not offered")
+    func templateUnavailable() async throws {
+        var list = try ComposerFixture.capturedWorkspaces()
+        let index = try #require(list.workspaces.firstIndex { $0.id == otherWorkspaceID })
+        list.workspaces[index].templateLoaded = false
+        let fixture = try ComposerFixture(workspaces: { [list] in list })
+        try await fixture.start()
+        defer { fixture.stop() }
+        try await observeWorkspaces(fixture)
+        #expect(fixture.composer.workspaceOptions?.contains { $0.id == otherWorkspaceID } == false)
+    }
+
+    @Test("The linked workspace is not offered once the list says its template is unavailable")
+    func linkedTemplateUnavailable() async throws {
+        var list = try ComposerFixture.capturedWorkspaces()
+        let index = try #require(list.workspaces.firstIndex { $0.id == boundWorkspaceID })
+        let bound = list.workspaces[index]
+        list.workspaces[index].templateLoaded = false
+        let fixture = try ComposerFixture(workspaces: { [list] in list })
+        try await fixture.start()
+        defer { fixture.stop() }
+        fixture.conversation.buildLogs.watchedWorkspace = { bound }
+        try await observeWorkspaces(fixture)
+        #expect(fixture.composer.workspaceOptions?.contains { $0.id == boundWorkspaceID } == false)
+    }
+
     @Test("Picking another workspace binds it at once and patches the chat")
     func attachWorkspace() async throws {
         let fixture = try ComposerFixture()

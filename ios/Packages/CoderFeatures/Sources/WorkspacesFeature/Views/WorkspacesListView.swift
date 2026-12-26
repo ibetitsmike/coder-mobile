@@ -49,6 +49,9 @@ public struct WorkspacesListView: View {
         self.batch = batch
     }
 
+    /// The rows that keep their check. One that loses its template drops it.
+    private var batchIDs: [String]? { model.workspaces?.filter(\.isTemplateAvailable).map(\.id) }
+
     private var isSelecting: Bool { batch?.isSelecting == true }
 
     /// Select's place in the compact bar: not where the status bar shares
@@ -116,9 +119,9 @@ public struct WorkspacesListView: View {
             }
         }
         .workspaceBatchPresentations(batch)
-        .onChange(of: model.query) { _, query in batch?.listChanged(query: query, ids: model.workspaces?.map(\.id)) }
+        .onChange(of: model.query) { _, query in batch?.listChanged(query: query, ids: batchIDs) }
+        .onChange(of: batchIDs) { _, ids in batch?.listChanged(query: model.query, ids: ids) }
         .onChange(of: model.workspaces?.map(\.id)) { _, ids in
-            batch?.listChanged(query: model.query, ids: ids)
             if listFocused, ids?.contains(where: { $0 == focusedID }) != true { focusList() }
         }
         .toolbar(layout == .regular ? .hidden : .automatic, for: .navigationBar)
@@ -456,7 +459,16 @@ public struct WorkspacesListView: View {
         }
     }
 
+    @ViewBuilder
     private func row(_ workspace: Workspace, now: Date) -> some View {
+        if workspace.isTemplateAvailable {
+            rowWithActions(workspace, now: now)
+        } else {
+            plainRow(workspace, now: now)
+        }
+    }
+
+    private func plainRow(_ workspace: Workspace, now: Date) -> some View {
         let chatID = model.chatsByWorkspace[workspace.id]
         // The web's "Agent" badge is a link of its own to the chat
         // (`WorkspacesTable.tsx:243-254`).
@@ -486,7 +498,7 @@ public struct WorkspacesListView: View {
                 }
             }
             // docs/11: the Duo closed row has room for the primary action.
-            if isShortCompact, let item = actions.inlineAction(for: workspace), let command = item.command {
+            if isShortCompact, workspace.isTemplateAvailable, let item = actions.inlineAction(for: workspace), let command = item.command {
                 Button { actions.perform(command, on: workspace, surface: .list) } label: {
                     Image(systemName: command == .cancel ? "xmark" : command.systemImage)
                         .font(.system(size: 15, weight: .medium))
@@ -511,37 +523,41 @@ public struct WorkspacesListView: View {
         }
         .accessibilityAddTraits(selected ? .isSelected : [])
         .surfaceListRow(background: selected ? CoderColor.surfaceQuaternary : CoderColor.surfaceSecondary)
-        .accessibilityActions {
-            if let batch {
-                Button(L10n.string("batch.select")) { batch.begin(selecting: workspace.id) }
-            }
-        }
-        .contextMenu {
-            if let openWorkspaceWindow {
-                Button { openWorkspaceWindow(workspace.id) } label: {
-                    Label(L10n.string("menu.newWindow"), systemImage: "macwindow.badge.plus")
+    }
+
+    private func rowWithActions(_ workspace: Workspace, now: Date) -> some View {
+        plainRow(workspace, now: now)
+            .accessibilityActions {
+                if let batch {
+                    Button(L10n.string("batch.select")) { batch.begin(selecting: workspace.id) }
                 }
             }
-            if let batch {
-                Button { batch.begin(selecting: workspace.id) } label: {
-                    Label(L10n.string("batch.select"), systemImage: "checkmark.circle")
+            .contextMenu {
+                if let openWorkspaceWindow {
+                    Button { openWorkspaceWindow(workspace.id) } label: {
+                        Label(L10n.string("menu.newWindow"), systemImage: "macwindow.badge.plus")
+                    }
                 }
-                Divider()
+                if let batch {
+                    Button { batch.begin(selecting: workspace.id) } label: {
+                        Label(L10n.string("batch.select"), systemImage: "checkmark.circle")
+                    }
+                    Divider()
+                }
+                WorkspaceActionsMenuContent(
+                    workspace: workspace,
+                    surface: .list,
+                    actions: actions,
+                    onAttachToChat: onAttachToChat.map { attach in { attach(workspace) } }
+                )
+            } preview: {
+                WorkspaceRowView(workspace: workspace, hasChat: model.chatsByWorkspace[workspace.id] != nil, isBusy: false, now: now)
+                    .padding(.horizontal, CoderMetrics.listMargin)
+                    .padding(.vertical, CoderMetrics.space12)
+                    .frame(width: 360)
+                    .background(CoderColor.surfaceSecondary)
             }
-            WorkspaceActionsMenuContent(
-                workspace: workspace,
-                surface: .list,
-                actions: actions,
-                onAttachToChat: onAttachToChat.map { attach in { attach(workspace) } }
-            )
-        } preview: {
-            WorkspaceRowView(workspace: workspace, hasChat: model.chatsByWorkspace[workspace.id] != nil, isBusy: false, now: now)
-                .padding(.horizontal, CoderMetrics.listMargin)
-                .padding(.vertical, CoderMetrics.space12)
-                .frame(width: 360)
-                .background(CoderColor.surfaceSecondary)
-        }
-        .modifier(WorkspaceSwipeActions(workspace: workspace, actions: actions))
+            .modifier(WorkspaceSwipeActions(workspace: workspace, actions: actions))
     }
 
     /// The checks the list shows; outside Select mode none.
@@ -568,6 +584,17 @@ public struct WorkspacesListView: View {
         .surfaceListRow()
         .selectionDisabled(!WorkspaceBatchEligibility.canCheck(workspace))
         .accessibilityElement(children: .combine)
+    }
+}
+
+extension View {
+    /// Why a workspace whose template the user cannot see does not open
+    /// (`WorkspacesTable.tsx`, DECISIONS P76).
+    public func workspaceTemplateUnavailableAlert(isPresented: Binding<Bool>) -> some View {
+        alert(L10n.string("templateUnavailable.title"), isPresented: isPresented) {
+        } message: {
+            Text(L10n.string("templateUnavailable.message"))
+        }
     }
 }
 
@@ -668,6 +695,7 @@ struct WorkspaceRowView: View {
                     .coderTextStyle(.rowTitle)
                     .foregroundStyle(CoderColor.contentPrimary)
                     .fixedSize(horizontal: false, vertical: true)
+                templateWarning
             }
             SeparatedText(subtitle)
                 .coderTextStyle(.caption)
@@ -725,10 +753,23 @@ struct WorkspaceRowView: View {
     }
 
     private var name: some View {
-        Text(verbatim: workspace.name)
-            .coderTextStyle(.rowTitle)
-            .foregroundStyle(CoderColor.contentPrimary)
-            .lineLimit(layout == .regular ? nil : 1)
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Text(verbatim: workspace.name)
+                .coderTextStyle(.rowTitle)
+                .foregroundStyle(CoderColor.contentPrimary)
+                .lineLimit(layout == .regular ? nil : 1)
+            templateWarning
+        }
+    }
+
+    @ViewBuilder
+    private var templateWarning: some View {
+        if !workspace.isTemplateAvailable {
+            Image(systemName: "exclamationmark.triangle")
+                .font(.caption)
+                .foregroundStyle(CoderColor.warning)
+                .accessibilityLabel(L10n.string("templateUnavailable.title"))
+        }
     }
 
     private var subtitleText: some View {

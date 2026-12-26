@@ -38,6 +38,11 @@ public struct Workspace: Codable, Hashable, Sendable, Identifiable {
     public var nextStartAt: Timestamp?
     public var isPrebuild: Bool
     public var sharedWith: [SharedWorkspaceActor]?
+    /// False when the user cannot read the template or it is deleted. The
+    /// template's settings then hold zero values. Older servers leave it out.
+    public var templateLoaded: Bool?
+
+    public var isTemplateAvailable: Bool { templateLoaded != false }
 
     enum CodingKeys: String, CodingKey {
         case id
@@ -71,6 +76,7 @@ public struct Workspace: Codable, Hashable, Sendable, Identifiable {
         case nextStartAt = "next_start_at"
         case isPrebuild = "is_prebuild"
         case sharedWith = "shared_with"
+        case templateLoaded = "template_loaded"
     }
 }
 
