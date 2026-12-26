@@ -32,8 +32,8 @@
     <string name="git_more_context">More unchanged context may be available</string>
     <string name="git_expand">Expand</string>
     <string name="git_expand_all">Expand all</string>
-    <string name="git_expand_after">Show %1$d lines after the previous change</string>
-    <string name="git_expand_before">Show %1$d lines before the next change</string>
+    <string name="git_expand_after" tools:ignore="PluralsCandidate">Show %1$d lines after the previous change</string>
+    <string name="git_expand_before" tools:ignore="PluralsCandidate">Show %1$d lines before the next change</string>
     <string name="git_file_failed">Failed to load the file.</string>
     <string name="git_file_changed">The file does not match this diff.</string>
     <string name="git_file_changed_detail">Close any open comment, refresh the diff, then try again.</string>
