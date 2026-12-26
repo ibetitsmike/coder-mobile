@@ -29,6 +29,7 @@ struct WorkspaceParameterFieldView: View {
                     }
                     if row.immutable { CapsuleBadge(L10n.string("parameters.immutable"), color: CoderColor.warning) }
                     if row.ephemeral { CapsuleBadge(L10n.string("parameters.ephemeral"), color: CoderColor.contentLink) }
+                    if row.preset { CapsuleBadge(L10n.string("parameters.preset"), color: CoderColor.contentSecondary) }
                     if row.missingRequired { CapsuleBadge(L10n.string("parameters.required"), color: CoderColor.destructive) }
                 }
                 if !row.description.isEmpty {
@@ -272,7 +273,7 @@ struct WorkspaceParameterFieldView: View {
 }
 
 /// The web's input box around a field or a select's value.
-private struct ParameterFieldChrome: ViewModifier {
+struct ParameterFieldChrome: ViewModifier {
     let disabled: Bool
 
     func body(content: Content) -> some View {

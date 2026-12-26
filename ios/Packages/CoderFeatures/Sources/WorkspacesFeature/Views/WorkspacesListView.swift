@@ -15,7 +15,10 @@ public struct WorkspacesListView: View {
     let onOpenChat: ((String) -> Void)?
     /// Select mode; nil leaves it out.
     let batch: WorkspaceBatchModel?
+    /// Creating a workspace; nil leaves it out.
+    let templates: WorkspaceTemplatesModel?
 
+    @State private var isCreating = false
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openURL) private var openURL
     @Environment(\.shellLayout) private var layout
@@ -39,8 +42,10 @@ public struct WorkspacesListView: View {
         onOpenWorkspace: @escaping (Workspace) -> Void,
         onAttachToChat: ((Workspace) -> Void)?,
         onOpenChat: ((String) -> Void)? = nil,
-        batch: WorkspaceBatchModel? = nil
+        batch: WorkspaceBatchModel? = nil,
+        templates: WorkspaceTemplatesModel? = nil
     ) {
+        self.templates = templates
         self.model = model
         self.actions = actions
         self.onOpenWorkspace = onOpenWorkspace
@@ -53,6 +58,8 @@ public struct WorkspacesListView: View {
     private var batchIDs: [String]? { model.workspaces?.filter(\.isTemplateAvailable).map(\.id) }
 
     private var isSelecting: Bool { batch?.isSelecting == true }
+
+    private var canCreate: Bool { templates?.canCreate == true && !isSelecting }
 
     /// Select's place in the compact bar: not where the status bar shares
     /// the row (Duo closed), which has room for Search and Filter only.
@@ -86,7 +93,7 @@ public struct WorkspacesListView: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             if layout == .regular {
                 WorkspaceSidebarHeader(
-                    model: model, batch: batch, searchText: $searchText,
+                    model: model, batch: batch, onCreate: canCreate ? { isCreating = true } : nil, searchText: $searchText,
                     searchFocus: $searchFocused, focusList: focusList
                 )
             }
@@ -126,6 +133,10 @@ public struct WorkspacesListView: View {
         }
         .toolbar(layout == .regular ? .hidden : .automatic, for: .navigationBar)
         .refreshable { await model.refresh() }
+        .task { await templates?.refresh() }
+        .sheet(isPresented: $isCreating) {
+            if let templates { CreateWorkspaceView(templates: templates, onCreated: onOpenWorkspace) }
+        }
         .sheet(isPresented: $model.isFilterPresented) {
             WorkspaceFilterSheet(model: model)
         }
@@ -342,6 +353,21 @@ public struct WorkspacesListView: View {
                             .listRowBackground(Color.clear)
                             .selectionDisabled()
                     }
+                    // The bar has no room for it on a phone. An empty list
+                    // has its own button.
+                    if canCreate, model.workspaces?.isEmpty == false {
+                        Button { isCreating = true } label: {
+                            Label(L10n.string("create.title"), systemImage: "plus")
+                                .coderTextStyle(.callout)
+                                .foregroundStyle(CoderColor.contentLink)
+                                .frame(maxWidth: .infinity, minHeight: CoderMetrics.touchTarget, alignment: .leading)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
+                        .selectionDisabled()
+                    }
                 }
                 .listSectionSpacing(CoderMetrics.space8)
             }
@@ -437,26 +463,39 @@ public struct WorkspacesListView: View {
             .frame(maxWidth: .infinity)
             .padding(.vertical, CoderMetrics.space24)
         } else {
-            // Workspaces are created from the dashboard in version 1.
+            // `WorkspacesEmpty.tsx:44-90`.
             VStack(spacing: CoderMetrics.space12) {
-                Text(L10n.string("empty.title"))
+                Text(L10n.string(templates?.isDenied == true ? "empty.denied.title" : "empty.title"))
                     .coderTextStyle(.rowTitle)
                     .foregroundStyle(CoderColor.contentPrimary)
-                Text(L10n.string("empty.message"))
+                Text(L10n.string(emptyMessage))
                     .coderTextStyle(.callout)
                     .foregroundStyle(CoderColor.contentSecondary)
                     .multilineTextAlignment(.center)
-                Button {
-                    openURL(actions.deploymentURL.appending(path: "templates"))
-                } label: {
-                    Label(L10n.string("empty.openDashboard"), systemImage: "arrow.up.right.square")
+                if canCreate {
+                    Button { isCreating = true } label: {
+                        Label(L10n.string("create.title"), systemImage: "plus")
+                    }
+                    .secondaryActionStyle()
+                    .controlSize(.regular)
+                } else if templates?.isDenied != true {
+                    Button {
+                        openURL(actions.deploymentURL.appending(path: "templates"))
+                    } label: {
+                        Label(L10n.string("empty.openDashboard"), systemImage: "arrow.up.right.square")
+                    }
+                    .secondaryActionStyle()
+                    .controlSize(.regular)
                 }
-                .secondaryActionStyle()
-                .controlSize(.regular)
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, CoderMetrics.space24)
         }
+    }
+
+    private var emptyMessage: String {
+        if templates?.isDenied == true { return "empty.denied.message" }
+        return templates?.templates?.isEmpty == true ? "empty.noTemplates" : "empty.message"
     }
 
     @ViewBuilder

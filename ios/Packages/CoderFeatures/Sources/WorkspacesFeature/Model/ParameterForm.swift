@@ -47,6 +47,8 @@ public final class ParameterForm {
         public var masked: Bool
         public var immutable: Bool
         public var ephemeral: Bool
+        /// The chosen preset sets the value, and nothing else can.
+        public var preset = false
         public var control: Control
         public var placeholder: String
         /// The field takes no input: immutable, styled disabled, or the form
@@ -67,6 +69,7 @@ public final class ParameterForm {
                 required ? L10n.string("parameters.required") : nil,
                 immutable ? L10n.string("parameters.immutable") : nil,
                 ephemeral ? L10n.string("parameters.ephemeral") : nil,
+                preset ? L10n.string("parameters.preset") : nil,
                 description.isEmpty ? nil : description,
             ]
             .compactMap(\.self)
@@ -90,7 +93,13 @@ public final class ParameterForm {
     /// Sorted by `order` (`WorkspaceParametersPage.tsx:268-274`).
     private(set) var parameters: [PreviewParameter] = []
     private var values: [String: String] = [:]
+    /// The chosen preset's values, by parameter name.
+    private var presetValues: [String: String] = [:]
 
+    /// A new workspace's form: immutable parameters take a value, and only
+    /// the values the user or a preset set are evaluated, so the template
+    /// still derives the others from them (`CreateWorkspacePageView.tsx:275-318`).
+    @ObservationIgnored private let creates: Bool
     @ObservationIgnored var templateVersionID: String
     /// Whether the user may change the values at all, and whether now.
     @ObservationIgnored var isForm: @MainActor () -> Bool = { false }
@@ -112,8 +121,10 @@ public final class ParameterForm {
         templateVersionID: String,
         ownerID: String,
         service: WorkspacesService,
+        creates: Bool = false,
         sleep: @escaping @Sendable (Duration) async throws -> Void
     ) {
+        self.creates = creates
         self.templateVersionID = templateVersionID
         self.ownerID = ownerID
         self.service = service
@@ -173,8 +184,8 @@ public final class ParameterForm {
     /// after 500 ms for typed fields and at once for the rest
     /// (`WorkspaceParametersPageView.tsx:78-127`).
     public func setValue(_ value: String, for name: String) {
-        guard canEdit(), let parameter = parameters.first(where: { $0.name == name }),
-              parameter.mutable, parameter.styling.disabled != true else { return }
+        guard canEdit(), presetValues[name] == nil, let parameter = parameters.first(where: { $0.name == name }),
+              parameter.mutable || creates, parameter.styling.disabled != true else { return }
         editedNames.insert(name)
         values[name] = value
         debounce?.cancel()
@@ -189,10 +200,35 @@ public final class ParameterForm {
         }
     }
 
+    /// The chosen preset sets its values and keeps them set, also in the
+    /// parameters a later answer adds. Without one, the values stay as they
+    /// are and take input again (`CreateWorkspacePageView.tsx:333-405`).
+    func applyPreset(_ values: [String: String]) {
+        presetValues = values
+        if takePresetValues() {
+            debounce?.cancel()
+            evaluate()
+        }
+    }
+
+    /// Whether a value changed.
+    private func takePresetValues() -> Bool {
+        var changed = false
+        for parameter in parameters {
+            guard let value = presetValues[parameter.name] else { continue }
+            editedNames.insert(parameter.name)
+            tagDrafts[parameter.name] = nil
+            guard values[parameter.name] != value else { continue }
+            values[parameter.name] = value
+            changed = true
+        }
+        return changed
+    }
+
     private func evaluate() {
         latestRequest += 1
         let request = latestRequest
-        let inputs = values.sorted { $0.key < $1.key }.map { WorkspaceBuildParameter(name: $0.key, value: $0.value) }
+        let inputs = values.filter { !creates || editedNames.contains($0.key) }.sorted { $0.key < $1.key }.map { WorkspaceBuildParameter(name: $0.key, value: $0.value) }
         let service = service
         let versionID = templateVersionID
         let ownerID = ownerID
@@ -205,6 +241,7 @@ public final class ParameterForm {
                 guard let self, request == self.latestRequest else { return }
                 self.evaluationError = nil
                 self.apply(response)
+                if self.takePresetValues() { self.evaluate() }
             } catch {
                 guard let self, !Task.isCancelled, request == self.latestRequest else { return }
                 self.evaluationError = error
@@ -306,9 +343,10 @@ public final class ParameterForm {
             masked: parameter.styling.maskInput == true,
             immutable: !parameter.mutable,
             ephemeral: parameter.ephemeral,
+            preset: presetValues[parameter.name] != nil,
             control: control,
             placeholder: parameter.styling.placeholder ?? "",
-            disabled: !canEdit || !parameter.mutable || parameter.styling.disabled == true || control == .readOnly,
+            disabled: !canEdit || !(parameter.mutable || creates) || presetValues[parameter.name] != nil || parameter.styling.disabled == true || control == .readOnly,
             missingRequired: parameter.diagnostics.contains { $0.code == "required" },
             diagnostics: parameter.diagnostics.filter { $0.code != "required" }
         )
