@@ -1509,10 +1509,18 @@
           {
             "id": "20000000-0000-4000-8000-000000000249",
             "name": "workspace",
-            "metadata": {
-              "internal_note": "sample metadata secret",
-              "token": "sample metadata token"
-            },
+            "metadata": [
+              {
+                "key": "internal_note",
+                "value": "sample metadata secret",
+                "sensitive": true
+              },
+              {
+                "key": "token",
+                "value": "sample metadata token",
+                "sensitive": false
+              }
+            ],
             "agents": [
               {
                 "id": "20000000-0000-4000-8000-00000000024A",
@@ -1521,7 +1529,14 @@
                   "API_TOKEN": "sample environment secret",
                   "PUBLIC_VALUE": "sample public value"
                 },
-                "startup_script": "echo sample startup secret"
+                "scripts": [
+                  {
+                    "id": "20000000-0000-4000-8000-00000000024B",
+                    "display_name": "Startup Script",
+                    "script": "echo sample startup secret",
+                    "run_on_start": true
+                  }
+                ]
               }
             ]
           }
@@ -1531,7 +1546,14 @@
     "never_saved": [
       "environment_variables",
       "metadata",
-      "startup_script"
+      "scripts"
+    ],
+    "never_saved_values": [
+      "sample environment secret",
+      "sample public value",
+      "sample metadata secret",
+      "sample metadata token",
+      "echo sample startup secret"
     ]
   }
 }

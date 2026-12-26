@@ -1995,7 +1995,7 @@ Android leads. The shared cases are in
 
 ### P82 Encrypted copies of chats and workspaces on the phone (2026-12-26)
 
-Both apps follow coder/coder#244. Android leads. The shared cases are in
+Both apps follow #244. Android leads. The shared cases are in
 `shared/fixtures/contracts/saved-chat.json`. Nothing of this is built yet.
 
 **What is saved**
@@ -2012,7 +2012,8 @@ Both apps follow coder/coder#244. Android leads. The shared cases are in
   list together with every chat that has a copy, because older saved chats are
   not on the first page.
 - Workspaces keep only the fields that the app shows, not the server's answer:
-  an agent's `environment_variables` and sensitive metadata are in that answer.
+  an agent's `environment_variables` and `scripts` and a resource's `metadata` are in
+  that answer.
 - Inline file bytes (`data` of a file part) are dropped. Tool output stays,
   because it is part of the chat. The Terminal tab, build logs, parameters and
   attachments are never saved.
