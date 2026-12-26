@@ -354,10 +354,10 @@ agent's preview card shows the page in the **Preview** tab. Only the workspace's
 owner can open it. The page has its own cookies and storage, apart from the app
 and from your other accounts. Signing out removes them. An upload field on the
 page opens the system file picker, and the page gets only the files you pick.
-When the agent publishes a preview while the chat is open, it opens by itself
-beside the chat on a tablet or wide window. Stored catch-up history does not
-open it. While the keyboard is in the panel, a new preview is added behind the
-current tab instead.
+When the agent publishes a preview while the chat is on screen, it opens by
+itself beside the chat on a tablet or wide window, never on a phone. A preview
+that was published while the app was away or reconnecting does not open. While
+the keyboard is in the panel, a new preview is added behind the current tab.
 While a file preview is on screen, it loads again by itself when its files change.
 **Auto-refresh** is on for each new tab. The switch stops and starts that watch,
 and reports partial folders or a reconnecting connection. It appears once the
