@@ -306,10 +306,10 @@ struct SignedInShell: View {
             if let archivedID { leaveArchivedChat(archivedID, cache: session.cache) }
         }
         .environment(\.newWorkspaceFlow, NewWorkspaceFlow(
-            isAvailable: { [templates = session.workspaceTemplates] in templates.canCreate },
+            isAvailable: { [templates = session.workspaceTemplates] organizationID in templates.canCreate(in: organizationID) },
             prepare: { [templates = session.workspaceTemplates] in await templates.refresh() },
-            content: { [templates = session.workspaceTemplates] onCreated in
-                AnyView(CreateWorkspaceView(templates: templates, onCreated: onCreated))
+            content: { [templates = session.workspaceTemplates] organizationID, onCreated in
+                AnyView(CreateWorkspaceView(templates: templates, organizationID: organizationID, onCreated: onCreated))
             }
         ))
         .environment(\.accountButton, AccountButtonContext(

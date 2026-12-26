@@ -439,6 +439,10 @@ public final class NewChatModel {
         workspace.id == selectedWorkspaceID || !showsOrganizations || workspace.organizationID == effectiveOrganization?.id
     }
 
+    /// The organization a workspace created for the draft must be in; nil when
+    /// the deployment shows no organizations.
+    var newWorkspaceOrganizationID: String? { showsOrganizations ? effectiveOrganization?.id : nil }
+
     /// `effectiveWorkspaceId`: a stored id outside the list is ignored for
     /// now, not deleted.
     public var selectedWorkspaceID: String? {

@@ -7,6 +7,7 @@ import SwiftUI
 /// (`WorkspacesButton.tsx`), then the form (`CreateWorkspacePageView.tsx`).
 public struct CreateWorkspaceView: View {
     let templates: WorkspaceTemplatesModel
+    let organizationID: String?
     /// The new workspace, once the sheet has closed itself.
     let onCreated: (Workspace) -> Void
 
@@ -14,15 +15,16 @@ public struct CreateWorkspaceView: View {
     @State private var path: [CreateWorkspaceModel]
 
     /// With a `template` it opens on that template's form.
-    public init(templates: WorkspaceTemplatesModel, template: Template? = nil, onCreated: @escaping (Workspace) -> Void) {
+    public init(templates: WorkspaceTemplatesModel, template: Template? = nil, organizationID: String? = nil, onCreated: @escaping (Workspace) -> Void) {
         _path = State(initialValue: template.map { [templates.makeForm($0)] } ?? [])
         self.templates = templates
+        self.organizationID = organizationID
         self.onCreated = onCreated
     }
 
     public var body: some View {
         NavigationStack(path: $path) {
-            WorkspaceTemplatePicker(templates: templates) { path = [templates.makeForm($0)] }
+            WorkspaceTemplatePicker(templates: templates, organizationID: organizationID) { path = [templates.makeForm($0)] }
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button(role: .cancel) { dismiss() }
@@ -43,13 +45,14 @@ public struct CreateWorkspaceView: View {
 /// The templates, searchable by either name, the most used first.
 struct WorkspaceTemplatePicker: View {
     let templates: WorkspaceTemplatesModel
+    let organizationID: String?
     let onSelect: (Template) -> Void
 
     @State private var query = ""
 
     var body: some View {
         List {
-            if let all = templates.templates {
+            if let all = templates.templates(in: organizationID) {
                 let matches = all.filter { WorkspaceTemplatesModel.matches($0, query) }
                 if matches.isEmpty {
                     Text(L10n.string(all.isEmpty ? "create.templates.empty" : "create.templates.noMatch"))

@@ -2011,7 +2011,9 @@ administrator.
 
 **After:** the workspace's page opens with its first build. From New chat the
 draft stays instead, with the new workspace attached, because leaving it would
-interrupt what the user was writing.
+interrupt what the user was writing. Its picker offers
+only templates of the draft's organization, as a chat cannot use a workspace of
+another one.
 
 **Dashboard:** a link under the form opens the web's form, for another owner or a
 control the app does not know. The app always creates for the user.

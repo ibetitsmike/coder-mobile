@@ -152,6 +152,24 @@ import Testing
         }
     }
 
+    @Test func aNewWorkspaceAfterDeleteCopiesTheOriginalAgents() async throws {
+        let user = try await client.send(API.getAuthenticatedUser())
+        let original = try #require(try await workspaces().first)
+        _ = try await watch(original.id, until: .deleted) {
+            _ = try await client.send(API.deleteWorkspace(workspaceID: original.id))
+        }
+        let template = try await client.send(API.getTemplate(templateID: original.templateID))
+        let request = CreateWorkspaceRequest(
+            templateVersionID: template.activeVersionID, name: "replacement",
+            richParameterValues: [.init(name: "project", value: "demo")]
+        )
+        let created = try await client.send(API.createWorkspace(userID: user.id, request: request))
+        let running = try #require(try await watch(created.id, until: .running) {}.last)
+        #expect(try #require(running.latestBuild.resources.first?.agents?.first).status == .connected)
+        let logs = try await client.send(API.getWorkspaceBuildLogs(buildID: running.latestBuild.id))
+        #expect(!logs.isEmpty)
+    }
+
     @Test func aWorkspaceThatBeganStoppedStartsWithItsAgent() async throws {
         let workspace = try #require(try await workspaces().first { $0.latestBuild.status == .stopped })
         let frames = try await watch(workspace.id, until: .running) {

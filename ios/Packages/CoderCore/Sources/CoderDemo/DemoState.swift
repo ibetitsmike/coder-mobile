@@ -63,6 +63,9 @@ struct DemoState: Sendable {
     /// The fixtures the routes answer from, by name.
     var json: [String: JSONValue] = [:]
     var user: User
+    /// The workspaces as the demo began, which a new workspace copies whatever
+    /// the user did to them since.
+    let originalWorkspaces: [JSONValue]
     var workspaces: [JSONValue]
     var chats: [DemoChat]
     /// What a chat created in the demo starts from.
@@ -111,6 +114,7 @@ struct DemoState: Sendable {
         }
         user = try DemoFixtures.decode(User.self, "user", now: now)
         workspaces = try DemoFixtures.decode([JSONValue].self, "workspaces", now: now)
+        originalWorkspaces = workspaces
         for workspace in workspaces {
             let id = workspace["id"]?.stringValue ?? ""
             let nodeValues = DemoParameters.nodeValues[workspace["name"]?.stringValue ?? ""]

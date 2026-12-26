@@ -30,7 +30,20 @@ public final class WorkspaceTemplatesModel {
     }
 
     /// The entry points show only once it is known that creating works.
-    public var canCreate: Bool { templates?.isEmpty == false }
+    public var canCreate: Bool { canCreate(in: nil) }
+
+    /// The templates in an organization, or all of them when the organization
+    /// is nil. Nil while the first load has not ended.
+    public func templates(in organizationID: String?) -> [Template]? {
+        guard let templates else { return nil }
+        guard let organizationID else { return templates }
+        return templates.filter { $0.organizationID == organizationID }
+    }
+
+    /// Whether the loaded templates include one in the organization.
+    public func canCreate(in organizationID: String?) -> Bool {
+        templates(in: organizationID)?.isEmpty == false
+    }
 
     /// Reads both again; callers at the same time share one read.
     public func refresh() async {

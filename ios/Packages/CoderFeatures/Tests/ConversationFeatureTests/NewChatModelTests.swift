@@ -730,6 +730,27 @@ struct NewChatModelTests {
         #expect(fixture.model.disconnectedMCPServerCount == 2)
     }
 
+    @Test("A new workspace uses the draft organization only when organizations show")
+    func newWorkspaceOrganization() async throws {
+        let plain = try NewChatFixture()
+        try await plain.start()
+        defer { plain.stop() }
+        #expect(plain.model.newWorkspaceOrganizationID == nil)
+
+        let orgC = "5b7c1d2e-0000-4000-8000-0000000000c3"
+        let several = try NewChatFixture(
+            organizations: [["id": orgB, "name": "b"], ["id": orgC, "name": "c"]],
+            permitted: [orgA, orgB],
+            storage: [NewChatModel.organizationKey: orgB]
+        )
+        try await several.start()
+        defer { several.stop() }
+        #expect(several.model.newWorkspaceOrganizationID == orgB)
+        let organization = try #require(several.model.permittedOrganizations.first { $0.id == orgA })
+        several.model.requestOrganization(organization)
+        #expect(several.model.newWorkspaceOrganizationID == orgA)
+    }
+
     @Test("With several organizations the permission check picks them, and the stored one wins")
     func organizations() async throws {
         let orgC = "5b7c1d2e-0000-4000-8000-0000000000c3"

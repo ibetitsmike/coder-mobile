@@ -297,6 +297,27 @@ struct WorkspaceTemplatesModelTests {
         #expect(!empty.canCreate && !empty.isDenied)
     }
 
+    @Test("Template creation is limited to the requested organization")
+    func organizationScope() async {
+        let model = model(
+            [template("a", "one", users: 1), template("b", "two", users: 9)],
+            allowed: ["one", "two"]
+        )
+        #expect(model.templates(in: nil) == nil)
+        #expect(model.templates(in: "one") == nil)
+        #expect(!model.canCreate(in: nil))
+        #expect(!model.canCreate(in: "one"))
+        await model.refresh()
+        #expect(model.templates(in: nil)?.map(\.name) == ["b", "a"])
+        #expect(model.templates(in: "one")?.map(\.name) == ["a"])
+        #expect(model.templates(in: "two")?.map(\.name) == ["b"])
+        #expect(model.templates(in: "three")?.isEmpty == true)
+        #expect(model.canCreate(in: nil))
+        #expect(model.canCreate(in: "one"))
+        #expect(model.canCreate(in: "two"))
+        #expect(!model.canCreate(in: "three"))
+    }
+
     @Test("Search takes either name; a missing count reads as nobody")
     func searchAndCount() {
         let go = template("docker-go", "one", users: -1, title: "Go on Docker")

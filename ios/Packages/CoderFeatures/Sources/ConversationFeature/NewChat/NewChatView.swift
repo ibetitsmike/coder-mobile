@@ -762,7 +762,7 @@ private struct NewChatWorkspacePicker: View {
                 selectedID: model.selectedWorkspaceID,
                 isSelectable: model.isWorkspaceSelectable,
                 footer: L10n.string("newChat.workspace.footer"),
-                onCreate: newWorkspace?.isAvailable() == true ? { isCreating = true } : nil
+                onCreate: newWorkspace?.isAvailable(model.newWorkspaceOrganizationID) == true ? { isCreating = true } : nil
             ) { workspace in
                 model.toggleWorkspace(workspace)
                 dismiss()
@@ -777,7 +777,7 @@ private struct NewChatWorkspacePicker: View {
             .task { await newWorkspace?.prepare() }
             .sheet(isPresented: $isCreating) {
                 // The draft stays, with the new workspace attached to it.
-                newWorkspace?.content { workspace in
+                newWorkspace?.content(model.newWorkspaceOrganizationID) { workspace in
                     Task {
                         await model.attachCreatedWorkspace(workspace)
                         dismiss()

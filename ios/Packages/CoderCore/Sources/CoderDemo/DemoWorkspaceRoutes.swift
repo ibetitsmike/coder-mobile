@@ -282,7 +282,7 @@ extension DemoState {
     /// Adds a workspace without a build, its agent waiting for the first
     /// one: a copy of the template's first workspace under new IDs.
     mutating func addWorkspace(named name: String, versionID: String, now: Date) -> Int? {
-        guard let source = workspaces.first(where: { $0["template_active_version_id"]?.stringValue == versionID }),
+        guard let source = originalWorkspaces.first(where: { $0["template_active_version_id"]?.stringValue == versionID }),
               let sourceID = source["id"]?.stringValue, let sourceName = source["name"]?.stringValue else { return nil }
         let running = (source["latest_build"]?["resources"]?.arrayValue ?? []).flatMap { $0["agents"]?.arrayValue ?? [] }
         let agents = running.isEmpty ? parkedAgents[sourceID] ?? [] : running
