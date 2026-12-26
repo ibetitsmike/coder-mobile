@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import com.coder.agents.auth.Session
 import com.coder.agents.auth.optionalRequest
 import com.coder.agents.chats.SKILLS_MAX_PER_OWNER
+import com.coder.agents.chats.skillModelInvocable
 import com.coder.agents.wire.Organization
 import com.coder.agents.wire.decodeOrganizations
 import com.coder.agents.wire.jsonBody
@@ -30,13 +31,15 @@ internal suspend fun Session.memberOrganizations(): List<Organization> = corouti
     memberOrganizations(decodeOrganizations(get(NewChatRequests(origin).organizations)), user.await())
 }
 
-internal data class ManagedSkill(val id: String, val name: String, val description: String, val enabled: Boolean)
+internal data class ManagedSkill(val id: String, val name: String, val description: String, val enabled: Boolean,
+    val modelInvocable: Boolean = true)
 
 internal fun managedSkills(body: String): List<ManagedSkill> {
     val list = JSONArray(body)
     return List(list.length()) { index ->
         val item = list.getJSONObject(index)
-        ManagedSkill(item.getString("id"), item.getString("name"), item.optString("description"), item.getBoolean("enabled"))
+        ManagedSkill(item.getString("id"), item.getString("name"), item.optString("description"), item.getBoolean("enabled"),
+            item.optBoolean("model_invocable", true))
     }.filter { validResourceId(it.name) }
 }
 
@@ -57,8 +60,10 @@ internal fun HttpUrl.skillDetail(name: String): HttpUrl {
 
 internal class PersonalSkillRequests(origin: HttpUrl) {
     val list = origin.personalSkills
-    fun save(name: String?, content: String): Request {
-        val body = JSONObject().put("content", content).jsonBody()
+
+    /** Without [content] the server keeps the file as it is. */
+    fun save(name: String?, content: String?, modelInvocable: Boolean): Request {
+        val body = JSONObject().put("content", content).put("model_invocable", modelInvocable).jsonBody()
         return if (name == null) Request.Builder().url(list).post(body).build()
         else Request.Builder().url(list.skillDetail(name)).patch(body).build()
     }
@@ -96,7 +101,16 @@ internal suspend fun Session.organizationSkills(directory: SkillDirectory, organ
         } }.awaitAll()
     }.toMap().filterValues { it == null || it.skills.orEmpty().isNotEmpty() }
 
-internal data class SkillEditor(val name: String?, val content: String)
+internal data class SkillEditor(val name: String?, val content: String, val modelInvocable: Boolean = true) {
+    // A setting that the file changes moves the switch, which is what counts when saving.
+    fun edited(text: String): SkillEditor {
+        val set = skillModelInvocable(text)
+        return copy(content = text, modelInvocable = if (set == null || set == skillModelInvocable(content)) modelInvocable else set)
+    }
+
+    // A new skill must not keep an earlier import's setting (SkillEditorImport in SkillEditor.tsx).
+    fun imported(text: String) = copy(content = text, modelInvocable = skillModelInvocable(text) ?: (name == null || modelInvocable))
+}
 
 // One list of the skills page: the personal skills, or those of the organization [org] belongs to.
 internal class SkillList(private val session: Session, private val directory: SkillDirectory, private val org: SkillRequests? = null,
@@ -136,8 +150,9 @@ internal class SkillList(private val session: Session, private val directory: Sk
         }
     }
 
-    suspend fun content(name: String): String =
-        JSONObject(session.get((org?.skills ?: personal.list).skillDetail(name))).getString("content")
+    private suspend fun detail(name: String) = JSONObject(session.get((org?.skills ?: personal.list).skillDetail(name)))
+
+    suspend fun content(name: String): String = detail(name).getString("content")
 
     suspend fun run(action: suspend () -> Unit) {
         if (busy) return
@@ -159,7 +174,10 @@ internal class SkillList(private val session: Session, private val directory: Sk
         editor = SkillEditor(null, "")
     }
 
-    suspend fun open(name: String) = run { editor = SkillEditor(name, content(name)) }
+    suspend fun open(name: String) = run {
+        val skill = detail(name)
+        editor = SkillEditor(name, skill.getString("content"), skill.optBoolean("model_invocable", true))
+    }
 
     fun askToRemove(name: String) {
         failure = null
@@ -173,7 +191,8 @@ internal class SkillList(private val session: Session, private val directory: Sk
         editor = null
     }
 
-    suspend fun save(content: String) = change(personal.save(editor?.name, content)) { load() }
+    suspend fun save(skill: SkillEditor) =
+        change(personal.save(skill.name, skill.content.takeIf { it != editor?.content }, skill.modelInvocable)) { load() }
 
     suspend fun remove() {
         val name = removing ?: return
