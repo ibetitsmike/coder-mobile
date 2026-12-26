@@ -10,7 +10,7 @@ public final class VoiceSettingsModel {
     @ObservationIgnored private let voicesProvider: @MainActor () -> [SpeechVoiceOption]
     @ObservationIgnored private let personalVoiceRequester: @MainActor () async -> Bool
     @ObservationIgnored private let makeSpeech: @MainActor (VoiceSettings) -> any SpeechOutput
-    @ObservationIgnored private var sample: (any SpeechOutput)?
+    @ObservationIgnored private var sample: (speech: any SpeechOutput, task: Task<Void, Never>)?
 
     /// Saved to defaults on every change.
     public var settings: VoiceSettings {
@@ -43,12 +43,16 @@ public final class VoiceSettingsModel {
         settings.speed = speed
         stopSample()
         let speech = makeSpeech(settings)
-        sample = speech
-        Task { await speech.speak([L10n.string("voice.speed.sample")]) }
+        sample = (speech, Task {
+            // Stopping a sample that has not started must keep it from starting.
+            guard !Task.isCancelled else { return }
+            await speech.speak([L10n.string("voice.speed.sample")])
+        })
     }
 
     public func stopSample() {
-        sample?.stop()
+        sample?.task.cancel()
+        sample?.speech.stop()
         sample = nil
     }
 

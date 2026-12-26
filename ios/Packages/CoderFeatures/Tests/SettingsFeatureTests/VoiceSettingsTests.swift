@@ -41,6 +41,7 @@ struct VoiceSettingsTests {
         while made.last?.speech.spoken.isEmpty == true { await Task.yield() }
         #expect(made.map(\.settings.speed) == [.faster, .fastest])
         #expect(made[0].speech.stops == 1)
+        #expect(made[0].speech.spoken.isEmpty)
         #expect(made[1].speech.spoken == ["This is how answers sound."])
         #expect(VoiceSettings.load(from: defaults).speed == .fastest)
         model.stopSample()
