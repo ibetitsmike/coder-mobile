@@ -37,7 +37,7 @@ struct WorkspacesListModelTests {
         let list = try model(log: log)
         list.start()
         await until { list.workspaces != nil && list.chatsByWorkspace.count == 1 }
-        #expect(log.calls.first == "list user:me 25 0")
+        #expect(log.calls.first == "list owner:me 25 0")
         #expect(list.totalCount == 1)
         #expect(list.count(for: .all) == 1)
         #expect(list.count(for: .running) == 1)
@@ -53,14 +53,14 @@ struct WorkspacesListModelTests {
         let list = try model(log: log)
         list.start()
         list.selectSegment(.failed)
-        #expect(list.query == "user:me status:failed")
+        #expect(list.query == "owner:me status:failed")
         #expect(list.segment == .failed)
         list.setSearchText("dev box")
-        #expect(list.query == "user:me status:failed dev box")
+        #expect(list.query == "owner:me status:failed dev box")
         list.selectSegment(.all)
-        #expect(list.query == "user:me dev box")
+        #expect(list.query == "owner:me dev box")
         list.resetFilter()
-        #expect(list.query == "user:me")
+        #expect(list.query == "owner:me")
     }
 
     /// Debounce sleeps take `debounce`; poll sleeps never end.
@@ -79,9 +79,9 @@ struct WorkspacesListModelTests {
         let list = try model(log: log, sleep: Self.searchSleep(durations: durations))
         list.start()
         for text in ["d", "de", "dev"] { list.typeSearchText(text) }
-        await until { list.query == "user:me dev" }
-        await until { log.calls.contains("list user:me dev 25 0") }
-        #expect(!log.calls.contains { $0.hasPrefix("list user:me d ") || $0.hasPrefix("list user:me de ") })
+        await until { list.query == "owner:me dev" }
+        await until { log.calls.contains("list owner:me dev 25 0") }
+        #expect(!log.calls.contains { $0.hasPrefix("list owner:me d ") || $0.hasPrefix("list owner:me de ") })
         #expect(durations.calls.contains("\(Duration.milliseconds(300))"))
     }
 
@@ -89,9 +89,9 @@ struct WorkspacesListModelTests {
     func partialChipWithheld() async throws {
         let list = try model(log: CallLog(), sleep: Self.searchSleep())
         list.typeSearchText("dev status:runn")
-        await until { list.query == "user:me dev" }
+        await until { list.query == "owner:me dev" }
         list.typeSearchText("dev status:running ")
-        await until { list.query == "user:me status:running dev" }
+        await until { list.query == "owner:me status:running dev" }
         #expect(WorkspacesListModel.settledSearchText("has-agent:conn") == "")
         #expect(WorkspacesListModel.settledSearchText("jordan/dev") == "jordan/dev")
     }
@@ -101,12 +101,12 @@ struct WorkspacesListModelTests {
         let list = try model(log: CallLog(), sleep: Self.searchSleep(debounce: .milliseconds(50)))
         list.typeSearchText("dev")
         list.setSearchText("box")
-        #expect(list.query == "user:me box")
+        #expect(list.query == "owner:me box")
         list.typeSearchText("dev")
         list.setSearchText("")
-        #expect(list.query == "user:me")
+        #expect(list.query == "owner:me")
         try await Task.sleep(for: .milliseconds(200))
-        #expect(list.query == "user:me")
+        #expect(list.query == "owner:me")
     }
 
     @Test("Typed chips replace the applied chip of their key")
@@ -114,7 +114,7 @@ struct WorkspacesListModelTests {
         let list = try model(log: CallLog())
         list.setSearchText("status:running")
         list.setSearchText("status:stopped dev")
-        #expect(list.query == "user:me status:stopped dev")
+        #expect(list.query == "owner:me status:stopped dev")
         list.setSearchText("owner:alice dev")
         #expect(list.query == "owner:alice status:stopped dev")
     }
@@ -147,7 +147,7 @@ struct WorkspacesListModelTests {
         await until { list.workspaces != nil }
         #expect(list.listState.hasNextPage)
         list.loadMore()
-        await until { log.calls.contains("list user:me 25 25") }
+        await until { log.calls.contains("list owner:me 25 25") }
     }
 
     @Test("Status counts wait for every page; All shows the server count")
