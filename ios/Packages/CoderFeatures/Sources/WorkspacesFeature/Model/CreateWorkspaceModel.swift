@@ -219,19 +219,27 @@ public final class CreateWorkspaceModel: Hashable {
 
     public func submit() {
         guard canSubmit else { return }
-        // As in the parameters form, a tap leaves the tag field first.
+        // The tap leaves the tag field first, and the template sees the new tag
+        // before the workspace is created.
         form.commitTagDrafts()
         isCreating = true
         submitError = nil
-        let request = CreateWorkspaceRequest(
-            templateVersionID: form.templateVersionID, name: name,
-            richParameterValues: form.buildParameters(), templateVersionPresetID: selectedPresetID
-        )
+        let name = name
+        let selectedPresetID = selectedPresetID
+        let form = form
         let userID = userID
         let service = service
         let cache = cache
         // Not cancelled with the screen: the server may already create it.
         Task { [weak self] in
+            guard await form.commitTagDraftsAndEvaluate() else {
+                self?.isCreating = false
+                return
+            }
+            let request = CreateWorkspaceRequest(
+                templateVersionID: form.templateVersionID, name: name,
+                richParameterValues: form.buildParameters(), templateVersionPresetID: selectedPresetID
+            )
             do {
                 let workspace = try await service.createWorkspace(userID, request)
                 cache.invalidateWorkspaceListQueries()

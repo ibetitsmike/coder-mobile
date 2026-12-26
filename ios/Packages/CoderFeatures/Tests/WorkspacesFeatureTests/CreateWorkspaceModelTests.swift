@@ -13,12 +13,15 @@ private final class CreateServer {
     var defaults: [(name: String, value: String)] = [("region", "us"), ("size", "small")]
     var immutable: Set<String> = []
     var diagnostics: [String: FriendlyDiagnostic] = [:]
+    var formTypes: [String: String] = [:]
+    var derivedValues: (@Sendable ([String: String]) -> [String: String]) = { _ in [:] }
     var presets: [TemplateVersionPreset] = []
     var auth: [TemplateVersionExternalAuth] = []
     var createError: (any Error)?
     private(set) var evaluated: [[String: String]] = []
     private(set) var created: [(user: String, request: CreateWorkspaceRequest)] = []
     private(set) var authReads = 0
+    let log = CallLog()
 
     let template = Template(
         id: "t", organizationID: "o", organizationName: "acme", name: "go", displayName: "Go", activeVersionID: "stale"
@@ -50,19 +53,22 @@ private final class CreateServer {
     }
 
     private func evaluate(_ values: [WorkspaceBuildParameter]) -> DynamicParametersResponse {
+        log.append("evaluate")
         let inputs = Dictionary(uniqueKeysWithValues: values.map { ($0.name, $0.value) })
         evaluated.append(inputs)
+        let responseValues = derivedValues(inputs).merging(inputs) { _, later in later }
         return DynamicParametersResponse(id: 0, parameters: defaults.enumerated().map { index, parameter in
             PreviewParameter(
                 name: parameter.name, displayName: "", description: "", ephemeral: false,
-                value: NullHCLString(value: inputs[parameter.name] ?? parameter.value, valid: true),
-                mutable: !immutable.contains(parameter.name), order: index, formType: "dropdown",
+                value: NullHCLString(value: responseValues[parameter.name] ?? parameter.value, valid: true),
+                mutable: !immutable.contains(parameter.name), order: index, formType: formTypes[parameter.name] ?? "dropdown",
                 diagnostics: diagnostics[parameter.name].map { [$0] } ?? []
             )
         })
     }
 
     private func create(_ user: String, _ request: CreateWorkspaceRequest) throws -> Workspace {
+        log.append("create")
         created.append((user, request))
         if let createError { throw createError }
         return try Fixture.workspace { $0.name = request.name }
@@ -93,6 +99,16 @@ struct CreateWorkspaceModelTests {
     private static func shared(_ key: String) throws -> [[String: Any]] {
         let data = try Data(contentsOf: Fixture.root.appending(path: "contracts/create-workspace.json"))
         return try #require((JSONSerialization.jsonObject(with: data) as? [String: Any])?[key] as? [[String: Any]])
+    }
+
+    private func tagServer() -> CreateServer {
+        let server = CreateServer()
+        server.defaults = [("region", "us"), ("size", "small"), ("tags", "[]")]
+        server.formTypes["tags"] = "tag-select"
+        server.derivedValues = { inputs in
+            inputs["tags"] == #"["ios"]"# ? ["region": "eu"] : [:]
+        }
+        return server
     }
 
     @Test("Names follow the shared cases")
@@ -160,6 +176,52 @@ struct CreateWorkspaceModelTests {
             templateVersionID: "v2", name: "web",
             richParameterValues: [.init(name: "region", value: "us"), .init(name: "size", value: "large")]
         ))
+    }
+
+    @Test("Submitting commits a tag draft, evaluates it, and sends the derived values")
+    func submitEvaluatesTagDraft() async throws {
+        let server = tagServer()
+        let model = await server.loaded()
+        model.name = "web"
+        model.form.setTagDraft("ios", for: "tags")
+        model.submit()
+        await until { model.created != nil }
+        #expect(server.evaluated.last?["tags"] == #"["ios"]"#)
+        let calls = server.log.calls
+        #expect(calls.last == "create")
+        #expect(calls.dropLast().last == "evaluate")
+        let request = try #require(server.created.first?.request)
+        #expect(request.richParameterValues == [
+            .init(name: "region", value: "eu"),
+            .init(name: "size", value: "small"),
+            .init(name: "tags", value: #"["ios"]"#),
+        ])
+    }
+
+    @Test("An evaluation diagnostic prevents creation and leaves the form editable")
+    func submitTagDraftDiagnostic() async {
+        let server = tagServer()
+        let model = await server.loaded()
+        model.name = "web"
+        server.diagnostics["size"] = FriendlyDiagnostic(severity: .error, summary: "Invalid size", detail: "")
+        model.form.setTagDraft("ios", for: "tags")
+        model.submit()
+        await until { !model.isCreating }
+        #expect(server.evaluated.last?["tags"] == #"["ios"]"#)
+        #expect(server.created.isEmpty)
+        #expect(!model.isCreating && model.canEdit)
+        #expect(model.form.rows.allSatisfy { !$0.disabled })
+    }
+
+    @Test("Submitting without a tag draft does not evaluate again")
+    func submitWithoutTagDraftDoesNotEvaluate() async throws {
+        let server = CreateServer()
+        let model = await server.loaded()
+        model.name = "web"
+        let evaluations = server.evaluated.count
+        model.submit()
+        await until { model.created != nil }
+        #expect(server.evaluated.count == evaluations)
     }
 
     @Test("A refused workspace keeps the form, and a new name clears the error")

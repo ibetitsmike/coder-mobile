@@ -310,6 +310,22 @@ public final class ParameterForm {
         for name in tagDrafts.keys.sorted() { commitTagDraft(for: name) }
     }
 
+    /// Text still in a tag field becomes a tag, and its evaluation ends before
+    /// this returns. Whether the values can be submitted then.
+    func commitTagDraftsAndEvaluate() async -> Bool {
+        commitTagDrafts()
+        if !hasUnevaluatedValues { return isValid }
+        debounce?.cancel()
+        evaluate()
+        while true {
+            let request = latestRequest
+            let evaluation = evaluation
+            await evaluation?.value
+            if request == latestRequest { break }
+        }
+        return evaluationError == nil && !hasUnevaluatedValues && isValid
+    }
+
     /// The field's text after a ",": each part before the last comma is a
     /// tag, and what follows stays in the field.
     private func takeTags(from draft: String, for name: String) -> String {
