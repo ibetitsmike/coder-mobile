@@ -10,6 +10,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -54,6 +55,8 @@ class DefaultScheduleTest {
         ownThread: Boolean = true,
         readGate: () -> CompletableDeferred<Unit>? = { null },
         readStarted: () -> CompletableDeferred<Unit>? = { null },
+        putGate: () -> CompletableDeferred<Unit>? = { null },
+        putStarted: () -> CompletableDeferred<Unit>? = { null },
     ) = DefaultScheduleModel(testSession(ownThread = ownThread) { request ->
         when {
             status != 200 -> answer(request, status, "{}")
@@ -69,6 +72,8 @@ class DefaultScheduleTest {
                 if (request.method == "PUT") {
                     stored = Buffer().also { request.body!!.writeTo(it) }.readUtf8()
                     puts += stored
+                    putStarted()?.complete(Unit)
+                    putGate()?.let { gate -> runBlocking { gate.await() } }
                     answer(request, putStatus, stored)
                 } else {
                     gets += stored
@@ -395,4 +400,37 @@ class DefaultScheduleTest {
             writes.cancel()
         }
     }
+
+    private fun assertEditDuringPutIsSaved(secondHours: String) = runBlocking {
+        val writes = CoroutineScope(Dispatchers.Default)
+        var gate: CompletableDeferred<Unit>? = null
+        var started: CompletableDeferred<Unit>? = null
+        stored = """{"autostart_schedule":"","ttl_ms":28800000}"""
+        try {
+            val model = writes.model(ownThread = false, putGate = { gate }, putStarted = { started })
+            model.load()
+            gate = CompletableDeferred()
+            started = CompletableDeferred()
+            model.stopAfter("5")
+            writes.launch { model.flush() }
+            withTimeout(5_000) { started!!.await() }
+            model.stopAfter(secondHours)
+            model.flush()
+            gate!!.complete(Unit)
+            val drained = model.refresh()
+            withTimeout(5_000) { drained.join() }
+            val expected = listOf(18_000_000L, secondHours.toLong() * 3_600_000L)
+            assertEquals(expected, puts.map { JSONObject(it).getLong("ttl_ms") })
+            assertEquals(expected.last(), JSONObject(stored).getLong("ttl_ms"))
+            assertEquals(secondHours, model.form!!.autostop.hours)
+            assertEquals(secondHours, model.saved!!.form.autostop.hours)
+        } finally {
+            gate?.complete(Unit)
+            writes.cancel()
+        }
+    }
+
+    @Test fun `an edit during a put is saved after the answer`() = assertEditDuringPutIsSaved("6")
+
+    @Test fun `an edit during a put back to the original value is saved`() = assertEditDuringPutIsSaved("8")
 }

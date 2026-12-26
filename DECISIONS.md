@@ -2003,8 +2003,8 @@ pinned commit. Android leads. The shared cases are in
 - **Whole object:** every save replaces the whole object. The **Scope** part
   (apply to existing workspaces and excluded workspaces) shows once the user's
   workspaces are loaded, if there are any, or when the saved schedule has it on,
-  and is sent with every save, shown or not. While **Apply to my existing workspaces** is on,
-  every save also changes the existing workspaces.
+  and is sent with every save, shown or not. While **Apply to my existing
+  workspaces** is on, every save also changes the existing workspaces.
 - **Unknown fields:** a save starts with a copy of the server's whole object,
   so fields the app does not know go back unchanged. A part the user did not
   edit goes back exactly as it came. The web does neither.

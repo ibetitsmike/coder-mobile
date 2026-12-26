@@ -148,9 +148,9 @@ internal class DefaultScheduleModel(private val session: Session, private val wr
 
     private fun stale(next: DefaultSchedule) = form?.let { it != next } == true
 
-    private fun takeOver(answer: SavedDefaultSchedule) {
+    private fun takeOver(answer: SavedDefaultSchedule, replaceForm: Boolean = true) {
         saved = answer
-        form = answer.form
+        if (replaceForm) form = answer.form
         saveError = null
         failedPut = null
     }
@@ -281,7 +281,7 @@ internal class DefaultScheduleModel(private val session: Session, private val wr
             failedPut = JSONObject(body.toString())
             val answer = decodeDefaultSchedule(
                 session.request(Request.Builder().url(url).put(body.jsonBody()).build()), zone)
-            takeOver(answer)
+            takeOver(answer, replaceForm = !stale(next))
             changedElsewhere = false
             announce(R.string.default_schedule_saved)
         } catch (e: CancellationException) {
