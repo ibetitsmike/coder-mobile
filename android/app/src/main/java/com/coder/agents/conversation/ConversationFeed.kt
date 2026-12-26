@@ -496,8 +496,11 @@ internal class ConversationFeed(
         try {
             withContext(Dispatchers.Default) { observe() }
         } catch (error: HttpFailure) {
-            if (error.status != 404) throw error
-            state.update { it.copy(failure = LoadFailure.Missing) }
+            when (error.status) {
+                400 -> state.update { it.copy(failure = LoadFailure.Failed) }
+                404 -> state.update { it.copy(failure = LoadFailure.Missing) }
+                else -> throw error
+            }
         } finally {
             visitScope = null
             if (state.value.failure == LoadFailure.Missing) {
@@ -611,13 +614,33 @@ internal class ConversationFeed(
             state.first { it.portForwardAgent != null }
             proxies.region.collect { region -> state.update { it.copy(region = region) } }
         }
+        var reloadAfterReject = false
         session.watch(
             requestUrl = { requests.stream(state.value.history!!.version) },
             sockets = sockets,
+            onRejected = { error ->
+                // A 400 rejects the snapshot position after a restore; it is not a dropped connection.
+                if (reloadAfterReject) throw error
+                try {
+                    val replacement = newestHistory()
+                    state.update { view ->
+                        val history = replacement.copy(promptRevision = view.history!!.promptRevision + 1)
+                        view.copy(history = history, composer = view.composer.copy(connected = false)).followQueue()
+                    }
+                    reloadAfterReject = true
+                    true
+                } catch (_: IOException) {
+                    false
+                } catch (_: JSONException) {
+                    false
+                }
+            },
             onOpen = {
+                reloadAfterReject = false
                 state.update { it.copy(history = it.history!!.reopened(), notice = null, composer = it.composer.copy(connected = true)) }
             },
             onDisconnect = {
+                reloadAfterReject = false
                 state.update { view ->
                     val history = view.history!!
                     val unsettled = view.active || history.retry != null || history.live.blocks.isNotEmpty() || !fresh.isCompleted
@@ -653,12 +676,17 @@ internal class ConversationFeed(
     private suspend fun load() = coroutineScope {
         val record = async { record() }
         val prefs = async { preferences() ?: DisplayPreferences() }
-        val history = ConversationState.seed(id, requests.page(fetch = session::get))
-        if (history.version <= 0) throw IOException()
+        val history = newestHistory()
         val current = record.await()
         val restored = if (current.owned) drafts[id] ?: savedDrafts?.load(id)?.let { Composer(draft = it) } else null
         ConversationView(history, preferences = prefs.await(), composer = (restored ?: Composer()).copy(pickedMcp = visitMcp))
             .withWorkspace(current, null)
+    }
+
+    private suspend fun newestHistory(): ConversationState {
+        val history = ConversationState.seed(id, requests.page(fetch = session::get))
+        if (history.version <= 0) throw IOException()
+        return history
     }
 
     private suspend fun preferences() = optionalRequest {
