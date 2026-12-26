@@ -162,6 +162,18 @@ struct PTYSessionTests {
         #expect(terminal.cols < columns)
         #expect(harness.sentStrings.last == #"{"height":\#(terminal.rows),"width":\#(terminal.cols)}"#)
         #expect(!harness.sentStrings.contains { $0.contains("$y") })
+
+        // The size waits for the rest of a sequence.
+        await harness.send(.frame(.binary(Data("\u{1B}[3".utf8))))
+        size.set(24)
+        host.applyTextSize()
+        #expect(host.terminalView.font.pointSize == 20)
+        await harness.send(.frame(.binary(Data("1mred".utf8))))
+        #expect(host.terminalView.font.pointSize == 24)
+        #expect(terminal.getLine(row: 0)?.translateToString(trimRight: true) == "red")
+        size.set(20)
+        host.applyTextSize()
+
         host.refresh()
         #expect(host.terminalView.font.pointSize == 20)
         host.stop()

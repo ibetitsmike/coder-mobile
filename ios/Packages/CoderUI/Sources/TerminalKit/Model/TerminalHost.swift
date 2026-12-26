@@ -42,6 +42,7 @@ public final class TerminalHost {
     @ObservationIgnored private var detachTimer: Task<Void, Never>?
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     @ObservationIgnored private var controlObserver: NSObjectProtocol?
+    @ObservationIgnored private var output = EscapeSequenceTracker()
     @ObservationIgnored private lazy var delegate = Delegate(host: self)
 
     public init(target: TerminalTarget, sessionID: String, service: TerminalService, idleDetach: Duration = .seconds(30),
@@ -196,8 +197,12 @@ public final class TerminalHost {
     private func install() {
         let view = terminalView
         view.terminalDelegate = delegate
-        session.onOutput = { [weak view] data in
+        output = EscapeSequenceTracker()
+        session.onOutput = { [weak self, weak view] data in
             view?.feed(byteArray: ArraySlice(data))
+            guard let self, view === terminalView else { return }
+            output.consume(data)
+            applyTextSize()
         }
         controlObserver.map(NotificationCenter.default.removeObserver)
         isControlActive = false
@@ -209,10 +214,11 @@ public final class TerminalHost {
     }
 
     /// Gives the emulator the current text size. It then reports its new
-    /// columns and rows, which go to the session.
+    /// columns and rows, which go to the session. Output that stopped inside
+    /// an escape sequence has to end first.
     func applyTextSize() {
         let size = textSize.points
-        guard terminalView.font.pointSize != size else { return }
+        guard terminalView.font.pointSize != size, !output.isInsideSequence else { return }
         // SwiftTerm 1.x soft resets the emulator with a new font, which would
         // show the cursor and change the arrow keys under a running program.
         // 2.0 will not (`applyCellDimensionChange`).
