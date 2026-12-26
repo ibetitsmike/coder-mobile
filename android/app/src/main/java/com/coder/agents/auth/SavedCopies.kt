@@ -58,9 +58,15 @@ internal class SavedCopies(
         readLocked(name, dataKey!!, nameKey!!)
     } }
 
-    suspend fun write(name: String, bytes: ByteArray) = withContext(Dispatchers.IO) { lock.withLock {
-        if (!ready()) return@withLock
-        try { writeLocked(name, bytes, dataKey!!, nameKey!!) } catch (_: IOException) { }
+    suspend fun write(name: String, bytes: ByteArray): Boolean = withContext(Dispatchers.IO) { lock.withLock {
+        if (!ready()) return@withLock false
+        try { writeLocked(name, bytes, dataKey!!, nameKey!!); true } catch (_: IOException) { false }
+    } }
+
+    /** Those of [names] that have a file. */
+    suspend fun kept(names: Collection<String>): Set<String> = withContext(Dispatchers.IO) { lock.withLock {
+        if (!ready()) return@withLock emptySet()
+        names.filterTo(mutableSetOf()) { fileFor(it, nameKey!!).isFile }
     } }
 
     suspend fun delete(name: String) = withContext(Dispatchers.IO) { lock.withLock {
