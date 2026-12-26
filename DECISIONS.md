@@ -1322,6 +1322,11 @@ the voice's own. Choosing one plays a sample. iOS maps them to measured
 `AVSpeechUtterance.rate` values, as that rate is not a multiple. On Android 1 is
 the rate of the system's settings.
 
+On iOS the voice settings are one choice for every account on the device, the
+speed included, as Appearance is (P59). They fit how the user hears, not a
+deployment. This is an exception to the handoff's rule that device preferences
+are kept by deployment and user.
+
 ### P41 Android keeps the work beside a question folded (2026-12-23)
 
 An agent can ask a question, propose a plan or open a preview in the same
