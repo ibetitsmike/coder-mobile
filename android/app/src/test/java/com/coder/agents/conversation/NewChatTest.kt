@@ -774,4 +774,12 @@ class NewChatTest {
         assertEquals("first", form.state.model?.id)
         assertNull(form.state.effort)
     }
+
+    @Test fun `a saved effort the model no longer offers moves to the nearest one and stays saved`() = runBlocking {
+        prefs["agents.reasoning-effort.second"] = "xhigh"
+        val form = form()
+        form.load()
+        assertEquals("high", form.state.effort)
+        assertEquals("xhigh", prefs["agents.reasoning-effort.second"])
+    }
 }
