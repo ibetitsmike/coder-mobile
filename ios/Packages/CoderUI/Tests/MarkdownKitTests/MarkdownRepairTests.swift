@@ -32,18 +32,33 @@ struct MarkdownRepairTests {
         #expect(Self.blocks("![chart](https://coder.com/a.p").isEmpty)
     }
 
-    @Test func codeStaysAsItIs() {
-        let code = "```swift\nlet a = \"**b\" // [x](\n"
-        let parsed = MarkdownStreamParser().parse(code, options: MarkdownParseOptions())
-        #expect(parsed.blocks == parseMarkdown(code))
-        #expect(parsed.endsInOpenFence)
+    @Test(arguments: [
+        "```swift\nlet a = \"**b\" // [x](\n",
+        "~~~\na~b **c\n",
+        "~~~\na~b **c\n~~~\n\n    let x = \"**a~b\n\n    [y](",
+    ])
+    func codeStaysAsItIs(code: String) {
+        let parser = MarkdownStreamParser()
+        for end in code.indices {
+            let prefix = String(code[...end])
+            let parsed = parser.parse(prefix, options: MarkdownParseOptions())
+            #expect(parsed.blocks == parseMarkdown(prefix), "\(prefix)")
+        }
+    }
+
+    @Test func textAroundCodeIsRepaired() {
+        #expect(Self.blocks("20~25 **a**\n\n    b~c\n\nthen **d") == [
+            .paragraph([.text("20~25 "), .strong([.text("a")])]),
+            .code(language: nil, text: "b~c"),
+            .paragraph([.text("then "), .strong([.text("d")])]),
+        ])
     }
 
     /// Finished blocks keep the escapes they had while they grew, and only
-    /// the end of the text is closed. The first text is the one of
-    /// MarkdownRepairTest on Android.
+    /// the end of the text is closed. The first text follows
+    /// MarkdownRepairTest on Android, whose code line remend changes.
     @Test(arguments: [
-        "- >10 requests\n- >= 5 errors\n\nNext **20~25** and 30~35.\n\n```\n- >10 a~b\n```\n\n1. > 3 more\n\nLast\n\nMore",
+        "- >10 requests\n- >= 5 errors\n\nNext **20~25** and 30~35.\n\n```\na~b\n```\n\n1. > 3 more\n\nLast\n\nMore",
         "See [docs] and 20~25.\n\nA **bold** word\n\n[docs]: https://coder.com\n\n- >10 *more*\n\nend `code` here",
     ])
     func everyPrefixMatchesTheParseOfTheRepairedText(text: String) {

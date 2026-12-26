@@ -48,12 +48,14 @@ final class MarkdownStreamParser {
         let tail = text(source, from: finishedLength)
         let document = Document(parsing: tail, options: .disableSmartOpts)
         let children = Array(document.children)
-        let cut = finishedChildren(children, in: tail)
+        let lines = lineStarts(tail)
+        let starts = children.compactMap { $0.range.map { lines[$0.lowerBound.line - 1] } }
+        let cut = finishedChildren(children, starts: starts, lastLine: lines[lines.count - 1])
         // Source positions are relative to the tail, the text cmark parsed.
         let converter = MarkdownConverter(source: tail, options: options)
         if cut.count > 0 {
             let source = text(tail, to: cut.length)
-            let repaired = repair(source, true)
+            let repaired = repairing(tail, children[..<cut.count], starts: starts, in: 0..<cut.length, finished: true)
             finishedSource += repaired
             finishedLength += cut.length
             if !parsesWholeText {
@@ -63,7 +65,7 @@ final class MarkdownStreamParser {
             }
         }
         let growing = text(tail, from: cut.length)
-        let repaired = repair(growing, false)
+        let repaired = repairing(tail, children[cut.count...], starts: starts, in: cut.length..<tail.utf8.count, finished: false)
         let blocks = if parsesWholeText {
             parseMarkdown(finishedSource + repaired, options: options)
         } else if repaired == growing {
@@ -74,29 +76,41 @@ final class MarkdownStreamParser {
         return (blocks, endsInOpenFence(document, source: tail))
     }
 
-    /// How many of the top-level blocks of `tail` can no longer change, and
-    /// the UTF-8 length of their source.
-    private func finishedChildren(_ children: [any Markup], in tail: String) -> (count: Int, length: Int) {
-        var tail = tail
-        let lineStarts = tail.withUTF8 { bytes in
-            var starts = [0]
-            for index in bytes.indices {
-                let isReturn = bytes[index] == UInt8(ascii: "\r")
-                let endsLine = bytes[index] == UInt8(ascii: "\n")
-                    || isReturn && (index + 1 == bytes.count || bytes[index + 1] != UInt8(ascii: "\n"))
-                if endsLine { starts.append(index + 1) }
-            }
-            return starts
-        }
-        // A block the last line closed can open again as that line grows: "#"
-        // is an empty heading after a paragraph, "#x" continues the
-        // paragraph. So the last block that starts before the last line, and
-        // every block after it, still change.
-        let starts = children.compactMap { $0.range?.lowerBound.line }
-        guard starts.count == children.count, let cut = starts.lastIndex(where: { $0 < lineStarts.count }), cut > 0 else {
+    /// How many of the top-level blocks can no longer change, and the UTF-8
+    /// length of their source.
+    ///
+    /// A block the last line closed can open again as that line grows: "#"
+    /// is an empty heading after a paragraph, "#x" continues the paragraph.
+    /// So the last block that starts before the last line, and every block
+    /// after it, still change.
+    private func finishedChildren(_ children: [any Markup], starts: [Int], lastLine: Int) -> (count: Int, length: Int) {
+        guard starts.count == children.count, let cut = starts.lastIndex(where: { $0 < lastLine }), cut > 0 else {
             return (0, 0)
         }
-        return (cut, lineStarts[starts[cut] - 1])
+        return (cut, starts[cut])
+    }
+
+    /// The source of `children`, `range` of `tail`, repaired around its code
+    /// blocks: remend protects only backtick fences, and would add its
+    /// markers and escapes to other code.
+    private func repairing(
+        _ tail: String, _ children: ArraySlice<any Markup>, starts: [Int], in range: Range<Int>, finished: Bool
+    ) -> String {
+        guard starts.count >= children.endIndex, children.contains(where: { $0 is CodeBlock }) else {
+            return repair(text(tail, from: range.lowerBound, to: range.upperBound), finished)
+        }
+        var result = ""
+        var from = range.lowerBound
+        for index in children.indices {
+            let isLast = index == children.endIndex - 1
+            let isCode = children[index] is CodeBlock
+            guard isLast || children[index + 1] is CodeBlock != isCode else { continue }
+            let end = isLast ? range.upperBound : starts[index + 1]
+            let run = text(tail, from: from, to: end)
+            result += isCode ? run : repair(run, finished || !isLast)
+            from = end
+        }
+        return result
     }
 
     private func scanForWholeTextMarkers(_ source: inout String) {
@@ -111,6 +125,21 @@ final class MarkdownStreamParser {
             return false
         }
         scannedLength = source.utf8.count
+    }
+}
+
+/// The UTF-8 offset of each line, which ends as cmark's do.
+private func lineStarts(_ text: String) -> [Int] {
+    var text = text
+    return text.withUTF8 { bytes in
+        var starts = [0]
+        for index in bytes.indices {
+            let isReturn = bytes[index] == UInt8(ascii: "\r")
+            let endsLine = bytes[index] == UInt8(ascii: "\n")
+                || isReturn && (index + 1 == bytes.count || bytes[index + 1] != UInt8(ascii: "\n"))
+            if endsLine { starts.append(index + 1) }
+        }
+        return starts
     }
 }
 
