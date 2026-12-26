@@ -219,7 +219,7 @@ internal fun WorkspaceActions(
     confirming?.takeIf { it in available }?.let { action ->
         BuildConfirmation(builds, row, action, { confirming = null }) { submit(action) }
     }
-    if (selection.deleting) DeleteWorkspaceDialog(row, row.canOrphan(access), now, { selection.deleting = false }) { orphan ->
+    if (selection.deleting) DeleteWorkspaceDialog(row, row.displayName(controller.userId), row.canOrphan(access), now, { selection.deleting = false }) { orphan ->
         selection.deleting = false
         controller.submitDelete(row, orphan)
         if (!asPage) dismiss()
