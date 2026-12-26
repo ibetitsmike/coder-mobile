@@ -243,12 +243,13 @@ struct FileDiffContent: View {
 
     enum Segment: Identifiable, Equatable {
         case header(Int, String)
+        case hidden(Int, HiddenLines)
         case lines(Int, [DiffRow])
         case editor
 
         var id: Int {
             switch self {
-            case .header(let id, _), .lines(let id, _): id
+            case .header(let id, _), .hidden(let id, _), .lines(let id, _): id
             case .editor: -1
             }
         }
@@ -277,6 +278,8 @@ struct FileDiffContent: View {
                 switch segment {
                 case .header(_, let text):
                     DiffHunkHeaderView(text)
+                case .hidden:
+                    EmptyView()
                 case .lines(_, let rows):
                     lines(rows, emphasis: emphasis)
                 case .editor:
@@ -289,12 +292,13 @@ struct FileDiffContent: View {
 
     private enum Item: Identifiable {
         case header(Int, String)
+        case hidden(Int, HiddenLines)
         case row(DiffRow)
         case editor
 
         var id: Int {
             switch self {
-            case .header(let id, _): id
+            case .header(let id, _), .hidden(let id, _): id
             case .row(let row): row.id
             case .editor: -1
             }
@@ -308,6 +312,7 @@ struct FileDiffContent: View {
         let items: [Item] = segments.flatMap { segment -> [Item] in
             switch segment {
             case .header(let id, let text): [.header(id, text)]
+            case .hidden(let id, let hidden): [.hidden(id, hidden)]
             case .lines(_, let rows): rows.map(Item.row)
             case .editor: [.editor]
             }
@@ -317,6 +322,8 @@ struct FileDiffContent: View {
                 switch item {
                 case .header(_, let text):
                     DiffHunkHeaderView(text).keepsInView(width: viewport)
+                case .hidden:
+                    EmptyView()
                 case .row(let row):
                     rowView(row, emphasis: emphasis)
                 case .editor:
@@ -376,6 +383,11 @@ struct FileDiffContent: View {
                 segments.append(.header(index, text))
                 continue
             }
+            if case .hiddenLines(let index, let hidden) = row {
+                flush()
+                segments.append(.hidden(index, hidden))
+                continue
+            }
             run.append(row)
             if let end, row.refs.contains(end) {
                 flush()
@@ -398,7 +410,7 @@ struct FileDiffContent: View {
     @ViewBuilder
     private func rowView(_ row: DiffRow, emphasis: DiffEmphasis) -> some View {
         switch row {
-        case .hunkHeader:
+        case .hunkHeader, .hiddenLines:
             EmptyView()
         case .unified(_, let line):
             DiffLineView(line: line, number: line.newNumber ?? line.oldNumber, numberDigits: file.hunks.lineNumberDigits, isSelected: isSelected(line.ref), wraps: wraps, emphasis: emphasis.ranges(for: line))

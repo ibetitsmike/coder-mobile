@@ -305,7 +305,7 @@ final class InlineDiffViewController: UIViewController, UICollectionViewDelegate
         let end = commentBox.flatMap { $0.fileName == name ? DiffLineRef(side: $0.endSide, number: $0.end) : nil }
         return FileDiffContent.segments(rowsByFile[name] ?? [], editorAfter: end).flatMap { segment -> [Item] in
             switch segment {
-            case .header(let index, _): [.row(file, index)]
+            case .header(let index, _), .hidden(let index, _): [.row(file, index)]
             case .lines(_, let rows): rows.map { .row(file, $0.id) }
             case .editor: [.editor(file)]
             }
@@ -542,7 +542,7 @@ private struct InlineDiffRow: View {
                     .frame(width: Swift.max(viewport, width), alignment: .leading)
                     .frame(width: viewport, alignment: .leading)
             }
-        case .split:
+        case .split, .hiddenLines:
             EmptyView()
         }
     }

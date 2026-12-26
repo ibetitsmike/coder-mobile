@@ -35,20 +35,22 @@ extension DiffLine {
 /// One rendered row of a file diff.
 public enum DiffRow: Hashable, Sendable, Identifiable {
     case hunkHeader(index: Int, text: String)
+    case hiddenLines(index: Int, HiddenLines)
     case unified(index: Int, line: DiffLine)
     /// A split row: the pre-image line on the left, the post-image on the right.
     case split(index: Int, left: DiffLine?, right: DiffLine?)
 
     public var id: Int {
         switch self {
-        case .hunkHeader(let index, _), .unified(let index, _), .split(let index, _, _): index
+        case .hunkHeader(let index, _), .hiddenLines(let index, _): index
+        case .unified(let index, _), .split(let index, _, _): index
         }
     }
 
     /// The line refs this row shows.
     public var refs: [DiffLineRef] {
         switch self {
-        case .hunkHeader: []
+        case .hunkHeader, .hiddenLines: []
         case .unified(_, let line): line.ref.map { [$0] } ?? []
         case .split(_, let left, let right):
             [
@@ -72,9 +74,19 @@ extension GitFileDiff {
     /// change block's i-th deletion with its i-th addition; context lines
     /// show on both sides.
     public func rows(layout: DiffLayout) -> [DiffRow] {
+        rows(layout: layout, hidden: nil)
+    }
+
+    fileprivate func rows(layout: DiffLayout, hidden: [HiddenLines?]?) -> [DiffRow] {
         var rows: [DiffRow] = []
-        for hunk in hunks {
-            rows.append(.hunkHeader(index: rows.count, text: hunk.infoText))
+        for (hunkIndex, hunk) in hunks.enumerated() {
+            if let hidden {
+                if let hidden = hidden[hunkIndex] {
+                    rows.append(.hiddenLines(index: rows.count, hidden))
+                }
+            } else {
+                rows.append(.hunkHeader(index: rows.count, text: hunk.infoText))
+            }
             switch layout {
             case .unified:
                 for line in hunk.unifiedLines {
@@ -99,7 +111,16 @@ extension GitFileDiff {
                 }
             }
         }
+        if let hidden, let last = hidden[hunks.count] {
+            rows.append(.hiddenLines(index: rows.count, last))
+        }
         return rows
+    }
+}
+
+extension ExpandedDiff {
+    public func rows(layout: DiffLayout) -> [DiffRow] {
+        file.rows(layout: layout, hidden: hidden)
     }
 }
 

@@ -123,6 +123,51 @@ struct HiddenLinesTests {
         #expect(full.file.content(startLine: 48, endLine: 49, side: .additions) == "line 48\nline 49")
     }
 
+    @Test(arguments: [DiffLayout.unified, .split])
+    func rowsReplaceTheHunkHeader(_ layout: DiffLayout) throws {
+        let file = try #require(parseGitDiff(Self.stretchPatch).first)
+        let expanded = try #require(file.expanded(with: nil, opened: [:]))
+        let rows = expanded.rows(layout: layout)
+        guard let firstRow = rows.first, case .hiddenLines(_, let first) = firstRow else {
+            Issue.record("first row is not hidden lines")
+            return
+        }
+        #expect(first.count == 148)
+        guard let lastRow = rows.last, case .hiddenLines(_, let last) = lastRow else {
+            Issue.record("last row is not hidden lines")
+            return
+        }
+        #expect(last.count == nil)
+        #expect(!rows.contains { if case .hunkHeader = $0 { true } else { false } })
+        #expect(rows.enumerated().allSatisfy { $0.element.id == $0.offset })
+    }
+
+    @Test(arguments: [DiffLayout.unified, .split])
+    func rowsWithoutHiddenLines(_ layout: DiffLayout) throws {
+        let file = try #require(parseGitDiff(Self.stretchPatch).first)
+        let expanded = try #require(file.expanded(with: Self.stretchText, opened: Self.allOpened(for: file)))
+        let rows = expanded.rows(layout: layout)
+        #expect(!rows.contains { if case .hiddenLines = $0 { true } else { false } })
+        #expect(!rows.contains { if case .hunkHeader = $0 { true } else { false } })
+        guard let first = rows.first else {
+            Issue.record("no rows")
+            return
+        }
+        if layout == .unified {
+            guard case .unified(_, let line) = first else {
+                Issue.record("first row is not unified")
+                return
+            }
+            #expect(line.oldNumber == 1)
+        } else {
+            guard case .split(_, let left, _) = first else {
+                Issue.record("first row is not split")
+                return
+            }
+            #expect(left?.oldNumber == 1)
+        }
+    }
+
     private func diffWithHeader(_ header: String) -> GitFileDiff? {
         parseGitDiff("diff --git a/f b/f\n\(header)\n--- a/f\n+++ b/f\n@@ -1 +1 @@\n-a\n+b\n").first
     }
