@@ -1740,3 +1740,14 @@ the last chosen projects and the remembered scope. The differences:
   search scopes.
 - The full list has a search field but no organization groups.
 - Another window has its own project and does not keep it.
+
+### P71 iOS: the terminal's text size (2026-12-26)
+
+- A pinch changes the text size in whole points, from 8 to 32.
+  Every terminal on the device then uses it, also after a relaunch. Until then
+  the size follows Dynamic Type.
+- For VoiceOver the terminal is one adjustable element with its text size as the
+  value: a swipe up or down changes it. SwiftTerm 1.x has no VoiceOver support,
+  so the output itself is not read.
+- SwiftTerm 1.x soft resets the emulator when its font changes, so the app puts
+  the running program's modes back. The 2.0 pre-releases fix it.

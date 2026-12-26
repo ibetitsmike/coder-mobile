@@ -31,7 +31,14 @@ public struct TerminalScreen: View {
 
     public var body: some View {
         VStack(spacing: 0) {
-            TerminalSurface(host: host, generation: host.generation)
+            TerminalSurface(host: host, generation: host.generation, textSize: host.textSize.points)
+                // SwiftTerm has nothing for VoiceOver, which cannot pinch.
+                .accessibilityElement()
+                .accessibilityLabel(L10n.string("screen.label"))
+                .accessibilityValue(L10n.format("screen.textSize", Int(host.textSize.points)))
+                .accessibilityAdjustableAction { direction in
+                    host.textSize.set(host.textSize.points + (direction == .increment ? 1 : -1))
+                }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 12)
                 .background(CoderColor.surfacePrimary)
@@ -85,22 +92,61 @@ private struct CappedHeight: Layout {
     }
 }
 
-/// Hosts the current emulator view; a refresh or detach swaps it.
+/// Hosts the current emulator view; a refresh or detach swaps it. A pinch
+/// changes the text size.
 struct TerminalSurface: UIViewRepresentable {
     let host: TerminalHost
     let generation: Int
+    let textSize: CGFloat
 
     func makeUIView(context: Context) -> Container {
         let container = Container()
-        container.show(host.terminalView)
+        updateUIView(container, context: context)
         return container
     }
 
     func updateUIView(_ container: Container, context: Context) {
+        container.textSize = host.textSize
         container.show(host.terminalView)
+        host.applyTextSize()
     }
 
-    final class Container: UIView {
+    final class Container: UIView, UIGestureRecognizerDelegate {
+        var textSize: TerminalTextSize?
+        private var pinchStart: CGFloat = 0
+
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            let pinch = UIPinchGestureRecognizer(target: self, action: #selector(pinched))
+            pinch.delegate = self
+            addGestureRecognizer(pinch)
+        }
+
+        @available(*, unavailable)
+        required init?(coder: NSCoder) { fatalError() }
+
+        /// The emulator's own pan often starts before the fingers spread.
+        func gestureRecognizer(_: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+            other is UIPanGestureRecognizer && other.view?.isDescendant(of: self) == true
+        }
+
+        @objc private func pinched(_ pinch: UIPinchGestureRecognizer) {
+            guard let textSize else { return }
+            switch pinch.state {
+            case .began:
+                pinchStart = textSize.points
+                // Stop a scroll or a mouse drag that the same fingers began.
+                for case let pan as UIPanGestureRecognizer in subviews.flatMap({ $0.gestureRecognizers ?? [] }) where pan.isEnabled {
+                    pan.isEnabled = false
+                    pan.isEnabled = true
+                }
+            case .changed:
+                textSize.set(pinchStart * pinch.scale)
+            default:
+                break
+            }
+        }
+
         func show(_ view: UIView) {
             guard view.superview !== self else { return }
             subviews.forEach { $0.removeFromSuperview() }

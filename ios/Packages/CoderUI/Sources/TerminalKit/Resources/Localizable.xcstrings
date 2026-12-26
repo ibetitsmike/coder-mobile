@@ -253,6 +253,28 @@
           }
         }
       }
+    },
+    "screen.label": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminal"
+          }
+        }
+      }
+    },
+    "screen.textSize": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text size %lld"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
