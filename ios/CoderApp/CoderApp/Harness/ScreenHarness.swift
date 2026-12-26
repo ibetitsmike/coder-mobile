@@ -635,6 +635,12 @@ enum ScreenHarness {
         Route(ids: ["DuoOpen-PortsSheet"]) { _ in
             AnyView(HarnessRegular(variant: .workspaces, ports: HarnessPorts(fixture: .shared)))
         },
+        Route(ids: ["Debug-CreateWorkspace-Templates"]) { _ in
+            AnyView(HarnessCreateWorkspace(opensForm: false))
+        },
+        Route(ids: ["Debug-CreateWorkspace"]) { _ in
+            AnyView(HarnessCreateWorkspace(opensForm: true))
+        },
         Route(ids: ["Debug-BuildHistory-Entry"]) { _ in
             AnyView(HarnessWorkspaces(variant: .detail("coder-dev-jordan"), builds: HarnessBuilds(opens: .nothing)))
         },

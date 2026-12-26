@@ -42,13 +42,13 @@ struct WorkspaceParametersModelTests {
         )
         #expect(model.phase == .loading)
         model.load()
-        await until { model.rows.count == 1 }
+        await until { model.form.rows.count == 1 }
         #expect(log.calls == [
             "read \(workspace.latestBuild.id)",
             "evaluate \(workspace.latestBuild.templateVersionID) \(workspace.ownerID) region=eu",
         ])
-        #expect(model.rows.first?.title == "Region")
-        #expect(model.rows.first?.value == "eu")
+        #expect(model.form.rows.first?.title == "Region")
+        #expect(model.form.rows.first?.value == "eu")
     }
 
     @Test("An option's value shows as the option's name, a multi-select's as each name")
@@ -62,9 +62,9 @@ struct WorkspaceParametersModelTests {
             PreviewParameter(name: "regions", ephemeral: false, value: NullHCLString(value: "[\"us\",\"eu\"]", valid: true), options: options, formType: "multi-select"),
         ])
         model.load()
-        await until { model.rows.count == 2 }
-        #expect(model.rows.map(\.value) == ["Europe", "United States, Europe"])
-        #expect(model.rows.first?.title == "region")
+        await until { model.form.rows.count == 2 }
+        #expect(model.form.rows.map(\.value) == ["Europe", "United States, Europe"])
+        #expect(model.form.rows.first?.title == "region")
     }
 
     @Test("A masked value is never shown, and VoiceOver says it is hidden")
@@ -77,12 +77,12 @@ struct WorkspaceParametersModelTests {
             PreviewParameter(name: "empty", ephemeral: false),
         ])
         model.load()
-        await until { model.rows.count == 2 }
-        let masked = try #require(model.rows.first)
+        await until { model.form.rows.count == 2 }
+        let masked = try #require(model.form.rows.first)
         #expect(masked.masked)
         #expect(masked.accessibilityValue == "Value hidden")
         #expect(!masked.accessibilityValue.contains("s3cret"))
-        #expect(model.rows.last?.accessibilityValue == "No value")
+        #expect(model.form.rows.last?.accessibilityValue == "No value")
     }
 
     @Test("Immutable and ephemeral parameters carry their badges, required its mark")
@@ -92,10 +92,10 @@ struct WorkspaceParametersModelTests {
             PreviewParameter(name: "debug", ephemeral: true),
         ])
         model.load()
-        await until { model.rows.count == 2 }
-        #expect(model.rows.map(\.immutable) == [true, false])
-        #expect(model.rows.map(\.ephemeral) == [false, true])
-        #expect(model.rows.map(\.required) == [true, false])
+        await until { model.form.rows.count == 2 }
+        #expect(model.form.rows.map(\.immutable) == [true, false])
+        #expect(model.form.rows.map(\.ephemeral) == [false, true])
+        #expect(model.form.rows.map(\.required) == [true, false])
     }
 
     @Test("Rows follow the evaluation's order field, ties in the order it returned them")
@@ -106,8 +106,8 @@ struct WorkspaceParametersModelTests {
             PreviewParameter(name: "b", ephemeral: false, order: 1),
         ])
         model.load()
-        await until { model.rows.count == 3 }
-        #expect(model.rows.map(\.name) == ["a", "b", "c"])
+        await until { model.form.rows.count == 3 }
+        #expect(model.form.rows.map(\.name) == ["a", "b", "c"])
     }
 
     @Test("A template without parameters loads empty")
@@ -115,7 +115,7 @@ struct WorkspaceParametersModelTests {
         let model = try model()
         model.load()
         await until { model.phase == .loaded }
-        #expect(model.rows.isEmpty)
+        #expect(model.form.rows.isEmpty)
     }
 
     @Test("A failed read shows the server's message, else a fallback, and Retry reads again")

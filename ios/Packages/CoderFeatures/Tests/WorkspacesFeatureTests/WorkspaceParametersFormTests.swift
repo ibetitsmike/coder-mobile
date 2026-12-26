@@ -185,14 +185,14 @@ struct WorkspaceParametersFormTests {
         await loaded(h)
         #expect(h.model.isForm)
         #expect(h.model.canEdit)
-        #expect(h.model.rows.map(\.control) == [
+        #expect(h.model.form.rows.map(\.control) == [
             .text(masked: false), .number(min: 2, max: 16), .dropdown(Self.parameters()[2].options), .toggle, .slider(min: 4, max: 32),
             .text(masked: false), .text(masked: true),
         ])
-        #expect(h.model.rows.map(\.disabled) == [false, false, false, false, false, true, false])
+        #expect(h.model.form.rows.map(\.disabled) == [false, false, false, false, false, true, false])
         #expect(!h.model.needsDashboard)
 
-        let control = WorkspaceParametersModel.control
+        let control = ParameterForm.control
         #expect(control(PreviewParameter(name: "a", ephemeral: false, formType: "textarea", styling: .init(maskInput: true))) == .textArea(masked: true))
         #expect(control(PreviewParameter(name: "a", ephemeral: false, formType: "radio")) == .radio([]))
         #expect(control(PreviewParameter(name: "a", ephemeral: false, formType: "checkbox", styling: .init(label: "Agree"))) == .checkbox(label: "Agree"))
@@ -212,9 +212,9 @@ struct WorkspaceParametersFormTests {
         #expect(!h.model.isForm)
         #expect(!h.model.canEdit)
         #expect(h.model.needsDashboard)
-        #expect(h.model.rows.allSatisfy { $0.control == .readOnly && $0.disabled })
-        h.model.setValue("dev", for: "branch")
-        #expect(h.model.value("branch") == "main")
+        #expect(h.model.form.rows.allSatisfy { $0.control == .readOnly && $0.disabled })
+        h.model.form.setValue("dev", for: "branch")
+        #expect(h.model.form.value("branch") == "main")
     }
 
     @Test("List fields are part of the form, so it needs no dashboard link; an unknown form type still does")
@@ -243,7 +243,7 @@ struct WorkspaceParametersFormTests {
         let gate = SleepGate()
         let h = harness(try Fixture.workspace(), sleep: { await gate.sleep($0) })
         await loaded(h)
-        h.model.setValue("dev", for: "branch")
+        h.model.form.setValue("dev", for: "branch")
         await until { gate.pending == 1 }
         #expect(gate.durations == [.milliseconds(500)])
         #expect(h.evaluator.requests.count == 1)
@@ -252,10 +252,10 @@ struct WorkspaceParametersFormTests {
         #expect(h.evaluator.requests.last?["branch"] == "dev")
         #expect(h.evaluator.requests.last?["token"] == "s3cret")
 
-        h.model.setValue("true", for: "jetbrains")
+        h.model.form.setValue("true", for: "jetbrains")
         await until { h.evaluator.requests.count == 3 }
         #expect(gate.durations.count == 1)
-        #expect(h.model.value("jetbrains") == "true")
+        #expect(h.model.form.value("jetbrains") == "true")
     }
 
     @Test("A late response cannot overwrite a value the user just typed")
@@ -274,38 +274,38 @@ struct WorkspaceParametersFormTests {
 
         // The switch goes out as request 2. While it is out, the user types
         // a branch, whose request waits for the debounce.
-        h.model.setValue("true", for: "jetbrains")
+        h.model.form.setValue("true", for: "jetbrains")
         await until { evaluator.isWaiting(2) }
-        h.model.setValue("feature", for: "branch")
+        h.model.form.setValue("feature", for: "branch")
         await until { gate.pending == 1 }
         // Request 2's answer holds the old branch. It is the newest answer,
         // so it is applied, but the edited branch keeps the typed value.
         inputs["jetbrains"] = "true"
         evaluator.respond(2, answer("2"))
-        await until { h.model.diagnostics.first?.summary == "2" }
-        #expect(h.model.value("branch") == "feature")
+        await until { h.model.form.diagnostics.first?.summary == "2" }
+        #expect(h.model.form.value("branch") == "feature")
         #expect(!h.model.canSubmit)
 
         // Request 3 carries the branch, request 4 a CPU count the server
         // rejects. Request 3's answer arrives after request 4's.
         gate.release()
         await until { evaluator.isWaiting(3) }
-        h.model.setValue("40", for: "cpu")
+        h.model.form.setValue("40", for: "cpu")
         await until { gate.pending == 1 }
         gate.release()
         await until { evaluator.isWaiting(4) }
         inputs["branch"] = "feature"
         inputs["cpu"] = "40"
         evaluator.respond(4, answer("4"))
-        await until { h.model.diagnostics.first?.summary == "4" }
+        await until { h.model.form.diagnostics.first?.summary == "4" }
         inputs["cpu"] = "4"
         inputs["branch"] = "main"
         evaluator.respond(3, answer("3"))
         try await Task.sleep(for: .milliseconds(50))
-        #expect(h.model.diagnostics.first?.summary == "4")
-        #expect(h.model.value("branch") == "feature")
-        #expect(h.model.value("cpu") == "40")
-        #expect(h.model.rows.first { $0.name == "cpu" }?.diagnostics.map(\.detail) == ["Between 2 and 16"])
+        #expect(h.model.form.diagnostics.first?.summary == "4")
+        #expect(h.model.form.value("branch") == "feature")
+        #expect(h.model.form.value("cpu") == "40")
+        #expect(h.model.form.rows.first { $0.name == "cpu" }?.diagnostics.map(\.detail) == ["Between 2 and 16"])
         #expect(!h.model.canSubmit)
     }
 
@@ -315,26 +315,26 @@ struct WorkspaceParametersFormTests {
         let h = harness(try stopped(), sleep: { await gate.sleep($0) })
         await loaded(h)
         #expect(h.model.canSubmit)
-        h.model.setValue("dev", for: "branch")
+        h.model.form.setValue("dev", for: "branch")
         #expect(!h.model.canSubmit)
         await until { gate.pending == 1 }
         gate.release()
         await until { h.model.canSubmit }
 
         let number = Self.parameters()[1]
-        #expect(WorkspaceParametersModel.passesValidation(number, value: "16"))
-        #expect(!WorkspaceParametersModel.passesValidation(number, value: "17"))
-        #expect(!WorkspaceParametersModel.passesValidation(number, value: ""))
+        #expect(ParameterForm.passesValidation(number, value: "16"))
+        #expect(!ParameterForm.passesValidation(number, value: "17"))
+        #expect(!ParameterForm.passesValidation(number, value: ""))
         // As `Number("x")`: no comparison fails, the server's diagnostic reports it.
-        #expect(WorkspaceParametersModel.passesValidation(number, value: "x"))
+        #expect(ParameterForm.passesValidation(number, value: "x"))
         let branch = PreviewParameter(name: "b", ephemeral: false, validations: [PreviewParameterValidation(error: "e", regex: "^[a-z]+$")])
-        #expect(WorkspaceParametersModel.passesValidation(branch, value: "dev"))
-        #expect(!WorkspaceParametersModel.passesValidation(branch, value: "Dev"))
-        #expect(WorkspaceParametersModel.passesValidation(branch, value: ""))
+        #expect(ParameterForm.passesValidation(branch, value: "dev"))
+        #expect(!ParameterForm.passesValidation(branch, value: "Dev"))
+        #expect(ParameterForm.passesValidation(branch, value: ""))
 
-        h.model.apply(DynamicParametersResponse(id: 0, diagnostics: [FriendlyDiagnostic(severity: .warning, summary: "w")], parameters: Self.parameters(["branch": "dev"])))
+        h.model.form.apply(DynamicParametersResponse(id: 0, diagnostics: [FriendlyDiagnostic(severity: .warning, summary: "w")], parameters: Self.parameters(["branch": "dev"])))
         #expect(h.model.canSubmit)
-        h.model.apply(DynamicParametersResponse(id: 0, diagnostics: [FriendlyDiagnostic(severity: .error, summary: "e")], parameters: Self.parameters(["branch": "dev"])))
+        h.model.form.apply(DynamicParametersResponse(id: 0, diagnostics: [FriendlyDiagnostic(severity: .error, summary: "e")], parameters: Self.parameters(["branch": "dev"])))
         #expect(!h.model.canSubmit)
     }
 
@@ -347,8 +347,8 @@ struct WorkspaceParametersFormTests {
         })
         await loaded(h)
         #expect(evaluator.requests.first?["region"] == "mars")
-        #expect(h.model.value("region") == "eu")
-        #expect(h.model.value("branch") == "dev")
+        #expect(h.model.form.value("region") == "eu")
+        #expect(h.model.form.value("branch") == "dev")
     }
 
     // MARK: Submit
@@ -480,7 +480,7 @@ struct WorkspaceParametersFormTests {
         #expect(h.model.isForm)
         #expect(!h.model.canEdit)
         #expect(!h.model.canSubmit)
-        #expect(h.model.rows.allSatisfy { $0.disabled })
+        #expect(h.model.form.rows.allSatisfy { $0.disabled })
     }
 
     // MARK: Another version
@@ -512,7 +512,7 @@ struct WorkspaceParametersFormTests {
         #expect(h.log.calls.contains("evaluate v13-id"))
         #expect(h.log.calls.contains("version v13-id"))
         #expect(h.model.versionNote == "Updating to template version v13.")
-        h.model.setValue("us", for: "region")
+        h.model.form.setValue("us", for: "region")
         await until { h.model.canSubmit }
         h.model.submit()
         await until { h.model.finished }
@@ -555,8 +555,8 @@ struct WorkspaceParametersFormTests {
         let h = nextVersionHarness(try stopped())
         await loaded(h)
         #expect(h.evaluator.requests.first?["jetbrains"] == "false")
-        #expect(!h.model.rows.contains { $0.name == "jetbrains" })
-        h.model.setValue("us", for: "region")
+        #expect(!h.model.form.rows.contains { $0.name == "jetbrains" })
+        h.model.form.setValue("us", for: "region")
         await until { h.model.canSubmit }
         h.model.submit()
         await until { h.model.finished }
@@ -567,24 +567,24 @@ struct WorkspaceParametersFormTests {
     func droppedOptionNeedsNewChoice() async throws {
         let h = nextVersionHarness(try stopped())
         await loaded(h)
-        let region = try #require(h.model.rows.first { $0.name == "region" })
+        let region = try #require(h.model.form.rows.first { $0.name == "region" })
         #expect(region.diagnostics.map(\.summary) == ["Value must be a valid option"])
         #expect(!h.model.canSubmit)
         #expect(!h.model.isBlocked)
-        h.model.setValue("us", for: "region")
+        h.model.form.setValue("us", for: "region")
         await until { h.model.canSubmit }
-        #expect(h.model.rows.first { $0.name == "region" }?.diagnostics.isEmpty == true)
+        #expect(h.model.form.rows.first { $0.name == "region" }?.diagnostics.isEmpty == true)
     }
 
     @Test("A new immutable parameter takes its default and is not submitted")
     func newImmutableTakesDefault() async throws {
         let h = nextVersionHarness(try stopped())
         await loaded(h)
-        #expect(h.model.value("tier") == "standard")
-        #expect(h.model.rows.first { $0.name == "tier" }?.disabled == true)
-        h.model.setValue("premium", for: "tier")
-        #expect(h.model.value("tier") == "standard")
-        h.model.setValue("us", for: "region")
+        #expect(h.model.form.value("tier") == "standard")
+        #expect(h.model.form.rows.first { $0.name == "tier" }?.disabled == true)
+        h.model.form.setValue("premium", for: "tier")
+        #expect(h.model.form.value("tier") == "standard")
+        h.model.form.setValue("us", for: "region")
         await until { h.model.canSubmit }
         h.model.submit()
         await until { h.model.finished }
@@ -604,7 +604,7 @@ struct WorkspaceParametersFormTests {
         let h = harness(try stopped(), requestedVersionID: "v13-id", evaluator: evaluator)
         await loaded(h)
         #expect(h.model.isBlocked)
-        h.model.setValue("us", for: "region")
+        h.model.form.setValue("us", for: "region")
         await until { h.evaluator.requests.count == 2 }
         #expect(h.model.isBlocked)
         #expect(!h.model.canSubmit)
@@ -629,12 +629,12 @@ struct WorkspaceParametersFormTests {
             $0.buildParameters = { _ in Self.built + [WorkspaceBuildParameter(name: "clean_cache", value: "false")] }
         })
         await loaded(h)
-        #expect(h.model.value("clean_cache") == "false")
-        let row = try #require(h.model.rows.first { $0.name == "clean_cache" })
+        #expect(h.model.form.value("clean_cache") == "false")
+        let row = try #require(h.model.form.rows.first { $0.name == "clean_cache" })
         #expect(row.ephemeral)
         #expect(row.control == .toggle)
         #expect(!row.disabled)
-        h.model.setValue("true", for: "clean_cache")
+        h.model.form.setValue("true", for: "clean_cache")
         await until { h.evaluator.requests.count == 2 }
         await until { h.model.canSubmit }
         h.model.submit()
@@ -679,12 +679,12 @@ struct WorkspaceParametersFormTests {
         let gate = SleepGate()
         let h = try listHarness([WorkspaceBuildParameter(name: "ides", value: #"["vscode"]"#)], sleep: { await gate.sleep($0) })
         await loaded(h)
-        #expect(h.model.rows.first?.control == .multiSelect(Self.ideOptions))
-        h.model.toggleOption("https://coder.com/docs", for: "ides")
-        h.model.toggleOption("jetbrains", for: "ides")
-        #expect(h.model.value("ides") == #"["vscode","https://coder.com/docs","jetbrains"]"#)
-        h.model.toggleOption("vscode", for: "ides")
-        #expect(h.model.value("ides") == #"["https://coder.com/docs","jetbrains"]"#)
+        #expect(h.model.form.rows.first?.control == .multiSelect(Self.ideOptions))
+        h.model.form.toggleOption("https://coder.com/docs", for: "ides")
+        h.model.form.toggleOption("jetbrains", for: "ides")
+        #expect(h.model.form.value("ides") == #"["vscode","https://coder.com/docs","jetbrains"]"#)
+        h.model.form.toggleOption("vscode", for: "ides")
+        #expect(h.model.form.value("ides") == #"["https://coder.com/docs","jetbrains"]"#)
         // Each change replaces the one not yet sent; none waits.
         await until { h.evaluator.requests.count == 2 }
         #expect(gate.pending == 0)
@@ -699,9 +699,9 @@ struct WorkspaceParametersFormTests {
     func multiSelectKeepsUnknownValueAsChip() async throws {
         let h = try listHarness([WorkspaceBuildParameter(name: "ides", value: #"["jetbrains","emacs"]"#)])
         await loaded(h)
-        #expect(WorkspaceParametersModel.listValues(h.model.value("ides")) == ["jetbrains", "emacs"])
-        h.model.removeListValue("emacs", for: "ides")
-        #expect(h.model.value("ides") == #"["jetbrains"]"#)
+        #expect(ParameterForm.listValues(h.model.form.value("ides")) == ["jetbrains", "emacs"])
+        h.model.form.removeListValue("emacs", for: "ides")
+        #expect(h.model.form.value("ides") == #"["jetbrains"]"#)
     }
 
     @Test("A tag-select adds a tag for each comma, on Return and when the field is left, trimmed")
@@ -709,15 +709,15 @@ struct WorkspaceParametersFormTests {
         let gate = SleepGate()
         let h = try listHarness([], sleep: { await gate.sleep($0) })
         await loaded(h)
-        #expect(h.model.rows.last?.control == .tags)
-        h.model.setTagDraft("alpha, beta ,gam", for: "labels")
-        #expect(h.model.tagDrafts["labels"] == "gam")
-        #expect(h.model.value("labels") == #"["alpha","beta"]"#)
-        h.model.commitTagDraft(for: "labels")
-        #expect(h.model.value("labels") == #"["alpha","beta","gam"]"#)
-        #expect(h.model.tagDrafts["labels"] == nil)
-        h.model.addTag(" gamma ", for: "labels")
-        #expect(h.model.value("labels") == #"["alpha","beta","gam","gamma"]"#)
+        #expect(h.model.form.rows.last?.control == .tags)
+        h.model.form.setTagDraft("alpha, beta ,gam", for: "labels")
+        #expect(h.model.form.tagDrafts["labels"] == "gam")
+        #expect(h.model.form.value("labels") == #"["alpha","beta"]"#)
+        h.model.form.commitTagDraft(for: "labels")
+        #expect(h.model.form.value("labels") == #"["alpha","beta","gam"]"#)
+        #expect(h.model.form.tagDrafts["labels"] == nil)
+        h.model.form.addTag(" gamma ", for: "labels")
+        #expect(h.model.form.value("labels") == #"["alpha","beta","gam","gamma"]"#)
         await until { h.evaluator.requests.count == 2 }
         #expect(gate.pending == 0)
     }
@@ -726,10 +726,10 @@ struct WorkspaceParametersFormTests {
     func tagSelectSkipsEmptyAndDuplicateTags() async throws {
         let h = try listHarness([WorkspaceBuildParameter(name: "labels", value: #"["ios"]"#)])
         await loaded(h)
-        h.model.setTagDraft(",,ios,", for: "labels")
-        #expect(h.model.tagDrafts["labels"] == "")
-        h.model.addTag("   ", for: "labels")
-        #expect(h.model.value("labels") == #"["ios"]"#)
+        h.model.form.setTagDraft(",,ios,", for: "labels")
+        #expect(h.model.form.tagDrafts["labels"] == "")
+        h.model.form.addTag("   ", for: "labels")
+        #expect(h.model.form.value("labels") == #"["ios"]"#)
         #expect(h.evaluator.requests.count == 1)
     }
 
@@ -737,56 +737,56 @@ struct WorkspaceParametersFormTests {
     func tagSelectRemovesTappedChip() async throws {
         let h = try listHarness([WorkspaceBuildParameter(name: "labels", value: #"["ios","beta","ops"]"#)])
         await loaded(h)
-        h.model.removeListValue("beta", for: "labels")
-        #expect(h.model.value("labels") == #"["ios","ops"]"#)
+        h.model.form.removeListValue("beta", for: "labels")
+        #expect(h.model.form.value("labels") == #"["ios","ops"]"#)
     }
 
     @Test("A list value that is no JSON array starts empty")
     func listValueThatIsNotJSONStartsEmpty() async throws {
         let h = try listHarness([WorkspaceBuildParameter(name: "labels", value: "ios, beta")])
         await loaded(h)
-        #expect(WorkspaceParametersModel.listValues(h.model.value("labels")).isEmpty)
-        h.model.addTag("ops", for: "labels")
-        #expect(h.model.value("labels") == #"["ops"]"#)
+        #expect(ParameterForm.listValues(h.model.form.value("labels")).isEmpty)
+        h.model.form.addTag("ops", for: "labels")
+        #expect(h.model.form.value("labels") == #"["ops"]"#)
     }
 
     @Test("Immutable list fields take no input, the tag field included, unlike the web's TagInput")
     func immutableListFieldsTakeNoInput() async throws {
         let h = try listHarness([WorkspaceBuildParameter(name: "labels", value: #"["ios"]"#)], immutable: true)
         await loaded(h)
-        #expect(h.model.rows.allSatisfy { $0.disabled })
-        h.model.toggleOption("jetbrains", for: "ides")
-        h.model.addTag("beta", for: "labels")
-        #expect(h.model.value("ides") == #"["vscode"]"#)
-        #expect(h.model.value("labels") == #"["ios"]"#)
+        #expect(h.model.form.rows.allSatisfy { $0.disabled })
+        h.model.form.toggleOption("jetbrains", for: "ides")
+        h.model.form.addTag("beta", for: "labels")
+        #expect(h.model.form.value("ides") == #"["vscode"]"#)
+        #expect(h.model.form.value("labels") == #"["ios"]"#)
     }
 
     @Test("Submit adds the text still typed in a tag field, before a start and before the restart confirmation")
     func submitAddsPendingTagText() async throws {
         let stopped = try listHarness([WorkspaceBuildParameter(name: "labels", value: #"["alpha"]"#)])
         await loaded(stopped)
-        stopped.model.setTagDraft(" beta ", for: "labels")
+        stopped.model.form.setTagDraft(" beta ", for: "labels")
         await until { stopped.model.canSubmit }
         stopped.model.submit()
-        #expect(stopped.model.tagDrafts.isEmpty)
+        #expect(stopped.model.form.tagDrafts.isEmpty)
         // The added tag is evaluated too, so the start is not the last call.
         await until { stopped.model.finished }
         #expect(stopped.log.calls.last { $0.hasPrefix("start") }?.hasSuffix(#"labels=["alpha","beta"]"#) == true)
 
         let running = try listHarness([WorkspaceBuildParameter(name: "labels", value: #"["alpha"]"#)], running: true)
         await loaded(running)
-        running.model.setTagDraft("beta", for: "labels")
+        running.model.form.setTagDraft("beta", for: "labels")
         await until { running.model.canSubmit }
         running.model.submit()
         #expect(running.model.confirmingRestart)
-        #expect(running.model.value("labels") == #"["alpha","beta"]"#)
+        #expect(running.model.form.value("labels") == #"["alpha","beta"]"#)
         running.model.confirmRestart()
         await until { running.model.finished }
         #expect(running.log.calls.last { $0.hasPrefix("start") }?.hasSuffix(#"labels=["alpha","beta"]"#) == true)
 
         let duplicate = try listHarness([WorkspaceBuildParameter(name: "labels", value: #"["alpha"]"#)])
         await loaded(duplicate)
-        duplicate.model.setTagDraft("alpha", for: "labels")
+        duplicate.model.form.setTagDraft("alpha", for: "labels")
         await until { duplicate.model.canSubmit }
         duplicate.model.submit()
         await until { duplicate.model.finished }

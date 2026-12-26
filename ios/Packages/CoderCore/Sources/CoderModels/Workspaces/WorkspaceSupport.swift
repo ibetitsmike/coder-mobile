@@ -24,6 +24,13 @@ public struct Template: Codable, Hashable, Sendable, Identifiable {
     /// `max_port_share_level`: the widest level a port of this template's
     /// workspaces may be shared at.
     public var maxPortShareLevel: WorkspaceAgentPortShareLevel?
+    public var description: String?
+    /// `active_user_count`: below zero while the server has no count.
+    public var activeUserCount: Int?
+    public var useClassicParameterFlow: Bool?
+
+    /// `display_name || name`.
+    public var title: String { displayName.isEmpty ? name : displayName }
 
     public init(
         id: String,
@@ -39,7 +46,10 @@ public struct Template: Codable, Hashable, Sendable, Identifiable {
         deprecationMessage: String = "",
         requireActiveVersion: Bool = false,
         allowUserCancelWorkspaceJobs: Bool = false,
-        maxPortShareLevel: WorkspaceAgentPortShareLevel? = nil
+        maxPortShareLevel: WorkspaceAgentPortShareLevel? = nil,
+        description: String? = nil,
+        activeUserCount: Int? = nil,
+        useClassicParameterFlow: Bool? = nil
     ) {
         self.id = id
         self.organizationID = organizationID
@@ -55,6 +65,9 @@ public struct Template: Codable, Hashable, Sendable, Identifiable {
         self.requireActiveVersion = requireActiveVersion
         self.allowUserCancelWorkspaceJobs = allowUserCancelWorkspaceJobs
         self.maxPortShareLevel = maxPortShareLevel
+        self.description = description
+        self.activeUserCount = activeUserCount
+        self.useClassicParameterFlow = useClassicParameterFlow
     }
 
     /// `build_time_stats[transition]` (`TemplateBuildTimeStats`).
@@ -77,6 +90,9 @@ public struct Template: Codable, Hashable, Sendable, Identifiable {
         case requireActiveVersion = "require_active_version"
         case allowUserCancelWorkspaceJobs = "allow_user_cancel_workspace_jobs"
         case maxPortShareLevel = "max_port_share_level"
+        case description
+        case activeUserCount = "active_user_count"
+        case useClassicParameterFlow = "use_classic_parameter_flow"
     }
 }
 

@@ -94,6 +94,17 @@ extension DemoServer {
             let inputs = (request.json?["inputs"]?.objectValue ?? [:]).compactMapValues(\.stringValue)
             return .json(DemoParameters.evaluate(path[0], inputs) ?? DynamicParametersResponse(id: 0, parameters: []))
         }
+        if let path = request.match("GET", "/api/v2/templateversions/*/presets") {
+            guard state.value.json["template-versions"]?[path[0]] != nil else { return .resourceNotFound }
+            return .json(DemoParameters.presets(path[0]))
+        }
+        if let path = request.match("GET", "/api/v2/templateversions/*/external-auth") {
+            guard state.value.json["template-versions"]?[path[0]] != nil else { return .resourceNotFound }
+            return .json([TemplateVersionExternalAuth]())
+        }
+        if let path = request.match("POST", "/api/v2/users/*/workspaces") {
+            return owns(path[0]) ? createWorkspace(request) : .forbidden
+        }
         if request.match("GET", "/api/v2/regions") != nil { return fixture("regions") }
         if request.match("GET", "/api/v2/deployment/ssh") != nil { return fixture("deployment-ssh") }
         if let path = request.match("GET", "/api/v2/organizations/*/members/*/workspace-quota") {
@@ -186,16 +197,53 @@ extension DemoServer {
                 }
                 values = resolved.values
             }
-            let build = state.beginBuild(index, transition: transition, versionID: versionID, now: now)
-            let buildID = build["id"]?.stringValue ?? ""
-            if !values.isEmpty { state.buildParameters[buildID] = values }
-            state.runningBuilds[id] = Task { [weak self] in
-                guard let self else { return }
-                do { try await sleep(pacing.build) } catch { return }
-                let now = self.now()
-                self.state.withLock { $0.finishBuild(workspaceID: id, buildID: buildID, now: now) }
+            return .json(run(transition, index, versionID: versionID, values: values, now: now, state: &state), status: 201)
+        }
+    }
+
+    /// Begins a build that ends by itself.
+    private func run(
+        _ transition: String, _ index: Int, versionID: String?, values: [WorkspaceBuildParameter], now: Date, state: inout DemoState
+    ) -> JSONValue {
+        let id = state.workspaces[index]["id"]?.stringValue ?? ""
+        let build = state.beginBuild(index, transition: transition, versionID: versionID, now: now)
+        let buildID = build["id"]?.stringValue ?? ""
+        if !values.isEmpty { state.buildParameters[buildID] = values }
+        state.runningBuilds[id] = Task { [weak self] in
+            guard let self else { return }
+            do { try await sleep(pacing.build) } catch { return }
+            let now = self.now()
+            self.state.withLock { $0.finishBuild(workspaceID: id, buildID: buildID, now: now) }
+        }
+        return build
+    }
+
+    /// `POST /api/v2/users/{user}/workspaces`: a workspace like the
+    /// template's first one, with its first build running. The errors are
+    /// the server's (`coderd/workspaces.go` `createWorkspace`).
+    private func createWorkspace(_ request: DemoRequest) -> DemoResponse {
+        guard let body = request.json, let name = body["name"]?.stringValue,
+              let versionID = body["template_version_id"]?.stringValue else { return .invalidBody }
+        let requested = (body["rich_parameter_values"]?.arrayValue ?? []).compactMap { item in
+            item["name"]?.stringValue.flatMap { name in item["value"]?.stringValue.map { WorkspaceBuildParameter(name: name, value: $0) } }
+        }
+        let now = now()
+        return state.withLock { state in
+            let taken = state.workspaces.contains {
+                $0["name"]?.stringValue?.lowercased() == name.lowercased() && $0["latest_build"]?["status"]?.stringValue != "deleted"
             }
-            return .json(build, status: 201)
+            guard !taken else {
+                return .error(409, "Workspace \"\(name)\" already exists.", validations: [
+                    ValidationError(field: "name", detail: "This value is already in use and should be unique."),
+                ])
+            }
+            let resolved = DemoParameters.resolve(versionID, previous: [], requested: requested)
+            guard resolved.errors.isEmpty else {
+                return .error(400, "Unable to validate parameters", validations: resolved.errors)
+            }
+            guard let index = state.addWorkspace(named: name, versionID: versionID, now: now) else { return .resourceNotFound }
+            _ = run("start", index, versionID: versionID, values: resolved.values, now: now, state: &state)
+            return .json(state.workspaces[index], status: 201)
         }
     }
 }
@@ -231,6 +279,43 @@ extension DemoState {
         publishWorkspace(index)
     }
 
+    /// Adds a workspace without a build, its agent waiting for the first
+    /// one: a copy of the template's first workspace under new IDs.
+    mutating func addWorkspace(named name: String, versionID: String, now: Date) -> Int? {
+        guard let source = originalWorkspaces.first(where: { $0["template_active_version_id"]?.stringValue == versionID }),
+              let sourceID = source["id"]?.stringValue, let sourceName = source["name"]?.stringValue else { return nil }
+        let running = (source["latest_build"]?["resources"]?.arrayValue ?? []).flatMap { $0["agents"]?.arrayValue ?? [] }
+        let agents = running.isEmpty ? parkedAgents[sourceID] ?? [] : running
+        let id = Self.newID()
+        var names = [sourceID: id, sourceName: name]
+        for agentID in agents.compactMap({ $0["id"]?.stringValue }) { names[agentID] = Self.newID() }
+        for (old, new) in names where old != sourceID && old != sourceName {
+            for fixture in ["agent-logs", "listening-ports"] {
+                if let value = json[fixture]?[old] { json[fixture]?.set(new, value.replacing(names)) }
+            }
+        }
+        let stamp = JSONValue.string(Timestamp(date: now).rawValue)
+        var workspace = source.replacing(names)
+        for key in ["created_at", "updated_at", "last_used_at"] { workspace.set(key, stamp) }
+        workspace.set("favorite", .bool(false))
+        workspace.set("dormant_at", .null)
+        var build = workspace["latest_build"] ?? .object([:])
+        build.set("build_number", .number(0))
+        build.set("resources", .array((build["resources"]?.arrayValue ?? []).map { resource in
+            var resource = resource
+            if resource["agents"] != nil { resource.set("agents", .array([])) }
+            return resource
+        }))
+        workspace.set("latest_build", build)
+        parkedAgents[id] = agents.map { $0.replacing(names) }
+        workspaces.append(workspace)
+        // `beginBuild` takes the logs of an earlier start.
+        firstBuildSource[id] = sourceID
+        return workspaces.count - 1
+    }
+
+    private func name(at index: Int) -> String { workspaces[index]["name"]?.stringValue ?? "" }
+
     /// The next build of a workspace, running. Its logs are those of the
     /// workspace's last build with the same transition. A build on another
     /// template version moves the workspace to it, so an update clears
@@ -239,14 +324,16 @@ extension DemoState {
         let workspaceID = workspaces[index]["id"]?.stringValue ?? ""
         let stamp = JSONValue.string(Timestamp(date: now).rawValue)
         let buildID = DemoState.newID()
-        let history = builds(of: workspaceID)
+        let sourceID = firstBuildSource.removeValue(forKey: workspaceID)
+        let history = builds(of: sourceID ?? workspaceID)
+        let names = sourceID.flatMap(workspaceIndex).map { [name(at: $0): name(at: index)] } ?? [:]
         let model = history.first { $0["transition"]?.stringValue == transition } ?? history.first
         if let logs = model?["id"]?.stringValue.flatMap({ json["build-logs"]?[$0]?.arrayValue }) {
             // The same lines, starting now.
             let time = { (log: JSONValue) in log["created_at"]?.stringValue.flatMap { Timestamp(rfc3339: $0) }?.date }
             let offset = now.timeIntervalSince(logs.first.flatMap(time) ?? now)
             json["build-logs"]?.set(buildID, .array(logs.map { log in
-                var log = log
+                var log = log.replacing(names)
                 if let at = time(log) { log.set("created_at", .string(Timestamp(date: at.addingTimeInterval(offset)).rawValue)) }
                 return log
             }))
@@ -317,6 +404,22 @@ extension DemoState {
             var bound = chats[chat].chat
             bind(&bound, toWorkspace: workspaceID)
             chats[chat].chat = bound
+        }
+    }
+}
+
+private extension JSONValue {
+    /// The value with each of `names` in its strings and keys replaced.
+    func replacing(_ names: [String: String]) -> JSONValue {
+        func replaced(_ text: String) -> String {
+            names.reduce(text) { $0.replacingOccurrences(of: $1.key, with: $1.value) }
+        }
+        return switch self {
+        case .string(let text): .string(replaced(text))
+        case .array(let values): .array(values.map { $0.replacing(names) })
+        case .object(let values):
+            .object(Dictionary(uniqueKeysWithValues: values.map { (replaced($0.key), $0.value.replacing(names)) }))
+        default: self
         }
     }
 }

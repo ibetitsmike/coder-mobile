@@ -1,0 +1,53 @@
+{
+  "names": [
+    { "name": "blue-fox-7", "error": null },
+    { "name": "Web2", "error": null },
+    { "name": "a2345678901234567890123456789012", "error": null },
+    { "name": "a23456789012345678901234567890123", "error": "tooLong" },
+    { "name": "my workspace", "error": "characters" },
+    { "name": "under_score", "error": "characters" },
+    { "name": "-start", "error": "characters" },
+    { "name": "end-", "error": "characters" },
+    { "name": "two--dashes", "error": "characters" }
+  ],
+  "forms": [
+    {
+      "name": "without a preset nothing is sent until the user changes a value",
+      "parameters": { "region": "us", "size": "small" },
+      "presets": [],
+      "steps": [
+        { "event": "load", "evaluates": {}, "shows": ["region", "size"], "preset": null },
+        { "event": "edit", "parameter": "region", "value": "eu", "evaluates": { "region": "eu" }, "shows": ["region", "size"], "preset": null }
+      ],
+      "creates": { "region": "eu", "size": "small" }
+    },
+    {
+      "name": "the default preset is chosen, and hides and locks its parameters",
+      "parameters": { "region": "us", "size": "small" },
+      "presets": [
+        { "ID": "p1", "Name": "Big", "Default": true, "Parameters": [{ "Name": "size", "Value": "large" }] },
+        { "ID": "p2", "Name": "Tiny", "Default": false, "Parameters": [{ "Name": "size", "Value": "tiny" }] }
+      ],
+      "steps": [
+        { "event": "load", "evaluates": { "size": "large" }, "shows": ["region"], "preset": "p1" },
+        { "event": "edit", "parameter": "size", "value": "small", "evaluates": { "size": "large" }, "shows": ["region"], "preset": "p1" },
+        { "event": "preset", "id": "p2", "evaluates": { "size": "tiny" }, "shows": ["region"], "preset": "p2" },
+        { "event": "edit", "parameter": "region", "value": "eu", "evaluates": { "region": "eu", "size": "tiny" }, "shows": ["region"], "preset": "p2" }
+      ],
+      "creates": { "region": "eu", "size": "tiny" }
+    },
+    {
+      "name": "no preset keeps the last values and unlocks them",
+      "parameters": { "region": "us", "size": "small" },
+      "presets": [
+        { "ID": "p1", "Name": "Big", "Default": true, "Parameters": [{ "Name": "size", "Value": "large" }] }
+      ],
+      "steps": [
+        { "event": "load", "evaluates": { "size": "large" }, "shows": ["region"], "preset": "p1" },
+        { "event": "preset", "id": null, "evaluates": { "size": "large" }, "shows": ["region", "size"], "preset": null },
+        { "event": "edit", "parameter": "size", "value": "small", "evaluates": { "size": "small" }, "shows": ["region", "size"], "preset": null }
+      ],
+      "creates": { "region": "us", "size": "small" }
+    }
+  ]
+}

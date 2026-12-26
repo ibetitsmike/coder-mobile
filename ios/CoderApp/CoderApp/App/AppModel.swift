@@ -69,6 +69,7 @@ final class SignedInSession: Identifiable {
     let workspacesList: WorkspacesListModel
     let workspaceActions: WorkspaceActionsModel
     let workspaceBatch: WorkspaceBatchModel
+    let workspaceTemplates: WorkspaceTemplatesModel
     let projectsService: ProjectsService
     let projectsList: ProjectsListModel
     let agentSettings: AgentSettingsModel
@@ -203,6 +204,9 @@ final class SignedInSession: Identifiable {
             store: demo == nil ? .userDefaults(deployment: account.deployment.rawValue) : .inMemory()
         )
         self.proxies = proxies
+        workspaceTemplates = WorkspaceTemplatesModel(
+            service: workspacesService, userID: account.userID, deploymentURL: account.deployment.baseURL, cache: cache
+        )
         workspacesList = WorkspacesListModel(cache: cache, service: workspacesService, canUseAgents: false)
         workspaceActions = WorkspaceActionsModel(
             cache: cache,
