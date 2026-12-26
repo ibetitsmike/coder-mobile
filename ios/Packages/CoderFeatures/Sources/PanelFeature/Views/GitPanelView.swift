@@ -25,8 +25,11 @@ struct GitPanelView: View {
 #endif
         VStack(spacing: 0) {
             if let files = collectionFiles {
+                let hidden = Dictionary(uniqueKeysWithValues: files.compactMap { file in
+                    model.hiddenLines(in: file).map { (file.name, $0) }
+                })
                 InlineDiffCollection(
-                    model: model, files: files, commentBox: model.commentBox, wraps: model.wrapsLines, controller: collection
+                    model: model, files: files, hidden: hidden, commentBox: model.commentBox, wraps: model.wrapsLines, controller: collection
                 )
                     .onChange(of: inlineTarget, initial: true) { _, target in
                         guard let target else { return }

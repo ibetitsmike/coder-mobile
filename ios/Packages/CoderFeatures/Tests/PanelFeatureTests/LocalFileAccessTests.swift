@@ -37,7 +37,7 @@ private struct FileRouteTransport: HTTPTransport {
 }
 
 @MainActor
-private func makeAccessModel(
+func makeAccessModel(
     chat: Chat,
     localFiles: LocalFileReader
 ) async -> (GitPanelModel, QueryCache, WatcherHarness) {
