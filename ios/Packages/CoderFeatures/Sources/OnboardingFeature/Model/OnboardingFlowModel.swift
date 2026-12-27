@@ -53,6 +53,7 @@ public final class OnboardingFlowModel {
     private var capabilities: DeploymentCapabilities?
     private let auth: AuthService
     private let onForget: @MainActor (SavedAccount) -> Void
+    private let onSessionEnded: @MainActor (SavedAccount) -> Void
     private let onSessionExpired: @Sendable (DeploymentID) async -> Void
     private let onFinish: @MainActor (OnboardingResult, _ requireBiometry: Bool) -> Void
     private let defaults: UserDefaults
@@ -67,6 +68,7 @@ public final class OnboardingFlowModel {
         onCancel: (@MainActor () -> Void)? = nil,
         onTryDemo: (@MainActor () -> Void)? = nil,
         onForget: @escaping @MainActor (SavedAccount) -> Void = { _ in },
+        onSessionEnded: @escaping @MainActor (SavedAccount) -> Void = { _ in },
         onOpenSaved: @escaping @MainActor (DeploymentID) -> Bool = { _ in false },
         onSessionExpired: @escaping @Sendable (DeploymentID) async -> Void,
         defaults: UserDefaults = .standard,
@@ -76,6 +78,7 @@ public final class OnboardingFlowModel {
         self.defaults = defaults
         notifications = NotificationSettings()
         self.onForget = onForget
+        self.onSessionEnded = onSessionEnded
         self.onSessionExpired = onSessionExpired
         self.onFinish = onFinish
         startsAtURL = startAtURL
@@ -136,7 +139,10 @@ public final class OnboardingFlowModel {
 
         // New credentials must never be used with the previous user's preferences.
         let previous = auth.accounts.account(for: capabilities.deployment)
-        if previous != nil { auth.accounts.markSignedOut(capabilities.deployment) }
+        if let previous {
+            auth.accounts.markSignedOut(capabilities.deployment)
+            onSessionEnded(previous)
+        }
         let client = auth.apiClient(for: session)
         let user: User
         do {

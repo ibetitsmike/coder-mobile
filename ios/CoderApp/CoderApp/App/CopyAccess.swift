@@ -6,13 +6,23 @@ import UIKit
 final class ProtectedData: Sendable {
     static let shared = ProtectedData()
     private let available = Mutex(false)
+    private let read: @MainActor @Sendable () -> Bool
 
-    private init() {}
+    init(read: @escaping @MainActor @Sendable () -> Bool = { UIApplication.shared.isProtectedDataAvailable }) {
+        self.read = read
+    }
 
     var isAvailable: Bool { available.withLock { $0 } }
 
+    @MainActor func refresh() -> Bool {
+        // A suspended app can miss the notification, and then there would be no copies until its next start.
+        let value = read()
+        available.withLock { $0 = value }
+        return value
+    }
+
     @MainActor func start() {
-        available.withLock { $0 = UIApplication.shared.isProtectedDataAvailable }
+        _ = refresh()
         let center = NotificationCenter.default
         _ = center.addObserver(forName: UIApplication.protectedDataWillBecomeUnavailableNotification,
             object: nil, queue: nil) { [self] _ in
@@ -36,8 +46,14 @@ final class CopyAccess {
     private var openStore: SavedCopies?
     private var cleanupTask: Task<Void, Never>?
     private var cleanedUp = false
+    private var triedCleanup = false
     private var observers: [NSObjectProtocol] = []
-    var isInFront: Bool { didSet { update() } }
+    var isInFront: Bool {
+        didSet {
+            if !oldValue && isInFront { triedCleanup = false }
+            update()
+        }
+    }
     var isAppLocked = true { didSet { update() } }
     private(set) var openFolder: String?
 
@@ -57,7 +73,7 @@ final class CopyAccess {
         let library = SavedCopiesLibrary(root: root, keyStore: EnclaveCopyKeyStore(),
             build: Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as! String,
             isLocked: { !ProtectedData.shared.isAvailable })
-        let access = CopyAccess(library: library, isDataAvailable: { ProtectedData.shared.isAvailable },
+        let access = CopyAccess(library: library, isDataAvailable: { ProtectedData.shared.refresh() },
             isInFront: UIApplication.shared.applicationState != .background, keeping: keeping)
         let center = NotificationCenter.default
         access.observers = [
@@ -108,7 +124,7 @@ final class CopyAccess {
         }
         guard isInFront && dataAvailable else { return }
         if cleanupTask != nil { return }
-        guard cleanedUp else {
+        guard cleanedUp || triedCleanup else {
             // Never from a background start, where the phone can be locked, and before any store opens.
             // After a reinstall nobody is signed in, and that is when old keys are left.
             cleanupTask = Task {
@@ -116,9 +132,9 @@ final class CopyAccess {
                     cleanupTask = nil
                     return
                 }
-                await library.cleanUp(keeping: folders)
+                cleanedUp = await library.cleanUp(keeping: folders)
+                triedCleanup = true
                 cleanupTask = nil
-                cleanedUp = true
                 update()
             }
             return

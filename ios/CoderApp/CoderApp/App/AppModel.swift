@@ -807,6 +807,7 @@ final class AppModel {
                 self?.forgetNotifications($0)
                 self?.copies?.end(Self.copiesFolder($0))
             },
+            onSessionEnded: { [weak self] in self?.copies?.end(Self.copiesFolder($0)) },
             onOpenSaved: { [weak self] in self?.openSaved($0) ?? false },
             onSessionExpired: { [weak self] deployment in await self?.sessionExpired(deployment) },
             onFinish: { [weak self] result, requireBiometry in

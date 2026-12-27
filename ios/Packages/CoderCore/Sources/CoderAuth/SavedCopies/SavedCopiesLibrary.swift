@@ -42,12 +42,10 @@ public final class SavedCopiesLibrary {
         return task
     }
 
-    public func closeAll() {
-        for copies in stores.values { copies.close() }
-    }
-
-    public func cleanUp(keeping folders: Set<String>) async {
-        guard !isLocked() else { return }
+    /// Returns whether it ran to its end.
+    @discardableResult
+    public func cleanUp(keeping folders: Set<String>) async -> Bool {
+        guard !isLocked() else { return false }
         let root = self.root
         let listing = Task.detached { () -> [URL]? in
             do {
@@ -60,7 +58,7 @@ public final class SavedCopiesLibrary {
             }
         }
         let entries = await listing.value
-        guard let entries else { return }
+        guard let entries else { return false }
         for entry in entries {
             let folder = entry.lastPathComponent
             if folders.contains(folder) {
@@ -70,7 +68,7 @@ public final class SavedCopiesLibrary {
             }
         }
         // Keychain items outlive the app, its files do not.
-        guard let keyFolders = try? keyStore.folders() else { return }
+        guard let keyFolders = try? keyStore.folders() else { return false }
         for folder in keyFolders where stores[folder] == nil {
             let keyCheck = Task.detached { () -> Bool in
                 let url = root.appendingPathComponent(folder).appendingPathComponent("key")
@@ -79,5 +77,6 @@ public final class SavedCopiesLibrary {
             let hasKey = await keyCheck.value
             if !hasKey { try? keyStore.delete(folder: folder) }
         }
+        return true
     }
 }
