@@ -28,6 +28,13 @@
     <string name="create_preset_show">Show preset parameters</string>
     <string name="create_parameters">Parameters</string>
     <string name="create_parameters_detail">These are the settings used by your template. Immutable parameters cannot be modified once the workspace is created.</string>
+    <string name="create_blocker_check">Check the message at the top</string>
+    <string name="create_blocker_no_name">Enter a workspace name</string>
+    <string name="create_blocker_bad_name">Check the workspace name</string>
+    <string name="create_blocker_sign_in">Sign in to %1$s first</string>
+    <string name="create_blocker_missing">Fill in %1$s</string>
+    <string name="create_blocker_invalid">Check %1$s</string>
+    <string name="create_checking">Checking the parameters…</string>
     <string name="create_submit">Create workspace</string>
     <string name="create_submitting">Creating workspace…</string>
     <string name="create_failed">Failed to create the workspace.</string>
