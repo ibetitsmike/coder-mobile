@@ -57,6 +57,7 @@ let package = Package(
             dependencies: core + [
                 .product(name: "QueryCache", package: "CoderCore"),
                 .product(name: "CoderRealtime", package: "CoderCore"),
+                .product(name: "CoderAuth", package: "CoderCore"),
             ],
             resources: [.process("Resources/Localizable.xcstrings")]
         ),
@@ -178,6 +179,7 @@ let package = Package(
                 .product(name: "DesignKit", package: "CoderUI"),
                 .product(name: "QueryCache", package: "CoderCore"),
                 .product(name: "CoderModels", package: "CoderCore"),
+                .product(name: "CoderAuth", package: "CoderCore"),
             ]
         ),
         .testTarget(
