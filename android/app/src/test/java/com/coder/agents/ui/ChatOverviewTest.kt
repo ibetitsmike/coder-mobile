@@ -133,8 +133,10 @@ class ChatOverviewTest {
         assertEquals(5, overview.activeSubagents)
     }
 
+    private fun file(role: String, createdBy: String?) =
+        AddedFile(ChatAttachment("file", "text/plain", null), role, createdBy)
+
     @Test fun `files name their source only when there are several`() {
-        fun file(role: String, createdBy: String?) = AddedFile(ChatAttachment("file", "text/plain", null), role, createdBy)
         val files = listOf(file("assistant", null), file("user", "me"), file("user", "mate"), file("user", null))
         val overview = OverviewAttachments(files, "owner", null, "me", complete = true)
         assertEquals(listOf(FileSource.Agent, FileSource.You, FileSource.Team, FileSource.Team), overview.sources)
@@ -144,6 +146,33 @@ class ChatOverviewTest {
             "owner", null, "me", complete = true).sources)
         assertEquals(listOf(FileSource.You, FileSource.Agent), OverviewAttachments(
             listOf(file("user", null), file("assistant", null)), "owner", null, "owner", complete = true).sources)
+    }
+
+    @Test fun `the attachment filter lists the sources in order`() {
+        val files = listOf(file("assistant", null), file("user", "me"), file("user", "mate"), file("user", null))
+        val overview = OverviewAttachments(files, "owner", null, "me", complete = true)
+        assertEquals(listOf(null, FileSource.You, FileSource.Team, FileSource.Agent), overview.choices)
+        assertEquals(listOf(0, 1, 2, 3), overview.listed(null))
+        assertEquals(listOf(1), overview.listed(FileSource.You))
+        assertEquals(listOf(2, 3), overview.listed(FileSource.Team))
+        assertEquals(listOf(0), overview.listed(FileSource.Agent))
+
+        val partial = OverviewAttachments(
+            listOf(file("assistant", null), file("user", "me")), "owner", null, "me", complete = true)
+        assertEquals(listOf(null, FileSource.You, FileSource.Agent), partial.choices)
+    }
+
+    @Test fun `the attachment filter goes back to all files`() {
+        val overview = OverviewAttachments(
+            listOf(file("assistant", null), file("user", "me")), "owner", null, "me", complete = true)
+        assertEquals(FileSource.You, overview.active(FileSource.You))
+        assertNull(overview.active(FileSource.Team))
+        assertNull(overview.active(null))
+
+        val single = OverviewAttachments(listOf(file("user", "me")), "owner", null, "me", complete = true)
+        assertTrue(single.choices.isEmpty())
+        assertNull(single.active(FileSource.You))
+        assertEquals(listOf(0), single.listed(null))
     }
 
     private val running = BoundWorkspace("ws", status = BuildStatus.Running)

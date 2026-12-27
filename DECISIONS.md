@@ -1871,9 +1871,6 @@ than the pinned commit. iOS leads (#259).
 - **Attachments:** a turn's button and list have the newest file first. With
   several sources, a picture in the overview is labeled You, Team or Agent.
 
-Android has no filter by source for the attachments, which the web and iOS
-have.
-
 ### P75 The build timeline counts only start scripts (2026-12-26)
 
 Both apps follow coder/coder#33087 and coder/coder#33086, which are newer than the
