@@ -181,23 +181,26 @@ private final class Gate: Sendable {
         #expect(!model.isMissing(a))
     }
 
+    // The answer about the copies used to arrive after the rows and empty them. The delays hit the moment in which the list is read.
     @Test func theCopiesAreKnownWhenTheLossComesFirst() async throws {
         let (copies, folder) = try makeCopies()
         defer { try? FileManager.default.removeItem(at: folder) }
-        let a = chat("a")
+        let rows = (0..<300).map { chat("c\($0)") }
         let list = SavedChatList(copies: copies)
-        await list.savePage([a])
-        _ = await copies.write("chat:a", Data("x".utf8))
-        for _ in 0..<20 {
+        await list.savePage(rows)
+        _ = await copies.write("chat:c0", Data("x".utf8))
+        await list.opened(rows[0])
+        for delay in stride(from: 8_000, to: 20_000, by: 100) {
             let (stream, continuation) = AsyncStream<RealtimeEvent>.makeStream()
             let model = makeModel(chats: {
                 throw URLError(.notConnectedToInternet)
             }, savedList: list, watch: { stream })
-            continuation.yield(disconnected(true))
             model.start()
-            try await waitFor { model.chats?.map(\.id) == ["a"] }
-            try await Task.sleep(for: .milliseconds(50))
-            #expect(!model.isMissing(a))
+            try await Task.sleep(for: .microseconds(delay))
+            continuation.yield(disconnected(true))
+            try await waitFor { model.isOffline && model.chats?.count == rows.count }
+            try await Task.sleep(for: .milliseconds(15))
+            #expect(!model.isMissing(rows[0]))
         }
     }
 
