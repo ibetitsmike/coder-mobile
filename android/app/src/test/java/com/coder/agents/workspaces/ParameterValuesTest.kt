@@ -1,9 +1,11 @@
 package com.coder.agents.workspaces
 
 import java.io.IOException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -16,7 +18,7 @@ class ParameterValuesTest {
     private class TestParameterValues(
         scope: CoroutineScope,
         creates: Boolean = true,
-        var answer: (Map<String, String>) -> ParametersAnswer,
+        var answer: suspend (Map<String, String>) -> ParametersAnswer,
     ) : ParameterValues(scope, creates) {
         override val canUpdate = true
         override val editing = true
@@ -48,8 +50,45 @@ class ParameterValuesTest {
         mutable = mutable,
     )
 
-    private fun echo(parameters: List<FormParameter>): (Map<String, String>) -> ParametersAnswer = { inputs ->
+    private fun echo(parameters: List<FormParameter>): suspend (Map<String, String>) -> ParametersAnswer = { inputs ->
         ParametersAnswer(parameters.map { it.copy(value = inputs[it.name] ?: it.value) })
+    }
+
+    @Test fun `a preset replaces the evaluation of the preset before it`() = runTest {
+        val size = dropdown("size", "small", "small", "large")
+        val deferred = CompletableDeferred<Unit>()
+        val form = TestParameterValues(this, answer = { inputs ->
+            if (inputs["size"] == "large") deferred.await()
+            ParametersAnswer(parameters = listOf(size.copy(value = inputs["size"] ?: size.value)))
+        })
+        form.open(ParametersAnswer(parameters = listOf(size)))
+
+        form.applyPreset(mapOf("size" to "large"))
+        runCurrent()
+        form.applyPreset(mapOf("size" to "small"))
+        deferred.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals("small", form.value("size"))
+        assertEquals("small", form.parameters.single().value)
+        assertEquals(listOf(mapOf("size" to "large"), mapOf("size" to "small")), form.asked)
+    }
+
+    @Test fun `going back to the last good values clears a failure`() = runTest {
+        val size = dropdown("size", "small", "small", "large")
+        val form = TestParameterValues(this, answer = { inputs ->
+            if (inputs["size"] == "large") throw IOException()
+            ParametersAnswer(parameters = listOf(size.copy(value = inputs["size"] ?: size.value)))
+        })
+        form.open(ParametersAnswer(parameters = listOf(size)))
+
+        form.applyPreset(mapOf("size" to "large"))
+        advanceUntilIdle()
+        assertTrue(form.evaluationFailure is IOException)
+        form.applyPreset(mapOf("size" to "small"))
+        advanceUntilIdle()
+
+        assertNull(form.evaluationFailure)
     }
 
     @Test fun `only the values that were set are evaluated`() = runTest {

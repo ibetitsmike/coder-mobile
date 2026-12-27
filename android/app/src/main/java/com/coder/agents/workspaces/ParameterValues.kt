@@ -88,7 +88,8 @@ internal abstract class ParameterValues(
     fun applyPreset(values: Map<String, String>) {
         preset = values
         takePreset()
-        if (parameters.any { value(it.name) != it.value }) request(wait = false)
+        // A running evaluation has older values, and a failed one left its message.
+        if (evaluation?.isActive == true || evaluationFailure != null || parameters.any { value(it.name) != it.value }) request(wait = false)
     }
 
     // Whether a value changed.
