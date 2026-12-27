@@ -643,7 +643,7 @@ private fun ChatList(
         QuickFilters(ChatFilter.presetOf(selection.filters), feed.rows.orEmpty().any { it.unread }) {
             selection.filters = it.apply(selection.filters)
         }
-        val offline = !online || feed.failure?.deploymentUnreachable == true
+        val offline = !online
         fun missing(row: ChatSummary) = offline && feed.kept?.let { row.id !in it } == true
         if (feed.failed || projectError || offline) {
             Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -651,7 +651,7 @@ private fun ChatList(
                 else {
                     val message = when {
                         offline && !query.saved -> stringResource(R.string.offline_list)
-                        offline -> stringResource(R.string.unreachable, host)
+                        offline || feed.failure?.deploymentUnreachable == true -> stringResource(R.string.unreachable, host)
                         feed.failed -> stringResource(R.string.chat_load_failed)
                         else -> stringResource(R.string.action_projects_failed)
                     }
@@ -691,7 +691,7 @@ private fun ChatList(
                             }
                             ChatItem(row, now, onChat, actions, expansion.takeIf { query.search.isBlank() },
                                 pane, selection.chatId.takeUnless { preview }, moves,
-                                stale = offline || feed.kept != null, kept = feed.kept.takeIf { offline })
+                                stale = offline || feed.stale, kept = feed.kept.takeIf { offline })
                         }
                     }
                 }

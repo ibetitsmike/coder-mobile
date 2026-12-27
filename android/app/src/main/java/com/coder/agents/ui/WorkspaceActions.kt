@@ -79,7 +79,7 @@ internal fun WorkspaceActions(
     var attempt by remember { mutableIntStateOf(0) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val online by remember(detail) { detail?.online ?: flowOf(true) }.collectAsState(initial = true)
-    val offline = !online || controller.feed.failure?.deploymentUnreachable == true
+    val offline = !online
     LaunchedEffect(lifecycle, attempt, row.build, online) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             error = null

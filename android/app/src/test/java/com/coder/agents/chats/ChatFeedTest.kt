@@ -3,6 +3,7 @@ package com.coder.agents.chats
 import com.coder.agents.auth.HttpFailure
 import java.io.IOException
 import java.net.ConnectException
+import java.net.SocketTimeoutException
 import java.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -94,11 +95,13 @@ class ChatFeedTest {
         assertEquals(savedRows, feed.rows)
         assertEquals(savedKept, feed.kept)
         assertEquals(savedAt, feed.confirmedAt)
+        assertTrue(feed.stale)
 
         answer.complete(ChatPage(first.take(1), 1))
         runCurrent()
         assertEquals(first.take(1), feed.rows)
         assertNull(feed.kept)
+        assertFalse(feed.stale)
         assertTrue(feed.confirmedAt!! > savedAt)
         job.cancelAndJoin()
     }
@@ -132,6 +135,7 @@ class ChatFeedTest {
         runCurrent()
         assertEquals(savedRows, feed.rows)
         assertEquals(savedKept, feed.kept)
+        assertTrue(feed.stale)
         assertTrue(feed.failed)
         assertNull(feed.nextOffset)
         assertEquals(2, savedCalls)
@@ -209,6 +213,33 @@ class ChatFeedTest {
         assertEquals(0, savedCalls)
         assertNull(feed.kept)
         assertTrue(feed.failed)
+        job.cancelAndJoin()
+    }
+
+    @Test fun `a timed out refresh does not make loaded rows stale`() = runBlocking {
+        var calls = 0
+        val feed = ChatFeed(ChatQuery()) {
+            when (++calls) {
+                1 -> ChatPage(first.take(1), 1)
+                2 -> throw SocketTimeoutException()
+                else -> ChatPage(first.take(2), 2)
+            }
+        }
+        val job = launch { feed.run() }
+        yield()
+        assertEquals(first.take(1), feed.rows)
+        assertFalse(feed.stale)
+
+        feed.refresh()
+        yield()
+        assertTrue(feed.failed)
+        assertFalse(feed.stale)
+        assertEquals(first.take(1), feed.rows)
+
+        feed.refresh()
+        yield()
+        assertFalse(feed.failed)
+        assertEquals(first.take(2), feed.rows)
         job.cancelAndJoin()
     }
 
