@@ -1,0 +1,37 @@
+<resources>
+    <string name="create_choose">Choose a template</string>
+    <string name="create_search">Search templates</string>
+    <string name="create_none">No templates yet.</string>
+    <string name="create_no_match">No templates found</string>
+    <string name="create_deprecated">Deprecated</string>
+    <string name="create_no_developers">No developers</string>
+    <plurals name="create_developers">
+        <item quantity="one">%1$d developer</item>
+        <item quantity="other">%1$d developers</item>
+    </plurals>
+    <string name="create_title">New workspace</string>
+    <string name="create_classic">This template uses deprecated parameters. Real-time validation and conditional parameters do not work until the template is switched to dynamic parameters.</string>
+    <string name="create_name">Workspace name</string>
+    <string name="create_name_characters">Special characters (e.g.: !, @, #) are not supported</string>
+    <string name="create_name_long">Workspace name cannot be longer than 32 characters</string>
+    <string name="create_name_suggestion">Use %1$s</string>
+    <string name="create_sign_ins">External authentication</string>
+    <string name="create_sign_ins_detail">This template uses external services for authentication.</string>
+    <string name="create_signed_in">Authenticated</string>
+    <string name="create_sign_in">Sign in</string>
+    <string name="create_sign_in_with">Sign in with %1$s</string>
+    <string name="create_sign_in_waiting">Waiting for the sign-in</string>
+    <string name="create_sign_in_check">Check the sign-in with %1$s again</string>
+    <string name="create_preset">Preset</string>
+    <string name="create_preset_none">None</string>
+    <string name="create_preset_default">%1$s (Default)</string>
+    <string name="create_preset_show">Show preset parameters</string>
+    <string name="create_parameters">Parameters</string>
+    <string name="create_parameters_detail">These are the settings used by your template. Immutable parameters cannot be modified once the workspace is created.</string>
+    <string name="create_submit">Create workspace</string>
+    <string name="create_submitting">Creating workspace…</string>
+    <string name="create_failed">Failed to create the workspace.</string>
+    <string name="create_dashboard">Create in dashboard</string>
+    <string name="create_dashboard_detail">The dashboard can also create a workspace for another user.</string>
+    <string name="create_dashboard_control">This template has a parameter that the app cannot edit.</string>
+</resources>

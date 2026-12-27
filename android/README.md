@@ -337,7 +337,10 @@ workspace, repositories, branches, subagents and attachments. Each row opens
 what it names. Hold a pull request to open it in the browser or copy its link.
 Tap a section's heading to collapse it, which the app remembers
 for each chat. Branches start collapsed. The button beside a heading moves the
-section up or down, and the order is saved to your account. The **Git** tab lists tracked branches, pull requests and
+section up or down, and the order is saved to your account.
+When attachments come from more than one source, the filter beside their heading
+lists only yours, your team's or the agent's.
+The **Git** tab lists tracked branches, pull requests and
 working changes from a connected workspace. A chat reopens on the tab you used
 last. Tap a file to read its diff or
 open it directly from a file edit card. Changed words stand out within
@@ -347,6 +350,13 @@ In your own chat, tap a source line
 or hold and drag across lines to comment. **Add to chat** puts the selection
 and note in your draft. **Commit** adds a request for the agent to commit and
 push. Neither action sends a message. Review the draft before tapping Send.
+
+The overview puts current work first (`DECISIONS.md` P74): subagents that
+need you or still work, and the open pull request of the chat's own branch.
+While the workspace's agent is away, repositories stay as "Last known
+repository", without a branch or changes. Pictures show as a gallery above the
+other files. When the files come from more than one source, each one says who
+added it.
 
 When Coder cannot read a diff because the chat owner's Git sign-in is missing or
 was revoked, the **Git** tab says so. The owner can choose **Log in with** the
@@ -589,6 +599,14 @@ ports. With permission to update the workspace you can share a port, change its
 level within the template's limit, or stop sharing it. `localhost` links in the
 terminal open through the forwarded port.
 
+**New workspace** in the list, and **New workspace** in New chat's workspace picker,
+create one from a template (`DECISIONS.md` P81). They show only while you are online
+and may create a workspace from a template. Pick a template, name the workspace, sign
+in to the services it needs, and choose a preset or set the parameters. The new
+workspace's page then opens with its first build. From New chat, your draft stays
+and the workspace is attached to it. For another owner, or a parameter the app cannot
+show, **Create in dashboard** opens the web's form.
+
 Active builds stream their output here. Use **History** for past builds, or
 long press a list row for quick actions. Favorite a workspace you own with the
 star on its page or from the quick actions. Favorites come first in the list.
@@ -604,7 +622,7 @@ Activation alone does not start a build. Restart waits for
 the stop to succeed before starting. If the app closes in between, it starts
 the workspace when you open it again, unless someone else has built the
 workspace since. A restart with changed parameters does not do this, because
-values stay in memory only. Parameter changes and settings stay in the dashboard.
+values stay in memory only. The workspace's other settings stay in the dashboard.
 
 **Delete** on the page or in the quick actions asks for the workspace name,
 or `owner/name` for someone else's workspace (`DECISIONS.md` P73).

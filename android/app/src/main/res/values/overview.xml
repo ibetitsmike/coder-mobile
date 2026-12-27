@@ -17,6 +17,7 @@
     <string name="overview_preparing">Preparing</string>
     <string name="overview_repositories">Repositories</string>
     <string name="overview_no_branch">No branch</string>
+    <string name="overview_repository_last_known">Last known repository</string>
     <string name="overview_pull_request">Pull request</string>
     <string name="overview_open_pull_request">Open pull request</string>
     <string name="overview_unknown_repo">Unknown repository</string>
@@ -50,6 +51,15 @@
     <string name="overview_attachment_one">1 attachment</string>
     <string name="overview_attachment_many" tools:ignore="PluralsCandidate">%1$d attachments</string>
     <string name="overview_attachments_failed">Failed to get attachments</string>
+    <string name="overview_added_by_you">Added by you</string>
+    <string name="overview_added_by">Added by %1$s</string>
+    <string name="overview_added_by_team">Added by a teammate</string>
+    <string name="overview_created_by_agent">Created by agent</string>
     <string name="overview_show_fewer">Show fewer</string>
     <string name="overview_show_more" tools:ignore="PluralsCandidate">Show %1$d more</string>
+    <string name="overview_filter">Filter attachments: %1$s</string>
+    <string name="overview_source_all">All</string>
+    <string name="overview_source_you">You</string>
+    <string name="overview_source_team">Team</string>
+    <string name="overview_source_agent">Agent</string>
 </resources>

@@ -14,6 +14,7 @@ internal data class ChatMessage(val id: Long, val role: String, val content: Mes
     val createdAt: Instant? = null, val server: ServerRow? = null) {
     // Empty prompts separate turns, but hidden metadata can also decode to zero blocks.
     val startsTurn get() = role == "user" && !hiddenPrompt
+    val createdBy get() = server?.json?.optional("created_by")
 }
 internal data class QueuedMessage(val id: Long, val behavior: String, val content: MessageContent, val editing: Boolean,
     val model: String? = null, val draft: ComposerDraft? = null, val server: ServerRow? = null)

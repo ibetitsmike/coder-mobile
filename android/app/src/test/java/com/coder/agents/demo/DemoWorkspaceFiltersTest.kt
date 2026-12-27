@@ -48,7 +48,7 @@ class DemoWorkspaceFiltersTest {
     @Test fun `templates list route omits the deprecated template`() = demo { session ->
         runBlocking {
             val templates = JSONArray(session.get(origin.resolve("/api/v2/templates")!!))
-            assertEquals(listOf("docker-node"), List(templates.length()) { templates.getJSONObject(it).getString("name") })
+            assertEquals(listOf("docker-node", "docker-go-v2"), List(templates.length()) { templates.getJSONObject(it).getString("name") })
         }
     }
 

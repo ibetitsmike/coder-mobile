@@ -84,7 +84,7 @@ internal fun gitPanelContent(feed: ConversationFeed, view: ConversationView, cha
             content = when (tab) {
                 PanelTab.Git -> null
                 PanelTab.Summary -> ({
-                    ChatOverviewTab(feed, view, chat, if (workspace == null) WorkingTree() else tree, onOpenWorkspace) {
+                    ChatOverviewTab(feed, view, chat, tree.takeIf { it.workspace == view.record?.workspaceId } ?: WorkingTree(), onOpenWorkspace) {
                         navigate(GitPanel(it))
                     }
                 })

@@ -27,12 +27,13 @@ import java.time.Instant
 @Composable
 internal fun SampleOverview(full: Boolean) {
     val (chat, workspace) = remember(full) { sampleOverview(full) }
-    val overview = remember(chat) { ChatOverview(chat, WorkingTree(if (full) sampleOverviewRepos() else emptyMap())) }
+    val overview = remember(chat) { ChatOverview(chat, WorkingTree(if (full) sampleOverviewRepos() else emptyMap(), received = full)) }
     Column(Modifier.fillMaxSize().background(CoderTheme.colors.surfacePrimary).safeDrawingPadding()) {
         PanelTabs(pane = true, tab = PanelTab.Summary, tabs = listOf(PanelTab.Summary, PanelTab.Git)) {}
         ChatAttachments(SampleFiles, emptySet()) { ChatOverviewView(overview, chat, workspace, workspace?.agents?.values?.firstOrNull(), workspaceFailed = false,
             cost = if (full) OverviewCostState.Value(ChatCost(1_284_500, 2)) else OverviewCostState.Hidden,
-            attachments = OverviewAttachments(if (full) sampleOverviewAttachments() else emptyList(), complete = !full, failed = full),
+            attachments = OverviewAttachments(if (full) sampleOverviewAttachments() else emptyList(),
+                owner = null, ownerName = null, viewer = "", complete = !full, failed = full),
             onRetry = {}, onOpenGit = {}, onOpenChat = {}, onOpenWorkspace = {},
             order = OverviewSection.entries, collapsed = remember { CollapsedSections(chat.id, { null }, { _, _ -> }) }, onOrder = {}) }
     }
@@ -83,6 +84,6 @@ private fun sampleOverviewRepos(): Map<String, LocalRepository> {
 }
 
 private fun sampleOverviewAttachments() = listOf(
-    ChatAttachment("pipeline-notes.txt", "text/plain", null, "U3Bpa2Ugbm90ZXM="),
-    ChatAttachment("coverage.csv", "text/csv", null, "aWQsY292ZXJhZ2UK"),
+    AddedFile(ChatAttachment("pipeline-notes.txt", "text/plain", null, "U3Bpa2Ugbm90ZXM="), "assistant", null),
+    AddedFile(ChatAttachment("coverage.csv", "text/csv", null, "aWQsY292ZXJhZ2UK"), "assistant", null),
 )

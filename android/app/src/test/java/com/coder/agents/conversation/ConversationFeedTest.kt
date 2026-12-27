@@ -1088,9 +1088,11 @@ class ConversationFeedTest {
             first.cancelled.await()
             assertFalse(git.refresh())
             assertTrue(git.working.value.repositories.isEmpty())
+            assertEquals(setOf("/project"), git.working.value.lastKnownRoots)
             val other = launch { git.watch("two") }
             val second = opened.receive()
             git.working.first { it.connected }
+            assertTrue(git.working.value.lastKnownRoots.isEmpty())
             second.listener.onMessage(second, """{"type":"changes","repositories":[{"repo_root":"/project"}]}""")
             assertTrue(git.working.first { it.received }.repositories.isEmpty())
             other.cancelAndJoin()
