@@ -45,4 +45,7 @@
     <string name="files_unavailable_shell">This workspace has no shell for the file list.</string>
     <string name="files_folder_gone">This folder is gone.</string>
     <string name="files_folder_denied">You have no permission to open this folder.</string>
+    <string name="files_file_too_large">This file is too large to show here.</string>
+    <string name="files_file_gone">This file is gone.</string>
+    <string name="files_file_denied">You have no permission to read this file.</string>
 </resources>

@@ -52,6 +52,12 @@ class FilesScreenTest {
         assertEquals("snowman ☃", fileNameText("snowman ☃"))
     }
 
+    @Test fun `search result paths include the folder and relative name`() {
+        val entry = FileEntry("nested/result.txt".encodeUtf8(), FileKind.File, link = false, size = 0, modified = 0)
+        assertEquals("/work/app/nested/result.txt".encodeUtf8(),
+            workspaceFilePath("/work/app".encodeUtf8(), entry))
+    }
+
     @Test fun `only files and folders have clickable entries`() {
         fun entry(kind: FileKind) = FileEntry("name".encodeUtf8(), kind, link = false, size = 0, modified = 0)
         assertTrue(filesEntryClickable(entry(FileKind.Folder)))

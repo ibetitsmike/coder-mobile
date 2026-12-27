@@ -16,8 +16,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -74,6 +74,8 @@ internal fun fileNameText(text: String): String = buildString(text.length) {
 
 internal fun filesEntryClickable(entry: FileEntry): Boolean = entry.kind != FileKind.Other
 
+internal fun workspaceFilePath(folder: ByteString, entry: FileEntry): ByteString = folder.child(entry.name)
+
 @Composable
 internal fun FilesPage(host: FilesHost, onClose: () -> Unit) {
     val supported = host.supported
@@ -87,6 +89,12 @@ internal fun FilesPage(host: FilesHost, onClose: () -> Unit) {
         onStopOrDispose {
             if (supported) host.detach()
         }
+    }
+    val opened = host.opened
+    val openedPath = host.openedPath
+    if (opened != null && openedPath != null) {
+        val file = remember(host, opened, openedPath) { WorkspaceFile(openedPath, opened, host::read) }
+        AttachmentViewer(listOf(file), 0, host::closeFile)
     }
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
         FilesBar(host, back)
@@ -185,7 +193,9 @@ private fun FilesBrowser(host: FilesHost, listing: Listing, modifier: Modifier) 
                 }
             }
             items(listing.entries) { entry ->
-                FileRow(entry, folder, dates, host::open)
+                FileRow(entry, folder, dates, host::open, onFile = {
+                    host.openFile(workspaceFilePath(folder, it), it)
+                })
             }
             if (listing.more) item {
                 Text(stringResource(if (host.results != null) R.string.files_more_results else R.string.files_more_entries),

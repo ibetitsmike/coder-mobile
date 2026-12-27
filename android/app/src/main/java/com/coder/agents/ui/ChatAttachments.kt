@@ -62,14 +62,14 @@ private fun selection(files: List<ViewerFile>, file: ViewerFile): Selection.File
     return Selection.Files(shown, shown.indexOf(file))
 }
 
-internal data class AttachmentFailure(val image: Boolean, val expired: Boolean) {
-    val label: Int get() = when {
+internal data class AttachmentFailure(val image: Boolean, val expired: Boolean, val message: Int? = null) {
+    val label: Int get() = message ?: when {
         expired && image -> R.string.attach_expired_image
         expired -> R.string.attach_expired
         image -> R.string.attach_image_failed
         else -> R.string.attach_load_failed
     }
-    val retryable: Boolean get() = !expired
+    val retryable: Boolean get() = !expired && message == null
 
     companion object {
         fun fromStatus(image: Boolean, status: Int) = AttachmentFailure(image, expired = status == 404)

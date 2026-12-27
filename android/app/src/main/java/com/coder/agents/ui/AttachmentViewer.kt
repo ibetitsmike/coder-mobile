@@ -40,6 +40,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
@@ -56,6 +57,7 @@ import com.coder.agents.conversation.pdf
 import com.coder.agents.conversation.rasterImage
 import com.coder.agents.conversation.textParts
 import com.coder.agents.conversation.video
+import com.coder.agents.ui.theme.CoderDarkPalette
 import com.coder.agents.ui.theme.CoderTheme
 import java.io.IOException
 import kotlin.math.roundToInt
@@ -67,6 +69,7 @@ import kotlinx.coroutines.withContext
 private const val maxZoom = 5f
 private const val tapZoom = 2.5f
 private const val markdownLimit = 100_000
+private const val highlightLimit = 16 * 1024
 
 /** Shows one of `files` on the whole screen. A swipe goes to the next one. */
 @Composable
@@ -157,12 +160,38 @@ private fun TextFile(file: ViewerFile, text: String) {
         Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding)) { MessageMarkdown(text) }
         return
     }
+    val colors = CoderTheme.colors
+    val dark = colors == CoderDarkPalette
+    val engine = LocalMarkdownEngine.current
+    val styled = key(file, text, dark, engine, markdown, colors) {
+        val content by produceState(AnnotatedString(text)) {
+            if (!file.highlighted || markdown || engine == null || text.length > highlightLimit) return@produceState
+            val tokens = engine.tokens(text, null, dark, path = name) ?: return@produceState
+            val highlighted = withContext(Dispatchers.Default) { shikiTokens(text, tokens, colors) } ?: return@produceState
+            value = highlighted
+        }
+        content
+    }
     val parts = remember(text) { textParts(text) }
+    val shown = remember(styled, parts) { cutAnnotatedString(styled, parts) }
     SelectionContainer(Modifier.fillMaxSize()) {
         LazyColumn(contentPadding = padding) {
-            items(parts) { Text(it, style = CoderTheme.type.code) }
+            items(shown) { Text(it, style = CoderTheme.type.code) }
         }
     }
+}
+
+internal fun cutAnnotatedString(source: AnnotatedString, parts: List<String>): List<AnnotatedString> {
+    val result = mutableListOf<AnnotatedString>()
+    var offset = 0
+    for (part in parts) {
+        val start = source.text.indexOf(part, offset)
+        check(start >= 0)
+        val end = start + part.length
+        result += source.subSequence(start, end)
+        offset = end
+    }
+    return result
 }
 
 // The part of a view that zoomed content covers: its size, and how far its left and top edges lie outside, in pixels.

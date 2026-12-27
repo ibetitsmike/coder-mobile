@@ -43,6 +43,10 @@ internal class FilesHost(
     var transfers by mutableStateOf<Transfers?>(null)
         private set
     var query by mutableStateOf("")
+    var opened by mutableStateOf<FileEntry?>(null)
+        private set
+    var openedPath by mutableStateOf<ByteString?>(null)
+        private set
 
     private val visited = mutableListOf<ByteString>()
     private var fileHost: FileHost? = null
@@ -52,6 +56,18 @@ internal class FilesHost(
     private var detaching: Job? = null
     private var retryLoad: (() -> Unit)? = null
     private var screens = 0
+
+    suspend fun read(path: ByteString, limit: Int): ByteArray = files.read(path, limit)
+
+    fun openFile(path: ByteString, entry: FileEntry) {
+        openedPath = path
+        opened = entry
+    }
+
+    fun closeFile() {
+        opened = null
+        openedPath = null
+    }
 
     fun start() {
         requestPolicy()

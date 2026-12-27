@@ -44,6 +44,20 @@ class FilesHostTest {
         host.close()
     }
 
+    @Test fun `opened file keeps its path until the viewer closes`() = runTest {
+        val server = FileServer(this)
+        val host = host(server, this)
+        val path = "/work/app/nested/result.txt".encodeUtf8()
+        val entry = entry("nested/result.txt")
+        host.openFile(path, entry)
+        assertSame(entry, host.opened)
+        assertEquals(path, host.openedPath)
+        host.closeFile()
+        assertNull(host.opened)
+        assertNull(host.openedPath)
+        host.close()
+    }
+
     @Test fun `start lists the agent folder and asks the policy once`() = runTest {
         val server = FileServer(this)
         server.onRequest = { _, request -> response(request, listOf(entry("a"))) }
