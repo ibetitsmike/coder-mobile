@@ -3,6 +3,7 @@ package com.coder.agents.workspaces
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -24,6 +25,7 @@ class WorkspaceTemplatesTest {
     private var fetched = template("t1", "docker-go", "Go on Docker", "o1", 2)
     private var access = mapOf<String, Boolean>()
     private var templateFailure: Exception? = null
+    private var templateGate: CompletableDeferred<Unit>? = null
     private var createGate: CompletableDeferred<Unit>? = null
     private var refreshes = 0
 
@@ -44,6 +46,7 @@ class WorkspaceTemplatesTest {
         requests.add(path to body)
         when (path) {
             "/api/v2/templates" -> {
+                templateGate?.await()
                 templateFailure?.let { throw it }
                 templateRows.toString()
             }
@@ -64,8 +67,14 @@ class WorkspaceTemplatesTest {
         }
     }
 
-    private val templates = WorkspaceTemplates(origin, "u", dispatcher, send)
+    private val templates = WorkspaceTemplates(origin, "u", decoding = dispatcher, send = send)
     private val creation = WorkspaceCreation(origin, "u", dispatcher, send)
+
+    private fun persistedTemplates(saved: MutableMap<String, String?>, writes: MutableList<Pair<String, String?>>) =
+        WorkspaceTemplates(origin, "u", read = saved::get, save = { key, value ->
+            if (value == null) saved.remove(key) else saved[key] = value
+            writes += key to value
+        }, decoding = dispatcher, send = send)
 
     private suspend fun TestScope.openCreator(): WorkspaceCreator {
         templateRows = rows(template("t1", "docker-go", "Go on Docker", "o1", 2))
@@ -140,6 +149,94 @@ class WorkspaceTemplatesTest {
         templates.refresh()
         advanceUntilIdle()
         assertNull(templates.failure)
+    }
+
+    @Test fun `a remembered yes shows while the request has not answered`() = runTest(dispatcher) {
+        val saved = mutableMapOf<String, String?>("workspaces.creates" to "true")
+        val writes = mutableListOf<Pair<String, String?>>()
+        val templates = persistedTemplates(saved, writes)
+        templateGate = CompletableDeferred()
+        val refresh = backgroundScope.launch { templates.refresh() }
+        advanceUntilIdle()
+        assertTrue(templates.creates)
+        assertNull(templates.all)
+        refresh.cancel()
+        refresh.join()
+        assertTrue(templates.creates)
+        assertNull(templates.all)
+        assertTrue(writes.isEmpty())
+    }
+
+    @Test fun `without a remembered answer creates waits for the answer`() = runTest(dispatcher) {
+        val saved = mutableMapOf<String, String?>()
+        val writes = mutableListOf<Pair<String, String?>>()
+        val templates = persistedTemplates(saved, writes)
+        val gate = CompletableDeferred<Unit>()
+        templateGate = gate
+        val refresh = backgroundScope.launch { templates.refresh() }
+        advanceUntilIdle()
+        assertFalse(templates.creates)
+        assertNull(templates.all)
+        templateRows = rows(template("t1", "docker-go", "Go on Docker", "o1", 2))
+        access = mapOf("o1" to true)
+        gate.complete(Unit)
+        advanceUntilIdle()
+        refresh.join()
+        assertTrue(templates.creates)
+        assertEquals("true", saved["workspaces.creates"])
+    }
+
+    @Test fun `a new no replaces a remembered yes for the next session`() = runTest(dispatcher) {
+        val saved = mutableMapOf<String, String?>("workspaces.creates" to "true")
+        val writes = mutableListOf<Pair<String, String?>>()
+        val templates = persistedTemplates(saved, writes)
+        templateRows = rows(template("t1", "docker-go", "Go on Docker", "o1", 2))
+        access = mapOf("o1" to false)
+        templates.refresh()
+        advanceUntilIdle()
+        assertFalse(templates.creates)
+        assertEquals("false", saved["workspaces.creates"])
+        val next = persistedTemplates(saved, writes)
+        assertFalse(next.creates)
+        assertNull(next.all)
+    }
+
+    @Test fun `no templates is a remembered no`() = runTest(dispatcher) {
+        val saved = mutableMapOf<String, String?>()
+        val writes = mutableListOf<Pair<String, String?>>()
+        val templates = persistedTemplates(saved, writes)
+        templateRows = JSONArray()
+        templates.refresh()
+        advanceUntilIdle()
+        assertFalse(templates.creates)
+        assertEquals("false", saved["workspaces.creates"])
+        assertTrue(requests.none { it.first == "/api/v2/authcheck" })
+    }
+
+    @Test fun `a failed refresh keeps a remembered yes without saving`() = runTest(dispatcher) {
+        val saved = mutableMapOf<String, String?>("workspaces.creates" to "true")
+        val writes = mutableListOf<Pair<String, String?>>()
+        val templates = persistedTemplates(saved, writes)
+        templateFailure = IOException("offline")
+        templates.refresh()
+        advanceUntilIdle()
+        assertTrue(templates.creates)
+        assertNull(templates.all)
+        assertEquals("true", saved["workspaces.creates"])
+        assertTrue(writes.isEmpty())
+    }
+
+    @Test fun `forget clears the remembered answer`() = runTest(dispatcher) {
+        val saved = mutableMapOf<String, String?>("workspaces.creates" to "true")
+        val writes = mutableListOf<Pair<String, String?>>()
+        val templates = persistedTemplates(saved, writes)
+        assertTrue(templates.creates)
+        templates.forget()
+        assertFalse(templates.creates)
+        assertFalse(saved.containsKey("workspaces.creates"))
+        assertEquals(listOf("workspaces.creates" to null), writes)
+        val next = persistedTemplates(saved, writes)
+        assertFalse(next.creates)
     }
 
     @Test fun `the search finds either name`() {

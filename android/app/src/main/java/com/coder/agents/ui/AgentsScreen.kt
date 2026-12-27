@@ -87,8 +87,13 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
     if (visible != null) LaunchedEffect(visible, signedIn.lockEnabled) { signedIn.suggestShares(visible) }
     // Settings opens complete when these are here before it.
     LaunchedEffect(signedIn, lifecycle) {
+        var templatesRequested = false
         lifecycle.repeatOnStart {
             if (!signedIn.settingsRows.known) launch { signedIn.settingsRows.load() }
+            if (!templatesRequested && signedIn.workspaceTemplates.all == null) {
+                templatesRequested = true
+                launch { signedIn.workspaceTemplates.refresh() }
+            }
             if (!signedIn.proxies.state.value.loaded) signedIn.proxies.refetchIfStale()
         }
     }

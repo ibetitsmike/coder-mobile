@@ -223,7 +223,7 @@ internal fun WorkspaceScreen(
     // The feed does not poll after a failure.
     LaunchedEffect(feed, online) { if (!online || feed.failure != null) feed.refresh() }
     val filtered = query != WorkspaceQuery()
-    val creates = creator?.templates?.offers(null) == true && online
+    val creates = creator?.templates?.creates == true && online
     val none = page != null && rows.isEmpty() && feed.nextOffset == null && error == null
     val empty = none && !filtered
     val listed = selection.page?.let { id -> rows.firstOrNull { it.id == id } }
