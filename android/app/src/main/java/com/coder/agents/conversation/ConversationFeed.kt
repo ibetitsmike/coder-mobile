@@ -994,7 +994,7 @@ internal class ConversationFeed(
             val history = state.value.history!!
             if (!history.hasMore || history.messages.firstOrNull()?.id != before) continue
             state.update { it.copy(paging = Paging.Loading) }
-            val page = optionalRequest { requests.page(before, session::get) }
+            val page = optionalRequest(allowMissing = false) { requests.page(before, session::get) }
             try {
                 state.update {
                     when {
