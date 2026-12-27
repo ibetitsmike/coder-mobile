@@ -103,9 +103,9 @@ internal class WorkspaceFeed(
         if (page == null) {
             val savedPage = saved()
             if (savedPage != null) {
+                stale = true
                 page = savedPage.page
                 confirmedAt = savedPage.confirmedAt
-                stale = true
             }
         }
         refresh()

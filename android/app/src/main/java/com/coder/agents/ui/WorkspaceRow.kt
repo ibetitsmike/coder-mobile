@@ -53,12 +53,13 @@ internal data class WorkspaceRowData(
     val highlight: Boolean = false,
     val favorite: Boolean = false,
     val templateLoaded: Boolean = true,
+    val stale: Boolean = false,
 )
 
 // Keep clock ticks out of the fade target. Only the displayed timestamp matters.
 internal fun Workspace.rowData(userId: String, icon: ImageBitmap?, caption: String? = null,
-    highlight: Boolean = false): WorkspaceRowData {
-    val starting = build.status == BuildStatus.Starting && build.initiator == userId && build.created != null
+    highlight: Boolean = false, stale: Boolean = false): WorkspaceRowData {
+    val starting = !stale && build.status == BuildStatus.Starting && build.initiator == userId && build.created != null
     val failed = build.status == BuildStatus.Failed
     return WorkspaceRowData(
         name = displayName(userId),
@@ -76,6 +77,7 @@ internal fun Workspace.rowData(userId: String, icon: ImageBitmap?, caption: Stri
         highlight = highlight,
         favorite = favorite,
         templateLoaded = templateLoaded,
+        stale = stale,
     )
 }
 
@@ -117,16 +119,16 @@ internal fun WorkspaceRow(row: WorkspaceRowData, now: Instant, modifier: Modifie
                 maxLines = if (largeText || header) 2 else 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (largeText) Trailing(row.status, row.caption, row.highlight)
+            if (largeText) Trailing(row.status, row.caption, row.highlight, row.stale)
         }
-        if (!largeText) Trailing(row.status, row.caption, row.highlight)
+        if (!largeText) Trailing(row.status, row.caption, row.highlight, row.stale)
     }
 }
 
 @Composable
-private fun Trailing(status: BuildStatus, caption: String?, highlight: Boolean) {
+private fun Trailing(status: BuildStatus, caption: String?, highlight: Boolean, stale: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(5.dp), horizontalAlignment = Alignment.End) {
-        WorkspaceStatusBadge(status)
+        WorkspaceStatusBadge(status, stale = stale)
         if (caption != null) {
             Text(
                 caption,
@@ -140,8 +142,8 @@ private fun Trailing(status: BuildStatus, caption: String?, highlight: Boolean) 
 }
 
 @Composable
-internal fun WorkspaceStatusBadge(status: BuildStatus) {
-    StatusBadge(status, workspaceBadge(status), running = status == BuildStatus.Running)
+internal fun WorkspaceStatusBadge(status: BuildStatus, stale: Boolean = false) {
+    StatusBadge(status, workspaceBadge(status), running = status == BuildStatus.Running, stale = stale)
 }
 
 @Composable
@@ -156,7 +158,7 @@ internal fun BuildJobBadge(status: BuildStatus) {
 }
 
 @Composable
-private fun StatusBadge(status: BuildStatus, badge: WorkspaceBadge, running: Boolean) {
+private fun StatusBadge(status: BuildStatus, badge: WorkspaceBadge, running: Boolean, stale: Boolean = false) {
     val colors = CoderTheme.colors
     val shape = RoundedCornerShape(6.dp)
     val (content, surface, border) = when (badge) {
@@ -173,7 +175,7 @@ private fun StatusBadge(status: BuildStatus, badge: WorkspaceBadge, running: Boo
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (running) Box(Modifier.size(6.dp).background(content, CircleShape))
-        if (status.changing && status != BuildStatus.Pending) {
+        if (!stale && status.changing && status != BuildStatus.Pending) {
             CoderSpinner(size = 10.dp, tint = content, label = null)
         }
         Text(status.label?.let { stringResource(it) } ?: status.wire, style = CoderTheme.type.caption, color = content, maxLines = 1)

@@ -44,6 +44,7 @@ internal class WorkspaceDetailFeed(
     suspend fun notices(row: Workspace, previous: WorkspaceNoticeData) = loadNotices(session, requests, row, previous)
 
     val origin get() = session.account.origin
+    val online get() = session.online
     var workspace by mutableStateOf<Workspace?>(null)
         private set
     var loading by mutableStateOf(true)
