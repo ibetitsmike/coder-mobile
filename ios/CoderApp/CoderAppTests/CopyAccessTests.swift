@@ -344,6 +344,20 @@ struct CopyAccessTests {
         #expect(!(await store.write("chat", Data("again".utf8))))
     }
 
+    @Test func forgettingASavedDeploymentForgetsThatItCreatesWorkspaces() async throws {
+        let h = try await CopyAppHarness()
+        defer { h.fixture.cleanUp() }
+        await h.settleBootstrap()
+        h.app.switchDeployment()
+        let key = SignedInSession.createsWorkspacesKey(h.account)
+        h.defaults.set(true, forKey: key)
+        let onboardingModel: OnboardingFlowModel? = if case .onboarding(let model) = h.app.phase { model } else { nil }
+        let onboarding = try #require(onboardingModel)
+        onboarding.urlModel.remove(try #require(onboarding.urlModel.recents.first))
+        await waitFor { h.defaults.object(forKey: key) == nil }
+        #expect(h.defaults.object(forKey: key) == nil)
+    }
+
     @Test func anExpiredSessionDeletesTheCopies() async throws {
         let h = try await CopyAppHarness()
         defer { h.fixture.cleanUp() }
