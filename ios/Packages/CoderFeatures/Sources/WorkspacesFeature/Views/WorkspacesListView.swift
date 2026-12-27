@@ -391,6 +391,17 @@ public struct WorkspacesListView: View {
                         .selectionDisabled()
                     }
                 }
+                if model.isOffline, state.hasNextPage {
+                    Section {
+                        Text(L10n.string("offline.more"))
+                            .coderTextStyle(.caption)
+                            .foregroundStyle(CoderColor.contentSecondary)
+                            .multilineTextAlignment(.center)
+                            .frame(maxWidth: .infinity)
+                            .listRowBackground(Color.clear)
+                            .selectionDisabled()
+                    }
+                }
             } else if model.isOffline {
                 Section {
                     WorkspacesNeedConnectionView(onRetry: model.retry)

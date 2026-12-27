@@ -4632,6 +4632,17 @@
         }
       }
     },
+    "offline.more": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More workspaces need a connection."
+          }
+        }
+      }
+    },
     "offline.workspace": {
       "extractionState": "manual",
       "localizations": {

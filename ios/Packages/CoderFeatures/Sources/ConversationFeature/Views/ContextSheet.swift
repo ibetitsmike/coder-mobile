@@ -120,7 +120,7 @@ struct ContextSheet: View {
     private var clearButton: some View {
         let availability = model.contextClearAvailability
         let reason: String? = switch availability {
-        case .running: L10n.string("composer.context.compactHint")
+        case .running: model.isOffline ? L10n.string("composer.offline") : L10n.string("composer.context.compactHint")
         case .queued: L10n.string("composer.context.clearQueuedHint")
         case .hidden, .enabled: nil
         }
@@ -239,7 +239,7 @@ private struct ContextOverview: View {
                 }
             }
             if showsCompact, compact == .disabled, !model.isCompacting {
-                Text(L10n.string("composer.context.compactHint"))
+                Text(model.isOffline ? L10n.string("composer.offline") : L10n.string("composer.context.compactHint"))
                     .coderTextStyle(.caption)
                     .foregroundStyle(CoderColor.contentSecondary)
                     .accessibilityHidden(true)
