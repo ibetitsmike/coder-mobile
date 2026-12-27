@@ -14,6 +14,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.retain.retain
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -96,11 +97,17 @@ internal fun FilesPage(host: FilesHost, onClose: () -> Unit) {
             if (supported) host.detach()
         }
     }
+    val transferUi = retain(host) { WorkspaceFileTransferUi() }
+    val transferActions = rememberWorkspaceFileTransferActions(host, transferUi)
     val opened = host.opened
     val openedPath = host.openedPath
     if (opened != null && openedPath != null) {
         val file = remember(host, opened, openedPath) { WorkspaceFile(openedPath, opened, host::read) }
-        AttachmentViewer(listOf(file), 0, host::closeFile)
+        AttachmentViewer(
+            listOf(file), 0, host::closeFile,
+            actions = { WorkspaceFileActions(file, host, transferActions) },
+            footer = { WorkspaceFileTransferStatus(host) },
+        )
     }
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
         FilesBar(host, back)
@@ -109,21 +116,22 @@ internal fun FilesPage(host: FilesHost, onClose: () -> Unit) {
                 Text(stringResource(R.string.files_unsupported), style = CoderTheme.type.body,
                     color = CoderTheme.colors.contentSecondary, textAlign = TextAlign.Center)
             }
-            return@Column
-        }
-        val shown = host.results ?: host.listing
-        if (shown == null) {
-            val failure = host.failure
-            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                when {
-                    host.loading -> CoderSpinner()
-                    failure != null -> FilesError(failure, host::retry, Modifier.fillMaxWidth())
-                    else -> CoderSpinner()
+        } else {
+            val shown = host.results ?: host.listing
+            if (shown == null) {
+                val failure = host.failure
+                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    when {
+                        host.loading -> CoderSpinner()
+                        failure != null -> FilesError(failure, host::retry, Modifier.fillMaxWidth())
+                        else -> CoderSpinner()
+                    }
                 }
+            } else {
+                FilesBrowser(host, shown, Modifier.weight(1f).fillMaxWidth())
             }
-            return@Column
         }
-        FilesBrowser(host, shown, Modifier.weight(1f).fillMaxWidth())
+        WorkspaceFileTransferStatus(host, Modifier.fillMaxWidth())
     }
 }
 

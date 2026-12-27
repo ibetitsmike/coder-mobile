@@ -17,7 +17,7 @@ import kotlinx.coroutines.withContext
 import okio.ByteString
 
 internal class WorkspaceFile(
-    private val path: ByteString,
+    internal val path: ByteString,
     private val entry: FileEntry,
     private val read: suspend (ByteString, Int) -> ByteArray,
 ) : ViewerFile {

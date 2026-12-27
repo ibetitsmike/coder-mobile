@@ -49,4 +49,16 @@
     <string name="files_file_gone">This file is gone.</string>
     <string name="files_file_denied">You have no permission to read this file.</string>
     <string name="files_unreachable">Could not reach the workspace.</string>
+    <string name="files_share">Share</string>
+    <string name="files_share_name">Share %1$s</string>
+    <string name="files_transfer_blocked_agent">This workspace does not allow file transfers.</string>
+    <string name="files_transfer_blocked_deployment">This deployment does not allow file transfers.</string>
+    <string name="files_transfer_blocked_template">This workspace\'s template does not allow file transfers.</string>
+    <string name="files_transfer_downloading">Downloading %1$s</string>
+    <string name="files_transfer_preparing">Preparing %1$s</string>
+    <string name="files_transfer_progress">%1$s of %2$s</string>
+    <string name="files_transfer_saved">%1$s was saved.</string>
+    <string name="files_transfer_changed">The file changed while it was read. Try again.</string>
+    <string name="files_transfer_not_saved">The file could not be saved.</string>
+    <string name="files_transfer_stopped">The download stopped. Try again.</string>
 </resources>

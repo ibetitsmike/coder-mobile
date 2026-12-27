@@ -71,9 +71,22 @@ private const val tapZoom = 2.5f
 private const val markdownLimit = 100_000
 private const val highlightLimit = 16 * 1024
 
+internal val LocalViewerPreview = compositionLocalOf<FilePreview?> { null }
+
 /** Shows one of `files` on the whole screen. A swipe goes to the next one. */
 @Composable
 internal fun AttachmentViewer(files: List<ViewerFile>, start: Int, dismiss: () -> Unit) {
+    AttachmentViewer(files, start, dismiss, actions = {}, footer = {})
+}
+
+@Composable
+internal fun AttachmentViewer(
+    files: List<ViewerFile>,
+    start: Int,
+    dismiss: () -> Unit,
+    actions: @Composable () -> Unit = {},
+    footer: @Composable () -> Unit = {},
+) {
     val pager = rememberPagerState(start) { files.size }
     val loaded = remember { mutableStateMapOf<Int, FilePreview>() }
     var zoomed by remember { mutableStateOf(false) }
@@ -82,6 +95,8 @@ internal fun AttachmentViewer(files: List<ViewerFile>, start: Int, dismiss: () -
         Surface(Modifier.fillMaxSize(), color = colors.surfacePrimary, contentColor = colors.contentPrimary) {
             Column(Modifier.safeDrawingPadding()) {
                 val file = files[pager.currentPage]
+                val result = loaded[pager.currentPage]
+                val inline = file.inline
                 Row(Modifier.heightIn(min = 56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(dismiss) {
                         Icon(painterResource(R.drawable.ic_cross), stringResource(R.string.back), Modifier.size(20.dp))
@@ -91,13 +106,12 @@ internal fun AttachmentViewer(files: List<ViewerFile>, start: Int, dismiss: () -
                         if (files.size > 1) Text(stringResource(R.string.attach_position, pager.currentPage + 1, files.size),
                             style = CoderTheme.type.caption, color = colors.contentSecondary)
                     }
-                    val result = loaded[pager.currentPage]
-                    val inline = file.inline
                     if (inline != null && result?.text != null) TextButton({
                         inline(result.text)
                         dismiss()
                     }) { Text(stringResource(R.string.attach_inline)) }
                     if (!file.expired) DownloadButton(file, result)
+                    CompositionLocalProvider(LocalViewerPreview provides result) { actions() }
                 }
                 HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), userScrollEnabled = !zoomed, pageSpacing = 16.dp) { page ->
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -105,6 +119,7 @@ internal fun AttachmentViewer(files: List<ViewerFile>, start: Int, dismiss: () -
                             onLoaded = { if (it == null) loaded.remove(page) else loaded[page] = it })
                     }
                 }
+                CompositionLocalProvider(LocalViewerPreview provides result) { footer() }
             }
         }
     }
