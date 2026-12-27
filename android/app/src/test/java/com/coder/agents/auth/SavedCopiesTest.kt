@@ -94,6 +94,78 @@ class SavedCopiesTest {
         assertEquals(2, keys.wrapCalls)
     }
 
+    @Test fun `a busy key store keeps the files`() = runBlocking {
+        val copies = store()
+        copies.open()
+        copies.write("chat:one", "payload".toByteArray())
+        val oldFiles = dataFiles()
+        val keyFile = File(accountDir(), "key")
+        copies.close()
+        keys.busy = true
+        copies.open()
+
+        assertNull(copies.read("chat:any"))
+        assertTrue(copies.unavailable.value)
+        assertTrue(oldFiles.all { it.exists() })
+        assertTrue(keyFile.isFile)
+        assertTrue(keys.deleted.isEmpty())
+
+        keys.busy = false
+        copies.open()
+        assertArrayEquals("payload".toByteArray(), copies.read("chat:one")!!.bytes)
+        assertFalse(copies.unavailable.value)
+    }
+
+    @Test fun `a delete while the key store is busy happens after the next open`() = runBlocking {
+        val copies = store()
+        val kept = "kept payload".toByteArray()
+        copies.open()
+        copies.write("chat:gone", "gone payload".toByteArray())
+        copies.write("chat:kept", kept)
+        copies.close()
+        keys.busy = true
+        copies.open()
+        copies.delete("chat:gone")
+        copies.close()
+        keys.busy = false
+        copies.open()
+
+        assertNull(copies.read("chat:gone"))
+        assertArrayEquals(kept, copies.read("chat:kept")!!.bytes)
+    }
+
+    @Test fun `a new copy after a late delete stays`() = runBlocking {
+        val copies = store()
+        copies.open()
+        copies.write("chat:gone", "old payload".toByteArray())
+        copies.write("chat:kept", "kept payload".toByteArray())
+        copies.close()
+        keys.busy = true
+        copies.open()
+        copies.delete("chat:gone")
+        copies.close()
+        keys.busy = false
+        copies.open()
+        val replacement = "new payload".toByteArray()
+        copies.write("chat:gone", replacement)
+
+        assertArrayEquals(replacement, copies.read("chat:gone")!!.bytes)
+    }
+
+    @Test fun `a key that cannot be made is reported`() = runBlocking {
+        val copies = store()
+        keys.failWrap = true
+        copies.open()
+        copies.write("chat:one", "payload".toByteArray())
+        assertTrue(copies.unavailable.value)
+
+        keys.failWrap = false
+        copies.open()
+        copies.write("chat:one", "payload".toByteArray())
+        assertArrayEquals("payload".toByteArray(), copies.read("chat:one")!!.bytes)
+        assertFalse(copies.unavailable.value)
+    }
+
     @Test fun `close prevents a later read from reopening`() = runBlocking {
         val copies = store()
         copies.open()
@@ -454,6 +526,7 @@ internal class JvmCopyKeyStore : CopyKeyStore {
     private val random = SecureRandom()
     val deleted = mutableListOf<String>()
     var lost = false
+    var busy = false
     var failWrap = false
     var failDelete = false
     var wrapCalls = 0
@@ -474,7 +547,8 @@ internal class JvmCopyKeyStore : CopyKeyStore {
     }
 
     override fun unwrap(wrapped: ByteArray, alias: String): ByteArray {
-        if (lost) throw IOException()
+        if (busy) throw IOException()
+        if (lost) throw CopyKeyLostException()
         if (wrapped.size < 28) throw GeneralSecurityException()
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE, wrappingKey, GCMParameterSpec(128, wrapped, 0, 12))
