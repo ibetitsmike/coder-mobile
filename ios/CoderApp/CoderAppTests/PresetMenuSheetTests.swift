@@ -49,7 +49,7 @@ struct PresetMenuSheetTests {
                 controller = presented
             }
             if let view = controller?.view {
-                button = menuButton(in: view, label: "Preset")
+                button = menuButton(in: view)
                 if button != nil { break }
             }
         }
@@ -72,30 +72,23 @@ struct PresetMenuSheetTests {
         }
     }
 
-    private func menuButton(in view: UIView, label: String) -> UIButton? {
-        if let button = view as? UIButton,
-           (button.menu != nil || button.showsMenuAsPrimaryAction),
-           hasLabel(label, in: button) {
+    private func menuButton(in view: UIView) -> UIButton? {
+        if let button = view as? UIButton, button.menu != nil, button.showsMenuAsPrimaryAction {
             return button
         }
         for subview in view.subviews {
-            if let button = menuButton(in: subview, label: label) { return button }
+            if let button = menuButton(in: subview) { return button }
         }
         return nil
     }
 
-    private func hasLabel(_ label: String, in view: UIView) -> Bool {
-        var current: UIView? = view
-        while let ancestor = current {
-            if ancestor.accessibilityLabel == label { return true }
-            current = ancestor.superview
-        }
-        return false
-    }
-
     private func containsContextMenu(in view: UIView) -> Bool {
-        if String(describing: type(of: view)).contains("ContextMenu"), isVisible(view) {
-            return true
+        if let label = view as? UILabel, label.text == "None", isVisible(label) {
+            var current: UIView? = view
+            while let ancestor = current {
+                if String(describing: type(of: ancestor)).contains("ContextMenu") { return true }
+                current = ancestor.superview
+            }
         }
         return view.subviews.contains { containsContextMenu(in: $0) }
     }

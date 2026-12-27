@@ -2050,6 +2050,9 @@ administrator.
 - The parameters use the form of P33 and P36. Unlike there, an immutable
   parameter takes a value, and only the values that the user or a preset set are
   sent for evaluation. The template still derives the others from them.
+- While Create workspace is grey, a line under it names the first thing that is
+  missing and goes there; after a second of checking the parameters it says that
+  instead.
 - The default preset is chosen. A preset's parameters are locked, and hidden
   unless "Show preset parameters" is on or one has a problem. "None" keeps the
   last values and unlocks them.

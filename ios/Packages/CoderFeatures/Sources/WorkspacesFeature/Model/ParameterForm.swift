@@ -109,6 +109,7 @@ public final class ParameterForm {
     @ObservationIgnored private let ownerID: String
     @ObservationIgnored private let service: WorkspacesService
     @ObservationIgnored private let sleep: @Sendable (Duration) async throws -> Void
+    @ObservationIgnored private let slowSleep: @Sendable (Duration) async throws -> Void
     @ObservationIgnored private var debounce: Task<Void, Never>?
     @ObservationIgnored private var evaluation: Task<Void, Never>?
     @ObservationIgnored private var slowTimer: Task<Void, Never>?
@@ -125,13 +126,15 @@ public final class ParameterForm {
         ownerID: String,
         service: WorkspacesService,
         creates: Bool = false,
-        sleep: @escaping @Sendable (Duration) async throws -> Void
+        sleep: @escaping @Sendable (Duration) async throws -> Void,
+        slowSleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
     ) {
         self.creates = creates
         self.templateVersionID = templateVersionID
         self.ownerID = ownerID
         self.service = service
         self.sleep = sleep
+        self.slowSleep = slowSleep
     }
 
     isolated deinit {
@@ -153,8 +156,13 @@ public final class ParameterForm {
     /// No error diagnostic, and every value passes its validation.
     var isValid: Bool {
         guard !diagnostics.contains(where: { $0.severity == .error }) else { return false }
-        guard !parameters.contains(where: { $0.diagnostics.contains { $0.severity == .error } }) else { return false }
-        return parameters.allSatisfy { Self.passesValidation($0, value: values[$0.name] ?? "") }
+        return !parameters.contains { isInvalid($0.name) }
+    }
+
+    func isInvalid(_ name: String) -> Bool {
+        guard let parameter = parameters.first(where: { $0.name == name }) else { return false }
+        return parameter.diagnostics.contains { $0.severity == .error } ||
+            !Self.passesValidation(parameter, value: values[parameter.name] ?? "")
     }
 
     /// The values a build is asked for with.
@@ -240,9 +248,9 @@ public final class ParameterForm {
         let versionID = templateVersionID
         let ownerID = ownerID
         if slowTimer == nil {
-            let sleep = sleep
+            let slowSleep = slowSleep
             slowTimer = Task { [weak self] in
-                do { try await sleep(.seconds(1)) } catch { return }
+                do { try await slowSleep(.seconds(1)) } catch { return }
                 guard let self, !Task.isCancelled else { return }
                 self.isSlow = true
             }

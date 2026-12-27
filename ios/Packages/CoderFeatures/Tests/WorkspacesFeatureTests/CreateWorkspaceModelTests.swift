@@ -43,10 +43,11 @@ private final class CreateServer {
         service.externalAuth = { [self] _, _ in await readAuth() }
         service.evaluateParameters = { [self] version, owner, values in
             #expect(version == "v2" && owner == "me")
-            if let evaluation {
-                return try await evaluation(values)
+            let hook = await evaluation
+            if let hook {
+                return try await hook(values)
             }
-            return evaluate(values)
+            return await evaluate(values)
         }
         service.createWorkspace = { [self] user, request in try await create(user, request) }
         return service
@@ -437,6 +438,95 @@ struct CreateWorkspaceModelTests {
         server.auth[0].authenticated = true
         model.waitForSignIn("github")
         await until { model.hasRequiredSignIns }
+    }
+
+    @Test("The first missing thing is named")
+    func theFirstMissingThingIsNamed() async {
+        let server = CreateServer()
+        server.auth = [
+            TemplateVersionExternalAuth(id: "github", displayName: "GitHub", authenticateURL: "https://x", authenticated: false),
+            TemplateVersionExternalAuth(id: "jira", displayName: "Jira", authenticateURL: "https://y", authenticated: false, optional: true),
+        ]
+        let model = await server.loaded()
+        #expect(model.blocker == .name)
+        #expect(model.blockerText == "Enter a workspace name")
+        #expect(model.canSubmit || model.blocker != nil || !model.canEdit)
+        model.name = "a b"
+        #expect(model.blocker == .invalidName)
+        #expect(model.blockerText == "Check the workspace name")
+        #expect(model.canSubmit || model.blocker != nil || !model.canEdit)
+        model.name = "web"
+        #expect(model.blocker == .signIn(id: "github", name: "GitHub"))
+        #expect(model.blockerText == "Sign in to GitHub first")
+        #expect(model.canSubmit || model.blocker != nil || !model.canEdit)
+        server.auth[0].authenticated = true
+        await model.refreshExternalAuth()
+        #expect(model.blocker == nil)
+        #expect(model.canSubmit)
+    }
+
+    @Test("A parameter that blocks is named")
+    func aParameterThatBlocksIsNamed() async {
+        let requiredServer = CreateServer()
+        requiredServer.diagnostics["region"] = FriendlyDiagnostic(severity: .error, summary: "Required", code: "required")
+        let required = await requiredServer.loaded()
+        required.name = "web"
+        #expect(required.blocker == .missingParameter(name: "region", title: "region"))
+        #expect(required.blockerText == "Fill in region")
+        #expect(required.canSubmit || required.blocker != nil || !required.canEdit)
+
+        let invalidServer = CreateServer()
+        invalidServer.diagnostics["region"] = FriendlyDiagnostic(severity: .error, summary: "Invalid")
+        let invalid = await invalidServer.loaded()
+        invalid.name = "web"
+        #expect(invalid.blocker == .invalidParameter(name: "region", title: "region"))
+        #expect(invalid.blockerText == "Check region")
+        #expect(invalid.canSubmit || invalid.blocker != nil || !invalid.canEdit)
+
+        let regexServer = CreateServer()
+        regexServer.evaluation = { _ in
+            var response = Self.response([("region", "US"), ("size", "small")])
+            response.parameters[0].validations = [PreviewParameterValidation(regex: "^[a-z]+$")]
+            return response
+        }
+        let regex = await regexServer.loaded()
+        regex.name = "web"
+        #expect(regex.blocker == .invalidParameter(name: "region", title: "region"))
+        #expect(regex.canSubmit || regex.blocker != nil || !regex.canEdit)
+    }
+
+    @Test("Nothing is named while an evaluation runs")
+    func nothingIsNamedWhileAnEvaluationRuns() async {
+        let server = CreateServer()
+        let model = await server.loaded()
+        model.name = "web"
+        let requestGate = SleepGate()
+        server.evaluation = { _ in
+            await requestGate.sleep(.zero)
+            throw URLError(.badServerResponse)
+        }
+        model.form.setValue("eu", for: "region")
+        await until { requestGate.pending == 1 }
+        #expect(model.blocker == nil)
+        requestGate.release()
+        await until { model.form.evaluationError != nil }
+        #expect(model.blocker == .form)
+        #expect(model.canSubmit || model.blocker != nil || !model.canEdit)
+    }
+
+    @Test("A grey button always has a reason")
+    func aGreyButtonAlwaysHasAReason() async {
+        let loading = CreateServer().model()
+        #expect(!loading.canSubmit && (loading.blocker != nil || !loading.canEdit))
+        let server = CreateServer()
+        let model = await server.loaded()
+        model.name = "web"
+        #expect(model.canSubmit || model.blocker != nil || !model.canEdit)
+        model.submit()
+        #expect(model.isCreating)
+        #expect(model.canSubmit || model.blocker != nil || !model.canEdit)
+        await until { model.created != nil }
+        #expect(model.canSubmit || model.blocker != nil || !model.canEdit)
     }
 
     @Test("A failed load can be retried")
