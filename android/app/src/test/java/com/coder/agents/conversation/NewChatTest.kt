@@ -165,6 +165,27 @@ class NewChatTest {
         assertEquals(files, form.state.draft.files)
     }
 
+    @Test fun `a skill chip moves with the text after a failed load`() = runBlocking {
+        val drafts = store()
+        val ship = SkillInvocation(4, "/ship", SkillSource.Personal, "ship")
+        val first = form(drafts = drafts)
+        first.load()
+        first.edit { it.copy("run /ship now", skills = listOf(ship)) }
+        first.clear()
+        offline = true
+        val form = form(drafts = drafts)
+        form.restoreDraft()
+        form.load()
+        assertFalse(form.state.canDraft)
+        assertEquals(listOf(ship), form.state.draft.skills)
+        form.edit { it.changed("please run /ship now") }
+        assertEquals("please run /ship now", form.state.draft.text)
+        assertEquals(listOf(ship.copy(start = 11)), form.state.draft.skills)
+        form.edit { it.changed("please run /shi now") }
+        assertEquals("please run /shi now", form.state.draft.text)
+        assertTrue(form.state.draft.skills.isEmpty())
+    }
+
     @Test fun `a form without a usable model cannot be written in`() = runBlocking {
         noModels = true
         val form = form()
