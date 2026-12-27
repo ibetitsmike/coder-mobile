@@ -152,7 +152,7 @@ private fun NameField(form: CreateWorkspaceForm) {
 @Composable
 private fun SignIns(form: CreateWorkspaceForm, openLink: (String) -> Unit) {
     FormHeading(stringResource(R.string.create_sign_ins))
-    Text(stringResource(R.string.create_sign_ins_detail))
+    Text(stringResource(R.string.create_sign_ins_detail), style = CoderTheme.type.bodySmall, color = CoderTheme.colors.contentSecondary)
     SettingsGroup {
         for (signIn in form.signIns) SignInRow(form, signIn, openLink)
     }

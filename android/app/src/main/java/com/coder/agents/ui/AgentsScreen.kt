@@ -149,7 +149,7 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
             workspaces = { list ->
                 WorkspaceScreen(home.workspaces, home.workspaceDetail, list, host, onChat = ::open, openDashboard = {
                     context.openWebLink(it)
-                }, requested = selection.workspaceId, onRequested = { selection.workspaceId = null },
+                }, creator = home.newWorkspace, requested = selection.workspaceId, onRequested = { selection.workspaceId = null },
                     onAttach = if (signedIn.createsChats != true) null else ({ row ->
                         selection.creatingProjectId = null
                         selection.debugBuild = null
@@ -721,16 +721,22 @@ private fun ChatList(
                     }
                 }
             }
-            if (!pane) ExtendedFloatingActionButton(
-                onClick = onCreate,
-                modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
-                containerColor = colors.surfaceInvert, contentColor = colors.contentInvert,
-                shape = RoundedCornerShape(12.dp),
-                icon = { Icon(painterResource(R.drawable.ic_plus), stringResource(R.string.new_chat)) },
-                text = { Text(stringResource(R.string.new_chat), style = type.button) },
-            )
+            if (!pane) CreateButton(R.string.new_chat, Modifier.align(Alignment.BottomEnd).padding(16.dp), onCreate)
         }
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun CreateButton(label: Int, modifier: Modifier, onClick: () -> Unit) {
+    ExtendedFloatingActionButton(
+        onClick = onClick,
+        modifier = modifier,
+        containerColor = CoderTheme.colors.surfaceInvert, contentColor = CoderTheme.colors.contentInvert,
+        shape = RoundedCornerShape(12.dp),
+        icon = { Icon(painterResource(R.drawable.ic_plus), stringResource(label)) },
+        text = { Text(stringResource(label), style = CoderTheme.type.button) },
+    )
 }
 
 // One chat row of a grouped card: rounded ends at the card edges and a

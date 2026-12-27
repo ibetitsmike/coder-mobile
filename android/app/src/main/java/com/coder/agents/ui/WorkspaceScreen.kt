@@ -38,6 +38,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
 
 // What the Workspaces section has open. The delete dialog, startup logs, ports,
 // sharing and schedule belong to one workspace, so they close when it does.
@@ -100,6 +101,7 @@ internal fun WorkspaceScreen(
     onAttach: ((Workspace) -> Unit)? = null,
     /** Asks an agent about a failed build. Null hides the button. */
     onDebug: ((String) -> Unit)? = null,
+    creator: WorkspaceCreator? = null,
     selection: WorkspaceSelection = rememberSaveable(saver = WorkspaceSelection.saver) { WorkspaceSelection() },
 ) {
     val icons = LocalProjectIcons.current
@@ -117,6 +119,7 @@ internal fun WorkspaceScreen(
     if (requested != null) LaunchedEffect(requested) {
         try {
             linked = if (page?.rows.orEmpty().any { it.id == requested }) null else detail.find(requested)
+            creator?.close()
             selection.page = requested
         } catch (e: CancellationException) {
             throw e
@@ -155,6 +158,9 @@ internal fun WorkspaceScreen(
                 selection.page ?: selection.actions ?: feed.page?.rows?.firstOrNull { it.build.active && it.id in visible }?.id ?: visible.firstOrNull()
             }
         }
+    }
+    if (creator != null) LaunchedEffect(lifecycle, creator, online) {
+        if (online) lifecycle.repeatOnStart { creator.templates.refresh() }
     }
     fun visit(page: BuildRequests.() -> HttpUrl) {
         try {
@@ -217,6 +223,8 @@ internal fun WorkspaceScreen(
     // The feed does not poll after a failure.
     LaunchedEffect(feed, online) { if (!online || feed.failure != null) feed.refresh() }
     val filtered = query != WorkspaceQuery()
+    val creates = creator?.templates?.offers(null) == true && online
+    val empty = (page != null && rows.isEmpty() && feed.nextOffset == null && error == null) && !filtered
     val listed = selection.page?.let { id -> rows.firstOrNull { it.id == id } }
     // Stopping a workspace drops it from a list of running ones. Its page stays.
     if (filtered && listed != null) LaunchedEffect(listed) { linked = listed }
@@ -233,6 +241,18 @@ internal fun WorkspaceScreen(
         val agent = workspace?.agents?.first { it.id == host.agentId }
         LaunchedEffect(lifecycle, host) { lifecycle.repeatOnStart { detail.followRegion() } }
         TerminalPage(host, agent?.lifecycle, agent?.let { detail.forwardHost(workspace, it) }, controller::closeTerminal)
+        return
+    }
+    if (creator != null && creator.shown) {
+        val current = creator
+        Box(Modifier.fillMaxSize()) {
+            CreateWorkspacePage(current, openLink = { link -> visit { link.toHttpUrl() } }, onCreated = { row ->
+                current.close()
+                linked = row
+                selection.page = row.id
+            })
+            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+        }
         return
     }
     val row = listed ?: linked?.takeIf { it.id == selection.page }
@@ -276,7 +296,8 @@ internal fun WorkspaceScreen(
         } else if (error != null) WorkspaceError(error, if (offlineList) null else host,
             if (offlineList) stringResource(R.string.offline_list) else queryValidationMessage(error), feed::refresh)
         PullToRefreshBox(feed.refreshing, onRefresh = feed::pull, modifier = Modifier.fillMaxWidth().weight(1f)) {
-            LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = 16.dp),
+            LazyColumn(Modifier.fillMaxSize(), state = list,
+                contentPadding = PaddingValues(bottom = if (creates && !batch.selecting && !empty) 88.dp else 16.dp),
                 verticalArrangement = Arrangement.spacedBy((-1).dp)) {
                 item {
                     ListHeading(stringResource(R.string.workspaces_title), query.value)
@@ -295,10 +316,16 @@ internal fun WorkspaceScreen(
                             Text(stringResource(R.string.new_chat_workspace_empty), style = CoderTheme.type.body)
                             TextButton(onClick = ::reset) { Text(stringResource(R.string.chat_clear)) }
                         } else {
-                            Text(stringResource(R.string.ws_create), style = CoderTheme.type.listTitle)
-                            Text(stringResource(R.string.ws_create_body), Modifier.padding(horizontal = 32.dp, vertical = 8.dp),
+                            val denied = creator?.templates?.denied == true
+                            Text(stringResource(if (denied) R.string.ws_create_denied else R.string.ws_create), style = CoderTheme.type.listTitle)
+                            Text(stringResource(when {
+                                denied -> R.string.ws_create_denied_body
+                                creator?.templates?.all?.isEmpty() == true -> R.string.ws_create_no_templates
+                                else -> R.string.ws_create_body
+                            }), Modifier.padding(horizontal = 32.dp, vertical = 8.dp),
                                 style = CoderTheme.type.bodySmall, color = colors.contentSecondary, textAlign = TextAlign.Center)
-                            OutlinedButton(onClick = { visit { templates() } }) { Text(stringResource(R.string.ws_dashboard)) }
+                            if (creates) OutlinedButton(onClick = { creator?.show() }) { Text(stringResource(R.string.create_title)) }
+                            else if (!denied) OutlinedButton(onClick = { visit { templates() } }) { Text(stringResource(R.string.ws_dashboard)) }
                         }
                     }
                 }
@@ -327,6 +354,8 @@ internal fun WorkspaceScreen(
                     Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { CoderSpinner() }
                 }
             }
+            if (creates && !batch.selecting && !empty) CreateButton(R.string.create_title,
+                Modifier.align(Alignment.BottomEnd).padding(16.dp)) { creator?.show() }
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
         }
         if (batch.selecting) BatchBar(batch, enabled = error == null)
