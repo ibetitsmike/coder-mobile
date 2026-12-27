@@ -8,6 +8,7 @@ import com.coder.agents.chats.ChatProject
 import com.coder.agents.workspaces.BuildStatus
 import com.coder.agents.workspaces.Workspace
 import com.coder.agents.workspaces.WorkspaceBuild
+import java.io.IOException
 import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -45,6 +46,7 @@ class NewChatTest {
     private var overridesRow = """{"enabled":true,"root":{"is_set":true,"mode":"model",
         "model_config_id":"second","reasoning_effort":"low"}}"""
     private var denied = false
+    private var offline = false
     private var noModels = false
     private var hold: CountDownLatch? = null
     private var idle: String? = null
@@ -63,6 +65,7 @@ class NewChatTest {
         val account = Account(origin, "client", origin, origin, "user", "tester", Tokens("auth", "refresh"))
         val oauth = OAuth(OkHttpClient.Builder().addInterceptor { chain ->
             val request = chain.request()
+            if (offline) throw IOException("Offline")
             val path = request.url.encodedPath
             fun body() = JSONObject(Buffer().also { request.body!!.writeTo(it) }.readUtf8())
             val (status, response) = when (path) {
@@ -146,6 +149,65 @@ class NewChatTest {
         assertEquals("second", form.state.model?.id)
         assertEquals("low", form.state.effort)
         assertTrue(form.state.enabled)
+    }
+
+    @Test fun `a failed load allows text edits but no other draft changes`() = runBlocking {
+        offline = true
+        val form = form()
+        form.load()
+        assertFalse(form.state.canDraft)
+        assertTrue(form.state.canWrite)
+        assertFalse(form.state.canSend)
+        form.edit { it.copy(text = "later") }
+        assertEquals("later", form.state.draft.text)
+        val files = form.state.draft.files
+        form.edit { it.copy(files = it.files + DraftFile(TestFile("text/plain"))) }
+        assertEquals(files, form.state.draft.files)
+    }
+
+    @Test fun `a draft written after a failed load survives a successful load`() = runBlocking {
+        offline = true
+        val form = form()
+        form.load()
+        form.edit { it.copy(text = "later") }
+        offline = false
+        form.load()
+        assertEquals("later", form.state.draft.text)
+        assertTrue(form.state.canDraft)
+    }
+
+    @Test fun `a denied or loading form cannot write`() = runBlocking {
+        denied = true
+        val deniedForm = form()
+        deniedForm.load()
+        assertTrue(deniedForm.state.denied)
+        assertFalse(deniedForm.state.canWrite)
+        deniedForm.edit { it.copy(text = "blocked") }
+        assertEquals("", deniedForm.state.draft.text)
+
+        denied = false
+        val loadingForm = form()
+        val gate = CountDownLatch(1).also { hold = it }
+        val pending = launch { loadingForm.load() }
+        yield()
+        assertTrue(loadingForm.state.loading)
+        assertFalse(loadingForm.state.canWrite)
+        loadingForm.edit { it.copy(text = "blocked") }
+        assertEquals("", loadingForm.state.draft.text)
+        gate.countDown()
+        pending.join()
+    }
+
+    @Test fun `a draft written after a failed load is saved`() = runBlocking {
+        offline = true
+        val drafts = store()
+        val first = form(drafts = drafts)
+        first.load()
+        first.edit { it.copy(text = "later") }
+        first.clear()
+        val restored = form(drafts = drafts)
+        restored.restoreDraft()
+        assertEquals("later", restored.state.draft.text)
     }
 
     @Test fun `a spoken chat dictates once and stays spoken until the form ends`() {

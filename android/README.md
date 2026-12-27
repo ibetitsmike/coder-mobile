@@ -65,10 +65,10 @@ saves only what it shows, never environment variables, scripts or metadata.
 
 **Without a connection** the app shows what it saved and how old it is. A chat
 that was running says **Was working**. A chat without a copy says **Not saved on
-this phone**. You can still write a draft in a saved chat, but sending it is off,
-and so are the chat and workspace actions that need the server. Search,
-filters, archived chats and older messages need a connection. Nothing is queued
-to run later.
+this phone**. You can still write a draft in a saved chat or in **New chat**,
+but sending it is off, and so are the chat and workspace actions that need the
+server. Search, filters, archived chats and older messages need a connection.
+Nothing is queued to run later.
 
 **Completion sound** is off by default. While the app is open, it plays when an
 agent finishes a turn in a chat that is not on screen. It follows silent mode,

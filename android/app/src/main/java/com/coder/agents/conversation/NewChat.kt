@@ -64,6 +64,8 @@ internal data class NewChatState(
     }
     val canDraft get() = !denied && !loading && !submitting && created == null &&
         organization != null && options?.organization == organization
+    /** Text can be written after a failed load too. Everything else needs what the load brings. */
+    val canWrite get() = canDraft || failed && options == null && !denied && !loading && !submitting && created == null
     val enabled get() = canDraft && model != null
     val connectedWorkspace get() = availableWorkspaces.find { it.id == workspace && it.connected }?.id
     val selectedWorkspace get() = availableWorkspaces.find { it.id == workspace }
@@ -395,6 +397,7 @@ internal class NewChat(
     fun plan() { if (state.enabled) state = state.copy(planning = !state.planning) }
     fun edit(change: (ComposerDraft) -> ComposerDraft) {
         if (state.canDraft) state = state.copy(draft = change(state.draft))
+        else if (state.canWrite) state = state.copy(draft = state.draft.copy(text = change(state.draft).text))
     }
 
     /** A file for the workspace waits for one, as a picked file does. */
