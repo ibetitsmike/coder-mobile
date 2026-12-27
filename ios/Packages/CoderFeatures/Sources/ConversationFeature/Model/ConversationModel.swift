@@ -296,6 +296,18 @@ public final class ConversationModel {
     private var chatKey: QueryKey { .chatEntity(chatID: chatID) }
     private var copyName: String { "chat:\(chatID)" }
 
+    /// Also the requests whose error the page swallows tell whether the server refuses the chat.
+    private var fetchMessages: ChatMessagesFetch {
+        let fetch = service.fetchMessages
+        return { [weak self] beforeID, afterID, limit in
+            do { return try await fetch(beforeID, afterID, limit) }
+            catch {
+                await self?.accessChecked(error)
+                throw error
+            }
+        }
+    }
+
     /// Writes the chat as it is now. The task is not part of the visit, whose end would cancel it.
     @discardableResult
     public func saveCopy() -> Task<Void, Never>? {
@@ -644,7 +656,7 @@ public final class ConversationModel {
         loadState = .loading
         if await openCopy() { return }
         do {
-            let page = try await fetchMessagesPage(beforeID: nil, fetch: service.fetchMessages)
+            let page = try await fetchMessagesPage(beforeID: nil, fetch: fetchMessages)
             // Another visit of the chat may have loaded it during the fetch.
             if let existing = registry.acquire(chatID) {
                 adopt(existing)
@@ -657,7 +669,6 @@ public final class ConversationModel {
             registry.insert(next)
             adopt(next)
         } catch {
-            accessChecked(error)
             loadState = .failed(error)
         }
         optimisticFirstMessage = nil
@@ -776,7 +787,7 @@ public final class ConversationModel {
                 if !reloadAttempted {
                     onStreamConnection?(false)
                     do {
-                        let page = try await fetchMessagesPage(beforeID: nil, fetch: service.fetchMessages)
+                        let page = try await fetchMessagesPage(beforeID: nil, fetch: fetchMessages)
                         if Task.isCancelled { break }
                         store.batch { $0.replaceHistory(with: page) }
                         isConfirmed = true
@@ -787,7 +798,6 @@ public final class ConversationModel {
                         reloadAttempted = true
                         continue
                     } catch {
-                        accessChecked(error)
                         if Task.isCancelled { break }
                     }
                 }
@@ -916,7 +926,7 @@ public final class ConversationModel {
         else { return }
         isFetchingOlderMessages = true
         let position = store.state.historyPosition
-        let fetch = service.fetchMessages
+        let fetch = fetchMessages
         let request = Task {
             do {
                 let page = try await fetchMessagesPage(beforeID: oldestID, fetch: fetch)

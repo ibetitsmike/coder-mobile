@@ -542,4 +542,106 @@ private func makeSharedModel(
         #expect(await waitForMissing(copies, chatID: chat.id))
         #expect(first.saveCopy() == nil)
     }
+
+    @Test(arguments: [403, 404])
+    func aRefusalOfOlderMessagesDeletesTheCopy(status: Int) async throws {
+        let (copies, folder) = try open.makeCopies()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let chat = try open.chat()
+        let page = open.makePage(chatID: chat.id, messageIDs: [6], version: 7, hasMore: true)
+        let refusal = APIError.http(
+            status: status, response: APIErrorResponse(message: "Chat refused."), body: nil
+        )
+        let script = SavedChatScript()
+        let model = open.makeModel(
+            chat: chat, copies: copies, script: script,
+            getChat: { _ in chat },
+            fetchMessages: { _, beforeID, _, _ in
+                if beforeID != nil { throw refusal }
+                return page
+            },
+            events: { _ in [] }
+        )
+        let run = Task { await model.run() }
+        defer { run.cancel() }
+        try await open.until {
+            model.chat != nil && model.store?.state.orderedMessageIDs == [6]
+        }
+        await model.saveCopy()?.value
+        _ = try #require(await waitForSaved(copies, chatID: chat.id))
+        await model.fetchOlderMessages()
+        #expect(await waitForMissing(copies, chatID: chat.id))
+        #expect(model.saveCopy() == nil)
+        #expect(model.store?.state.orderedMessageIDs == [6])
+        run.cancel()
+        await run.value
+    }
+
+    @Test func aRefusalWhileATurnIsFilledSavesNothing() async throws {
+        let (copies, folder) = try open.makeCopies()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let chat = try open.chat()
+        let page = open.makePage(
+            chatID: chat.id, messageIDs: [6], version: 7, turnStartID: 5, hasMore: true
+        )
+        let refusal = APIError.http(
+            status: 404, response: APIErrorResponse(message: "Chat refused."), body: nil
+        )
+        let script = SavedChatScript()
+        let gate = SavedChatGate()
+        defer { gate.release() }
+        let cache = QueryCache()
+        cache.setData(QueryKey.chatEntity(chatID: chat.id), as: Chat.self) { _ in chat }
+        let model = open.makeModel(
+            chat: chat, copies: copies, script: script,
+            getChat: { _ in
+                await gate.wait()
+                return chat
+            },
+            fetchMessages: { _, beforeID, _, _ in
+                if beforeID == 6 { throw refusal }
+                return page
+            },
+            events: { _ in [] },
+            cache: cache
+        )
+        let run = Task { await model.run() }
+        defer { run.cancel() }
+        try await open.until {
+            model.pageState == .loaded && model.store?.state.orderedMessageIDs == [6]
+        }
+        #expect(model.saveCopy() == nil)
+        run.cancel()
+        await run.value
+        #expect(await copies.read("chat:\(chat.id)") == nil)
+    }
+
+    @Test func aURLErrorForOlderMessagesKeepsTheCopy() async throws {
+        let (copies, folder) = try open.makeCopies()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let chat = try open.chat()
+        let page = open.makePage(chatID: chat.id, messageIDs: [6], version: 7, hasMore: true)
+        let offline = URLError(.notConnectedToInternet)
+        let script = SavedChatScript()
+        let model = open.makeModel(
+            chat: chat, copies: copies, script: script,
+            getChat: { _ in chat },
+            fetchMessages: { _, beforeID, _, _ in
+                if beforeID != nil { throw offline }
+                return page
+            },
+            events: { _ in [] }
+        )
+        let run = Task { await model.run() }
+        defer { run.cancel() }
+        try await open.until {
+            model.chat != nil && model.store?.state.orderedMessageIDs == [6]
+        }
+        await model.saveCopy()?.value
+        _ = try #require(await waitForSaved(copies, chatID: chat.id))
+        await model.fetchOlderMessages()
+        #expect(await saved(copies, chatID: chat.id) != nil)
+        run.cancel()
+        await run.value
+    }
 }
