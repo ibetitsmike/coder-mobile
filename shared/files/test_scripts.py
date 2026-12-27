@@ -386,7 +386,9 @@ chmod 640 real/keep
         self.assertEqual({value[0] for value in listed.values()}, {"d"})
         for name in odd:
             with self.subTest(name=name):
-                self.assert_end(self.change, "rm", self.folder, "ok", encode(name))
+                self.assert_end(
+                    self.change, "rm", self.folder, "ok", encode(name), "folder",
+                )
         self.assertEqual(self.browse.entries(self.folder), {})
 
     def test_refused_names(self):
@@ -504,6 +506,26 @@ chmod 640 real/keep
         self.assertEqual(
             self.machine.shell(f"cat {self.folder}/real/keep"), "hi",
         )
+
+    def test_remove_only_a_shown_folder(self):
+        self.make_tree()
+        for kind in ((), ("",), ("file",)):
+            with self.subTest(kind=kind):
+                self.assert_end(
+                    self.change, "rm", self.folder, "failed", encode("real"), *kind,
+                )
+        self.assertEqual(
+            self.machine.shell(f"cat {self.folder}/real/keep"), "hi",
+        )
+        for name in ("pipe", "broken"):
+            with self.subTest(name=name):
+                self.assert_end(self.change, "rm", self.folder, "ok", encode(name))
+        for name in ("dir", "real"):
+            with self.subTest(name=name):
+                self.assert_end(
+                    self.change, "rm", self.folder, "ok", encode(name), "folder",
+                )
+                self.assertEqual("real" in self.browse.entries(self.folder), name == "dir")
 
     def test_home(self):
         if not self.machine.image:
@@ -640,7 +662,7 @@ chmod 640 real/keep
                 self.assert_end(session, "count", path, "mount", encode(name), 9)
         self.assert_end(session, "rm", "//m", "failed", encode("tm"))
         self.assert_end(session, "rm", "tm", "failed", encode("tm"))
-        self.assert_end(session, "rm", "/m", "ok", encode("bi"))
+        self.assert_end(session, "rm", "/m", "ok", encode("bi"), "folder")
         command = (
             "cat '/m/bi nd/inner'\ncat '/m/back\\slash/inner'\n"
             "cat /m/a/b/c/inner\ncat '/m/new\nline\n/inner'\nls -d /m/tm"
@@ -743,7 +765,9 @@ chmod 444 /w/ro/f
         change_session = self.open_session("change")
         read_session = self.open_session("browse")
         if self.machine.user not in (None, "root"):
-            self.assert_end(change_session, "rm", "/w", "failed", encode("ro"))
+            self.assert_end(
+                change_session, "rm", "/w", "failed", encode("ro"), "folder",
+            )
             self.assert_end(
                 change_session, "mkdir", "/w/ro", "failed", encode("n"),
             )

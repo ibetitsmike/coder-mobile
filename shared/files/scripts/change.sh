@@ -67,7 +67,11 @@ op_count() {
   say count $(($(find "./$name" -xdev -print0 2>/dev/null | tr '\n\0' '\0\n' | head -n "$2" | wc -l) - 1))
 }
 
-op_rm() { enter "$1" && removable && try rm -rf -- "./$name"; }
+op_rm() {
+  enter "$1" && removable || return
+  # The entry can have become a folder since the app listed it. Without -r that one stays.
+  if [ "$2" = folder ]; then try rm -rf -- "./$name"; else try rm -f -- "./$name"; fi
+}
 
 op_mkdir() {
   enter "$1" || return

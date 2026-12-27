@@ -2,14 +2,11 @@ package com.coder.agents.files
 
 import com.coder.agents.auth.Session
 import com.coder.agents.auth.SocketFrame
-import com.coder.agents.auth.coderHttp
 import com.coder.agents.terminal.PtyRoute
-import com.coder.agents.terminal.newSessionId
 import com.coder.agents.terminal.newTerminalToken
 import com.coder.agents.terminal.TerminalSize
 import com.coder.agents.terminal.TerminalTarget
 import com.coder.agents.terminal.exitedCloseCode
-import com.coder.agents.workspaces.WorkspaceProxies
 import java.io.IOException
 import java.security.SecureRandom
 import kotlinx.coroutines.CancellationException
@@ -46,18 +43,36 @@ internal fun workspaceFiles(
     agentId: String,
     scope: CoroutineScope,
     read: (String) -> ByteArray,
-    sockets: WebSocket.Factory = coderHttp,
-    proxies: WorkspaceProxies? = null,
+    route: PtyRoute,
 ): WorkspaceFiles {
     val script = fileScript("browse", read)
-    val route = PtyRoute(session, newSessionId(), sockets, proxies)
-    return WorkspaceFiles {
-        val nonce = newFileNonce()
-        val target = TerminalTarget(
-            workspaceId, agentId, newTerminalToken(), fileCommand(nonce, script.size), buffered = true,
-        )
-        FileSession(route, target, script, nonce, scope)
-    }
+    return WorkspaceFiles { fileSession(route, workspaceId, agentId, scope, script) }
+}
+
+internal fun workspaceChanges(
+    session: Session,
+    workspaceId: String,
+    agentId: String,
+    scope: CoroutineScope,
+    read: (String) -> ByteArray,
+    route: PtyRoute,
+): FileChanges {
+    val script = fileScript("change", read)
+    return FileChanges { fileSession(route, workspaceId, agentId, scope, script) }
+}
+
+private fun fileSession(
+    route: PtyRoute,
+    workspaceId: String,
+    agentId: String,
+    scope: CoroutineScope,
+    script: ByteString,
+): FileSession {
+    val nonce = newFileNonce()
+    val target = TerminalTarget(
+        workspaceId, agentId, newTerminalToken(), fileCommand(nonce, script.size), buffered = true,
+    )
+    return FileSession(route, target, script, nonce, scope)
 }
 
 // One script session. All calls come from one thread, the scope's, as in
@@ -82,6 +97,7 @@ internal class FileSession(
     private val startLock = Mutex()
     private val requestLock = Mutex()
     private val startup = CompletableDeferred<FileHost>()
+    private val endedJob = Job()
     private val lines = LineBuffer()
 
     private var connection: Job? = null
@@ -93,6 +109,8 @@ internal class FileSession(
 
     var closed = false
         private set
+
+    val ended: Job get() = endedJob
 
     suspend fun start(): FileHost {
         if (closed) throw IOException("File session is closed")
@@ -118,6 +136,7 @@ internal class FileSession(
         path: ByteString,
         vararg arguments: String,
         data: ByteString? = null,
+        onSent: () -> Unit = {},
     ): FileAnswer {
         start()
         return requestLock.withLock {
@@ -127,7 +146,7 @@ internal class FileSession(
             active = pending
             val fields = listOf(id, operation, path.base64()) + arguments
             try {
-                sendInput(fields.joinToString(" ", postfix = "\n"))
+                sendInput(fields.joinToString(" ", postfix = "\n"), onSent = onSent)
                 pending.answer.await()
             } catch (e: CancellationException) {
                 // The script cannot abandon a request and start another one.
@@ -146,6 +165,7 @@ internal class FileSession(
     fun close() {
         if (closed) return
         closed = true
+        endedJob.cancel()
         val current = socket
         val idle = ready && active == null && current != null
         if (idle) {
@@ -278,7 +298,7 @@ internal class FileSession(
         startup.complete(FileHost(home, folder, blocked.isBlocked()))
     }
 
-    private fun sendInput(text: String, target: WebSocket? = socket) {
+    private fun sendInput(text: String, target: WebSocket? = socket, onSent: () -> Unit = {}) {
         if (target == null) throw IOException("File session is not connected")
         var offset = 0
         while (offset < text.length) {
@@ -291,6 +311,7 @@ internal class FileSession(
             if (!target.send(JSONObject().put("data", chunk).toString().encodeUtf8())) {
                 throw IOException("File session could not send input")
             }
+            onSent()
             offset = end
         }
     }

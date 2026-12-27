@@ -6,10 +6,12 @@ import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
 import android.provider.DocumentsContract
+import android.provider.OpenableColumns
 import android.text.format.Formatter
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
+import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -22,6 +24,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -32,13 +35,16 @@ import com.coder.agents.conversation.unknownMedia
 import com.coder.agents.conversation.uploadName
 import com.coder.agents.conversation.video
 import com.coder.agents.conversation.viewable
+import com.coder.agents.files.ChangeUnknown
 import com.coder.agents.files.FileChanged
 import com.coder.agents.files.FileEnd
 import com.coder.agents.files.FileFailure
 import com.coder.agents.files.FileNotSaved
+import com.coder.agents.files.SourceFailed
 import com.coder.agents.files.FileTransfer
 import com.coder.agents.files.FileTransfers
 import com.coder.agents.files.FilesHost
+import com.coder.agents.files.fileName
 import com.coder.agents.files.ShareTarget
 import com.coder.agents.files.TransferBlock
 import com.coder.agents.files.Transfers
@@ -47,6 +53,10 @@ import com.coder.agents.workspaceShareDirectory
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import okio.ByteString
 
 internal data class WorkspaceTransferRequest(
@@ -57,6 +67,8 @@ internal data class WorkspaceTransferRequest(
 /** Picker state survives a rotation with the files host. */
 internal class WorkspaceFileTransferUi {
     var pendingDownload by mutableStateOf<WorkspaceTransferRequest?>(null)
+    var pendingUploadFolder by mutableStateOf<ByteString?>(null)
+    var uploadStarting by mutableStateOf(false)
 }
 
 internal data class WorkspaceFileTransferActions(
@@ -78,9 +90,24 @@ internal fun workspaceFileActionsShown(
     transfers: Transfers?,
 ): Boolean = transfers !is Transfers.Blocked && workspaceFileActionsVisible(file, preview)
 
+internal fun fileTransferRunning(current: FileTransfer?): Boolean =
+    current?.state is FileTransfer.State.Running || current?.state is FileTransfer.State.Asking
+
 internal fun workspaceFileActionsEnabled(transfers: Transfers?, current: FileTransfer?): Boolean {
-    val running = current?.state is FileTransfer.State.Running
-    return transfers == Transfers.Allowed && !running
+    return transfers == Transfers.Allowed && !fileTransferRunning(current)
+}
+
+internal fun workspaceUploadName(name: String?): String {
+    val value = name.orEmpty()
+    return if (fileName(value) != null) value else uploadName(value)
+}
+
+internal fun uploadFailureMessage(error: Exception, name: String? = null): FilesMessage = when (error) {
+    is SourceFailed -> FilesMessage(R.string.files_upload_source_failed)
+    is FileChanged -> FilesMessage(R.string.files_upload_changed)
+    is ChangeUnknown -> FilesMessage(R.string.files_upload_unknown, name = name.orEmpty())
+    is FileFailure -> fileChangeMessage(error, name)
+    else -> FilesMessage(R.string.files_upload_stopped)
 }
 
 internal fun workspaceShareMedia(media: String, preview: FilePreview?): String {
@@ -171,6 +198,115 @@ internal fun rememberWorkspaceFileTransferActions(
     return remember(host, ui, context, picker) { WorkspaceFileTransferActions(download, share) }
 }
 
+private data class WorkspaceUploadMetadata(
+    val name: String?,
+    val size: Long?,
+    val failure: Exception? = null,
+)
+
+@Composable
+internal fun rememberWorkspaceUploadPicker(
+    host: FilesHost,
+    ui: WorkspaceFileTransferUi,
+): () -> Unit {
+    val context = LocalContext.current
+    val application = context.applicationContext
+    val picker = rememberLauncherForActivityResult(OpenDocument()) { uri ->
+        val folder = ui.pendingUploadFolder
+        ui.pendingUploadFolder = null
+        if (uri == null) {
+            ui.uploadStarting = false
+            return@rememberLauncherForActivityResult
+        }
+        if (folder == null || uri.scheme != ContentResolver.SCHEME_CONTENT) {
+            ui.uploadStarting = false
+            showUploadFailed(context)
+            return@rememberLauncherForActivityResult
+        }
+        host.fileTransfers.scope.launch {
+            try {
+                val metadata = withContext(Dispatchers.IO) {
+                    readWorkspaceUploadMetadata(application.contentResolver, uri)
+                }
+                if (!startWorkspaceUpload(host, folder, uri, metadata, application)) {
+                    showUploadFailed(context)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                showUploadFailed(context)
+            } finally {
+                ui.uploadStarting = false
+            }
+        }
+    }
+    val choose: () -> Unit = {
+        val folder = host.listing?.folder
+        if (folder != null && ui.pendingUploadFolder == null && !ui.uploadStarting) {
+            ui.pendingUploadFolder = folder
+            ui.uploadStarting = true
+            try {
+                picker.launch(arrayOf("*/*"))
+            } catch (_: RuntimeException) {
+                ui.pendingUploadFolder = null
+                ui.uploadStarting = false
+                showUploadFailed(context)
+            }
+        }
+    }
+    return choose
+}
+
+private fun startWorkspaceUpload(
+    host: FilesHost,
+    folder: ByteString,
+    uri: android.net.Uri,
+    metadata: WorkspaceUploadMetadata,
+    context: Context,
+): Boolean {
+    val displayName = workspaceUploadName(metadata.name)
+    val rawName = fileName(displayName) ?: return false
+    val transfer = FileTransfer(
+        displayName,
+        download = false,
+        workspaceId = host.workspaceId,
+        agentId = host.agentId,
+    )
+    transfer.progress(0, metadata.size)
+    return host.fileTransfers.upload(transfer, host.changes, folder, rawName, open = {
+        metadata.failure?.let { throw it }
+        context.contentResolver.openInputStream(uri) ?: throw IOException("Could not open document")
+    })
+}
+
+private fun readWorkspaceUploadMetadata(
+    resolver: ContentResolver,
+    uri: android.net.Uri,
+): WorkspaceUploadMetadata {
+    val columns = arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
+    var name: String? = null
+    var size: Long? = null
+    try {
+        resolver.query(uri, columns, null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val nameColumn = cursor.getColumnIndex(columns[0])
+                if (nameColumn >= 0 && !cursor.isNull(nameColumn)) name = cursor.getString(nameColumn)
+                val sizeColumn = cursor.getColumnIndex(columns[1])
+                if (sizeColumn >= 0 && !cursor.isNull(sizeColumn)) {
+                    size = cursor.getLong(sizeColumn).takeIf { it >= 0 }
+                }
+            }
+        }
+    } catch (e: Exception) {
+        return WorkspaceUploadMetadata(null, null, e)
+    }
+    return WorkspaceUploadMetadata(name, size)
+}
+
+private fun showUploadFailed(context: Context) {
+    Toast.makeText(context, context.getString(R.string.files_upload_source_failed), Toast.LENGTH_LONG).show()
+}
+
 private fun showDownloadFailed(context: Context, name: String) {
     Toast.makeText(context, context.getString(R.string.attach_download_failed, name), Toast.LENGTH_LONG).show()
 }
@@ -237,6 +373,49 @@ internal fun WorkspaceFileActions(
 }
 
 @Composable
+internal fun WorkspaceUploadQuestion(host: FilesHost) {
+    val transfers = host.fileTransfers
+    val transfer = transfers.current ?: return
+    if (transfer.download || transfer.workspaceId != host.workspaceId || transfer.agentId != host.agentId) return
+    val asking = transfer.state as? FileTransfer.State.Asking ?: return
+    val name = fileNameText(transfer.name)
+    when (asking.reason) {
+        FileEnd.Exists -> AlertDialog(
+            onDismissRequest = transfers::cancel,
+            properties = DialogProperties(dismissOnClickOutside = false),
+            title = { Text(stringResource(R.string.files_upload_exists_title, name), style = CoderTheme.type.heading) },
+            text = { Text(stringResource(R.string.files_upload_exists_text), style = CoderTheme.type.body) },
+            confirmButton = {
+                TextButton(onClick = transfers::replace,
+                    colors = ButtonDefaults.textButtonColors(contentColor = CoderTheme.colors.contentDestructive)) {
+                    Text(stringResource(R.string.files_replace))
+                }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = transfers::keepBoth) { Text(stringResource(R.string.files_keep_both)) }
+                    TextButton(onClick = transfers::cancel) { Text(stringResource(R.string.files_cancel)) }
+                }
+            },
+        )
+        FileEnd.Link -> AlertDialog(
+            onDismissRequest = transfers::cancel,
+            properties = DialogProperties(dismissOnClickOutside = false),
+            title = { Text(stringResource(R.string.files_upload_link_title, name), style = CoderTheme.type.heading) },
+            text = { Text(stringResource(R.string.files_upload_link_text), style = CoderTheme.type.body) },
+            confirmButton = {
+                TextButton(onClick = transfers::keepBoth) { Text(stringResource(R.string.files_keep_both)) }
+            },
+            dismissButton = {
+                TextButton(onClick = transfers::cancel) { Text(stringResource(R.string.files_cancel)) }
+            },
+        )
+        else -> {
+        }
+    }
+}
+
+@Composable
 internal fun WorkspaceFileTransferStatus(
     host: FilesHost,
     modifier: Modifier = Modifier,
@@ -261,12 +440,17 @@ private fun TransferNote(text: String, modifier: Modifier) {
 @Composable
 private fun FileTransferStatus(transfer: FileTransfer, transfers: FileTransfers, modifier: Modifier) {
     when (val state = transfer.state) {
-        FileTransfer.State.Running -> RunningTransferStatus(transfer, transfers, modifier)
+        FileTransfer.State.Running, is FileTransfer.State.Asking ->
+            RunningTransferStatus(transfer, transfers, modifier)
         FileTransfer.State.Finished -> TransferResult(
-            stringResource(R.string.files_transfer_saved, transfer.name), transfers, transfer, modifier, failure = false,
+            if (transfer.download) stringResource(R.string.files_transfer_saved, transfer.name)
+            else stringResource(R.string.files_uploaded, transfer.name),
+            transfers, transfer, modifier, failure = false,
         )
         is FileTransfer.State.Failed -> TransferResult(
-            stringResource(transferFailureMessage(state.error)), transfers, transfer, modifier, failure = true,
+            if (transfer.download) stringResource(transferFailureMessage(state.error))
+            else uploadFailureMessage(state.error, transfer.name).render(),
+            transfers, transfer, modifier, failure = true,
         )
     }
 }
@@ -275,8 +459,11 @@ private fun FileTransferStatus(transfer: FileTransfer, transfers: FileTransfers,
 private fun RunningTransferStatus(transfer: FileTransfer, transfers: FileTransfers, modifier: Modifier) {
     val context = LocalContext.current
     val total = transfer.total
-    val title = if (transfer.share != null) stringResource(R.string.files_transfer_preparing, transfer.name)
-    else stringResource(R.string.files_transfer_downloading, transfer.name)
+    val title = when {
+        transfer.share != null -> stringResource(R.string.files_transfer_preparing, transfer.name)
+        !transfer.download -> stringResource(R.string.files_uploading, transfer.name)
+        else -> stringResource(R.string.files_transfer_downloading, transfer.name)
+    }
     val fraction = total?.takeIf { it > 0 }?.let { (transfer.done.toFloat() / it).coerceIn(0f, 1f) }
     Column(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -285,6 +472,9 @@ private fun RunningTransferStatus(transfer: FileTransfer, transfers: FileTransfe
         if (total != null) {
             Text(stringResource(R.string.files_transfer_progress,
                 Formatter.formatShortFileSize(context, transfer.done), Formatter.formatShortFileSize(context, total)),
+                style = CoderTheme.type.caption, color = CoderTheme.colors.contentSecondary)
+        } else if (!transfer.download) {
+            Text(Formatter.formatShortFileSize(context, transfer.done),
                 style = CoderTheme.type.caption, color = CoderTheme.colors.contentSecondary)
         }
         if (fraction == null) LinearProgressIndicator(Modifier.fillMaxWidth())
