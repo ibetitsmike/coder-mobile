@@ -176,6 +176,7 @@ internal fun ChatActionHost(
     val current = conversation?.takeIf { it.id == id }
     val view = current?.view?.collectAsState()?.value
     val action = target.action
+    val startedOnline = retain(id, action) { online }
     // The active record is temporarily absent while its stream restarts after a resize.
     if (action == ChatAction.Rename && current != null && view?.record == null && view?.failure == null) return
     val chat = if (current == null) row else view?.actionSummary(row)?.takeIf { it.id == id }
@@ -201,10 +202,10 @@ internal fun ChatActionHost(
     val options = chat?.actions(source.userId, current != null, expanded, target.fromList, shareAllowed,
         windows = openWindow != null)
         .orEmpty().withPinMoves(moves)
-    if (chat == null || action != null && (action !in options || !chat.enabled(action, online))) {
+    if (chat == null || action != null && (action !in options || !chat.enabled(action, startedOnline))) {
         LaunchedEffect(target) {
             state.dismiss()
-            if (!online && action != null && action in options && chat?.enabled(action) == true) scope.launch {
+            if (!startedOnline && action != null && action in options && chat?.enabled(action) == true) scope.launch {
                 state.snackbar.showSnackbar(resources.getString(R.string.offline_action))
             }
         }
@@ -236,7 +237,9 @@ internal fun ChatActionHost(
                     workspace = null
                 }
             }
-            val subtitle = listOfNotNull(chatStatus(chat.status) ?: chat.status.wire, workspace, project).joinToString(" · ")
+            val status = if (!online && chat.status.working) stringResource(R.string.conversation_was_working)
+                else chatStatus(chat.status) ?: chat.status.wire
+            val subtitle = listOfNotNull(status, workspace, project).joinToString(" · ")
             val pr = if (links.size > 1) pluralStringResource(R.plurals.action_prs, links.size, links.size)
                 else links.singleOrNull()?.pullNumber?.let { stringResource(R.string.action_pull_number, it) }
             val stop = if (!target.fromList && view?.working == true && view.canInterrupt) ({
