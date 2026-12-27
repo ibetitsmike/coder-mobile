@@ -583,7 +583,8 @@ keyboard, Ctrl+Shift+C copies and Ctrl+Shift+V pastes. Pinch to change the text
 size. The session stays connected for 30 seconds after you leave the app and
 attaches again when you return. Its output stays in memory only.
 
-**Files** opens from the agent's **Apps** section on the workspace's page. It
+**Files** opens from the agent's **Apps** section on the workspace's page. **Add**
+uploads a file or makes a folder there, and an entry's menu deletes it. It
 follows `DECISIONS.md` P83. The page is in `com.coder.agents.ui`, and the file
 sessions and transfers are in `com.coder.agents.files`;
 `shared/files/test_scripts.py` tests the scripts.

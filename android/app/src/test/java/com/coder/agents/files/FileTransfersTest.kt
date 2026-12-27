@@ -258,9 +258,12 @@ class FileTransfersTest {
         val transfers = FileTransfers(this)
         val runningServer = hangingServer(this)
         val runningOwner = FilesHost("workspace", "agent", "Files", true,
-            WorkspaceFiles(runningServer::open), { null }, this, transfers)
+            WorkspaceFiles(runningServer::open), { null }, this, transfers,
+            changes = FileChanges(runningServer::open))
+        val runningOtherServer = hangingServer(this)
         val runningOther = FilesHost("workspace", "agent", "Files", true,
-            WorkspaceFiles(hangingServer(this)::open), { null }, this, transfers)
+            WorkspaceFiles(runningOtherServer::open), { null }, this, transfers,
+            changes = FileChanges(runningOtherServer::open))
         val running = FileTransfer("running.txt",
             ShareTarget(File("running.txt"), "text/plain", runningOwner))
         assertTrue(transfers.start(running, runningOwner.newSession(), path,
@@ -276,9 +279,12 @@ class FileTransfersTest {
 
         val finishedServer = server(this)
         val finishedOwner = FilesHost("workspace", "agent", "Files", true,
-            WorkspaceFiles(finishedServer::open), { null }, this, transfers)
+            WorkspaceFiles(finishedServer::open), { null }, this, transfers,
+            changes = FileChanges(finishedServer::open))
+        val finishedOtherServer = hangingServer(this)
         val finishedOther = FilesHost("workspace", "agent", "Files", true,
-            WorkspaceFiles(hangingServer(this)::open), { null }, this, transfers)
+            WorkspaceFiles(finishedOtherServer::open), { null }, this, transfers,
+            changes = FileChanges(finishedOtherServer::open))
         val finished = FileTransfer("finished.txt",
             ShareTarget(File("finished.txt"), "text/plain", finishedOwner))
         assertTrue(transfers.start(finished, finishedOwner.newSession(), path,
@@ -304,7 +310,8 @@ class FileTransfersTest {
         val shareServer = hangingServer(this)
         val shareTransfers = FileTransfers(this)
         val shareHost = FilesHost("workspace", "agent", "Files", true,
-            WorkspaceFiles(shareServer::open), { null }, this, shareTransfers)
+            WorkspaceFiles(shareServer::open), { null }, this, shareTransfers,
+            changes = FileChanges(shareServer::open))
         val share = FileTransfer("share.txt", ShareTarget(File("share.txt"), "text/plain", shareHost))
         var shareDiscarded = 0
         assertTrue(shareTransfers.start(share, shareHost.newSession(), path,
@@ -318,7 +325,8 @@ class FileTransfersTest {
         val downloadServer = hangingServer(this)
         val downloadTransfers = FileTransfers(this)
         val downloadHost = FilesHost("workspace", "agent", "Files", true,
-            WorkspaceFiles(downloadServer::open), { null }, this, downloadTransfers)
+            WorkspaceFiles(downloadServer::open), { null }, this, downloadTransfers,
+            changes = FileChanges(downloadServer::open))
         val download = FileTransfer("download.txt")
         assertTrue(downloadTransfers.start(download, downloadHost.newSession(), path,
             { ByteArrayOutputStream() }, {}))
