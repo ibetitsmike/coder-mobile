@@ -95,6 +95,11 @@ public struct WorkspaceDetailView: View {
                     .padding(.bottom, CoderMetrics.space12)
             }
         }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if model.isOffline, model.workspace != nil {
+                OfflineLine(savedAt: model.shownConfirmedAt).offlineBannerLayout()
+            }
+        }
         .scrollEdgeEffectStyle(.soft, for: .top)
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
@@ -174,6 +179,7 @@ public struct WorkspaceDetailView: View {
             isVisible = true
             model.start()
         }
+        .onChange(of: model.isOffline) { model.showListed() }
         .onDisappear {
             isVisible = false
             if model.startupLogs == nil, model.buildHistory == nil, model.parameters == nil, model.timings.selectedStage == nil {
@@ -232,7 +238,7 @@ public struct WorkspaceDetailView: View {
 
 
     private func canFavorite(_ workspace: Workspace) -> Bool {
-        !isBuildMode(workspace) && workspace.ownerID == actions.currentUserID
+        !model.isOffline && !isBuildMode(workspace) && workspace.ownerID == actions.currentUserID
     }
 
     private func actionsMenu(_ workspace: Workspace) -> some View {
@@ -261,23 +267,25 @@ public struct WorkspaceDetailView: View {
             onAttachToChat: onAttachToChat.map { attach in { attach(workspace) } },
             excluding: layout == .regular ? noticeCommands : []
         )
-        Section {
-            if includesSharing, let access = model.sharingAccess {
-                Button { model.showSharing() } label: {
-                    Label(Self.sharingLabel(access), systemImage: Self.sharingSymbol(access))
+        if !model.isOffline {
+            Section {
+                if includesSharing, let access = model.sharingAccess {
+                    Button { model.showSharing() } label: {
+                        Label(Self.sharingLabel(access), systemImage: Self.sharingSymbol(access))
+                    }
                 }
-            }
-            Button { showBuildLog() } label: {
-                Label(L10n.string("detail.buildLog"), systemImage: "list.bullet.rectangle")
-            }
-            Button { model.showBuildHistory() } label: {
-                Label(L10n.string("history.title"), systemImage: "clock.arrow.circlepath")
-            }
-            Button { model.showParameters() } label: {
-                Label(L10n.string("parameters.screenTitle"), systemImage: "slider.horizontal.3")
-            }
-            Button { model.showSchedule() } label: {
-                Label(L10n.string("schedule.form.title"), systemImage: "calendar.badge.clock")
+                Button { showBuildLog() } label: {
+                    Label(L10n.string("detail.buildLog"), systemImage: "list.bullet.rectangle")
+                }
+                Button { model.showBuildHistory() } label: {
+                    Label(L10n.string("history.title"), systemImage: "clock.arrow.circlepath")
+                }
+                Button { model.showParameters() } label: {
+                    Label(L10n.string("parameters.screenTitle"), systemImage: "slider.horizontal.3")
+                }
+                Button { model.showSchedule() } label: {
+                    Label(L10n.string("schedule.form.title"), systemImage: "calendar.badge.clock")
+                }
             }
         }
     }
@@ -292,7 +300,7 @@ public struct WorkspaceDetailView: View {
 
     @ViewBuilder
     private var sharingButton: some View {
-        if let access = model.sharingAccess {
+        if !model.isOffline, let access = model.sharingAccess {
             Button(Self.sharingLabel(access)) { model.showSharing() }
                 .buttonStyle(DetailActionStyle(prominent: false, height: CoderMetrics.touchTarget))
                 .hoverEffect(.highlight)
@@ -317,7 +325,7 @@ public struct WorkspaceDetailView: View {
     /// The build's stages and log stand in for the detail while the build
     /// runs and after it failed (docs/10 screen 23).
     private func isBuildMode(_ workspace: Workspace) -> Bool {
-        activeBuildStatuses.contains(workspace.latestBuild.status) || workspace.latestBuild.status == .failed
+        !model.isOffline && (activeBuildStatuses.contains(workspace.latestBuild.status) || workspace.latestBuild.status == .failed)
     }
 
     private var content: some View {
@@ -351,11 +359,11 @@ public struct WorkspaceDetailView: View {
                     .listSectionSpacing(0)
                 }
                 let notices = model.notices
-                if !notices.isEmpty { noticeSection(notices) }
+                if !model.isOffline, !notices.isEmpty { noticeSection(notices) }
                 if let error = model.buildError {
                     let build = workspace.latestBuild
                     Section {
-                        BuildFailedAlert(error: error, onDebug: onDebugBuild.map { debug in
+                        BuildFailedAlert(error: error, onDebug: (model.isOffline ? nil : onDebugBuild).map { debug in
                             {
                                 model.reportDebugClick(build)
                                 debug(build)
@@ -367,7 +375,7 @@ public struct WorkspaceDetailView: View {
                 if isBuildMode(workspace) {
                     BuildSections(model: model, workspace: workspace)
                 } else {
-                    if layout == .compact {
+                    if !model.isOffline, layout == .compact {
                         Section { actionButtons(workspace) }
                             .listRowInsets(EdgeInsets())
                             .listRowBackground(Color.clear)
@@ -388,10 +396,10 @@ public struct WorkspaceDetailView: View {
                             SectionLabel(L10n.string("detail.chats")).padding(.horizontal, -16)
                         }
                     }
-                    if workspace.latestBuild.job.completedAt != nil {
+                    if !model.isOffline, workspace.latestBuild.job.completedAt != nil {
                         BuildTimelineSection(model: model.timings)
                     }
-                    if layout == .compact {
+                    if !model.isOffline, layout == .compact {
                         Section {
                             buildHistoryRow
                             parametersRow
@@ -400,10 +408,19 @@ public struct WorkspaceDetailView: View {
                     }
                 }
                 if layout == .regular {
-                    InlineBuildHistory(detail: model, workspace: workspace)
-                        .id(workspace.id)
+                    if !model.isOffline {
+                        InlineBuildHistory(detail: model, workspace: workspace)
+                            .id(workspace.id)
+                    }
                     if showsDetails && !hasSideColumn { infoSections(workspace) }
                 }
+            } else if model.isOffline {
+                Section {
+                    Text(L10n.string(UIDevice.current.userInterfaceIdiom == .pad ? "offline.workspace.ipad" : "offline.workspace"))
+                        .coderTextStyle(.rowTitle, size: 15)
+                        .foregroundStyle(CoderColor.contentPrimary)
+                }
+                .listRowBackground(Color.clear)
             } else if model.state.status == .error {
                 Section {
                     WorkspaceLoadErrorView(error: model.state.error, onRetry: model.retry)
@@ -449,7 +466,7 @@ public struct WorkspaceDetailView: View {
     private func header(_ workspace: Workspace) -> some View {
         let status = WorkspaceStatusDisplay(workspace)
         return FlowRow {
-            WorkspaceStatusBadge(label: status.label, variant: status.variant, mark: status.mark)
+            WorkspaceStatusBadge(label: status.label, variant: status.variant, mark: model.isOffline && status.mark == .spinner ? .none : status.mark)
             if workspace.outdated { CapsuleBadge(L10n.string("badge.outdated"), color: CoderColor.contentLink) }
             if let dormancy = DormancyBadge(workspace) { CapsuleBadge(dormancy.label, color: CoderColor.warning) }
             if !workspace.health.healthy { CapsuleBadge(L10n.string("badge.unhealthy"), color: CoderColor.warning) }
@@ -481,7 +498,7 @@ public struct WorkspaceDetailView: View {
     }
 
     private func showsElapsed(_ workspace: Workspace) -> Bool {
-        activeBuildStatuses.contains(workspace.latestBuild.status) && workspace.latestBuild.job.startedAt != nil
+        !model.isOffline && activeBuildStatuses.contains(workspace.latestBuild.status) && workspace.latestBuild.job.startedAt != nil
     }
 
     /// Screen 32: the name and status beside the actions, which wrap under
@@ -509,7 +526,7 @@ public struct WorkspaceDetailView: View {
                 .accessibilityLabel(L10n.string("detail.actions"))
         }
         let items = actions.items(for: workspace, surface: .detail, excluding: noticeCommands)
-        let hasTerminal = actions.terminalService != nil && WorkspaceTerminalRequest.canOpen(workspace)
+        let hasTerminal = !model.isOffline && actions.terminalService != nil && WorkspaceTerminalRequest.canOpen(workspace)
         let showsActions = !isBuildMode(workspace) && (!items.isEmpty || hasTerminal)
         return ViewThatFits(in: .horizontal) {
             HStack(spacing: CoderMetrics.space12) {
@@ -568,7 +585,7 @@ public struct WorkspaceDetailView: View {
             .disabled(item.disabled)
         }
         // Like the web's built-in terminal app, only while it can open.
-        if actions.terminalService != nil, WorkspaceTerminalRequest.canOpen(workspace) {
+        if !model.isOffline, actions.terminalService != nil, WorkspaceTerminalRequest.canOpen(workspace) {
             Button { actions.openTerminal(workspace) } label: {
                 ActionButtonLabel(title: L10n.string("detail.terminal"), systemImage: "apple.terminal")
             }
@@ -608,12 +625,12 @@ public struct WorkspaceDetailView: View {
                                 .frame(width: 40)
                         }
                         .buttonStyle(DetailActionStyle(prominent: false, height: 40, horizontalPadding: 0))
-                        .disabled(!model.canSubtractHour)
+                        .disabled(model.isOffline || !model.canSubtractHour)
                         .accessibilityLabel(L10n.string("detail.subtractHour"))
                     }
                     Button(L10n.string("detail.addHour"), action: model.addHour)
                         .buttonStyle(DetailActionStyle(prominent: false, height: 40, horizontalPadding: CoderMetrics.space16))
-                        .disabled(!model.canAddHour)
+                        .disabled(model.isOffline || !model.canAddHour)
                 }
                 .fixedSize()
             }
@@ -672,7 +689,7 @@ public struct WorkspaceDetailView: View {
                     .foregroundStyle(CoderColor.contentSecondary)
                     .surfaceListRow()
             }
-            startupLogsRow(agent)
+            if !model.isOffline { startupLogsRow(agent) }
         } header: {
             HStack {
                 SectionLabel(L10n.format("detail.agent", agent.name))
@@ -690,7 +707,7 @@ public struct WorkspaceDetailView: View {
         let apps = WorkspaceAppLink.visibleApps(agent)
         let showsPorts = model.showsPorts(agent)
         let ports = showsPorts ? model.ports[agent.id] ?? [] : []
-        if !apps.isEmpty || showsPorts {
+        if !apps.isEmpty || (showsPorts && !model.isOffline) {
             Section {
                 ForEach(apps, id: \.id) { app in
                     appRow(app, agent: agent, workspace: workspace)
@@ -698,7 +715,7 @@ public struct WorkspaceDetailView: View {
                 ForEach(ports, id: \.port) { port in
                     portRow(port, agent: agent)
                 }
-                if showsPorts {
+                if showsPorts, !model.isOffline {
                     portsRow(agent)
                 }
             } header: {
@@ -722,20 +739,21 @@ public struct WorkspaceDetailView: View {
                 systemImage: opensTerminal ? "apple.terminal" : "chevron.left.forwardslash.chevron.right",
                 title: app.displayName.flatMap { $0.isEmpty ? nil : $0 } ?? app.slug,
                 detail: nil,
-                isEnabled: url != nil || opensTerminal
+                isEnabled: !model.isOffline && (url != nil || opensTerminal)
             )
         }
         .buttonStyle(.plain)
-        .disabled(url == nil && !opensTerminal)
+        .disabled(model.isOffline || (url == nil && !opensTerminal))
         .surfaceListRow()
     }
 
     private func portRow(_ port: WorkspaceAgentListeningPort, agent: WorkspaceAgent) -> some View {
         let url = model.portURL(port.port, agent: agent)
         return Button { if let url { openURL(url) } } label: {
-            OpenRow(systemImage: "globe", title: L10n.format("detail.port", String(port.port)), detail: port.processName, isEnabled: url != nil)
+            OpenRow(systemImage: "globe", title: L10n.format("detail.port", String(port.port)), detail: port.processName, isEnabled: !model.isOffline && url != nil)
         }
         .buttonStyle(.plain)
+        .disabled(model.isOffline)
         .surfaceListRow()
     }
 

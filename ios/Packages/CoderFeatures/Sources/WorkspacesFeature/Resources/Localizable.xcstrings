@@ -4621,6 +4621,28 @@
         }
       }
     },
+    "offline.workspace": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This workspace is not saved on this phone."
+          }
+        }
+      }
+    },
+    "offline.workspace.ipad": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This workspace is not saved on this iPad."
+          }
+        }
+      }
+    },
     "parameters.blocked.cause": {
       "extractionState": "manual",
       "localizations": {
