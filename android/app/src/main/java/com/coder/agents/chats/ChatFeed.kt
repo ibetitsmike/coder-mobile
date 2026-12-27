@@ -107,7 +107,7 @@ internal class ChatFeed(
             throw e
         } catch (e: Exception) {
             failure = e
-            if (e.deploymentUnreachable && kept == null) showSaved()
+            if (e.deploymentUnreachable) showSaved()
         } finally {
             inFlight = null
             refreshing = false

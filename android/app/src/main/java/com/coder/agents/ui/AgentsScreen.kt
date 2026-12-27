@@ -307,7 +307,7 @@ internal fun AgentsScreen(
     val resources = LocalResources.current
     var everywhere by retain(source) { mutableStateOf(false) }
     val query = ChatQuery(selection.filters, search, selection.projectId.takeUnless { everywhere && search.isNotBlank() })
-    val feed = retain(query, source) { ChatFeed(query) { offset -> source.page(query, offset) } }
+    val feed = retain(query, source) { ChatFeed(query, { source.saved(query) }) { offset -> source.page(query, offset) } }
     val expansion = retain(source) { SubagentExpansion() }
     val tree = feed.rows.takeIf { query.search.isBlank() }
     LaunchedEffect(expansion, selection.chatId, tree) { expansion.select(selection.chatId, tree) }
@@ -627,8 +627,8 @@ private fun ChatList(
     val groups = remember(chats, now, query.filters.groupBy) {
         grouped(chats.orEmpty(), now.atZone(ZoneId.systemDefault()).toLocalDate(), query.filters.groupBy, actions.source.userId)
     }
-    val counts = remember(chats, query, feed.nextOffset) {
-        if (feed.nextOffset == null && query == ChatQuery()) chats?.groupingBy { it.projectId }?.eachCount() else null
+    val counts = remember(chats, query, feed.nextOffset, feed.kept) {
+        if (feed.kept == null && feed.nextOffset == null && query == ChatQuery()) chats?.groupingBy { it.projectId }?.eachCount() else null
     }
     val colors = CoderTheme.colors
     val type = CoderTheme.type

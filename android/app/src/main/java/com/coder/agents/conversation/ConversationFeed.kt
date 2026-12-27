@@ -177,6 +177,7 @@ internal class ConversationFeed(
     private val skillDirectory: SkillDirectory = SkillDirectory(session),
     private val savedDrafts: ChatDraftStore? = null,
     private val copies: SavedCopies? = null,
+    private val onCopied: suspend (JSONObject) -> Unit = {},
     internal val writes: ProviderKeyWrites = ProviderKeyWrites(),
     costVisible: suspend () -> Boolean = { false },
     chatCost: suspend (String) -> ChatCost? = { null },
@@ -553,8 +554,8 @@ internal class ConversationFeed(
             .put("status", (view.status ?: record.status)?.wire)
         val page = history.encodeCopy(chat, chatCopyBytes)
         if (page == null) copies.delete(copyName)
-        else copies.write(copyName, page.toString().toByteArray(Charsets.UTF_8),
-            confirmedAt = view.copiedAt?.toEpochMilli())
+        else if (copies.write(copyName, page.toString().toByteArray(Charsets.UTF_8),
+            confirmedAt = view.copiedAt?.toEpochMilli())) onCopied(chat)
     }
 
     // What a visit leaves on screen for the next one.

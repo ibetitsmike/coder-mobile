@@ -1,7 +1,9 @@
 package com.coder.agents.chats
 
+import com.coder.agents.answer
 import com.coder.agents.auth.JvmCopyKeyStore
 import com.coder.agents.auth.SavedCopies
+import com.coder.agents.testSession
 import java.io.File
 import java.nio.file.Files
 import java.time.Instant
@@ -49,6 +51,34 @@ class SavedChatsTest {
     }
 
     private suspend fun readArray(name: String) = JSONArray(copies.read(name)!!.bytes.decodeToString())
+
+    @Test fun `the saved first page returns its rows without observing them`() = runBlocking {
+        val seen = mutableListOf<String>()
+        val source = DeploymentChats(testSession { request ->
+            answer(request, 200, page(chat("answer")))
+        }, observe = { chat, _ -> seen += chat.id }, savedChats = saved)
+        source.page(ChatQuery(), 0)
+        assertEquals(listOf("answer"), seen)
+        seen.clear()
+
+        val loaded = source.saved(ChatQuery())!!
+        assertEquals(listOf("answer"), loaded.rows.map { it.id })
+        assertTrue(seen.isEmpty())
+    }
+
+    @Test fun `other pages and narrowed queries do not save`() = runBlocking {
+        val seen = mutableListOf<String>()
+        val source = DeploymentChats(testSession { request ->
+            answer(request, 200, page(chat("other")))
+        }, observe = { chat, _ -> seen += chat.id }, savedChats = saved)
+        source.page(ChatQuery(), 50)
+        assertNull(copies.read("chats"))
+        source.page(ChatQuery(search = "x"), 0)
+        assertNull(copies.read("chats"))
+        source.page(ChatQuery(ChatFilters(archived = true)), 0)
+        assertNull(copies.read("chats"))
+        assertNull(source.saved(ChatQuery(search = "x")))
+    }
 
     @Test fun `page rows children and confirmation time come back`() = runBlocking {
         val child = chat("child", parent = "root")

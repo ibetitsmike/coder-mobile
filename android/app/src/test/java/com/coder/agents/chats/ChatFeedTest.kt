@@ -134,7 +134,22 @@ class ChatFeedTest {
         assertEquals(savedKept, feed.kept)
         assertTrue(feed.failed)
         assertNull(feed.nextOffset)
-        assertEquals(1, savedCalls)
+        assertEquals(2, savedCalls)
+        job.cancelAndJoin()
+    }
+
+    @Test fun `two failed loads use the latest saved kept`() = runTest {
+        val kept = listOf(setOf("initial"), setOf("first failure"), setOf("second failure"))
+        var savedCalls = 0
+        val feed = ChatFeed(ChatQuery(), saved = {
+            SavedChatList(emptyList(), kept[savedCalls++], Instant.EPOCH)
+        }) { throw ConnectException() }
+        val job = launch { feed.run() }
+        runCurrent()
+        assertEquals(setOf("first failure"), feed.kept)
+        feed.refresh()
+        runCurrent()
+        assertEquals(setOf("second failure"), feed.kept)
         job.cancelAndJoin()
     }
 

@@ -124,6 +124,7 @@ class ConversationCopyTest {
         prompts: () -> Pair<Int, String> = { 404 to "" },
         savedDrafts: ChatDraftStore? = null,
         copyStore: SavedCopies? = copies,
+        onCopied: suspend (JSONObject) -> Unit = {},
         streamStatus: (Request) -> Int? = { null },
         onOfflineRequest: (Request) -> Unit = {},
         history: (HttpUrl) -> Pair<Int, String>,
@@ -164,7 +165,7 @@ class ConversationCopyTest {
                 else opened.trySend(socket)
                 return socket
             }
-        }, savedDrafts = savedDrafts, copies = copyStore)
+        }, savedDrafts = savedDrafts, copies = copyStore, onCopied = onCopied)
     }
 
     @Test fun `a saved copy opens without a messages page and refreshes`() = runBlocking {
@@ -399,6 +400,26 @@ class ConversationCopyTest {
         }
     }
 
+    @Test fun `leaving a chat reports the saved chat after writing it`() = runBlocking {
+        val copied = mutableListOf<Pair<JSONObject, JSONObject>>()
+        val feed = feed(loadRecord = { 200 to titled("Current", "running") },
+            onCopied = { chat -> copied += chat to readCopy() }) { 200 to copyPage().toString() }
+        withTimeout(6000) {
+            val job = launch { feed.run() }
+            try {
+                opened.receive()
+                feed.view.first { it.composer.connected }
+            } finally {
+                job.cancelAndJoin()
+            }
+        }
+        assertEquals(1, copied.size)
+        val (chat, saved) = copied.single()
+        assertEquals("c", chat.getString("id"))
+        assertEquals("Current", chat.getString("title"))
+        assertEquals("Current", saved.getJSONObject("chat").getString("title"))
+    }
+
     @Test fun `visitEnded waits for a cancelled visit to write its copy`() = runBlocking {
         val feed = feed(loadRecord = { 200 to titled("Current", "running") }) { 200 to copyPage().toString() }
         withTimeout(6000) {
@@ -478,7 +499,9 @@ class ConversationCopyTest {
     }
 
     @Test fun `an oversized newest message deletes the older copy`() = runBlocking {
-        val feed = feed(loadRecord = { 200 to titled("Current", "running") }) { 200 to copyPage().toString() }
+        val copied = mutableListOf<JSONObject>()
+        val feed = feed(loadRecord = { 200 to titled("Current", "running") },
+            onCopied = { copied += it }) { 200 to copyPage().toString() }
         withTimeout(10000) {
             val job = launch { feed.run() }
             try {
@@ -495,6 +518,7 @@ class ConversationCopyTest {
                 job.cancelAndJoin()
             }
             assertNull(copies.read("chat:c"))
+            assertTrue(copied.isEmpty())
         }
     }
 
