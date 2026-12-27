@@ -2089,8 +2089,8 @@ Both apps follow #244. Android leads. The shared cases are in
   shape of the newest messages page (`messages`, `queued_messages`, `has_more`,
   `turn_start_id`, `snapshot_version`), so the normal decoder reads it and both
   apps can share fixtures.
-- The unfiltered list of active chats (first page) and the user's own
-  workspaces.
+- The unfiltered list of active chats and the list of the user's own workspaces,
+  the first page of each. Offline the list says that more needs a connection.
 - Chats that were never opened are not fetched ahead. Offline their row says
   that the chat is not saved on this phone. Offline the app shows the saved
   list together with every chat that has a copy, because older saved chats are
