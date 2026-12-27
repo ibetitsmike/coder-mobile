@@ -18,14 +18,15 @@ struct ProjectAccessView: View {
                         selectionLabel
                     }
                     .disabled(model.isChangePending)
-                    SelectPicker(
-                        selection: $model.newRole,
-                        options: ProjectAccessModel.assignableRoles,
-                        isDisabled: model.isChangePending,
-                        title: ProjectAccessModel.roleLabel
-                    ) {
+                    Picker(selection: $model.newRole) {
+                        ForEach(ProjectAccessModel.assignableRoles, id: \.self) { option in
+                            Text(verbatim: ProjectAccessModel.roleLabel(option)).tag(option)
+                        }
+                    } label: {
                         Text(L10n.string("access.column.role"))
                     }
+                    .pickerStyle(.menu)
+                    .disabled(model.isChangePending)
                     Button {
                         Task { await model.add() }
                     } label: {

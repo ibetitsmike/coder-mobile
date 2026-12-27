@@ -121,14 +121,20 @@ public struct DefaultScheduleView: View {
             Toggle(isOn: Binding(get: { form.autostop.isOn }, set: { on in model.edit { $0.autostop.isOn = on } })) { Text(L10n.string("schedule.form.autostop.enable")) }
                 .toggleStyle(.coderSwitch).surfaceListRow()
             if form.autostop.isOn {
-                SelectPicker(
+                Picker(
                     selection: Binding(
                         get: { form.autostop.hours },
                         set: { hours in model.edit { $0.autostop = AutostopForm(isOn: true, hours: hours) } }
-                    ),
-                    options: AutostopForm.stopAfterOptions(current: form.autostop.hours),
-                    title: { option in WorkspaceScheduleSheet.duration(AutostopForm(isOn: true, hours: option).ttl!) }
-                ) { Text(L10n.string("schedule.default.stopAfter")) }.surfaceListRow()
+                    )
+                ) {
+                    ForEach(AutostopForm.stopAfterOptions(current: form.autostop.hours), id: \.self) { option in
+                        Text(verbatim: WorkspaceScheduleSheet.duration(AutostopForm(isOn: true, hours: option).ttl!)).tag(option)
+                    }
+                } label: {
+                    Text(L10n.string("schedule.default.stopAfter"))
+                }
+                .pickerStyle(.menu)
+                .surfaceListRow()
             }
         } header: { Text(L10n.string("schedule.form.autostop")) } footer: {
             Text(L10n.string("schedule.default.autostop.detail"))

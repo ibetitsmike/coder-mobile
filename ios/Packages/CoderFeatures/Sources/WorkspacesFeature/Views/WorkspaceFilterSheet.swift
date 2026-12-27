@@ -44,30 +44,32 @@ public struct WorkspaceFilterSheet: View {
                     SectionLabel(L10n.string("filter.status")).padding(.horizontal, -16)
                 }
                 Section {
-                    SelectPicker(
-                        selection: chip("template"),
-                        options: [nil] + model.templates.map { Optional($0.name) },
-                        title: { name in
-                            guard let name else { return L10n.string("filter.any") }
-                            guard let template = model.templates.first(where: { $0.name == name }) else { return name }
-                            return template.displayName.isEmpty ? template.name : template.displayName
+                    Picker(selection: chip("template")) {
+                        ForEach([nil] + model.templates.map { Optional($0.name) }, id: \.self) { option in
+                            Text(verbatim: {
+                                guard let name = option else { return L10n.string("filter.any") }
+                                guard let template = model.templates.first(where: { $0.name == name }) else { return name }
+                                return template.displayName.isEmpty ? template.name : template.displayName
+                            }()).tag(option)
                         }
-                    ) {
+                    } label: {
                         Text(L10n.string("filter.template"))
                     }
+                    .pickerStyle(.menu)
                     .listRowInsets(Self.rowInsets)
                     // Hidden with a single organization (docs/10 screen 20).
                     if organizations.count > 1 {
-                        SelectPicker(
-                            selection: chip("organization"),
-                            options: [nil] + organizations.map { Optional($0.name) },
-                            title: { name in
-                                guard let name else { return L10n.string("filter.any") }
-                                return organizations.first(where: { $0.name == name })?.label ?? name
+                        Picker(selection: chip("organization")) {
+                            ForEach([nil] + organizations.map { Optional($0.name) }, id: \.self) { option in
+                                Text(verbatim: {
+                                    guard let name = option else { return L10n.string("filter.any") }
+                                    return organizations.first(where: { $0.name == name })?.label ?? name
+                                }()).tag(option)
                             }
-                        ) {
+                        } label: {
                             Text(L10n.string("filter.organization"))
                         }
+                        .pickerStyle(.menu)
                         .listRowInsets(Self.rowInsets)
                     }
                     Toggle(L10n.string("filter.outdated"), isOn: attribute(.outdated))

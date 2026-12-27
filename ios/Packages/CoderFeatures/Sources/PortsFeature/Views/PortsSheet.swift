@@ -46,13 +46,16 @@ public struct PortsSheet: View {
 
     private var listeningSection: some View {
         Section {
-            SelectPicker(
-                selection: Binding(get: { model.listeningProtocol }, set: { model.setListeningProtocol($0) }),
-                options: PortsModel.protocols,
-                title: PortsModel.protocolLabel
+            Picker(
+                selection: Binding(get: { model.listeningProtocol }, set: { model.setListeningProtocol($0) })
             ) {
+                ForEach(PortsModel.protocols, id: \.self) { option in
+                    Text(verbatim: PortsModel.protocolLabel(option)).tag(option)
+                }
+            } label: {
                 Text(L10n.string("ports.protocol"))
             }
+            .pickerStyle(.menu)
             portField
             if let message = model.emptyMessage {
                 Text(verbatim: message)
@@ -343,14 +346,15 @@ private struct ShareForm: View {
                 TextField(L10n.string("ports.port"), text: $model.formPort)
                     .keyboardType(.numberPad)
                     .disabled(model.isChangePending)
-                SelectPicker(
-                    selection: $model.formProtocol,
-                    options: PortsModel.protocols,
-                    isDisabled: model.isChangePending,
-                    title: PortsModel.protocolLabel
-                ) {
+                Picker(selection: $model.formProtocol) {
+                    ForEach(PortsModel.protocols, id: \.self) { option in
+                        Text(verbatim: PortsModel.protocolLabel(option)).tag(option)
+                    }
+                } label: {
                     Text(L10n.string("ports.protocol"))
                 }
+                .pickerStyle(.menu)
+                .disabled(model.isChangePending)
                 Menu {
                     LevelOptions(model: model, selection: model.formLevel) { model.formLevelChoice = $0 }
                 } label: {
