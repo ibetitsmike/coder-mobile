@@ -11,7 +11,7 @@ struct WorkspaceScheduleSheet: View {
     @Environment(\.dismiss) private var dismiss
     @FocusState private var isEditingHours: Bool
 
-    private static let calendar: Calendar = {
+    static let calendar: Calendar = {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(secondsFromGMT: 0)!
         return calendar
@@ -37,7 +37,7 @@ struct WorkspaceScheduleSheet: View {
 
     static func duration(_ ms: Int64) -> String { Duration.milliseconds(ms).formatted(.units(allowed: [.days, .hours, .minutes], width: .wide)) }
 
-    private static func problemText(_ problem: ScheduleProblem) -> String {
+    static func problemText(_ problem: ScheduleProblem) -> String {
         switch problem {
         case .time: L10n.string("schedule.form.needTime")
         case .days: L10n.string("schedule.form.needDay")
@@ -76,7 +76,7 @@ struct WorkspaceScheduleSheet: View {
             }
             .navigationTitle(L10n.string("schedule.form.title"))
             .navigationBarTitleDisplayMode(.inline)
-            .navigationDestination(for: String.self) { ScheduleTimeZonePicker(model: model, zone: $0) }
+            .navigationDestination(for: String.self) { _ in ScheduleTimeZonePicker(zone: $model.autostart.timeZone) }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(role: .close) { dismiss() }.disabled(model.isSaving) }
                 if canEdit, let template = model.template, template.allowUserAutostart == true || template.allowUserAutostop == true {
@@ -125,7 +125,7 @@ struct WorkspaceScheduleSheet: View {
                         Text(model.autostart.timeZone).foregroundStyle(CoderColor.contentSecondary)
                     }
                 }
-                NavigationLink { ScheduleDaysPicker(model: model) } label: {
+                NavigationLink { ScheduleDaysPicker(days: $model.autostart.days, allowed: model.template?.autostartDays ?? []) } label: {
                     LabeledContent(L10n.string("schedule.form.days")) {
                         Text(Self.daysText(model.autostart.days)).foregroundStyle(CoderColor.contentSecondary)
                     }
@@ -171,26 +171,27 @@ struct WorkspaceScheduleSheet: View {
     }
 }
 
-private struct ScheduleDaysPicker: View {
-    let model: WorkspaceScheduleModel
+struct ScheduleDaysPicker: View {
+    @Binding var days: Set<Weekday>
+    let allowed: Set<Weekday>
     var body: some View {
         List {
             ForEach(Weekday.allCases, id: \.self) { day in
-                let picked = model.autostart.days.contains(day)
-                let allowed = model.template?.autostartDays.contains(day) == true
+                let picked = days.contains(day)
+                let isAllowed = allowed.contains(day)
                 Button(action: {
-                    var days = model.autostart.days
-                    if picked { days.remove(day) } else { days.insert(day) }
-                    model.autostart.days = days
+                    var updated = days
+                    if picked { updated.remove(day) } else { updated.insert(day) }
+                    self.days = updated
                 }) {
                     HStack {
-                        Text(Calendar.current.weekdaySymbols[day.cronNumber]).foregroundStyle(allowed ? CoderColor.contentPrimary : CoderColor.contentDisabled)
+                        Text(Calendar.current.weekdaySymbols[day.cronNumber]).foregroundStyle(isAllowed ? CoderColor.contentPrimary : CoderColor.contentDisabled)
                         Spacer()
                         if picked { Image(systemName: "checkmark").foregroundStyle(CoderColor.contentLink).accessibilityHidden(true) }
                     }
                 }
                 .accessibilityAddTraits(picked ? .isSelected : [])
-                .disabled(!allowed)
+                .disabled(!isAllowed)
             }
         }
         .navigationTitle(L10n.string("schedule.form.days"))
@@ -198,9 +199,8 @@ private struct ScheduleDaysPicker: View {
     }
 }
 
-private struct ScheduleTimeZonePicker: View {
-    let model: WorkspaceScheduleModel
-    let zone: String
+struct ScheduleTimeZonePicker: View {
+    @Binding var zone: String
     @State private var query = ""
     @Environment(\.dismiss) private var dismiss
     private var shown: [String] { WorkspaceScheduleSheet.zones(matching: query) }
@@ -209,7 +209,7 @@ private struct ScheduleTimeZonePicker: View {
             if shown.isEmpty { Text(L10n.string("schedule.form.zoneNone")) }
             ForEach(shown, id: \.self) { zone in
                 Button(action: {
-                    model.autostart.timeZone = zone
+                    self.zone = zone
                     dismiss()
                 }) {
                     HStack {
