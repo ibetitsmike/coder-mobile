@@ -36,6 +36,12 @@ final class HiddenLinesModel {
         return stored
     }
 
+    func dropChanged(files: (_ root: String) -> [GitFileDiff]) {
+        let next = states.filter { key, state in files(key.root).contains(state.patch) }
+        guard next.count != states.count else { return }
+        states = next
+    }
+
     func expanded(root: String, file: GitFileDiff) -> ExpandedDiff? {
         guard file.isExpandable else { return nil }
         let state = state(root: root, file: file)

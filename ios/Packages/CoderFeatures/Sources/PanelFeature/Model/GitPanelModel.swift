@@ -69,6 +69,7 @@ public final class GitPanelModel {
         didSet {
             if commentBox == nil {
                 heldFiles = nil
+                dropChangedHiddenLines()
             } else if oldValue == nil, case .local(let root) = effectiveView {
                 heldFiles = (root, watcher.prepared[root]?.files ?? [])
             }
@@ -114,6 +115,9 @@ public final class GitPanelModel {
         self.localFiles = localFiles
         self.hiddenLines = localFiles.map { HiddenLinesModel(read: $0.read) }
         diffStyle = preferences.read(PanelPreferences.diffStyleKey).flatMap(DiffStyle.init(rawValue:)) ?? .unified
+        watcher.onChanges = { [weak self] in
+            self?.dropChangedHiddenLines()
+        }
     }
 
     public static func live(
@@ -319,6 +323,10 @@ public final class GitPanelModel {
     }
 
     // MARK: Files
+
+    private func dropChangedHiddenLines() {
+        hiddenLines?.dropChanged { files(forRepo: $0) }
+    }
 
     func files(forRepo root: String) -> [GitFileDiff] {
         if let heldFiles, heldFiles.repoRoot == root { return heldFiles.files }

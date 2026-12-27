@@ -227,4 +227,84 @@ struct LocalFileAccessTests {
         #expect(comment?.content == "line 9")
         await harness.finish()
     }
+
+    @Test func aPatchThatComesBackIsClosed() async throws {
+        let text = WorkspaceText(
+            (1...9).map { "line \($0)\n" }.joined() + "a := 1\nb := 3\nc := 4\nd := 5\n"
+        )
+        let calls = SentBox()
+        let files = LocalFileReader(
+            isAvailable: { _ in true },
+            read: { _, _ in
+                calls.append("read")
+                return text
+            }
+        )
+        let (model, _, harness) = await makeAccessModel(
+            chat: makeChat(extra: ["workspace_id": "ws-1"]), localFiles: files
+        )
+        let file = try #require(model.currentFiles.first)
+        await model.checkFileAccess()
+        let display = try #require(model.hiddenLines(in: file))
+        let hidden = try #require(display.expanded.hidden[0])
+        await model.openHiddenLines(hidden, .end, in: file)
+        let otherDiff = sampleDiff.replacingOccurrences(of: "c := 4", with: "c := 5")
+        await harness.send(changesFrame([repo("/r", diff: otherDiff)]))
+        await harness.send(changesFrame([repo("/r", diff: sampleDiff)]))
+        let closed = try #require(model.hiddenLines(in: file))
+        #expect(closed.expanded.hidden[0] != nil)
+        #expect(calls.all.count == 1)
+        await model.openHiddenLines(try #require(closed.expanded.hidden[0]), .end, in: file)
+        #expect(calls.all.count == 2)
+        await harness.finish()
+    }
+
+    @Test func anotherFrameWithTheSamePatchKeepsTheLines() async throws {
+        let text = WorkspaceText(
+            (1...9).map { "line \($0)\n" }.joined() + "a := 1\nb := 3\nc := 4\nd := 5\n"
+        )
+        let files = LocalFileReader(
+            isAvailable: { _ in true },
+            read: { _, _ in text }
+        )
+        let (model, _, harness) = await makeAccessModel(
+            chat: makeChat(extra: ["workspace_id": "ws-1"]), localFiles: files
+        )
+        let file = try #require(model.currentFiles.first)
+        await model.checkFileAccess()
+        let display = try #require(model.hiddenLines(in: file))
+        await model.openHiddenLines(try #require(display.expanded.hidden[0]), .end, in: file)
+        await harness.send(changesFrame([repo("/r", diff: sampleDiff)]))
+        let opened = try #require(model.hiddenLines(in: file))
+        #expect(opened.expanded.hidden[0] == nil)
+        await harness.finish()
+    }
+
+    @Test func aCommentKeepsTheLinesOpen() async throws {
+        let text = WorkspaceText(
+            (1...9).map { "line \($0)\n" }.joined() + "a := 1\nb := 3\nc := 4\nd := 5\n"
+        )
+        let files = LocalFileReader(
+            isAvailable: { _ in true },
+            read: { _, _ in text }
+        )
+        let (model, _, harness) = await makeAccessModel(
+            chat: makeChat(extra: ["workspace_id": "ws-1"]), localFiles: files
+        )
+        let file = try #require(model.currentFiles.first)
+        await model.checkFileAccess()
+        let display = try #require(model.hiddenLines(in: file))
+        await model.openHiddenLines(try #require(display.expanded.hidden[0]), .end, in: file)
+        model.commentBox = DiffCommentBox(fileName: file.name, line: 9, side: .additions)
+        let otherDiff = sampleDiff.replacingOccurrences(of: "c := 4", with: "c := 5")
+        await harness.send(changesFrame([repo("/r", diff: otherDiff)]))
+        let heldFile = try #require(model.currentFiles.first)
+        let held = try #require(model.hiddenLines(in: heldFile))
+        #expect(held.expanded.hidden[0] == nil)
+        model.commentBox = nil
+        await harness.send(changesFrame([repo("/r", diff: sampleDiff)]))
+        let closed = try #require(model.hiddenLines(in: heldFile))
+        #expect(closed.expanded.hidden[0] != nil)
+        await harness.finish()
+    }
 }
