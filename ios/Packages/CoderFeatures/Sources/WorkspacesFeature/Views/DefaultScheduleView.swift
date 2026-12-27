@@ -14,33 +14,36 @@ public struct DefaultScheduleView: View {
             Section {
                 Text(L10n.string("schedule.default.description"))
                     .coderTextStyle(.caption).foregroundStyle(CoderColor.contentSecondary).listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
                 if model.changedElsewhere {
                     Text(L10n.string("schedule.default.changedElsewhere"))
                         .coderTextStyle(.caption).foregroundStyle(CoderColor.warning).listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
                 }
             }
             if let form = model.form, let saved = model.saved {
                 Section {
-                    Label(DefaultScheduleText.summary(saved.form), systemImage: "info.circle")
+                    Label(DefaultScheduleText.summary(saved.form), systemImage: "info.circle").surfaceListRow()
                     if let error = model.saveError {
                         let content = ErrorAlertContent(error, fallback: L10n.string("schedule.default.failed"))
                         VStack(alignment: .leading, spacing: CoderMetrics.space4) {
                             Text(verbatim: content.message).foregroundStyle(CoderColor.destructive)
                             if let detail = content.detail { Text(verbatim: detail).foregroundStyle(CoderColor.contentSecondary) }
-                        }
+                        }.surfaceListRow()
                         Button(L10n.string("action.retry")) { model.save() }
+                            .foregroundStyle(CoderColor.contentLink).surfaceListRow()
                     }
                 }
                 autostartSection(form)
                 autostopSection(form)
                 if saved.form.appliesToExisting || model.workspaces?.isEmpty == false { scopeSection(form) }
                 if let error = model.workspacesError {
-                    Section { WorkspaceLoadErrorView(error: error) { Task { await model.loadWorkspaces() } } }
+                    Section { WorkspaceLoadErrorView(error: error) { Task { await model.loadWorkspaces() } }.surfaceListRow() }
                 }
             } else {
                 Section {
-                    if let error = model.loadError { WorkspaceLoadErrorView(error: error) { model.refresh() } }
-                    else { ProgressView().frame(maxWidth: .infinity) }
+                    if let error = model.loadError { WorkspaceLoadErrorView(error: error) { model.refresh() }.surfaceListRow() }
+                    else { ProgressView().frame(maxWidth: .infinity).surfaceListRow() }
                 }
             }
         }
@@ -60,7 +63,8 @@ public struct DefaultScheduleView: View {
 
     private func autostartSection(_ form: DefaultSchedule) -> some View {
         Section {
-            Toggle(isOn: Binding(get: { form.autostart.isOn }, set: { on in model.edit { $0.autostart.isOn = on } })) { Text(L10n.string("schedule.form.autostart.enable")) }.toggleStyle(.coderSwitch)
+            Toggle(isOn: Binding(get: { form.autostart.isOn }, set: { on in model.edit { $0.autostart.isOn = on } })) { Text(L10n.string("schedule.form.autostart.enable")) }
+                .toggleStyle(.coderSwitch).surfaceListRow()
             if form.autostart.isOn {
                 if let time = form.autostart.time {
                     DatePicker(L10n.string("schedule.form.time"), selection: Binding(
@@ -68,35 +72,43 @@ public struct DefaultScheduleView: View {
                         set: { date in model.edit { $0.autostart.time = WorkspaceScheduleSheet.clockTime(from: date) } }
                     ), displayedComponents: .hourAndMinute)
                     .environment(\.timeZone, WorkspaceScheduleSheet.calendar.timeZone).environment(\.calendar, WorkspaceScheduleSheet.calendar)
+                    .surfaceListRow()
                 } else {
                     Button(action: { model.edit { $0.autostart.time = ClockTime(hour: 9, minute: 0) } }) {
                         LabeledContent(L10n.string("schedule.form.time")) {
                             Text(L10n.string("schedule.default.severalTimes")).foregroundStyle(CoderColor.contentPrimary)
                         }
                     }
+                    .surfaceListRow()
                 }
                 NavigationLink {
                     ScheduleTimeZonePicker(zone: Binding(
                         get: { model.form!.autostart.timeZone },
                         set: { zone in model.edit { $0.autostart.timeZone = zone } }
-                    ))
+                    ), rowBackground: CoderColor.surfaceSecondary)
+                    .scrollContentBackground(.hidden)
+                    .background(CoderColor.surfacePrimary.ignoresSafeArea())
                 } label: {
                     LabeledContent(L10n.string("schedule.form.zone")) {
                         Text(form.autostart.timeZone).foregroundStyle(CoderColor.contentSecondary)
                     }
                 }
+                .surfaceListRow()
                 NavigationLink {
                     ScheduleDaysPicker(
                         days: Binding(
                             get: { model.form!.autostart.days },
                             set: { days in model.edit { $0.autostart.days = days } }
-                        ), allowed: Set(Weekday.allCases)
+                        ), allowed: Set(Weekday.allCases), rowBackground: CoderColor.surfaceSecondary
                     )
+                    .scrollContentBackground(.hidden)
+                    .background(CoderColor.surfacePrimary.ignoresSafeArea())
                 } label: {
                     LabeledContent(L10n.string("schedule.form.days")) {
                         Text(WorkspaceScheduleSheet.daysText(form.autostart.days)).foregroundStyle(CoderColor.contentSecondary)
                     }
                 }
+                .surfaceListRow()
             }
         } header: { Text(L10n.string("schedule.form.autostart")) } footer: {
             if let problem = model.startProblem { Text(verbatim: WorkspaceScheduleSheet.problemText(problem)).foregroundStyle(CoderColor.destructive) }
@@ -106,7 +118,8 @@ public struct DefaultScheduleView: View {
 
     private func autostopSection(_ form: DefaultSchedule) -> some View {
         Section {
-            Toggle(isOn: Binding(get: { form.autostop.isOn }, set: { on in model.edit { $0.autostop.isOn = on } })) { Text(L10n.string("schedule.form.autostop.enable")) }.toggleStyle(.coderSwitch)
+            Toggle(isOn: Binding(get: { form.autostop.isOn }, set: { on in model.edit { $0.autostop.isOn = on } })) { Text(L10n.string("schedule.form.autostop.enable")) }
+                .toggleStyle(.coderSwitch).surfaceListRow()
             if form.autostop.isOn {
                 SelectPicker(
                     selection: Binding(
@@ -115,7 +128,7 @@ public struct DefaultScheduleView: View {
                     ),
                     options: AutostopForm.stopAfterOptions(current: form.autostop.hours),
                     title: { option in WorkspaceScheduleSheet.duration(AutostopForm(isOn: true, hours: option).ttl!) }
-                ) { Text(L10n.string("schedule.default.stopAfter")) }
+                ) { Text(L10n.string("schedule.default.stopAfter")) }.surfaceListRow()
             }
         } header: { Text(L10n.string("schedule.form.autostop")) } footer: {
             Text(L10n.string("schedule.default.autostop.detail"))
@@ -129,7 +142,7 @@ public struct DefaultScheduleView: View {
                     Text(L10n.string("schedule.default.apply"))
                     Text(L10n.string("schedule.default.apply.help")).coderTextStyle(.caption).foregroundStyle(CoderColor.contentSecondary)
                 }
-            }.toggleStyle(.coderSwitch)
+            }.toggleStyle(.coderSwitch).surfaceListRow()
             if let workspaces = model.workspaces {
                 NavigationLink {
                     ExcludedWorkspacesPicker(model: model)
@@ -137,7 +150,7 @@ public struct DefaultScheduleView: View {
                     LabeledContent(L10n.string("schedule.default.exclude")) {
                         Text("\(workspaces.filter { form.excludedWorkspaceIDs.contains($0.id) }.count)").foregroundStyle(CoderColor.contentSecondary)
                     }
-                }
+                }.surfaceListRow()
             }
         } header: { Text(L10n.string("schedule.default.scope")) } footer: {
             if model.allExcluded { Text(L10n.string("schedule.default.allExcluded")).foregroundStyle(CoderColor.destructive) }
@@ -162,7 +175,7 @@ private struct ExcludedWorkspacesPicker: View {
 
     var body: some View {
         List {
-            if shown.isEmpty { Text(L10n.string("schedule.default.noMatch")) }
+            if shown.isEmpty { Text(L10n.string("schedule.default.noMatch")).surfaceListRow() }
             ForEach(shown) { workspace in
                 let excluded = model.form!.excludedWorkspaceIDs.contains(workspace.id)
                 Button(action: {
@@ -173,18 +186,21 @@ private struct ExcludedWorkspacesPicker: View {
                 }) {
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(workspace.name)
+                            Text(workspace.name).foregroundStyle(CoderColor.contentPrimary)
                             Text("\(templateDisplayName(workspace)) · \(DefaultScheduleText.rowLabel(workspace))")
                                 .coderTextStyle(.caption).foregroundStyle(CoderColor.contentSecondary)
                         }
                         Spacer()
-                        if excluded { Image(systemName: "checkmark").foregroundStyle(CoderColor.contentLink) }
+                        if excluded { Image(systemName: "checkmark").foregroundStyle(CoderColor.contentLink).accessibilityHidden(true) }
                     }
                 }
                 .accessibilityAddTraits(excluded ? .isSelected : [])
+                .surfaceListRow()
             }
         }
-        .searchable(text: $query, prompt: L10n.string("schedule.default.search"))
+        .scrollContentBackground(.hidden)
+        .background(CoderColor.surfacePrimary.ignoresSafeArea())
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: L10n.string("schedule.default.search"))
         .navigationTitle(L10n.string("schedule.default.exclude")).navigationBarTitleDisplayMode(.inline)
     }
 }

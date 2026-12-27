@@ -174,6 +174,7 @@ struct WorkspaceScheduleSheet: View {
 struct ScheduleDaysPicker: View {
     @Binding var days: Set<Weekday>
     let allowed: Set<Weekday>
+    var rowBackground: Color? = nil
     var body: some View {
         List {
             ForEach(Weekday.allCases, id: \.self) { day in
@@ -192,6 +193,7 @@ struct ScheduleDaysPicker: View {
                 }
                 .accessibilityAddTraits(picked ? .isSelected : [])
                 .disabled(!isAllowed)
+                .listRowBackground(rowBackground)
             }
         }
         .navigationTitle(L10n.string("schedule.form.days"))
@@ -201,12 +203,13 @@ struct ScheduleDaysPicker: View {
 
 struct ScheduleTimeZonePicker: View {
     @Binding var zone: String
+    var rowBackground: Color? = nil
     @State private var query = ""
     @Environment(\.dismiss) private var dismiss
     private var shown: [String] { WorkspaceScheduleSheet.zones(matching: query) }
     var body: some View {
         List {
-            if shown.isEmpty { Text(L10n.string("schedule.form.zoneNone")) }
+            if shown.isEmpty { Text(L10n.string("schedule.form.zoneNone")).listRowBackground(rowBackground) }
             ForEach(shown, id: \.self) { zone in
                 Button(action: {
                     self.zone = zone
@@ -219,9 +222,10 @@ struct ScheduleTimeZonePicker: View {
                     }
                 }
                 .accessibilityAddTraits(zone == self.zone ? .isSelected : [])
+                .listRowBackground(rowBackground)
             }
         }
-        .searchable(text: $query, prompt: L10n.string("schedule.form.zoneSearch"))
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: L10n.string("schedule.form.zoneSearch"))
         .navigationTitle(L10n.string("schedule.form.zone"))
         .navigationBarTitleDisplayMode(.inline)
     }
