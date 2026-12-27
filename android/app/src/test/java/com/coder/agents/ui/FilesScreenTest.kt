@@ -67,6 +67,10 @@ class FilesScreenTest {
         assertEquals("detail", fileChangeMessage(FileFailure(FileEnd.Failed, "detail")).text)
         assertEquals(R.string.files_delete_failed,
             fileChangeMessage(FileFailure(FileEnd.Failed, "")).resource)
+        assertEquals(FilesMessage(R.string.files_delete_partial, detail = "detail"),
+            fileChangeMessage(FileFailure(FileEnd.Failed, "detail"), "old", all = true))
+        assertEquals(FilesMessage(R.string.files_delete_partial),
+            fileChangeMessage(FileFailure(FileEnd.Failed, ""), "old", all = true))
         assertEquals(R.string.files_delete_unknown,
             fileChangeMessage(ChangeUnknown(IOException("lost"))).resource)
         assertEquals(R.string.files_unreachable, fileChangeMessage(IOException("lost")).resource)

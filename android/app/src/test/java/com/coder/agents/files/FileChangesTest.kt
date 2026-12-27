@@ -111,7 +111,7 @@ class FileChangesTest {
                 server.onRequest = { _, request -> listOf(end(fields(request)[0], ending, "why")) }
                 val changes = FileChanges(server::open)
                 val failure = capture {
-                    if (operation == "rm") changes.delete(folder, name) else changes.newFolder(folder, name)
+                    if (operation == "rm") changes.delete(folder, name, all = false) else changes.newFolder(folder, name)
                 }
                 settle()
                 val error = failure.await()
@@ -130,7 +130,7 @@ class FileChangesTest {
             if (fields(request)[1] == "rm") listOf("LOSE") else emptyList()
         }
         val changes = FileChanges(server::open)
-        val failure = capture { changes.delete(folder, name) }
+        val failure = capture { changes.delete(folder, name, all = false) }
         settle()
         assertTrue(failure.await() is ChangeUnknown)
         assertEquals(1, requests(server).count { fields(it)[1] == "rm" })
@@ -142,12 +142,12 @@ class FileChangesTest {
         val server = FileServer(this)
         server.onRequest = { _, request -> listOf(end(fields(request)[0])) }
         val changes = FileChanges(server::open)
-        val first = async { changes.delete(folder, name) }
+        val first = async { changes.delete(folder, name, all = false) }
         settle()
         first.await()
         server.sockets.single().close(4000)
         settle()
-        val second = async { changes.delete(folder, name) }
+        val second = async { changes.delete(folder, name, all = false) }
         settle()
         second.await()
         assertEquals(2, server.sockets.size)
@@ -159,7 +159,7 @@ class FileChangesTest {
         val server = FileServer(this)
         server.startupMissing = true
         val changes = FileChanges(server::open)
-        val failure = capture { changes.delete(folder, name) }
+        val failure = capture { changes.delete(folder, name, all = false) }
         settle()
         assertTrue(failure.await() is FilesUnavailable)
         assertFalse(failure.await() is ChangeUnknown)
@@ -178,7 +178,7 @@ class FileChangesTest {
             server.onRequest = { _, request -> listOf(end(fields(request)[0])) }
             val changes = FileChanges(server::open)
             val result = async {
-                if (index % 2 == 0) changes.delete(folder, rawName) else changes.newFolder(folder, rawName)
+                if (index % 2 == 0) changes.delete(folder, rawName, all = false) else changes.newFolder(folder, rawName)
             }
             settle()
             result.await()
@@ -529,6 +529,7 @@ class FileChangesTest {
             "a name that is a path",
             "a name that is not text",
             "a folder is deleted",
+            "a folder that the app did not show as one",
             "a folder is created",
             "a taken name",
         )
@@ -550,7 +551,7 @@ class FileChangesTest {
                     assertEquals(1, result.await().value)
                 }
                 "rm" -> {
-                    val failure = capture { changes.delete(path, rawName) }
+                    val failure = capture { changes.delete(path, rawName, all = requestFields.getOrNull(4) == "folder") }
                     settle()
                     assertFixtureEnd(case, failure.await())
                 }

@@ -204,6 +204,11 @@ internal class FileTransfers(internal val scope: CoroutineScope) {
                         saved = true
                     } catch (e: FileFailure) {
                         saving = false
+                        if (e.end == FileEnd.Gone && replace) {
+                            // Nothing is left to replace, and a new name overwrites nothing.
+                            replace = false
+                            continue
+                        }
                         if (e.end != FileEnd.Exists && e.end != FileEnd.Link) throw e
                         replace = (number == 0 || e.end == FileEnd.Link) &&
                             waitForAnswer(transfer, upload, e.end) == UploadAnswer.Replace
@@ -262,7 +267,7 @@ internal class FileTransfers(internal val scope: CoroutineScope) {
                     throw SourceFailed(e)
                 }
             }
-            return changes.upload(folder, name, input) { sent -> transfer.progress(sent, transfer.total) }
+            return changes.upload(folder, name, input, transfer.total) { sent -> transfer.progress(sent, transfer.total) }
         } finally {
             withContext(NonCancellable + Dispatchers.IO) { runCatching { source?.close() } }
         }

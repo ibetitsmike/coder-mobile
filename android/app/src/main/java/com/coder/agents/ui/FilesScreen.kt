@@ -77,6 +77,7 @@ internal data class FilesMessage(
     val tool: String? = null,
     val name: String? = null,
     val count: Int? = null,
+    val detail: String? = null,
 )
 
 internal fun filesMessage(failure: Exception): FilesMessage = when (failure) {
@@ -100,7 +101,7 @@ internal fun filesMessage(failure: Exception): FilesMessage = when (failure) {
     else -> FilesMessage()
 }
 
-internal fun fileChangeMessage(failure: Exception, name: String? = null): FilesMessage = when (failure) {
+internal fun fileChangeMessage(failure: Exception, name: String? = null, all: Boolean = false): FilesMessage = when (failure) {
     is ChangeUnknown -> FilesMessage(R.string.files_delete_unknown)
     is FileFailure -> when (failure.end) {
         FileEnd.Home -> FilesMessage(R.string.files_delete_home)
@@ -110,7 +111,8 @@ internal fun fileChangeMessage(failure: Exception, name: String? = null): FilesM
         FileEnd.Denied -> FilesMessage(R.string.files_delete_denied)
         FileEnd.Exists -> FilesMessage(R.string.files_delete_exists, name = name.orEmpty())
         FileEnd.Name -> FilesMessage(R.string.files_delete_name)
-        else -> FilesMessage(
+        else -> if (all) FilesMessage(R.string.files_delete_partial, detail = failure.detail.ifEmpty { null })
+        else FilesMessage(
             resource = R.string.files_delete_failed,
             text = failure.detail.takeIf { it.isNotEmpty() },
         )
@@ -174,7 +176,7 @@ internal fun FilesPage(host: FilesHost, onClose: () -> Unit) {
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
         FilesBar(host, back, uploadPicker, transferUi.uploadStarting)
         host.editing.notice?.let { failure ->
-            FileChangeNotice(failure, host.editing.noticeName?.utf8(), host.editing::dismissNotice)
+            FileChangeNotice(failure, host.editing.noticeQuestion, host.editing::dismissNotice)
         }
         if (!supported) {
             Box(Modifier.weight(1f).fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
@@ -330,7 +332,10 @@ private fun FilesError(failure: Exception, retry: () -> Unit, modifier: Modifier
 }
 
 @Composable
-internal fun FilesMessage.render(): String {
+internal fun FilesMessage.render(): String = listOfNotNull(sentence(), detail).joinToString("\n")
+
+@Composable
+private fun FilesMessage.sentence(): String {
     val value = text
     if (value != null) return value
     val count = count
@@ -343,10 +348,11 @@ internal fun FilesMessage.render(): String {
 }
 
 @Composable
-private fun FileChangeNotice(failure: Exception, name: String?, dismiss: () -> Unit) {
+private fun FileChangeNotice(failure: Exception, question: DeleteQuestion?, dismiss: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Text(fileChangeMessage(failure, name?.let(::fileNameText)).render(), Modifier.weight(1f),
+        val name = question?.name?.utf8()?.let(::fileNameText)
+        Text(fileChangeMessage(failure, name, question?.all == true).render(), Modifier.weight(1f),
             style = CoderTheme.type.bodySmall, color = CoderTheme.colors.contentDestructive)
         TextButton(onClick = dismiss) { Text(stringResource(R.string.files_dismiss)) }
     }

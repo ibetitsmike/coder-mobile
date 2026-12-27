@@ -23,6 +23,7 @@ internal data class DeleteQuestion(
     val kind: FileKind,
     val link: Boolean,
 ) {
+    val all: Boolean get() = kind == FileKind.Folder && !link
     var content by mutableStateOf<Content>(Content.None)
 }
 
@@ -42,7 +43,7 @@ internal class FileEditing(
         private set
     var notice by mutableStateOf<Exception?>(null)
         private set
-    var noticeName: ByteString? = null
+    var noticeQuestion: DeleteQuestion? = null
         private set
     var deleting by mutableStateOf(false)
         private set
@@ -60,7 +61,7 @@ internal class FileEditing(
         val location = fileEntryLocation(folder, entry)
         val asked = DeleteQuestion(location.first, location.second, entry.kind, entry.link)
         question = asked
-        if (entry.kind == FileKind.Folder && !entry.link) {
+        if (asked.all) {
             asked.content = Content.Counting
             count(asked)
         }
@@ -90,7 +91,7 @@ internal class FileEditing(
         deleteJob = scope.launch {
             var refresh = false
             try {
-                changes.delete(asked.folder, asked.name)
+                changes.delete(asked.folder, asked.name, asked.all)
                 if (question === asked) question = null
                 refresh = true
             } catch (e: CancellationException) {
@@ -98,8 +99,8 @@ internal class FileEditing(
             } catch (e: Exception) {
                 if (question === asked) question = null
                 notice = e
-                noticeName = asked.name
-                refresh = e.refreshesFiles()
+                noticeQuestion = asked
+                refresh = e is ChangeUnknown || e is FileFailure && e.end !in untouched
             }
             deleting = false
             deleteJob = null
@@ -173,6 +174,8 @@ internal class FileEditing(
         closeRequested = true
         countJob?.cancel()
         countJob = null
+        // The folder can fill up before the page returns, so attach() counts again.
+        question?.let { if (it.all && !deleting) it.content = Content.Counting }
         closeIfIdle()
     }
 
@@ -184,7 +187,7 @@ internal class FileEditing(
 
     private fun clearNotice() {
         notice = null
-        noticeName = null
+        noticeQuestion = null
     }
 }
 
@@ -196,6 +199,9 @@ internal fun fileEntryLocation(folder: ByteString, entry: FileEntry): Pair<ByteS
     val actualFolder = if (parent.isEmpty()) folder else folder.child(parent.toByteString())
     return actualFolder to bytes.copyOfRange(slash + 1, bytes.size).toByteString()
 }
+
+/** The script answers these before it deletes anything. A folder can also fail halfway. */
+private val untouched = setOf(FileEnd.Home, FileEnd.Mount, FileEnd.Name, FileEnd.Denied)
 
 private fun Exception.refreshesFiles(): Boolean = when (this) {
     is ChangeUnknown -> true

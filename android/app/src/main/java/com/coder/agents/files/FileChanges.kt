@@ -51,8 +51,9 @@ internal class FileChanges(private val open: () -> FileSession) {
         return Counted(minOf(count, limit), count > limit)
     }
 
-    suspend fun delete(folder: ByteString, name: ByteString) {
-        ask("rm", folder, name.base64())
+    /** [all] is for a folder, with what is in it. Without it the script refuses one. */
+    suspend fun delete(folder: ByteString, name: ByteString, all: Boolean) {
+        ask("rm", folder, name.base64(), *(if (all) arrayOf("folder") else emptyArray()))
     }
 
     suspend fun newFolder(folder: ByteString, name: ByteString) {
@@ -63,6 +64,7 @@ internal class FileChanges(private val open: () -> FileSession) {
         folder: ByteString,
         name: ByteString,
         source: InputStream,
+        size: Long? = null,
         progress: (sent: Long) -> Unit,
     ): PendingUpload {
         val own = FileChanges(open)
@@ -84,6 +86,8 @@ internal class FileChanges(private val open: () -> FileSession) {
                 if (bytes.size < uploadBlock) break
             }
             currentCoroutineContext().ensureActive()
+            // A broken provider can end its stream without an error, and the checksum fits the short file.
+            if (size != null && sent < size) throw SourceFailed(IOException("File source ended early"))
             val answer = own.askOn(session, "check", "/".encodeUtf8(), unknown = false, waitOnCancel = true)
             if (answer.sum?.trim() != checksum.result()) throw FileChanged()
             return PendingUpload(own, session)

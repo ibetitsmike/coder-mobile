@@ -173,7 +173,7 @@ class FileEditingTest {
         editing.delete()
         settle()
         assertTrue(editing.notice is ChangeUnknown)
-        assertEquals(name, editing.noticeName)
+        assertEquals(name, editing.noticeQuestion?.name)
         assertEquals(1, changed)
         assertNull(editing.question)
         editing.dismissNotice()
@@ -202,8 +202,9 @@ class FileEditingTest {
         host.close()
     }
 
-    @Test fun `gone and moved refresh but other failures do not`() = runTest {
-        for (ending in listOf(FileEnd.Gone, FileEnd.Moved, FileEnd.Failed)) {
+    @Test fun `every answer refreshes unless it came before the deletion`() = runTest {
+        val untouched = listOf(FileEnd.Home, FileEnd.Mount, FileEnd.Name, FileEnd.Denied)
+        for (ending in listOf(FileEnd.Gone, FileEnd.Moved, FileEnd.Failed) + untouched) {
             val server = FileServer(this)
             server.onRequest = { _, request -> listOf(end(fields(request)[0], ending, "why")) }
             var changed = 0
@@ -211,10 +212,53 @@ class FileEditingTest {
             editing.ask(folder, entry("file"))
             editing.delete()
             settle()
-            assertEquals(if (ending == FileEnd.Failed) 0 else 1, changed)
+            assertEquals(ending.name, if (ending in untouched) 0 else 1, changed)
             assertTrue(editing.notice is FileFailure)
             editing.close()
         }
+    }
+
+    @Test fun `only what was shown as a folder is deleted as one`() = runTest {
+        for (kind in FileKind.entries) {
+            for (link in listOf(false, true)) {
+                val server = FileServer(this)
+                server.onRequest = { _, request ->
+                    val id = fields(request)[0]
+                    if (fields(request)[1] == "count") listOf("$id count 2", end(id)) else listOf(end(id))
+                }
+                val editing = editing(server)
+                editing.ask(folder, entry("name", kind, link))
+                settle()
+                editing.delete()
+                settle()
+                val sent = fields(requests(server).single { fields(it)[1] == "rm" }).drop(4)
+                assertEquals(if (kind == FileKind.Folder && !link) listOf("folder") else emptyList<String>(), sent)
+                editing.close()
+            }
+        }
+    }
+
+    @Test fun `an open folder question counts again after the page was away`() = runTest {
+        val server = FileServer(this)
+        var count = 2
+        server.onRequest = { _, request ->
+            val id = fields(request)[0]
+            if (fields(request)[1] == "count") listOf("$id count $count", end(id)) else emptyList()
+        }
+        val editing = editing(server)
+        editing.ask(folder, entry("folder", FileKind.Folder))
+        settle()
+        assertEquals(Content.Counted(2, false), editing.question?.content)
+        editing.close()
+        count = 7
+        assertEquals(Content.Counting, editing.question?.content)
+        editing.delete()
+        settle()
+        assertEquals(0, requests(server).count { fields(it)[1] == "rm" })
+        editing.attach()
+        settle()
+        assertEquals(Content.Counted(7, false), editing.question?.content)
+        editing.close()
     }
 
     @Test fun `a deletion refreshes the shown search`() = runTest {

@@ -97,6 +97,7 @@
     <string name="files_delete_exists">%1$s exists already.</string>
     <string name="files_delete_name">This name cannot be used.</string>
     <string name="files_delete_failed">This did not work.</string>
+    <string name="files_delete_partial">Not everything could be deleted. Part of it may be gone.</string>
     <string name="files_delete_unknown">The connection was lost, so this may have happened. The list shows what is there now.</string>
     <string name="files_dismiss">Dismiss</string>
 </resources>

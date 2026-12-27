@@ -446,6 +446,39 @@ class WorkspaceUploadTest {
         assertEquals(requestCount, requests(server).size)
     }
 
+    @Test fun `a file that ends early is not saved`() = runBlocking {
+        val server = uploadServer(this, saveEnds = mutableListOf(FileEnd.Exists))
+        val transfers = FileTransfers(this)
+        val transfer = FileTransfer("file.txt", download = false)
+        transfer.progress(0, 4)
+        startUpload(transfers, server, transfer)
+        awaitFailed(transfer)
+        assertTrue((transfer.state as FileTransfer.State.Failed).error is SourceFailed)
+        assertEquals(listOf("new", "part"), requests(server).map { fields(it)[1] })
+    }
+
+    @Test fun `a file longer than announced is saved`() = runBlocking {
+        val server = uploadServer(this)
+        val transfers = FileTransfers(this)
+        val transfer = FileTransfer("file.txt", download = false)
+        transfer.progress(0, 2)
+        startUpload(transfers, server, transfer)
+        awaitFinished(transfer)
+        assertEquals(FileTransfer.State.Finished, transfer.state)
+    }
+
+    @Test fun `a replaced file that is gone is saved as a new one`() = runBlocking {
+        val server = uploadServer(this, saveEnds = mutableListOf(FileEnd.Exists, FileEnd.Gone, FileEnd.Ok))
+        val transfers = FileTransfers(this)
+        val transfer = startUpload(transfers, server)
+        awaitAsking(transfer)
+        transfers.replace()
+        awaitFinished(transfer)
+        assertEquals(FileTransfer.State.Finished, transfer.state)
+        assertEquals(listOf("new", "replace", "new"), saves(server).map { fields(it)[4] })
+        assertEquals(1, saves(server).map { fields(it)[3] }.distinct().size)
+    }
+
     @Test fun `keep both never replaces a name`() = runBlocking {
         val server = uploadServer(this, saveEnds = mutableListOf(
             FileEnd.Exists, FileEnd.Exists, FileEnd.Ok,

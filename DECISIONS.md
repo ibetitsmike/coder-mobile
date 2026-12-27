@@ -2285,6 +2285,11 @@ are in `shared/files/README.md`, the shared cases in
 - It refuses the home folder, the agent's folder, everything above them, however
   the path is spelled, and whatever is or holds a mounted file system.
 - Deleting a link removes the link and never its target.
+- What the question did not call a folder is never deleted as one, even when a
+  folder with that name took its place since the list was read. A folder's
+  entries are counted again when the app comes back to an open question.
+- A folder can be deleted in part, for example when one file in it is protected.
+  The app says so and lists again.
 
 **Uploading**
 
@@ -2292,6 +2297,7 @@ are in `shared/files/README.md`, the shared cases in
   name at the end. A taken name asks: replace, or keep both under a new name.
 - Replacing keeps the old file's permissions, but not setuid, setgid, its owner
   or other hard links. A link is not replaced, and the app says that it is one.
+- A file that ends before the size its provider gave is not uploaded.
 - A new name never overwrites a file that appeared meanwhile. That needs a file
   system with hard links. On others only replacing works, and the app shows the
   error.

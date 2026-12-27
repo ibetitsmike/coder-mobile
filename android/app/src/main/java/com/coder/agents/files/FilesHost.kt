@@ -59,6 +59,8 @@ internal class FilesHost(
     private var detaching: Job? = null
     private var retryLoad: (() -> Unit)? = null
     private var screens = 0
+    private var detached = false
+    private var outdated = false
     private var closed = false
     private val stopListening = fileTransfers.listen(workspaceId, agentId, ::refresh)
 
@@ -101,6 +103,11 @@ internal class FilesHost(
 
     fun refresh() {
         if (closed) return
+        if (detached) {
+            // An upload can end in the background, where the list must not open a session.
+            outdated = true
+            return
+        }
         requestPolicy()
         if (searched != null) {
             search()
@@ -236,6 +243,11 @@ internal class FilesHost(
         screens++
         detaching?.cancel()
         detaching = null
+        detached = false
+        if (outdated) {
+            outdated = false
+            refresh()
+        }
     }
 
     fun detach() {
@@ -244,6 +256,7 @@ internal class FilesHost(
         detaching = scope.launch {
             delay(idleDetach)
             detaching = null
+            detached = true
             cancelJobs()
             stopSearch(clearQuery = false)
             files.close()

@@ -331,6 +331,25 @@ class FilesHostTest {
         host.close()
     }
 
+    @Test fun `a refresh while the page is away waits for its return`() = runTest {
+        val server = FileServer(this)
+        server.onRequest = { _, request -> response(request) }
+        val host = host(server, this)
+        host.attach()
+        host.start()
+        settle()
+        host.detach()
+        testScheduler.advanceTimeBy(30_000)
+        settle()
+        host.refresh()
+        settle()
+        assertEquals(1, server.sockets.size)
+        host.attach()
+        settle()
+        assertEquals(2, server.sockets.size)
+        host.close()
+    }
+
     @Test fun `attach within thirty seconds keeps the session`() = runTest {
         val server = FileServer(this)
         server.onRequest = { _, request -> response(request) }

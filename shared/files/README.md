@@ -55,7 +55,7 @@ a tool's error message in Base64 and often empty.
 | `read` | block size | block number | `data`. Less than a block is the end |
 | `sum` | | | `sum`: the output of `cksum`, a CRC and the size |
 | `count` | name | limit | `count`: the entries in that folder |
-| `rm` | name | | |
+| `rm` | name | `folder` or nothing | |
 | `mkdir` | name | | |
 | `new` | name | | Starts an upload into the folder PATH |
 | `part` | length | | `go`, then send LENGTH characters of Base64 |
@@ -78,6 +78,8 @@ a tool's error message in Base64 and often empty.
   Z match in both cases.
 - For `rm`, `count`, `mkdir` and `new`, PATH is the folder and `name` the entry
   in it. For `part`, `check` and `save`, PATH is `/`.
+- `rm` removes a folder only with `folder`. Without it a folder is refused with
+  `failed`. A link is removed in both cases, never its target.
 - Send nothing after `part` before `go`. Some shells read ahead and lose it.
 - `quit` ends the session and has no answer. It also removes an upload without
   a name. To cancel during a part, send the rest of the part first.
@@ -109,6 +111,14 @@ RESULT is one of:
   deployment itself.
 - One session answers one request at a time. A download has a session of its
   own.
+- Send `folder` with `rm` only when the question said that a folder and what is
+  in it goes. A link to a folder counts as a link. The list can be hours old, and
+  a file can have become a folder since.
+- `failed` for a folder can mean that a part of it is gone already. Say so, and
+  list again.
+- Compare the size that the phone's file provider gave with what arrived before
+  `check`. A stream can end early without an error, and the checksum then fits
+  the short file.
 
 ## Rules for changes to the scripts
 
