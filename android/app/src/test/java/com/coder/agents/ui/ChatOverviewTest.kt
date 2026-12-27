@@ -5,18 +5,23 @@ import com.coder.agents.chats.ChatDiff
 import com.coder.agents.chats.ChatStatus
 import com.coder.agents.chats.ChatSummary
 import com.coder.agents.chats.DiffRef
+import com.coder.agents.chats.toDiff
 import com.coder.agents.conversation.BoundAgent
 import com.coder.agents.conversation.BoundWorkspace
 import com.coder.agents.git.LocalRepository
 import com.coder.agents.git.WorkingTree
 import com.coder.agents.workspaces.BuildStatus
 import java.time.Instant
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ChatOverviewTest {
+    private val contract = JSONObject(javaClass.getResourceAsStream("/contracts/overview-current-work.json")!!.reader().readText())
+    private fun cases(key: String) = contract.getJSONArray(key).let { rows -> List(rows.length()) { rows.getJSONObject(it) } }
+
     private val now = Instant.parse("2026-02-03T10:00:00Z")
     private val chat = ChatSummary("id", "Chat", ChatStatus.Waiting, Instant.EPOCH)
     private val pr = ChatDiff(DiffRef("https://github.com/coder/coder.git", "dev"), "open", null, 0, 0, number = 1)
@@ -24,27 +29,54 @@ class ChatOverviewTest {
     private fun branches(vararg diffs: ChatDiff, primary: ChatDiff? = null) =
         ChatOverview(chat.copy(diffs = diffs.toList(), primary = primary), WorkingTree())
 
+    @Test fun `branches follow the shared cases`() {
+        for (case in cases("branches")) {
+            val statuses = case.getJSONArray("statuses")
+            val diffs = List(statuses.length()) { statuses.getJSONObject(it).toDiff() }
+            val order = case.getJSONArray("order")
+            val expected = List(order.length()) { diffs[order.getInt(it)] }
+            val overview = branches(*diffs.toTypedArray(), primary = diffs[case.getInt("primary")])
+            assertEquals(case.getString("name"), expected, overview.branches.map { it.diff })
+        }
+    }
+
+    @Test fun `subagents follow the shared cases`() {
+        for (case in cases("subagents")) {
+            val statuses = case.getJSONArray("statuses")
+            val children = List(statuses.length()) { index ->
+                ChatSummary("$index", "Child", ChatStatus.of(statuses.getString(index)), Instant.EPOCH)
+            }
+            val overview = ChatOverview(chat.copy(children = children), WorkingTree())
+            val shown = case.getJSONArray("shown")
+            val expected = List(shown.length()) { shown.getInt(it).toString() }
+            assertEquals(case.getString("name"), expected, overview.subagents.map { it.id })
+            assertEquals(case.getString("name"), case.getInt("active"), overview.activeSubagents)
+            val idle = (0 until statuses.length()).all { statuses.getString(it) == "waiting" }
+            assertEquals(case.getString("name"), idle, overview.idleSubagents)
+        }
+    }
+
     @Test fun `repositories are sorted by path`() {
         val repos = listOf("/work/site", "/work/api").map { LocalRepository(it, "main", null, "") }
         assertEquals(listOf("api", "site"), ChatOverview(chat, WorkingTree(repos.associateBy { it.root })).repositories.map { it.name })
     }
 
-    @Test fun `approved comes first, then requested changes, then the newest`() {
+    @Test fun `the newest open one leads, then the review state decides`() {
         val rows = branches(
             pr.copy(number = 1, approved = true), pr.copy(number = 2, state = "stale"), pr.copy(number = 3, state = "closed"),
             pr.copy(number = 4, changesRequested = true), pr.copy(number = 5, draft = true), pr.copy(number = 6, state = "merged"),
             pr.copy(number = 7),
         ).branches
         assertEquals(listOf(
-            OverviewBranchState.Approved, OverviewBranchState.Changes, OverviewBranchState.Review, OverviewBranchState.Merged,
-            OverviewBranchState.Draft, OverviewBranchState.Closed, OverviewBranchState.Unknown,
+            OverviewBranchState.Review, OverviewBranchState.Approved, OverviewBranchState.Changes, OverviewBranchState.Draft,
+            OverviewBranchState.Unknown, OverviewBranchState.Merged, OverviewBranchState.Closed,
         ), rows.map { it.state })
     }
 
-    @Test fun `the chat's own branch leads its priority`() {
+    @Test fun `the chat's own open pull request leads`() {
         val own = pr.copy(ref = DiffRef("o", "own"), number = 1)
         val rows = branches(own, pr.copy(number = 2), pr.copy(number = 3, approved = true), primary = own).branches
-        assertEquals(listOf("3", "1", "2"), rows.map { it.number })
+        assertEquals(listOf("1", "3", "2"), rows.map { it.number })
     }
 
     @Test fun `a branch without a pull request falls back to its head branch`() {
@@ -80,10 +112,10 @@ class ChatOverviewTest {
             ChatStatus.RequiresAction, ChatStatus.Running, ChatStatus.Paused)
             .mapIndexed { index, status -> ChatSummary("$index", "Child", status, Instant.EPOCH) }
         val overview = ChatOverview(chat.copy(children = children), WorkingTree(), mapOf("0" to ChatStatus.Running))
-        assertEquals(listOf("2", "4", "0", "1", "5"), overview.subagents.map { it.id })
-        assertEquals(ChatStatus.Running, overview.subagents[2].status)
+        assertEquals(listOf("4", "0", "1", "5", "6"), overview.subagents.map { it.id })
+        assertEquals(ChatStatus.Running, overview.subagents[1].status)
         assertEquals(7, overview.subagentCount)
-        assertEquals(6, overview.activeSubagents)
+        assertEquals(5, overview.activeSubagents)
     }
 
     private val running = BoundWorkspace("ws", status = BuildStatus.Running)

@@ -228,9 +228,9 @@ private fun ChatOverview.title(section: OverviewSection, attachments: OverviewAt
         "$title · ${branchSummary(branches.map { it.state })}"
     }
     OverviewSection.Subagents -> when {
-        activeSubagents > 0 -> stringResource(R.string.overview_subagents, activeSubagents, subagentCount)
-        subagentCount == 1 -> stringResource(R.string.overview_subagent_idle)
-        else -> stringResource(R.string.overview_subagents_idle, subagentCount)
+        idleSubagents && subagentCount == 1 -> stringResource(R.string.overview_subagent_idle)
+        idleSubagents -> stringResource(R.string.overview_subagents_idle, subagentCount)
+        else -> stringResource(R.string.overview_subagents, activeSubagents, subagentCount)
     }
     OverviewSection.Attachments -> when {
         !attachments.complete -> stringResource(section.label)
@@ -334,9 +334,7 @@ private fun ColumnScope.Repositories(overview: ChatOverview, onOpenGit: (GitView
 @Composable
 private fun ColumnScope.Branches(overview: ChatOverview, onOpenGit: (GitView) -> Unit) {
     val colors = CoderTheme.colors
-    OverviewRows(overview.branches, arrange = { rows ->
-        if (overview.namesRepos) rows.groupBy { it.repo }.values.flatten() else rows
-    }) { branch, previous ->
+    OverviewRows(overview.branches) { branch, previous ->
         if (overview.namesRepos && (previous == null || previous.repo != branch.repo)) {
             Text(branch.repo?.let(overview::label) ?: stringResource(R.string.overview_unknown_repo),
                 Modifier.padding(top = 8.dp), style = CoderTheme.type.caption, color = colors.contentSecondary)
@@ -409,11 +407,10 @@ private fun ColumnScope.Attachments(attachments: OverviewAttachments, onRetry: (
 }
 
 @Composable
-private fun <T> ColumnScope.OverviewRows(items: List<T>, arrange: (List<T>) -> List<T> = { it },
-    row: @Composable (item: T, previous: T?) -> Unit) {
+private fun <T> ColumnScope.OverviewRows(items: List<T>, row: @Composable (item: T, previous: T?) -> Unit) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     val divider = CoderTheme.colors.borderDefault
-    val rows = arrange(if (expanded) items else items.take(collapsedRows))
+    val rows = if (expanded) items else items.take(collapsedRows)
     rows.forEachIndexed { index, item ->
         if (index > 0) HorizontalDivider(color = divider)
         row(item, rows.getOrNull(index - 1))
