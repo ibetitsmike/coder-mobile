@@ -83,7 +83,6 @@ internal class FilesHost(
         }
     }
 
-    /** Repeats the last folder operation that failed. */
     fun retry() {
         retryLoad?.invoke() ?: refresh()
     }
@@ -165,7 +164,10 @@ internal class FilesHost(
             try {
                 val host = fileHost ?: files.host()
                 if (listJob !== current || !current.isActive) return@launch
-                if (fileHost == null) fileHost = host
+                if (fileHost == null) {
+                    fileHost = host
+                    requestPolicy()
+                }
                 val value = files.list(folder ?: host.folder)
                 if (listJob !== current || !current.isActive) return@launch
                 onSuccess(value)
@@ -197,12 +199,11 @@ internal class FilesHost(
 
     private fun requestPolicy() {
         if (transfers != null || policyJob != null) return
+        val host = fileHost ?: return
         val job = scope.launch(start = CoroutineStart.LAZY) {
             val current = coroutineContext[Job]!!
             try {
-                val host = fileHost ?: files.host()
                 if (policyJob !== current || !current.isActive) return@launch
-                if (fileHost == null) fileHost = host
                 val reason = policy(host)
                 if (policyJob !== current || !current.isActive) return@launch
                 transfers = reason?.let { Transfers.Blocked(it) } ?: Transfers.Allowed

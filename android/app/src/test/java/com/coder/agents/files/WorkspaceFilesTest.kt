@@ -389,6 +389,7 @@ class WorkspaceFilesTest {
         val bytes = byteArrayOf(0xff.toByte()).toByteString()
         assertEquals(bytes, "/".encodeUtf8().child(bytes).let { it.substring(1) })
     }
+
     @Test fun `close fails a running request without reopening it`() = runTest {
         val server = FileServer(this)
         server.onRequest = { _, _ -> emptyList() }

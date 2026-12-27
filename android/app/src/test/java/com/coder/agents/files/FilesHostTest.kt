@@ -257,6 +257,7 @@ class FilesHostTest {
         assertEquals(1, server.sockets.size)
         host.close()
     }
+
     @Test fun `policy survives folder navigation`() = runTest {
         val server = FileServer(this)
         server.onRequest = { _, request -> response(request) }
@@ -355,6 +356,46 @@ class FilesHostTest {
         settle()
         assertEquals("/work/app", host.listing?.folder?.utf8())
         assertEquals(2, server.sockets.size)
+        host.close()
+    }
+
+    @Test fun `an unavailable initial host is not retried`() = runTest {
+        val server = FileServer(this)
+        server.startupMissing = true
+        var policyCalls = 0
+        val host = host(server, this) {
+            policyCalls++
+            null
+        }
+        host.start()
+        settle()
+        assertTrue(host.failure is FilesUnavailable)
+        assertEquals(1, server.sockets.size)
+        assertEquals(0, policyCalls)
+        host.close()
+    }
+
+    @Test fun `retry repeats a failed open`() = runTest {
+        val server = FileServer(this)
+        var fail = true
+        server.onRequest = { _, request ->
+            if (fail && fields(request)[2].decodeBase64()!!.utf8() == "/bad") {
+                listingResponse(request, emptyList(), end = FileEnd.Gone)
+            } else {
+                response(request)
+            }
+        }
+        val host = host(server, this)
+        host.start()
+        settle()
+        host.open("/bad".encodeUtf8())
+        settle()
+        assertTrue(host.failure is FileFailure)
+        fail = false
+        host.retry()
+        settle()
+        assertEquals("/bad", host.listing?.folder?.utf8())
+        assertNull(host.failure)
         host.close()
     }
 
