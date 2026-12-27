@@ -2,6 +2,7 @@ import AgentsFeature
 import CoderModels
 import DesignKit
 import Foundation
+import QueryCache
 import Testing
 
 @Suite("Chat menu rules (docs/06 section 5.1, docs/10)")
@@ -42,7 +43,8 @@ struct ChatMenuTests {
         isUpdatingReadState: Bool = false,
         canShare: Bool = true,
         liveStatus: ChatStatus? = nil,
-        children: [Chat]? = nil
+        children: [Chat]? = nil,
+        isOffline: Bool = false
     ) -> ChatMenu {
         ChatMenu(
             chat: chat,
@@ -52,7 +54,8 @@ struct ChatMenuTests {
             isUpdatingReadState: isUpdatingReadState,
             canShare: canShare,
             liveStatus: liveStatus,
-            children: children
+            children: children,
+            isOffline: isOffline
         )
     }
 
@@ -351,6 +354,62 @@ struct ChatMenuTests {
             let hidden = menu(chat: chat, surface: surface)
             #expect(hidden.pinMoves == .none, "\(chat.id)")
         }
+    }
+
+    // MARK: Offline
+
+    @Test("Offline disables server actions and keeps local items")
+    func offlineActions() {
+        let moves = PinMoves(up: "a", down: "b")
+        let chat = makeChat(id: "c1", updatedAt: updated, extra: [
+            "pin_order": 2,
+            "diff_statuses": [pr()],
+        ])
+        let surface = ChatMenuSurface.list(
+            isActive: false, subagentCount: 0, isExpanded: false, pinMoves: moves
+        )
+        let offline = menu(chat: chat, surface: surface, isOffline: true)
+        #expect(offline.readToggleDisabled)
+        #expect(offline.archiveDisabled)
+        #expect(offline.moveBlocked)
+        #expect(offline.pinMoves == .none)
+        #expect(offline.offlineHint == "You're offline")
+        #expect(offline.archiveBlockedHint == nil)
+        #expect(offline.prLinks.count == 1)
+
+        let online = menu(chat: chat, surface: surface)
+        #expect(online.offlineHint == nil)
+        #expect(!online.readToggleDisabled)
+        #expect(!online.archiveDisabled)
+        #expect(!online.moveBlocked)
+    }
+
+    @MainActor
+    @Test("ChatActionsModel.menu follows isOffline")
+    func actionsMenuFollowsOffline() {
+        let service = ChatActionsService(
+            mutations: ChatMutations.Service(updateChat: { _, _ in }, deleteWorkspace: { _ in nil }),
+            proposeTitle: { _ in "" },
+            workspace: { _ in throw CancellationError() },
+            workspaceBuilds: { _ in [] },
+            canShare: { _, _ in true },
+            chatACL: { _ in ChatACL(users: [], groups: []) },
+            updateChatACL: { _, _ in },
+            members: { _ in [] },
+            groups: { _ in [] }
+        )
+        let actions = ChatActionsModel(
+            cache: QueryCache(),
+            service: service,
+            currentUserID: "me",
+            deploymentURL: URL(string: "https://coder.example.com")!
+        )
+        let chat = makeChat(id: "c1", updatedAt: updated)
+        #expect(!actions.menu(for: chat, surface: .topBar).isOffline)
+        actions.isOffline = { true }
+        let offline = actions.menu(for: chat, surface: .topBar)
+        #expect(offline.isOffline)
+        #expect(offline.archiveDisabled)
     }
 
     // MARK: Archiving in flight

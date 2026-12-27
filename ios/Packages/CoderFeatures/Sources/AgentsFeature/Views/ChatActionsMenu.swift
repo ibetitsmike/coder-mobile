@@ -41,6 +41,7 @@ public struct ChatActionsMenuContent: View {
                         ? Label(L10n.string("actions.pin"), systemImage: "pin")
                         : Label(L10n.string("actions.unpin"), systemImage: "pin.slash")
                 }
+                .disabled(menu.isOffline)
             }
             if menu.pinMoves != .none {
                 Button(action: onChangeOrder) {
@@ -57,6 +58,7 @@ public struct ChatActionsMenuContent: View {
                 Button { actions.startRename(chat) } label: {
                     Label(L10n.string("actions.rename"), systemImage: "pencil")
                 }
+                .disabled(menu.isOffline)
             }
             if menu.showsMove {
                 Button { actions.moving = chat } label: {
@@ -68,6 +70,7 @@ public struct ChatActionsMenuContent: View {
                 Button { actions.startShare(chat) } label: {
                     Label(L10n.string("actions.share"), systemImage: "square.and.arrow.up")
                 }
+                .disabled(menu.isOffline)
             }
             if let toggle = menu.subagentToggle {
                 Button(action: onToggleSubagents) {
@@ -77,6 +80,7 @@ public struct ChatActionsMenuContent: View {
                     }
                 }
             }
+            if let hint = menu.offlineHint { Text(hint) }
         }
         Section {
             prLinks
@@ -185,35 +189,40 @@ struct ChatSwipeActions: ViewModifier {
     let menu: ChatMenu
     let actions: ChatActionsModel
 
+    @ViewBuilder
     func body(content: Content) -> some View {
-        content
-            .swipeActions(edge: .trailing, allowsFullSwipe: menu.showsArchive && !menu.archiveDisabled) {
-                if menu.showsArchive {
-                    Button { actions.archive(chat) } label: {
-                        Label(L10n.string("actions.swipe.archive"), systemImage: "archivebox")
+        if menu.isOffline {
+            content
+        } else {
+            content
+                .swipeActions(edge: .trailing, allowsFullSwipe: menu.showsArchive && !menu.archiveDisabled) {
+                    if menu.showsArchive {
+                        Button { actions.archive(chat) } label: {
+                            Label(L10n.string("actions.swipe.archive"), systemImage: "archivebox")
+                        }
+                        .tint(CoderColor.contentLink)
+                        .disabled(menu.archiveDisabled)
                     }
-                    .tint(CoderColor.contentLink)
-                    .disabled(menu.archiveDisabled)
-                }
-                if let toggle = menu.pinToggle {
-                    Button { actions.setPinned(chat, toggle == .pin) } label: {
-                        toggle == .pin
-                            ? Label(L10n.string("actions.swipe.pin"), systemImage: "pin")
-                            : Label(L10n.string("actions.swipe.unpin"), systemImage: "pin.slash")
+                    if let toggle = menu.pinToggle {
+                        Button { actions.setPinned(chat, toggle == .pin) } label: {
+                            toggle == .pin
+                                ? Label(L10n.string("actions.swipe.pin"), systemImage: "pin")
+                                : Label(L10n.string("actions.swipe.unpin"), systemImage: "pin.slash")
+                        }
+                        .tint(CoderColor.surfaceQuaternary)
                     }
-                    .tint(CoderColor.surfaceQuaternary)
                 }
-            }
-            .swipeActions(edge: .leading, allowsFullSwipe: true) {
-                if let toggle = menu.readToggle {
-                    Button { actions.setRead(chat, toggle == .markRead) } label: {
-                        toggle == .markRead
-                            ? Label(L10n.string("actions.markRead"), systemImage: "envelope.open")
-                            : Label(L10n.string("actions.markUnread"), systemImage: "circle")
+                .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                    if let toggle = menu.readToggle {
+                        Button { actions.setRead(chat, toggle == .markRead) } label: {
+                            toggle == .markRead
+                                ? Label(L10n.string("actions.markRead"), systemImage: "envelope.open")
+                                : Label(L10n.string("actions.markUnread"), systemImage: "circle")
+                        }
+                        .tint(CoderColor.contentLink)
+                        .disabled(menu.readToggleDisabled)
                     }
-                    .tint(CoderColor.contentLink)
-                    .disabled(menu.readToggleDisabled)
                 }
-            }
+        }
     }
 }

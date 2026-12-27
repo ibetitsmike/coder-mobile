@@ -1310,6 +1310,17 @@
         }
       }
     },
+    "offline.action": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You're offline"
+          }
+        }
+      }
+    },
     "offline.banner": {
       "extractionState": "manual",
       "localizations": {

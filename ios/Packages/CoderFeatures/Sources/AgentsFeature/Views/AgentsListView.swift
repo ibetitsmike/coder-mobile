@@ -645,7 +645,7 @@ public struct AgentsListView: View {
                 Button(L10n.string("actions.moveDown")) { actions.movePinned(chat, to: target) }
             }
         }
-        if layout == .regular, menu.pinToggle == .pin, !isReordering {
+        if layout == .regular, menu.pinToggle == .pin, !menu.isOffline, !isReordering {
             button.draggable(ChatPinDrag(id: chat.id, list: dragListID))
         } else {
             button
