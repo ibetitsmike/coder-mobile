@@ -76,11 +76,11 @@ class StaleConnectionTest {
         val slow = coderHttp.clientFor(
             request("/create").forSlowAnswer().post("".toRequestBody()).build(),
         )
-        assertEquals(60_000, slow.readTimeoutMillis())
-        assertEquals(60_000, slow.callTimeoutMillis())
+        assertEquals(60_000, slow.readTimeoutMillis)
+        assertEquals(60_000, slow.callTimeoutMillis)
         val get = coderHttp.clientFor(request("/read").build())
-        assertTrue(get.retryOnConnectionFailure())
-        assertEquals(coderHttp.callTimeoutMillis(), get.callTimeoutMillis())
+        assertTrue(get.retryOnConnectionFailure)
+        assertEquals(coderHttp.callTimeoutMillis, get.callTimeoutMillis)
     }
 
     @Test fun `only files may take longer than the limit for a request`() = runBlocking {
