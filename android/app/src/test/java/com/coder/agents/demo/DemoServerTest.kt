@@ -33,6 +33,7 @@ import com.coder.agents.workspaces.WorkspaceNotices
 import com.coder.agents.workspaces.WorkspaceRequests
 import com.coder.agents.workspaces.canOrphan
 import com.coder.agents.workspaces.decodeWorkspacePage
+import com.coder.agents.wire.jsonBody
 import java.time.Instant
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
@@ -44,6 +45,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
@@ -56,6 +58,14 @@ class DemoServerTest {
             requireNotNull(javaClass.getResourceAsStream("/demo/$name.json")).bufferedReader().use { it.readText() }
         }
         try { test(server.session()) } finally { server.close() }
+    }
+
+    private fun createWorkspace(name: String, version: String, values: Map<String, String> = emptyMap()): Request {
+        val parameters = JSONArray()
+        for ((key, value) in values) parameters.put(JSONObject().put("name", key).put("value", value))
+        return Request.Builder().url(origin.resolve("/api/v2/users/me/workspaces")!!)
+            .post(JSONObject().put("name", name).put("template_version_id", version)
+                .put("rich_parameter_values", parameters).jsonBody()).build()
     }
 
     @Test fun `demo project pins follow the client optimistic order`() = runBlocking {
@@ -394,6 +404,91 @@ class DemoServerTest {
                 earlier.load(41033)
                 assertEquals(emptyList<ChatAttachment>(), earlier.files)
             }
+        }
+    }
+
+    @Test fun `the demo creates a workspace from a template`() = runBlocking {
+        demo { session ->
+            val api = WorkspaceRequests(origin)
+            val builds = WorkspaceBuilds(origin, send = session::request)
+            suspend fun rows() = decodeWorkspacePage(session.get(api.page("owner:me", 0))).rows
+            val before = rows()
+            val source = before.first { it.name == "storefront-api" }
+            val created = JSONObject(session.request(createWorkspace("my-api", source.activeVersion!!,
+                mapOf("cpu" to "8", "memory" to "16"))))
+            assertEquals("my-api", created.getString("name"))
+            assertEquals("docker-go-v2", created.getString("template_name"))
+            assertEquals("Go on Docker v2", created.getString("template_display_name"))
+            val template = JSONObject(session.get(origin.resolve("/api/v2/templates/${created.getString("template_id")}")!!))
+            assertFalse(template.getBoolean("deprecated"))
+            assertNotEquals(source.id, created.getString("id"))
+            val build = created.getJSONObject("latest_build")
+            assertEquals("running", build.getString("status"))
+            assertEquals(1, build.getInt("build_number"))
+            val agents = build.getJSONArray("resources").getJSONObject(0).getJSONArray("agents")
+            assertTrue(agents.length() > 0)
+            val oldIds = source.agents.map { it.id }
+            assertTrue(List(agents.length()) { agents.getJSONObject(it).getString("id") }.none { it in oldIds })
+            assertEquals(before.size + 1, rows().size)
+            val values = builds.parameters(build.getString("id"))
+            assertEquals("8", values["cpu"])
+            assertEquals("16", values["memory"])
+            assertTrue(builds.logs(build.getString("id")).isNotEmpty())
+            assertEquals(source, rows().first { it.id == source.id })
+        }
+    }
+
+    @Test fun `the copy is the sample as it began`() = runBlocking {
+        demo { session ->
+            val api = WorkspaceRequests(origin)
+            suspend fun rows() = decodeWorkspacePage(session.get(api.page("owner:me", 0))).rows
+            val source = rows().first { it.name == "storefront-api" }
+            session.request(BuildRequests(origin).stop(source))
+            val created = JSONObject(session.request(createWorkspace("my-copy", source.activeVersion!!)))
+            val agents = created.getJSONObject("latest_build").getJSONArray("resources").getJSONObject(0)
+                .getJSONArray("agents")
+            assertTrue(agents.length() > 0)
+            assertNotEquals(source.agents.single().id, agents.getJSONObject(0).getString("id"))
+        }
+    }
+
+    @Test fun `a taken name and wrong values create nothing`() = runBlocking {
+        demo { session ->
+            val api = WorkspaceRequests(origin)
+            suspend fun rows() = decodeWorkspacePage(session.get(api.page("owner:me", 0))).rows
+            val before = rows()
+            val version = before.first { it.name == "storefront-api" }.activeVersion!!
+            val taken = runCatching { session.request(createWorkspace("STOREFRONT-API", version)) }.exceptionOrNull()
+            assertEquals(409, (taken as HttpFailure).status)
+            assertEquals("Workspace \"STOREFRONT-API\" already exists.", taken.apiMessage)
+            assertEquals("This value is already in use and should be unique.", taken.fields["name"])
+            val wrong = runCatching {
+                session.request(createWorkspace("wrong-values", version, mapOf("cpu" to "99")))
+            }.exceptionOrNull()
+            assertEquals(400, (wrong as HttpFailure).status)
+            assertEquals(before.map { it.id }, rows().map { it.id })
+        }
+    }
+
+    @Test fun `only docker-go has presets`() = runBlocking {
+        demo { session ->
+            val go = "f9c3f99b-ce38-563e-bc0c-2d57bea36daa"
+            val node = "cc86e8c5-ecc0-5243-8824-4e975a9456ce"
+            suspend fun presets(version: String) = JSONArray(session.get(
+                origin.resolve("/api/v2/templateversions/$version/presets")!!))
+            val rows = presets(go)
+            assertEquals(2, rows.length())
+            assertEquals(1, List(rows.length()) { rows.getJSONObject(it) }.count { it.getBoolean("Default") })
+            assertEquals("de300000-0000-4000-8000-000000000001", rows.getJSONObject(0).getString("ID"))
+            assertEquals("4", rows.getJSONObject(0).getJSONArray("Parameters").getJSONObject(0).getString("Value"))
+            assertEquals(0, presets(node).length())
+            for (version in listOf(go, node)) {
+                val auth = JSONArray(session.get(origin.resolve("/api/v2/templateversions/$version/external-auth")!!))
+                assertEquals(0, auth.length())
+            }
+            val unknown = runCatching { session.get(origin.resolve(
+                "/api/v2/templateversions/00000000-0000-0000-0000-000000000000/presets")!!) }.exceptionOrNull()
+            assertEquals(404, (unknown as HttpFailure).status)
         }
     }
 }

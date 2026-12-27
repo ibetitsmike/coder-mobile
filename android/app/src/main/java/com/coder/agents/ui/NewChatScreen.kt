@@ -1,6 +1,7 @@
 package com.coder.agents.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -33,8 +34,10 @@ import com.coder.agents.conversation.startAction
 import com.coder.agents.conversation.waitsFor
 import com.coder.agents.conversation.SkillOption
 import com.coder.agents.ui.theme.CoderTheme
+import com.coder.agents.workspaces.WorkspaceCreator
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -71,6 +74,7 @@ internal fun NewChatScreen(
     onBack: () -> Unit,
     entry: ChatProject? = null,
     build: String? = null,
+    creator: WorkspaceCreator? = null,
 ) {
     val state = form.state
     val online by form.session.online.collectAsState()
@@ -138,6 +142,16 @@ internal fun NewChatScreen(
     val workspace = state.availableWorkspaces.find { it.id == state.workspace }
     val available = state.projects(projects)
     val org = state.organizations.find { it.id == state.organization }
+    if (creator != null) LaunchedEffect(creator, online, state.organization) {
+        if (online && state.organization != null) creator.templates.refresh()
+    }
+    if (creator?.shown == true) {
+        CreateWorkspacePage(creator, openLink = { context.openWebLink(it.toHttpUrlOrNull()) }, onCreated = { row ->
+            creator.close()
+            scope.launch { form.attach(row) }
+        })
+        return
+    }
     NewChatLayout(onBack, !state.submitting, workspace?.name) {
         when (val debug = form.debug) {
             BuildDebug.Loading -> {
@@ -221,6 +235,16 @@ internal fun NewChatScreen(
         val title = stringResource(R.string.new_chat_workspace)
         AgentSheet(onDismissRequest = { showWorkspaces = false }, skipPartiallyExpanded = false,
             modifier = Modifier.semantics { paneTitle = title }) {
+            if (online && creator?.templates?.offers(state.organization) == true) {
+                Row(Modifier.fillMaxWidth().clickable(role = Role.Button) {
+                    showWorkspaces = false
+                    creator.show(state.organization)
+                }.heightIn(min = 48.dp).padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Icon(painterResource(R.drawable.ic_plus), null, Modifier.size(20.dp), tint = colors.contentSecondary)
+                    Text(stringResource(R.string.create_title), style = type.listTitle)
+                }
+            }
             ChoiceList(state.availableWorkspaces.map { it.id to it.name }, state.workspace,
                 R.string.new_chat_workspace_search, R.string.new_chat_workspace_empty) {
                 showWorkspaces = false

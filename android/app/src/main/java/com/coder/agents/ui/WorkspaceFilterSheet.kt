@@ -198,7 +198,7 @@ private fun statusDot(status: BuildStatus): Pair<Color, Color> {
 }
 
 @Composable
-private fun SwitchRow(name: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+internal fun SwitchRow(name: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).toggleable(checked, role = Role.Switch, onValueChange = onChange),
         verticalAlignment = Alignment.CenterVertically) {
         Text(name, Modifier.weight(1f), style = CoderTheme.type.listTitle)

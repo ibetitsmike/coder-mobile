@@ -34,6 +34,11 @@ internal object FileUpload
 
 internal fun Request.Builder.forUpload() = tag(FileUpload::class.java, FileUpload)
 
+/** Tags a request whose answer can take long, such as one that creates a workspace. */
+internal object SlowAnswer
+
+internal fun Request.Builder.forSlowAnswer() = tag(SlowAnswer::class.java, SlowAnswer)
+
 // A big file takes minutes. It may take as long as it needs while bytes move, so only a stalled one fails.
 internal fun OkHttpClient.forFiles(): OkHttpClient = newBuilder().callTimeout(0, TimeUnit.SECONDS)
     .writeTimeout(1, TimeUnit.MINUTES).readTimeout(1, TimeUnit.MINUTES).build()
@@ -111,15 +116,20 @@ private suspend fun <T> OkHttpClient.receive(request: Request, maxBytes: Long, r
         read(body)
     }
 
+internal fun OkHttpClient.clientFor(request: Request): OkHttpClient {
+    // OkHttp notices that the server closed a kept connection before it sends a write, but not before a read.
+    return when {
+        request.method == "GET" -> newBuilder().retryOnConnectionFailure(true).build()
+        request.tag(FileUpload::class.java) != null -> forUpload()
+        request.tag(SlowAnswer::class.java) != null -> newBuilder().callTimeout(1, TimeUnit.MINUTES)
+            .readTimeout(1, TimeUnit.MINUTES).build()
+        else -> this
+    }
+}
+
 private suspend fun <T> OkHttpClient.receive(request: Request, read: (ResponseBody?) -> T): T =
     suspendCancellableCoroutine { continuation ->
-        // OkHttp notices that the server closed a kept connection before it sends a write, but not before a read.
-        val client = when {
-            request.method == "GET" -> newBuilder().retryOnConnectionFailure(true).build()
-            request.tag(FileUpload::class.java) != null -> forUpload()
-            else -> this
-        }
-        val call = client.newCall(request)
+        val call = clientFor(request).newCall(request)
         continuation.invokeOnCancellation { call.cancel() }
         call.enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) = continuation.resumeWithException(e)

@@ -33,12 +33,12 @@ import com.coder.agents.ui.theme.CoderTheme
 import com.coder.agents.workspaces.*
 import kotlin.math.roundToInt
 
-private val fieldShape = RoundedCornerShape(12.dp)
+internal val fieldShape = RoundedCornerShape(12.dp)
 
 // One field of the parameters form: DynamicParameter.tsx's label, its control
 // and its diagnostics.
 @Composable
-internal fun ParameterField(form: ParametersForm, parameter: FormParameter, enabled: Boolean, revealed: Boolean, onReveal: () -> Unit) {
+internal fun ParameterField(form: ParameterValues, parameter: FormParameter, enabled: Boolean, revealed: Boolean, onReveal: () -> Unit) {
     val colors = CoderTheme.colors
     val value = form.value(parameter.name)
     fun set(value: String) = form.set(parameter.name, value)
@@ -52,6 +52,7 @@ internal fun ParameterField(form: ParametersForm, parameter: FormParameter, enab
                 }, style = CoderTheme.type.listTitle)
                 if (!parameter.mutable) ParameterBadge(R.string.parameters_immutable, colors.contentWarning)
                 if (parameter.ephemeral) ParameterBadge(R.string.parameters_ephemeral, colors.contentLink)
+                if (form.fixed(parameter.name)) ParameterBadge(R.string.create_preset, colors.contentLink)
                 if (form.canUpdate && parameter.missing) ParameterBadge(R.string.parameters_required, colors.contentDestructive)
             }
             if (parameter.description.isNotEmpty()) {
@@ -87,7 +88,7 @@ internal fun ParameterField(form: ParametersForm, parameter: FormParameter, enab
 }
 
 @Composable
-private fun ParameterBadge(text: Int, color: Color) {
+internal fun ParameterBadge(text: Int, color: Color) {
     val shape = RoundedCornerShape(6.dp)
     Text(stringResource(text), Modifier.border(1.dp, color.copy(alpha = 0.5f), shape).padding(horizontal = 8.dp, vertical = 2.dp),
         style = CoderTheme.type.caption, color = color)
@@ -113,7 +114,7 @@ private fun FieldBox(enabled: Boolean, modifier: Modifier = Modifier, content: @
 }
 
 @Composable
-private fun fieldColors() = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = CoderTheme.colors.borderControl,
+internal fun fieldColors() = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = CoderTheme.colors.borderControl,
     focusedBorderColor = CoderTheme.colors.contentLink)
 
 @Composable
@@ -185,7 +186,7 @@ private fun ValueChip(name: String, enabled: Boolean, onRemove: () -> Unit) {
 // MultiSelectCombobox (DynamicParameter.tsx:347-395). A value that is no option
 // keeps a chip with the value itself.
 @Composable
-private fun MultiSelectField(form: ParametersForm, parameter: FormParameter, enabled: Boolean) {
+private fun MultiSelectField(form: ParameterValues, parameter: FormParameter, enabled: Boolean) {
     var picking by remember { mutableStateOf(false) }
     val chosen = form.list(parameter.name)
     FieldBox(enabled, if (enabled) Modifier.clickable(onClickLabel = stringResource(R.string.parameters_select), role = Role.DropdownList) { picking = true }
@@ -217,7 +218,7 @@ private fun MultiSelectField(form: ParametersForm, parameter: FormParameter, ena
 // TagInput.tsx: "," and Done add the typed tag, and so does leaving the field.
 // Backspace in the empty field takes the last tag back to edit it.
 @Composable
-private fun TagsField(form: ParametersForm, parameter: FormParameter, enabled: Boolean) {
+private fun TagsField(form: ParameterValues, parameter: FormParameter, enabled: Boolean) {
     val name = parameter.name
     val tags = form.list(name)
     val draft = form.drafts[name].orEmpty()

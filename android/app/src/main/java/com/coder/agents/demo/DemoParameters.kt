@@ -18,6 +18,8 @@ internal class DemoParameters(fixture: (String) -> String) {
         return JSONArray(values.keys().asSequence().map { JSONObject().put("name", it).put("value", values.get(it)) }.toList())
     }
 
+    fun forget(workspace: String) { builds.remove(workspace) }
+
     fun evaluate(version: String, inputs: JSONObject): JSONArray {
         val parameters = JSONArray(versions.optJSONArray(version)?.toString() ?: "[]")
         for (parameter in parameters.rows()) {

@@ -61,6 +61,9 @@ import com.coder.agents.ui.PreviewProfiles
 import com.coder.agents.workspaces.DefaultScheduleModel
 import com.coder.agents.workspaces.WorkspaceBuilds
 import com.coder.agents.workspaces.WorkspaceController
+import com.coder.agents.workspaces.WorkspaceCreator
+import com.coder.agents.workspaces.WorkspaceCreation
+import com.coder.agents.workspaces.WorkspaceTemplates
 import com.coder.agents.workspaces.WorkspaceQuery
 import com.coder.agents.workspaces.WorkspaceRequests
 import com.coder.agents.workspaces.SavedWorkspaces
@@ -103,6 +106,7 @@ internal class Home(
     val workspaceDetail: WorkspaceDetailFeed,
     val newChat: NewChat,
     val search: JumpSearch,
+    val newWorkspace: WorkspaceCreator, val chatWorkspace: WorkspaceCreator,
 ) {
     var alerts: Job? = null
 }
@@ -182,6 +186,8 @@ internal class SignedIn(
     val debugsBuilds get() = createsChats == true && experiments?.contains("enable-ai-workspace-debug") == true
     val pendingStarts = PendingStarts(session.account.id, read, save)
     private val builds = WorkspaceBuilds(session.account.origin, starts = pendingStarts, send = session::request)
+    private val creation = WorkspaceCreation(session.account.origin, session.account.id, send = session::request)
+    private val templates = WorkspaceTemplates(session.account.origin, session.account.id, send = session::request)
     private val portProtocol = PortProtocolPreference(read, save)
     private val diffStyle = DiffStyle(read, save)
     private val recentModels = RecentModels(session.account.id, read, save)
@@ -255,18 +261,23 @@ internal class SignedIn(
 
     fun openHome() = newHome().also { it.alerts = alerts?.watch(it.workspaces) }
 
-    private fun newHome(): Home = Home(
-        WorkspaceController(session.account.id, builds, scope, terminalFor, { pages.choices(session::request) }) { query ->
+    private fun newHome(): Home {
+        val workspaces = WorkspaceController(session.account.id, builds, scope, terminalFor, { pages.choices(session::request) }) { query ->
             pages.feed(query, savedWorkspaces, session::request)
-        },
-        WorkspaceDetailFeed(session, builds.requests, regions = proxies.region, protocol = portProtocol),
-        NewChat(session, read, skills, writes, savedDrafts, scope, recentModels, favoriteModels, save),
-        JumpSearch(chats = { chats.page(ChatQuery(search = it), 0).rows },
-            workspaces = { pages.load(WorkspaceQuery(search = it), 0, session::request).rows }),
-    ).also(homes::add)
+        }
+        return Home(workspaces,
+            WorkspaceDetailFeed(session, builds.requests, regions = proxies.region, protocol = portProtocol),
+            NewChat(session, read, skills, writes, savedDrafts, scope, recentModels, favoriteModels, save),
+            JumpSearch(chats = { chats.page(ChatQuery(search = it), 0).rows },
+                workspaces = { pages.load(WorkspaceQuery(search = it), 0, session::request).rows }),
+            WorkspaceCreator(templates, creation, scope, workspaces::changed),
+            WorkspaceCreator(templates, creation, scope, workspaces::changed)).also(homes::add)
+    }
 
     fun closeHome(home: Home) {
         home.alerts?.cancel()
+        home.newWorkspace.close()
+        home.chatWorkspace.close()
         scope.launch {
             home.workspaces.finish()
             homes -= home
@@ -285,7 +296,7 @@ internal class SignedIn(
 
     fun close() {
         alerts?.close()
-        homes.toList().forEach { it.workspaces.cancel() }
+        homes.toList().forEach { it.newWorkspace.close(); it.chatWorkspace.close(); it.workspaces.cancel() }
         writes.cancel()
         closeCopies()
         feeds.values.toList().forEach(::drop)
