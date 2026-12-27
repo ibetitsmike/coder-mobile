@@ -64,6 +64,7 @@ public struct WorkspaceStatusBadge: View {
     }
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.isStatusStale) private var isStatusStale
 
     public var body: some View {
         if dynamicTypeSize.isAccessibilitySize {
@@ -80,8 +81,9 @@ public struct WorkspaceStatusBadge: View {
     }
 
     private func badge(lineLimit: Int?, in shape: some Shape) -> some View {
-        HStack(spacing: 6) {
-            switch mark {
+        let displayMark = isStatusStale && mark == .spinner ? WorkspaceStatusMark.none : mark
+        return HStack(spacing: 6) {
+            switch displayMark {
             case .dot:
                 Circle().fill(variant.dotColor).frame(width: CoderMetrics.statusDot, height: CoderMetrics.statusDot)
             case .spinner:

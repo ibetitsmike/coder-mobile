@@ -196,6 +196,7 @@ public struct WorkspaceDetailView: View {
         .onChange(of: model.workspace?.latestBuild.status) { old, new in
             if let old, old != .deleted, new == .deleted { onDeleted() }
         }
+        .environment(\.isStatusStale, model.isOffline)
     }
 
     /// The bar's large title keeps one line, which at accessibility sizes
@@ -466,7 +467,7 @@ public struct WorkspaceDetailView: View {
     private func header(_ workspace: Workspace) -> some View {
         let status = WorkspaceStatusDisplay(workspace)
         return FlowRow {
-            WorkspaceStatusBadge(label: status.label, variant: status.variant, mark: model.isOffline && status.mark == .spinner ? .none : status.mark)
+            WorkspaceStatusBadge(label: status.label, variant: status.variant, mark: status.mark)
             if workspace.outdated { CapsuleBadge(L10n.string("badge.outdated"), color: CoderColor.contentLink) }
             if let dormancy = DormancyBadge(workspace) { CapsuleBadge(dormancy.label, color: CoderColor.warning) }
             if !workspace.health.healthy { CapsuleBadge(L10n.string("badge.unhealthy"), color: CoderColor.warning) }

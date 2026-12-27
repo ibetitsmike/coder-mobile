@@ -45,6 +45,7 @@ import Testing
         let shown = try #require(model.shownConfirmedAt)
         #expect(abs(shown.timeIntervalSince(confirmedAt)) < 1)
         #expect(model.listed(owner: workspace.ownerName, name: workspace.name)?.workspace.id == workspace.id)
+        #expect(model.isStale)
     }
 
     @Test func theFirstPageIsSaved() async throws {
@@ -58,6 +59,7 @@ import Testing
         await until { model.workspaces?.map(\.name) == [workspace.name] && model.shownConfirmedAt != nil }
         await waitFor { (await saved.load())?.response.workspaces.map(\.name) == [workspace.name] }
         #expect(model.shownConfirmedAt != nil)
+        #expect(!model.isStale)
     }
 
     @Test func aFilteredListIsNotSaved() async throws {

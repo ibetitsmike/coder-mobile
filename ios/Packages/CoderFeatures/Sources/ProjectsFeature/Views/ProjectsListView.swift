@@ -271,6 +271,7 @@ struct ProjectRowMetadata: View {
     let row: ProjectsListModel.Row
     let now: Date
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.isStatusStale) private var isStatusStale
     @ScaledMetric(relativeTo: .caption) private var markSize: CGFloat = 12
 
     var body: some View {
@@ -314,7 +315,11 @@ struct ProjectRowMetadata: View {
                 .imageScale(.small)
                 .foregroundStyle(CoderColor.warning)
         case .thinking:
-            WorkingSpinner(size: markSize)
+            if isStatusStale {
+                EmptyView()
+            } else {
+                WorkingSpinner(size: markSize)
+            }
         case .unread:
             Circle().fill(CoderColor.contentLink).frame(width: markSize / 2, height: markSize / 2)
         case .read, .noChats:

@@ -92,6 +92,7 @@ struct WorkspaceStartPage: View {
                 .hoverEffect(.highlight)
                 .frame(maxWidth: .infinity)
         }
+        .environment(\.isStatusStale, model.isStale)
     }
 
     private func choice(_ workspace: Workspace) -> some View {

@@ -325,6 +325,7 @@ struct SignedInShell: View {
         .onChange(of: session.chatActions.archivedAndDeletedChatID) { _, archivedID in
             if let archivedID { leaveArchivedChat(archivedID, cache: session.cache) }
         }
+        .environment(\.isStatusStale, session.agentsList.isOffline || session.agentsList.isListSaved)
         .environment(\.newWorkspaceFlow, NewWorkspaceFlow(
             isAvailable: { [templates = session.workspaceTemplates] organizationID in templates.canCreate(in: organizationID) },
             prepare: { [templates = session.workspaceTemplates] in await templates.refresh() },

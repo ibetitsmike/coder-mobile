@@ -70,7 +70,7 @@ struct ChatRowView: View {
             isStale: isStale,
             missingText: missingText
         )
-        if let fixedSubtitle, !isMissing {
+        if let fixedSubtitle, !isMissing, !(isStale && chat.status == .running) {
             content.subtitle = fixedSubtitle
             content.subtitleIsError = false
         }

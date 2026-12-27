@@ -40,6 +40,9 @@ public final class WorkspacesListModel {
     /// Set by the app: the server cannot be reached (DECISIONS.md P82).
     @ObservationIgnored public var isServerUnreachable: @MainActor () -> Bool = { false }
     public var isOffline: Bool { isServerUnreachable() }
+    public private(set) var isListSaved = false
+    /// The server has not confirmed the rows on screen.
+    public var isStale: Bool { isOffline || (isListSaved && query == WorkspaceFilterQuery.fallback) }
     @ObservationIgnored public var savedList: @MainActor () -> SavedWorkspaceList? = { nil }
 
     public private(set) var query: String = WorkspaceFilterQuery.fallback
@@ -285,10 +288,12 @@ public final class WorkspacesListModel {
         cache.setData(key, as: InfiniteData<WorkspacesResponse>.self) { _ in
             InfiniteData(pages: [page.response], pageParams: [0])
         }
+        isListSaved = true
         confirmedAt = page.confirmedAt
     }
 
     private func confirmed(_ response: WorkspacesResponse) {
+        isListSaved = false
         confirmedAt = .now
         Task { await savedList()?.save(response) }
     }

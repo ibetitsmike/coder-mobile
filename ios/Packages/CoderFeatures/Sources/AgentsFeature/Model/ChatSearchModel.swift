@@ -99,6 +99,7 @@ public final class ChatSearchModel {
     public func now() -> Date { list.clock() }
 
     public var isOffline: Bool { list.isOffline }
+    public var isStale: Bool { list.isOffline || list.isListSaved }
     public func isMissing(_ chat: Chat) -> Bool { list.isMissing(chat) }
 
     public var recentChats: [Chat] { Array((list.chats ?? []).prefix(Self.recentCount)) }

@@ -155,6 +155,7 @@ public struct WorkspacesListView: View {
         .onChange(of: scenePhase) { old, new in
             if old == .background, new != .background { model.enterForeground() }
         }
+        .environment(\.isStatusStale, model.isStale)
     }
 
     private func focusList() {
@@ -522,7 +523,6 @@ public struct WorkspacesListView: View {
                     workspace: workspace,
                     hasChat: chatID != nil,
                     isBusy: !model.isOffline && (actions.sequences[workspace.id] != nil || actions.inFlight[workspace.id] != nil),
-                    isStale: model.isOffline,
                     now: now,
                     onOpenChat: openChat
                 )
@@ -707,7 +707,6 @@ struct WorkspaceRowView: View {
     let workspace: Workspace
     let hasChat: Bool
     let isBusy: Bool
-    var isStale = false
     let now: Date
     /// Set when the agent chat line opens the chat.
     var onOpenChat: (() -> Void)? = nil
@@ -820,7 +819,7 @@ struct WorkspaceRowView: View {
     private func badge(_ status: WorkspaceStatusDisplay) -> some View {
         HStack(spacing: 6) {
             if isBusy { ProgressView().controlSize(.mini) }
-            WorkspaceStatusBadge(label: status.label, variant: status.variant, mark: isStale && status.mark == .spinner ? .none : status.mark)
+            WorkspaceStatusBadge(label: status.label, variant: status.variant, mark: status.mark)
         }
         .fixedSize()
     }

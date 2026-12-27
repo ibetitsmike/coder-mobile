@@ -140,6 +140,7 @@ struct ChatSearchView: View {
                     isExpanded: nil,
                     onToggleExpanded: {},
                     fixedSubtitle: ChatSearchModel.subtitle(for: chat),
+                    isStale: model.isStale,
                     isMissing: model.isMissing(chat)
                 )
                 .contentShape(Rectangle())
