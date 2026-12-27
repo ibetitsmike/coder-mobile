@@ -397,6 +397,114 @@ class FileChangesTest {
         changes.close()
     }
 
+    @Test fun `a lost count is a plain IO failure`() = runTest {
+        val server = FileServer(this)
+        server.onRequest = { _, request ->
+            if (fields(request)[1] == "count") listOf("LOSE") else emptyList()
+        }
+        val changes = FileChanges(server::open)
+        val failure = capture { changes.count(folder, name, 1_000) }
+        settle()
+        val error = failure.await()
+        assertTrue(error is IOException)
+        assertFalse(error is ChangeUnknown)
+        assertEquals(1, requests(server).size)
+        changes.close()
+    }
+
+    @Test fun `cancellation during new finishes the request and quits`() = runTest {
+        val server = FileServer(this)
+        val started = CompletableDeferred<Unit>()
+        var requestId = ""
+        server.onRequest = { _, request ->
+            if (fields(request)[1] == "new") {
+                requestId = fields(request)[0]
+                started.complete(Unit)
+            }
+            emptyList()
+        }
+        val changes = FileChanges(server::open)
+        val uploading = launch { changes.upload(folder, name, "upload".byteInputStream()) { } }
+        started.await()
+        uploading.cancel()
+        settle()
+        assertEquals(0, server.sockets.single().cancellations)
+        server.sockets.single().bytes(end(requestId) + "\n")
+        settle()
+        uploading.join()
+        assertTrue(uploading.isCancelled)
+        assertEquals(1, requests(server).count { fields(it)[1] == "new" })
+        assertEquals("q quit\n", server.sockets.single().data().last())
+        assertEquals(0, server.sockets.single().cancellations)
+        changes.close()
+    }
+
+    @Test fun `cancellation during check finishes the request and quits`() = runTest {
+        val server = FileServer(this)
+        val started = CompletableDeferred<Unit>()
+        var requestId = ""
+        server.onRequest = { _, request ->
+            val id = fields(request)[0]
+            when (fields(request)[1]) {
+                "new" -> listOf(end(id))
+                "part" -> listOf("$id go", end(id))
+                "check" -> {
+                    requestId = id
+                    started.complete(Unit)
+                    emptyList()
+                }
+                else -> emptyList()
+            }
+        }
+        val changes = FileChanges(server::open)
+        val uploading = launch { changes.upload(folder, name, "upload".byteInputStream()) { } }
+        started.await()
+        uploading.cancel()
+        settle()
+        assertEquals(0, server.sockets.single().cancellations)
+        server.sockets.single().bytes(end(requestId) + "\n")
+        settle()
+        uploading.join()
+        assertTrue(uploading.isCancelled)
+        assertEquals(1, requests(server).count { fields(it)[1] == "check" })
+        assertEquals(0, requests(server).count { fields(it)[1] == "save" })
+        assertEquals("q quit\n", server.sockets.single().data().last())
+        assertEquals(0, server.sockets.single().cancellations)
+        changes.close()
+    }
+
+    @Test fun `cancellation during save finishes the request and quits`() = runTest {
+        val bytes = "upload".encodeUtf8().toByteArray()
+        val server = FileServer(this)
+        uploadResponses(server, Cksum().apply { update(bytes) }.result())
+        val changes = FileChanges(server::open)
+        val uploading = async { changes.upload(folder, name, bytes.inputStream()) { } }
+        settle()
+        val pending = uploading.await()
+        val started = CompletableDeferred<Unit>()
+        var requestId = ""
+        server.onRequest = { _, request ->
+            if (fields(request)[1] == "save") {
+                requestId = fields(request)[0]
+                started.complete(Unit)
+            }
+            emptyList()
+        }
+        val saving = launch { pending.save(name, false) }
+        started.await()
+        saving.cancel()
+        settle()
+        assertEquals(0, server.sockets.single().cancellations)
+        server.sockets.single().bytes(end(requestId) + "\n")
+        settle()
+        saving.join()
+        assertTrue(saving.isCancelled)
+        assertEquals(1, requests(server).count { fields(it)[1] == "save" })
+        assertEquals("q quit\n", server.sockets.single().data().last())
+        assertEquals(0, server.sockets.single().cancellations)
+        changes.close()
+    }
+
     @Test fun `discard quits the upload session`() = runTest {
         val bytes = "upload".encodeUtf8().toByteArray()
         val server = FileServer(this)

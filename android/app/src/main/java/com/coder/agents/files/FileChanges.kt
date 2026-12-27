@@ -45,7 +45,7 @@ internal class FileChanges(private val open: () -> FileSession) {
         require(limit >= 0) { "File count limit must not be negative" }
         // change.sh counts the folder line too, so two extra lines reveal one entry over the limit.
         val probe = limit.toLong().plus(2).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-        val answer = ask("count", folder, name.base64(), probe.toString())
+        val answer = ask("count", folder, name.base64(), probe.toString(), unknown = false)
         val count = answer.count ?: throw IOException("File count returned no count")
         if (count < 0) throw IOException("File count is negative")
         return Counted(minOf(count, limit), count > limit)
@@ -68,7 +68,7 @@ internal class FileChanges(private val open: () -> FileSession) {
         val own = FileChanges(open)
         try {
             val session = own.session()
-            own.askOn(session, "new", folder, name.base64(), unknown = false)
+            own.askOn(session, "new", folder, name.base64(), unknown = false, waitOnCancel = true)
             val checksum = Cksum()
             var sent = 0L
             while (true) {
@@ -84,7 +84,7 @@ internal class FileChanges(private val open: () -> FileSession) {
                 if (bytes.size < uploadBlock) break
             }
             currentCoroutineContext().ensureActive()
-            val answer = own.askOn(session, "check", "/".encodeUtf8(), unknown = false)
+            val answer = own.askOn(session, "check", "/".encodeUtf8(), unknown = false, waitOnCancel = true)
             if (answer.sum?.trim() != checksum.result()) throw FileChanged()
             return PendingUpload(own, session)
         } catch (e: Throwable) {
@@ -117,26 +117,31 @@ internal class FileChanges(private val open: () -> FileSession) {
 
     private suspend fun part(session: FileSession, bytes: ByteArray, onOk: () -> Unit): FileAnswer {
         val encoded = bytes.toByteString().base64().encodeUtf8()
-        // The part must finish without inheriting cancellation from its caller.
-        val partScope = CoroutineScope(currentCoroutineContext().minusKey(Job) + SupervisorJob())
-        val part = partScope.async {
+        return finishRequest(session) {
             val answer = session.ask("part", "/".encodeUtf8(), encoded.size.toString(), data = encoded)
             if (answer.end == FileEnd.Ok) onOk()
             answer
         }
+    }
+
+    // A request cannot be abandoned in the script. Let it finish without
+    // inheriting cancellation, then quit the session before returning.
+    private suspend fun <T> finishRequest(session: FileSession, request: suspend () -> T): T {
+        val requestScope = CoroutineScope(currentCoroutineContext().minusKey(Job) + SupervisorJob())
+        val pending = requestScope.async { request() }
         try {
-            val answer = part.await()
-            partScope.cancel()
-            return answer
+            val result = pending.await()
+            requestScope.cancel()
+            return result
         } catch (e: CancellationException) {
             withContext(NonCancellable) {
-                withTimeoutOrNull(partAnswerTimeout) { runCatching { part.await() } }
+                withTimeoutOrNull(partAnswerTimeout) { runCatching { pending.await() } }
                 session.close()
-                partScope.cancel()
+                requestScope.cancel()
             }
             throw e
         } catch (e: Throwable) {
-            partScope.cancel()
+            requestScope.cancel()
             throw e
         }
     }
@@ -156,10 +161,17 @@ internal class FileChanges(private val open: () -> FileSession) {
         vararg arguments: String,
         data: ByteString? = null,
         unknown: Boolean = true,
+        waitOnCancel: Boolean = false,
     ): FileAnswer {
         var sent = false
         val answer = try {
-            session.ask(operation, path, *arguments, data = data, onSent = { sent = true })
+            if (waitOnCancel) {
+                finishRequest(session) {
+                    session.ask(operation, path, *arguments, data = data, onSent = { sent = true })
+                }
+            } else {
+                session.ask(operation, path, *arguments, data = data, onSent = { sent = true })
+            }
         } catch (e: IOException) {
             if (unknown && sent) throw ChangeUnknown(e)
             throw e
@@ -174,14 +186,14 @@ internal class FileChanges(private val open: () -> FileSession) {
         return open().also { current = it }
     }
 
-    inner class PendingUpload internal constructor(
+    class PendingUpload internal constructor(
         private val owner: FileChanges,
         private val session: FileSession,
     ) {
         suspend fun save(name: ByteString, replace: Boolean) {
             owner.askOn(
                 session, "save", "/".encodeUtf8(), name.base64(), if (replace) "replace" else "new",
-                unknown = true,
+                unknown = true, waitOnCancel = true,
             )
             owner.close()
         }
