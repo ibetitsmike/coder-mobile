@@ -100,6 +100,21 @@ class ConversationCopyTest {
         return List(rows.length()) { rows.getJSONObject(it).getLong("id") }
     }
 
+    private suspend fun openRunningChat(feed: ConversationFeed): Socket {
+        val socket = opened.receive()
+        socket.listener.onMessage(socket,
+            """[{"type":"message_part","message_part":{"part":{"type":"text","text":"working"}}}]""")
+        socket.listener.onMessage(socket,
+            """[{"type":"status","snapshot_version":8,"status":{"status":"running"}}]""")
+        feed.view.first { it.history?.version == 8L && it.history?.status == ChatStatus.Running }
+        return socket
+    }
+
+    private fun loseConnection(socket: Socket) {
+        offline = true
+        socket.listener.onFailure(socket, IOException(), null)
+    }
+
     private fun feed(
         loadRecord: () -> Pair<Int, String> = { 200 to titled("Current") },
         write: (Request) -> Pair<Int, String> = { 405 to "" },
@@ -110,10 +125,15 @@ class ConversationCopyTest {
         savedDrafts: ChatDraftStore? = null,
         copyStore: SavedCopies? = copies,
         streamStatus: (Request) -> Int? = { null },
+        onOfflineRequest: (Request) -> Unit = {},
         history: (HttpUrl) -> Pair<Int, String>,
     ): ConversationFeed {
         val session = testSession(testAccount(access = "auth")) { request ->
-            if (offline) throw IOException()
+            if (offline) {
+                val failure = IOException()
+                onOfflineRequest(request)
+                throw failure
+            }
             val (code, value) = if (request.url.encodedPath == "/api/v2/authcheck") 200 to """{"editDeploymentConfig":false}"""
             else if (request.method != "GET") write(request) else when (request.url.encodedPath) {
                 "/api/v2/users/me/preferences" -> 200 to preferences()
@@ -617,6 +637,118 @@ class ConversationCopyTest {
                 assertEquals(0, messagePages.get())
             } finally {
                 release.countDown()
+                job.cancelAndJoin()
+            }
+        }
+    }
+
+    @Test fun `a running chat that loses the connection was working`() = runBlocking {
+        val feed = feed(loadRecord = { 200 to titled("Current", "running") }) { 200 to copyPage().toString() }
+        withTimeout(10000) {
+            val job = launch { feed.run() }
+            try {
+                val socket = openRunningChat(feed)
+                loseConnection(socket)
+                val lost = withTimeout(5000) { feed.view.first { it.copiedAt != null } }
+                assertNull(lost.status)
+                assertTrue(lost.wasWorking)
+                assertFalse(lost.active)
+                assertTrue(lost.busy)
+                assertFalse(lost.canInterrupt)
+                assertEquals(listOf(30L), lost.history?.messages?.map { it.id })
+            } finally {
+                job.cancelAndJoin()
+            }
+        }
+    }
+
+    @Test fun `a chat that is back online is live again`() = runBlocking {
+        val reads = AtomicInteger()
+        val refreshed = CountDownLatch(1)
+        val pollFailed = CountDownLatch(1)
+        val feed = feed(
+            loadRecord = {
+                if (reads.incrementAndGet() > 1) refreshed.countDown()
+                200 to titled("Current", "running")
+            },
+            onOfflineRequest = { request ->
+                if (request.url.encodedPath == "/api/v2/chats/c") pollFailed.countDown()
+            },
+        ) { 200 to copyPage().toString() }
+        withTimeout(15000) {
+            val job = launch { feed.run() }
+            try {
+                val socket = openRunningChat(feed)
+                loseConnection(socket)
+                withTimeout(5000) { feed.view.first { it.copiedAt != null } }
+                feed.refresh()
+                check(pollFailed.await(2, TimeUnit.SECONDS))
+                offline = false
+                opened.receive()
+                check(refreshed.await(1500, TimeUnit.MILLISECONDS))
+                val live = feed.view.first { it.copiedAt == null && it.active }
+                assertEquals(ChatStatus.Running, live.status)
+            } finally {
+                job.cancelAndJoin()
+            }
+        }
+    }
+
+    @Test fun `a dropped stream that opens again keeps the chat live`() = runBlocking {
+        val feed = feed(loadRecord = { 200 to titled("Current", "running") }) { 200 to copyPage().toString() }
+        withTimeout(10000) {
+            val job = launch { feed.run() }
+            try {
+                val socket = opened.receive()
+                feed.view.first { it.composer.connected }
+                socket.listener.onFailure(socket, IOException(), null)
+                val dropped = feed.view.first { !it.composer.connected }
+                assertNull(dropped.copiedAt)
+                opened.receive()
+                feed.view.first { it.composer.connected }
+                assertNull(feed.view.value.copiedAt)
+            } finally {
+                job.cancelAndJoin()
+            }
+        }
+    }
+
+    @Test fun `a copy written offline keeps its time and status`() = runBlocking {
+        val feed = feed(loadRecord = { 200 to titled("Current", "running") }) { 200 to copyPage().toString() }
+        withTimeout(10000) {
+            val job = launch { feed.run() }
+            try {
+                val socket = openRunningChat(feed)
+                loseConnection(socket)
+                val lost = withTimeout(5000) { feed.view.first { it.copiedAt != null } }
+                val copiedAt = lost.copiedAt!!.toEpochMilli()
+                confirmedAt = copiedAt + 10_000
+                job.cancel()
+                job.join()
+                val saved = copies.read("chat:c")!!
+                assertEquals(copiedAt, saved.confirmedAt)
+                assertEquals("running", JSONObject(saved.bytes.decodeToString()).getJSONObject("chat").getString("status"))
+            } finally {
+                job.cancelAndJoin()
+            }
+        }
+    }
+
+    @Test fun `a waiting chat that loses the connection writes its copy while open`() = runBlocking {
+        val feed = feed(loadRecord = { 200 to titled("Current", "waiting") }) { 200 to copyPage().toString() }
+        withTimeout(10000) {
+            val job = launch { feed.run() }
+            try {
+                val socket = opened.receive()
+                feed.view.first { it.composer.connected }
+                loseConnection(socket)
+                waitForCopy { it.getJSONObject("chat").getString("status") == "waiting" }
+                val lost = feed.view.value
+                assertTrue(lost.copiedAt != null)
+                assertEquals(ChatStatus.Waiting, lost.status)
+                assertFalse(lost.wasWorking)
+                assertFalse(job.isCompleted)
+            } finally {
                 job.cancelAndJoin()
             }
         }
