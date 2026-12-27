@@ -167,7 +167,7 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
                     }))
             },
             workspacesHideTabs = home.workspaces.terminal != null || home.workspaces.batch.selecting,
-            settings = { SettingsScreen(signedIn, savedCount, it, onSwitch, onSignOut) })
+            settings = { SettingsScreen(signedIn, savedCount, it, selection, onSwitch, onSignOut) })
         if (searching) JumpSearchSheet(home.search, onOpen = { result ->
             searching = false
             when (result) {
@@ -212,6 +212,7 @@ internal class ChatSelection {
     var requestedSearch by mutableStateOf<String?>(null)
     // The workspace the chat overview opens.
     var workspaceId by mutableStateOf<String?>(null)
+    var automations by mutableStateOf(false)
 
     val backToChats: Boolean
         get() = when {
@@ -255,7 +256,7 @@ internal class ChatSelection {
                 it.filters.saved(), it.projectId.orEmpty(), it.chatId.orEmpty(), it.creating.toString(),
                 it.section.name, it.fromWorkspace.toString(), it.managingProjects.toString(),
                 it.projectPage.orEmpty(), it.creatingProjectId.orEmpty(), it.workspaceId.orEmpty(),
-                it.debugBuild.orEmpty(),
+                it.debugBuild.orEmpty(), it.automations.toString(),
             ) },
             restore = { saved -> ChatSelection().apply {
                 filters = ChatFilters.restore(saved[0])
@@ -268,6 +269,7 @@ internal class ChatSelection {
                 creatingProjectId = saved.getOrNull(8)?.takeIf(::validResourceId)
                 workspaceId = saved.getOrNull(9)?.takeIf(::validResourceId)
                 debugBuild = saved.getOrNull(10)?.takeIf(::validResourceId)
+                automations = saved.getOrNull(11).toBoolean()
                 section = HomeSection.entries.firstOrNull { it.name == saved.getOrNull(4) } ?: HomeSection.Agents
             } },
         )

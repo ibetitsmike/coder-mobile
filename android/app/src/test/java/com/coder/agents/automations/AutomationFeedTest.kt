@@ -1,5 +1,6 @@
 package com.coder.agents.automations
 
+import androidx.compose.runtime.derivedStateOf
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.wire.Organization
 import java.io.IOException
@@ -492,5 +493,53 @@ class AutomationFeedTest {
         } catch (e: HttpFailure) {
             assertEquals(500, e.status)
         }
+    }
+
+    @Test fun `observed rows follow organization changes`() = runTest {
+        val send: suspend (Request) -> String = { request ->
+            when (request.url.encodedPath) {
+                "/api/v2/authcheck" -> accessAnswer(request)
+                path(first.id) -> rows(row("first", first.id))
+                path(second.id) -> rows(row("second", second.id))
+                else -> error(request.url.toString())
+            }
+        }
+        val feed = feed(listOf(first, second), send)
+        feed.refresh()
+        val shown = derivedStateOf { feed.rows.map { it.id } }
+        assertEquals(listOf("first", "second"), shown.value)
+        feed.organization = second.id
+        assertEquals(listOf("second"), shown.value)
+    }
+
+    @Test fun `failures include only the shown organizations`() = runTest {
+        val send: suspend (Request) -> String = { request ->
+            when (request.url.encodedPath) {
+                path(first.id), path(second.id) -> throw IOException("offline")
+                else -> error(request.url.toString())
+            }
+        }
+        val feed = feed(listOf(first, second), send)
+        feed.refresh()
+        assertEquals(setOf(first.id, second.id), feed.failures.keys)
+        feed.organization = second.id
+        assertEquals(setOf(second.id), feed.failures.keys)
+    }
+
+    @Test fun `access failure clears when no unknown pairs remain`() = runTest {
+        var empty = false
+        val send: suspend (Request) -> String = { request ->
+            when (request.url.encodedPath) {
+                "/api/v2/authcheck" -> throw IOException("access offline")
+                path(first.id) -> if (empty) rows() else rows(row("row", first.id))
+                else -> error(request.url.toString())
+            }
+        }
+        val feed = feed(listOf(first), send)
+        feed.refresh()
+        assertTrue(feed.accessFailure is IOException)
+        empty = true
+        feed.refresh()
+        assertNull(feed.accessFailure)
     }
 }

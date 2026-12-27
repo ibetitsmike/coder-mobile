@@ -59,8 +59,17 @@ private enum class SettingsRoute { General, Agents, Skills, Compaction, Mcp, Sec
 
 @Composable
 internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollState,
-    onSwitch: () -> Unit, onSignOut: () -> Unit) {
+    selection: ChatSelection, onSwitch: () -> Unit, onSignOut: () -> Unit) {
     var route by rememberSaveable { mutableStateOf<SettingsRoute?>(null) }
+    if (selection.automations) {
+        val feed = account.automations
+        if (feed != null) {
+            AutomationsScreen(feed, account.session, account.session.account.id) {
+                selection.automations = false
+            }
+            return
+        }
+    }
     route?.let { page ->
         val back = { route = null }
         BackHandler(onBack = back)
@@ -119,6 +128,9 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
             rows.loadValues()
         }
         launch {
+            if (!demo) account.loadExperiments()
+        }
+        launch {
             account.proxies.refetchIfStale()
         }
         launch {
@@ -129,11 +141,13 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
     }
     val proxies by account.proxies.state.collectAsState()
     val copiesUnavailable by account.copiesUnavailable.collectAsState()
-    Crossfade(waited || rows.known && account.usage.answered && proxies.loaded && account.defaultSchedule.answered, animationSpec = tween(150)) { ready ->
+    Crossfade(waited || rows.known && account.usage.answered && proxies.loaded && account.defaultSchedule.answered &&
+        (demo || account.experimentsKnown), animationSpec = tween(150)) { ready ->
         if (!ready) return@Crossfade SettingsLoading()
         // Fixed while the page is open. A later answer counts the next time it opens.
         val secretsShown = remember { rows.secrets == true }
         val agentsShown = remember { rows.agents == true }
+        val automationsShown = remember { account.offersAutomations }
         val manageShown = remember { rows.managesAgents && !demo }
         val usageShown = remember { account.usage.hasUsage }
         val proxyShown = remember { proxies.offersChoice }
@@ -162,6 +176,7 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
             }
             Text(stringResource(R.string.settings_agents), Modifier.semantics { heading() }, style = type.label, color = colors.contentSecondary)
             SettingsGroup {
+                if (automationsShown) SettingsLink(R.string.automations_title) { selection.automations = true }
                 SettingsLink(R.string.personal_settings_title) { route = SettingsRoute.General }
                 if (agentsShown) SettingsLink(R.string.agents_title, value = rows.defaultModel) { route = SettingsRoute.Agents }
                 SettingsLink(R.string.settings_compaction) { route = SettingsRoute.Compaction }

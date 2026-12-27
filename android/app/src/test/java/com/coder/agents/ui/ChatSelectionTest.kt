@@ -109,6 +109,7 @@ class ChatSelectionTest {
             managingProjects = true
             projectPage = "page"
             creatingProjectId = "page"
+            automations = true
         }
         val scope = object : SaverScope { override fun canBeSaved(value: Any): Boolean = true }
         val saved = with(scope) { with(ChatSelection.saver) { save(selection) } }
@@ -120,6 +121,7 @@ class ChatSelectionTest {
         assertTrue(restored.managingProjects)
         assertEquals("page", restored.projectPage)
         assertEquals("page", restored.creatingProjectId)
+        assertTrue(restored.automations)
         assertFalse(restored.creating)
     }
 

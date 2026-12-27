@@ -24,15 +24,9 @@ private class Pass {
 
 private data class OrganizationResult(
     val filter: AutomationFilter,
-    val organization: Organization,
     val rows: List<Automation>?,
     val failure: Exception?,
     val missing: Boolean = false,
-)
-
-private data class AccessResult(
-    val values: Map<String, AutomationAccess>,
-    val failure: Exception?,
 )
 
 private val organizationOrder = Comparator<Organization> { left, right ->
@@ -62,23 +56,24 @@ internal class AutomationFeed(
         private set
 
     private var organizationsLoaded by mutableStateOf(false)
-        private set
     private var results by mutableStateOf<Map<String, OrganizationResult>>(emptyMap())
-        private set
 
     private var pass = Pass()
-
-    var filter: AutomationFilter = AutomationFilter()
+    private val filterState = mutableStateOf(AutomationFilter())
+    var filter: AutomationFilter
+        get() = filterState.value
         set(value) {
-            if (field == value) return
-            field = value
+            if (filterState.value == value) return
+            filterState.value = value
             pass = Pass()
         }
 
-    var organization: String? = null
+    private val organizationState = mutableStateOf<String?>(null)
+    var organization: String?
+        get() = organizationState.value
         set(value) {
-            if (field == value) return
-            field = value
+            if (organizationState.value == value) return
+            organizationState.value = value
             pass = Pass()
         }
 
@@ -100,9 +95,10 @@ internal class AutomationFeed(
         get() {
             val current = hasResultsFor(filter)
             return buildMap {
-                for ((id, result) in results) {
+                for (organization in shownOrganizations) {
+                    val result = results[organization.id] ?: continue
                     val failure = result.failure ?: continue
-                    if (!current || result.filter == filter) put(id, failure)
+                    if (!current || result.filter == filter) put(organization.id, failure)
                 }
             }
         }
@@ -134,7 +130,7 @@ internal class AutomationFeed(
                 organizationsFailure = e
                 return null
             }
-            previous.sortedWith(organizationOrder)
+            previous
         }
         if (pass !== mine) return null
         organizations = all
@@ -148,48 +144,51 @@ internal class AutomationFeed(
         filter: AutomationFilter,
     ): OrganizationResult = try {
         val request = AutomationRequests(origin, organization.id).list(filter)
-        OrganizationResult(filter, organization, decodeAutomations(send(request)), null)
+        OrganizationResult(filter, decodeAutomations(send(request)), null)
     } catch (e: CancellationException) {
         throw e
     } catch (e: HttpFailure) {
-        if (e.status == 404) OrganizationResult(filter, organization, emptyList(), null, missing = true)
-        else OrganizationResult(filter, organization, null, e)
+        if (e.status == 404) OrganizationResult(filter, emptyList(), null, missing = true)
+        else OrganizationResult(filter, null, e)
     } catch (e: Exception) {
-        OrganizationResult(filter, organization, null, e)
+        OrganizationResult(filter, null, e)
     }
 
-    private suspend fun requestAccess(automations: List<Automation>): AccessResult = try {
-        val request = automationPermissions(origin, automations)
-        AccessResult(decodeAutomationPermissions(send(request), automations), null)
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        AccessResult(emptyMap(), e)
-    }
-
-    private fun applyAccess(mine: Pass, unknown: List<Automation>, result: AccessResult) {
+    private suspend fun loadAccess(mine: Pass, currentRows: List<Automation>) {
         if (pass !== mine) return
-        val keys = unknown.map(::pair).toSet()
-        if (result.failure == null) {
-            access = access + result.values
+        val unknown = currentRows.filter { pair(it) !in access }
+            .distinctBy { it.ownerId to it.organizationId }
+        if (unknown.isEmpty()) {
             accessFailure = null
-        } else {
+            return
+        }
+        try {
+            val request = automationPermissions(origin, unknown)
+            val values = decodeAutomationPermissions(send(request), unknown)
+            if (pass !== mine) return
+            access = access + values
+            accessFailure = null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (pass !== mine) return
+            val keys = unknown.map(::pair).toSet()
             access = access - keys
-            accessFailure = result.failure
+            accessFailure = e
         }
     }
 
-    private fun publishResult(mine: Pass, result: OrganizationResult) {
+    private fun publishResult(mine: Pass, organizationId: String, result: OrganizationResult) {
         if (pass !== mine) return
-        val previous = results[result.organization.id]
-        val current = results.values.any { it.filter == result.filter }
+        val previous = results[organizationId]
+        val current = hasResultsFor(result.filter)
         val retained = if (result.failure != null && previous?.filter == result.filter) {
             result.copy(rows = previous.rows, missing = false)
         } else result
         results = if (current) {
-            results + (result.organization.id to retained)
+            results + (organizationId to retained)
         } else {
-            mapOf(result.organization.id to retained)
+            mapOf(organizationId to retained)
         }
     }
 
@@ -204,7 +203,7 @@ internal class AutomationFeed(
             targets.map { organization ->
                 async {
                     val result = readOrganization(organization, filter)
-                    publishResult(mine, result)
+                    publishResult(mine, organization.id, result)
                 }
             }.awaitAll()
         }
@@ -212,11 +211,7 @@ internal class AutomationFeed(
         val currentRows = shown.flatMap { organization ->
             results[organization.id]?.takeIf { it.filter == filter }?.rows.orEmpty()
         }
-        val unknown = currentRows.filter { pair(it) !in access }
-            .distinctBy { it.ownerId to it.organizationId }
-        if (unknown.isEmpty()) return
-        val result = requestAccess(unknown)
-        applyAccess(mine, unknown, result)
+        loadAccess(mine, currentRows)
     }
 
     suspend fun refresh() {
@@ -243,11 +238,7 @@ internal class AutomationFeed(
         val done = mine.done
         mine.lock.withLock {
             if (mine.done != done || pass !== mine) return
-            val unknown = rows.filter { pair(it) !in access }
-                .distinctBy { it.ownerId to it.organizationId }
-            if (unknown.isEmpty()) return
-            val result = requestAccess(unknown)
-            applyAccess(mine, unknown, result)
+            loadAccess(mine, rows)
         }
     }
 
