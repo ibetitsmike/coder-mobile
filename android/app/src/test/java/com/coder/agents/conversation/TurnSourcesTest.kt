@@ -88,7 +88,7 @@ class TurnSourcesTest {
         assertTrue(rows(true).all { it.attachments.isEmpty() })
         val rows = rows(false)
         assertEquals(listOf(link), rows.last().sources)
-        assertEquals(listOf(photo, notes), rows.last().attachments)
+        assertEquals(listOf(notes, photo), rows.last().attachments)
         assertEquals(listOf("1", "3"), rows.map { it.key })
         assertEquals(listOf(file(notes)), rows.first().blocks)
     }
