@@ -906,6 +906,7 @@ public final class NewChatModel {
             || isOverridesUnresolved || isMCPSelectionUnresolved || modelOptions.isEmpty
             || setup.isAIGatewayDisabled
     }
+
     /// The text stays a draft that can be typed offline, though nothing can be sent.
     public var isTextDisabled: Bool { !isOffline && isInputDisabled && !isSubmitting }
 

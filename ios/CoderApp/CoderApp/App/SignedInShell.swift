@@ -777,6 +777,7 @@ struct SignedInShell: View {
             batch: session.workspaceBatch,
             templates: session.workspaceTemplates
         )
+        .onAppear { session.agentsList.startWatching() }
     }
 
     private func workspaceScreen(_ route: WorkspaceRoute) -> some View {

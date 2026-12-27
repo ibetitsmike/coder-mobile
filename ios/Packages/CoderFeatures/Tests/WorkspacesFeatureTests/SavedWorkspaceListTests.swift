@@ -6,14 +6,14 @@ import Synchronization
 import Testing
 @testable import WorkspacesFeature
 
-private struct PlainCopyKeyStore: CopyKeyStore {
+struct PlainCopyKeyStore: CopyKeyStore {
     func wrap(_ dataKey: Data, folder: String) throws -> Data { dataKey }
     func unwrap(_ wrapped: Data, folder: String) throws -> Data { wrapped }
     func delete(folder: String) throws {}
     func folders() throws -> [String] { [] }
 }
 
-private func makeCopies() throws -> (SavedCopies, URL) {
+func makeCopies() throws -> (SavedCopies, URL) {
     let folder = FileManager.default.temporaryDirectory
         .appendingPathComponent("saved-workspaces-\(UUID().uuidString)")
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

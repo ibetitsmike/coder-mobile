@@ -203,10 +203,15 @@ public final class AgentsListModel {
 
     // MARK: Lifecycle
 
+    /// Finds out whether the server can be reached, before the chat list is on screen.
+    public func startWatching() {
+        if watchTask == nil { startWatch() }
+    }
+
     /// Starts the queries and the watch stream; call when the list appears.
     /// Safe to call on every appearance: queries are observed once.
     public func start() {
-        if watchTask == nil { startWatch() }
+        startWatching()
         guard !isStarted else { return }
         isStarted = true
         observeList()
@@ -624,8 +629,10 @@ public final class AgentsListModel {
                         }
                     }
                 case .unauthorized, .closed:
+                    let wasOffline = isOffline
                     isWatchConnected = false
                     isOffline = false
+                    if wasOffline { cache.retryFailed() }
                     return
                 }
             }

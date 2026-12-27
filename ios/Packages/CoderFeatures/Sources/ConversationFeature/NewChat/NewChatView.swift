@@ -602,6 +602,9 @@ private struct NewChatPage: View {
             .task { await model.dictation.checkSupport() }
             if model.isOffline {
                 Text(L10n.string("composer.offline"))
+                    .font(CoderTextStyle.body.font(size: 12))
+                    .foregroundStyle(CoderColor.contentSecondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 16)
             }
             if model.showsAPIKeysHelp {

@@ -37,6 +37,11 @@ public final class WorkspacesListModel {
         didSet { if canUseAgents != oldValue { loadChats() } }
     }
 
+    /// Set by the app: the server cannot be reached (DECISIONS.md P82).
+    @ObservationIgnored public var isServerUnreachable: @MainActor () -> Bool = { false }
+    public var isOffline: Bool { isServerUnreachable() }
+    @ObservationIgnored public var savedList: @MainActor () -> SavedWorkspaceList? = { nil }
+
     public private(set) var query: String = WorkspaceFilterQuery.fallback
     public var isFilterPresented = false
     public var isSearchVisible = false
@@ -59,6 +64,8 @@ public final class WorkspacesListModel {
 
     public private(set) var unfilteredTally: SegmentTally?
 
+    /// When the server last confirmed the user's own workspaces.
+    private var confirmedAt: Date?
     @ObservationIgnored private var isStarted = false
     @ObservationIgnored private var pollTask: Task<Void, Never>?
     @ObservationIgnored private var pageUpdatesTask: Task<Void, Never>?
@@ -90,6 +97,7 @@ public final class WorkspacesListModel {
         if !isStarted {
             isStarted = true
             observeList()
+            Task { [weak self] in await self?.showSavedList() }
             cache.observe(QueryDefinition(key: .templates, fetch: service.templates))
         }
         startPolling()
@@ -115,6 +123,8 @@ public final class WorkspacesListModel {
 
     public var listKey: QueryKey { .workspaces(q: query) }
     public var listState: QueryState { cache.state(listKey) }
+    /// When the server last confirmed the rows on screen.
+    public var shownConfirmedAt: Date? { query == WorkspaceFilterQuery.fallback ? confirmedAt : listState.dataUpdatedAt }
     public var filter: WorkspaceFilterQuery { WorkspaceFilterQuery(query) }
 
     private var pages: InfiniteData<WorkspacesResponse>? {
@@ -127,6 +137,16 @@ public final class WorkspacesListModel {
         guard let pages else { return nil }
         var seen: Set<String> = []
         return pages.pages.flatMap(\.workspaces).filter { seen.insert($0.id).inserted }
+    }
+
+    /// The workspace as the list has it, for its page while the server cannot be reached.
+    public func listed(owner: String, name: String) -> (workspace: Workspace, confirmedAt: Date?)? {
+        let key: QueryKey = .workspaces(q: WorkspaceFilterQuery.fallback)
+        guard let pages = cache.data(key, as: InfiniteData<WorkspacesResponse>.self) else { return nil }
+        guard let workspace = pages.pages.flatMap(\.workspaces).first(where: { $0.ownerName == owner && $0.name == name }) else {
+            return nil
+        }
+        return (workspace, confirmedAt)
     }
 
     /// `count`, the total across all pages.
@@ -257,6 +277,21 @@ public final class WorkspacesListModel {
 
     // MARK: Internals
 
+    private func showSavedList() async {
+        guard let page = await savedList()?.load() else { return }
+        let key: QueryKey = .workspaces(q: WorkspaceFilterQuery.fallback)
+        if confirmedAt != nil || cache.data(key, as: InfiniteData<WorkspacesResponse>.self) != nil { return }
+        cache.setData(key, as: InfiniteData<WorkspacesResponse>.self) { _ in
+            InfiniteData(pages: [page.response], pageParams: [0])
+        }
+        confirmedAt = page.confirmedAt
+    }
+
+    private func confirmed(_ response: WorkspacesResponse) {
+        confirmedAt = .now
+        Task { await savedList()?.save(response) }
+    }
+
     private func observeList() {
         let query = query
         let fetch = service.workspaces
@@ -269,7 +304,13 @@ public final class WorkspacesListModel {
                 let loaded = pages.reduce(0) { $0 + $1.workspaces.count }
                 return loaded < last.count && !last.workspaces.isEmpty ? pages.count : nil
             },
-            fetchPage: { page in try await fetch(query, pageSize, page * pageSize) }
+            fetchPage: { [weak self] page in
+                let response = try await fetch(query, pageSize, page * pageSize)
+                if query == WorkspaceFilterQuery.fallback && page == 0 {
+                    await self?.confirmed(response)
+                }
+                return response
+            }
         ))
     }
 
