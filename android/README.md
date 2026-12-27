@@ -589,6 +589,14 @@ ports. With permission to update the workspace you can share a port, change its
 level within the template's limit, or stop sharing it. `localhost` links in the
 terminal open through the forwarded port.
 
+**New workspace** in the list, and **New workspace** in New chat's workspace picker,
+create one from a template (`DECISIONS.md` P81). They show only while you are online
+and may create a workspace from a template. Pick a template, name the workspace, sign
+in to the services it needs, and choose a preset or set the parameters. The new
+workspace's page then opens with its first build. From New chat, your draft stays
+and the workspace is attached to it. For another owner, or a parameter the app cannot
+show, **Create in dashboard** opens the web's form.
+
 Active builds stream their output here. Use **History** for past builds, or
 long press a list row for quick actions. Favorite a workspace you own with the
 star on its page or from the quick actions. Favorites come first in the list.
@@ -604,7 +612,7 @@ Activation alone does not start a build. Restart waits for
 the stop to succeed before starting. If the app closes in between, it starts
 the workspace when you open it again, unless someone else has built the
 workspace since. A restart with changed parameters does not do this, because
-values stay in memory only. Parameter changes and settings stay in the dashboard.
+values stay in memory only. The workspace's other settings stay in the dashboard.
 
 **Delete** on the page or in the quick actions asks for the workspace name,
 or `owner/name` for someone else's workspace (`DECISIONS.md` P73).
