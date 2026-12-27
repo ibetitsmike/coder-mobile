@@ -23,12 +23,14 @@ import java.time.Instant
 internal data class OverviewRepo(val host: String, val path: String)
 
 internal enum class FileSource { You, Team, Agent }
+
 // A message without an author is from before the server saved them, when only the owner could write.
 internal fun AddedFile.source(owner: String?, viewer: String) = when {
     role != "user" -> FileSource.Agent
     (createdBy ?: owner) == viewer -> FileSource.You
     else -> FileSource.Team
 }
+
 internal enum class OverviewBranchState(val label: Int, val priority: Int) {
     NoPr(R.string.overview_branch_no_pr, 4),
     Detached(R.string.overview_branch_detached, 4),

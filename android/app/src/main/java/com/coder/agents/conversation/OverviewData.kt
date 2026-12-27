@@ -15,9 +15,8 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 /** A file of the chat, with the role and the author of its message. */
-internal data class AddedFile(val file: ChatAttachment, val role: String, val createdBy: String?) {
-    val name get() = file.name
-}
+internal data class AddedFile(val file: ChatAttachment, val role: String, val createdBy: String?)
+
 // The files in the loaded messages, newest first (messageHelpers.ts getMessageAttachments).
 internal fun loadedAttachments(messages: List<ChatMessage>): List<AddedFile> =
     messages.filter { it.role == "user" || it.role == "assistant" }

@@ -80,7 +80,9 @@ private const val collapsedRows = 3
 
 internal class OverviewAttachments(
     val files: List<AddedFile>,
-    private val owner: String?, val ownerName: String?, viewer: String,
+    private val owner: String?,
+    val ownerName: String?,
+    viewer: String,
     val complete: Boolean,
     val failed: Boolean = false,
     val loading: Boolean = false,
@@ -88,6 +90,7 @@ internal class OverviewAttachments(
     private val all = files.map { it.source(owner, viewer) }
     /** Who added each file, or null when all have one source. */
     val sources = all.takeIf { it.distinct().size > 1 }
+
     fun byOwner(index: Int) = (files[index].createdBy ?: owner) == owner
 }
 
