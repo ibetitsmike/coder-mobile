@@ -38,7 +38,7 @@ private val fieldShape = RoundedCornerShape(12.dp)
 // One field of the parameters form: DynamicParameter.tsx's label, its control
 // and its diagnostics.
 @Composable
-internal fun ParameterField(form: ParametersForm, parameter: FormParameter, enabled: Boolean, revealed: Boolean, onReveal: () -> Unit) {
+internal fun ParameterField(form: ParameterValues, parameter: FormParameter, enabled: Boolean, revealed: Boolean, onReveal: () -> Unit) {
     val colors = CoderTheme.colors
     val value = form.value(parameter.name)
     fun set(value: String) = form.set(parameter.name, value)
@@ -185,7 +185,7 @@ private fun ValueChip(name: String, enabled: Boolean, onRemove: () -> Unit) {
 // MultiSelectCombobox (DynamicParameter.tsx:347-395). A value that is no option
 // keeps a chip with the value itself.
 @Composable
-private fun MultiSelectField(form: ParametersForm, parameter: FormParameter, enabled: Boolean) {
+private fun MultiSelectField(form: ParameterValues, parameter: FormParameter, enabled: Boolean) {
     var picking by remember { mutableStateOf(false) }
     val chosen = form.list(parameter.name)
     FieldBox(enabled, if (enabled) Modifier.clickable(onClickLabel = stringResource(R.string.parameters_select), role = Role.DropdownList) { picking = true }
@@ -217,7 +217,7 @@ private fun MultiSelectField(form: ParametersForm, parameter: FormParameter, ena
 // TagInput.tsx: "," and Done add the typed tag, and so does leaving the field.
 // Backspace in the empty field takes the last tag back to edit it.
 @Composable
-private fun TagsField(form: ParametersForm, parameter: FormParameter, enabled: Boolean) {
+private fun TagsField(form: ParameterValues, parameter: FormParameter, enabled: Boolean) {
     val name = parameter.name
     val tags = form.list(name)
     val draft = form.drafts[name].orEmpty()
