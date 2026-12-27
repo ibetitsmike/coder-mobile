@@ -134,7 +134,7 @@ internal data class ConversationView(
     val starting: Boolean = false,
     val startError: StartError? = null,
     val capacity: CapacityNotice? = null,
-    /** When the server confirmed the saved copy on screen. Null once the chat was read again. */
+    /** When the server last confirmed what is on screen, while it may be old. Null once the chat was read again. */
     val copiedAt: Instant? = null,
 ) {
     fun actionSummary(row: ChatSummary?): ChatSummary? {
@@ -550,10 +550,11 @@ internal class ConversationFeed(
         val chat = JSONObject(server.json.toString())
             .put("title", record.title)
             .put("archived", record.archived)
-            .put("status", view.status?.wire)
+            .put("status", (view.status ?: record.status)?.wire)
         val page = history.encodeCopy(chat, chatCopyBytes)
         if (page == null) copies.delete(copyName)
-        else copies.write(copyName, page.toString().toByteArray(Charsets.UTF_8))
+        else copies.write(copyName, page.toString().toByteArray(Charsets.UTF_8),
+            confirmedAt = view.copiedAt?.toEpochMilli())
     }
 
     // What a visit leaves on screen for the next one.
@@ -606,7 +607,7 @@ internal class ConversationFeed(
             // Do not write before this visit has confirmed the chat with the server.
             fresh.await()
             try {
-                state.map { it.active }.distinctUntilChanged().drop(1).collect { active ->
+                state.map { it.active to it.copiedAt }.distinctUntilChanged().drop(1).collect { (active, _) ->
                     if (!active) writeCopy(copies)
                 }
             } finally {
@@ -686,6 +687,7 @@ internal class ConversationFeed(
             onOpen = {
                 reloadAfterReject = false
                 state.update { it.copy(history = it.history!!.reopened(), notice = null, composer = it.composer.copy(connected = true)) }
+                if (state.value.copiedAt != null) refresh()
             },
             onDisconnect = {
                 reloadAfterReject = false
@@ -693,6 +695,7 @@ internal class ConversationFeed(
                     val history = view.history!!
                     val unsettled = view.active || history.retry != null || history.live.blocks.isNotEmpty() || !fresh.isCompleted
                     view.copy(composer = view.composer.copy(connected = false)).let { if (unsettled) it.reconnecting() else it }
+                        .let { if (session.online.value) it else it.disconnected() }
                 }
             },
         ) { frame ->
@@ -794,6 +797,11 @@ internal class ConversationFeed(
 
     private fun ConversationView.reconnecting() =
         if (notice != null || history?.error != null || status == ChatStatus.Error) this else copy(notice = StreamNotice.Reconnecting)
+
+    // The last known state stays on screen, but nothing in it looks live.
+    private fun ConversationView.disconnected() = if (copiedAt != null) this else copy(copiedAt = Instant.now(),
+        record = record?.copy(status = status ?: record.status),
+        history = history?.copy(status = null, subagentStatus = emptyMap()))
 
     private suspend fun record(): ChatRecord {
         val chat = JSONObject(session.get(requests.chat))
@@ -955,7 +963,8 @@ internal class ConversationFeed(
     private suspend fun refreshRecord(fresh: CompletableDeferred<Unit>) {
         while (true) {
             val record = state.value.record!!
-            if (!fresh.isCompleted || record.status == ChatStatus.Running && !record.archived) withTimeoutOrNull(5000) { refreshes.receive() }
+            if (!fresh.isCompleted || state.value.copiedAt != null ||
+                record.status == ChatStatus.Running && !record.archived) withTimeoutOrNull(5000) { refreshes.receive() }
             else refreshes.receive()
             if (state.value.composer.pending is WorkspaceChange) continue
             val before = state.value.record

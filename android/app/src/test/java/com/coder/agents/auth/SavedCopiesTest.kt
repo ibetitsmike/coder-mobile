@@ -69,6 +69,15 @@ class SavedCopiesTest {
         assertEquals(2_000, copy.confirmedAt)
     }
 
+    @Test fun `write keeps a supplied confirmation time`() = runBlocking {
+        val copies = store()
+        copies.open()
+        now = 2_000
+        copies.write("chat:secret", "payload".toByteArray(), confirmedAt = 500)
+        assertEquals(2_000, dataFiles().single().lastModified())
+        assertEquals(500, copies.read("chat:secret")!!.confirmedAt)
+    }
+
     @Test fun `a new store reads a copy after open`() = runBlocking {
         val older = store()
         older.open()

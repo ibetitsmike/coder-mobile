@@ -120,7 +120,7 @@ internal val ConversationView.canSend get() = canSpeak && composer.draft.sendabl
     composer.draft.files.none { it.deferred || it.result is UploadedFile.Workspace && it.result.workspace != record?.workspaceId }
 internal fun ConversationView.accepts(action: ContextAction) = owned && history != null && composer.connected &&
     composer.pending == null && !busy && (action.command == ChatCommand.Compact || history.shownQueue.isEmpty())
-internal val ConversationView.canInterrupt get() = owned && busy && !interrupting && composer.pending == null
+internal val ConversationView.canInterrupt get() = owned && busy && copiedAt == null && !interrupting && composer.pending == null
 
 internal class SubmissionRequest(
     val action: Submission,
