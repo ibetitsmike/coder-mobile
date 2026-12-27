@@ -69,6 +69,14 @@ class FilePolicyTest {
         assertNull(block(session(templateEnabled = null)))
     }
 
+    @Test fun `missing entitlements do not block and the template is still checked`() {
+        val requests = mutableListOf<String>()
+        assertNull(block(session(entitlementStatus = 404, requests = requests)))
+        assertTrue(requests.contains("/api/v2/templates/template"))
+        assertEquals(TransferBlock.Template,
+            block(session(entitlementStatus = 404, templateEnabled = true)))
+    }
+
     @Test fun `other HTTP failures are thrown`() {
         val templateFailure = runCatching { block(session(templateStatus = 500)) }.exceptionOrNull()
         assertTrue(templateFailure is HttpFailure)

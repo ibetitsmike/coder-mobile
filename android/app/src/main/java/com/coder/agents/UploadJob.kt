@@ -78,7 +78,7 @@ class UploadJob : JobService() {
         val title = when (kind) {
             TransferKind.Uploads -> resources.getQuantityString(R.plurals.upload_running, files.size, files.size)
             TransferKind.Downloads -> resources.getQuantityString(R.plurals.download_running, files.size, files.size)
-            TransferKind.Both -> getString(R.string.transfer_running, files.size)
+            TransferKind.Both -> resources.getQuantityString(R.plurals.transfer_running, files.size, files.size)
         }
         val percent = files.percent()
         return NotificationCompat.Builder(this, channel).setSmallIcon(R.drawable.ic_notification)

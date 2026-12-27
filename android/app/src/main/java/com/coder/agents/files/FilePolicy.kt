@@ -16,8 +16,13 @@ internal suspend fun transferBlock(session: Session, workspace: Workspace, host:
     return coroutineScope {
         val requests = BuildRequests(session.account.origin)
         val deployment = async {
-            JSONObject(session.get(requests.entitlements)).optJSONObject("features")
-                ?.optJSONObject("browser_only")?.optBoolean("enabled") == true
+            try {
+                JSONObject(session.get(requests.entitlements)).optJSONObject("features")
+                    ?.optJSONObject("browser_only")?.optBoolean("enabled") == true
+            } catch (e: HttpFailure) {
+                if (e.status != 404) throw e
+                false
+            }
         }
         val template = async {
             try {

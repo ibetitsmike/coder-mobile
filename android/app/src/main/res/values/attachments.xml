@@ -60,7 +60,10 @@
         <item quantity="one">Downloading a file</item>
         <item quantity="other">Downloading %1$d files</item>
     </plurals>
-    <string name="transfer_running">Transferring %1$d files</string>
+    <plurals name="transfer_running">
+        <item quantity="one">Transferring a file</item>
+        <item quantity="other">Transferring %1$d files</item>
+    </plurals>
     <string name="transfer_percent">%1$d%%</string>
     <string name="attach_workspace_percent">Uploading, %1$d%%</string>
     <string name="attach_workspace_sent">Uploading, %1$s sent</string>

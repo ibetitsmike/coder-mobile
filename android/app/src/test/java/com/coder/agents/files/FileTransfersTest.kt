@@ -55,6 +55,14 @@ class FileTransfersTest {
         }
     }
 
+    private fun hangingServer(scope: kotlinx.coroutines.CoroutineScope): FileServer {
+        val server = FileServer(scope)
+        server.onRequest = { _, request ->
+            if (fields(request)[1] == "at") atResponse(request, size = 1) else emptyList()
+        }
+        return server
+    }
+
     private fun server(scope: kotlinx.coroutines.CoroutineScope, bytes: ByteArray = "abc".encodeToByteArray()): FileServer {
         val server = FileServer(scope)
         val sum = Cksum().apply { update(bytes) }.result()
@@ -196,36 +204,75 @@ class FileTransfersTest {
         val server = server(this)
         val files = WorkspaceFiles(server::open)
         val transfers = FileTransfers(this)
-        val transfer = FileTransfer("file.txt", ShareTarget(File("share.txt"), "text/plain"))
+        val owner = Any()
+        val transfer = FileTransfer("file.txt", ShareTarget(File("share.txt"), "text/plain", owner))
         assertTrue(transfers.start(transfer, files, path, { ByteArrayOutputStream() }, {}))
         await(transfer)
         var opened = 0
-        assertFalse(transfers.openFinishedShare(resumed = false) { opened++ })
+        assertFalse(transfers.openFinishedShare(owner, resumed = false) { opened++ })
         assertEquals(0, opened)
-        assertTrue(transfers.openFinishedShare(resumed = true) {
+        assertTrue(transfers.openFinishedShare(owner, resumed = true) {
             assertSame(transfer, it)
             opened++
         })
         assertEquals(1, opened)
-        assertFalse(transfers.openFinishedShare(resumed = true) { opened++ })
+        assertFalse(transfers.openFinishedShare(owner, resumed = true) { opened++ })
+        assertEquals(1, opened)
+        assertNull(transfers.current)
+    }
+
+    @Test fun `another files host cannot cancel or open a share`() = runBlocking {
+        val transfers = FileTransfers(this)
+        val runningServer = hangingServer(this)
+        val runningOwner = FilesHost("workspace", "agent", "Files", true,
+            WorkspaceFiles(runningServer::open), { null }, this, transfers)
+        val runningOther = FilesHost("workspace", "agent", "Files", true,
+            WorkspaceFiles(hangingServer(this)::open), { null }, this, transfers)
+        val running = FileTransfer("running.txt",
+            ShareTarget(File("running.txt"), "text/plain", runningOwner))
+        assertTrue(transfers.start(running, runningOwner.newSession(), path,
+            { ByteArrayOutputStream() }, {}))
+        awaitRead(runningServer)
+
+        runningOther.close()
+        assertSame(running, transfers.current)
+        assertTrue(running.state is FileTransfer.State.Running)
+        transfers.cancelShare(runningOwner)
+        await(running)
+        assertNull(transfers.current)
+
+        val finishedServer = server(this)
+        val finishedOwner = FilesHost("workspace", "agent", "Files", true,
+            WorkspaceFiles(finishedServer::open), { null }, this, transfers)
+        val finishedOther = FilesHost("workspace", "agent", "Files", true,
+            WorkspaceFiles(hangingServer(this)::open), { null }, this, transfers)
+        val finished = FileTransfer("finished.txt",
+            ShareTarget(File("finished.txt"), "text/plain", finishedOwner))
+        assertTrue(transfers.start(finished, finishedOwner.newSession(), path,
+            { ByteArrayOutputStream() }, {}))
+        await(finished)
+
+        finishedOther.close()
+        assertSame(finished, transfers.current)
+        assertEquals(FileTransfer.State.Finished, finished.state)
+        var opened = 0
+        assertFalse(transfers.openFinishedShare(finishedOther, resumed = true) { opened++ })
+        assertEquals(0, opened)
+        assertSame(finished, transfers.current)
+        assertTrue(transfers.openFinishedShare(finishedOwner, resumed = true) {
+            assertSame(finished, it)
+            opened++
+        })
         assertEquals(1, opened)
         assertNull(transfers.current)
     }
 
     @Test fun `closing the files host cancels a share but leaves a download`() = runBlocking {
-        fun hangingServer(): FileServer {
-            val server = FileServer(this)
-            server.onRequest = { _, request ->
-                if (fields(request)[1] == "at") atResponse(request, size = 1) else emptyList()
-            }
-            return server
-        }
-
-        val shareServer = hangingServer()
+        val shareServer = hangingServer(this)
         val shareTransfers = FileTransfers(this)
         val shareHost = FilesHost("workspace", "agent", "Files", true,
             WorkspaceFiles(shareServer::open), { null }, this, shareTransfers)
-        val share = FileTransfer("share.txt", ShareTarget(File("share.txt"), "text/plain"))
+        val share = FileTransfer("share.txt", ShareTarget(File("share.txt"), "text/plain", shareHost))
         var shareDiscarded = 0
         assertTrue(shareTransfers.start(share, shareHost.newSession(), path,
             { ByteArrayOutputStream() }, { shareDiscarded++ }))
@@ -235,7 +282,7 @@ class FileTransfersTest {
         assertNull(shareTransfers.current)
         assertEquals(1, shareDiscarded)
 
-        val downloadServer = hangingServer()
+        val downloadServer = hangingServer(this)
         val downloadTransfers = FileTransfers(this)
         val downloadHost = FilesHost("workspace", "agent", "Files", true,
             WorkspaceFiles(downloadServer::open), { null }, this, downloadTransfers)

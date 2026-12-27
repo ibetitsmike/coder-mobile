@@ -243,7 +243,7 @@ internal class FilesHost(
     }
 
     fun close() {
-        fileTransfers.cancelShare()
+        fileTransfers.cancelShare(this)
         detaching?.cancel()
         detaching = null
         cancelJobs()

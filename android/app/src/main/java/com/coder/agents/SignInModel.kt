@@ -312,6 +312,7 @@ internal class SignedIn(
     }
 
     fun close() {
+        fileTransfers.cancel()
         alerts?.close()
         homes.toList().forEach { it.newWorkspace.close(); it.chatWorkspace.close(); it.workspaces.cancel() }
         writes.cancel()

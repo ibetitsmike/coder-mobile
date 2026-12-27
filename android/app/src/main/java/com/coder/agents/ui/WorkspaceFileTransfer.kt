@@ -144,7 +144,7 @@ internal fun rememberWorkspaceFileTransferActions(
         val target = File(directory, uploadName(request.name))
         val transfer = FileTransfer(
             request.name,
-            ShareTarget(target, workspaceShareMedia(file.media, preview)),
+            ShareTarget(target, workspaceShareMedia(file.media, preview), host),
         )
         host.fileTransfers.start(
             transfer, host.newSession(), request.path,
@@ -164,7 +164,7 @@ internal fun rememberWorkspaceFileTransferActions(
     val state = current?.state
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     LaunchedEffect(current, state, lifecycle) {
-        host.fileTransfers.openFinishedShare(lifecycle.isAtLeast(Lifecycle.State.RESUMED)) {
+        host.fileTransfers.openFinishedShare(host, lifecycle.isAtLeast(Lifecycle.State.RESUMED)) {
             openWorkspaceShare(context, it)
         }
     }

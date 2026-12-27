@@ -1,6 +1,7 @@
 package com.coder.agents.files
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.coder.agents.conversation.RunningUpload
@@ -22,6 +23,7 @@ internal class FileNotSaved(cause: Throwable) : IOException(cause)
 internal data class ShareTarget(
     val file: File,
     val media: String,
+    val owner: Any,
 )
 
 internal class FileTransfer(
@@ -34,7 +36,7 @@ internal class FileTransfer(
         data class Failed(val error: Exception) : State
     }
 
-    var done by mutableStateOf(0L)
+    var done by mutableLongStateOf(0L)
         private set
     var total by mutableStateOf<Long?>(null)
         private set
@@ -62,8 +64,8 @@ internal class FileTransfer(
         state = error?.let { State.Failed(it) } ?: State.Finished
     }
 
-    internal fun takeShare(): FileTransfer? {
-        if (state != State.Finished || share == null || shareOpened) return null
+    internal fun takeShare(owner: Any): FileTransfer? {
+        if (state != State.Finished || share?.owner !== owner || shareOpened) return null
         shareOpened = true
         return this
     }
@@ -139,15 +141,15 @@ internal class FileTransfers(private val scope: CoroutineScope) {
         }
     }
 
-    fun cancelShare() {
+    fun cancelShare(owner: Any) {
         val transfer = current ?: return
-        if (transfer.share == null) return
+        if (transfer.share?.owner !== owner) return
         if (transfer.state is FileTransfer.State.Running) cancel() else dismiss()
     }
 
-    fun openFinishedShare(resumed: Boolean, open: (FileTransfer) -> Unit): Boolean {
+    fun openFinishedShare(owner: Any, resumed: Boolean, open: (FileTransfer) -> Unit): Boolean {
         if (!resumed) return false
-        val transfer = current?.takeShare() ?: return false
+        val transfer = current?.takeShare(owner) ?: return false
         try {
             open(transfer)
         } finally {
