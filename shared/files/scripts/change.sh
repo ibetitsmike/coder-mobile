@@ -44,17 +44,18 @@ above() {
 # Refuses what holds the home folder, the agent's folder or a mounted file system.
 removable() {
   exists || { r=gone; return 1; }
-  if printf '%s\n' "$HOME" "$(cd -P "$HOME" 2>/dev/null && echo "$PWD")" "$first" "$start" | holds "$target"; then
-    r=home
-    return 1
-  fi
+  home=$(cd -P "$HOME" 2>/dev/null && printf %sx "$PWD")
+  for path in "$HOME" "${home%x}" "$first" "$start"; do
+    case $path/ in "$target"/*) r=home; return 1 ;; esac
+  done
   # Only the link goes, so nothing in its target matters.
   [ -L "./$name" ] && return 0
   if above "$HOME" || above "$start"; then r=home; return 1; fi
   if [ -r /proc/self/mountinfo ]; then
     # The kernel writes these characters as octal numbers.
-    escaped=$(printf %s "$target" | sed -e ':a' -e '$!{N;ba' -e '}' -e 's/\\/\\134/g;s/ /\\040/g;s/	/\\011/g;s/\n/\\012/g')
-    cut -d' ' -f5 /proc/self/mountinfo | holds "$escaped" && r=mount
+    # The slash keeps a trailing newline out of the command substitution.
+    escaped=$(printf %s/ "$target" | sed -e ':a' -e '$!{N;ba' -e '}' -e 's/\\/\\134/g;s/ /\\040/g;s/	/\\011/g;s/\n/\\012/g')
+    cut -d' ' -f5 /proc/self/mountinfo | holds "${escaped%/}" && r=mount
   else
     mount | sed 's/^.* on \(.*\) (.*$/\1/' | holds "$target" && r=mount
   fi

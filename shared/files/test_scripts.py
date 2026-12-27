@@ -5,6 +5,7 @@ import os
 import pty
 import select
 import secrets
+import shlex
 import shutil
 import signal
 import subprocess
@@ -247,6 +248,7 @@ class Machine:
             "--tmpfs", "/m/tm",
             "-v", f"{self.host}:/m/bi nd",
             "-v", f"{self.host}:/m/back\\slash",
+            "-v", f"{self.host}:/m/new\nline\n",
             "-v", f"{self.host}:/m/a/b/c",
         ]
 
@@ -517,6 +519,38 @@ chmod 640 real/keep
             session = self.open_session("change", folder=self.folder)
             self.assert_home(session, self.folder)
 
+    def test_newlines_in_start_folder(self):
+        up = self.folder + "/up\nper"
+        start = up + "/start\n"
+        self.machine.shell(f"mkdir -p {shlex.quote(start)}")
+        browse = self.open_session("browse", folder=start)
+        self.assertEqual(browse.start, start)
+        self.assert_end(browse, "ls", start, "ok", 5001)
+
+        change = self.open_session("change", folder=start)
+        self.assertEqual(change.start, start)
+        self.assert_end(change, "rm", up, "home", encode("start\n"))
+        self.assert_end(change, "rm", self.folder, "home", encode("up\nper"))
+        self.assertEqual(
+            self.machine.shell(f"test -d {shlex.quote(start)} && echo yes"), "yes",
+        )
+
+    def test_newline_above_home(self):
+        if not self.machine.image:
+            self.skipTest("custom HOME requires a container")
+        home = self.folder + "/up\nper/me"
+        link = self.folder + "/link"
+        self.machine.shell(
+            f"mkdir -p {shlex.quote(home)} && "
+            f"ln -s {shlex.quote(home)} {shlex.quote(link)}"
+        )
+        change = self.open_session("change", env=[f"HOME={link}"])
+        self.assertEqual(change.home, link)
+        self.assert_end(change, "rm", self.folder, "home", encode("up\nper"))
+        self.assertEqual(
+            self.machine.shell(f"test -d {shlex.quote(home)} && echo yes"), "yes",
+        )
+
     def test_two_slashes(self):
         paths = ["/" + self.folder, "//"]
         for path in paths:
@@ -594,7 +628,9 @@ chmod 640 real/keep
         self.machine.shell("mkdir -p /m/bi", root=True)
         mounts = [
             ("/", "m"), ("/m", "tm"), ("/m", "bi nd"),
-            ("/m", "back\\slash"), ("/m", "a"),
+            ("/m", "back\\slash"),
+            ("/m", "new\nline\n"),
+            ("/m", "a"),
         ]
         for mount in mounts:
             path = mount[0]
@@ -605,8 +641,11 @@ chmod 640 real/keep
         self.assert_end(session, "rm", "//m", "failed", encode("tm"))
         self.assert_end(session, "rm", "tm", "failed", encode("tm"))
         self.assert_end(session, "rm", "/m", "ok", encode("bi"))
-        command = "cat '/m/bi nd/inner'\ncat '/m/back\\slash/inner'\ncat /m/a/b/c/inner\nls -d /m/tm"
-        self.assertEqual(self.machine.shell(command), "x\nx\nx\n/m/tm")
+        command = (
+            "cat '/m/bi nd/inner'\ncat '/m/back\\slash/inner'\n"
+            "cat /m/a/b/c/inner\ncat '/m/new\nline\n/inner'\nls -d /m/tm"
+        )
+        self.assertEqual(self.machine.shell(command), "x\nx\nx\nx\n/m/tm")
 
     def test_search(self):
         self.machine.shell(f"""mkdir -p {self.folder}/s/deep/er

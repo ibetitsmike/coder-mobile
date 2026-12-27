@@ -4,13 +4,15 @@ export LC_ALL=C
 PATH=$PATH:/usr/bin:/bin
 nonce=$1
 first=$PWD
-start=$(cd -P . && echo "$PWD")
+# The x keeps a newline at the end of the path.
+start=$(cd -P . && printf %sx "$PWD")
+start=${start%x}
 
 encode() { base64 | tr -d '\n'; }
 say() { printf '%s %s\n' "$id" "$*"; }
 
-# Sets text. The x keeps a newline at the end of a name. BusyBox decodes damaged Base64 to
-# a shorter text without an error, so only one that gives the same Base64 again counts.
+# Sets text. BusyBox decodes damaged Base64 to a shorter text without an error, so only one that
+# gives the same Base64 again counts.
 decode() {
   text=$(printf %s "$1" | base64 -d 2>/dev/null; echo x)
   text=${text%x}
