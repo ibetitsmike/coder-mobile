@@ -77,7 +77,7 @@ public struct DefaultScheduleView: View {
                 }
                 NavigationLink {
                     ScheduleTimeZonePicker(zone: Binding(
-                        get: { form.autostart.timeZone },
+                        get: { model.form!.autostart.timeZone },
                         set: { zone in model.edit { $0.autostart.timeZone = zone } }
                     ))
                 } label: {
@@ -88,7 +88,7 @@ public struct DefaultScheduleView: View {
                 NavigationLink {
                     ScheduleDaysPicker(
                         days: Binding(
-                            get: { form.autostart.days },
+                            get: { model.form!.autostart.days },
                             set: { days in model.edit { $0.autostart.days = days } }
                         ), allowed: Set(Weekday.allCases)
                     )
@@ -152,6 +152,7 @@ private struct ExcludedWorkspacesPicker: View {
 
     private var shown: [Workspace] {
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        if term.isEmpty { return model.workspaces! }
         return model.workspaces!.filter { workspace in
             [workspace.name, workspace.templateName, workspace.templateDisplayName].contains {
                 $0.range(of: term, options: .caseInsensitive) != nil
