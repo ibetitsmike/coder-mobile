@@ -203,9 +203,7 @@ internal class SignedIn(
     val pendingStarts = PendingStarts(session.account.id, read, save)
     private val builds = WorkspaceBuilds(session.account.origin, starts = pendingStarts, send = session::request)
     private val creation = WorkspaceCreation(session.account.origin, session.account.id, send = session::request)
-    private val templates = WorkspaceTemplates(session.account.origin, session.account.id, read = read, save = save,
-        send = session::request)
-    val workspaceTemplates get() = templates
+    val templates = WorkspaceTemplates(session.account.origin, session.account.id, read, save, send = session::request)
     private val portProtocol = PortProtocolPreference(read, save)
     private val diffStyle = DiffStyle(read, save)
     private val recentModels = RecentModels(session.account.id, read, save)
@@ -612,7 +610,7 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
         busy = true
         signedIn?.alerts?.background?.disable()
         val starts = signedIn?.pendingStarts
-        val templates = signedIn?.workspaceTemplates
+        val templates = signedIn?.templates
         forgetActive()
         starts?.clear()
         templates?.forget()
@@ -637,11 +635,8 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
         removing += account
         viewModelScope.launch {
             val prefs = getApplication<Application>().preferences(account)
-            val read: (String) -> String? = { prefs.getString(it, null) }
-            val save: (String, String?) -> Unit = { key, value -> prefs.edit { putString(key, value) } }
-            PendingStarts(account.id, read, save).clear()
-            WorkspaceTemplates(account.origin, account.id, read, save,
-                send = { request -> saved.session(account).request(request) }).forget()
+            PendingStarts(account.id, { prefs.getString(it, null) }) { key, value -> prefs.edit { putString(key, value) } }.clear()
+            prefs.edit { remove(WorkspaceTemplates.createsKey) }
             try {
                 // This also ends its background checks, and its preview data goes with the saved account.
                 saved.session(account).signOut()

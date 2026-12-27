@@ -29,7 +29,7 @@ internal class WorkspaceTemplates(
         private set
     var failure by mutableStateOf<Exception?>(null)
         private set
-    private var remembered by mutableStateOf(read(key) == "true")
+    private var remembered by mutableStateOf(read(createsKey) == "true")
 
     val creates: Boolean
         get() = all?.isNotEmpty() ?: remembered
@@ -57,9 +57,8 @@ internal class WorkspaceTemplates(
                 all = emptyList()
                 denied = false
             }
-            val answer = all?.isNotEmpty() == true
-            remembered = answer
-            save(key, answer.toString())
+            remembered = creates
+            save(createsKey, remembered.toString())
             failure = null
         } catch (e: CancellationException) {
             throw e
@@ -76,11 +75,11 @@ internal class WorkspaceTemplates(
 
     fun forget() {
         remembered = false
-        save(key, null)
+        save(createsKey, null)
     }
 
-    private companion object {
-        const val key = "workspaces.creates"
+    companion object {
+        const val createsKey = "workspaces.creates"
     }
 }
 
