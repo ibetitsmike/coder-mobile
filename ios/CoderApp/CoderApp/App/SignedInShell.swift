@@ -302,7 +302,9 @@ struct SignedInShell: View {
             }
         }
         .overlay(alignment: .top) {
+            // Below the bars, so the back button stays free.
             CoderToastOverlay(toast: Binding(get: { session.defaultSchedule.toast }, set: { session.defaultSchedule.toast = $0 }))
+                .padding(.top, layout == .regular ? 108 : 54)
         }
         .onAppear {
             app.bootstrapIfNeeded()
