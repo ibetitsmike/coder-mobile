@@ -23,6 +23,8 @@ internal class DemoWorkspaces(fixture: (String) -> String, private val now: () -
         .first { it.getJSONArray("agent_script_timings").length() > 0 }
     private val agentLogs = JSONObject(fixture("agent-logs"))
     private val agents = JSONObject(fixture("stopped-agents"))
+    private val originals = workspaces.values.map { it.toString() }
+    private val originalAgents = agents.toString()
     private val parameters = DemoParameters(fixture)
     private var defaultSchedule = JSONObject().put("autostart_schedule", "")
 
@@ -59,18 +61,26 @@ internal class DemoWorkspaces(fixture: (String) -> String, private val now: () -
         val id = segments.getOrNull(3) ?: ""
         val row = workspaces[id]
         return when (segments[2]) {
-            "users" -> if (segments.last() != "workspace-schedule") null else {
-                if (method == "PUT") saveDefault(body)
-                defaultSchedule.toString()
+            "users" -> when {
+                segments.last() == "workspace-schedule" -> {
+                    if (method == "PUT") saveDefault(body)
+                    defaultSchedule.toString()
+                }
+                segments.last() == "workspaces" && method == "POST" -> create(body)
+                else -> null
             }
             "templates" -> if (id.isEmpty()) {
                 // The server omits deprecated templates from the list by
                 // default (coderd/templates.go), unlike the single template.
                 JSONArray(templates.values.filter { !it.optBoolean("deprecated") }).toString()
             } else templates[id]?.toString()
-            "templateversions" -> if (segments.last() == "evaluate") {
-                JSONObject().put("id", body.getInt("id")).put("parameters", parameters.evaluate(id, body.getJSONObject("inputs"))).toString()
-            } else versions.optJSONObject(id)?.toString()
+            "templateversions" -> when (segments.last()) {
+                "evaluate" -> JSONObject().put("id", body.getInt("id"))
+                    .put("parameters", parameters.evaluate(id, body.getJSONObject("inputs"))).toString()
+                "presets" -> versions.optJSONObject(id)?.let { presets(id).toString() }
+                "external-auth" -> versions.optJSONObject(id)?.let { "[]" }
+                else -> versions.optJSONObject(id)?.toString()
+            }
             "workspacebuilds" -> when (segments.last()) {
                 "parameters" -> buildRow(id)?.let { parameters.values(it.getString("workspace_name")).toString() }
                 "timings" -> buildRow(id)?.let { build ->
@@ -113,6 +123,62 @@ internal class DemoWorkspaces(fixture: (String) -> String, private val now: () -
 
     private fun buildRow(id: String) = workspaces.keys.asSequence().flatMap { histories.getJSONArray(it).rows() }
         .firstOrNull { it.getString("id") == id }
+
+    private fun presets(version: String): JSONArray {
+        val active = templates.values.first { it.getString("name") == "docker-go" }.getString("active_version_id")
+        if (version != active) return JSONArray()
+        fun preset(id: String, name: String, description: String, isDefault: Boolean, cpu: Int, memory: Int) =
+            JSONObject().put("ID", id).put("Name", name).put("Description", description).put("Default", isDefault)
+                .put("Parameters", JSONArray()
+                    .put(JSONObject().put("Name", "cpu").put("Value", cpu.toString()))
+                    .put(JSONObject().put("Name", "memory").put("Value", memory.toString())))
+        return JSONArray().put(preset("de300000-0000-4000-8000-000000000001", "Standard", "4 cores and 8 GB, enough for most services.", true, 4, 8))
+            .put(preset("de300000-0000-4000-8000-000000000002", "Large", "8 cores and 16 GB for large builds.", false, 8, 16))
+    }
+
+    private fun create(body: JSONObject): String {
+        val name = body.getString("name")
+        val version = body.getString("template_version_id")
+        if (workspaces.values.any { it.getString("name").equals(name, true) && it.getString("id") !in gone }) {
+            throw HttpFailure(409, "Workspace \"$name\" already exists.", validations = 1,
+                fields = mapOf("name" to "This value is already in use and should be unique."))
+        }
+        val source = originals.map(::JSONObject).firstOrNull {
+            it.getString("template_active_version_id") == version
+        } ?: throw HttpFailure(404)
+        val sourceId = source.getString("id")
+        val sourceName = source.getString("name")
+        val newId = UUID.randomUUID().toString()
+        val oldAgents = source.getJSONObject("latest_build").getJSONArray("resources").getJSONObject(0)
+            .optJSONArray("agents")?.takeIf { it.length() > 0 }
+            ?: JSONObject(originalAgents).optJSONArray(sourceId) ?: JSONArray()
+        val agentIds = oldAgents.rows().associate { it.getString("id") to UUID.randomUUID().toString() }
+        fun copy(text: String): String {
+            var result = text.replace(sourceId, newId).replace("\"$sourceName\"", "\"$name\"")
+            for ((old, new) in agentIds) result = result.replace(old, new)
+            return result
+        }
+        val row = JSONObject(copy(source.toString()))
+        val stamp = Instant.now().toString()
+        row.put("created_at", stamp).put("updated_at", stamp).put("last_used_at", stamp).put("favorite", false)
+        row.remove("dormant_at")
+        row.remove("deleting_at")
+        row.getJSONObject("latest_build").put("build_number", 0)
+        agents.put(newId, JSONArray(oldAgents.rows().map { JSONObject(copy(it.toString())) }))
+        for ((old, new) in agentIds) agentLogs.optJSONArray(old)?.let { agentLogs.put(new, it) }
+        histories.put(newId, JSONArray())
+        parameters.forget(name)
+        try {
+            build(newId, row, JSONObject().put("transition", "start").put("template_version_id", version)
+                .put("rich_parameter_values", body.optJSONArray("rich_parameter_values") ?: JSONArray()), sourceId)
+        } catch (e: Exception) {
+            workspaces.remove(newId); histories.remove(newId); agents.remove(newId)
+            for (new in agentIds.values) agentLogs.remove(new)
+            throw e
+        }
+        workspaces.put(newId, row)
+        return row.toString()
+    }
 
     fun frames(url: HttpUrl): List<String>? {
         val id = url.pathSegments.getOrNull(3) ?: return null
@@ -207,7 +273,7 @@ internal class DemoWorkspaces(fixture: (String) -> String, private val now: () -
     // Complete a demo build locally. A delete runs for a few seconds, then the
     // workspace leaves the list. Keep previous records intact so the history and
     // log screens still describe the build that was selected before the action.
-    private fun build(id: String, workspace: JSONObject, input: JSONObject): JSONObject {
+    private fun build(id: String, workspace: JSONObject, input: JSONObject, logs: String = id): JSONObject {
         val transition = input.getString("transition")
         val status = when (transition) {
             "start" -> "running"
@@ -243,9 +309,11 @@ internal class DemoWorkspaces(fixture: (String) -> String, private val now: () -
             resource.optJSONArray("agents")?.takeIf { it.length() > 0 }?.let { agents.put(id, it) }
             resource.put("agents", JSONArray())
         }
-        val previous = history.firstOrNull { it.getString("status") == if (transition == "delete") "stopped" else status }
-        val logs = previous?.let { buildLogs.optJSONArray(it.getString("id")) } ?: JSONArray()
-        buildLogs.put(buildId, logs)
+        val previous = histories.getJSONArray(logs).rows().firstOrNull {
+            it.getString("status") == if (transition == "delete") "stopped" else status
+        }
+        val entries = previous?.let { buildLogs.optJSONArray(it.getString("id")) } ?: JSONArray()
+        buildLogs.put(buildId, entries)
         histories.put(id, JSONArray(listOf(build) + history))
         workspace.put("latest_build", build).put("updated_at", stamp)
         if (transition == "delete") {
