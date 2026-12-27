@@ -53,6 +53,8 @@ public struct WorkspacesService: Sendable {
     public var activate: @Sendable (_ workspaceID: String) async throws -> Workspace
     public var setFavorite: @Sendable (_ workspaceID: String, _ favorite: Bool) async throws -> Void
     public var extend: @Sendable (_ workspaceID: String, _ deadline: Date) async throws -> Void
+    public var setAutostart: @Sendable (_ workspaceID: String, _ schedule: String) async throws -> Void
+    public var setAutostop: @Sendable (_ workspaceID: String, _ ttlMs: Int64?) async throws -> Void
     /// The "Debug with Coder Agents" click, for telemetry.
     public var reportBuildDebugClick: @Sendable (_ buildID: String, _ clickID: String) async throws -> Void
 
@@ -113,6 +115,8 @@ public struct WorkspacesService: Sendable {
         activate: @escaping @Sendable (String) async throws -> Workspace = { _ in throw URLError(.unsupportedURL) },
         setFavorite: @escaping @Sendable (String, Bool) async throws -> Void = { _, _ in throw URLError(.unsupportedURL) },
         extend: @escaping @Sendable (String, Date) async throws -> Void = { _, _ in throw URLError(.unsupportedURL) },
+        setAutostart: @escaping @Sendable (String, String) async throws -> Void = { _, _ in throw URLError(.unsupportedURL) },
+        setAutostop: @escaping @Sendable (String, Int64?) async throws -> Void = { _, _ in throw URLError(.unsupportedURL) },
         reportBuildDebugClick: @escaping @Sendable (String, String) async throws -> Void = { _, _ in },
         buildLogs: @escaping @Sendable (String) async throws -> [ProvisionerJobLog] = { _ in [] },
         watchBuildLogs: @escaping @Sendable (String, @escaping @Sendable () async -> Int64?) -> AsyncStream<RealtimeEvent> = { _, _ in AsyncStream { $0.finish() } },
@@ -157,6 +161,8 @@ public struct WorkspacesService: Sendable {
         self.activate = activate
         self.setFavorite = setFavorite
         self.extend = extend
+        self.setAutostart = setAutostart
+        self.setAutostop = setAutostop
         self.reportBuildDebugClick = reportBuildDebugClick
         self.buildLogs = buildLogs
         self.watchBuildLogs = watchBuildLogs
@@ -220,6 +226,8 @@ public struct WorkspacesService: Sendable {
                 _ = try await client.send(favorite ? API.putFavoriteWorkspace(workspaceID: id) : API.deleteFavoriteWorkspace(workspaceID: id))
             },
             extend: { id, deadline in _ = try await client.send(API.putWorkspaceExtension(workspaceID: id, deadline: deadline)) },
+            setAutostart: { id, schedule in _ = try await client.send(API.putWorkspaceAutostart(workspaceID: id, schedule: schedule)) },
+            setAutostop: { id, ttlMs in _ = try await client.send(API.putWorkspaceAutostop(workspaceID: id, ttlMs: ttlMs)) },
             reportBuildDebugClick: { buildID, clickID in
                 _ = try await client.send(API.reportWorkspaceBuildDebugClick(buildID: buildID, request: WorkspaceBuildDebugEventRequest(id: clickID)))
             },

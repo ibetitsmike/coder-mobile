@@ -166,6 +166,16 @@ extension API {
         )
     }
 
+    /// `putWorkspaceAutostart`.
+    public static func putWorkspaceAutostart(workspaceID: String, schedule: String) -> APIRequest<EmptyResponse> {
+        APIRequest.json(.put, "/api/v2/workspaces/\(workspaceID)/autostart", body: UpdateWorkspaceAutostartRequest(schedule: schedule), decoding: .empty)
+    }
+
+    /// `putWorkspaceAutostop`.
+    public static func putWorkspaceAutostop(workspaceID: String, ttlMs: Int64?) -> APIRequest<EmptyResponse> {
+        APIRequest.json(.put, "/api/v2/workspaces/\(workspaceID)/ttl", body: UpdateWorkspaceTTLRequest(ttlMs: ttlMs), decoding: .empty)
+    }
+
     /// `getTemplate` (`api.ts:971-977`).
     public static func getTemplate(templateID: String) -> APIRequest<Template> {
         APIRequest(method: .get, path: "/api/v2/templates/\(templateID)")

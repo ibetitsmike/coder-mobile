@@ -604,15 +604,16 @@ internal class ConversationFeed(
                 }
             }
         }
-        if (copies != null) launch {
-            // Do not write before this visit has confirmed the chat with the server.
-            fresh.await()
+        // Undispatched: a visit that ends at once would cancel this before it starts, and nothing would be written.
+        if (copies != null) launch(start = CoroutineStart.UNDISPATCHED) {
             try {
+                fresh.await()
                 state.map { it.active to it.copiedAt }.distinctUntilChanged().drop(1).collect { (active, _) ->
                     if (!active) writeCopy(copies)
                 }
             } finally {
-                withContext(NonCancellable) { writeCopy(copies) }
+                // Do not write before this visit has confirmed the chat with the server.
+                if (fresh.isCompleted) withContext(NonCancellable) { writeCopy(copies) }
             }
         }
         launch {

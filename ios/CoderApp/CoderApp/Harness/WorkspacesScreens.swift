@@ -39,6 +39,7 @@ struct HarnessWorkspaces: View {
     let debugsBuilds: Bool
     let startupLogs: HarnessStartupLogs?
     let sharing: HarnessSharing?
+    let schedule: HarnessSchedule?
     let ports: HarnessPorts?
     let builds: HarnessBuilds?
     let notices: HarnessNotices?
@@ -49,17 +50,19 @@ struct HarnessWorkspaces: View {
     @State private var path: [String]
     private let service: WorkspacesService
 
-    init(variant: Variant, debugsBuilds: Bool = false, terminal: TerminalService = PanelHarness.sampleTerminal, startupLogs: HarnessStartupLogs? = nil, sharing: HarnessSharing? = nil, ports: HarnessPorts? = nil, builds: HarnessBuilds? = nil, notices: HarnessNotices? = nil, buildLog: [ProvisionerJobLog]? = nil, proxies: WorkspaceProxyModel? = nil, batch: HarnessBatch? = nil) {
+    init(variant: Variant, debugsBuilds: Bool = false, terminal: TerminalService = PanelHarness.sampleTerminal, startupLogs: HarnessStartupLogs? = nil, sharing: HarnessSharing? = nil, schedule: HarnessSchedule? = nil, ports: HarnessPorts? = nil, builds: HarnessBuilds? = nil, notices: HarnessNotices? = nil, buildLog: [ProvisionerJobLog]? = nil, proxies: WorkspaceProxyModel? = nil, batch: HarnessBatch? = nil) {
         self.variant = variant
         self.batch = batch
         self.notices = notices
         self.debugsBuilds = debugsBuilds
         self.startupLogs = startupLogs
         self.sharing = sharing
+        self.schedule = schedule
         self.ports = ports
         self.builds = builds
         var service = WorkspacesHarness.service(now: .now)
         sharing?.apply(to: &service)
+        schedule?.apply(to: &service)
         ports?.apply(to: &service)
         if let startupLogs {
             service.watchAgentLogs = WorkspacesHarness.watchAgentLogs(now: .now, startupLogs.logs)
@@ -187,7 +190,7 @@ struct HarnessWorkspaces: View {
                         batch: batchModel
                     )
                     .navigationDestination(for: String.self) { name in
-                        HarnessWorkspaceDetail(name: name, actions: actions, service: service, debugsBuilds: debugsBuilds, startupLogs: startupLogs, sharing: sharing, ports: ports, builds: builds, notices: notices)
+                        HarnessWorkspaceDetail(name: name, actions: actions, service: service, debugsBuilds: debugsBuilds, startupLogs: startupLogs, sharing: sharing, schedule: schedule, ports: ports, builds: builds, notices: notices)
                     }
                 }
                 .workspaceActionsPresentations(actions)
@@ -268,6 +271,7 @@ struct HarnessWorkspaceDetail: View {
     let debugsBuilds: Bool
     let startupLogs: HarnessStartupLogs?
     let sharing: HarnessSharing?
+    let schedule: HarnessSchedule?
     let ports: HarnessPorts?
     let builds: HarnessBuilds?
     let notices: HarnessNotices?
@@ -279,6 +283,7 @@ struct HarnessWorkspaceDetail: View {
         debugsBuilds: Bool = false,
         startupLogs: HarnessStartupLogs? = nil,
         sharing: HarnessSharing? = nil,
+        schedule: HarnessSchedule? = nil,
         ports: HarnessPorts? = nil,
         builds: HarnessBuilds? = nil,
         notices: HarnessNotices? = nil
@@ -288,6 +293,7 @@ struct HarnessWorkspaceDetail: View {
         self.debugsBuilds = debugsBuilds
         self.startupLogs = startupLogs
         self.sharing = sharing
+        self.schedule = schedule
         self.ports = ports
         _model = State(initialValue: WorkspaceDetailModel(
             ownerName: "jordan",
@@ -308,6 +314,11 @@ struct HarnessWorkspaceDetail: View {
                     for _ in 0..<50 where model.sharingAccess == nil { try? await Task.sleep(for: .milliseconds(100)) }
                     try? await Task.sleep(for: .seconds(0.5))
                     model.showSharing()
+                }
+                if let schedule, schedule.opens {
+                    for _ in 0..<50 where model.template == nil || model.permissions == nil { try? await Task.sleep(for: .milliseconds(100)) }
+                    try? await Task.sleep(for: .seconds(0.5))
+                    model.showSchedule()
                 }
                 if let ports, ports.opens {
                     for _ in 0..<50 where model.workspace == nil || model.regions.isEmpty { try? await Task.sleep(for: .milliseconds(100)) }

@@ -397,7 +397,7 @@ internal class NewChat(
     fun plan() { if (state.enabled) state = state.copy(planning = !state.planning) }
     fun edit(change: (ComposerDraft) -> ComposerDraft) {
         if (state.canDraft) state = state.copy(draft = change(state.draft))
-        else if (state.canWrite) state = state.copy(draft = state.draft.copy(text = change(state.draft).text))
+        else if (state.canWrite) state = state.copy(draft = state.draft.changed(change(state.draft).text))
     }
 
     /** A file for the workspace waits for one, as a picked file does. */

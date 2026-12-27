@@ -259,6 +259,38 @@ struct WorkspacesRequestTests {
         )
     }
 
+    @Test("putWorkspaceAutostart sends a schedule or an empty schedule")
+    func autostart() {
+        expectGolden(
+            API.putWorkspaceAutostart(workspaceID: workspaceID, schedule: "CRON_TZ=UTC 30 09 * * 1-5"),
+            method: "PUT",
+            url: "\(base)/api/v2/workspaces/\(workspaceID)/autostart",
+            body: #"{"schedule":"CRON_TZ=UTC 30 09 * * 1-5"}"#
+        )
+        expectGolden(
+            API.putWorkspaceAutostart(workspaceID: workspaceID, schedule: ""),
+            method: "PUT",
+            url: "\(base)/api/v2/workspaces/\(workspaceID)/autostart",
+            body: #"{"schedule":""}"#
+        )
+    }
+
+    @Test("putWorkspaceAutostop sends a TTL or null")
+    func autostop() {
+        expectGolden(
+            API.putWorkspaceAutostop(workspaceID: workspaceID, ttlMs: 7_200_000),
+            method: "PUT",
+            url: "\(base)/api/v2/workspaces/\(workspaceID)/ttl",
+            body: #"{"ttl_ms":7200000}"#
+        )
+        expectGolden(
+            API.putWorkspaceAutostop(workspaceID: workspaceID, ttlMs: nil),
+            method: "PUT",
+            url: "\(base)/api/v2/workspaces/\(workspaceID)/ttl",
+            body: #"{"ttl_ms":null}"#
+        )
+    }
+
     @Test("templates and template versions")
     func templates() {
         expectGolden(API.getTemplate(templateID: "t-1"), method: "GET", url: "\(base)/api/v2/templates/t-1")

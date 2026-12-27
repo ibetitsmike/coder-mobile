@@ -40,6 +40,8 @@ extension DemoServer {
         if let path = request.match("PUT", "/api/v2/workspaces/*/favorite") { return setFavorite(path[0], true) }
         if let path = request.match("DELETE", "/api/v2/workspaces/*/favorite") { return setFavorite(path[0], false) }
         if let path = request.match("PUT", "/api/v2/workspaces/*/extend") { return extend(path[0], request) }
+        if let path = request.match("PUT", "/api/v2/workspaces/*/autostart") { return autostart(path[0], request) }
+        if let path = request.match("PUT", "/api/v2/workspaces/*/ttl") { return ttl(path[0], request) }
         if let path = request.match("PUT", "/api/v2/workspaces/*/dormant") { return setDormant(path[0], request) }
         if let path = request.match("POST", "/api/v2/workspaces/*/usage") {
             return withWorkspace(path[0]) { _, _ in .noContent }
@@ -159,6 +161,24 @@ extension DemoServer {
             state.setLatestBuild(index, build)
             // `codersdk.Response`, as `putExtendWorkspace` writes it.
             return .error(200, "Deadline updated to \(deadline).")
+        }
+    }
+
+    private func autostart(_ id: String, _ request: DemoRequest) -> DemoResponse {
+        guard let schedule = request.json?["schedule"]?.stringValue else { return .invalidBody }
+        return withWorkspace(id) { state, index in
+            state.workspaces[index].set("autostart_schedule", schedule.isEmpty ? .null : .string(schedule))
+            state.publishWorkspace(index)
+            return .noContent
+        }
+    }
+
+    private func ttl(_ id: String, _ request: DemoRequest) -> DemoResponse {
+        guard let ttl = request.json?["ttl_ms"], ttl == .null || ttl.doubleValue != nil else { return .invalidBody }
+        return withWorkspace(id) { state, index in
+            state.workspaces[index].set("ttl_ms", ttl)
+            state.publishWorkspace(index)
+            return .noContent
         }
     }
 
