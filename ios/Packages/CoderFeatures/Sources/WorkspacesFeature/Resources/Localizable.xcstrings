@@ -5248,6 +5248,39 @@
         }
       }
     },
+    "schedule.default.changedElsewhere": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The schedule was changed somewhere else, so your change was not saved."
+          }
+        }
+      }
+    },
+    "schedule.default.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The workspace schedule was not saved."
+          }
+        }
+      }
+    },
+    "schedule.default.saved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Workspace schedule saved."
+          }
+        }
+      }
+    },
     "schedule.extendFailed": {
       "extractionState": "manual",
       "localizations": {
