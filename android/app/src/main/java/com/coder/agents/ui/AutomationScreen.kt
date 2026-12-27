@@ -127,7 +127,7 @@ private fun AutomationScheduleSection(automation: Automation, now: Instant) {
         Column(Modifier.padding(vertical = 12.dp)) {
             when (automation.kind) {
                 AutomationKind.Schedule -> {
-                    val words = AutomationScheduleText(automation)
+                    val words = automationScheduleText(automation)
                     Text(words, style = type.listTitle)
                     automation.cron?.takeIf { it.isNotBlank() && it != words }?.let {
                         Text(it, Modifier.padding(top = 4.dp), style = type.mono, color = colors.contentSecondary)
@@ -135,14 +135,14 @@ private fun AutomationScheduleSection(automation: Automation, now: Instant) {
                     automation.zone?.takeIf { it.isNotBlank() }?.let {
                         Text(it, Modifier.padding(top = 4.dp), style = type.bodySmall, color = colors.contentSecondary)
                     }
-                    AutomationDetailText(automation, now)?.let {
+                    automationDetailText(automation, now)?.let {
                         Text(it, Modifier.padding(top = 4.dp), style = type.bodySmall, color = detailColor)
                     }
                 }
                 AutomationKind.Event -> {
                     Text(automation.eventName?.takeIf { it.isNotBlank() }
                         ?: stringResource(R.string.automations_mcp_event), style = type.listTitle)
-                    AutomationDetailText(automation, now)?.let {
+                    automationDetailText(automation, now)?.let {
                         Text(it, Modifier.padding(top = 4.dp), style = type.bodySmall, color = detailColor)
                     }
                 }
@@ -159,7 +159,7 @@ private fun AutomationNextRunsSection(automation: Automation, now: Instant) {
         automation.nextRuns.forEachIndexed { index, at ->
             if (index > 0) HorizontalDivider(Modifier.padding(vertical = 4.dp),
                 thickness = Dp.Hairline, color = colors.borderDefault)
-            Text(AutomationNextRunText(automation, at, now), Modifier.fillMaxWidth().padding(vertical = 8.dp),
+            Text(automationNextRunText(automation, at, now), Modifier.fillMaxWidth().padding(vertical = 8.dp),
                 style = CoderTheme.type.bodySmall)
         }
     }
@@ -175,7 +175,7 @@ private fun AutomationLastRunSection(automation: Automation, now: Instant, onCha
             Text(stringResource(R.string.automations_no_runs), Modifier.padding(vertical = 8.dp), style = type.body)
         } else {
             AutomationRunLine(automation, run, now, Modifier.padding(vertical = 8.dp))
-            AutomationReasonText(run.reason)?.let {
+            automationReasonText(run.reason)?.let {
                 Text(it, Modifier.padding(bottom = 8.dp), style = type.bodySmall, color = colors.contentSecondary)
             }
             run.chatId?.takeIf(::validResourceId)?.let { id ->
@@ -189,7 +189,7 @@ private fun AutomationLastRunSection(automation: Automation, now: Instant, onCha
 }
 
 @Composable
-private fun AutomationNamedText(named: Named?): String? = when (named) {
+private fun automationNamedText(named: Named?): String? = when (named) {
     is Named.Name -> named.text
     Named.Missing -> stringResource(R.string.automations_not_available)
     null -> null
@@ -202,13 +202,13 @@ private fun AutomationTargetSection(automation: Automation, page: AutomationPage
         when (val target = automation.target) {
             is AutomationTarget.NewChat -> {
                 Text(stringResource(R.string.automations_new_chat), Modifier.padding(vertical = 8.dp), style = type.listTitle)
-                AutomationNamedText(page.model)?.let {
+                automationNamedText(page.model)?.let {
                     Fact(stringResource(R.string.automations_model), it)
                 }
                 if (target.project == null) {
                     Fact(stringResource(R.string.automations_project), stringResource(R.string.automations_none))
                 } else {
-                    AutomationNamedText(page.project)?.let {
+                    automationNamedText(page.project)?.let {
                         Fact(stringResource(R.string.automations_project), it)
                     }
                 }

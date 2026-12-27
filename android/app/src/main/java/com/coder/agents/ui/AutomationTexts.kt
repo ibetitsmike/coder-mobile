@@ -106,7 +106,7 @@ internal fun automationRunIcon(outcome: RunOutcome?): Int? = when (outcome) {
 }
 
 @Composable
-internal fun AutomationScheduleText(automation: Automation): String {
+internal fun automationScheduleText(automation: Automation): String {
     val context = LocalContext.current
     val locale = LocalConfiguration.current.locales[0]
     val clock24 = DateFormat.is24HourFormat(context)
@@ -143,9 +143,9 @@ internal fun AutomationScheduleText(automation: Automation): String {
 }
 
 @Composable
-internal fun AutomationScheduleLine(automation: Automation): String = when (automation.kind) {
+internal fun automationScheduleLine(automation: Automation): String = when (automation.kind) {
     AutomationKind.Schedule -> {
-        val schedule = AutomationScheduleText(automation)
+        val schedule = automationScheduleText(automation)
         automation.zone?.takeIf { it.isNotBlank() }?.let {
             stringResource(R.string.automations_schedule_with_zone, schedule, it)
         } ?: schedule
@@ -155,7 +155,7 @@ internal fun AutomationScheduleLine(automation: Automation): String = when (auto
 }
 
 @Composable
-internal fun AutomationDateText(automation: Automation, at: Instant, now: Instant): String {
+internal fun automationDateText(automation: Automation, at: Instant, now: Instant): String {
     val context = LocalContext.current
     val locale = LocalConfiguration.current.locales[0]
     val zone = if (automation.kind == AutomationKind.Event) ZoneId.systemDefault().id else automation.zone
@@ -165,7 +165,7 @@ internal fun AutomationDateText(automation: Automation, at: Instant, now: Instan
 }
 
 @Composable
-internal fun AutomationNextRunText(automation: Automation, at: Instant, now: Instant): String {
+internal fun automationNextRunText(automation: Automation, at: Instant, now: Instant): String {
     val context = LocalContext.current
     val locale = LocalConfiguration.current.locales[0]
     val clock24 = DateFormat.is24HourFormat(context)
@@ -175,14 +175,14 @@ internal fun AutomationNextRunText(automation: Automation, at: Instant, now: Ins
 }
 
 @Composable
-internal fun AutomationDetailText(automation: Automation, now: Instant): String? {
+internal fun automationDetailText(automation: Automation, now: Instant): String? {
     val detail = automation.detail()
     return when (detail) {
         null -> null
         is AutomationDetail.NextRun -> stringResource(R.string.automations_next_run,
-            AutomationDateText(automation, detail.at, now))
+            automationDateText(automation, detail.at, now))
         is AutomationDetail.FirstRun -> stringResource(R.string.automations_first_run,
-            AutomationDateText(automation, detail.at, now))
+            automationDateText(automation, detail.at, now))
         AutomationDetail.NoUpcomingRun -> stringResource(R.string.automations_no_upcoming)
         AutomationDetail.Paused -> stringResource(R.string.automations_paused)
         AutomationDetail.Ended -> stringResource(R.string.automations_ended)
@@ -190,7 +190,7 @@ internal fun AutomationDetailText(automation: Automation, now: Instant): String?
 }
 
 @Composable
-internal fun AutomationOutcomeText(run: AutomationRun?): String = automationOutcomeLabel(
+internal fun automationOutcomeText(run: AutomationRun?): String = automationOutcomeLabel(
     run,
     stringResource(R.string.automations_accepted),
     stringResource(R.string.automations_skipped),
@@ -199,14 +199,14 @@ internal fun AutomationOutcomeText(run: AutomationRun?): String = automationOutc
 )
 
 @Composable
-internal fun AutomationRunText(automation: Automation, run: AutomationRun?, now: Instant): String {
-    val outcome = AutomationOutcomeText(run)
-    val runTime = run?.at?.let { AutomationDateText(automation, it, now) }
+internal fun automationRunText(automation: Automation, run: AutomationRun?, now: Instant): String {
+    val outcome = automationOutcomeText(run)
+    val runTime = run?.at?.let { automationDateText(automation, it, now) }
     return if (runTime == null) outcome else stringResource(R.string.automations_run_time, outcome, runTime)
 }
 
 @Composable
-internal fun AutomationReasonText(reason: String?): String? {
+internal fun automationReasonText(reason: String?): String? {
     if (reason.isNullOrEmpty()) return null
     val resource = automationReasonResource(reason)
     return if (resource == null) automationReasonFallback(reason) else stringResource(resource)

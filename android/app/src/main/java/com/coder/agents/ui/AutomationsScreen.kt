@@ -209,11 +209,11 @@ private fun AutomationGroup(rows: List<Automation>, viewer: String, now: Instant
 private fun AutomationRow(automation: Automation, viewer: String, now: Instant, onOpen: (Automation) -> Unit) {
     val colors = CoderTheme.colors
     val type = CoderTheme.type
-    val schedule = AutomationScheduleLine(automation)
-    val detail = AutomationDetailText(automation, now)
+    val schedule = automationScheduleLine(automation)
+    val detail = automationDetailText(automation, now)
     val run = automation.lastRun
-    val runLine = AutomationRunText(automation, run, now)
-    val reason = AutomationReasonText(run?.reason)
+    val runLine = automationRunText(automation, run, now)
+    val reason = automationReasonText(run?.reason)
     val owner = if (automation.ownerId == viewer) null else {
         stringResource(R.string.automations_owner, automation.ownerName ?: automation.ownerId)
     }
@@ -249,7 +249,7 @@ internal fun AutomationRunLine(
 ) {
     val colors = CoderTheme.colors
     val type = CoderTheme.type
-    val runLine = AutomationRunText(automation, run, now)
+    val runLine = automationRunText(automation, run, now)
     val runColor = when (run?.runOutcome) {
         RunOutcome.Accepted -> colors.contentSuccess
         RunOutcome.Failed -> colors.contentDestructive
