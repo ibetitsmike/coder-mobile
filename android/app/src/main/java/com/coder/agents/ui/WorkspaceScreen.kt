@@ -215,7 +215,8 @@ internal fun WorkspaceScreen(
     val error = feed.failure
     val offline = !online || error?.deploymentUnreachable == true
     val offlineList = offline && query != WorkspaceQuery()
-    LaunchedEffect(feed, online) { feed.refresh() }
+    // The feed does not poll after a failure.
+    LaunchedEffect(feed, online) { if (!online || feed.failure != null) feed.refresh() }
     val filtered = query != WorkspaceQuery()
     val listed = selection.page?.let { id -> rows.firstOrNull { it.id == id } }
     // Stopping a workspace drops it from a list of running ones. Its page stays.
