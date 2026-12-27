@@ -432,25 +432,22 @@ struct GitViewSwitcher: View {
             let activeStateLabel = activeIndicator == nil ? nil : active?.state.label
             let activeTitle = active.map(model.segmentTitle) ?? ""
             Menu {
-                Picker(L10n.string("git.switchView"), selection: selection) {
-                    ForEach(items) { item in
-                        Label {
-                            Text(verbatim: item.itemPrimary)
-                            if let detail = Self.menuDetail(item) {
-                                Text(verbatim: detail)
-                            }
-                        } icon: {
-                            if let indicator = item.state.pullRequestIndicator,
-                               let image = UIImage(systemName: indicator.symbolName)?
-                                   .withTintColor(UIColor(indicator.color), renderingMode: .alwaysOriginal) {
-                                Image(uiImage: image)
-                            }
+                ForEach(items) { item in
+                    Toggle(isOn: Binding(
+                        get: { selection.wrappedValue == item.id },
+                        set: { _ in selection.wrappedValue = item.id }
+                    )) {
+                        Text(verbatim: item.itemPrimary)
+                        if let detail = Self.menuDetail(item) {
+                            Text(verbatim: detail)
                         }
-                        .tag(item.id)
+                        if let indicator = item.state.pullRequestIndicator,
+                           let image = UIImage(systemName: indicator.symbolName)?
+                               .withTintColor(UIColor(indicator.color), renderingMode: .alwaysOriginal) {
+                            Image(uiImage: image)
+                        }
                     }
                 }
-                .pickerStyle(.inline)
-                .labelsHidden()
             } label: {
                 HStack(spacing: 6) {
                     // The web's trigger pill: the state's glyph and label (`GitPanel.tsx:586-605`).

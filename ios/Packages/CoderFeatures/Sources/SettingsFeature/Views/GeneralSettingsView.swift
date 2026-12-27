@@ -233,7 +233,7 @@ struct PersonalInstructionsView: View {
     }
 }
 
-/// A menu picker with the web's help text under its title, like the switches.
+/// A menu picker with the web's help text below it, across the whole row.
 struct SettingsPickerRow<Value: Hashable>: View {
     let title: String
     let help: String
@@ -250,14 +250,23 @@ struct SettingsPickerRow<Value: Hashable>: View {
     }
 
     var body: some View {
-        Picker(selection: $selection) {
-            ForEach(options, id: \.self) { option in
-                Text(verbatim: label(option)).tag(option)
+        VStack(alignment: .leading, spacing: CoderMetrics.space4) {
+            Picker(selection: $selection) {
+                ForEach(options, id: \.self) { option in
+                    Text(verbatim: label(option)).tag(option)
+                }
+            } label: {
+                Text(title)
+                    .coderTextStyle(.rowTitle)
+                    .foregroundStyle(CoderColor.contentPrimary)
             }
-        } label: {
-            SettingsRowLabel(title: title, help: help)
+            .pickerStyle(.menu)
+            .accessibilityHint(help)
+            Text(help)
+                .coderTextStyle(.caption)
+                .foregroundStyle(CoderColor.contentSecondary)
+                .accessibilityHidden(true)
         }
-        .pickerStyle(.menu)
         .surfaceListRow()
     }
 }
