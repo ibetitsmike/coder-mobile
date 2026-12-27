@@ -1,5 +1,6 @@
 package com.coder.agents
 
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -170,7 +171,8 @@ internal fun sampleAutomations(screen: String): Pair<AutomationFeed, Session> {
 @Composable
 internal fun SampleAutomations(screen: String, onBack: () -> Unit) {
     val (feed, session) = remember(screen) { sampleAutomations(screen) }
-    AutomationsScreen(feed, session, viewer = "user", onBack = onBack)
+    AutomationsScreen(feed, session, viewer = "user", listState = remember { LazyListState() },
+        onOpen = {}, onBack = onBack)
 }
 
 @Composable
@@ -181,5 +183,5 @@ internal fun SampleAutomation(screen: String, onBack: () -> Unit) {
         AutomationPage(ref, feed, models = { sampleCatalog() }, projects = { sampleProjects() })
     }
     LaunchedEffect(feed) { feed.refresh() }
-    AutomationScreen(page, session, viewer = "user", onBack = onBack)
+    AutomationScreen(page, session, viewer = "user", onBack = onBack, onChat = {})
 }

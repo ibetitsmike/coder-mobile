@@ -19,6 +19,8 @@ class AutomationTextsTest {
         when (skeleton) {
             "MMMd" -> "MMM d"
             "yMMMd" -> "y MMM d"
+            "EEEEMMMd" -> "EEEE, MMM d"
+            "yEEEEMMMd" -> "y EEEE, MMM d"
             "hm" -> "h:mm a"
             "Hm" -> "HH:mm"
             else -> error(skeleton)
@@ -72,8 +74,7 @@ class AutomationTextsTest {
             val expected = case.optJSONObject("expected") ?: continue
             val automation = automation(case.getJSONObject("response"))
             val run = automation.lastRun
-            val actual = automationOutcomeLabel(run?.runOutcome, "Accepted", "Skipped", "Failed", "No runs yet",
-                run?.outcome.orEmpty())
+            val actual = automationOutcomeLabel(run, "Accepted", "Skipped", "Failed", "No runs yet")
             assertEquals("outcome at $index", expected.getString("last_run"), actual)
             val icon = when (expected.getString("last_run")) {
                 "Accepted" -> R.drawable.ic_check
@@ -87,6 +88,7 @@ class AutomationTextsTest {
 
     @Test fun `next run labels include the weekday in the schedule zone`() {
         val at = Instant.parse("2026-12-28T08:00:00Z")
-        assertEquals("Monday, Dec 28, 09:00", automationNextRunLabel(at, now, "Europe/Berlin", Locale.US, true, pattern))
+        assertEquals("Monday, Dec 28, 09:00", automationDateLabel(
+            at, now, "Europe/Berlin", Locale.US, true, pattern, weekday = true))
     }
 }

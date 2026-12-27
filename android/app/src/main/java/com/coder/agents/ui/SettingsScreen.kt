@@ -63,7 +63,7 @@ private enum class SettingsRoute { General, Agents, Skills, Compaction, Mcp, Sec
 
 @Composable
 internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollState,
-    selection: ChatSelection, onSwitch: () -> Unit, onSignOut: () -> Unit, onChat: (String) -> Unit = {}) {
+    selection: ChatSelection, onSwitch: () -> Unit, onSignOut: () -> Unit, onChat: (String) -> Unit) {
     var route by rememberSaveable { mutableStateOf<SettingsRoute?>(null) }
     if (selection.automations) {
         val feed = account.automations
@@ -80,7 +80,7 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
                 AutomationScreen(page, account.session, account.session.account.id,
                     onBack = { selection.automation = null }, onChat = onChat)
             } else {
-                AutomationsScreen(feed, account.session, account.session.account.id, onOpen = {
+                AutomationsScreen(feed, account.session, account.session.account.id, selection.automationsList, onOpen = {
                     selection.automation = AutomationRef(it.organizationId, it.id)
                 }) {
                     selection.automations = false

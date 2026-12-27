@@ -215,6 +215,7 @@ internal class ChatSelection {
     var workspaceId by mutableStateOf<String?>(null)
     var automations by mutableStateOf(false)
     var automation by mutableStateOf<AutomationRef?>(null)
+    val automationsList = LazyListState()
 
     val backToChats: Boolean
         get() = when {

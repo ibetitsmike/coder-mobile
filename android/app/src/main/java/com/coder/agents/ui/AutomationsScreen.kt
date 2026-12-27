@@ -14,10 +14,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
-import androidx.compose.runtime.retain.retain
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.coder.agents.R
 import com.coder.agents.automations.*
@@ -44,7 +45,8 @@ internal fun AutomationsScreen(
     feed: AutomationFeed,
     session: Session,
     viewer: String,
-    onOpen: (Automation) -> Unit = {},
+    listState: LazyListState,
+    onOpen: (Automation) -> Unit,
     onBack: () -> Unit,
 ) {
     val colors = CoderTheme.colors
@@ -61,7 +63,6 @@ internal fun AutomationsScreen(
     val loaded = feed.loaded
     val unavailable = feed.unavailable
     var search by remember(feed) { mutableStateOf(filter.search) }
-    val listState = retain(feed) { LazyListState() }
 
     LaunchedEffect(search) {
         delay(300)
@@ -80,41 +81,45 @@ internal fun AutomationsScreen(
             Text(stringResource(R.string.automations_title), Modifier.weight(1f).semantics { heading() },
                 style = type.heading)
         }
-        Text(stringResource(R.string.automations_intro), Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
-            style = type.bodySmall, color = colors.contentSecondary)
-
-        if (!unavailable) {
-            SearchField(search = search, onSearch = { search = it },
-                placeholder = stringResource(R.string.automations_search),
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
-            FlowRow(Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AgentChip(stringResource(R.string.automations_enabled), filter.enabled == true, onClick = {
-                    feed.filter = filter.copy(enabled = if (filter.enabled == true) null else true)
-                })
-                AgentChip(stringResource(R.string.automations_paused), filter.enabled == false, onClick = {
-                    feed.filter = filter.copy(enabled = if (filter.enabled == false) null else false)
-                })
-                AgentChip(stringResource(R.string.automations_mine), filter.mine, onClick = {
-                    feed.filter = filter.copy(mine = !filter.mine)
-                })
-            }
-        }
-        if (organizations.size > 1) {
-            val options = buildList {
-                add(AutomationOrganizationOption(null, stringResource(R.string.automations_all_organizations)))
-                organizations.forEach { add(AutomationOrganizationOption(it.id, it.name)) }
-            }
-            val current = options.firstOrNull { it.id == selectedOrganization } ?: options.first()
-            ChoiceField(stringResource(R.string.automations_organization), options, current, text = { it.name },
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-                onSelect = { feed.organization = it.id })
-        }
-
         PullToRefreshBox(isRefreshing = false, onRefresh = { scope.launch { feed.refresh() } },
             modifier = Modifier.weight(1f)) {
             LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(
                 start = 16.dp, end = 16.dp, top = 4.dp, bottom = 32.dp)) {
+                item(key = "intro") {
+                    Text(stringResource(R.string.automations_intro), Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+                        style = type.bodySmall, color = colors.contentSecondary)
+                }
+                if (!unavailable) {
+                    item(key = "search") {
+                        SearchField(search = search, onSearch = { search = it },
+                            placeholder = stringResource(R.string.automations_search),
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp))
+                    }
+                    item(key = "filters") {
+                        FlowRow(Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            AgentChip(stringResource(R.string.automations_enabled), filter.enabled == true, onClick = {
+                                feed.filter = filter.copy(enabled = if (filter.enabled == true) null else true)
+                            })
+                            AgentChip(stringResource(R.string.automations_paused), filter.enabled == false, onClick = {
+                                feed.filter = filter.copy(enabled = if (filter.enabled == false) null else false)
+                            })
+                            AgentChip(stringResource(R.string.automations_mine), filter.mine, onClick = {
+                                feed.filter = filter.copy(mine = !filter.mine)
+                            })
+                        }
+                    }
+                }
+                if (organizations.size > 1) item(key = "organization") {
+                    val options = buildList {
+                        add(AutomationOrganizationOption(null, stringResource(R.string.automations_all_organizations)))
+                        organizations.forEach { add(AutomationOrganizationOption(it.id, it.name)) }
+                    }
+                    val current = options.firstOrNull { it.id == selectedOrganization } ?: options.first()
+                    ChoiceField(stringResource(R.string.automations_organization), options, current, text = { it.name },
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
+                        onSelect = { feed.organization = it.id })
+                }
                 if (unavailable) {
                     item {
                         if (!online) AutomationError(stringResource(R.string.offline)) { scope.launch { feed.refresh() } }
@@ -166,7 +171,7 @@ internal fun AutomationsScreen(
                         if (organizationRows.isEmpty()) continue
                         if (multiple) item(key = "heading-${organization.id}") {
                             Text(organization.name, Modifier.padding(start = 12.dp, top = 18.dp, bottom = 8.dp)
-                                .semantics { heading() }, style = type.mono, color = colors.contentSecondary)
+                                .semantics { heading() }, style = type.label, color = colors.contentSecondary)
                         }
                         item(key = "group-${organization.id}") {
                             AutomationGroup(organizationRows, viewer, Instant.now(), onOpen)
@@ -207,22 +212,13 @@ private fun AutomationRow(automation: Automation, viewer: String, now: Instant, 
     val schedule = AutomationScheduleLine(automation)
     val detail = AutomationDetailText(automation, now)
     val run = automation.lastRun
-    val outcome = AutomationOutcomeText(run)
-    val runTime = run?.at?.let { AutomationDateText(automation, it, now) }
-    val runLine = if (runTime == null) outcome else stringResource(R.string.automations_run_time, outcome, runTime)
+    val runLine = AutomationRunText(automation, run, now)
     val reason = AutomationReasonText(run?.reason)
     val owner = if (automation.ownerId == viewer) null else {
         stringResource(R.string.automations_owner, automation.ownerName ?: automation.ownerId)
     }
     val description = listOfNotNull(automation.name, schedule, detail, runLine, reason, owner).joinToString("\n")
     val warning = automation.detail() == AutomationDetail.Paused || automation.detail() == AutomationDetail.Ended
-    val runColor = when (run?.runOutcome) {
-        RunOutcome.Accepted -> colors.contentSuccess
-        RunOutcome.Failed -> colors.contentDestructive
-        RunOutcome.Skipped -> colors.contentWarning
-        else -> colors.contentSecondary
-    }
-    val icon = automationRunIcon(run?.runOutcome)
     Column(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = { onOpen(automation) })
         .padding(horizontal = 16.dp, vertical = 12.dp)
         .semantics(mergeDescendants = true) { contentDescription = description }) {
@@ -232,11 +228,7 @@ private fun AutomationRow(automation: Automation, viewer: String, now: Instant, 
                 Text(schedule, Modifier.padding(top = 2.dp), style = type.bodySmall, color = colors.contentSecondary)
                 if (detail != null) Text(detail, Modifier.padding(top = 2.dp), style = type.bodySmall,
                     color = if (warning) colors.contentWarning else colors.contentSecondary)
-                Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.Top,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (icon != null) Icon(painterResource(icon), null, Modifier.size(16.dp), tint = runColor)
-                    Text(runLine, Modifier.weight(1f), style = type.bodySmall, color = runColor)
-                }
+                AutomationRunLine(automation, run, now, Modifier.padding(top = 4.dp))
                 if (reason != null) Text(reason, Modifier.padding(top = 4.dp), style = type.bodySmall,
                     color = colors.contentSecondary)
                 if (owner != null) Text(owner, Modifier.padding(top = 4.dp), style = type.caption,
@@ -245,5 +237,34 @@ private fun AutomationRow(automation: Automation, viewer: String, now: Instant, 
             Icon(painterResource(R.drawable.ic_conversation_chevron), null,
                 Modifier.padding(start = 8.dp).size(16.dp), tint = colors.contentSecondary)
         }
+    }
+}
+
+@Composable
+internal fun AutomationRunLine(
+    automation: Automation,
+    run: AutomationRun?,
+    now: Instant,
+    modifier: Modifier = Modifier,
+) {
+    val colors = CoderTheme.colors
+    val type = CoderTheme.type
+    val runLine = AutomationRunText(automation, run, now)
+    val runColor = when (run?.runOutcome) {
+        RunOutcome.Accepted -> colors.contentSuccess
+        RunOutcome.Failed -> colors.contentDestructive
+        RunOutcome.Skipped -> colors.contentWarning
+        else -> colors.contentSecondary
+    }
+    val icon = automationRunIcon(run?.runOutcome)
+    val density = LocalDensity.current
+    val iconSize = with(density) { 16.sp.toDp() }
+    val lineHeight = with(density) { type.bodySmall.lineHeight.toDp() }
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (icon != null) Box(Modifier.height(lineHeight), contentAlignment = Alignment.Center) {
+            Icon(painterResource(icon), null, Modifier.size(iconSize), tint = runColor)
+        }
+        Text(runLine, Modifier.weight(1f), style = type.bodySmall, color = runColor)
     }
 }

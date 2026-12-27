@@ -42,60 +42,30 @@ internal class AutomationPage(
 
     private val lock = Mutex()
     private var namesTarget: AutomationTarget? = null
-    private var modelDone = false
-    private var projectDone = false
-
-    private fun resetNames(target: AutomationTarget) {
-        namesTarget = target
-        model = null
-        project = null
-        modelDone = false
-        projectDone = false
-    }
 
     private suspend fun resolveNames(target: AutomationTarget) {
-        val previous = namesTarget
-        if (previous != target) {
-            if (previous is AutomationTarget.NewChat && target is AutomationTarget.NewChat) {
-                namesTarget = target
-                if (previous.model != target.model) {
-                    model = null
-                    modelDone = false
-                }
-                if (previous.project != target.project) {
-                    project = null
-                    projectDone = false
-                }
-            } else resetNames(target)
+        if (namesTarget != target) {
+            namesTarget = target
+            model = null
+            project = null
         }
-        if (target !is AutomationTarget.NewChat) {
-            modelDone = true
-            projectDone = true
-            return
-        }
-        if (!modelDone) {
+        if (target !is AutomationTarget.NewChat) return
+        if (model == null) {
             val id = target.model
             if (id == null) {
                 model = Named.Missing
-                modelDone = true
             } else try {
                 model = models(ref.organization).model(id)?.let { Named.Name(it.label) } ?: Named.Missing
-                modelDone = true
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
                 // A failed lookup stays unknown and is retried on the next round.
             }
         }
-        if (!projectDone) {
-            val id = target.project
-            if (id == null) {
-                // The target distinguishes an absent optional project from a missing one.
-                project = Named.Missing
-                projectDone = true
-            } else try {
-                project = projects().firstOrNull { it.id == id }?.let { Named.Name(it.name) } ?: Named.Missing
-                projectDone = true
+        val projectId = target.project
+        if (project == null && projectId != null) {
+            try {
+                project = projects().firstOrNull { it.id == projectId }?.let { Named.Name(it.name) } ?: Named.Missing
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -112,26 +82,18 @@ internal class AutomationPage(
             throw e
         } catch (e: Exception) {
             failure = e
-            gone = false
-            unavailable = false
-            return
+            null
         }
+        gone = found is AutomationFeed.Found.Deleted
+        unavailable = found is AutomationFeed.Found.Unavailable
+        if (found == null) return
         failure = null
         when (found) {
             is AutomationFeed.Found.Row -> {
-                gone = false
-                unavailable = false
                 automation = found.automation
                 resolveNames(found.automation.target)
             }
-            AutomationFeed.Found.Deleted -> {
-                gone = true
-                unavailable = false
-            }
-            AutomationFeed.Found.Unavailable -> {
-                gone = false
-                unavailable = true
-            }
+            AutomationFeed.Found.Deleted, AutomationFeed.Found.Unavailable -> Unit
         }
     }
 

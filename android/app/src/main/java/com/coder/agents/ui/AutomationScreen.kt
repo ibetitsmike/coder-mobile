@@ -17,6 +17,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.coder.agents.R
@@ -34,7 +35,7 @@ internal fun AutomationScreen(
     session: Session,
     viewer: String,
     onBack: () -> Unit,
-    onChat: (String) -> Unit = {},
+    onChat: (String) -> Unit,
 ) {
     val colors = CoderTheme.colors
     val type = CoderTheme.type
@@ -65,13 +66,9 @@ internal fun AutomationScreen(
                     if (!online) {
                         AutomationError(stringResource(R.string.offline)) { scope.launch { page.retry() } }
                     } else if (failure != null) {
-                        val organization = page.organizations.firstOrNull { it.id == page.ref.organization }
                         val message = if (failure.deploymentUnreachable) {
                             stringResource(R.string.unreachable, session.account.host)
-                        } else if (page.organizations.size == 1) {
-                            stringResource(R.string.automations_load_failed)
-                        } else stringResource(R.string.automations_load_failed_for,
-                            organization?.name ?: page.ref.organization)
+                        } else stringResource(R.string.automations_load_failed_one)
                         AutomationError(message) { scope.launch { page.retry() } }
                     }
                     if (automation == null) {
@@ -157,7 +154,7 @@ private fun AutomationNextRunsSection(automation: Automation, now: Instant) {
     DetailSection(stringResource(R.string.automations_next_runs)) {
         automation.nextRuns.forEachIndexed { index, at ->
             if (index > 0) HorizontalDivider(Modifier.padding(vertical = 4.dp),
-                thickness = androidx.compose.ui.unit.Dp.Hairline, color = colors.borderDefault)
+                thickness = Dp.Hairline, color = colors.borderDefault)
             Text(AutomationNextRunText(automation, at, now), Modifier.fillMaxWidth().padding(vertical = 8.dp),
                 style = CoderTheme.type.bodySmall)
         }
@@ -173,29 +170,12 @@ private fun AutomationLastRunSection(automation: Automation, now: Instant, onCha
         if (run == null) {
             Text(stringResource(R.string.automations_no_runs), Modifier.padding(vertical = 8.dp), style = type.body)
         } else {
-            val outcome = AutomationOutcomeText(run)
-            val runLine = run.at?.let {
-                stringResource(R.string.automations_run_time, outcome, AutomationDateText(automation, it, now))
-            } ?: outcome
-            val runColor = when (run.runOutcome) {
-                RunOutcome.Accepted -> colors.contentSuccess
-                RunOutcome.Failed -> colors.contentDestructive
-                RunOutcome.Skipped -> colors.contentWarning
-                else -> colors.contentSecondary
-            }
-            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                automationRunIcon(run.runOutcome)?.let {
-                    Icon(painterResource(it), null, Modifier.size(16.dp), tint = runColor)
-                }
-                Text(runLine, Modifier.weight(1f), style = type.bodySmall, color = runColor)
-            }
+            AutomationRunLine(automation, run, now, Modifier.padding(vertical = 8.dp))
             AutomationReasonText(run.reason)?.let {
                 Text(it, Modifier.padding(bottom = 8.dp), style = type.bodySmall, color = colors.contentSecondary)
             }
-            run.chatId?.let { id ->
-                val open: (() -> Unit)? = if (validResourceId(id)) ({ onChat(id) }) else null
-                DetailLink(stringResource(R.string.automations_open_chat), open,
+            run.chatId?.takeIf(::validResourceId)?.let { id ->
+                DetailLink(stringResource(R.string.automations_open_chat), { onChat(id) },
                     icon = { DetailIcon(R.drawable.ic_chat_list) }) {
                     DetailIcon(R.drawable.ic_conversation_chevron)
                 }
@@ -218,10 +198,16 @@ private fun AutomationTargetSection(automation: Automation, page: AutomationPage
         when (val target = automation.target) {
             is AutomationTarget.NewChat -> {
                 Text(stringResource(R.string.automations_new_chat), Modifier.padding(vertical = 8.dp), style = type.listTitle)
-                Fact(stringResource(R.string.automations_model), AutomationNamedText(page.model).orEmpty())
-                val resolvedProject = AutomationNamedText(page.project)
-                val project = if (target.project == null) stringResource(R.string.automations_none) else resolvedProject.orEmpty()
-                Fact(stringResource(R.string.automations_project), project)
+                AutomationNamedText(page.model)?.let {
+                    Fact(stringResource(R.string.automations_model), it)
+                }
+                if (target.project == null) {
+                    Fact(stringResource(R.string.automations_project), stringResource(R.string.automations_none))
+                } else {
+                    AutomationNamedText(page.project)?.let {
+                        Fact(stringResource(R.string.automations_project), it)
+                    }
+                }
             }
             is AutomationTarget.ExistingChat -> {
                 if (!target.readable) {

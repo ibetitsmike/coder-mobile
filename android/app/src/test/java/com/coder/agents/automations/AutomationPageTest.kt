@@ -169,6 +169,45 @@ class AutomationPageTest {
         assertEquals(0, projectCalls)
     }
 
+    @Test fun `a failed model lookup retries without asking for the project again`() = runTest {
+        var modelCalls = 0
+        var projectCalls = 0
+        val page = loadedPage(Server(row()), models = {
+            modelCalls++
+            if (modelCalls == 1) throw IOException("models offline")
+            catalog("model" to "Model")
+        }, projects = {
+            projectCalls++
+            listOf(ChatProject("project", "Project"))
+        })
+        page.retry()
+        assertNull(page.model)
+        assertEquals(Named.Name("Project"), page.project)
+        assertEquals(1, modelCalls)
+        assertEquals(1, projectCalls)
+        page.retry()
+        assertEquals(Named.Name("Model"), page.model)
+        assertEquals(2, modelCalls)
+        assertEquals(1, projectCalls)
+    }
+
+    @Test fun `a new target model asks for its name again`() = runTest {
+        var modelCalls = 0
+        val server = Server(row())
+        val page = loadedPage(server, models = {
+            modelCalls++
+            catalog("model" to "Model", "other" to "Other")
+        }, projects = {
+            listOf(ChatProject("project", "Project"))
+        })
+        page.retry()
+        assertEquals(Named.Name("Model"), page.model)
+        server.row = row(model = "other")
+        page.retry()
+        assertEquals(Named.Name("Other"), page.model)
+        assertEquals(2, modelCalls)
+    }
+
     @Test fun `canceling a poll leaves the last state and failure unchanged`() = runTest {
         val server = Server(row())
         val page = loadedPage(server)

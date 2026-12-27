@@ -14,6 +14,7 @@
     <string name="automations_no_matches_description">Try adjusting your search or filters.</string>
     <string name="automations_load_failed">Could not load automations.</string>
     <string name="automations_load_failed_for">Could not load automations for %1$s.</string>
+    <string name="automations_load_failed_one">Could not load this automation.</string>
     <string name="automations_schedule_unavailable">Schedule unavailable</string>
     <string name="automations_every_day">Every day</string>
     <string name="automations_weekdays">Weekdays</string>
