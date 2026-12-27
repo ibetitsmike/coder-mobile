@@ -31,7 +31,7 @@ final class ProtectedData: Sendable {
 final class CopyAccess {
     private let library: SavedCopiesLibrary
     private let isDataAvailable: @MainActor () -> Bool
-    private let keeping: @MainActor () -> Set<String>
+    private let keeping: @MainActor () -> Set<String>?
     private var accountFolder: String?
     private var openStore: SavedCopies?
     private var cleanupTask: Task<Void, Never>?
@@ -42,7 +42,7 @@ final class CopyAccess {
     private(set) var openFolder: String?
 
     init(library: SavedCopiesLibrary, isDataAvailable: @escaping @MainActor () -> Bool,
-        isInFront: Bool, keeping: @escaping @MainActor () -> Set<String>) {
+        isInFront: Bool, keeping: @escaping @MainActor () -> Set<String>?) {
         self.library = library
         self.isDataAvailable = isDataAvailable
         self.keeping = keeping
@@ -50,7 +50,7 @@ final class CopyAccess {
         update()
     }
 
-    static func live(keeping: @escaping @MainActor () -> Set<String>) -> CopyAccess {
+    static func live(keeping: @escaping @MainActor () -> Set<String>?) -> CopyAccess {
         ProtectedData.shared.start()
         let root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("copies")
@@ -99,27 +99,31 @@ final class CopyAccess {
     }
 
     private func update() {
-        let shouldOpen = accountFolder != nil && isInFront && !isAppLocked && isDataAvailable()
-        guard shouldOpen else {
-            if let openStore {
-                openStore.close()
-                self.openStore = nil
-                openFolder = nil
-            }
-            return
+        let dataAvailable = isDataAvailable()
+        let shouldOpen = accountFolder != nil && isInFront && !isAppLocked && dataAvailable
+        if !shouldOpen, let openStore {
+            openStore.close()
+            self.openStore = nil
+            openFolder = nil
         }
+        guard isInFront && dataAvailable else { return }
         if cleanupTask != nil { return }
         guard cleanedUp else {
             // Never from a background start, where the phone can be locked, and before any store opens.
+            // After a reinstall nobody is signed in, and that is when old keys are left.
             cleanupTask = Task {
-                await library.cleanUp(keeping: keeping())
+                guard let folders = keeping() else {
+                    cleanupTask = nil
+                    return
+                }
+                await library.cleanUp(keeping: folders)
                 cleanupTask = nil
                 cleanedUp = true
                 update()
             }
             return
         }
-        guard let folder = accountFolder, openFolder != folder else { return }
+        guard let folder = accountFolder, !isAppLocked, openFolder != folder else { return }
         let store = library.store(folder)
         store.open()
         openStore = store

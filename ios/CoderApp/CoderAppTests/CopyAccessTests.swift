@@ -216,6 +216,52 @@ struct CopyAccessTests {
         #expect((await keptStore.read("chat"))?.data == Data(kept.utf8))
     }
 
+    @Test func cleansUpWithoutAnAccount() async throws {
+        let fixture = try CopyFixture()
+        defer { fixture.cleanUp() }
+        let leftover = "leftover"
+        let store = fixture.library.store(leftover)
+        store.open()
+        #expect(await store.write("chat", Data("payload".utf8)))
+        await store.close().value
+        let orphan = "orphan"
+        try fixture.items.write(Data("key".utf8), folder: orphan)
+
+        let access = CopyAccess(library: fixture.library, isDataAvailable: { true }, isInFront: true,
+            keeping: { [] })
+        access.isAppLocked = true
+        access.setAccount(nil)
+        await waitFor {
+            let folders = (try? fixture.items.folders()) ?? []
+            return !FileManager.default.fileExists(atPath: fixture.root.appendingPathComponent(leftover).path)
+                && folders.isEmpty
+        }
+        #expect(access.openFolder == nil)
+        #expect(!FileManager.default.fileExists(atPath: fixture.root.appendingPathComponent(leftover).path))
+        #expect(try fixture.items.folders().isEmpty)
+    }
+
+    @Test func nothingIsCleanedUpWhenTheAccountsAreUnknown() async throws {
+        let fixture = try CopyFixture()
+        defer { fixture.cleanUp() }
+        let folder = "account"
+        let store = fixture.library.store(folder)
+        store.open()
+        #expect(await store.write("chat", Data("payload".utf8)))
+        await store.close().value
+
+        let access = CopyAccess(library: fixture.library, isDataAvailable: { true }, isInFront: true,
+            keeping: { nil })
+        access.isAppLocked = false
+        access.setAccount(folder)
+        await Task.yield()
+        #expect(FileManager.default.fileExists(atPath: fixture.root.appendingPathComponent(folder).path))
+        #expect(access.openFolder == nil)
+        store.open()
+        #expect((await store.read("chat"))?.data == Data("payload".utf8))
+        await store.close().value
+    }
+
     @Test func changingTheAccountClosesTheOldStore() async throws {
         let fixture = try CopyFixture()
         defer { fixture.cleanUp() }

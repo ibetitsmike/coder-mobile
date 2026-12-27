@@ -413,7 +413,7 @@ final class AppModel {
         prefill: LaunchArguments.deploymentURL ?? "",
         copies: { model in
             CopyAccess.live(keeping: { [weak model] in
-                guard let model else { return Set() }
+                guard let model else { return nil }
                 return Set(model.auth.accounts.accounts.filter { !$0.signedOut }.map { AppModel.copiesFolder($0) })
             })
         }
