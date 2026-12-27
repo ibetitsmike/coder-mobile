@@ -64,15 +64,17 @@ public actor SavedChatList {
         return Set(ids.filter { files.contains("chat:\($0)") })
     }
 
-    public func openedChats(besides ids: Set<String>) async -> [Chat] {
+    public func openedChats(besides rows: [Chat]) async -> [Chat] {
         await copies.opened()
         guard let opened = await readList("opened") else { return [] }
         let chats = opened.chats
+        let ids = Set(rows.flatMap { [$0.id] + $0.children.map(\.id) })
         let keptIDs = await copied(Set(chats.map(\.id)))
         let added = chats.filter {
             !$0.archived && !ids.contains($0.id) && keptIDs.contains($0.id)
         }
-        let rowIDs = ids.union(added.map(\.id))
+        // Two levels are shown, so a parent that is only a child inside a row cannot nest a row.
+        let rowIDs = Set(rows.map(\.id)).union(added.map(\.id))
         return added.map { chat -> Chat in
             var chat = chat
             if let parentID = chat.parentChatID, !rowIDs.contains(parentID) {
@@ -89,20 +91,11 @@ public actor SavedChatList {
         guard let confirmedAt = page?.confirmedAt ?? opened?.confirmedAt else { return nil }
         let pageChats = page?.chats ?? []
         let storedOpened = opened?.chats ?? []
-        let pageIDs = Set(pageChats.flatMap { [$0.id] + $0.children.map(\.id) })
         let all = pageChats + storedOpened
         let ids = Set(all.flatMap { [$0.id] + $0.children.map(\.id) })
         let keptIDs = await copied(ids)
-        let added = await openedChats(besides: pageIDs)
-        let rowIDs = Set((pageChats + added).map(\.id))
-        let addedRows = added.map { chat -> Chat in
-            var chat = chat
-            if let parentID = chat.parentChatID, !rowIDs.contains(parentID) {
-                chat.parentChatID = nil
-            }
-            return chat
-        }
-        let chats = pageChats + addedRows
+        let added = await openedChats(besides: pageChats)
+        let chats = pageChats + added
         let kept = Set(chats.flatMap { [$0.id] + $0.children.map(\.id) }
             .filter { keptIDs.contains($0) })
         return Rows(chats: chats, kept: kept, confirmedAt: confirmedAt)

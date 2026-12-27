@@ -554,9 +554,8 @@ public final class AgentsListModel {
         guard let list = savedList() else { return }
         let key = QueryKey.chatList(Self.defaultParams)
         if let pages = cache.data(key, as: ChatPages.self), !isListSaved {
-            let rows = pages.pages.joined()
-            let ids = Set(rows.flatMap { [$0.id] + $0.children.map(\.id) })
-            let added = await list.openedChats(besides: ids).filter {
+            let rows = Array(pages.pages.joined())
+            let added = await list.openedChats(besides: rows).filter {
                 cache.data(.chatEntity(chatID: $0.id), as: Chat.self)?.archived != true
             }
             if isOffline, !added.isEmpty {

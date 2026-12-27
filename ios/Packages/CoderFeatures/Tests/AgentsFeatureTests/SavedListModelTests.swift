@@ -454,6 +454,36 @@ private final class Gate: Sendable {
         try await waitFor { model.chats?.map(\.id) == ["a"] && !model.isListSaved }
     }
 
+    @Test func aSavedSubAgentOfASubAgentIsReachable() async throws {
+        let (copies, folder) = try makeCopies()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let root = makeChat(
+            id: "root",
+            updatedAt: "2026-06-15T11:00:00Z",
+            extra: ["children": [chatObject(id: "child", updatedAt: "2026-06-15T11:00:00Z")]]
+        )
+        let deep = makeChat(
+            id: "deep",
+            updatedAt: "2026-06-15T11:00:00Z",
+            extra: ["parent_chat_id": "child"]
+        )
+        _ = await copies.write("chat:deep", Data("x".utf8))
+        let list = SavedChatList(copies: copies)
+        await list.savePage([root])
+        await list.opened(deep)
+        let (stream, continuation) = AsyncStream<RealtimeEvent>.makeStream()
+        let model = makeModel(chats: { [root] }, savedList: list, watch: { stream })
+        model.start()
+        try await waitFor { model.chats?.map(\.id) == ["root"] && !model.isListSaved }
+        #expect(model.chats?.first?.children.map(\.id) == ["child"])
+
+        continuation.yield(disconnected(true))
+        try await waitFor {
+            model.chats?.map(\.id) == ["root", "deep"]
+                && model.chats?.first { $0.id == "deep" }?.parentChatID == nil
+        }
+    }
+
     @Test func aFilteredRowKnowsItsCopy() async throws {
         let (copies, folder) = try makeCopies()
         defer { try? FileManager.default.removeItem(at: folder) }

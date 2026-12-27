@@ -219,6 +219,25 @@ struct WorkspaceBatchRunnerTests {
         #expect(Set(fleet.log.calls.filter { $0.hasPrefix("stop") }) == ["stop a", "stop c"])
     }
 
+    @Test func offlineNothingIsEligible() async throws {
+        let fleet = Fleet([try batchWorkspace("a", .running), try batchWorkspace("b", .running)])
+        let batch = await makeBatch(fleet)
+        selectAll(batch)
+        #expect(batch.eligible(.stop).count == 2)
+        let selected = batch.selection
+
+        batch.actions.isServerUnreachable = { true }
+        #expect(batch.eligible(.stop).isEmpty)
+        #expect(batch.eligible(.favorite).isEmpty)
+        #expect(batch.eligible(.delete).isEmpty)
+        batch.confirmStop()
+        #expect(!fleet.log.calls.contains { $0.hasPrefix("stop") })
+
+        batch.actions.isServerUnreachable = { false }
+        #expect(batch.eligible(.stop).count == 2)
+        #expect(batch.selection == selected)
+    }
+
     @Test("A partial failure keeps the failed rows checked, with their errors and a summary")
     func partialFailure() async throws {
         let fleet = Fleet(try stopped(3))

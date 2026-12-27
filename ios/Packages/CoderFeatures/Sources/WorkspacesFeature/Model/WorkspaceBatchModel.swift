@@ -164,6 +164,7 @@ public final class WorkspaceBatchModel {
     }
 
     public func eligible(_ action: WorkspaceBatchAction) -> [Workspace] {
+        guard !actions.isOffline else { return [] }
         if action == .delete && !allowsDelete { return [] }
         return WorkspaceBatchEligibility.eligible(
             action, in: selectedWorkspaces, isOwner: actions.isOwner, currentUserID: actions.currentUserID, busy: busy
