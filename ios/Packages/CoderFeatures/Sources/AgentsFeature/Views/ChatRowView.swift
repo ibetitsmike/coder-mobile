@@ -1,6 +1,7 @@
 import CoderModels
 import DesignKit
 import SwiftUI
+import UIKit
 
 /// One chat row (docs/10 screen 07 row anatomy, docs/06 section 3).
 struct ChatRowView: View {
@@ -16,6 +17,8 @@ struct ChatRowView: View {
     let fixedSubtitle: String?
     /// The project tag of a chat listed outside its project (DECISIONS.md O7).
     let projectName: String?
+    let isStale: Bool
+    let isMissing: Bool
 
     @State private var summaryGate: TurnSummaryGate
     @Environment(\.isShortCompact) private var isShortCompact
@@ -30,7 +33,9 @@ struct ChatRowView: View {
         isExpanded: Bool?,
         onToggleExpanded: @escaping () -> Void,
         fixedSubtitle: String? = nil,
-        projectName: String? = nil
+        projectName: String? = nil,
+        isStale: Bool = false,
+        isMissing: Bool = false
     ) {
         self.chat = chat
         self.isActive = isActive
@@ -40,19 +45,32 @@ struct ChatRowView: View {
         self.onToggleExpanded = onToggleExpanded
         self.fixedSubtitle = fixedSubtitle
         self.projectName = projectName
-        _summaryGate = State(initialValue: TurnSummaryGate(isStreaming: chat.status == .running, summary: chat.lastTurnSummary))
+        self.isStale = isStale
+        self.isMissing = isMissing
+        _summaryGate = State(initialValue: TurnSummaryGate(
+            isStreaming: chat.status == .running && !isStale,
+            summary: chat.lastTurnSummary
+        ))
     }
 
-    private var isStreaming: Bool { chat.status == .running }
+    private var isStreaming: Bool { chat.status == .running && !isStale }
+
+    private var missingText: String? {
+        guard isMissing else { return nil }
+        let key = UIDevice.current.userInterfaceIdiom == .pad ? "row.notSaved.ipad" : "row.notSaved"
+        return L10n.string(key)
+    }
 
     private var content: ChatRowContent {
         var content = ChatRowContent(
             chat: chat,
             isActive: isActive,
             displayedTurnSummary: summaryGate.displayed(isStreaming: isStreaming, summary: chat.lastTurnSummary),
-            modelName: modelName
+            modelName: modelName,
+            isStale: isStale,
+            missingText: missingText
         )
-        if let fixedSubtitle {
+        if let fixedSubtitle, !isMissing {
             content.subtitle = fixedSubtitle
             content.subtitleIsError = false
         }
@@ -88,6 +106,7 @@ struct ChatRowView: View {
             }
             if let isExpanded { disclosure(isExpanded) }
         }
+        .opacity(isMissing ? 0.6 : 1)
         .onChange(of: isStreaming) { summaryGate.update(isStreaming: isStreaming, summary: chat.lastTurnSummary) }
         .onChange(of: chat.lastTurnSummary) { summaryGate.update(isStreaming: isStreaming, summary: chat.lastTurnSummary) }
         .task(id: summaryGate.isStale(isStreaming: isStreaming, summary: chat.lastTurnSummary)) {

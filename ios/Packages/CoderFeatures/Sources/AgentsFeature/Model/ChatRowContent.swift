@@ -25,15 +25,25 @@ public struct ChatRowContent: Equatable, Sendable {
     ///   - displayedTurnSummary: `last_turn_summary` after the stale rule
     ///     (`TurnSummaryGate`).
     ///   - modelName: `ChatModelNames.name(for:)`.
-    public init(chat: Chat, isActive: Bool, displayedTurnSummary: String?, modelName: String?) {
+    ///   - isStale: the server has not confirmed the row, so nothing in it may look live
+    ///   - missingText: the chat has no copy, and the server cannot be reached
+    public init(
+        chat: Chat,
+        isActive: Bool,
+        displayedTurnSummary: String?,
+        modelName: String?,
+        isStale: Bool = false,
+        missingText: String? = nil
+    ) {
         title = chat.title
-        status = chat.status
+        status = isStale && chat.status == .running ? .waiting : chat.status
         let errorReason = chat.status == .error ? chat.lastError?.message.nilIfEmpty : nil
         let streamingSubtitle = chat.status == .running
             ? modelName.map { L10n.format("row.subtitle.streaming", $0) }
             : nil
-        subtitle = errorReason ?? streamingSubtitle ?? displayedTurnSummary ?? modelName
-        subtitleIsError = errorReason != nil
+        let staleSubtitle = isStale && chat.status == .running ? L10n.string("row.wasWorking") : nil
+        subtitle = missingText ?? staleSubtitle ?? errorReason ?? streamingSubtitle ?? displayedTurnSummary ?? modelName
+        subtitleIsError = missingText == nil && errorReason != nil
 
         // `statusConfig.ts:105-107`, `ChatNodePRIcon.tsx:15-49`.
         let pullRequests = (chat.diffStatuses ?? []).filter { !($0.pullRequestState ?? "").isEmpty }

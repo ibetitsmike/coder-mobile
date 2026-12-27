@@ -364,6 +364,28 @@
         }
       }
     },
+    "offline.line": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Offline."
+          }
+        }
+      }
+    },
+    "offline.saved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Offline. Saved %@."
+          }
+        }
+      }
+    },
     "pr.closed": {
       "extractionState": "manual",
       "localizations": {

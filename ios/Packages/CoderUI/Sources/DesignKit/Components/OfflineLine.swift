@@ -1,0 +1,26 @@
+import Foundation
+import SwiftUI
+
+/// What is on screen can be old (DECISIONS.md P82). savedAt is when the server last confirmed it.
+public struct OfflineLine: View {
+    let savedAt: Date?
+
+    public init(savedAt: Date?) {
+        self.savedAt = savedAt
+    }
+
+    public nonisolated static func text(savedAt: Date?, now: Date) -> String {
+        guard let savedAt else { return DK.string("offline.line") }
+        let referenceDate = now.timeIntervalSince(savedAt) < 1 ? now.addingTimeInterval(-1) : savedAt
+        let style = Date.AnchoredRelativeFormatStyle(anchor: referenceDate, presentation: .numeric, unitsStyle: .wide)
+        return DK.format("offline.saved", style.format(now))
+    }
+
+    public var body: some View {
+        TimelineView(.everyMinute) { timeline in
+            Label(Self.text(savedAt: savedAt, now: timeline.date), systemImage: "wifi.slash")
+                .coderTextStyle(.caption)
+                .foregroundStyle(CoderColor.contentSecondary)
+        }
+    }
+}
