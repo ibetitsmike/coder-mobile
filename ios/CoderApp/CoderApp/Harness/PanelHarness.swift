@@ -30,7 +30,7 @@ enum PanelHarness {
     /// `preferences` keeps what it holds: the panel restores its tabs from it.
     /// `lifecycleLater` is the agent's next lifecycle state, which the
     /// workspace watch delivers 3 s after it opens.
-    static func panel(terminals: Bool = false, workspaceMenu: Bool = false, workspaceName: String = "coder-dev-jordan", diff unifiedDiff: String = workingDiff, diffError: APIError? = nil, pullRequests: [[String: Any]]? = nil, terminal: TerminalService = sampleTerminal, agentStatus: String = "connected", lifecycle: String = "ready", lifecycleLater: String? = nil, preferences saved: PanelPreferences? = nil) -> ChatPanelModel {
+    static func panel(terminals: Bool = false, workspaceMenu: Bool = false, workspaceName: String = "coder-dev-jordan", diff unifiedDiff: String = workingDiff, diffError: APIError? = nil, localFiles: LocalFileReader? = nil, pullRequests: [[String: Any]]? = nil, terminal: TerminalService = sampleTerminal, agentStatus: String = "connected", lifecycle: String = "ready", lifecycleLater: String? = nil, preferences saved: PanelPreferences? = nil) -> ChatPanelModel {
         let now = Date()
         let status: [String: Any] = [
             "chat_id": ConversationHarness.chatID, "remote_origin": origin, "git_branch": branch,
@@ -62,7 +62,7 @@ enum PanelHarness {
             preferences.write("agents.default-terminal-hidden.\(chat.id)", "true")
             preferences.write("agents.right-panel-tabs.\(chat.id)", sampleTerminalTabs)
         }
-        let git = GitPanelModel(chatID: chat.id, cache: cache, watcher: watcher, preferences: preferences) { _, _ in
+        let git = GitPanelModel(chatID: chat.id, cache: cache, watcher: watcher, preferences: preferences, localFiles: localFiles) { _, _ in
             if let diffError { throw diffError }
             return diff
         }
