@@ -40,7 +40,7 @@ final class ChatScreenModels {
             service: .live(client: session.client, chatID: chatID),
             cache: session.cache,
             registry: session.chatStores,
-            copies: session.chatCopies
+            copies: { [weak session] in session?.chatCopies }
         )
         composer = ComposerModel(
             conversation: conversation,

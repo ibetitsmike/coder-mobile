@@ -122,6 +122,8 @@ public final class ChatStoreRegistry {
 
     private var entries: [String: Entry] = [:]
     private var running: [ObjectIdentifier: ConversationModel] = [:]
+    private var saving: [String: Task<Void, Never>] = [:]
+    private var refused: Set<String> = []
     private let retention: TimeInterval
     private let now: () -> Date
 
@@ -136,6 +138,30 @@ public final class ChatStoreRegistry {
 
     func ended(_ model: ConversationModel) {
         running.removeValue(forKey: ObjectIdentifier(model))
+    }
+
+    func isRefused(_ chatID: String) -> Bool {
+        refused.contains(chatID)
+    }
+
+    func setRefused(_ chatID: String, _ value: Bool) {
+        if value {
+            refused.insert(chatID)
+        } else {
+            refused.remove(chatID)
+        }
+    }
+
+    /// Writes and deletions of one chat's copy run in order, also across visits.
+    @discardableResult
+    func enqueue(_ chatID: String, _ work: @escaping @Sendable () async -> Void) -> Task<Void, Never> {
+        let previous = saving[chatID]
+        let task = Task {
+            await previous?.value
+            await work()
+        }
+        saving[chatID] = task
+        return task
     }
 
     /// Writes every open chat, for when the app leaves the front.
@@ -200,7 +226,7 @@ public final class ConversationModel {
     @ObservationIgnored private let service: ConversationService
     @ObservationIgnored private let cache: QueryCache
     @ObservationIgnored private let registry: ChatStoreRegistry
-    @ObservationIgnored private let copies: SavedCopies?
+    @ObservationIgnored private let copies: @MainActor () -> SavedCopies?
     /// The chat stream opened (true) or closed (false). The server marks the
     /// chat read at both (`exp_chats.go:4076-4081`).
     @ObservationIgnored public var onStreamConnection: (@MainActor (Bool) -> Void)?
@@ -244,8 +270,6 @@ public final class ConversationModel {
     @ObservationIgnored private var confirmedAt: Date?
     @ObservationIgnored private var lastStatus: ChatStatus?
     @ObservationIgnored private var hasSaved = false
-    @ObservationIgnored private var isRefused = false
-    @ObservationIgnored private var saving: Task<Void, Never>?
     /// The stream stopped after updates that do not decode (`streamFailure`).
     public private(set) var isStreamStopped = false
     /// Page state for collapsed steps (`ConversationTimeline.tsx:433-441`).
@@ -258,7 +282,10 @@ public final class ConversationModel {
     public var harnessExpandsBlocks = false
     #endif
 
-    public init(chatID: String, service: ConversationService, cache: QueryCache, registry: ChatStoreRegistry, copies: SavedCopies? = nil) {
+    public init(
+        chatID: String, service: ConversationService, cache: QueryCache, registry: ChatStoreRegistry,
+        copies: @escaping @MainActor () -> SavedCopies? = { nil }
+    ) {
         self.chatID = chatID
         self.service = service
         self.cache = cache
@@ -272,7 +299,8 @@ public final class ConversationModel {
     /// Writes the chat as it is now. The task is not part of the visit, whose end would cancel it.
     @discardableResult
     public func saveCopy() -> Task<Void, Never>? {
-        guard let copies, let store, let chat, isConfirmed, !isRefused, !store.isFromAnotherBuild else { return nil }
+        guard let copies = copies(), let store, let chat, isConfirmed, !registry.isRefused(chatID),
+              !store.isFromAnotherBuild else { return nil }
         let state = store.state
         var copiedChat = chat
         copiedChat.status = store.chatStatus ?? lastStatus ?? copiedChat.status
@@ -280,9 +308,7 @@ public final class ConversationModel {
         let at = isConnected ? nil : confirmedAt
         hasSaved = true
         let name = copyName
-        let previous = saving
-        let task = Task {
-            await previous?.value
+        return registry.enqueue(chatID) {
             let data = await Task.detached {
                 ChatCopy(state: state, chat: snapshot)?.encoded()
             }.value
@@ -292,8 +318,6 @@ public final class ConversationModel {
                 await copies.delete(name)
             }
         }
-        saving = task
-        return task
     }
 
     public var chat: Chat? { cache.data(chatKey, as: Chat.self) }
@@ -561,6 +585,12 @@ public final class ConversationModel {
         registry.ended(self)
     }
 
+    private var chatLoadFailed: Bool {
+        let chatState = chatQueryState
+        return chatState.status == .error
+            && (chat == nil || (chatState.error as? APIError)?.status == 403)
+    }
+
     /// What the page shows, in the web's order (`AgentChatPage.tsx:813-851`).
     public var pageState: PageState {
         let chatState = chatQueryState
@@ -570,8 +600,6 @@ public final class ConversationModel {
         // The web reads a 404 only from the first load and keeps a page whose
         // record later 404s; here a record gone while open is not found too.
         if chatState.status == .error, (chatState.error as? APIError)?.status == 404 { return .notFound }
-        let chatLoadFailed = chatState.status == .error
-            && (chat == nil || (chatState.error as? APIError)?.status == 403)
         var messagesError: (any Error)?
         if case .failed(let error) = loadState { messagesError = error }
         if chatLoadFailed || messagesError != nil {
@@ -590,7 +618,7 @@ public final class ConversationModel {
     }
 
     private func retryChatRecord() async {
-        guard chatQueryState.status == .error, chat == nil else { return }
+        guard chatLoadFailed else { return }
         await cache.refetch(chatKey)
     }
 
@@ -636,7 +664,7 @@ public final class ConversationModel {
     }
 
     private func openCopy() async -> Bool {
-        guard let copies else { return false }
+        guard let copies = copies() else { return false }
         await copies.opened()
         guard let saved = await copies.read(copyName) else { return false }
         guard let copy = await Task.detached(operation: { ChatCopy.decode(saved.data) }).value else {
@@ -814,16 +842,14 @@ public final class ConversationModel {
 
     private func accessChecked(_ error: (any Error)?) {
         if error == nil {
-            isRefused = false
+            registry.setRefused(chatID, false)
             return
         }
         guard let status = (error as? APIError)?.status, status == 403 || status == 404 else { return }
-        isRefused = true
-        guard let copies else { return }
-        let previous = saving
+        registry.setRefused(chatID, true)
+        guard let copies = copies() else { return }
         let name = copyName
-        saving = Task {
-            await previous?.value
+        registry.enqueue(chatID) {
             await copies.delete(name)
         }
     }

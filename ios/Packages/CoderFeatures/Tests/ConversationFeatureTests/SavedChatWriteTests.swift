@@ -40,13 +40,17 @@ private func makeSharedModel(
                 }
             }
         ),
-        cache: QueryCache(), registry: registry, copies: copies
+        cache: QueryCache(), registry: registry, copies: { copies }
     )
 }
 
 @MainActor
 @Suite struct SavedChatWriteTests {
     private let open = SavedChatOpenTests()
+
+    @MainActor private final class CopiesBox {
+        var value: SavedCopies?
+    }
 
     private func saved(_ copies: SavedCopies, chatID: String) async -> (copy: ChatCopy, confirmedAt: Date)? {
         guard let saved = await copies.read("chat:\(chatID)") else { return nil }
@@ -432,4 +436,110 @@ private func makeSharedModel(
         #expect(registry.saveCopies().isEmpty)
     }
 
+    @Test func aChatOpenedWithTheSettingOffIsSavedAfterItIsTurnedOn() async throws {
+        let (copies, folder) = try open.makeCopies()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let chat = try open.chat()
+        let page = open.makePage(chatID: chat.id, messageIDs: [10, 11], version: 4)
+        let currentCopies = CopiesBox()
+        let model = ConversationModel(
+            chatID: chat.id,
+            service: ConversationService(
+                getChat: { chat },
+                fetchMessages: { _, _, _ in page },
+                streamEvents: { _, _ in AsyncStream { _ in } }
+            ),
+            cache: QueryCache(), registry: ChatStoreRegistry(), copies: { currentCopies.value }
+        )
+        let run = Task { await model.run() }
+        defer { run.cancel() }
+        try await open.until { model.store?.state.orderedMessageIDs == open.ids(page) }
+        #expect(model.saveCopy() == nil)
+        #expect(await copies.read("chat:\(chat.id)") == nil)
+        currentCopies.value = copies
+        await model.saveCopy()?.value
+        let saved = try #require(await saved(copies, chatID: chat.id))
+        #expect(saved.copy.page.messages.map(\.id).sorted() == open.ids(page))
+        currentCopies.value = nil
+        #expect(model.saveCopy() == nil)
+    }
+
+    @Test func tryAgainReadsARefusedRecordAgain() async throws {
+        let (copies, folder) = try open.makeCopies()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let chat = try open.chat()
+        let page = try open.savedPage()
+        try await open.writeCopy(copies, chat: chat, page: page)
+        let refusal = APIError.http(
+            status: 403, response: APIErrorResponse(message: "Chat refused."), body: nil
+        )
+        let script = SavedChatScript()
+        let refuse = SavedChatGate()
+        defer { refuse.release() }
+        let model = open.makeModel(
+            chat: chat, copies: copies, script: script,
+            getChat: { call in
+                if call == 0 {
+                    await refuse.wait()
+                    throw refusal
+                }
+                return chat
+            },
+            fetchMessages: { _, _, _, _ in throw URLError(.notConnectedToInternet) },
+            events: { _ in [] }
+        )
+        let run = Task { await model.run() }
+        defer { run.cancel() }
+        try await open.until { model.store?.savedAt == savedChatDate }
+        refuse.release()
+        try await open.until { model.pageState == .failed(message: "Chat refused.", detail: nil) }
+        let calls = script.chatCallCount
+        await model.retry()
+        #expect(model.pageState == .loaded)
+        #expect(script.chatCallCount == calls + 1)
+    }
+
+    @Test func aRefusalWinsOverTheWriteOfAnEarlierVisit() async throws {
+        let (copies, folder) = try open.makeCopies()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let chat = try open.chat()
+        let page = open.makePage(chatID: chat.id, messageIDs: Array(1...400), version: 4)
+        let registry = ChatStoreRegistry()
+        let first = ConversationModel(
+            chatID: chat.id,
+            service: ConversationService(
+                getChat: { chat },
+                fetchMessages: { _, _, _ in page },
+                streamEvents: { _, _ in AsyncStream { _ in } }
+            ),
+            cache: QueryCache(), registry: registry, copies: { copies }
+        )
+        let firstRun = Task { await first.run() }
+        defer { firstRun.cancel() }
+        try await open.until { first.chat != nil && first.store?.state.orderedMessageIDs == open.ids(page) }
+        let refusal = APIError.http(
+            status: 404, response: APIErrorResponse(message: "Chat refused."), body: nil
+        )
+        let second = ConversationModel(
+            chatID: chat.id,
+            service: ConversationService(
+                getChat: { throw refusal },
+                fetchMessages: { _, _, _ in page },
+                streamEvents: { _, _ in AsyncStream { _ in } }
+            ),
+            cache: QueryCache(), registry: registry, copies: { copies }
+        )
+        let late = first.saveCopy()
+        #expect(late != nil)
+        let secondRun = Task { await second.run() }
+        defer { secondRun.cancel() }
+        try await open.until { registry.isRefused(chat.id) }
+        firstRun.cancel()
+        secondRun.cancel()
+        await late?.value
+        await firstRun.value
+        await secondRun.value
+        #expect(await waitForMissing(copies, chatID: chat.id))
+        #expect(first.saveCopy() == nil)
+    }
 }
