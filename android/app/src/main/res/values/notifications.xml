@@ -21,6 +21,8 @@
     <string name="lock_group">Security</string>
     <string name="lock_title">Lock with fingerprint or face</string>
     <string name="lock_sub">Asks each time you open the app.</string>
+    <string name="keep_chats_title">Keep chats on this phone</string>
+    <string name="keep_chats_sub">Chats you open are saved encrypted on this phone, so they open at once and without a connection. Signing out deletes them.</string>
     <string name="allow_notifications">Allow Notifications</string>
     <string name="not_now">Not Now</string>
     <string name="notify_open">Open</string>

@@ -19,6 +19,29 @@ class ConversationStateTest {
 
     private val empty = ConversationState("root", emptyList(), emptyList(), false, 1)
     private val delta = """{"type":"message_part","message_part":{"part":{"type":"text","text":"new"}}}"""
+    private fun message(id: Int, text: String) = """{"type":"message","message":{"id":$id,"role":"assistant",
+        "content":[{"type":"text","text":"$text"}]}}"""
+
+    @Test fun `a part for another chat returns the same state`() {
+        val part = """{"type":"message_part","chat_id":"other","message_part":{"part":{"type":"text","text":"ignored"}}}"""
+        assertSame(empty, empty.applyEvent(part))
+    }
+
+    @Test fun `arrived contains new messages only for the frame that caught up`() {
+        val caughtUp = empty.applyEvent("""{"type":"status","status":{"status":"running"}}""")
+        val withMessage = caughtUp.frame("[${message(31, "first")}]")
+        assertEquals(listOf(31L), withMessage.arrived.map { it.id })
+        assertTrue(withMessage.applyEvent(delta).arrived.isEmpty())
+    }
+
+    @Test fun `arrived follows replacements and history resets in one frame`() {
+        val caughtUp = empty.applyEvent("""{"type":"status","status":{"status":"running"}}""")
+        val state = caughtUp.frame("[${message(31, "first")},${message(31, "second")},${message(32, "removed")}," +
+            """{"type":"history_reset","snapshot_version":2,"history_reset":{"from_message_id":32}}]""")
+        assertEquals(listOf(31L), state.arrived.map { it.id })
+        assertEquals("second", (state.arrived.single().content.blocks.single() as MessageBlock.Text).value)
+        assertEquals(listOf(31L), state.messages.map { it.id })
+    }
 
     @Test fun `direct and reconnect after partial tool or answer produce the same unique durable transcript`() {
         val initial = seed("turn-tools")
@@ -106,6 +129,18 @@ class ConversationStateTest {
         assertEquals(next, next.applyEvent(reset))
     }
 
+    @Test fun `an older page without messages or a turn start keeps the known turn start`() {
+        val state = ConversationState.seed("root", JSONObject(
+            """{"messages":[{"id":10,"role":"user","content":[]}],"has_more":true,
+            "snapshot_version":1,"turn_start_id":10}"""))
+        val noMessages = JSONObject("""{"messages":[],"has_more":true,"snapshot_version":1,
+            "turn_start_id":9}""")
+        assertEquals(10L, state.older(noMessages, state).turnStartId)
+        val noTurnStart = JSONObject("""{"messages":[{"id":9,"role":"user","content":[]}],
+            "has_more":true,"snapshot_version":1}""")
+        assertEquals(10L, state.older(noTurnStart, state).turnStartId)
+    }
+
     @Test fun `independent child status does not advance the parent cursor or reorder the queue`() {
         val state = empty.frame("""[{"type":"queue_update","snapshot_version":4,"queued_messages":[
             {"id":10,"busy_behavior":"steer","content":[]},{"id":7,"busy_behavior":"queue","content":[]}]},
@@ -159,6 +194,6 @@ class ConversationStateTest {
         add(""""type":"tool-result","result_reset":true""")
         assertTrue(body.results.isEmpty())
         add(""""type":"tool-result","result":[true,2],"is_error":true""")
-        assertEquals(ToolResult(Payload("[true,2]", false), true, false, ""), body.results.getValue("call"))
+        assertEquals(ToolResult(Payload("[true,2]", false), true, false, "", name = "future"), body.results.getValue("call"))
     }
 }

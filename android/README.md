@@ -55,6 +55,14 @@ controls device alerts and links to the deployment's notification settings.
 In **Settings**, change the app lock, theme or active account, or sign out.
 Blocked notification categories open Android settings. Foreground alerts do not require background checks.
 
+**Keep chats on this phone** is on by default for each account. The chats you
+open are saved encrypted, so they open at once and stay readable when the
+connection drops. The app keeps up to 100 chats and 50 MB for each account, and
+deletes a copy 30 days after the server last confirmed it. Turning the setting
+off or signing out deletes them at once. The demo saves nothing. The chat list
+is not saved yet, so without a connection you can open a chat only from a list
+that is already loaded.
+
 **Completion sound** is off by default. While the app is open, it plays when an
 agent finishes a turn in a chat that is not on screen. It follows silent mode,
 and stays quiet when a notification already makes a sound.
@@ -354,6 +362,14 @@ agent's preview card shows the page in the **Preview** tab. Only the workspace's
 owner can open it. The page has its own cookies and storage, apart from the app
 and from your other accounts. Signing out removes them. An upload field on the
 page opens the system file picker, and the page gets only the files you pick.
+When the agent publishes a preview while the chat is on screen, it opens by
+itself beside the chat on a tablet or wide window, never on a phone. A preview
+that was published while the app was away or reconnecting does not open. While
+the keyboard is in the panel, a new preview is added behind the current tab.
+While a file preview is on screen, it loads again by itself when its files change.
+**Auto-refresh** is on for each new tab. The switch stops and starts that watch,
+and reports partial folders or a reconnecting connection. It appears once the
+server is watching the preview; a port preview has no switch.
 
 In a chat you own, type a message and tap Send. The software keyboard’s Return
 key adds a line. While the agent works, tap Send to steer the current turn or

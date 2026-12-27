@@ -67,6 +67,12 @@ public struct ConversationService: Sendable {
         self.fetchAttachments = fetchAttachments
     }
 
+    /// A restored database can hold an older chat version than the app.
+    /// The server then answers the stream handshake with 400.
+    public static func rejectsResume(_ closed: SocketClosed) -> Bool {
+        closed.httpStatus == 400
+    }
+
     public static func live(client: APIClient, chatID: String) -> ConversationService {
         ConversationService(
             getChat: { try await client.send(API.getChat(chatID: chatID)) },
@@ -77,7 +83,8 @@ public struct ConversationService: Sendable {
                 ReconnectingSocket(
                     client: client,
                     makeRequest: { API.streamChat(chatID: chatID, snapshotVersion: await snapshotVersion()) },
-                    trigger: trigger
+                    trigger: trigger,
+                    stopsOn: ConversationService.rejectsResume
                 ).events()
             },
             fetchAttachments: { try await client.send(API.getChatAttachments(chatID: chatID, beforeID: $0)) },
@@ -622,14 +629,42 @@ public final class ConversationModel {
         let trigger = ReconnectTrigger()
         controller.requestReconnect = { trigger.reconnect() }
         controller.requestStop = { [weak self] in self?.isStreamStopped = true }
+        var reloadAttempted = false
         repeat {
             onStreamStart?()
-            await consume(service.streamEvents({ @MainActor [store] in
+            let end = await consume(service.streamEvents({ @MainActor [store] in
                 Int64(store.state.syncedSnapshotVersion)
             }, trigger), into: controller)
+            if Task.isCancelled { break }
+            if end.opened {
+                reloadAttempted = false
+            }
+            if end.isRejected {
+                // Only once until a socket opens: a page just loaded that is rejected too would be again.
+                if !reloadAttempted {
+                    onStreamConnection?(false)
+                    do {
+                        let page = try await fetchMessagesPage(beforeID: nil, fetch: service.fetchMessages)
+                        if Task.isCancelled { break }
+                        store.batch { $0.replaceHistory(with: page) }
+                        historyWasReset(chatID: chatID)
+                        reloadAttempted = true
+                        continue
+                    } catch {
+                        if Task.isCancelled { break }
+                    }
+                }
+                store.batch {
+                    $0.streamFailure = ChatDetailError(message: L10n.string("conversation.stream.rejected"))
+                    // An old retry must not hide this failure and its Retry button.
+                    $0.retryState = nil
+                }
+                isStreamStopped = true
+            }
             guard isStreamStopped, !Task.isCancelled else { break }
             onStreamConnection?(false)
             await waitUntil { !self.isStreamStopped }
+            reloadAttempted = false
         } while !Task.isCancelled
         isStreamStopped = false
         onStreamConnection?(false)
@@ -637,22 +672,29 @@ public final class ConversationModel {
         self.controller = nil
     }
 
+    /// Returns whether the socket opened and whether its resume was rejected.
     /// Returning drops `events`, which closes its socket.
-    private func consume(_ events: AsyncStream<RealtimeEvent>, into controller: ChatStreamController) async {
+    private func consume(_ events: AsyncStream<RealtimeEvent>, into controller: ChatStreamController) async -> (opened: Bool, isRejected: Bool) {
+        var opened = false
         for await event in events {
             switch event {
             case .open:
+                opened = true
                 controller.handleOpen()
                 onStreamConnection?(true)
             case .frame(let frame):
                 controller.handleFrame(frame.data)
-                if isStreamStopped { return }
+                if isStreamStopped { return (opened, false) }
             case .disconnected(let schedule):
                 controller.handleDisconnect(schedule)
                 onStreamConnection?(false)
-            case .unauthorized, .closed: break
+            case .unauthorized:
+                break
+            case .closed:
+                return (opened, true)
             }
         }
+        return (opened, false)
     }
 
     /// The transcript's Retry after the stream stopped: one more attempt.
@@ -703,14 +745,17 @@ public final class ConversationModel {
               let oldestID = store.state.oldestStoredMessageID
         else { return }
         isFetchingOlderMessages = true
-        let resetVersion = store.state.historyResetVersion
+        let position = store.state.historyPosition
         let fetch = service.fetchMessages
         let request = Task {
             do {
                 let page = try await fetchMessagesPage(beforeID: oldestID, fetch: fetch)
-                store.batch { $0.applyOlderPage(page, requestedAtResetVersion: resetVersion) }
+                store.batch { $0.applyOlderPage(page, requestedAt: position) }
             } catch {
-                hasFetchOlderError = true
+                // A reset or replacement makes this failure belong to the old request.
+                if store.state.historyPosition == position {
+                    hasFetchOlderError = true
+                }
             }
             isFetchingOlderMessages = false
             olderFetch = nil

@@ -1944,6 +1944,8 @@ the pinned commit. iOS leads (#241).
 - **iOS:** the page itself is kept for the three previews shown last, while the
   chat is open. A fourth preview, leaving the chat, or iOS ending the page's
   process in the background makes it load again.
+- **Android:** `PanelPreviews` keeps the pages of the 3 tabs shown last. A fourth
+  preview, reopening a preview, or dropping the chat makes it load again.
 - "Auto-refresh (partial)" means that some folders are not watched, and
   "Auto-refresh (reconnecting)" that the connection dropped.
 - Close code 4004 ends the watch until the preview is opened again. The apps treat
@@ -2069,7 +2071,8 @@ agent and build. docker-go has two presets.
 ### P82 Encrypted copies of chats and workspaces on the phone (2026-12-26)
 
 Both apps follow #244. Android leads. The shared cases are in
-`shared/fixtures/contracts/saved-chat.json`. Nothing of this is built yet.
+`shared/fixtures/contracts/saved-chat.json`. Android keeps the chats. The saved
+lists and the offline texts are still missing there.
 
 **What is saved**
 

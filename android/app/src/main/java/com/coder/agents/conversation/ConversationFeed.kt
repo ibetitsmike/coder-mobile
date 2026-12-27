@@ -2,6 +2,7 @@ package com.coder.agents.conversation
 
 import androidx.compose.runtime.Immutable
 import com.coder.agents.auth.HttpFailure
+import com.coder.agents.auth.SavedCopies
 import com.coder.agents.auth.Session
 import com.coder.agents.auth.coderHttp
 import com.coder.agents.auth.optionalRequest
@@ -45,6 +46,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -58,6 +60,8 @@ import okhttp3.WebSocket
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
+
+private const val chatCopyBytes = 2 * 1024 * 1024
 
 internal data class DisplayPreferences(
     val thinking: String = Auto,
@@ -90,6 +94,7 @@ internal data class ChatRecord(
     val linkedFiles: Set<String>? = null,
     val buildId: String? = null,
     val queuedForCapacity: Boolean = false,
+    val server: ServerRow? = null,
 )
 
 internal enum class LoadFailure { Missing, Failed }
@@ -129,6 +134,8 @@ internal data class ConversationView(
     val starting: Boolean = false,
     val startError: StartError? = null,
     val capacity: CapacityNotice? = null,
+    /** When the server confirmed the saved copy on screen. Null once the chat was read again. */
+    val copiedAt: Instant? = null,
 ) {
     fun actionSummary(row: ChatSummary?): ChatSummary? {
         val record = record ?: return null
@@ -143,7 +150,9 @@ internal data class ConversationView(
     val uploadGate get() = record?.workspaceId?.let {
         workspace?.uploadGate(record.agent, starting) ?: if (workspaceFailed) UploadGate.Closed else UploadGate.Starting
     }
-    val status get() = history?.status ?: record?.status
+    /** The turn in the saved copy was not over. Whether it still runs is not known. */
+    val wasWorking get() = copiedAt != null && history?.status == null && record?.status?.active == true
+    val status get() = history?.status ?: record?.status?.takeUnless { wasWorking }
     val active get() = status?.active == true
     // The stream can end the turn before the record is read again.
     val queuedForCapacity get() = record?.queuedForCapacity == true && status == ChatStatus.Running
@@ -167,6 +176,7 @@ internal class ConversationFeed(
     private val proxies: WorkspaceProxies = WorkspaceProxies(session),
     private val skillDirectory: SkillDirectory = SkillDirectory(session),
     private val savedDrafts: ChatDraftStore? = null,
+    private val copies: SavedCopies? = null,
     internal val writes: ProviderKeyWrites = ProviderKeyWrites(),
     costVisible: suspend () -> Boolean = { false },
     chatCost: suspend (String) -> ChatCost? = { null },
@@ -186,6 +196,7 @@ internal class ConversationFeed(
     @Volatile private var visitMcp: List<String>? = null
     private val requests = ConversationRequests(session.account.origin, id)
     private val builds = BuildRequests(session.account.origin)
+    private val copyName = "chat:$id"
     val git = GitFeed(session, requests, sockets)
     val earlierAttachments = EarlierAttachments { before -> session.get(requests.attachments(before)) }
     val cost = OverviewCost(costVisible, chatCost)
@@ -377,6 +388,9 @@ internal class ConversationFeed(
         git.panel.value = null
     }
 
+    /** Waits until a visit that is ending has saved what it leaves. */
+    suspend fun visitEnded() = visit.withLock {}
+
     tailrec fun toggleMcp(id: String) {
         val before = state.value
         if (!before.editable || before.composer.pending != null) return
@@ -498,7 +512,7 @@ internal class ConversationFeed(
         } catch (error: HttpFailure) {
             when (error.status) {
                 400 -> state.update { it.copy(failure = LoadFailure.Failed) }
-                404 -> state.update { it.copy(failure = LoadFailure.Missing) }
+                404, 403 -> state.update { it.copy(failure = LoadFailure.Missing) }
                 else -> throw error
             }
         } finally {
@@ -508,6 +522,7 @@ internal class ConversationFeed(
             }
             // A visit ends by cancellation, which would cut this short once it suspends.
             withContext(NonCancellable) {
+                if (state.value.failure == LoadFailure.Missing) copies?.delete(copyName)
                 keepDraft()
                 state.update { if (it.failure == null && it.history != null) it.left(it.history) else ConversationView(failure = it.failure) }
             }
@@ -527,6 +542,20 @@ internal class ConversationFeed(
             editing = composer.editing?.let { it.copy(previous = it.previous.parked()) })
     }
 
+    private suspend fun writeCopy(copies: SavedCopies) {
+        val view = state.value
+        val record = view.record ?: return
+        val server = record.server ?: return
+        val history = view.history ?: return
+        val chat = JSONObject(server.json.toString())
+            .put("title", record.title)
+            .put("archived", record.archived)
+            .put("status", view.status?.wire)
+        val page = history.encodeCopy(chat, chatCopyBytes)
+        if (page == null) copies.delete(copyName)
+        else copies.write(copyName, page.toString().toByteArray(Charsets.UTF_8))
+    }
+
     // What a visit leaves on screen for the next one.
     private fun ConversationView.left(history: ConversationState) = copy(history = history.nextVisit(), paging = Paging.Ready,
         notice = null, contextRefresh = ContextRefresh.Idle, startError = null,
@@ -538,6 +567,7 @@ internal class ConversationFeed(
         refreshes.tryReceive()
         // Completes once the record is current.
         val fresh = CompletableDeferred<Unit>()
+        if (state.value.history == null) savedView()?.let { state.value = it }
         val returning = state.value.history != null
         if (returning) {
             state.update { it.copy(composer = it.composer.copy(pickedMcp = visitMcp)).followQueue() }
@@ -550,7 +580,7 @@ internal class ConversationFeed(
             state.value = initial
             fresh.complete(Unit)
         } catch (e: IOException) {
-            state.value = ConversationView(failure = if (e is HttpFailure && e.status == 404) LoadFailure.Missing else LoadFailure.Failed)
+            state.value = ConversationView(failure = if (e is HttpFailure && (e.status == 404 || e.status == 403)) LoadFailure.Missing else LoadFailure.Failed)
             return@coroutineScope
         } catch (_: JSONException) {
             state.value = ConversationView(failure = LoadFailure.Failed)
@@ -570,6 +600,17 @@ internal class ConversationFeed(
                     // StateFlow conflates intermediate keystrokes. Leaving the chat flushes the final value.
                     if (!draft.empty) delay(250)
                 }
+            }
+        }
+        if (copies != null) launch {
+            // Do not write before this visit has confirmed the chat with the server.
+            fresh.await()
+            try {
+                state.map { it.active }.distinctUntilChanged().drop(1).collect { active ->
+                    if (!active) writeCopy(copies)
+                }
+            } finally {
+                withContext(NonCancellable) { writeCopy(copies) }
             }
         }
         launch {
@@ -603,6 +644,11 @@ internal class ConversationFeed(
             launch { loadCapacity() }
             launch { previews?.load() }
             if (returning) launch {
+                val history = state.value.history
+                val turnStart = history?.turnStartId
+                val first = history?.messages?.firstOrNull()
+                // The size limit can cut a copy inside its last turn.
+                if (turnStart != null && first != null && turnStart < first.id) older()
                 val version = orderVersion
                 val preferences = preferences() ?: return@launch
                 state.update { view ->
@@ -619,6 +665,7 @@ internal class ConversationFeed(
             requestUrl = { requests.stream(state.value.history!!.version) },
             sockets = sockets,
             onRejected = { error ->
+                if (error.status != 400) return@watch false
                 // A 400 rejects the snapshot position after a restore; it is not a dropped connection.
                 if (reloadAfterReject) throw error
                 try {
@@ -666,6 +713,8 @@ internal class ConversationFeed(
                     if (changes.any { (id, name) -> name == "create_workspace" && id !in previous }) refreshChat = true
                     if (after.workspaces != null) reloadWorkspaces()
                 }
+                val arrived = after.history!!.arrived
+                if (arrived.isNotEmpty()) previews?.published?.tryEmit(arrived)
                 if (refreshChat) refresh()
             } catch (_: JSONException) {
                 state.update { it.copy(notice = StreamNotice.Malformed) }
@@ -679,9 +728,28 @@ internal class ConversationFeed(
         val prefs = async { preferences() ?: DisplayPreferences() }
         val history = newestHistory()
         val current = record.await()
-        val restored = if (current.owned) drafts[id] ?: savedDrafts?.load(id)?.let { Composer(draft = it) } else null
-        ConversationView(history, preferences = prefs.await(), composer = (restored ?: Composer()).copy(pickedMcp = visitMcp))
-            .withWorkspace(current, null)
+        view(history, current, prefs.await())
+    }
+
+    private suspend fun view(history: ConversationState, record: ChatRecord, preferences: DisplayPreferences): ConversationView {
+        val restored = if (record.owned) drafts[id] ?: savedDrafts?.load(id)?.let { Composer(draft = it) } else null
+        return ConversationView(history, preferences = preferences, composer = (restored ?: Composer()).copy(pickedMcp = visitMcp))
+            .withWorkspace(record, null)
+    }
+
+    private suspend fun savedView(): ConversationView? {
+        val store = copies ?: return null
+        val copy = store.read(copyName) ?: return null
+        try {
+            val page = JSONObject(copy.bytes.decodeToString())
+            val history = ConversationState.seed(id, page)
+            if (history.version <= 0) throw JSONException("Invalid snapshot version")
+            val record = decodeRecord(page.getJSONObject("chat"))
+            return view(history, record, DisplayPreferences()).copy(copiedAt = Instant.ofEpochMilli(copy.confirmedAt))
+        } catch (_: JSONException) {
+            store.delete(copyName)
+            return null
+        }
     }
 
     private suspend fun newestHistory(): ConversationState {
@@ -730,6 +798,10 @@ internal class ConversationFeed(
     private suspend fun record(): ChatRecord {
         val chat = JSONObject(session.get(requests.chat))
         if (chat.getString("id") != id) throw IOException()
+        return decodeRecord(chat)
+    }
+
+    private fun decodeRecord(chat: JSONObject): ChatRecord {
         val settings = ChatSettings.decode(chat)
         val summary = try {
             chat.toChatSummary()
@@ -747,7 +819,7 @@ internal class ConversationFeed(
             chat.optional("workspace_id")?.takeIf(::validResourceId), chat.optJSONObject("last_error")?.optional("message"),
             settings, settings.owner == session.account.id, titleUpdatedAt, chat.optional("agent_id"),
             chat.optJSONObject("context")?.let(PinnedContext::decode), summary, chat.linkedChatFiles(),
-            chat.string("build_id").takeIf(::validWorkspaceId), chat.opt("queued_for_capacity") == true)
+            chat.string("build_id").takeIf(::validWorkspaceId), chat.opt("queued_for_capacity") == true, ServerRow(chat))
     }
 
     private suspend fun loadParent() {
@@ -897,6 +969,7 @@ internal class ConversationFeed(
                 applied = view.record === before && view.composer.pending !is WorkspaceChange
                 if (!applied) return@update view
                 val next = view.withWorkspace(updated, view.workspace.takeIf { before?.workspaceId == updated.workspaceId }).afterStop()
+                    .copy(copiedAt = null)
                 // The stream can be back before the record.
                 if (!fresh.isCompleted && next.composer.connected && next.notice == StreamNotice.Reconnecting) next.copy(notice = null)
                 else next

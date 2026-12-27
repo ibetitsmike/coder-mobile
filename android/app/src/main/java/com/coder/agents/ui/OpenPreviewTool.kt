@@ -24,7 +24,7 @@ import org.json.JSONObject
 @Composable
 internal fun OpenPreviewTool(mcpServer: String?, args: JSONObject?, output: JSONObject?, running: Boolean, failed: Boolean,
     view: ConversationView, previews: PanelPreviews?) {
-    val preview = remember(output, running, failed) { if (running || failed) null else parseOpenPreviewResult(output) }
+    val preview = remember(output, running, failed) { if (running) null else parseOpenPreviewResult(output, failed) }
     val title = preview?.title ?: args.string("title").trim().ifEmpty { stringResource(R.string.preview_default_title) }
     val label = when {
         running -> stringResource(R.string.preview_preparing, title)
@@ -34,7 +34,7 @@ internal fun OpenPreviewTool(mcpServer: String?, args: JSONObject?, output: JSON
     val detail = if (failed) output.string("error").ifBlank { stringResource(R.string.preview_error_fallback) } else null
     val action: (@Composable () -> Unit)? = if (preview == null || previews?.available(view) != true) null else ({
         // An MCP server could copy the tool's name.
-        val blocked = if (mcpServer != null) R.string.preview_mcp_only else previews.blocked(preview, view)
+        val blocked = previews.blocked(preview, view, mcpServer)
         if (blocked != null) Text(stringResource(blocked), Modifier.widthIn(max = 180.dp).padding(vertical = 8.dp),
             style = CoderTheme.type.caption, color = CoderTheme.colors.contentSecondary, textAlign = TextAlign.End)
         else Surface(onClick = { previews.open(preview) }, shape = CircleShape, color = CoderTheme.colors.surfaceRaised,

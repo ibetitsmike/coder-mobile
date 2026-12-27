@@ -1,5 +1,6 @@
 package com.coder.agents.conversation
 
+import androidx.compose.runtime.Immutable
 import com.coder.agents.chats.ChatStatus
 import com.coder.agents.wire.optional
 import com.coder.agents.wire.partTime
@@ -10,14 +11,21 @@ import org.json.JSONObject
 internal data class ChatMessage(val id: Long, val role: String, val content: MessageContent, val queuedId: Long? = null,
     val usage: TokenUsage? = null, val model: String? = null, val draft: ComposerDraft? = null,
     val fileIds: List<String> = emptyList(), private val hiddenPrompt: Boolean = false,
-    val createdAt: Instant? = null) {
+    val createdAt: Instant? = null, val server: ServerRow? = null) {
     // Empty prompts separate turns, but hidden metadata can also decode to zero blocks.
     val startsTurn get() = role == "user" && !hiddenPrompt
 }
 internal data class QueuedMessage(val id: Long, val behavior: String, val content: MessageContent, val editing: Boolean,
-    val model: String? = null, val draft: ComposerDraft? = null)
+    val model: String? = null, val draft: ComposerDraft? = null, val server: ServerRow? = null)
 internal data class TurnError(val message: String?)
 internal data class TurnRetry(val attempt: Int, val error: String, val retryingAt: String?)
+
+@Immutable
+internal class ServerRow(val json: JSONObject) {
+    // Two rows with the same decoded content are the same message, regardless of JSON identity.
+    override fun equals(other: Any?): Boolean = other is ServerRow
+    override fun hashCode(): Int = 0
+}
 
 internal data class ConversationState(
     val chatId: String,
@@ -35,27 +43,34 @@ internal data class ConversationState(
     val pending: PendingTurns = PendingTurns.seed(messages, queue),
     private val turnCompleted: Boolean = false,
     val promptRevision: Long = 0,
+    val turnStartId: Long? = null,
+    private val catchUpDone: Boolean = false,
+    /** The last frame's messages that are new since the stream caught up. */
+    val arrived: List<ChatMessage> = emptyList(),
 ) {
     val shownLive get() = if (pending.editedId == null) live else MessageContent()
     val shownMessages get() = pending.messages(messages)
     val shownQueue by lazy(LazyThreadSafetyMode.PUBLICATION) { pending.queue(queue) }
 
     // The live part stays until the stream is open again and repeats it.
-    fun nextVisit() = copy(status = null, error = null, subagentStatus = emptyMap(), turnCompleted = false)
+    fun nextVisit() = copy(status = null, error = null, subagentStatus = emptyMap(), turnCompleted = false,
+        catchUpDone = false)
 
-    fun reopened() = copy(live = MessageContent(), retry = null)
+    fun reopened() = copy(live = MessageContent(), retry = null, catchUpDone = false)
 
     fun older(page: JSONObject, requested: ConversationState): ConversationState {
         if (requested.resetVersion != resetVersion || requested.historyGeneration != historyGeneration) return this
         val before = messages.firstOrNull()?.id ?: return this
         val earlier = page.messages().filter { it.id < before }
-        return copy(messages = earlier + messages, hasMore = earlier.isNotEmpty() && page.optBoolean("has_more"))
+        return copy(messages = earlier + messages, hasMore = earlier.isNotEmpty() && page.optBoolean("has_more"),
+            turnStartId = page.turnStartId()?.takeIf { earlier.isNotEmpty() } ?: turnStartId)
     }
 
     fun frame(text: String): ConversationState {
         val events = JSONArray(text)
-        var state = this
+        var state = if (arrived.isEmpty()) this else copy(arrived = emptyList())
         var changed: MutableList<ChatMessage>? = null
+        var fresh: MutableList<ChatMessage>? = null
         fun history() = changed ?: messages.toMutableList().also { changed = it }
         for (index in 0 until events.length()) {
             val event = events.getJSONObject(index)
@@ -86,6 +101,8 @@ internal data class ConversationState(
                             state = state.copy(promptRevision = state.promptRevision + 1)
                         }
                     }
+                    if (position >= 0) fresh?.replaceAll { if (it.id == message.id) message else it }
+                    else if (state.catchUpDone) fresh = (fresh ?: mutableListOf()).also { it += message }
                     state.copy(pending = state.pending.message(message, changed ?: messages),
                         live = if (message.role == "assistant") MessageContent() else state.live, retry = null)
                 }
@@ -94,14 +111,16 @@ internal data class ConversationState(
                     val from = event.optJSONObject("history_reset")?.getLong("from_message_id") ?: continue
                     if (version <= state.resetVersion) continue
                     history().removeAll { it.id >= from }
+                    fresh?.removeAll { it.id >= from }
                     state.copy(resetVersion = version, live = MessageContent(), promptRevision = state.promptRevision + 1)
                 }
                 "preview_reset" -> state.copy(live = MessageContent())
                 "status" -> if (status == null) state else state.copy(
-                    status = status, turnCompleted = status.finished,
+                    catchUpDone = true, status = status, turnCompleted = status.finished,
                     error = state.error.takeIf { status == ChatStatus.Error }, retry = null,
                 )
-                "error" -> state.copy(status = ChatStatus.Error, error = TurnError(event.optJSONObject("error")?.optional("message")),
+                "error" -> state.copy(catchUpDone = true, status = ChatStatus.Error,
+                    error = TurnError(event.optJSONObject("error")?.optional("message")),
                     live = MessageContent(), retry = null, turnCompleted = false)
                 "retry" -> {
                     val retry = event.optJSONObject("retry") ?: continue
@@ -111,12 +130,13 @@ internal data class ConversationState(
                 else -> state
             }
         }
-        return changed?.let { state.copy(messages = it) } ?: state
+        if (changed == null && fresh == null) return state
+        return state.copy(messages = changed ?: messages, arrived = fresh ?: emptyList())
     }
 
     companion object {
         fun seed(chatId: String, page: JSONObject) = ConversationState(chatId, page.messages(), page.queue(),
-            page.optBoolean("has_more"), page.optLong("snapshot_version"))
+            page.optBoolean("has_more"), page.optLong("snapshot_version"), turnStartId = page.turnStartId())
     }
 }
 
@@ -127,7 +147,7 @@ private fun JSONObject.message(): ChatMessage {
     val draft = if (role == "user" && id > 0 && !id.isPendingId()) parts?.editableDraft(history = true) else null
     return ChatMessage(id, role, parts.content(), if (isNull("queued_message_id")) null else getLong("queued_message_id"),
         contextUsage(), optional("model_config_id"), draft, parts.referencedChatFiles(),
-        role == "user" && parts.hidesTurn(), partTime("created_at"))
+        role == "user" && parts.hidesTurn(), partTime("created_at"), ServerRow(this))
 }
 
 private fun JSONArray?.hidesTurn(): Boolean {
@@ -160,6 +180,9 @@ private fun JSONObject.queue(): List<QueuedMessage> {
         val parts = row.optJSONArray("content")
         QueuedMessage(row.getLong("id"), row.getString("busy_behavior"), parts.content(),
             !row.isNull("editing_since"), row.optional("model_config_id"),
-            parts?.editableDraft())
+            parts?.editableDraft(), ServerRow(row))
     }
 }
+
+private fun JSONObject.turnStartId(): Long? =
+    if (has("turn_start_id") && !isNull("turn_start_id")) getLong("turn_start_id") else null

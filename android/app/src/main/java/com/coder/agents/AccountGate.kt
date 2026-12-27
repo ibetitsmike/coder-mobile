@@ -76,8 +76,8 @@ internal fun AccountGate(account: SignedIn, onBack: () -> Unit, content: @Compos
         onDispose { lifecycle.removeObserver(observer) }
     }
     if (!locked) LifecycleStartEffect(account) {
-        account.unlockedWindows++
-        onStopOrDispose { account.unlockedWindows-- }
+        account.windowUnlocked()
+        onStopOrDispose { account.windowLeft() }
     }
     // The lock takes the content away while a picker or the camera is open. Their answer
     // finds its way back only under the saved keys of the launchers.
