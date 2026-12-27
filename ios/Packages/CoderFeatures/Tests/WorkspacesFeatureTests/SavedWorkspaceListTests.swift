@@ -128,6 +128,22 @@ private func collectKeys(_ value: Any, into keys: inout Set<String>) {
         #expect(confirmed >= before && confirmed <= after)
     }
 
+    @Test func loadWaitsForTheStore() async throws {
+        let (copies, folder) = try makeCopies()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let response = WorkspacesResponse(workspaces: [try Fixture.workspace()], count: 1)
+        await SavedWorkspaceList(copies: copies).save(response)
+        await copies.close().value
+        let second = SavedCopies(
+            directory: folder, keyStore: PlainCopyKeyStore(), build: "1", isLocked: { false }
+        )
+        let task = Task { await SavedWorkspaceList(copies: second).load() }
+        try await Task.sleep(for: .milliseconds(50))
+        second.open()
+        let page = try #require(await task.value)
+        #expect(page.response.workspaces.map(\.id) == response.workspaces.map(\.id))
+    }
+
     @Test func savesOnceAMinute() async throws {
         let (copies, folder) = try makeCopies()
         defer { try? FileManager.default.removeItem(at: folder) }

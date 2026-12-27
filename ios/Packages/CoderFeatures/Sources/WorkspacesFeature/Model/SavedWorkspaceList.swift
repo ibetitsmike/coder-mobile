@@ -26,6 +26,7 @@ public actor SavedWorkspaceList {
     }
 
     public func load() async -> Page? {
+        await copies.opened()
         guard let copy = await copies.read("workspaces") else { return nil }
         guard let response = try? WireJSON.decoder.decode(WorkspacesResponse.self, from: copy.data) else {
             await copies.delete("workspaces")
