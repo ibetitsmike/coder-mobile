@@ -1,5 +1,6 @@
 package com.coder.agents.workspaces
 
+import com.coder.agents.files.hasFiles
 import org.json.JSONArray
 import org.json.JSONObject
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -16,7 +17,7 @@ class WorkspaceAgentsTest {
         "latest_build":{"workspace_id":"w", "id":"b", "template_version_id":"v", "initiator_id":"me",
         "status":"running", "transition":"start", "job":{"status":"succeeded"},
         "template_version_name":"v4", "resources":[{"agents":[
-            {"id":"agent-one", "name":"main", "status":"connected", "lifecycle_state":"ready",
+            {"id":"agent-one", "name":"main", "status":"connected", "lifecycle_state":"ready", "operating_system":"linux",
              "parent_id":null, "health":{"healthy":true},
              "troubleshooting_url":"https://demo.coder.invalid/troubleshooting",
              "apps":[{"id":"app-one", "slug":"code", "display_name":"Code", "health":"healthy",
@@ -65,6 +66,15 @@ class WorkspaceAgentsTest {
         assertEquals(
             "coder ssh demo/dev.main",
             sshCommand(single.copy(agents = listOf(agent, workspace().agents[1])), agent, "me", null, null))
+    }
+
+    @Test fun `operating system is optional and windows has no files`() {
+        val agents = workspace().agents
+        assertEquals("linux", agents[0].operatingSystem)
+        assertNull(agents[1].operatingSystem)
+        assertTrue(agents[0].hasFiles)
+        assertTrue(agents[1].hasFiles)
+        assertFalse(agents[0].copy(operatingSystem = "windows").hasFiles)
     }
 
     @Test fun `sub agents and troubleshooting survive the fixture shapes`() {

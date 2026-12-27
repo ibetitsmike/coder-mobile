@@ -22,24 +22,27 @@ internal fun textSnippet(text: String, length: Int = 150): String {
 }
 
 // Parts of a long text for a lazy list, split after a line where one ends in time.
-internal fun textParts(text: String, limit: Int = 4096): List<String> = buildList {
+internal fun textRanges(text: String, limit: Int = 4096): List<IntRange> = buildList {
     var start = 0
     while (start < text.length) {
         if (text.length - start <= limit) {
-            add(text.substring(start))
+            add(start until text.length)
             break
         }
         val line = text.lastIndexOf('\n', start + limit - 1)
         if (line > start) {
-            add(text.substring(start, line))
+            add(start until line)
             start = line + 1
         } else {
             val end = start + limit - if (text[start + limit].isLowSurrogate()) 1 else 0
-            add(text.substring(start, end))
+            add(start until end)
             start = end
         }
     }
 }
+
+internal fun textParts(text: String, limit: Int = 4096): List<String> =
+    textRanges(text, limit).map { text.substring(it) }
 
 private val extensions = mapOf(
     "application/json" to "json", unknownMedia to "bin", "application/pdf" to "pdf",

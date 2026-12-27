@@ -22,11 +22,13 @@ struct SignedInShell: View {
         case workspaces
         case settings
         /// The detached New chat button beside the tab bar (docs/10 screen 07).
+        /// The button is New workspace on the Workspaces tab.
         case newChat
     }
 
     /// The detached action beside the tab bar (docs/10 screen 07). iOS 26
     /// only offers the detached slot for the search role.
+    /// The button is New workspace on the Workspaces tab.
     static var newChatRole: TabRole {
         if #available(iOS 27.0, *) { .prominent } else { .search }
     }
@@ -37,6 +39,7 @@ struct SignedInShell: View {
     @State private var showingSwitcher = false
     @State private var agentsPath: [AgentsRoute] = []
     @State private var showsNewChat = false
+    @State private var showsNewWorkspace = false
     @State private var workspacesPath: [WorkspaceRoute] = []
     @State private var showsTemplateUnavailable = false
     /// The workspace "Attach to a new chat" hands to screen 09.
@@ -200,6 +203,7 @@ struct SignedInShell: View {
             .environment(\.openAPIKeysSettings, openAPIKeysSettings)
             .id(newChatGeneration)
         }
+        .sheet(isPresented: $showsNewWorkspace) { CreateWorkspaceView(templates: session.workspaceTemplates, onCreated: openWorkspace) }
         .sheet(isPresented: $showingSwitcher) {
             NavigationStack {
                 AccountSwitcherView(
@@ -343,6 +347,9 @@ struct SignedInShell: View {
 
     // MARK: Compact
 
+    // Until the app knows that the user can create one, the button stays New chat.
+    private var createsWorkspace: Bool { selection == .workspaces && session.workspaceTemplates.canCreate }
+
     private var compactTabs: some View {
         TabView(selection: $selection) {
             Tab("Agents", image: "coder.agents", value: TabID.agents) {
@@ -370,15 +377,18 @@ struct SignedInShell: View {
             }
             // The inbox's row is in Settings, so its count shows on the tab.
             .badge(session.inbox.badgeLabel.map { Text(verbatim: $0) })
-            Tab("New chat", systemImage: "square.and.pencil", value: TabID.newChat, role: SignedInShell.newChatRole) {
-                Color.clear
-            }
+            Tab(value: TabID.newChat, role: SignedInShell.newChatRole) { Color.clear }
+                label: { ShellActionLabel(createsWorkspace: createsWorkspace) }
         }
         .onChange(of: selection) { old, new in
             if new == .newChat {
                 selection = old
-                if old == .agents { newChatProject = session.agentsList.scopedProject }
-                showsNewChat = true
+                if old == .workspaces && session.workspaceTemplates.canCreate {
+                    showsNewWorkspace = true
+                } else {
+                    if old == .agents { newChatProject = session.agentsList.scopedProject }
+                    showsNewChat = true
+                }
             }
         }
     }
@@ -1171,5 +1181,19 @@ extension ConversationUnarchive {
             isAllowed: { actions.menu(for: $0, surface: .topBar).showsUnarchive },
             perform: { await actions.settleUnarchive($0) }
         )
+    }
+}
+
+/// The round button beside the tab bar. The system hides its title, VoiceOver
+/// and the large content viewer read it.
+struct ShellActionLabel: View {
+    let createsWorkspace: Bool
+
+    var body: some View {
+        if createsWorkspace {
+            Label("New workspace", image: "coder.workspace.new")
+        } else {
+            Label("New chat", systemImage: "square.and.pencil")
+        }
     }
 }

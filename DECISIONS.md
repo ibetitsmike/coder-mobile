@@ -2256,10 +2256,15 @@ are in `shared/files/README.md`, the shared cases in
 - Text and pictures open in the attachment viewer, up to its limits. Larger and
   other files can only be downloaded or shared. The preview's file is deleted
   when the viewer closes and is never part of the copies of P82.
+- Text is colored by its file name up to 16 KB; longer text is plain.
 - A download fails when the file's size or date changes meanwhile. A checksum
   covers both directions. Notifications for transfers name no file.
+- A download goes on when the page is closed, one at a time for each account.
+  On Android it runs in the job of P57, so on Android 13 it needs the open app.
+  A share is canceled when the page closes.
 - Windows agents and workspaces without the needed tools get a sentence instead
   of a list.
+- The demo has no Files page, like it has no terminal.
 
 **When transfers are off**
 
@@ -2297,3 +2302,15 @@ are in `shared/files/README.md`, the shared cases in
 
 **Left out:** editing, renaming, moving, permissions, search in files, deleting
 several entries, and devcontainers.
+
+### P84 New workspace button on iOS (2026-12-27)
+
+Requested by the product owner in #313. On the compact Workspaces tab the
+round button is New workspace, with a display and a plus as its icon. On the
+other tabs it is New chat. There is no visible label because the system does
+not show it.
+It stays New chat when the user cannot create a workspace or the app does not
+know it yet. The row above the list is gone; the empty list keeps its button
+and the regular layout keeps its plus.
+New chat stays reachable from the Workspaces tab by the quick action, search
+and the keyboard shortcut. Android's floating button does the same.

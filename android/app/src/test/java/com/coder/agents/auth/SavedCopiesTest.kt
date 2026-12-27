@@ -309,12 +309,34 @@ class SavedCopiesTest {
         RandomAccessFile(file, "rw").use { output ->
             val last = output.length() - 1
             output.seek(last)
-            output.write(output.read() xor 1)
+            val changed = output.read() xor 1
+            output.seek(last)
+            output.write(changed)
         }
 
         assertNull(copies.read("chat:one"))
         assertFalse(accountDir().exists())
         assertEquals(1, keys.deleted.size)
+
+        val replacement = "new payload".toByteArray()
+        assertTrue(copies.write("chat:two", replacement))
+        assertArrayEquals(replacement, copies.read("chat:two")!!.bytes)
+    }
+
+    @Test fun `a truncated file deletes the account and allows a new copy`() = runBlocking {
+        val copies = store()
+        copies.open()
+        copies.write("chat:one", "payload".toByteArray())
+        val file = dataFiles().single()
+        RandomAccessFile(file, "rw").use { it.setLength(4) }
+
+        assertNull(copies.read("chat:one"))
+        assertFalse(accountDir().exists())
+        assertEquals(1, keys.deleted.size)
+
+        val replacement = "new payload".toByteArray()
+        assertTrue(copies.write("chat:two", replacement))
+        assertArrayEquals(replacement, copies.read("chat:two")!!.bytes)
     }
 
     @Test fun `a changed confirmation time deletes the account`() = runBlocking {

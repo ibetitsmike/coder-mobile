@@ -237,6 +237,10 @@ internal fun WorkspaceScreen(
             }
         }
     }
+    controller.files?.let { host ->
+        FilesPage(host, controller::closeFiles)
+        return
+    }
     controller.terminal?.let { host ->
         val workspace = (rows + listOfNotNull(linked)).firstOrNull { row -> row.agents.any { it.id == host.agentId } }
         val agent = workspace?.agents?.first { it.id == host.agentId }

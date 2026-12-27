@@ -583,6 +583,11 @@ keyboard, Ctrl+Shift+C copies and Ctrl+Shift+V pastes. Pinch to change the text
 size. The session stays connected for 30 seconds after you leave the app and
 attaches again when you return. Its output stays in memory only.
 
+**Files** opens from the agent's **Apps** section on the workspace's page. It
+follows `DECISIONS.md` P83. The page is in `com.coder.agents.ui`, and the file
+sessions and transfers are in `com.coder.agents.files`;
+`shared/files/test_scripts.py` tests the scripts.
+
 **Parameters** edits the template's parameters and starts or restarts the
 workspace with them. An update that needs new values opens the same form.
 Values stay in memory. Without permission to update the workspace you see the
