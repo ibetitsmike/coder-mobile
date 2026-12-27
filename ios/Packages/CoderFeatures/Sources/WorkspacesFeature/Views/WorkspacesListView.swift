@@ -64,7 +64,7 @@ public struct WorkspacesListView: View {
     /// Select's place in the compact bar: not where the status bar shares
     /// the row (Duo closed), which has room for Search and Filter only.
     private var barHasSelect: Bool {
-        batch != nil && !(isShortCompact && sharesBarRowWithStatusBar)
+        batch != nil && !model.isOffline && !(isShortCompact && sharesBarRowWithStatusBar)
     }
 
     public var body: some View {
@@ -144,6 +144,12 @@ public struct WorkspacesListView: View {
             model.start()
             searchText = model.filter.freeText
         }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if model.isOffline {
+                OfflineLine(savedAt: model.workspaces == nil ? nil : model.shownConfirmedAt).offlineBannerLayout()
+            }
+        }
+        .onChange(of: model.isOffline) { if !model.isOffline { model.retry() } }
         .onDisappear { model.stop() }
         .onChange(of: model.isSearchVisible) { _, visible in searchFocused = visible }
         .onChange(of: scenePhase) { old, new in
@@ -372,7 +378,7 @@ public struct WorkspacesListView: View {
                         }
                     }
                 }
-                if state.hasNextPage || state.fetchStatus == .fetchingNextPage {
+                if !model.isOffline, state.hasNextPage || state.fetchStatus == .fetchingNextPage {
                     Section {
                         LoadMoreSentinel(
                             hasNextPage: state.hasNextPage,
@@ -383,6 +389,12 @@ public struct WorkspacesListView: View {
                         .listRowBackground(Color.clear)
                         .selectionDisabled()
                     }
+                }
+            } else if model.isOffline {
+                Section {
+                    WorkspacesNeedConnectionView(onRetry: model.retry)
+                        .listRowBackground(Color.clear)
+                        .selectionDisabled()
                 }
             } else if state.status == .error, model.queryValidationMessage == nil {
                 Section {
@@ -509,7 +521,8 @@ public struct WorkspacesListView: View {
                 WorkspaceRowView(
                     workspace: workspace,
                     hasChat: chatID != nil,
-                    isBusy: actions.sequences[workspace.id] != nil || actions.inFlight[workspace.id] != nil,
+                    isBusy: !model.isOffline && (actions.sequences[workspace.id] != nil || actions.inFlight[workspace.id] != nil),
+                    isStale: model.isOffline,
                     now: now,
                     onOpenChat: openChat
                 )
@@ -552,7 +565,7 @@ public struct WorkspacesListView: View {
     private func rowWithActions(_ workspace: Workspace, now: Date) -> some View {
         plainRow(workspace, now: now)
             .accessibilityActions {
-                if let batch {
+                if let batch, !model.isOffline {
                     Button(L10n.string("batch.select")) { batch.begin(selecting: workspace.id) }
                 }
             }
@@ -562,7 +575,7 @@ public struct WorkspacesListView: View {
                         Label(L10n.string("menu.newWindow"), systemImage: "macwindow.badge.plus")
                     }
                 }
-                if let batch {
+                if let batch, !model.isOffline {
                     Button { batch.begin(selecting: workspace.id) } label: {
                         Label(L10n.string("batch.select"), systemImage: "checkmark.circle")
                     }
@@ -694,6 +707,7 @@ struct WorkspaceRowView: View {
     let workspace: Workspace
     let hasChat: Bool
     let isBusy: Bool
+    var isStale = false
     let now: Date
     /// Set when the agent chat line opens the chat.
     var onOpenChat: (() -> Void)? = nil
@@ -806,7 +820,7 @@ struct WorkspaceRowView: View {
     private func badge(_ status: WorkspaceStatusDisplay) -> some View {
         HStack(spacing: 6) {
             if isBusy { ProgressView().controlSize(.mini) }
-            WorkspaceStatusBadge(label: status.label, variant: status.variant, mark: status.mark)
+            WorkspaceStatusBadge(label: status.label, variant: status.variant, mark: isStale && status.mark == .spinner ? .none : status.mark)
         }
         .fixedSize()
     }
@@ -878,6 +892,22 @@ struct WorkspaceLoadErrorView: View {
                     .coderTextStyle(.caption)
                     .foregroundStyle(CoderColor.contentSecondary)
             }
+            Button(L10n.string("error.retry"), action: onRetry)
+                .secondaryActionStyle()
+                .controlSize(.regular)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+private struct WorkspacesNeedConnectionView: View {
+    let onRetry: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CoderMetrics.space12) {
+            Text(L10n.string("offline.list"))
+                .coderTextStyle(.rowTitle, size: 15)
+                .foregroundStyle(CoderColor.contentPrimary)
             Button(L10n.string("error.retry"), action: onRetry)
                 .secondaryActionStyle()
                 .controlSize(.regular)

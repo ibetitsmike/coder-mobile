@@ -4599,6 +4599,28 @@
         }
       }
     },
+    "offline.action": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You're offline"
+          }
+        }
+      }
+    },
+    "offline.list": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This list needs a connection."
+          }
+        }
+      }
+    },
     "parameters.blocked.cause": {
       "extractionState": "manual",
       "localizations": {

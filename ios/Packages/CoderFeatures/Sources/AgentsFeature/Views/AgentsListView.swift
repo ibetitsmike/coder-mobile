@@ -787,17 +787,6 @@ struct OfflineBanner: View {
     }
 }
 
-private extension View {
-    func offlineBannerLayout() -> some View {
-        frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, CoderMetrics.listMargin)
-            .padding(.vertical, CoderMetrics.space8)
-            // A color background fills the safe area by default, which here
-            // is the bar and large title above the inset.
-            .background(CoderColor.surfaceTertiary, ignoresSafeAreaEdges: [])
-    }
-}
-
 extension View {
     /// The chat list's search and filter sheets (docs/10 screen 07), attached
     /// once above both layouts.
