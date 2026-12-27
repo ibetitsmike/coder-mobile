@@ -37,7 +37,7 @@ public struct Template: Codable, Hashable, Sendable, Identifiable {
     /// `display_name || name`.
     public var title: String { displayName.isEmpty ? name : displayName }
 
-    /// the days on which the template lets a workspace start by itself.
+    /// The days on which the template lets a workspace start by itself.
     public var autostartDays: Set<Weekday> {
         guard let days = autostartRequirement?.daysOfWeek else { return Set(Weekday.allCases) }
         return Set(days.compactMap { Weekday(rawValue: $0.lowercased()) })
