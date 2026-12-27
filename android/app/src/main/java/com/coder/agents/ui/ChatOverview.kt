@@ -54,9 +54,9 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.coder.agents.R
 import com.coder.agents.chats.ChatSummary
 import com.coder.agents.chats.pullRequest
+import com.coder.agents.conversation.AddedFile
 import com.coder.agents.conversation.BoundAgent
 import com.coder.agents.conversation.BoundWorkspace
-import com.coder.agents.conversation.ChatAttachment
 import com.coder.agents.conversation.CollapsedSections
 import com.coder.agents.conversation.ConversationFeed
 import com.coder.agents.conversation.ConversationView
@@ -79,11 +79,17 @@ import okhttp3.HttpUrl
 private const val collapsedRows = 3
 
 internal class OverviewAttachments(
-    val files: List<ChatAttachment>,
+    val files: List<AddedFile>,
+    private val owner: String?, val ownerName: String?, viewer: String,
     val complete: Boolean,
     val failed: Boolean = false,
     val loading: Boolean = false,
-)
+) {
+    private val all = files.map { it.source(owner, viewer) }
+    /** Who added each file, or null when all have one source. */
+    val sources = all.takeIf { it.distinct().size > 1 }
+    fun byOwner(index: Int) = (files[index].createdBy ?: owner) == owner
+}
 
 @Composable
 internal fun ChatOverviewTab(feed: ConversationFeed, view: ConversationView, chat: ChatSummary, working: WorkingTree,
@@ -108,6 +114,7 @@ internal fun ChatOverviewTab(feed: ConversationFeed, view: ConversationView, cha
         workspaceFailed = view.workspaceFailed && view.record?.workspaceId != null,
         cost = feed.cost.state(chat.costTreeId),
         attachments = OverviewAttachments(loaded + earlier.files.orEmpty(),
+            chat.ownerId, view.record?.settings?.ownerLabel, feed.userId,
             complete = history != null && (oldest == null || earlier.files != null), earlier.failed, earlier.loading),
         onRetry = { attempt++ },
         onOpenGit = onOpenGit,
@@ -394,12 +401,22 @@ private fun ColumnScope.Subagents(overview: ChatOverview, onOpen: (String) -> Un
 }
 
 @Composable
+private fun OverviewAttachments.caption(index: Int): String? = when (sources?.get(index)) {
+    null -> null
+    FileSource.You -> stringResource(R.string.overview_added_by_you)
+    FileSource.Agent -> stringResource(R.string.overview_created_by_agent)
+    FileSource.Team -> if (ownerName != null && byOwner(index)) stringResource(R.string.overview_added_by, ownerName)
+        else stringResource(R.string.overview_added_by_team)
+}
+
+@Composable
 private fun ColumnScope.Attachments(attachments: OverviewAttachments, onRetry: () -> Unit) {
-    val files = rememberStoredFiles(attachments.files)
+    val files = rememberStoredFiles(attachments.files.map { it.file })
     val open = rememberFileOpener()
-    OverviewRows(files) { file, _ ->
+    OverviewRows(files.indices.toList()) { index, _ ->
+        val file = files[index]
         OverviewRow({ FileTile(file, rememberPreview(file, thumbnail = true), 32.dp) }, file.displayName(),
-            onClick = { open(files, file) })
+            attachments.caption(index), onClick = { open(files, file) })
     }
     if (attachments.failed) Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(R.string.overview_attachments_failed), Modifier.weight(1f), style = CoderTheme.type.bodySmall,

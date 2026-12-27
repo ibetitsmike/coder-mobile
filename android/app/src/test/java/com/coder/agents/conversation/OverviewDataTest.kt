@@ -7,6 +7,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -15,14 +16,17 @@ import org.junit.Test
 
 class OverviewDataTest {
     private fun body(name: String) =
-        """{"attachments":[{"message_id":1,"part_index":0,"role":"user","file":{"type":"file","media_type":"text/plain","name":"$name","data":"ZGF0YQ=="}}]}"""
+        """{"attachments":[{"message_id":1,"part_index":0,"role":"user","created_by":"mate","file":{"type":"file","media_type":"text/plain","name":"$name","data":"ZGF0YQ=="}}]}"""
 
     @Test fun `loaded files are newest first and skip other roles`() {
         fun message(id: Long, role: String, vararg names: String) = ChatMessage(id, role, MessageContent(names.map {
             MessageBlock.Reference("file", it, ChatAttachment(it, "text/plain", null))
-        }))
+        }), server = ServerRow(JSONObject().put("created_by", "u$id")))
         val messages = listOf(message(1, "user", "a", "b"), message(2, "tool", "skipped"), message(3, "assistant", "c"))
-        assertEquals(listOf("c", "b", "a"), loadedAttachments(messages).map { it.name })
+        val files = loadedAttachments(messages)
+        assertEquals(listOf("c", "b", "a"), files.map { it.file.name })
+        assertEquals(listOf("assistant", "user", "user"), files.map { it.role })
+        assertEquals(listOf("u3", "u1", "u1"), files.map { it.createdBy })
     }
 
     @Test fun `earlier files follow the oldest loaded message`() = runBlocking {
@@ -30,9 +34,11 @@ class OverviewDataTest {
         val earlier = EarlierAttachments { asked += it; body("before-$it.txt") }
         earlier.load(9)
         earlier.load(9)
-        assertEquals(listOf("before-9.txt"), earlier.files?.map { it.name })
+        assertEquals(listOf("before-9.txt"), earlier.files?.map { it.file.name })
+        assertEquals("user", earlier.files?.single()?.role)
+        assertEquals("mate", earlier.files?.single()?.createdBy)
         earlier.load(4)
-        assertEquals(listOf("before-4.txt"), earlier.files?.map { it.name })
+        assertEquals(listOf("before-4.txt"), earlier.files?.map { it.file.name })
         earlier.load(null)
         assertNull(earlier.files)
         assertEquals(listOf(9L, 4L), asked)

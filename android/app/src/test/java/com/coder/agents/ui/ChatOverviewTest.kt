@@ -6,8 +6,10 @@ import com.coder.agents.chats.ChatStatus
 import com.coder.agents.chats.ChatSummary
 import com.coder.agents.chats.DiffRef
 import com.coder.agents.chats.toDiff
+import com.coder.agents.conversation.AddedFile
 import com.coder.agents.conversation.BoundAgent
 import com.coder.agents.conversation.BoundWorkspace
+import com.coder.agents.conversation.ChatAttachment
 import com.coder.agents.conversation.OverviewSection
 import com.coder.agents.git.LocalRepository
 import com.coder.agents.git.WorkingTree
@@ -16,6 +18,7 @@ import java.time.Instant
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -128,6 +131,19 @@ class ChatOverviewTest {
         assertEquals(ChatStatus.Running, overview.subagents[1].status)
         assertEquals(7, overview.subagentCount)
         assertEquals(5, overview.activeSubagents)
+    }
+
+    @Test fun `files name their source only when there are several`() {
+        fun file(role: String, createdBy: String?) = AddedFile(ChatAttachment("file", "text/plain", null), role, createdBy)
+        val files = listOf(file("assistant", null), file("user", "me"), file("user", "mate"), file("user", null))
+        val overview = OverviewAttachments(files, "owner", null, "me", complete = true)
+        assertEquals(listOf(FileSource.Agent, FileSource.You, FileSource.Team, FileSource.Team), overview.sources)
+        assertFalse(overview.byOwner(2))
+        assertTrue(overview.byOwner(3))
+        assertNull(OverviewAttachments(listOf(file("user", "me"), file("user", "me")),
+            "owner", null, "me", complete = true).sources)
+        assertEquals(listOf(FileSource.You, FileSource.Agent), OverviewAttachments(
+            listOf(file("user", null), file("assistant", null)), "owner", null, "owner", complete = true).sources)
     }
 
     private val running = BoundWorkspace("ws", status = BuildStatus.Running)

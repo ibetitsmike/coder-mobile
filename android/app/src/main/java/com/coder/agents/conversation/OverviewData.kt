@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.coder.agents.chats.ChatCost
 import com.coder.agents.chats.ChatCosts
+import com.coder.agents.wire.optional
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -13,16 +14,21 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
+/** A file of the chat, with the role and the author of its message. */
+internal data class AddedFile(val file: ChatAttachment, val role: String, val createdBy: String?) {
+    val name get() = file.name
+}
 // The files in the loaded messages, newest first (messageHelpers.ts getMessageAttachments).
-internal fun loadedAttachments(messages: List<ChatMessage>): List<ChatAttachment> =
+internal fun loadedAttachments(messages: List<ChatMessage>): List<AddedFile> =
     messages.filter { it.role == "user" || it.role == "assistant" }
-        .flatMap { it.content.blocks.mapNotNull { block -> (block as? MessageBlock.Reference)?.attachment } }
-        .asReversed()
+        .flatMap { message -> message.content.blocks.mapNotNull { block ->
+            (block as? MessageBlock.Reference)?.attachment?.let { AddedFile(it, message.role, message.createdBy) }
+        } }.asReversed()
 
 // The files before the oldest loaded message, newest first (useChatAttachments.ts).
 internal class EarlierAttachments(private val fetch: suspend (before: Long) -> String) {
     // Null until the list for the oldest loaded message arrives.
-    var files by mutableStateOf<List<ChatAttachment>?>(null)
+    var files by mutableStateOf<List<AddedFile>?>(null)
         private set
     var loading by mutableStateOf(false)
         private set
@@ -54,9 +60,13 @@ internal class EarlierAttachments(private val fetch: suspend (before: Long) -> S
         }
     }
 
-    private fun decode(body: String): List<ChatAttachment> {
+    private fun decode(body: String): List<AddedFile> {
         val rows = JSONObject(body).getJSONArray("attachments")
-        return (0 until rows.length()).mapNotNull { ChatAttachment.decode(rows.getJSONObject(it).getJSONObject("file")) }
+        return (0 until rows.length()).mapNotNull {
+            val row = rows.getJSONObject(it)
+            val role = row.getString("role")
+            ChatAttachment.decode(row.getJSONObject("file"))?.let { AddedFile(it, role, row.optional("created_by")) }
+        }
     }
 }
 
