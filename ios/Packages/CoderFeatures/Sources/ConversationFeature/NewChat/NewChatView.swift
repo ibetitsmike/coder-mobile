@@ -252,7 +252,7 @@ private struct NewChatPage: View {
 
     @ViewBuilder
     private var alerts: some View {
-        let messages = [model.workspacesError, model.mcpServersError, model.permissionsError, model.modelsError, model.overridesError].compactMap { $0 }
+        let messages = model.isOffline ? [] : [model.workspacesError, model.mcpServersError, model.permissionsError, model.modelsError, model.overridesError].compactMap { $0 }
         let debugAlert = debugBuildAlert
         if debugAlert != nil || model.denial != nil || model.createError != nil || !messages.isEmpty {
             VStack(spacing: 8) {
@@ -368,7 +368,7 @@ private struct NewChatPage: View {
                 capsuleText(name)
             }
         }
-        .disabled(!model.showsProjectPicker || model.isSubmitting)
+        .disabled(!model.showsProjectPicker || model.isSubmitting || model.isOffline)
         .accessibilityLabel(L10n.format("newChat.project.a11y", name))
         .task(id: model.projectOptions.map(\.icon)) {
             for project in model.projectOptions { icons?.load(project.icon) }
@@ -407,7 +407,7 @@ private struct NewChatPage: View {
                 capsuleText(Self.name(selected))
             }
         }
-        .disabled(model.isSubmitting)
+        .disabled(model.isSubmitting || model.isOffline)
         .accessibilityLabel(L10n.format("newChat.organization.a11y", Self.name(selected)))
         .task(id: model.permittedOrganizations.map(\.icon)) {
             for organization in model.permittedOrganizations { icons?.load(organization.icon) }
@@ -472,7 +472,8 @@ private struct NewChatPage: View {
                     attachment: attachment,
                     onRemove: { model.removeAttachment(attachment.id) },
                     onRetry: model.canRetryAttachment(attachment) ? { model.retryAttachment(attachment.id) } : nil,
-                    onStartWorkspace: { model.startWorkspace() }
+                    onStartWorkspace: { model.startWorkspace() },
+                    isStartDisabled: model.isOffline
                 ) {
                     await model.pasteInline(attachment.id, loading: $0) { selection }
                 }
@@ -498,7 +499,7 @@ private struct NewChatPage: View {
                 onUndoChips: { model.chips = $0 },
                 isFocused: $isPromptFocused,
                 placeholder: placeholder,
-                isDisabled: model.isInputDisabled && !model.isSubmitting,
+                isDisabled: model.isTextDisabled,
                 accessibilityLabel: L10n.string("newChat.prompt"),
                 accessibilityHint: model.linkPromptWarning ?? "",
                 fontSize: 18,
@@ -544,7 +545,7 @@ private struct NewChatPage: View {
                 ComposerPlusMenu(mcp: mcpMenu) { plusActions }
                     .layoutValue(key: ComposerSlot.self, value: .leading)
                 if model.isPlanFirst {
-                    PlanFirstChip(isPending: model.isSubmitting) { model.isPlanFirst = false }
+                    PlanFirstChip(isPending: model.isSubmitting || model.isOffline) { model.isPlanFirst = false }
                         .layoutValue(key: ComposerSlot.self, value: .leading)
                 }
                 ComposerModelChip(
@@ -557,6 +558,7 @@ private struct NewChatPage: View {
                     isDisabled: model.isInputDisabled,
                     onSelect: model.selectModel,
                     onSelectEffort: model.selectReasoningEffort,
+                    isOffline: model.isOffline,
                     // The keyboard also limits height on wide screens like
                     // an unfolded Duo.
                     accessibilityNameLines: 1
@@ -598,6 +600,10 @@ private struct NewChatPage: View {
             .padding(.horizontal, 10)
             .id(Self.controlsID)
             .task { await model.dictation.checkSupport() }
+            if model.isOffline {
+                Text(L10n.string("composer.offline"))
+                    .padding(.horizontal, 16)
+            }
             if model.showsAPIKeysHelp {
                 APIKeysHelpLine()
                     .padding(.horizontal, 16)
@@ -610,7 +616,7 @@ private struct NewChatPage: View {
     private static let controlsID = "new-chat-controls"
 
     private var isWorkspacePickerDisabled: Bool {
-        model.isWorkspacesLoading || !model.isOrganizationSettled || model.isSubmitting
+        model.isWorkspacesLoading || !model.isOrganizationSettled || model.isSubmitting || model.isOffline
     }
 
     /// The web's workspace badge (`ChatToolBadges.tsx:102`), a menu here
@@ -620,7 +626,7 @@ private struct NewChatPage: View {
             Button(L10n.string("newChat.workspace.change"), systemImage: "arrow.left.arrow.right") { showsWorkspacePicker = true }
                 .disabled(isWorkspacePickerDisabled)
             Button(L10n.string("newChat.workspace.remove"), systemImage: "xmark", role: .destructive) { model.toggleWorkspace(workspace) }
-                .disabled(model.isSubmitting)
+                .disabled(model.isSubmitting || model.isOffline)
         } label: {
             Label(workspace.name, systemImage: "desktopcomputer")
                 .labelStyle(ChipLabelStyle())
@@ -638,7 +644,7 @@ private struct NewChatPage: View {
         Toggle(isOn: $model.isPlanFirst) {
             Label(L10n.string("composer.planFirst"), systemImage: "list.bullet.clipboard")
         }
-        .disabled(model.isSubmitting)
+        .disabled(model.isSubmitting || model.isOffline)
         Button(L10n.string("composer.attachWorkspace"), systemImage: "desktopcomputer") { showsWorkspacePicker = true }
             .disabled(isWorkspacePickerDisabled)
     }
@@ -661,7 +667,7 @@ private struct NewChatPage: View {
             .opacity(model.canSend || model.isSubmitting ? 1 : 0.32)
         }
         .buttonStyle(.plain)
-        .disabled(!model.canSend && !model.hasActiveUploads)
+        .disabled(model.isOffline || (!model.canSend && !model.hasActiveUploads))
         .accessibilityLabel(L10n.string("composer.send"))
     }
 }

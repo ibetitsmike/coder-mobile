@@ -865,7 +865,7 @@ struct ComposerModelChip: View {
                 .frame(width: Self.loadingWidth, height: ComposerMetrics.chipHeight)
                 .accessibilityElement()
                 .accessibilityLabel(L10n.string("model.loading"))
-        } else if isReadOnly && !(isOffline && options.isEmpty) {
+        } else if isReadOnly {
             ModelChipLabel(title: title, effort: effort, showsChevron: false, accessibilityNameLines: accessibilityNameLines)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(L10n.string("model.chip"))

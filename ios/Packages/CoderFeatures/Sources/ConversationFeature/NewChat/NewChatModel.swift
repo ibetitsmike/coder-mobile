@@ -125,8 +125,13 @@ public final class NewChatModel {
 
     public let setup: AgentSetupModel
 
+    /// Set by the app: the server cannot be reached (DECISIONS.md P82).
+    @ObservationIgnored public var isServerUnreachable: @MainActor () -> Bool = { false }
+    public var isOffline: Bool { isServerUnreachable() }
+
     /// The notice above the composer (`AgentCreateForm.tsx:644-655`).
     public var setupNotice: AgentSetupNotice? {
+        guard !isOffline else { return nil }
         let catalog = modelCatalog
         return setup.notice(catalog: catalog, modelCount: catalog == nil ? nil : modelOptions.count)
     }
@@ -212,7 +217,7 @@ public final class NewChatModel {
     /// `permittedOrgsQuery.error`, shown even beside cached data
     /// (`AgentCreateForm.tsx:986-988`).
     public var permissionsError: String? {
-        guard showsOrganizations else { return nil }
+        guard !isOffline && showsOrganizations else { return nil }
         return queryError(Self.permittedOrganizationsKey)
     }
 
@@ -492,7 +497,7 @@ public final class NewChatModel {
     }
 
     public var modelsError: String? {
-        guard let organizationID = effectiveOrganization?.id,
+        guard !isOffline, let organizationID = effectiveOrganization?.id,
               let error = cache.state(.organizationChatModels(organizationID: organizationID)).error else { return nil }
         return errorMessage(error, fallback: L10n.string("composer.error.unexpected"))
     }
@@ -504,7 +509,7 @@ public final class NewChatModel {
 
     /// `getModelSelectorHelp` (`AgentCreateForm.tsx:638-643`).
     public var showsAPIKeysHelp: Bool {
-        showsModelSelectorHelp(isLoading: !isOrganizationSettled || isModelCatalogLoading, options: modelOptions, catalog: modelCatalog)
+        !isOffline && showsModelSelectorHelp(isLoading: !isOrganizationSettled || isModelCatalogLoading, options: modelOptions, catalog: modelCatalog)
     }
 
     public var modelPlaceholder: ModelSelectorPlaceholder {
@@ -757,7 +762,7 @@ public final class NewChatModel {
     }
 
     public func canRetryAttachment(_ attachment: ComposerAttachment) -> Bool {
-        attachment.failure != nil && queuedWorkspaceFiles[attachment.id] != nil
+        !isOffline && attachment.failure != nil && queuedWorkspaceFiles[attachment.id] != nil
     }
 
     // MARK: Files that wait for their workspace
@@ -897,10 +902,12 @@ public final class NewChatModel {
 
     /// `isDisabled` of the composer (`AgentCreateForm.tsx:1047-1058`).
     public var isInputDisabled: Bool {
-        isSubmitting || isDenied || !isOrganizationSettled || isWorkspaceValidationPending
+        isOffline || isSubmitting || isDenied || !isOrganizationSettled || isWorkspaceValidationPending
             || isOverridesUnresolved || isMCPSelectionUnresolved || modelOptions.isEmpty
             || setup.isAIGatewayDisabled
     }
+    /// The text stays a draft that can be typed offline, though nothing can be sent.
+    public var isTextDisabled: Bool { !isOffline && isInputDisabled && !isSubmitting }
 
     var isOverridesUnresolved: Bool {
         effectiveOrganization != nil && overrides == nil

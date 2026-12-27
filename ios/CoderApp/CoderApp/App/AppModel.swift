@@ -258,7 +258,7 @@ final class SignedInSession: Identifiable {
 
     /// The model of the New chat page.
     func makeNewChat(project: ChatProject? = nil, debugBuildID: String? = nil, linkPrompt: String? = nil) -> NewChatModel {
-        NewChatModel(
+        let model = NewChatModel(
             service: .live(client: client),
             cache: cache,
             storage: drafts,
@@ -269,6 +269,8 @@ final class SignedInSession: Identifiable {
             dictationEngine: Voice.dictationEngine,
             uploads: uploads
         )
+        model.isServerUnreachable = { [weak agentsList] in agentsList?.isOffline ?? false }
+        return model
     }
 
     /// The current user and the Agents permission check.
