@@ -222,6 +222,8 @@ public struct ChatStoreState: Sendable {
     public private(set) var queuedMessages: [ChatQueuedMessage] = []
     public internal(set) var subagentStatusOverrides: [String: ChatStatus] = [:]
     public private(set) var hasMoreMessages = false
+    /// The prompt that starts the turn of the oldest stored message, as the server's pages report it.
+    public private(set) var turnStartID: Int64?
     /// Queued row IDs that stored messages were delivered from. Only grows.
     private(set) var deliveredQueuedIDs: Set<Int64> = []
     private(set) var pendingEntries: [PendingEntry] = []
@@ -267,6 +269,7 @@ public struct ChatStoreState: Sendable {
         orderedMessageIDs = messagesByID.keys.sorted()
         queuedMessages = page.queuedMessages
         hasMoreMessages = page.hasMore
+        turnStartID = page.turnStartID
         deliveredQueuedIDs = Set(page.messages.compactMap(\.queuedMessageID))
     }
 
@@ -332,8 +335,12 @@ public struct ChatStoreState: Sendable {
     @discardableResult
     public mutating func applyOlderPage(_ page: ChatMessagesResponse, requestedAt position: HistoryPosition) -> Bool {
         guard position == historyPosition else { return false }
-        writeMessages(page.messages.filter { messagesByID[$0.id] == nil })
+        let older = page.messages.filter { messagesByID[$0.id] == nil }
+        writeMessages(older)
         hasMoreMessages = page.hasMore
+        if !older.isEmpty, let turnStartID = page.turnStartID {
+            self.turnStartID = turnStartID
+        }
         return true
     }
 
