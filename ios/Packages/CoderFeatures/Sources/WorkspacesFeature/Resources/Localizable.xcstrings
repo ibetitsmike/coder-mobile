@@ -5424,6 +5424,61 @@
         }
       }
     },
+    "schedule.restart.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Would you like to restart your workspace now to apply your new autostop setting, or let it apply after your next workspace start?"
+          }
+        }
+      }
+    },
+    "schedule.restart.later": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apply later"
+          }
+        }
+      }
+    },
+    "schedule.restart.now": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restart"
+          }
+        }
+      }
+    },
+    "schedule.restart.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restart workspace?"
+          }
+        }
+      }
+    },
+    "schedule.saved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schedule for workspace \"%@\" updated successfully."
+          }
+        }
+      }
+    },
     "schedule.shuttingDown": {
       "extractionState": "manual",
       "localizations": {
