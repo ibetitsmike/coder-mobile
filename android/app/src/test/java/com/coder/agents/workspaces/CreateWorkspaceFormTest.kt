@@ -1,6 +1,8 @@
 package com.coder.agents.workspaces
 
 import com.coder.agents.auth.HttpFailure
+import com.coder.agents.auth.SlowAnswer
+import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -10,6 +12,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.Request
 import okio.Buffer
 import org.json.JSONArray
 import org.json.JSONObject
@@ -44,6 +47,7 @@ class CreateWorkspaceFormTest {
     private var createFailure: Exception? = null
     private var createGate: CompletableDeferred<Unit>? = null
     private val requests = mutableListOf<Pair<String, String>>()
+    private var createRequest: Request? = null
     private var refreshes = 0
 
     private fun echo(inputs: JSONObject): String {
@@ -72,6 +76,7 @@ class CreateWorkspaceFormTest {
             "/api/v2/templateversions/v1/dynamic-parameters/evaluate",
             "/api/v2/templateversions/v2/dynamic-parameters/evaluate" -> evaluate(JSONObject(body).getJSONObject("inputs"))
             "/api/v2/users/u/workspaces" -> {
+                createRequest = request
                 createGate?.await()
                 createFailure?.let { throw it }
                 workspace.toString()
@@ -163,6 +168,7 @@ class CreateWorkspaceFormTest {
             advanceUntilIdle()
             job!!.join()
             val body = lastCreate()
+            assertSame(SlowAnswer, createRequest?.tag(SlowAnswer::class.java))
             assertEquals(case.getString("name"), jsonMap(case.getJSONObject("creates")), richValues(body))
             if (lastPreset == null) assertFalse(body.has("template_version_preset_id"))
             else assertEquals(lastPreset, body.getString("template_version_preset_id"))
@@ -255,6 +261,28 @@ class CreateWorkspaceFormTest {
         assertFalse(failed.submitting)
         assertNull(failed.created)
         assertTrue(requests.none { it.first == "/api/v2/users/u/workspaces" })
+    }
+
+    @Test fun `a lost answer refreshes the list and a refusal does not`() = runTest(dispatcher) {
+        val lost = IOException("lost")
+        createFailure = lost
+        val form = openForm()
+        form.name = "dev"
+        val job = form.submit()
+        assertNotNull(job)
+        advanceUntilIdle()
+        job!!.join()
+        assertSame(lost, form.submitFailure)
+        assertEquals(1, refreshes)
+
+        createFailure = HttpFailure(409)
+        form.name = "taken"
+        val refused = form.submit()
+        assertNotNull(refused)
+        advanceUntilIdle()
+        refused!!.join()
+        assertTrue(form.submitFailure is HttpFailure)
+        assertEquals(1, refreshes)
     }
 
     @Test fun `a refused name shows and clears with the next edit`() = runTest(dispatcher) {

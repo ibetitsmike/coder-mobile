@@ -15,7 +15,9 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class StaleConnectionTest {
@@ -66,6 +68,19 @@ class StaleConnectionTest {
         }
         assertEquals(listOf("GET /read", "POST /drop"), requests)
         assertEquals(1, sockets.size)
+    }
+
+    @Test fun `only a slow answer may take a minute`() {
+        val post = request("/create").post("".toRequestBody()).build()
+        assertSame(coderHttp, coderHttp.clientFor(post))
+        val slow = coderHttp.clientFor(
+            request("/create").forSlowAnswer().post("".toRequestBody()).build(),
+        )
+        assertEquals(60_000, slow.readTimeoutMillis())
+        assertEquals(60_000, slow.callTimeoutMillis())
+        val get = coderHttp.clientFor(request("/read").build())
+        assertTrue(get.retryOnConnectionFailure())
+        assertEquals(coderHttp.callTimeoutMillis(), get.callTimeoutMillis())
     }
 
     @Test fun `only files may take longer than the limit for a request`() = runBlocking {

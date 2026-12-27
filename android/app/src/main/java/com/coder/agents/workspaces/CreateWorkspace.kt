@@ -1,5 +1,6 @@
 package com.coder.agents.workspaces
 
+import com.coder.agents.auth.forSlowAnswer
 import com.coder.agents.wire.jsonBody
 import com.coder.agents.wire.validResourceId
 import kotlin.random.Random
@@ -111,7 +112,8 @@ internal class WorkspaceCreation(
         val data = JSONObject().put("template_version_id", version).put("name", name).put("rich_parameter_values", rich)
         if (preset != null) data.put("template_version_preset_id", preset)
         val url = api("users", userId).addPathSegment("workspaces").build()
-        decodeWorkspace(JSONObject(post(url, data)))
+        val request = Request.Builder().url(url).post(data.jsonBody()).forSlowAnswer().build()
+        decodeWorkspace(JSONObject(send(request)))
     }
 
     fun dashboard(template: CreatableTemplate): HttpUrl {

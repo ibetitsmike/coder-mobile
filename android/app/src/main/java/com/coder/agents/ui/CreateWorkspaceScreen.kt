@@ -154,7 +154,10 @@ private fun SignIns(form: CreateWorkspaceForm, openLink: (String) -> Unit) {
     FormHeading(stringResource(R.string.create_sign_ins))
     Text(stringResource(R.string.create_sign_ins_detail), style = CoderTheme.type.bodySmall, color = CoderTheme.colors.contentSecondary)
     SettingsGroup {
-        for (signIn in form.signIns) SignInRow(form, signIn, openLink)
+        form.signIns.forEachIndexed { index, signIn ->
+            if (index > 0) HorizontalDivider(color = CoderTheme.colors.borderDefault)
+            SignInRow(form, signIn, openLink)
+        }
     }
 }
 

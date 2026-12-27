@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.coder.agents.auth.HttpFailure
 import com.coder.agents.auth.optionalRequest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -122,6 +123,7 @@ internal class CreateWorkspaceForm(
                 throw e
             } catch (e: Exception) {
                 submitFailure = e
+                if (e !is HttpFailure) refresh()
             } finally {
                 submitting = false
             }

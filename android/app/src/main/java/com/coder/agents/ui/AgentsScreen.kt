@@ -51,9 +51,9 @@ import com.coder.agents.conversation.NewChat
 import com.coder.agents.openWindow
 import com.coder.agents.ui.theme.CoderTheme
 import com.coder.agents.windowKey
-import com.coder.agents.workspaces.WorkspaceCreator
 import com.coder.agents.wire.Organization
 import com.coder.agents.wire.validResourceId
+import com.coder.agents.workspaces.WorkspaceCreator
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
