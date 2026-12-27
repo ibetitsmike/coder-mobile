@@ -11,7 +11,19 @@ import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
 
-internal data class CreatableTemplate(val id: String, val name: String, val title: String, val description: String, val icon: String?, val organization: String, val organizationName: String, val activeVersion: String, val developers: Int, val deprecated: Boolean, val classic: Boolean)
+internal data class CreatableTemplate(
+    val id: String,
+    val name: String,
+    val title: String,
+    val description: String,
+    val icon: String?,
+    val organization: String,
+    val organizationName: String,
+    val activeVersion: String,
+    val developers: Int,
+    val deprecated: Boolean,
+    val classic: Boolean,
+)
 
 internal fun decodeTemplate(row: JSONObject): CreatableTemplate = CreatableTemplate(
     id = row.getString("id"), name = row.getString("name"),
@@ -22,7 +34,13 @@ internal fun decodeTemplate(row: JSONObject): CreatableTemplate = CreatableTempl
     deprecated = row.optBoolean("deprecated"), classic = row.optBoolean("use_classic_parameter_flow"),
 )
 
-internal data class WorkspacePreset(val id: String, val name: String, val description: String, val default: Boolean, val values: Map<String, String>)
+internal data class WorkspacePreset(
+    val id: String,
+    val name: String,
+    val description: String,
+    val default: Boolean,
+    val values: Map<String, String>,
+)
 
 internal fun decodePreset(row: JSONObject): WorkspacePreset = WorkspacePreset(
     id = row.getString("ID"), name = row.getString("Name"), description = row.string("Description").orEmpty(),
@@ -34,7 +52,14 @@ internal fun decodePreset(row: JSONObject): WorkspacePreset = WorkspacePreset(
     }?.toMap().orEmpty(),
 )
 
-internal data class TemplateSignIn(val id: String, val name: String, val icon: String?, val url: String, val done: Boolean, val optional: Boolean)
+internal data class TemplateSignIn(
+    val id: String,
+    val name: String,
+    val icon: String?,
+    val url: String,
+    val done: Boolean,
+    val optional: Boolean,
+)
 
 internal fun decodeSignIn(row: JSONObject): TemplateSignIn {
     val id = row.getString("id")
