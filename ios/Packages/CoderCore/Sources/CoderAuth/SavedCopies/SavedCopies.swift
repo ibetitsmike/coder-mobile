@@ -315,6 +315,7 @@ public actor SavedCopies {
             return SavedCopy(data: plain, confirmedAt: Date(timeIntervalSince1970: Double(confirmed) / 1000), build: String(decoding: buildData, as: UTF8.self))
         } catch {
             deleteEverything()
+            triedOpen = 0
             return nil
         }
     }
