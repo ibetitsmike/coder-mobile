@@ -44,7 +44,7 @@ public actor SavedChatList {
             try? WireJSON.decoder.decode([Chat].self, from: $0.data)
         } ?? []
         let ids = Set(old.map(\.id))
-        let keptIDs = await kept(ids)
+        let keptIDs = await copied(ids)
         var chat = chat
         chat.children = []
         let retained = old.filter { $0.id != chat.id && keptIDs.contains($0.id) }
@@ -52,7 +52,13 @@ public actor SavedChatList {
         await copies.write("opened", data)
     }
 
+    /// Waits for the store: closed, it would know none.
     public func kept(_ ids: Set<String>) async -> Set<String> {
+        await copies.opened()
+        return await copied(ids)
+    }
+
+    private func copied(_ ids: Set<String>) async -> Set<String> {
         let names = Set(ids.map { "chat:\($0)" })
         let files = await copies.kept(names)
         return Set(ids.filter { files.contains("chat:\($0)") })
@@ -62,7 +68,7 @@ public actor SavedChatList {
         await copies.opened()
         guard let opened = await readList("opened") else { return [] }
         let chats = opened.chats
-        let keptIDs = await kept(Set(chats.map(\.id)))
+        let keptIDs = await copied(Set(chats.map(\.id)))
         let added = chats.filter {
             !$0.archived && !ids.contains($0.id) && keptIDs.contains($0.id)
         }
@@ -86,7 +92,7 @@ public actor SavedChatList {
         let pageIDs = Set(pageChats.flatMap { [$0.id] + $0.children.map(\.id) })
         let all = pageChats + storedOpened
         let ids = Set(all.flatMap { [$0.id] + $0.children.map(\.id) })
-        let keptIDs = await kept(ids)
+        let keptIDs = await copied(ids)
         let added = await openedChats(besides: pageIDs)
         let rowIDs = Set((pageChats + added).map(\.id))
         let addedRows = added.map { chat -> Chat in

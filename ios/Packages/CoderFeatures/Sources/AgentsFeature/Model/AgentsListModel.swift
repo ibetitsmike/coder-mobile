@@ -537,6 +537,19 @@ public final class AgentsListModel {
         if let projectID { observeProjectList(projectID) }
     }
 
+    private var loadedChatIDs: Set<String> {
+        var ids: Set<String> = []
+        for key in cache.keys(matching: .chatListsAndProjectLists) {
+            let rows = (cache.data(key, as: ChatPages.self)?.pages ?? []).joined()
+            ids.formUnion(rows.flatMap { [$0.id] + $0.children.map(\.id) })
+        }
+        for key in cache.keys(matching: .chatSearches) {
+            let rows = cache.data(key, as: [Chat].self) ?? []
+            ids.formUnion(rows.flatMap { [$0.id] + $0.children.map(\.id) })
+        }
+        return ids
+    }
+
     private func showSavedChats() async {
         guard let list = savedList() else { return }
         let key = QueryKey.chatList(Self.defaultParams)
@@ -556,16 +569,18 @@ public final class AgentsListModel {
                 isListSaved = true
             }
         }
-        var ids: Set<String> = []
-        for key in cache.keys(matching: .chatListsAndProjectLists) {
-            let rows = (cache.data(key, as: ChatPages.self)?.pages ?? []).joined()
-            ids.formUnion(rows.flatMap { [$0.id] + $0.children.map(\.id) })
+        // The saved list can appear while this waits.
+        var ids = loadedChatIDs
+        while true {
+            let kept = await list.kept(ids)
+            guard savedList() != nil else { return }
+            let now = loadedChatIDs
+            if now == ids {
+                keptChatIDs = kept
+                return
+            }
+            ids = now
         }
-        for key in cache.keys(matching: .chatSearches) {
-            let rows = cache.data(key, as: [Chat].self) ?? []
-            ids.formUnion(rows.flatMap { [$0.id] + $0.children.map(\.id) })
-        }
-        keptChatIDs = await list.kept(ids)
     }
 
     private func showSavedList() async {

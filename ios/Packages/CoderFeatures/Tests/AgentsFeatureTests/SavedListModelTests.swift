@@ -159,6 +159,48 @@ private final class Gate: Sendable {
         #expect(model.isListSaved)
     }
 
+    @Test func aStartWithoutAConnectionKnowsTheCopies() async throws {
+        let (copies, folder) = try makeCopies()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let a = chat("a")
+        let list = SavedChatList(copies: copies)
+        await list.savePage([a])
+        _ = await copies.write("chat:a", Data("x".utf8))
+        await copies.close().value
+        let (stream, continuation) = AsyncStream<RealtimeEvent>.makeStream()
+        let model = makeModel(chats: {
+            throw URLError(.notConnectedToInternet)
+        }, savedList: list, watch: { stream })
+        model.start()
+        continuation.yield(disconnected(true))
+        try await waitFor { model.isOffline }
+        try await Task.sleep(for: .milliseconds(50))
+        copies.open()
+        try await waitFor { model.chats?.map(\.id) == ["a"] }
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(!model.isMissing(a))
+    }
+
+    @Test func theCopiesAreKnownWhenTheLossComesFirst() async throws {
+        let (copies, folder) = try makeCopies()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let a = chat("a")
+        let list = SavedChatList(copies: copies)
+        await list.savePage([a])
+        _ = await copies.write("chat:a", Data("x".utf8))
+        for _ in 0..<20 {
+            let (stream, continuation) = AsyncStream<RealtimeEvent>.makeStream()
+            let model = makeModel(chats: {
+                throw URLError(.notConnectedToInternet)
+            }, savedList: list, watch: { stream })
+            continuation.yield(disconnected(true))
+            model.start()
+            try await waitFor { model.chats?.map(\.id) == ["a"] }
+            try await Task.sleep(for: .milliseconds(50))
+            #expect(!model.isMissing(a))
+        }
+    }
+
     @Test func aLateCopyDoesNotReplaceTheAnswer() async throws {
         let (copies, folder) = try makeCopies(opens: false)
         defer { try? FileManager.default.removeItem(at: folder) }
