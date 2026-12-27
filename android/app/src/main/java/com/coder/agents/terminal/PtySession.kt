@@ -5,13 +5,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.coder.agents.auth.Session
 import com.coder.agents.auth.SocketFrame
-import com.coder.agents.auth.frames
-import com.coder.agents.auth.optionalRequest
-import com.coder.agents.auth.readFrames
 import com.coder.agents.wire.jsonBody
 import com.coder.agents.workspaces.BuildRequests
 import com.coder.agents.workspaces.WorkspaceProxies
-import com.coder.agents.workspaces.string
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.coroutineScope
@@ -22,7 +18,6 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import okhttp3.HttpUrl
 import okhttp3.Request
 import okhttp3.WebSocket
 import okio.ByteString.Companion.encodeUtf8
@@ -35,6 +30,7 @@ internal data class TerminalTarget(
     val agentId: String,
     val token: String,
     val command: String? = null,
+    val buffered: Boolean = false,
 )
 
 internal data class TerminalSize(val rows: Int, val columns: Int)
@@ -54,18 +50,12 @@ private val unmeasured = TerminalSize(24, 80)
 
 // coderd closes with this code when the process exited and puts the exit code
 // in the reason (workspacesdk.ReconnectingPTYExitedCloseCode).
-private const val exitedCloseCode = 4000
+internal const val exitedCloseCode = 4000
 
 // The web's ExponentialBackoff(1000, 6) doubles before its first wait.
 private const val firstRetry = 2_000L
 private const val lastRetry = 64_000L
 private const val usageInterval = 60_000L
-
-private const val failuresBeforePrimary = 2
-private const val proxyTimeout = 10_000L
-
-// codersdk.SignedAppTokenQueryParameter
-private const val signedTokenParameter = "coder_signed_app_token_23db1dde"
 
 // The keyboard's animation resizes the terminal on every frame.
 private const val resizeSettle = 80L
@@ -88,7 +78,7 @@ internal class PtySession(
     private val requests = BuildRequests(session.account.origin)
     private val size = MutableStateFlow(size)
     private var socket: WebSocket? = null
-    private var proxyFailures = 0
+    private val route = PtyRoute(session, target, sessionId, sockets, proxies)
 
     // Stays connected until the caller is cancelled or the process exits.
     suspend fun run() = coroutineScope {
@@ -104,7 +94,7 @@ internal class PtySession(
                 status = TerminalStatus.Exited(closing.reason.trim().toIntOrNull())
                 return@coroutineScope
             }
-            if (proxyFailures > 0) launch { proxies?.refetchIfStale() }
+            if (route.failures > 0) launch { proxies?.refetchIfStale() }
             status = TerminalStatus.Disconnected
             delay(retry)
             retry = (retry * 2).coerceAtMost(lastRetry)
@@ -123,7 +113,6 @@ internal class PtySession(
             when (frame) {
                 is SocketFrame.Open -> {
                     onOpen()
-                    proxyFailures = 0
                     socket = frame.socket
                     status = TerminalStatus.Connected
                     opened.complete(frame.socket)
@@ -134,36 +123,12 @@ internal class PtySession(
             }
         }
         try {
-            val url = requests.terminal(target, sessionId, size.value ?: unmeasured)
-            val proxied = proxied(url)
-            if (proxied == null) session.readFrames(url, sockets, onFrame)
-            else {
-                // Counts as failed until it opens.
-                proxyFailures++
-                sockets.frames(proxied).collect(onFrame)
-            }
+            closing = route.connect(size.value ?: unmeasured, onFrame)
         } finally {
             socket = null
             live.cancel()
         }
         closing
-    }
-
-    // The same socket on the chosen workspace proxy, which gets a one-minute
-    // token from the deployment and never the session's own token. Null asks for
-    // the deployment itself: with the primary region, without a token, and after
-    // two failed handshakes until a socket opens again.
-    private suspend fun proxied(url: HttpUrl): Request? {
-        if (proxyFailures >= failuresBeforePrimary) return null
-        val proxies = proxies ?: return null
-        // A connected terminal keeps its route, so the first one waits for the regions.
-        if (!proxies.state.value.loaded) withTimeoutOrNull(proxyTimeout) { proxies.region.first() }
-        val proxy = proxies.state.value.region?.proxyUrl ?: return null
-        val foreign = url.newBuilder().scheme(proxy.scheme).host(proxy.host).port(proxy.port).build()
-        val token = withTimeoutOrNull(proxyTimeout) {
-            optionalRequest { JSONObject(session.request(requests.terminalToken(target, sessionId, foreign))).string("signed_token") }
-        } ?: return null
-        return Request.Builder().url(foreign.newBuilder().addQueryParameter(signedTokenParameter, token).build()).build()
     }
 
     fun send(input: String) {
