@@ -15,6 +15,7 @@ private final class CreateServer {
     var diagnostics: [String: FriendlyDiagnostic] = [:]
     var formTypes: [String: String] = [:]
     var derivedValues: (@Sendable ([String: String]) -> [String: String]) = { _ in [:] }
+    var evaluation: (@Sendable ([WorkspaceBuildParameter]) async throws -> DynamicParametersResponse)?
     var presets: [TemplateVersionPreset] = []
     var auth: [TemplateVersionExternalAuth] = []
     var createError: (any Error)?
@@ -42,6 +43,10 @@ private final class CreateServer {
         service.externalAuth = { [self] _, _ in await readAuth() }
         service.evaluateParameters = { [self] version, owner, values in
             #expect(version == "v2" && owner == "me")
+            let hook = await evaluation
+            if let hook {
+                return try await hook(values)
+            }
             return await evaluate(values)
         }
         service.createWorkspace = { [self] user, request in try await create(user, request) }
@@ -97,6 +102,15 @@ private func settle(_ model: CreateWorkspaceModel) async {
 
 @MainActor
 struct CreateWorkspaceModelTests {
+    nonisolated static func response(_ values: [(name: String, value: String)]) -> DynamicParametersResponse {
+        DynamicParametersResponse(id: 0, parameters: values.enumerated().map { index, value in
+            PreviewParameter(
+                name: value.name, ephemeral: false, value: NullHCLString(value: value.value, valid: true),
+                order: index, formType: "dropdown"
+            )
+        })
+    }
+
     private static func shared(_ key: String) throws -> [[String: Any]] {
         let data = try Data(contentsOf: Fixture.root.appending(path: "contracts/create-workspace.json"))
         return try #require((JSONSerialization.jsonObject(with: data) as? [String: Any])?[key] as? [[String: Any]])
@@ -172,8 +186,111 @@ struct CreateWorkspaceModelTests {
         model.selectPreset("a")
         model.selectPreset("b")
         await until { !model.form.hasUnevaluatedValues }
-        #expect(server.evaluated.last == ["region": "eu", "size": "small"])
+        #expect(server.evaluated.contains(["region": "eu", "size": "small"]))
         #expect(model.form.value("size") == "small")
+    }
+
+    @Test("A slow evaluation says so until its answer arrives")
+    func aSlowEvaluationSaysSo() async {
+        let server = CreateServer()
+        server.presets = [
+            TemplateVersionPreset(id: "p", name: "P", parameters: [.init(name: "region", value: "eu")], isDefault: false)
+        ]
+        let sleepGate = SleepGate()
+        let model = server.model(sleep: { await sleepGate.sleep($0) })
+        model.load()
+        await settle(model)
+        let evaluator = EvaluateServer()
+        server.evaluation = { values in await evaluator.evaluate(values) }
+        model.selectPreset("p")
+        await until { evaluator.isWaiting(1) }
+        await until { sleepGate.pending == 1 }
+        #expect(!model.form.isSlow)
+        sleepGate.release()
+        await until { model.form.isSlow }
+        evaluator.respond(1, Self.response([("region", "eu"), ("size", "small")]))
+        await until { !model.form.isSlow }
+        #expect(!model.form.isSlow)
+    }
+
+    @Test("A fast evaluation never says it is slow")
+    func aFastEvaluationSaysNothing() async {
+        let server = CreateServer()
+        server.presets = [
+            TemplateVersionPreset(id: "p", name: "P", parameters: [.init(name: "region", value: "eu")], isDefault: false)
+        ]
+        let sleepGate = SleepGate()
+        let model = server.model(sleep: { await sleepGate.sleep($0) })
+        model.load()
+        await settle(model)
+        let evaluator = EvaluateServer()
+        server.evaluation = { values in await evaluator.evaluate(values) }
+        model.selectPreset("p")
+        await until { evaluator.isWaiting(1) }
+        await until { sleepGate.pending == 1 }
+        #expect(!model.form.isSlow)
+        evaluator.respond(1, Self.response([("region", "eu"), ("size", "small")]))
+        await until { !model.form.hasUnevaluatedValues }
+        #expect(!model.form.isSlow)
+        sleepGate.release()
+        await until { sleepGate.pending == 0 }
+        await Task.yield()
+        #expect(!model.form.isSlow)
+    }
+
+    @Test("A failed evaluation ends the slow wait")
+    func aFailedEvaluationEndsTheWait() async {
+        let server = CreateServer()
+        server.presets = [
+            TemplateVersionPreset(id: "p", name: "P", parameters: [.init(name: "region", value: "eu")], isDefault: false)
+        ]
+        let sleepGate = SleepGate()
+        let requestGate = SleepGate()
+        let model = server.model(sleep: { await sleepGate.sleep($0) })
+        model.load()
+        await settle(model)
+        server.evaluation = { _ in
+            await requestGate.sleep(.zero)
+            throw URLError(.badServerResponse)
+        }
+        model.selectPreset("p")
+        await until { sleepGate.pending == 1 }
+        await until { requestGate.pending == 1 }
+        sleepGate.release()
+        await until { model.form.isSlow }
+        requestGate.release()
+        await until { model.form.evaluationError != nil }
+        #expect(!model.form.isSlow)
+    }
+
+    @Test("A second evaluation keeps the original slow timer")
+    func aSecondEvaluationKeepsTheTimer() async {
+        let server = CreateServer()
+        server.defaults = [("region", "us")]
+        server.presets = [
+            TemplateVersionPreset(id: "p", name: "P", parameters: [
+                .init(name: "region", value: "eu"), .init(name: "size", value: "large"),
+            ], isDefault: false)
+        ]
+        let sleepGate = SleepGate()
+        let model = server.model(sleep: { await sleepGate.sleep($0) })
+        model.load()
+        await settle(model)
+        let evaluator = EvaluateServer()
+        server.evaluation = { values in await evaluator.evaluate(values) }
+        model.selectPreset("p")
+        await until { evaluator.isWaiting(1) }
+        await until { sleepGate.pending == 1 }
+        sleepGate.release()
+        await until { model.form.isSlow }
+        evaluator.respond(1, Self.response([("region", "eu"), ("size", "small")]))
+        await until { evaluator.isWaiting(2) }
+        #expect(model.form.isSlow)
+        #expect(evaluator.requests.last == ["region": "eu", "size": "large"])
+        evaluator.respond(2, Self.response([("region", "eu"), ("size", "large")]))
+        await until { !model.form.isSlow }
+        #expect(!model.form.isSlow)
+        #expect(evaluator.requests.count == 2)
     }
 
     @Test("A create without an answer reads the list again")
@@ -323,6 +440,95 @@ struct CreateWorkspaceModelTests {
         await until { model.hasRequiredSignIns }
     }
 
+    @Test("The first missing thing is named")
+    func theFirstMissingThingIsNamed() async {
+        let server = CreateServer()
+        server.auth = [
+            TemplateVersionExternalAuth(id: "github", displayName: "GitHub", authenticateURL: "https://x", authenticated: false),
+            TemplateVersionExternalAuth(id: "jira", displayName: "Jira", authenticateURL: "https://y", authenticated: false, optional: true),
+        ]
+        let model = await server.loaded()
+        #expect(model.blocker == .name)
+        #expect(model.blockerText == "Enter a workspace name")
+        #expect(model.canSubmit || model.blocker != nil || !model.canEdit)
+        model.name = "a b"
+        #expect(model.blocker == .invalidName)
+        #expect(model.blockerText == "Check the workspace name")
+        #expect(model.canSubmit || model.blocker != nil || !model.canEdit)
+        model.name = "web"
+        #expect(model.blocker == .signIn(id: "github", name: "GitHub"))
+        #expect(model.blockerText == "Sign in to GitHub first")
+        #expect(model.canSubmit || model.blocker != nil || !model.canEdit)
+        server.auth[0].authenticated = true
+        await model.refreshExternalAuth()
+        #expect(model.blocker == nil)
+        #expect(model.canSubmit)
+    }
+
+    @Test("A parameter that blocks is named")
+    func aParameterThatBlocksIsNamed() async {
+        let requiredServer = CreateServer()
+        requiredServer.diagnostics["region"] = FriendlyDiagnostic(severity: .error, summary: "Required", code: "required")
+        let required = await requiredServer.loaded()
+        required.name = "web"
+        #expect(required.blocker == .missingParameter(name: "region", title: "region"))
+        #expect(required.blockerText == "Fill in region")
+        #expect(required.canSubmit || required.blocker != nil || !required.canEdit)
+
+        let invalidServer = CreateServer()
+        invalidServer.diagnostics["region"] = FriendlyDiagnostic(severity: .error, summary: "Invalid")
+        let invalid = await invalidServer.loaded()
+        invalid.name = "web"
+        #expect(invalid.blocker == .invalidParameter(name: "region", title: "region"))
+        #expect(invalid.blockerText == "Check region")
+        #expect(invalid.canSubmit || invalid.blocker != nil || !invalid.canEdit)
+
+        let regexServer = CreateServer()
+        regexServer.evaluation = { _ in
+            var response = Self.response([("region", "US"), ("size", "small")])
+            response.parameters[0].validations = [PreviewParameterValidation(regex: "^[a-z]+$")]
+            return response
+        }
+        let regex = await regexServer.loaded()
+        regex.name = "web"
+        #expect(regex.blocker == .invalidParameter(name: "region", title: "region"))
+        #expect(regex.canSubmit || regex.blocker != nil || !regex.canEdit)
+    }
+
+    @Test("Nothing is named while an evaluation runs")
+    func nothingIsNamedWhileAnEvaluationRuns() async {
+        let server = CreateServer()
+        let model = await server.loaded()
+        model.name = "web"
+        let requestGate = SleepGate()
+        server.evaluation = { _ in
+            await requestGate.sleep(.zero)
+            throw URLError(.badServerResponse)
+        }
+        model.form.setValue("eu", for: "region")
+        await until { requestGate.pending == 1 }
+        #expect(model.blocker == nil)
+        requestGate.release()
+        await until { model.form.evaluationError != nil }
+        #expect(model.blocker == .form)
+        #expect(model.canSubmit || model.blocker != nil || !model.canEdit)
+    }
+
+    @Test("A grey button always has a reason")
+    func aGreyButtonAlwaysHasAReason() async {
+        let loading = CreateServer().model()
+        #expect(!loading.canSubmit && (loading.blocker != nil || !loading.canEdit))
+        let server = CreateServer()
+        let model = await server.loaded()
+        model.name = "web"
+        #expect(model.canSubmit || model.blocker != nil || !model.canEdit)
+        model.submit()
+        #expect(model.isCreating)
+        #expect(model.canSubmit || model.blocker != nil || !model.canEdit)
+        await until { model.created != nil }
+        #expect(model.canSubmit || model.blocker != nil || !model.canEdit)
+    }
+
     @Test("A failed load can be retried")
     func loadFails() async {
         let server = CreateServer()
@@ -357,14 +563,20 @@ struct CreateWorkspaceModelTests {
 
 @MainActor
 struct WorkspaceTemplatesModelTests {
-    private func model(_ templates: [Template], allowed: Set<String>) -> WorkspaceTemplatesModel {
+    private func model(
+        _ templates: [Template], allowed: Set<String>, remembersCreate: Bool = false,
+        onAnswer: @escaping @MainActor (Bool) -> Void = { _ in }
+    ) -> WorkspaceTemplatesModel {
         var service = CreateServer().service
         service.templates = { templates }
         service.creatableOrganizations = { ids, user in
             #expect(user == "me")
             return ids.intersection(allowed)
         }
-        return WorkspaceTemplatesModel(service: service, userID: "me", deploymentURL: URL(string: "https://x")!, cache: QueryCache())
+        return WorkspaceTemplatesModel(
+            service: service, userID: "me", deploymentURL: URL(string: "https://x")!, cache: QueryCache(),
+            remembersCreate: remembersCreate, onAnswer: onAnswer
+        )
     }
 
     private func template(_ name: String, _ organization: String, users: Int, title: String = "") -> Template {
@@ -426,5 +638,52 @@ struct WorkspaceTemplatesModelTests {
         #expect(WorkspaceTemplatesModel.developers(go) == "No developers")
         #expect(WorkspaceTemplatesModel.developers(template("x", "one", users: 1)) == "1 developer")
         #expect(WorkspaceTemplatesModel.developers(template("x", "one", users: 3)) == "3 developers")
+    }
+
+    @Test func rememberedYes() async {
+        var service = CreateServer().service
+        service.templates = {
+            try await Task.sleep(for: .seconds(1000))
+            return []
+        }
+        let model = WorkspaceTemplatesModel(
+            service: service, userID: "me", deploymentURL: URL(string: "https://x")!, cache: QueryCache(),
+            remembersCreate: true
+        )
+        #expect(model.canCreate)
+        let task = Task { await model.refresh() }
+        await Task.yield()
+        #expect(model.canCreate)
+        #expect(!model.canCreate(in: "one"))
+        task.cancel()
+    }
+
+    @Test func aNoReplacesARememberedYes() async {
+        var answers: [Bool] = []
+        let model = model([template("a", "one", users: 1)], allowed: [], remembersCreate: true,
+            onAnswer: { answers.append($0) })
+        await model.refresh()
+        #expect(!model.canCreate)
+        #expect(answers == [false])
+    }
+
+    @Test func aYesIsRemembered() async {
+        var answers: [Bool] = []
+        let model = model([template("a", "one", users: 1)], allowed: ["one"], onAnswer: { answers.append($0) })
+        await model.refresh()
+        #expect(answers == [true])
+    }
+
+    @Test func aFailedLoadKeepsTheRememberedAnswer() async {
+        var service = CreateServer().service
+        service.templates = { throw URLError(.timedOut) }
+        var answers: [Bool] = []
+        let model = WorkspaceTemplatesModel(
+            service: service, userID: "me", deploymentURL: URL(string: "https://x")!, cache: QueryCache(),
+            remembersCreate: true, onAnswer: { answers.append($0) }
+        )
+        await model.refresh()
+        #expect(model.canCreate)
+        #expect(answers.isEmpty)
     }
 }

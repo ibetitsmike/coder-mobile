@@ -12,6 +12,7 @@ struct WorkspaceParameterFieldView: View {
     let row: ParameterForm.Row
     let form: ParameterForm
     @Binding var revealed: Set<String>
+    @State private var showsParameterOptions = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: CoderMetrics.space8) {
@@ -87,12 +88,18 @@ struct WorkspaceParameterFieldView: View {
             field(TextField(row.title, text: text, prompt: prompt).keyboardType(.numbersAndPunctuation))
         case .dropdown(let options):
             // The web's select trigger: a field showing the option's name.
-            SelectPopover(
-                sections: [SelectSection(id: "options", options: options.map { SelectOption(id: $0.value.value, title: $0.name) })],
-                selectedID: row.rawValue,
-                isDisabled: row.disabled,
-                onSelect: { form.setValue($0, for: row.name) }
-            ) {
+            Menu {
+                Picker(row.title, selection: Binding(
+                    get: { row.rawValue },
+                    set: { form.setValue($0, for: row.name) }
+                )) {
+                    ForEach(options, id: \.value.value) { option in
+                        Text(verbatim: option.name).tag(option.value.value)
+                    }
+                }
+                .pickerStyle(.inline)
+                .labelsHidden()
+            } label: {
                 HStack(spacing: CoderMetrics.space8) {
                     let selected = options.first { $0.value.value == row.rawValue }?.name
                     Text(verbatim: selected ?? (row.placeholder.isEmpty ? L10n.string("parameters.selectOption") : row.placeholder))
@@ -107,6 +114,9 @@ struct WorkspaceParameterFieldView: View {
                 .modifier(ParameterFieldChrome(disabled: false))
                 .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .menuOrder(.fixed)
+            .disabled(row.disabled)
             .accessibilityLabel(row.title)
             .accessibilityValue(row.value)
         case .radio(let options):
@@ -155,35 +165,23 @@ struct WorkspaceParameterFieldView: View {
 
     /// `MultiSelectCombobox` (`DynamicParameter.tsx:347-395`): the chosen
     /// options as chips, each with its remove button, and the options in a
-    /// popover with checks and search. A value that is no option keeps a
-    /// chip with the value itself.
+    /// menu with checks, or a list with a search from eleven options on. A
+    /// value that is no option keeps a chip with the value itself.
     private func multiSelect(_ options: [PreviewParameterOption]) -> some View {
         let values = ParameterForm.listValues(row.rawValue)
-        let popover = SelectPopover(
-            // Names only, as the dropdown shows them: the web keeps an
-            // option's description in a hover tooltip.
-            sections: [SelectSection(id: "options", options: options.map { SelectOption(id: $0.value.value, title: $0.name) })],
-            selectedIDs: Set(values),
-            search: SelectSearch(prompt: L10n.string("parameters.searchOptions"), emptyText: L10n.string("parameters.noResults")),
-            isDisabled: row.disabled,
-            onSelect: { form.toggleOption($0, for: row.name) }
-        ) {
-            HStack(spacing: CoderMetrics.space8) {
-                if values.isEmpty {
-                    Text(verbatim: row.placeholder.isEmpty ? L10n.string("parameters.selectOption") : row.placeholder)
-                        .foregroundStyle(CoderColor.contentSecondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                Image(systemName: "chevron.up.chevron.down")
-                    .font(.footnote.weight(.semibold))
+        let label = HStack(spacing: CoderMetrics.space8) {
+            if values.isEmpty {
+                Text(verbatim: row.placeholder.isEmpty ? L10n.string("parameters.selectOption") : row.placeholder)
                     .foregroundStyle(CoderColor.contentSecondary)
-                    .frame(minWidth: values.isEmpty ? nil : CoderMetrics.touchTarget, minHeight: CoderMetrics.touchTarget)
-                    .accessibilityHidden(true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .contentShape(Rectangle())
+            Image(systemName: "chevron.up.chevron.down")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(CoderColor.contentSecondary)
+                .frame(minWidth: values.isEmpty ? nil : CoderMetrics.touchTarget, minHeight: CoderMetrics.touchTarget)
+                .accessibilityHidden(true)
         }
-        .accessibilityLabel(row.title)
-        .accessibilityValue(row.value)
+        .contentShape(Rectangle())
         return HStack(alignment: .center, spacing: CoderMetrics.space8) {
             if !values.isEmpty {
                 ParameterChips(values: values, names: Dictionary(options.map { ($0.value.value, $0.name) }) { first, _ in first }, removable: !row.disabled) {
@@ -191,7 +189,33 @@ struct WorkspaceParameterFieldView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            popover
+            if options.count <= 10 {
+                Menu {
+                    ForEach(options, id: \.value.value) { option in
+                        Toggle(option.name, isOn: Binding(
+                            get: { ParameterForm.listValues(form.value(row.name)).contains(option.value.value) },
+                            set: { _ in form.toggleOption(option.value.value, for: row.name) }
+                        ))
+                    }
+                } label: { label }
+                .buttonStyle(.plain)
+                .menuActionDismissBehavior(.disabled)
+                .menuOrder(.fixed)
+                .disabled(row.disabled)
+                .accessibilityLabel(row.title)
+                .accessibilityValue(row.value)
+            } else {
+                Button {
+                    showsParameterOptions = true
+                } label: { label }
+                .buttonStyle(.plain)
+                .sheet(isPresented: $showsParameterOptions) {
+                    ParameterOptionsList(row: row, form: form, options: options)
+                }
+                .disabled(row.disabled)
+                .accessibilityLabel(row.title)
+                .accessibilityValue(row.value)
+            }
         }
         .coderTextStyle(.body)
         .padding(.leading, CoderMetrics.space12)

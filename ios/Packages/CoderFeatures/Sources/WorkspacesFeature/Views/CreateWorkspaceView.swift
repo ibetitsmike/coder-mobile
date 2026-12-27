@@ -120,8 +120,15 @@ struct CreateWorkspaceForm: View {
     @Environment(\.scenePhase) private var scenePhase
     /// Masked fields showing their value, as in `WorkspaceParametersScreen`.
     @State private var revealed: Set<String> = []
+    @FocusState private var nameFocused: Bool
 
     var body: some View {
+        ScrollViewReader { proxy in
+            list(proxy)
+        }
+    }
+
+    private func list(_ proxy: ScrollViewProxy) -> some View {
         List {
             switch model.phase {
             case .loading:
@@ -131,7 +138,7 @@ struct CreateWorkspaceForm: View {
                     .listRowBackground(Color.clear)
                 dashboardSection
             case .loaded:
-                loaded
+                loaded(proxy)
             }
         }
         .listStyle(.insetGrouped)
@@ -153,7 +160,7 @@ struct CreateWorkspaceForm: View {
     }
 
     @ViewBuilder
-    private var loaded: some View {
+    private func loaded(_ proxy: ScrollViewProxy) -> some View {
         if let error = model.formErrorText {
             Section {
                 ErrorAlertBox(message: error.title, detail: error.detail, showsWorkspacesLink: false).cardListRow()
@@ -174,8 +181,8 @@ struct CreateWorkspaceForm: View {
                 }
             }
             .accessibilityElement(children: .combine)
-            .surfaceListRow()
-            nameField.surfaceListRow()
+            .surfaceListRow().id("create.top")
+            nameField.surfaceListRow().id("create.name")
         } footer: {
             if model.template.useClassicParameterFlow == true {
                 Text(L10n.string("create.classicParameters")).padding(.horizontal, -16)
@@ -192,7 +199,8 @@ struct CreateWorkspaceForm: View {
         if !rows.isEmpty {
             Section {
                 ForEach(rows) { row in
-                    WorkspaceParameterFieldView(row: row, form: model.form, revealed: $revealed).surfaceListRow()
+                    WorkspaceParameterFieldView(row: row, form: model.form, revealed: $revealed)
+                        .surfaceListRow().id("create.parameter.\(row.name)")
                 }
             } header: {
                 header("create.parameters", detail: "create.parameters.detail")
@@ -208,6 +216,35 @@ struct CreateWorkspaceForm: View {
             }
             .buttonStyle(DetailActionStyle(prominent: true, horizontalPadding: CoderMetrics.space16))
             .disabled(!model.canSubmit)
+        } footer: {
+            if model.form.isSlow && !model.isCreating {
+                HStack(spacing: CoderMetrics.space8) {
+                    ProgressView().controlSize(.small)
+                    Text(L10n.string("parameters.evaluating"))
+                        .coderTextStyle(.caption)
+                        .foregroundStyle(CoderColor.contentSecondary)
+                }
+                .accessibilityElement(children: .combine)
+            } else if let blocker = model.blocker, let text = model.blockerText {
+                Button {
+                    let id: String
+                    switch blocker {
+                    case .name, .invalidName: id = "create.name"
+                    case .signIn(let authID, _): id = "create.signIn.\(authID)"
+                    case .missingParameter(let name, _), .invalidParameter(let name, _): id = "create.parameter.\(name)"
+                    case .form: id = "create.top"
+                    }
+                    withAnimation { proxy.scrollTo(id, anchor: .center) }
+                    if blocker == .name || blocker == .invalidName { nameFocused = true }
+                } label: {
+                    Text(verbatim: text)
+                        .coderTextStyle(.caption)
+                        .foregroundStyle(CoderColor.contentLink)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(minHeight: CoderMetrics.touchTarget)
+                }
+                .buttonStyle(.plain)
+            }
         }
         .listRowInsets(EdgeInsets())
         .listRowBackground(Color.clear)
@@ -231,6 +268,7 @@ struct CreateWorkspaceForm: View {
                 .accessibilityLabel(L10n.string("create.name"))
                 .modifier(ParameterFieldChrome(disabled: !model.canEdit))
                 .disabled(!model.canEdit)
+                .focused($nameFocused)
             if let error = model.nameError {
                 Text(verbatim: error)
                     .coderTextStyle(.caption)
@@ -270,7 +308,7 @@ struct CreateWorkspaceForm: View {
                     signIn(auth)
                 }
                 .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
-                .surfaceListRow()
+                .surfaceListRow().id("create.signIn.\(auth.id)")
             }
         } header: {
             header("create.externalAuth", detail: "create.externalAuth.detail")
@@ -324,13 +362,25 @@ struct CreateWorkspaceForm: View {
                     .coderTextStyle(.rowTitle)
                     .foregroundStyle(CoderColor.contentPrimary)
                     .accessibilityHidden(true)
-                SelectPopover(
-                    sections: [SelectSection(id: "presets", options: [SelectOption(id: "", title: L10n.string("create.preset.none"))]
-                        + model.presets.map { SelectOption(id: $0.id, title: Self.title($0)) })],
-                    selectedID: model.selectedPresetID ?? "",
-                    isDisabled: !model.canEdit,
-                    onSelect: { model.selectPreset($0.isEmpty ? nil : $0) }
-                ) {
+                Menu {
+                    let presetSelection = Binding(
+                        get: { model.selectedPresetID ?? "" },
+                        set: { model.selectPreset($0.isEmpty ? nil : $0) }
+                    )
+                    // Separate inline pickers make SwiftUI draw the divider that Sections ignore.
+                    Picker(L10n.string("create.preset"), selection: presetSelection) {
+                        Text(L10n.string("create.preset.none")).tag("")
+                    }
+                    .pickerStyle(.inline)
+                    .labelsHidden()
+                    Picker(L10n.string("create.preset"), selection: presetSelection) {
+                        ForEach(model.presets, id: \.id) { preset in
+                            Text(verbatim: Self.title(preset)).tag(preset.id)
+                        }
+                    }
+                    .pickerStyle(.inline)
+                    .labelsHidden()
+                } label: {
                     HStack(spacing: CoderMetrics.space8) {
                         Text(verbatim: selectedPresetTitle)
                             .foregroundStyle(CoderColor.contentPrimary)
@@ -343,6 +393,9 @@ struct CreateWorkspaceForm: View {
                     .modifier(ParameterFieldChrome(disabled: false))
                     .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .menuOrder(.fixed)
+                .disabled(!model.canEdit)
                 .accessibilityLabel(L10n.string("create.preset"))
                 .accessibilityValue(selectedPresetTitle)
                 if let description = selectedPreset?.description, !description.isEmpty {

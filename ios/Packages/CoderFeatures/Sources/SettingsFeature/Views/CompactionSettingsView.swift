@@ -72,23 +72,27 @@ struct CompactionSettingsView: View {
     /// "Context compaction": the picker, then one row per enabled model
     /// (`UserCompactionThresholdSettings.tsx:686-763`).
     private var compactionSection: some View {
-        Section {
+        let optionTitle = { (id: String) -> String in
+            guard let organization = model.organizationOptions.first(where: { $0.id == id }) else { return "" }
+            return AgentSettingsModel.displayName(organization)
+        }
+        return Section {
             if model.organizationOptions.count > 1, let active = model.activeOrganization {
-                SelectPicker(
+                Picker(
                     selection: Binding(
                         get: { active.id },
                         set: { model.selectedOrganizationID = $0 }
-                    ),
-                    options: model.organizationOptions.map(\.id),
-                    title: { id in
-                        guard let organization = model.organizationOptions.first(where: { $0.id == id }) else { return "" }
-                        return AgentSettingsModel.displayName(organization)
-                    }
+                    )
                 ) {
+                    ForEach(model.organizationOptions.map(\.id), id: \.self) { id in
+                        Text(verbatim: optionTitle(id)).tag(id)
+                    }
+                } label: {
                     Text(L10n.string("compaction.organization"))
                         .coderTextStyle(.rowTitle)
                         .foregroundStyle(CoderColor.contentPrimary)
                 }
+                .pickerStyle(.menu)
             }
             if let error = model.thresholdsError {
                 SettingsLoadErrorView(error: error, onRetry: model.retryThresholds)

@@ -85,10 +85,11 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
         if (visible != null) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { signedIn.alerts?.follow(visible) }
     }
     if (visible != null) LaunchedEffect(visible, signedIn.lockEnabled) { signedIn.suggestShares(visible) }
-    // Settings opens complete when these are here before it.
+    // Settings and Workspaces open complete when these are here before them.
     LaunchedEffect(signedIn, lifecycle) {
         lifecycle.repeatOnStart {
             if (!signedIn.settingsRows.known) launch { signedIn.settingsRows.load() }
+            if (signedIn.templates.all == null) launch { signedIn.templates.refresh() }
             if (!signedIn.proxies.state.value.loaded) signedIn.proxies.refetchIfStale()
         }
     }

@@ -136,14 +136,15 @@ struct WorkspaceSharingSheet: View {
                 selectionLabel
             }
             .disabled(model.isChangePending)
-            SelectPicker(
-                selection: $model.newRole,
-                options: WorkspaceSharingModel.assignableRoles,
-                isDisabled: model.isChangePending,
-                title: WorkspaceSharingModel.roleLabel
-            ) {
+            Picker(selection: $model.newRole) {
+                ForEach(WorkspaceSharingModel.assignableRoles, id: \.self) { option in
+                    Text(verbatim: WorkspaceSharingModel.roleLabel(option)).tag(option)
+                }
+            } label: {
                 Text(L10n.string("sharing.column.role"))
             }
+            .pickerStyle(.menu)
+            .disabled(model.isChangePending)
             Button {
                 Task { await model.add() }
             } label: {
