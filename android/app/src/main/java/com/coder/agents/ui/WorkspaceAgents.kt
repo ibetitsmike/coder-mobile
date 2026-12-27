@@ -63,7 +63,8 @@ internal fun DetailLink(title: String, onClick: (() -> Unit)?, icon: @Composable
 
 @Composable
 internal fun AgentSections(feed: WorkspaceDetailFeed, workspace: Workspace, agent: WorkspaceAgent,
-    onStartupLogs: () -> Unit, onTerminal: ((AgentApp) -> Unit)?, onPorts: () -> Unit) {
+    onStartupLogs: () -> Unit, onTerminal: ((AgentApp) -> Unit)?, onPorts: () -> Unit,
+    onFiles: (() -> Unit)? = null) {
     val colors = CoderTheme.colors
     val type = CoderTheme.type
     val state = agent.state()
@@ -91,18 +92,22 @@ internal fun AgentSections(feed: WorkspaceDetailFeed, workspace: Workspace, agen
             Chevron(false)
         }
     }
-    AgentApps(feed, workspace, agent, onTerminal, onPorts)
+    AgentApps(feed, workspace, agent, onTerminal, onPorts, onFiles)
 }
+
+internal fun filesRowVisible(available: Boolean, agent: WorkspaceAgent): Boolean =
+    available && agent.status == "connected" && agent.parentId == null
 
 @Composable
 internal fun AgentApps(feed: WorkspaceDetailFeed, workspace: Workspace, agent: WorkspaceAgent,
-    onTerminal: ((AgentApp) -> Unit)?, onPorts: () -> Unit) {
+    onTerminal: ((AgentApp) -> Unit)?, onPorts: () -> Unit, onFiles: (() -> Unit)? = null) {
     val colors = CoderTheme.colors
     val type = CoderTheme.type
     val apps = agent.apps.filter(AgentApp::offered)
     val showsPorts = agent.showsPorts(feed.appHost)
     val listening = feed.ports[agent.id]
-    if (apps.isNotEmpty() || showsPorts) DetailSection(stringResource(R.string.ws_apps)) {
+    val showFiles = filesRowVisible(onFiles != null, agent)
+    if (apps.isNotEmpty() || showsPorts || showFiles) DetailSection(stringResource(R.string.ws_apps)) {
         val context = LocalContext.current
         apps.forEachIndexed { index, app ->
             if (index > 0) HorizontalDivider(color = colors.borderDefault)
@@ -135,6 +140,13 @@ internal fun AgentApps(feed: WorkspaceDetailFeed, workspace: Workspace, agent: W
                 listening?.let {
                     Text(it.size.toString(), style = type.bodySmall, color = colors.contentSecondary)
                 }
+            }
+        }
+        if (showFiles) {
+            if (apps.isNotEmpty() || showsPorts) HorizontalDivider(color = colors.borderDefault)
+            DetailLink(stringResource(R.string.files_title), onClick = onFiles,
+                icon = { DetailIcon(R.drawable.ic_folder) }) {
+                Chevron(false)
             }
         }
     }

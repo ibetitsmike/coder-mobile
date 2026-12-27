@@ -153,7 +153,8 @@ internal fun WorkspaceDetail(
                     onStartupLogs = { selection.logs = agent.id },
                     onTerminal = if (!controller.hasTerminal) null else { app ->
                         controller.openTerminal(row, agent, app.name ?: app.slug, app.command)
-                    }, onPorts = { selection.ports = agent.id })
+                    }, onPorts = { selection.ports = agent.id },
+                    onFiles = if (controller.hasFiles) ({ controller.openFiles(row, agent) }) else null)
                 BuildTimelineSection(controller.builds, row.build, row.agents.expectedTimings(latest = true)) { stage = it }
                 row.chatId?.let { chat ->
                     DetailSection(stringResource(R.string.ws_chats)) {

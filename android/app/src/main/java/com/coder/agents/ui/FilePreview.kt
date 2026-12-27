@@ -35,6 +35,7 @@ internal class FilePreview(val bytes: ByteArray? = null, val image: Bitmap? = nu
 /** A file that cards, tiles and the viewer show. */
 internal interface ViewerFile {
     val name: String?
+    val highlighted: Boolean get() = false
     val media: String
     val badge: String
     /** Null when the file is already on the device. */

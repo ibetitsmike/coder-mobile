@@ -121,7 +121,10 @@ internal class BuildRequests(private val origin: HttpUrl) {
             .addQueryParameter("client_session_id", sessionId)
             .addQueryParameter("height", size.rows.toString())
             .addQueryParameter("width", size.columns.toString())
-            .apply { target.command?.let { addQueryParameter("command", it) } }
+            .apply {
+                target.command?.let { addQueryParameter("command", it) }
+                if (target.buffered) addQueryParameter("backend_type", "buffered")
+            }
             .build()
 
     // issueReconnectingPTYSignedToken (api.ts:2808-2819). The server wants the
