@@ -224,7 +224,8 @@ internal fun WorkspaceScreen(
     LaunchedEffect(feed, online) { if (!online || feed.failure != null) feed.refresh() }
     val filtered = query != WorkspaceQuery()
     val creates = creator?.templates?.offers(null) == true && online
-    val empty = (page != null && rows.isEmpty() && feed.nextOffset == null && error == null) && !filtered
+    val none = page != null && rows.isEmpty() && feed.nextOffset == null && error == null
+    val empty = none && !filtered
     val listed = selection.page?.let { id -> rows.firstOrNull { it.id == id } }
     // Stopping a workspace drops it from a list of running ones. Its page stays.
     if (filtered && listed != null) LaunchedEffect(listed) { linked = listed }
@@ -244,10 +245,9 @@ internal fun WorkspaceScreen(
         return
     }
     if (creator != null && creator.shown) {
-        val current = creator
         Box(Modifier.fillMaxSize()) {
-            CreateWorkspacePage(current, openLink = { link -> visit { link.toHttpUrl() } }, onCreated = { row ->
-                current.close()
+            CreateWorkspacePage(creator, openLink = { link -> visit { link.toHttpUrl() } }, onCreated = { row ->
+                creator.close()
                 linked = row
                 selection.page = row.id
             })
@@ -310,7 +310,7 @@ internal fun WorkspaceScreen(
                     Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth().height(64.dp)
                         .background(colors.surfaceSecondary, RoundedCornerShape(8.dp)))
                 }
-                if (page != null && rows.isEmpty() && feed.nextOffset == null && error == null) item {
+                if (none) item {
                     Column(Modifier.fillParentMaxWidth().padding(vertical = 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         if (filtered) {
                             Text(stringResource(R.string.new_chat_workspace_empty), style = CoderTheme.type.body)

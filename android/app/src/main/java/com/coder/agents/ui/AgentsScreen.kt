@@ -726,7 +726,6 @@ private fun ChatList(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun CreateButton(label: Int, modifier: Modifier, onClick: () -> Unit) {
     ExtendedFloatingActionButton(
