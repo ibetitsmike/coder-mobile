@@ -27,6 +27,9 @@ internal class ChatFeed(
     /** The chats that can open without a connection. Null once the server has answered. */
     var kept by mutableStateOf<Set<String>?>(null)
         private set
+    /** The rows came from the phone and the server has not answered yet. */
+    var stale by mutableStateOf(false)
+        private set
     /** When the server last confirmed the rows. */
     var confirmedAt by mutableStateOf<Instant?>(null)
         private set
@@ -61,6 +64,7 @@ internal class ChatFeed(
         val list = saved() ?: return
         // Older chats with a copy are not among the loaded pages.
         val current = rows
+        if (current == null) stale = true
         rows = current?.let { it + list.rows.filter { row -> it.chat(row.id) == null } } ?: list.rows
         if (current == null) confirmedAt = list.confirmedAt
         kept = list.kept
@@ -70,7 +74,7 @@ internal class ChatFeed(
         if (rows == null) showSaved()
         // The watch asks for a load when it opens, because it missed what changed before. With rows
         // to show, that load is enough. Without a watch the list still loads.
-        if (rows != null && kept == null) withTimeoutOrNull(watchWait) { requests.receive() }
+        if (rows != null && !stale) withTimeoutOrNull(watchWait) { requests.receive() }
         refresh()
         for (request in requests) {
             val append = !reload
@@ -100,6 +104,7 @@ internal class ChatFeed(
             val updated = edits.fold(loaded.distinctBy { it.id }) { data, edit -> edit(data) }
             rows = read(updated, activeChat)
             kept = null
+            stale = false
             confirmedAt = Instant.now()
             pageCount = pages
             nextOffset = if (more) offset else null

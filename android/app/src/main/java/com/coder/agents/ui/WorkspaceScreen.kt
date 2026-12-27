@@ -31,7 +31,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.coder.agents.R
 import com.coder.agents.auth.HttpFailure
-import com.coder.agents.auth.deploymentUnreachable
 import com.coder.agents.ui.theme.CoderTheme
 import com.coder.agents.workspaces.*
 import java.time.Instant
@@ -213,7 +212,7 @@ internal fun WorkspaceScreen(
         batch.listChanged()
     }
     val error = feed.failure
-    val offline = !online || error?.deploymentUnreachable == true
+    val offline = !online
     val offlineList = offline && query != WorkspaceQuery()
     // The feed does not poll after a failure.
     LaunchedEffect(feed, online) { if (!online || feed.failure != null) feed.refresh() }
