@@ -5105,6 +5105,303 @@
         }
       }
     },
+    "schedule.form.autostart": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autostart"
+          }
+        }
+      }
+    },
+    "schedule.form.autostart.blocked": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The template for this workspace does not allow modification of autostart."
+          }
+        }
+      }
+    },
+    "schedule.form.autostart.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select the time and days of week on which you want the workspace starting automatically."
+          }
+        }
+      }
+    },
+    "schedule.form.autostart.enable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enable autostart"
+          }
+        }
+      }
+    },
+    "schedule.form.autostop": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autostop"
+          }
+        }
+      }
+    },
+    "schedule.form.autostop.blocked": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The template for this workspace does not allow modification of autostop."
+          }
+        }
+      }
+    },
+    "schedule.form.autostop.bump": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This will be extended by %@ after last activity in the workspace was detected."
+          }
+        }
+      }
+    },
+    "schedule.form.autostop.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set how many hours should elapse after the workspace started before the workspace automatically shuts down."
+          }
+        }
+      }
+    },
+    "schedule.form.autostop.enable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enable autostop"
+          }
+        }
+      }
+    },
+    "schedule.form.days": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Days"
+          }
+        }
+      }
+    },
+    "schedule.form.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Failed to update schedule. Please try again."
+          }
+        }
+      }
+    },
+    "schedule.form.hours": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Time until shutdown (hours)"
+          }
+        }
+      }
+    },
+    "schedule.form.needDay": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Must set at least one day of week if autostart is enabled."
+          }
+        }
+      }
+    },
+    "schedule.form.needHours": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Time until shutdown must be greater than zero when autostop is enabled."
+          }
+        }
+      }
+    },
+    "schedule.form.needTime": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start time is required when autostart is enabled."
+          }
+        }
+      }
+    },
+    "schedule.form.neverStops": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your workspace will not automatically shut down."
+          }
+        }
+      }
+    },
+    "schedule.form.noPermission": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You don't have permissions to update the schedule for this workspace."
+          }
+        }
+      }
+    },
+    "schedule.form.notSet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not set"
+          }
+        }
+      }
+    },
+    "schedule.form.prebuild": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prebuilt workspaces ignore workspace-level scheduling until they are claimed."
+          }
+        }
+      }
+    },
+    "schedule.form.save": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save"
+          }
+        }
+      }
+    },
+    "schedule.form.stopAfter": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your workspace will shut down %@ after its next start."
+          }
+        }
+      }
+    },
+    "schedule.form.time": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start time"
+          }
+        }
+      }
+    },
+    "schedule.form.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schedule"
+          }
+        }
+      }
+    },
+    "schedule.form.tooManyHours": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Please enter a limit that is less than or equal to 30 days (720 hours)."
+          }
+        }
+      }
+    },
+    "schedule.form.zone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Timezone"
+          }
+        }
+      }
+    },
+    "schedule.form.zoneNone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No timezone found."
+          }
+        }
+      }
+    },
+    "schedule.form.zoneSearch": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search timezones"
+          }
+        }
+      }
+    },
     "schedule.manual": {
       "extractionState": "manual",
       "localizations": {
