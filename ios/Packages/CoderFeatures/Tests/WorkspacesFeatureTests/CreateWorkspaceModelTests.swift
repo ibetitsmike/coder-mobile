@@ -22,6 +22,7 @@ private final class CreateServer {
     private(set) var created: [(user: String, request: CreateWorkspaceRequest)] = []
     private(set) var authReads = 0
     let log = CallLog()
+    let cache = QueryCache()
 
     let template = Template(
         id: "t", organizationID: "o", organizationName: "acme", name: "go", displayName: "Go", activeVersionID: "stale"
@@ -77,7 +78,7 @@ private final class CreateServer {
     func model(sleep: @escaping @Sendable (Duration) async throws -> Void = { _ in }) -> CreateWorkspaceModel {
         CreateWorkspaceModel(
             template: template, userID: "me", deploymentURL: URL(string: "https://coder.example.com")!,
-            service: service, cache: QueryCache(), sleep: sleep
+            service: service, cache: cache, sleep: sleep
         )
     }
 
@@ -155,6 +156,42 @@ struct CreateWorkspaceModelTests {
             #expect(Dictionary(uniqueKeysWithValues: request.richParameterValues.map { ($0.name, $0.value) }) == item["creates"] as? [String: String], comment)
             #expect(request.templateVersionPresetID == model.selectedPresetID, comment)
         }
+    }
+
+    @Test("A preset picked while another one is evaluated is evaluated too")
+    func presetDuringEvaluation() async {
+        let server = CreateServer()
+        server.presets = [
+            TemplateVersionPreset(id: "a", name: "A", parameters: [.init(name: "region", value: "eu")], isDefault: false),
+            TemplateVersionPreset(id: "b", name: "B", parameters: [.init(name: "size", value: "small")], isDefault: false),
+        ]
+        server.derivedValues = { inputs in
+            inputs["region"] == "eu" && inputs["size"] == nil ? ["size": "large"] : [:]
+        }
+        let model = await server.loaded()
+        model.selectPreset("a")
+        model.selectPreset("b")
+        await until { !model.form.hasUnevaluatedValues }
+        #expect(server.evaluated.last == ["region": "eu", "size": "small"])
+        #expect(model.form.value("size") == "small")
+    }
+
+    @Test("A create without an answer reads the list again")
+    func createFailureInvalidatesWorkspaceList() async {
+        let server = CreateServer()
+        let calls = CallLog()
+        let observations = QueryObservations(cache: server.cache)
+        observations.observe(QueryDefinition<WorkspacesResponse>(key: .workspaces(q: "owner:me")) {
+            calls.append("workspaces")
+            return WorkspacesResponse(workspaces: [], count: 0)
+        })
+        await until { calls.calls.count == 1 }
+        let model = await server.loaded()
+        server.createError = URLError(.timedOut)
+        model.name = "web"
+        model.submit()
+        await until { model.submitError != nil }
+        await until { calls.calls.count == 2 }
     }
 
     @Test("Creating sends the name and the active version for the user, and hands on the workspace")

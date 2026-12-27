@@ -205,7 +205,10 @@ public final class ParameterForm {
     /// are and take input again (`CreateWorkspacePageView.tsx:333-405`).
     func applyPreset(_ values: [String: String]) {
         presetValues = values
-        if takePresetValues() {
+        let changed = takePresetValues()
+        // A preset picked while another one is evaluated can fix a value that the
+        // running evaluation did not get, and its answer would then differ from the form for good.
+        if changed || hasUnevaluatedValues {
             debounce?.cancel()
             evaluate()
         }
