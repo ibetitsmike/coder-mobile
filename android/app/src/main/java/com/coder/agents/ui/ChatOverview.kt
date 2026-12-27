@@ -3,10 +3,12 @@ package com.coder.agents.ui
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.widget.Toast
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -15,6 +17,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -35,6 +38,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -49,7 +53,9 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.coder.agents.R
 import com.coder.agents.chats.ChatSummary
@@ -65,6 +71,7 @@ import com.coder.agents.conversation.OverviewSection
 import com.coder.agents.conversation.formatCostMicros
 import com.coder.agents.conversation.loadedAttachments
 import com.coder.agents.conversation.moving
+import com.coder.agents.conversation.rasterImage
 import com.coder.agents.git.GitView
 import com.coder.agents.git.WorkingTree
 import com.coder.agents.ui.theme.CoderTheme
@@ -77,6 +84,7 @@ import kotlinx.coroutines.launch
 import okhttp3.HttpUrl
 
 private const val collapsedRows = 3
+private const val collapsedPictures = 6
 
 internal class OverviewAttachments(
     val files: List<AddedFile>,
@@ -416,11 +424,16 @@ private fun OverviewAttachments.caption(index: Int): String? = when (sources?.ge
 private fun ColumnScope.Attachments(attachments: OverviewAttachments, onRetry: () -> Unit) {
     val files = rememberStoredFiles(attachments.files.map { it.file })
     val open = rememberFileOpener()
-    OverviewRows(files.indices.toList()) { index, _ ->
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val (pictures, others) = files.indices.partition { files[it].media.rasterImage }
+    Gallery(if (expanded) pictures else pictures.take(collapsedPictures)) { index, size -> Picture(files[index], size,
+        attachments.sources?.get(index), attachments.caption(index)) { open(files, files[index]) } }
+    DividedRows(if (expanded) others else others.take(collapsedRows)) { index, _ ->
         val file = files[index]
         OverviewRow({ FileTile(file, rememberPreview(file, thumbnail = true), 32.dp) }, file.displayName(),
             attachments.caption(index), onClick = { open(files, file) })
     }
+    ShowMore(expanded, maxOf(pictures.size - collapsedPictures, 0) + maxOf(others.size - collapsedRows, 0)) { expanded = !expanded }
     if (attachments.failed) Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(R.string.overview_attachments_failed), Modifier.weight(1f), style = CoderTheme.type.bodySmall,
             color = CoderTheme.colors.contentSecondary)
@@ -429,23 +442,52 @@ private fun ColumnScope.Attachments(attachments: OverviewAttachments, onRetry: (
 }
 
 @Composable
+private fun Gallery(items: List<Int>, tile: @Composable (Int, Dp) -> Unit) {
+    val gap = 6.dp
+    if (items.isNotEmpty()) BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        // Three on a phone, and no huge pictures in a wide panel.
+        val columns = maxOf(3, (maxWidth / 128.dp).toInt())
+        val size = (maxWidth - gap * (columns - 1)) / columns
+        Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+            for (row in items.chunked(columns)) Row(horizontalArrangement = Arrangement.spacedBy(gap)) { for (index in row) tile(index, size) } }
+    }
+}
+
+@Composable
+private fun Picture(file: ViewerFile, size: Dp, source: FileSource?, caption: String?, onClick: () -> Unit) {
+    val description = stringResource(R.string.attach_view, file.displayName()) + (caption?.let { ", $it" } ?: "")
+    Box(Modifier.size(size).clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = description }) {
+        FileTile(file, rememberPreview(file, thumbnail = true), size, RoundedCornerShape(8.dp))
+        if (source != null) Text(stringResource(when (source) {
+            FileSource.You -> R.string.overview_source_you
+            FileSource.Team -> R.string.overview_source_team
+            FileSource.Agent -> R.string.overview_source_agent
+        }), Modifier.align(Alignment.BottomStart).padding(4.dp)
+            .background(CoderTheme.colors.surfaceSecondary, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp)
+            .clearAndSetSemantics {}, style = CoderTheme.type.caption.copy(fontSize = 11.sp),
+            color = CoderTheme.colors.contentPrimary, maxLines = 1)
+    }
+}
+
+@Composable
+private fun <T> DividedRows(items: List<T>, row: @Composable (item: T, previous: T?) -> Unit) = items.forEachIndexed { index, item ->
+    if (index > 0) HorizontalDivider(color = CoderTheme.colors.borderDefault)
+    row(item, items.getOrNull(index - 1)) }
+
+@Composable
+private fun ShowMore(expanded: Boolean, hidden: Int, onToggle: () -> Unit) = if (hidden > 0) {
+    HorizontalDivider(color = CoderTheme.colors.borderDefault)
+    Box(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onToggle).heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
+        Text(if (expanded) stringResource(R.string.overview_show_fewer) else stringResource(R.string.overview_show_more, hidden), style = CoderTheme.type.bodySmall, color = CoderTheme.colors.contentLink)
+    }
+} else Unit
+
+@Composable
 private fun <T> ColumnScope.OverviewRows(items: List<T>, row: @Composable (item: T, previous: T?) -> Unit) {
     var expanded by rememberSaveable { mutableStateOf(false) }
-    val divider = CoderTheme.colors.borderDefault
     val rows = if (expanded) items else items.take(collapsedRows)
-    rows.forEachIndexed { index, item ->
-        if (index > 0) HorizontalDivider(color = divider)
-        row(item, rows.getOrNull(index - 1))
-    }
-    if (items.size > collapsedRows) {
-        HorizontalDivider(color = divider)
-        Box(Modifier.fillMaxWidth().clickable(role = Role.Button) { expanded = !expanded }.heightIn(min = 48.dp),
-            contentAlignment = Alignment.CenterStart) {
-            Text(if (expanded) stringResource(R.string.overview_show_fewer)
-                else stringResource(R.string.overview_show_more, items.size - collapsedRows),
-                style = CoderTheme.type.bodySmall, color = CoderTheme.colors.contentLink)
-        }
-    }
+    DividedRows(rows, row)
+    ShowMore(expanded, items.size - collapsedRows) { expanded = !expanded }
 }
 
 @Composable
