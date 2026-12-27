@@ -515,8 +515,10 @@ public final class ConversationModel {
 
     private func transcript(state: ChatStoreState, view: ChatView, cachedErrorReason: ChatDetailError? = nil) -> ConversationTranscript {
         var state = state
+        var view = view
         var chat = chat
         if isStale {
+            view.streamState = view.streamState?.settled
             if state.chatStatus == .running || state.chatStatus == .interrupting {
                 state.chatStatus = .waiting
             }

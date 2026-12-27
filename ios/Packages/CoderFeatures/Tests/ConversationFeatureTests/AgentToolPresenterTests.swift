@@ -72,6 +72,14 @@ struct AgentToolPresenterTests {
         #expect(card.body == .stack([.markdown("Do it")]))
     }
 
+    @Test func staleSubAgentIsNotRunning() throws {
+        let runningTool = tool("spawn_agent", args: #"{"prompt":"Do it"}"#, status: .running)
+        #expect(try #require(presentTool(runningTool)).status == .running)
+        var staleContext = ToolPresentationContext()
+        staleContext.isStale = true
+        #expect(try #require(presentTool(runningTool, context: staleContext)).status == .completed)
+    }
+
     @Test("The explore spawn name implies the explore variant")
     func spawnExploreFallbackTitle() throws {
         let card = try #require(presentTool(tool(

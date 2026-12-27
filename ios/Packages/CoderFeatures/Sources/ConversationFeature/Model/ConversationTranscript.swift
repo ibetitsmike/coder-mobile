@@ -87,6 +87,11 @@ public struct ConversationTranscript: Sendable {
         )
         isStreamStopped = state.streamFailure != nil
         streamTools = buildStreamTools(live)
+        if isStale {
+            for index in streamTools.indices where streamTools[index].status == .running {
+                streamTools[index].status = .completed
+            }
+        }
         let showsStreamOutput = liveStatus.phase == .streaming || liveStatus.hasAccumulatedOutput
         liveBlocks = showsStreamOutput ? live?.blocks ?? [] : []
         liveTools = showsStreamOutput ? streamTools : []

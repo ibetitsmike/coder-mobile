@@ -782,6 +782,7 @@ public struct ConversationView: View {
             offlineText = L10n.string("conversation.older.offline")
         }
         var context = context
+        context.isStale = model.isStale
         context.mcpIcons = composer?.mcpIcons ?? [:]
         context.mcpSlugIcons = composer?.mcpSlugIcons ?? [:]
         return TranscriptCollection(

@@ -15,6 +15,36 @@ private func staleDisconnect() -> RealtimeEvent {
     .disconnected(ReconnectSchedule(attempt: 1, delayMilliseconds: 1000, retryingAt: .now))
 }
 
+private func runningToolStream(chatID: String) -> [RealtimeEvent] {
+    let events = [
+        ChatStreamEvent(type: .status, chatID: chatID, status: ChatStreamStatus(status: .running)),
+        ChatStreamEvent(
+            type: .messagePart, chatID: chatID,
+            messagePart: ChatStreamMessagePart(
+                role: .assistant,
+                part: .toolCall(ChatToolCallPart(toolCallID: "partial", toolName: "execute"))
+            )
+        ),
+        ChatStreamEvent(
+            type: .messagePart, chatID: chatID,
+            messagePart: ChatStreamMessagePart(
+                role: .assistant,
+                part: .toolResult(ChatToolResultPart(
+                    toolCallID: "partial", toolName: "execute", resultDelta: "partial output"
+                ))
+            )
+        ),
+        ChatStreamEvent(
+            type: .messagePart, chatID: chatID,
+            messagePart: ChatStreamMessagePart(
+                role: .assistant,
+                part: .toolCall(ChatToolCallPart(toolCallID: "unfinished", toolName: "execute"))
+            )
+        ),
+    ]
+    return [.frame(.binary(try! WireJSON.encoder.encode(events)))]
+}
+
 @MainActor
 @Suite struct SavedChatStaleTests {
     private let open = SavedChatOpenTests()
@@ -87,6 +117,30 @@ private func staleDisconnect() -> RealtimeEvent {
         model.isServerUnreachable = { false }
         #expect(!model.isStale && !model.wasWorking)
         #expect(model.transcript?.chatStatus == .running)
+    }
+
+    @Test func aRunningToolStopsWhenTheConnectionIsLost() async throws {
+        let chat = try runningChat()
+        let page = open.makePage(chatID: chat.id, messageIDs: [10, 11], version: 7)
+        let model = makeModel(chat: chat, page: page, copies: nil) { _ in
+            [.open] + runningToolStream(chatID: chat.id)
+        }
+        let run = Task { await model.run() }
+        defer { run.cancel() }
+        try await open.until {
+            model.transcript?.streamTools.map(\.status) == [.running, .running]
+        }
+        let online = try #require(model.transcript)
+        #expect(online.streamTools.map(\.status) == [.running, .running])
+
+        model.isServerUnreachable = { true }
+        let stale = try #require(model.transcript)
+        #expect(stale.streamTools.map(\.status) == [.completed, .completed])
+        let partial = try #require(stale.streamTools.first { $0.id == "partial" })
+        #expect(partial.result == .string("partial output"))
+
+        model.isServerUnreachable = { false }
+        #expect(model.transcript?.streamTools.map(\.status) == [.running, .running])
     }
 
     @Test func savedErrorSurvivesStaleTranscriptDerivation() async throws {

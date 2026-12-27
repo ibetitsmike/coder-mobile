@@ -267,6 +267,7 @@ public final class WorkspaceParametersModel: Identifiable, Hashable {
 
     private func run(_ submitted: [WorkspaceBuildParameter], restart: Bool) {
         guard let actions else { return }
+        guard !actions.isOffline else { actions.show(.error, L10n.string("offline.action")); return }
         submission = restart ? .restarting : .starting
         submitError = nil
         let workspace = current

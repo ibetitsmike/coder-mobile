@@ -79,6 +79,8 @@ public struct ToolPresentationContext: Hashable, Sendable {
     /// The `icon_url` of every MCP server, empty without one, keyed by the
     /// slug its tools' names start with.
     public var mcpSlugIcons: [String: String] = [:]
+    /// The server has not confirmed the chat, so no card may look live (DECISIONS.md P82).
+    public var isStale = false
 
     public init() {}
 
@@ -399,6 +401,9 @@ public func presentTool(_ tool: MergedTool, context: ToolPresentationContext = T
     var presentation = presentRegisteredTool(tool, context: context)
     presentation?.hookRewritten = tool.hookRewritten == true
     if !tool.isShellCall { presentation?.receiptTime = tool.duration(execute: nil) }
+    if context.isStale, presentation?.status == .running {
+        presentation?.status = .completed
+    }
     return presentation
 }
 

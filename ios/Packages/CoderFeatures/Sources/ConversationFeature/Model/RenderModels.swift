@@ -255,5 +255,16 @@ public struct StreamState: Hashable, Sendable {
     /// before or without citations.
     public var providerToolRan: Bool?
 
+    /// The output as it is, with nothing in it still arriving.
+    public var settled: StreamState {
+        var copy = self
+        for key in toolResults.keys {
+            var result = toolResults[key]!
+            result.isStreaming = false
+            copy.toolResults[key] = result
+        }
+        return copy
+    }
+
     public init() {}
 }
