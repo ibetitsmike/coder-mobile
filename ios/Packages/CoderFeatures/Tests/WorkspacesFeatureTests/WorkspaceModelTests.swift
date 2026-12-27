@@ -210,7 +210,44 @@ struct WorkspaceScheduleTests {
     func requiredStop() throws {
         let workspace = try running(deadlineIn: 3600, maxDeadlineIn: 7200)
         let result = WorkspaceSchedule.autostop(workspace, activity: .connected, now: referenceNow)
-        #expect(result == .init(message: "Required to stop soon", danger: true))
+        #expect(result == .init(message: "Required to stop soon", danger: true, kind: .requiredStopSoon))
+    }
+
+    @Test("Deadline reasons follow the shared contract")
+    func deadlineReasonFollowsTheContract() throws {
+        let data = try Data(contentsOf: Fixture.root.appending(path: "contracts/deadline-change.json"))
+        let object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let cases = try #require(object["cases"] as? [[String: Any]])
+        #expect(!cases.isEmpty)
+        let nowString = try #require(object["now"] as? String)
+        let now = try #require(Timestamp(rfc3339: nowString)).date
+        let template = try #require(object["template"] as? String)
+        for item in cases {
+            let name = try #require(item["name"] as? String)
+            let changeObject = try #require(item["change"])
+            let change = try decodeJSON(WorkspaceDeadlineChange.self, changeObject)
+            let required = try #require(item["required_stop"] as? Bool)
+            let expected = item["text"] as? String
+            #expect(
+                WorkspaceSchedule.deadlineReason(change, template: template, isRequiredStop: required, now: now) == expected,
+                "\(name)"
+            )
+        }
+    }
+
+    @Test("A clock behind the change still says ago")
+    func aClockThatIsBehindSaysAgo() throws {
+        let object: [String: Any] = [
+            "reason": "user_changed",
+            "changed_at": timestamp(referenceNow.addingTimeInterval(30)).rawValue,
+            "changed_by": ["username": "ada"],
+            "sources": [],
+        ]
+        let change = try decodeJSON(WorkspaceDeadlineChange.self, object)
+        let text = try #require(WorkspaceSchedule.deadlineReason(
+            change, template: "Test Template", isRequiredStop: false, now: referenceNow
+        ))
+        #expect(text.hasSuffix("ago."))
     }
 
     @Test("A stopped workspace shows its TTL or Manual")

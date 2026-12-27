@@ -350,6 +350,16 @@ internal class NewChat(
         else passFiles()
     }
 
+    /** Selects a workspace that was just made from this form. The draft stays. */
+    suspend fun attach(workspace: Workspace) {
+        val organization = state.organization
+        if (state.submitting || workspace.organizationId != organization || organization == null) return
+        save("agents.selected-workspace-id", workspace.id)
+        state = state.copy(workspaces = state.workspaces.filterNot { it.id == workspace.id } +
+            ChatWorkspace(workspace.id, workspace.name, organization), workspace = workspace.id, startError = null)
+        refreshWorkspace()
+    }
+
     // Before the chat exists, a file that can go still waits for it.
     private fun passFiles() {
         val gate = state.uploadGate ?: return

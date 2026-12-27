@@ -49,6 +49,30 @@ struct WorkspaceDecodingTests {
         #expect(workspace.latestBuild.status.rawValue == "teleporting")
     }
 
+    @Test func aDeadlineChangeDecodes() throws {
+        #expect(try Fixture.decode(Workspace.self, "workspace-detail").latestBuild.deadlineChange == nil)
+        var object = try JSONDecoder().decode([String: JSONValue].self, from: Fixture.data("workspace-detail"))
+        var build = try #require(object["latest_build"]?.objectValue)
+        build["deadline_change"] = .object([
+            "reason": .string("future"),
+            "changed_at": .string("2025-07-15T14:28:00Z"),
+            "changed_by": .object(["username": .string("ada")]),
+            "sources": .array([
+                .object(["type": .string("future"), "display_name": .string("Future")]),
+                .object(["type": .string("app"), "display_name": .string("Cursor")]),
+                .object(["type": .string("app"), "display_name": .string("Cursor")]),
+                .object(["type": .string("connection")]),
+            ]),
+        ])
+        object["latest_build"] = .object(build)
+        let data = try JSONEncoder().encode(object)
+        let workspace = try WireJSON.decoder.decode(Workspace.self, from: data)
+        let change = try #require(workspace.latestBuild.deadlineChange)
+        #expect(change.reason == "future")
+        #expect(change.changedBy?.username == "ada")
+        #expect(change.activityNames == ["Cursor"])
+    }
+
     @Test("Known enum raw values round trip")
     func enumRoundTrip() {
         for status in WorkspaceStatus.knownCases {

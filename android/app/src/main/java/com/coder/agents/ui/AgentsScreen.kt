@@ -53,6 +53,7 @@ import com.coder.agents.ui.theme.CoderTheme
 import com.coder.agents.windowKey
 import com.coder.agents.wire.Organization
 import com.coder.agents.wire.validResourceId
+import com.coder.agents.workspaces.WorkspaceCreator
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -144,12 +145,12 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
             },
             usage = { UsageRings(signedIn.usage) },
             inbox = rememberInboxButton(session),
-            conversation = conversation, newChat = home.newChat,
+            conversation = conversation, newChat = home.newChat, creator = home.chatWorkspace,
             onChat = ::open, onCreate = create, onSearch = ::search,
             workspaces = { list ->
                 WorkspaceScreen(home.workspaces, home.workspaceDetail, list, host, onChat = ::open, openDashboard = {
                     context.openWebLink(it)
-                }, requested = selection.workspaceId, onRequested = { selection.workspaceId = null },
+                }, creator = home.newWorkspace, requested = selection.workspaceId, onRequested = { selection.workspaceId = null },
                     onAttach = if (signedIn.createsChats != true) null else ({ row ->
                         selection.creatingProjectId = null
                         selection.debugBuild = null
@@ -289,6 +290,7 @@ internal fun AgentsScreen(
     onSearch: (() -> Unit)? = null,
     conversation: ConversationFeed? = null,
     newChat: NewChat? = null,
+    creator: WorkspaceCreator? = null,
     inbox: @Composable () -> Unit = {},
     actions: ChatActionState = rememberChatActions(source),
     workspaces: (@Composable (LazyListState) -> Unit)? = null,
@@ -512,7 +514,7 @@ internal fun AgentsScreen(
         val list: @Composable (Boolean) -> Unit = { pane -> chats(pane, preview = false) }
         Box(Modifier.fillMaxSize()) {
             when {
-                form != null -> NewChatScreen(form, projects,
+                form != null -> NewChatScreen(form, projects, creator = creator,
                     entry = selection.creatingProjectId?.let { id -> loadedProjects.orEmpty().firstOrNull { it.id == id } },
                     build = selection.debugBuild,
                     onCreated = { id, speaking ->
@@ -721,16 +723,21 @@ private fun ChatList(
                     }
                 }
             }
-            if (!pane) ExtendedFloatingActionButton(
-                onClick = onCreate,
-                modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
-                containerColor = colors.surfaceInvert, contentColor = colors.contentInvert,
-                shape = RoundedCornerShape(12.dp),
-                icon = { Icon(painterResource(R.drawable.ic_plus), stringResource(R.string.new_chat)) },
-                text = { Text(stringResource(R.string.new_chat), style = type.button) },
-            )
+            if (!pane) CreateButton(R.string.new_chat, Modifier.align(Alignment.BottomEnd).padding(16.dp), onCreate)
         }
     }
+}
+
+@Composable
+internal fun CreateButton(label: Int, modifier: Modifier, onClick: () -> Unit) {
+    ExtendedFloatingActionButton(
+        onClick = onClick,
+        modifier = modifier,
+        containerColor = CoderTheme.colors.surfaceInvert, contentColor = CoderTheme.colors.contentInvert,
+        shape = RoundedCornerShape(12.dp),
+        icon = { Icon(painterResource(R.drawable.ic_plus), stringResource(label)) },
+        text = { Text(stringResource(label), style = CoderTheme.type.button) },
+    )
 }
 
 // One chat row of a grouped card: rounded ends at the card edges and a

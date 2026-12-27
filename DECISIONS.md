@@ -2056,6 +2056,9 @@ administrator.
   values. After the minute a button checks again. Only required ones hold the
   submit back.
 - The request goes on if the screen closes. Values stay in memory only.
+- On Android a failure to create shows directly above the button that was tapped.
+- Android waits a minute for the answer to a create. If it is lost, the list is
+  read again, because the workspace may exist.
 
 **After:** the workspace's page opens with its first build. From New chat the
 draft stays instead, with the new workspace attached, because leaving it would
@@ -2067,7 +2070,8 @@ another one.
 control the app does not know. The app always creates for the user.
 
 **Demo:** the new workspace is a copy of the template's first one, with its own
-agent and build. docker-go has two presets.
+agent and build. docker-go has two presets. On Android the demo's docker-go is
+deprecated, so its successor docker-go-v2 has the presets there.
 
 `shared/fixtures/contracts/create-workspace.json` has the cases for both apps.
 

@@ -85,14 +85,11 @@ private fun ColumnScope.ParametersContent(controller: WorkspaceController, form:
     }
     if (form.canUpdate && form.blocked) UpdateBlocked()
     val problem = form.submitFailure ?: form.evaluationFailure
-    if (problem != null) NoteCard(colors.contentDestructive) {
+    if (problem != null) {
         val fallback = if (form.submitFailure == null) stringResource(R.string.parameters_evaluate_failed)
             else stringResource(R.string.ws_action_failed, row.name)
-        val http = problem as? HttpFailure
-        Text(http?.apiMessage ?: fallback, style = type.bodySmall, color = colors.contentDestructive, fontWeight = FontWeight.Medium)
-        val lines = listOfNotNull(http?.detail) + http?.fields?.values.orEmpty() +
-            listOfNotNull(if (form.leftStopped) stringResource(R.string.parameters_left_stopped) else null)
-        for (line in lines) Text(line, style = type.bodySmall, color = colors.contentDestructive)
+        val extra = if (form.leftStopped) stringResource(R.string.parameters_left_stopped) else null
+        FailureNote(problem, fallback, extra)
     }
     for (diagnostic in form.diagnostics) NoteCard(diagnosticColor(diagnostic)) { DiagnosticText(diagnostic) }
     if (parameters.isEmpty()) {
@@ -101,26 +98,44 @@ private fun ColumnScope.ParametersContent(controller: WorkspaceController, form:
         Text(stringResource(R.string.parameters_header), style = type.bodySmall, color = colors.contentSecondary)
         // The web's canAcceptJobs: a build can start now.
         val enabled = form.canUpdate && form.submitting == null && !controller.busy(row.id) && row.canDelete && !row.dormant
-        var revealed by remember(form) { mutableStateOf(emptySet<String>()) }
-        // The app switcher's snapshot never holds a masked value.
-        LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { revealed = emptySet() }
-        if (revealed.isNotEmpty()) SecureWindow()
-        SettingsGroup {
-            parameters.forEachIndexed { index, parameter ->
-                if (index > 0) HorizontalDivider(color = colors.borderDefault)
-                key(parameter.name) {
-                    ParameterField(form, parameter, enabled && parameter.editable, parameter.name in revealed) {
-                        revealed = if (parameter.name in revealed) revealed - parameter.name else revealed + parameter.name
-                    }
-                }
-            }
-        }
+        ParameterFields(form, parameters, enabled)
         if (parameters.any { !it.mutable }) BadgeHelp(R.string.parameters_immutable, R.string.parameters_immutable_help)
         if (parameters.any { it.ephemeral }) BadgeHelp(R.string.parameters_ephemeral, R.string.parameters_ephemeral_help)
         if (form.canUpdate) SubmitButton(controller, form, running = row.build.status == BuildStatus.Running, enabled)
     }
     if (!form.canUpdate || parameters.any { it.mutable && it.control == ParameterControl.ReadOnly }) SettingsGroup {
         DetailLink(stringResource(R.string.parameters_edit_dashboard), dashboard, icon = { DetailIcon(R.drawable.ic_external) }) {}
+    }
+}
+
+@Composable
+internal fun FailureNote(error: Exception, fallback: String, extra: String? = null) {
+    val colors = CoderTheme.colors
+    val type = CoderTheme.type
+    NoteCard(colors.contentDestructive) {
+        val http = error as? HttpFailure
+        Text(http?.apiMessage ?: fallback, style = type.bodySmall, color = colors.contentDestructive, fontWeight = FontWeight.Medium)
+        val lines = listOfNotNull(http?.detail) + http?.fields?.values.orEmpty() + listOfNotNull(extra)
+        for (line in lines) Text(line, style = type.bodySmall, color = colors.contentDestructive)
+    }
+}
+
+@Composable
+internal fun ParameterFields(form: ParameterValues, parameters: List<FormParameter>, enabled: Boolean) {
+    val colors = CoderTheme.colors
+    // The app switcher's snapshot never holds a masked value.
+    var revealed by remember(form) { mutableStateOf(emptySet<String>()) }
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { revealed = emptySet() }
+    if (revealed.isNotEmpty()) SecureWindow()
+    SettingsGroup {
+        parameters.forEachIndexed { index, parameter ->
+            if (index > 0) HorizontalDivider(color = colors.borderDefault)
+            key(parameter.name) {
+                ParameterField(form, parameter, enabled && form.editable(parameter), parameter.name in revealed) {
+                    revealed = if (parameter.name in revealed) revealed - parameter.name else revealed + parameter.name
+                }
+            }
+        }
     }
 }
 
