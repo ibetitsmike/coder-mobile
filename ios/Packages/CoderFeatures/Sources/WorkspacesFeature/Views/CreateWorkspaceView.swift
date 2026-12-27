@@ -208,6 +208,16 @@ struct CreateWorkspaceForm: View {
             }
             .buttonStyle(DetailActionStyle(prominent: true, horizontalPadding: CoderMetrics.space16))
             .disabled(!model.canSubmit)
+        } footer: {
+            if model.form.isSlow && !model.isCreating {
+                HStack(spacing: CoderMetrics.space8) {
+                    ProgressView().controlSize(.small)
+                    Text(L10n.string("parameters.evaluating"))
+                        .coderTextStyle(.caption)
+                        .foregroundStyle(CoderColor.contentSecondary)
+                }
+                .accessibilityElement(children: .combine)
+            }
         }
         .listRowInsets(EdgeInsets())
         .listRowBackground(Color.clear)

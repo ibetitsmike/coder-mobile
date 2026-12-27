@@ -83,6 +83,8 @@ public final class ParameterForm {
         }
     }
 
+    /// An evaluation has been running for a second, so the form says why it cannot be submitted yet.
+    public private(set) var isSlow = false
     /// The latest evaluation's form-wide diagnostics.
     public private(set) var diagnostics: [FriendlyDiagnostic] = []
     /// The latest evaluation failed; the next change sends another.
@@ -109,6 +111,7 @@ public final class ParameterForm {
     @ObservationIgnored private let sleep: @Sendable (Duration) async throws -> Void
     @ObservationIgnored private var debounce: Task<Void, Never>?
     @ObservationIgnored private var evaluation: Task<Void, Never>?
+    @ObservationIgnored private var slowTimer: Task<Void, Never>?
     /// Names the user or the build set; a response leaves their values alone
     /// (`WorkspaceParametersPageView.tsx:102-127`, `useSyncFormParameters.ts`).
     @ObservationIgnored private var editedNames: Set<String> = []
@@ -134,6 +137,7 @@ public final class ParameterForm {
     isolated deinit {
         debounce?.cancel()
         evaluation?.cancel()
+        slowTimer?.cancel()
     }
 
     // MARK: State
@@ -235,6 +239,14 @@ public final class ParameterForm {
         let service = service
         let versionID = templateVersionID
         let ownerID = ownerID
+        if slowTimer == nil {
+            let sleep = sleep
+            slowTimer = Task { [weak self] in
+                do { try await sleep(.seconds(1)) } catch { return }
+                guard let self, !Task.isCancelled else { return }
+                self.isSlow = true
+            }
+        }
         // A newer request makes the older one's answer useless; cancelling
         // it saves the round trip a slider drag would otherwise queue.
         evaluation?.cancel()
@@ -244,12 +256,23 @@ public final class ParameterForm {
                 guard let self, request == self.latestRequest else { return }
                 self.evaluationError = nil
                 self.apply(response)
-                if self.takePresetValues() { self.evaluate() }
+                if self.takePresetValues() {
+                    self.evaluate()
+                } else {
+                    self.evaluationEnded()
+                }
             } catch {
                 guard let self, !Task.isCancelled, request == self.latestRequest else { return }
                 self.evaluationError = error
+                self.evaluationEnded()
             }
         }
+    }
+
+    private func evaluationEnded() {
+        slowTimer?.cancel()
+        slowTimer = nil
+        isSlow = false
     }
 
     /// `useSyncFormParameters`: the response's parameters replace the

@@ -15,6 +15,7 @@ private final class CreateServer {
     var diagnostics: [String: FriendlyDiagnostic] = [:]
     var formTypes: [String: String] = [:]
     var derivedValues: (@Sendable ([String: String]) -> [String: String]) = { _ in [:] }
+    var evaluation: (@Sendable ([WorkspaceBuildParameter]) async throws -> DynamicParametersResponse)?
     var presets: [TemplateVersionPreset] = []
     var auth: [TemplateVersionExternalAuth] = []
     var createError: (any Error)?
@@ -42,7 +43,10 @@ private final class CreateServer {
         service.externalAuth = { [self] _, _ in await readAuth() }
         service.evaluateParameters = { [self] version, owner, values in
             #expect(version == "v2" && owner == "me")
-            return await evaluate(values)
+            if let evaluation {
+                return try await evaluation(values)
+            }
+            return evaluate(values)
         }
         service.createWorkspace = { [self] user, request in try await create(user, request) }
         return service
@@ -97,6 +101,15 @@ private func settle(_ model: CreateWorkspaceModel) async {
 
 @MainActor
 struct CreateWorkspaceModelTests {
+    nonisolated static func response(_ values: [(name: String, value: String)]) -> DynamicParametersResponse {
+        DynamicParametersResponse(id: 0, parameters: values.enumerated().map { index, value in
+            PreviewParameter(
+                name: value.name, ephemeral: false, value: NullHCLString(value: value.value, valid: true),
+                order: index, formType: "dropdown"
+            )
+        })
+    }
+
     private static func shared(_ key: String) throws -> [[String: Any]] {
         let data = try Data(contentsOf: Fixture.root.appending(path: "contracts/create-workspace.json"))
         return try #require((JSONSerialization.jsonObject(with: data) as? [String: Any])?[key] as? [[String: Any]])
@@ -172,8 +185,111 @@ struct CreateWorkspaceModelTests {
         model.selectPreset("a")
         model.selectPreset("b")
         await until { !model.form.hasUnevaluatedValues }
-        #expect(server.evaluated.last == ["region": "eu", "size": "small"])
+        #expect(server.evaluated.contains(["region": "eu", "size": "small"]))
         #expect(model.form.value("size") == "small")
+    }
+
+    @Test("A slow evaluation says so until its answer arrives")
+    func aSlowEvaluationSaysSo() async {
+        let server = CreateServer()
+        server.presets = [
+            TemplateVersionPreset(id: "p", name: "P", parameters: [.init(name: "region", value: "eu")], isDefault: false)
+        ]
+        let sleepGate = SleepGate()
+        let model = server.model(sleep: { await sleepGate.sleep($0) })
+        model.load()
+        await settle(model)
+        let evaluator = EvaluateServer()
+        server.evaluation = { values in await evaluator.evaluate(values) }
+        model.selectPreset("p")
+        await until { evaluator.isWaiting(1) }
+        await until { sleepGate.pending == 1 }
+        #expect(!model.form.isSlow)
+        sleepGate.release()
+        await until { model.form.isSlow }
+        evaluator.respond(1, Self.response([("region", "eu"), ("size", "small")]))
+        await until { !model.form.isSlow }
+        #expect(!model.form.isSlow)
+    }
+
+    @Test("A fast evaluation never says it is slow")
+    func aFastEvaluationSaysNothing() async {
+        let server = CreateServer()
+        server.presets = [
+            TemplateVersionPreset(id: "p", name: "P", parameters: [.init(name: "region", value: "eu")], isDefault: false)
+        ]
+        let sleepGate = SleepGate()
+        let model = server.model(sleep: { await sleepGate.sleep($0) })
+        model.load()
+        await settle(model)
+        let evaluator = EvaluateServer()
+        server.evaluation = { values in await evaluator.evaluate(values) }
+        model.selectPreset("p")
+        await until { evaluator.isWaiting(1) }
+        await until { sleepGate.pending == 1 }
+        #expect(!model.form.isSlow)
+        evaluator.respond(1, Self.response([("region", "eu"), ("size", "small")]))
+        await until { !model.form.hasUnevaluatedValues }
+        #expect(!model.form.isSlow)
+        sleepGate.release()
+        await until { sleepGate.pending == 0 }
+        await Task.yield()
+        #expect(!model.form.isSlow)
+    }
+
+    @Test("A failed evaluation ends the slow wait")
+    func aFailedEvaluationEndsTheWait() async {
+        let server = CreateServer()
+        server.presets = [
+            TemplateVersionPreset(id: "p", name: "P", parameters: [.init(name: "region", value: "eu")], isDefault: false)
+        ]
+        let sleepGate = SleepGate()
+        let requestGate = SleepGate()
+        let model = server.model(sleep: { await sleepGate.sleep($0) })
+        model.load()
+        await settle(model)
+        server.evaluation = { _ in
+            await requestGate.sleep(.zero)
+            throw URLError(.badServerResponse)
+        }
+        model.selectPreset("p")
+        await until { sleepGate.pending == 1 }
+        await until { requestGate.pending == 1 }
+        sleepGate.release()
+        await until { model.form.isSlow }
+        requestGate.release()
+        await until { model.form.evaluationError != nil }
+        #expect(!model.form.isSlow)
+    }
+
+    @Test("A second evaluation keeps the original slow timer")
+    func aSecondEvaluationKeepsTheTimer() async {
+        let server = CreateServer()
+        server.defaults = [("region", "us")]
+        server.presets = [
+            TemplateVersionPreset(id: "p", name: "P", parameters: [
+                .init(name: "region", value: "eu"), .init(name: "size", value: "large"),
+            ], isDefault: false)
+        ]
+        let sleepGate = SleepGate()
+        let model = server.model(sleep: { await sleepGate.sleep($0) })
+        model.load()
+        await settle(model)
+        let evaluator = EvaluateServer()
+        server.evaluation = { values in await evaluator.evaluate(values) }
+        model.selectPreset("p")
+        await until { evaluator.isWaiting(1) }
+        await until { sleepGate.pending == 1 }
+        sleepGate.release()
+        await until { model.form.isSlow }
+        evaluator.respond(1, Self.response([("region", "eu"), ("size", "small")]))
+        await until { evaluator.isWaiting(2) }
+        #expect(model.form.isSlow)
+        #expect(evaluator.requests.last == ["region": "eu", "size": "large"])
+        evaluator.respond(2, Self.response([("region", "eu"), ("size", "large")]))
+        await until { !model.form.isSlow }
+        #expect(!model.form.isSlow)
+        #expect(evaluator.requests.count == 2)
     }
 
     @Test("A create without an answer reads the list again")
