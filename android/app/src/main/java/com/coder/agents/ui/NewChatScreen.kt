@@ -73,6 +73,7 @@ internal fun NewChatScreen(
     build: String? = null,
 ) {
     val state = form.state
+    val online by form.session.online.collectAsState()
     val type = CoderTheme.type
     val colors = CoderTheme.colors
     val focus = remember { FocusRequester() }
@@ -88,6 +89,7 @@ internal fun NewChatScreen(
         if (form.state.loading || form.stale || revision > 0) form.load()
         form.loadSetup()
     }
+    LaunchedEffect(online) { if (online && form.state.failed && form.state.options == null) revision++ }
     LaunchedEffect(form) { form.saveDrafts() }
     LaunchedEffect(state.enabled) {
         if (firstFocus && state.enabled) {
@@ -159,7 +161,11 @@ internal fun NewChatScreen(
                     TextButton(onClick = { revision++ }) { Text(stringResource(R.string.new_chat_refresh)) }
                 }
                 state.failed -> {
-                    Text(state.error ?: stringResource(R.string.composer_error), color = colors.contentDestructive, style = type.bodySmall)
+                    Text(
+                        if (online) state.error ?: stringResource(R.string.composer_error)
+                        else stringResource(R.string.offline_action),
+                        color = if (online) colors.contentDestructive else colors.contentSecondary,
+                        style = type.bodySmall)
                     TextButton(onClick = { if (state.canSend) send() else revision++ }) { Text(stringResource(R.string.chat_retry)) }
                 }
                 workspace != null -> Text(stringResource(R.string.new_chat_workspace_hint), style = type.bodySmall, color = colors.contentSecondary)
@@ -176,6 +182,7 @@ internal fun NewChatScreen(
             if (state.enabled) form::toggleMcp else null, dashboard, showEmpty = true)
         val voice = rememberVoiceInput(state.draft, state.enabled, form::edit)
         val typing = state.enabled && voice.preview == null
+        val writing = state.canWrite && voice.preview == null
         if (form.dictates && voice.start != null) LaunchedEffect(form) {
             form.dictationStarted()
             voice.start()
@@ -185,11 +192,11 @@ internal fun NewChatScreen(
             enabled = !state.submitting && !state.loading, removesAttachments = state.draft.files.any { !it.staged },
             onOrganization = if (entry == null) ({ id -> form.chooseOrganization(id); revision++ }) else null,
             onProject = if (typing) form::chooseProject else null)
-        ComposerSurface(state.model == null, typing, form::edit, scrollContent = false, content = {
+        ComposerSurface(state.model == null && !state.canWrite, typing, form::edit, scrollContent = false, content = {
             ComposerAttachments(state.draft, creating = true, enabled = typing, edit = form::edit, gate = state.uploadGate,
                 startAction = state.selectedWorkspace?.bound?.startAction(), startError = state.startError,
                 start = { scope.launch { form.startWorkspace() } })
-            SkillEditor(voice.preview ?: state.draft, menu, false, typing, focus, state.modifierEnter,
+            SkillEditor(voice.preview ?: state.draft, menu, false, writing, focus, state.modifierEnter,
                 projectAction = projectAction, muted = state.submitting || voice.partial,
                 edit = form::edit, reload = { skillsRevision++ }, minHeight = newChatEditorHeight, onSend = { send() })
         }) {
@@ -206,7 +213,7 @@ internal fun NewChatScreen(
                     val model = state.model
                     if (catalog != null && model != null) ModelPicker(catalog.options, form.recentModels.ids, form.favoriteModels, model, state.effort, typing,
                         form::chooseModel, form::chooseEffort)
-                    else ModelPlaceholder(catalog)
+                    else ModelPlaceholder(catalog, offline = !online)
                 })
         }
     }

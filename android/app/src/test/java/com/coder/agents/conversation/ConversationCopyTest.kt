@@ -15,6 +15,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -398,6 +399,36 @@ class ConversationCopyTest {
             assertEquals(8L, saved.getLong("snapshot_version"))
             assertEquals(listOf(31L, 30L), saved.ids())
         }
+    }
+
+    @Test fun `leaving while the stream opens writes the copy`() = runBlocking {
+        val opening = CompletableDeferred<Unit>()
+        val left = CountDownLatch(1)
+        val feed = feed(loadRecord = { 200 to titled("Current", "running") }, streamStatus = {
+            opening.complete(Unit)
+            check(left.await(5, TimeUnit.SECONDS))
+            null
+        }) { 200 to copyPage().toString() }
+        // One thread is left for the visit, and it opens the stream until the visit is cancelled.
+        val threads = maxOf(2, Runtime.getRuntime().availableProcessors()) - 1
+        val taken = CountDownLatch(threads)
+        val release = CountDownLatch(1)
+        val blockers = List(threads) { launch(Dispatchers.Default) { taken.countDown(); release.await() } }
+        try {
+            check(taken.await(5, TimeUnit.SECONDS))
+            withTimeout(6000) {
+                val job = launch { feed.run() }
+                opening.await()
+                job.cancel()
+                left.countDown()
+                job.join()
+            }
+        } finally {
+            left.countDown()
+            release.countDown()
+            blockers.forEach { it.join() }
+        }
+        assertEquals(7L, readCopy().getLong("snapshot_version"))
     }
 
     @Test fun `leaving a chat reports the saved chat after writing it`() = runBlocking {
