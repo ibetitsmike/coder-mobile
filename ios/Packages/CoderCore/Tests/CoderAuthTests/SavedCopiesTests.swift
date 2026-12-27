@@ -1,107 +1,7 @@
+import Dispatch
 import Foundation
 import Testing
 @testable import CoderAuth
-
-private final class FakeCopyKeyStore: CopyKeyStore, @unchecked Sendable {
-    private let lock = NSLock()
-    private let prefix = Data("wrapped:".utf8)
-    private var values: [String: Data] = [:]
-    var busy = false
-    var isLost = false
-    var failWrap = false
-    var wrapCalls = 0
-    var deleted: [String] = []
-    var onDelete: (() -> Void)?
-
-    func wrap(_ dataKey: Data, folder: String) throws -> Data {
-        lock.lock()
-        defer { lock.unlock() }
-        wrapCalls += 1
-        if busy || failWrap { throw CopyKeyError.unavailable }
-        var wrapped = prefix
-        wrapped.append(dataKey)
-        values[folder] = wrapped
-        return wrapped
-    }
-
-    func unwrap(_ wrapped: Data, folder: String) throws -> Data {
-        lock.lock()
-        defer { lock.unlock() }
-        if busy { throw CopyKeyError.unavailable }
-        if isLost { isLost = false; throw CopyKeyError.lost }
-        guard wrapped.starts(with: prefix) else { throw CopyKeyError.lost }
-        return Data(wrapped.dropFirst(prefix.count))
-    }
-
-    func delete(folder: String) throws {
-        lock.lock()
-        deleted.append(folder)
-        values.removeValue(forKey: folder)
-        let hook = onDelete
-        lock.unlock()
-        hook?()
-    }
-
-    func folders() throws -> [String] {
-        lock.lock()
-        defer { lock.unlock() }
-        return Array(values.keys)
-    }
-}
-
-private final class SavedCopiesFixture: @unchecked Sendable {
-    let root: URL
-    let keys = FakeCopyKeyStore()
-    private let lock = NSLock()
-    private var date = Date(timeIntervalSince1970: 1)
-    private var locked = false
-
-    init() throws {
-        root = FileManager.default.temporaryDirectory.appendingPathComponent("saved-copies-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-    }
-
-    deinit { try? FileManager.default.removeItem(at: root) }
-
-    func store(folder: String = "folder", build: String = "1") -> SavedCopies {
-        SavedCopies(directory: accountDir(folder), keyStore: keys, build: build,
-            isLocked: { [self] in deviceIsLocked() }, now: { [self] in currentDate() })
-    }
-
-    func setNow(_ seconds: Double) {
-        lock.lock()
-        date = Date(timeIntervalSince1970: seconds)
-        lock.unlock()
-    }
-
-    func setLocked(_ value: Bool) {
-        lock.lock()
-        locked = value
-        lock.unlock()
-    }
-
-    func accountDir(_ folder: String = "folder") -> URL { root.appendingPathComponent(folder) }
-
-    func files(_ folder: String = "folder") -> [URL] {
-        (try? FileManager.default.contentsOfDirectory(at: accountDir(folder), includingPropertiesForKeys: nil)) ?? []
-    }
-
-    func dataFiles(_ folder: String = "folder") -> [URL] {
-        files(folder).filter { $0.lastPathComponent != "key" && !$0.lastPathComponent.hasPrefix(".") }
-    }
-
-    private func currentDate() -> Date {
-        lock.lock()
-        defer { lock.unlock() }
-        return date
-    }
-
-    private func deviceIsLocked() -> Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        return locked
-    }
-}
 
 private final class DeleteCapture: @unchecked Sendable {
     private let lock = NSLock()
@@ -129,6 +29,14 @@ private final class LockOnSecondCheck: @unchecked Sendable {
         defer { lock.unlock() }
         checks += 1
         return checks > 1
+    }
+}
+
+private func waitForSignal(_ semaphore: DispatchSemaphore) async -> Bool {
+    await withCheckedContinuation { continuation in
+        DispatchQueue.global().async {
+            continuation.resume(returning: semaphore.wait(timeout: .now() + .seconds(5)) == .success)
+        }
     }
 }
 
@@ -509,5 +417,116 @@ private func putBigEndian<T: FixedWidthInteger>(_ value: T, in data: inout Data,
         #expect(await copies.read("chat:one") == nil)
         #expect(!FileManager.default.fileExists(atPath: fixture.accountDir().path))
         #expect(fixture.keys.deleted.count == 1)
+    }
+
+    @Test func theChatCountLimitRemovesTheLeastRecentlyUsedCopy() async throws {
+        let fixture = try SavedCopiesFixture()
+        let copies = fixture.store()
+        fixture.setNow(0)
+        copies.open()
+        for index in 0...SavedCopies.maxFiles {
+            fixture.setNow(1_000 + Double(index))
+            #expect(await copies.write("chat:\(index)", Data([UInt8(index)])))
+        }
+        #expect(fixture.dataFiles().count == SavedCopies.maxFiles)
+        #expect(await copies.read("chat:0") == nil)
+        #expect((await copies.read("chat:\(SavedCopies.maxFiles)"))?.data == Data([UInt8(SavedCopies.maxFiles)]))
+    }
+
+    @Test func theAccountSizeLimitRemovesTheLeastRecentlyUsedCopy() async throws {
+        let fixture = try SavedCopiesFixture()
+        let copies = fixture.store()
+        copies.open()
+        #expect(await copies.write("chat:large", Data("large".utf8)))
+        let large = try #require(fixture.dataFiles().first)
+        let handle = try FileHandle(forWritingTo: large)
+        try handle.truncate(atOffset: UInt64(SavedCopies.maxBytes))
+        try handle.close()
+        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 1_000)], ofItemAtPath: large.path)
+        fixture.setNow(2_000)
+        #expect(await copies.write("chat:small", Data("small".utf8)))
+        #expect(!FileManager.default.fileExists(atPath: large.path))
+        #expect(fixture.dataFiles().count == 1)
+        #expect((await copies.read("chat:small"))?.data == Data("small".utf8))
+    }
+
+    @Test func ageUsesConfirmationTimeAndAReadUpdatesRecency() async throws {
+        let fixture = try SavedCopiesFixture()
+        let base = 1_000_000.0
+        fixture.setNow(base)
+        let copies = fixture.store()
+        copies.open()
+        #expect(await copies.write("chat:old", Data("old".utf8)))
+        let oldFile = try #require(fixture.dataFiles().first)
+        fixture.setNow(base + 100)
+        #expect(await copies.write("chat:fresh", Data("fresh".utf8)))
+        fixture.setNow(base + SavedCopies.maxAge)
+        #expect((await copies.read("chat:old"))?.confirmedAt == Date(timeIntervalSince1970: base))
+        let attributes = try FileManager.default.attributesOfItem(atPath: oldFile.path)
+        #expect(attributes[.modificationDate] as? Date == Date(timeIntervalSince1970: base + SavedCopies.maxAge))
+        fixture.setNow(base + SavedCopies.maxAge + 1)
+        await copies.prune()
+        #expect(await copies.read("chat:old") == nil)
+        #expect((await copies.read("chat:fresh"))?.data == Data("fresh".utf8))
+    }
+
+    @Test func anUnreadableFileDoesNotDeleteTheOthers() async throws {
+        let fixture = try SavedCopiesFixture()
+        let copies = fixture.store()
+        copies.open()
+        #expect(await copies.write("chat:first", Data("first".utf8)))
+        let unreadable = try #require(fixture.dataFiles().first)
+        try FileManager.default.removeItem(at: unreadable)
+        try FileManager.default.createDirectory(at: unreadable, withIntermediateDirectories: false)
+        fixture.setNow(2_000)
+        #expect(await copies.write("chat:second", Data("second".utf8)))
+        await copies.prune()
+        #expect(await copies.read("chat:first") == nil)
+        #expect((await copies.read("chat:second"))?.data == Data("second".utf8))
+        #expect(FileManager.default.fileExists(atPath: fixture.accountDir().path))
+        #expect(fixture.keys.deleted.isEmpty)
+    }
+
+    @Test func aStoreOpenedDuringADeleteWorksAgain() async throws {
+        let fixture = try SavedCopiesFixture()
+        let copies = fixture.store()
+        copies.open()
+        #expect(await copies.write("chat:old", Data("old".utf8)))
+        let deleting = copies.deleteAll(isFinal: false)
+        copies.open()
+        _ = await copies.read("chat:old")
+        await deleting.value
+        let replacement = Data("new".utf8)
+        #expect(await copies.write("chat:new", replacement))
+        #expect((await copies.read("chat:new"))?.data == replacement)
+    }
+
+    @Test func aSuccessorWaitsForTheFinalDelete() async throws {
+        let fixture = try SavedCopiesFixture()
+        let old = fixture.store()
+        old.open()
+        #expect(await old.write("chat:old", Data("old".utf8)))
+        let deleting = DispatchSemaphore(value: 0)
+        let release = DispatchSemaphore(value: 0)
+        fixture.keys.onDelete = {
+            deleting.signal()
+            release.wait()
+        }
+        let deletion = old.deleteAll(isFinal: true)
+        #expect(await waitForSignal(deleting))
+        fixture.keys.onDelete = nil
+        let successor = SavedCopies(directory: fixture.accountDir(), keyStore: fixture.keys, build: "1",
+            isLocked: { false }, now: { Date(timeIntervalSince1970: 2) }, after: deletion)
+        successor.open()
+        let writing = Task {
+            await successor.write("chat:new", Data("new".utf8))
+        }
+        await Task.yield()
+        release.signal()
+        #expect(await writing.value)
+        await deletion.value
+        #expect(!(await old.write("chat:old", Data("again".utf8))))
+        #expect((await successor.read("chat:new"))?.data == Data("new".utf8))
+        #expect(FileManager.default.fileExists(atPath: fixture.accountDir().appendingPathComponent("key").path))
     }
 }
