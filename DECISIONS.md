@@ -2053,8 +2053,8 @@ administrator.
   values. After the minute a button checks again. Only required ones hold the
   submit back.
 - The request goes on if the screen closes. Values stay in memory only.
-- A failure to create shows directly above the button that was tapped.
-- The app waits a minute for the answer to a create. If it is lost, the list is
+- On Android a failure to create shows directly above the button that was tapped.
+- Android waits a minute for the answer to a create. If it is lost, the list is
   read again, because the workspace may exist.
 
 **After:** the workspace's page opens with its first build. From New chat the
