@@ -117,6 +117,24 @@ class SavedWorkspacesTest {
         job.cancelAndJoin()
     }
 
+    @Test fun `a malformed agent does not break the list`() = runBlocking {
+        val row = workspace()
+        row.getJSONObject("latest_build").getJSONArray("resources").getJSONObject(0)
+            .getJSONArray("agents").put("broken")
+        val answer = body(row).toString()
+        val requests = WorkspaceRequests("https://coder.example.com".toHttpUrl())
+        val feed = requests.feed(WorkspaceQuery(), saved) { answer }
+        val job = launch { feed.run() }
+        withTimeout(3_000) {
+            while (feed.page == null && feed.failure == null) delay(1)
+        }
+
+        assertNull(feed.failure)
+        assertEquals(listOf("main"), feed.page!!.rows.single().agents.map { it.name })
+        assertNull(copies.read("workspaces"))
+        job.cancelAndJoin()
+    }
+
     @Test fun `a narrowed feed neither saves nor shows the saved page`() = runBlocking {
         saved.save(body().toString())
         val original = copies.read("workspaces")!!.bytes.decodeToString()

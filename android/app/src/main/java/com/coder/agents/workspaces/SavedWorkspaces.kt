@@ -19,7 +19,12 @@ internal class SavedWorkspaces(
 
     suspend fun save(body: String) = lock.withLock {
         if (clock() - savedAt < 60_000) return@withLock
-        val copy = copyPage(JSONObject(body))
+        val copy = try {
+            copyPage(JSONObject(body))
+        } catch (_: JSONException) {
+            // What cannot be copied is not worth failing the list for.
+            return@withLock
+        }
         if (copies.write("workspaces", copy.toString().toByteArray(Charsets.UTF_8))) savedAt = clock()
     }
 
