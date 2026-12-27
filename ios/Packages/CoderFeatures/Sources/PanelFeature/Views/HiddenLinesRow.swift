@@ -87,6 +87,7 @@ struct HiddenLinesRow: View {
                 Text(Self.failureText(failure)).coderTextStyle(.meta).foregroundStyle(CoderColor.destructive)
             }
         }
+        .padding(.vertical, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
