@@ -138,17 +138,12 @@ internal class CreateWorkspaceForm(
         signInJobs[id]?.cancel()
         waitState[id] = SignInWait.Waiting
         signInJobs[id] = scope.launch {
-            try {
-                repeat(60) {
-                    delay(1_000)
-                    if (waitState[id] != SignInWait.Waiting) return@launch
-                    refreshSignIns()
-                    if (waitState[id] != SignInWait.Waiting) return@launch
-                }
-                if (waitState[id] == SignInWait.Waiting) waitState[id] = SignInWait.Abandoned
-            } catch (e: CancellationException) {
-                throw e
+            repeat(60) {
+                delay(1_000)
+                refreshSignIns()
+                if (waitState[id] != SignInWait.Waiting) return@launch
             }
+            if (waitState[id] == SignInWait.Waiting) waitState[id] = SignInWait.Abandoned
         }
     }
 
