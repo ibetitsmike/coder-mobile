@@ -18,7 +18,8 @@ public struct OfflineLine: View {
 
     public var body: some View {
         TimelineView(.everyMinute) { timeline in
-            Label(Self.text(savedAt: savedAt, now: timeline.date), systemImage: "wifi.slash")
+            // The first date is the start of the current minute, which can be before savedAt.
+            Label(Self.text(savedAt: savedAt, now: max(timeline.date, .now)), systemImage: "wifi.slash")
                 .coderTextStyle(.caption)
                 .foregroundStyle(CoderColor.contentSecondary)
         }

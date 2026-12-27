@@ -2762,17 +2762,6 @@
         }
       }
     },
-    "create.offline": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Creating a workspace needs a connection."
-          }
-        }
-      }
-    },
     "create.name": {
       "extractionState": "manual",
       "localizations": {
@@ -2813,6 +2802,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Workspace name cannot be longer than %d characters"
+          }
+        }
+      }
+    },
+    "create.offline": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Creating a workspace needs a connection."
           }
         }
       }
