@@ -2227,6 +2227,72 @@
         }
       }
     },
+    "settings.keep_chats": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep chats on this iPhone"
+          }
+        }
+      }
+    },
+    "settings.keep_chats.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chats you open are saved encrypted on this iPhone, so they open at once and without a connection. Signing out deletes them."
+          }
+        }
+      }
+    },
+    "settings.keep_chats.detail.ipad": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chats you open are saved encrypted on this iPad, so they open at once and without a connection. Signing out deletes them."
+          }
+        }
+      }
+    },
+    "settings.keep_chats.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This iPhone can't save chats at the moment."
+          }
+        }
+      }
+    },
+    "settings.keep_chats.failed.ipad": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This iPad can't save chats at the moment."
+          }
+        }
+      }
+    },
+    "settings.keep_chats.ipad": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep chats on this iPad"
+          }
+        }
+      }
+    },
     "settings.manage_agents": {
       "extractionState": "manual",
       "localizations": {

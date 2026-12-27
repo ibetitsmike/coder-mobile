@@ -2078,7 +2078,9 @@ deprecated, so its successor docker-go-v2 has the presets there.
 ### P82 Encrypted copies of chats and workspaces on the phone (2026-12-26)
 
 Both apps follow #244. Android leads. The shared cases are in
-`shared/fixtures/contracts/saved-chat.json`. Android has all of it.
+`shared/fixtures/contracts/saved-chat.json`. Android has all of it. iOS has one
+chat saved and opened from its copy, and the setting; the chat list, the
+workspaces, the offline line and the drafts follow.
 
 **What is saved**
 
@@ -2217,7 +2219,9 @@ Both apps follow #244. Android leads. The shared cases are in
   because the product owner wants chats to be readable offline. One line says
   what is saved, that it is encrypted on this phone, and that signing out
   deletes it. Turning it off deletes the key and all copies at once. The line
-  says so when the phone cannot save chats. The demo saves nothing.
+  says so when the phone cannot save chats. The demo saves nothing. The setting
+  is stored for each account and survives a sign-out; removing the deployment
+  forgets it. On iPad the texts say iPad.
 
 ### P83 Files in a workspace (2026-12-27)
 

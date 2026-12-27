@@ -42,6 +42,9 @@ public struct SettingsView: View {
     /// Nil hides the app lock's toggle.
     let unlockMethod: UnlockMethod?
     @Binding var requireBiometry: Bool
+    /// Nil hides the row: the demo saves nothing.
+    let keepsChats: Binding<Bool>?
+    let cannotSaveChats: Bool
     let onSelectAccount: (SavedAccount) -> Void
     let onAddDeployment: () -> Void
     let onRemoveAccount: (SavedAccount) -> Void
@@ -76,6 +79,8 @@ public struct SettingsView: View {
         isConnected: Bool?,
         unlockMethod: UnlockMethod?,
         requireBiometry: Binding<Bool>,
+        keepsChats: Binding<Bool>? = nil,
+        cannotSaveChats: Bool = false,
         onSelectAccount: @escaping (SavedAccount) -> Void,
         onAddDeployment: @escaping () -> Void,
         onRemoveAccount: @escaping (SavedAccount) -> Void,
@@ -96,6 +101,8 @@ public struct SettingsView: View {
         self.isConnected = isConnected
         self.unlockMethod = unlockMethod
         _requireBiometry = requireBiometry
+        self.keepsChats = keepsChats
+        self.cannotSaveChats = cannotSaveChats
         self.onSelectAccount = onSelectAccount
         self.onAddDeployment = onAddDeployment
         self.onRemoveAccount = onRemoveAccount
@@ -191,6 +198,32 @@ public struct SettingsView: View {
                         } icon: {
                             Image(systemName: unlockMethod.systemImage)
                                 .foregroundStyle(CoderColor.contentSecondary)
+                        }
+                    }
+                    .toggleStyle(.coderSwitch)
+                    .surfaceListRow(minHeight: 50)
+                }
+                if let keepsChats {
+                    let text = VStack(alignment: .leading, spacing: 2) {
+                        Text(L10n.device("settings.keep_chats"))
+                            .coderTextStyle(.rowTitle)
+                            .foregroundStyle(CoderColor.contentPrimary)
+                        Text(L10n.device(keepsChats.wrappedValue && cannotSaveChats ? "settings.keep_chats.failed" : "settings.keep_chats.detail"))
+                            .coderTextStyle(.caption)
+                            .foregroundStyle(CoderColor.contentSecondary)
+                    }
+                    let icon = Image(systemName: "arrow.down.circle")
+                        .foregroundStyle(CoderColor.contentSecondary)
+                    Toggle(isOn: keepsChats) {
+                        if dynamicTypeSize.isAccessibilitySize {
+                            // A Label here indents the first line of each text by the
+                            // icon; above the text, every line starts at the same x.
+                            VStack(alignment: .leading, spacing: CoderMetrics.space8) {
+                                icon
+                                text
+                            }
+                        } else {
+                            Label { text } icon: { icon }
                         }
                     }
                     .toggleStyle(.coderSwitch)

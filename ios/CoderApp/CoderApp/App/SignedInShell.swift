@@ -804,6 +804,8 @@ struct SignedInShell: View {
             // The app lock is the device's, and would outlast the demo.
             unlockMethod: session.isDemo ? nil : BiometryStatus.current.toggleMethod(isOn: app.requireBiometry),
             requireBiometry: $app.requireBiometry,
+            keepsChats: session.isDemo ? nil : Binding(get: { session.keepsChats }, set: { app.setKeepsChats($0) }),
+            cannotSaveChats: session.cannotSaveChats,
             onSelectAccount: { app.select($0) },
             onAddDeployment: { app.addDeployment() },
             onRemoveAccount: { account in Task { await app.remove(account) } },

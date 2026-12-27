@@ -242,6 +242,7 @@ struct HarnessSettings: View {
     var inbox: InboxModel? = nil
     var workspaceSchedule: (() -> AnyView)? = nil
     @State private var requireBiometry = true
+    @State private var keepsChats = true
     @State private var agents: AgentSettingsModel
     @State private var path: [SettingsView.Route] = []
 
@@ -287,6 +288,7 @@ struct HarnessSettings: View {
                         isConnected: true,
                         unlockMethod: unlockMethod,
                         requireBiometry: $requireBiometry,
+                        keepsChats: $keepsChats,
                         onSelectAccount: { _ in }, onAddDeployment: {}, onRemoveAccount: { _ in }, onSignOut: {}
                     )
                 }
