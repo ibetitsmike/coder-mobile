@@ -64,6 +64,7 @@ let package = Package(
             name: "ConversationFeature",
             dependencies: core + [
                 .product(name: "QueryCache", package: "CoderCore"),
+                .product(name: "CoderAuth", package: "CoderCore"),
                 .product(name: "CoderRealtime", package: "CoderCore"),
                 .product(name: "CoderVoice", package: "CoderCore"),
                 .product(name: "MarkdownKit", package: "CoderUI"),
@@ -164,6 +165,7 @@ let package = Package(
             dependencies: [
                 "ConversationFeature",
                 .product(name: "CoderModels", package: "CoderCore"),
+                .product(name: "CoderAuth", package: "CoderCore"),
                 .product(name: "CoderVoice", package: "CoderCore"),
                 .product(name: "CoderTestSupport", package: "CoderCore"),
             ],

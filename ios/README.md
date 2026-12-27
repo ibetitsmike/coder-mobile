@@ -128,6 +128,8 @@ where expected, and a new demo session starts from the fixtures. Run
 | `../handoff/` | The product and design specification |
 | `tools/` | Build scripts for bundled assets and device builds |
 
+Saved chats use `CoderAuth/SavedCopies`, `App/CopyAccess.swift`, and `ConversationFeature/Model/ChatCopy.swift`.
+
 The specification starts at `../handoff/README.md`; the behavior and design
 documents are in `../handoff/docs/`. `../DECISIONS.md` records the product
 decisions made on top of it.

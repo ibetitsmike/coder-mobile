@@ -43,7 +43,10 @@ final class CopyAccess {
     private let isDataAvailable: @MainActor () -> Bool
     private let keeping: @MainActor () -> Set<String>?
     private var accountFolder: String?
+    private var saveChats: @MainActor () -> [Task<Void, Never>] = { [] }
     private var openStore: SavedCopies?
+    // How often each store was opened or began to close. Only the last one counts.
+    private var turns: [ObjectIdentifier: Int] = [:]
     private var cleanupTask: Task<Void, Never>?
     private var cleanedUp = false
     private var triedCleanup = false
@@ -94,14 +97,26 @@ final class CopyAccess {
         return access
     }
 
-    func setAccount(_ folder: String?) {
+    func setAccount(_ folder: String?, saveChats: @escaping @MainActor () -> [Task<Void, Never>] = { [] }) {
+        let oldSaveChats = self.saveChats
+        self.saveChats = saveChats
         if folder != accountFolder {
-            openStore?.close()
-            openStore = nil
-            openFolder = nil
+            if let openStore { close(openStore, saving: oldSaveChats) }
             accountFolder = folder
         }
         update()
+    }
+
+    func store(_ folder: String) -> SavedCopies { library.store(folder) }
+
+    @discardableResult
+    func clear(_ folder: String) -> Task<Void, Never> {
+        if accountFolder == folder {
+            accountFolder = nil
+            openStore = nil
+            openFolder = nil
+        }
+        return library.store(folder).deleteAll(isFinal: false)
     }
 
     @discardableResult
@@ -114,13 +129,34 @@ final class CopyAccess {
         return library.end(folder)
     }
 
+    /// Writes the open chats first. The key leaves memory after that, or when the background time ends.
+    private func close(_ store: SavedCopies, saving saveChats: () -> [Task<Void, Never>]) {
+        openStore = nil
+        openFolder = nil
+        turns[ObjectIdentifier(store), default: 0] += 1
+        let turn = turns[ObjectIdentifier(store)]!
+        guard isDataAvailable() else {
+            store.close()
+            return
+        }
+        let writes = saveChats()
+        guard !writes.isEmpty else {
+            store.close()
+            return
+        }
+        let end = SignedInSession.beginBackgroundTask("Saved chats") { store.close() }
+        Task {
+            for write in writes { await write.value }
+            if turns[ObjectIdentifier(store)] == turn { await store.close().value }
+            end()
+        }
+    }
+
     private func update() {
         let dataAvailable = isDataAvailable()
         let shouldOpen = accountFolder != nil && isInFront && !isAppLocked && dataAvailable
         if !shouldOpen, let openStore {
-            openStore.close()
-            self.openStore = nil
-            openFolder = nil
+            close(openStore, saving: saveChats)
         }
         guard isInFront && dataAvailable else { return }
         if cleanupTask != nil { return }
@@ -141,6 +177,7 @@ final class CopyAccess {
         }
         guard let folder = accountFolder, !isAppLocked, openFolder != folder else { return }
         let store = library.store(folder)
+        turns[ObjectIdentifier(store), default: 0] += 1
         store.open()
         openStore = store
         openFolder = folder

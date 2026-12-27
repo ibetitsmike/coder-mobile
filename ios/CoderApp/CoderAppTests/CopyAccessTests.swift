@@ -140,6 +140,15 @@ private func waitFor(_ condition: @escaping @MainActor () -> Bool) async {
 }
 
 @MainActor
+private func waitForClosedWrite(_ store: SavedCopies) async -> Bool {
+    for _ in 0..<500 {
+        if await store.write("probe", Data("probe".utf8)) == false { return true }
+        try? await Task.sleep(for: .milliseconds(10))
+    }
+    return false
+}
+
+@MainActor
 @Suite(.serialized)
 struct CopyAccessTests {
     @Test func theRealKeychainRoundTrip() async throws {
@@ -359,6 +368,28 @@ struct CopyAccessTests {
         #expect(!(await store.write("chat", Data("again".utf8))))
     }
 
+    @Test func forgettingASavedDeploymentForgetsTheSetting() async throws {
+        let h = try await CopyAppHarness()
+        defer { h.fixture.cleanUp() }
+        await h.settleBootstrap()
+        await waitFor { h.access.openFolder == h.folder }
+        let store = h.fixture.library.store(h.folder)
+        #expect(await store.write("chat", Data("payload".utf8)))
+        h.app.setKeepsChats(false)
+        let key = "copies.off.\(h.folder)"
+        #expect(h.defaults.bool(forKey: key))
+        h.app.switchDeployment()
+        let onboardingModel: OnboardingFlowModel? = if case .onboarding(let model) = h.app.phase { model } else { nil }
+        let onboarding = try #require(onboardingModel)
+        onboarding.urlModel.remove(try #require(onboarding.urlModel.recents.first))
+        await waitFor {
+            !FileManager.default.fileExists(atPath: h.fixture.root.appendingPathComponent(h.folder).path)
+        }
+        #expect(!(await store.write("chat", Data("again".utf8))))
+        await waitFor { h.defaults.object(forKey: key) == nil }
+        #expect(h.defaults.object(forKey: key) == nil)
+    }
+
     @Test func forgettingASavedDeploymentForgetsThatItCreatesWorkspaces() async throws {
         let h = try await CopyAppHarness()
         defer { h.fixture.cleanUp() }
@@ -481,4 +512,178 @@ struct CopyAccessTests {
         #expect((await newStore.read("chat"))?.data == Data("new".utf8))
         #expect(!(await oldStore.write("chat", Data("again".utf8))))
     }
+
+    @Test func leavingTheFrontWritesTheOpenChatsFirst() async throws {
+        let fixture = try CopyFixture()
+        defer { fixture.cleanUp() }
+        let folder = "account"
+        let access = CopyAccess(library: fixture.library, isDataAvailable: { true }, isInFront: true,
+            keeping: { [folder] })
+        access.isAppLocked = false
+        let store = fixture.library.store(folder)
+        let result = Mutex(false)
+        access.setAccount(folder, saveChats: {
+            [Task {
+                try? await Task.sleep(for: .milliseconds(50))
+                let written = await store.write("chat", Data("chat".utf8))
+                result.withLock { $0 = written }
+            }]
+        })
+        await waitFor { access.openFolder == folder }
+        access.isInFront = false
+        #expect(access.openFolder == nil)
+        await waitFor { result.withLock { $0 } }
+        #expect(await waitForClosedWrite(store))
+        access.isInFront = true
+        await waitFor { access.openFolder == folder }
+        #expect((await store.read("chat"))?.data == Data("chat".utf8))
+    }
+
+    @Test func returningAtOnceKeepsTheStoreOpen() async throws {
+        let fixture = try CopyFixture()
+        defer { fixture.cleanUp() }
+        let folder = "account"
+        let access = CopyAccess(library: fixture.library, isDataAvailable: { true }, isInFront: true,
+            keeping: { [folder] })
+        access.isAppLocked = false
+        let store = fixture.library.store(folder)
+        access.setAccount(folder, saveChats: {
+            [Task {
+                try? await Task.sleep(for: .milliseconds(50))
+                _ = await store.write("chat", Data("chat".utf8))
+            }]
+        })
+        await waitFor { access.openFolder == folder }
+        access.isInFront = false
+        access.isInFront = true
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(await store.write("probe", Data("probe".utf8)))
+        #expect(access.openFolder == folder)
+    }
+
+    @Test func leavingTwiceClosesTheStore() async throws {
+        let fixture = try CopyFixture()
+        defer { fixture.cleanUp() }
+        let folder = "account"
+        let access = CopyAccess(library: fixture.library, isDataAvailable: { true }, isInFront: true,
+            keeping: { [folder] })
+        access.isAppLocked = false
+        let store = fixture.library.store(folder)
+        access.setAccount(folder, saveChats: {
+            [Task {
+                try? await Task.sleep(for: .milliseconds(50))
+                _ = await store.write("chat", Data("chat".utf8))
+            }]
+        })
+        await waitFor { access.openFolder == folder }
+        access.isInFront = false
+        access.isInFront = true
+        access.isInFront = false
+        #expect(await waitForClosedWrite(store))
+        #expect(access.openFolder == nil)
+    }
+
+    @Test func changingTheAccountWritesAndClosesTheOldStore() async throws {
+        let fixture = try CopyFixture()
+        defer { fixture.cleanUp() }
+        let access = CopyAccess(library: fixture.library, isDataAvailable: { true }, isInFront: true,
+            keeping: { ["old", "new"] })
+        access.isAppLocked = false
+        let oldStore = fixture.library.store("old")
+        let result = Mutex(false)
+        access.setAccount("old", saveChats: {
+            [Task {
+                try? await Task.sleep(for: .milliseconds(50))
+                let written = await oldStore.write("chat", Data("chat".utf8))
+                result.withLock { $0 = written }
+            }]
+        })
+        await waitFor { access.openFolder == "old" }
+        access.setAccount("new")
+        await waitFor { access.openFolder == "new" }
+        await waitFor { result.withLock { $0 } }
+        #expect(await waitForClosedWrite(oldStore))
+        let newStore = fixture.library.store("new")
+        #expect(await newStore.write("chat", Data("new".utf8)))
+    }
+
+    @Test func lockedDataClosesAtOnce() async throws {
+        let fixture = try CopyFixture()
+        defer { fixture.cleanUp() }
+        let folder = "account"
+        let readable = Mutex(true)
+        let access = CopyAccess(library: fixture.library,
+            isDataAvailable: { readable.withLock { $0 } }, isInFront: true, keeping: { [folder] })
+        access.isAppLocked = false
+        let store = fixture.library.store(folder)
+        let called = Mutex(false)
+        access.setAccount(folder, saveChats: {
+            called.withLock { $0 = true }
+            return []
+        })
+        await waitFor { access.openFolder == folder }
+        readable.withLock { $0 = false }
+        access.isInFront = false
+        #expect(!called.withLock { $0 })
+        #expect(!(await store.write("probe", Data("probe".utf8))))
+    }
+
+    @Test func anEndedSessionWritesNothing() async throws {
+        let fixture = try CopyFixture()
+        defer { fixture.cleanUp() }
+        let folder = "account"
+        let access = CopyAccess(library: fixture.library, isDataAvailable: { true }, isInFront: true,
+            keeping: { [folder] })
+        access.isAppLocked = false
+        let called = Mutex(false)
+        access.setAccount(folder, saveChats: {
+            called.withLock { $0 = true }
+            return []
+        })
+        await waitFor { access.openFolder == folder }
+        await access.end(folder).value
+        #expect(!called.withLock { $0 })
+        #expect(access.openFolder == nil)
+    }
+
+    @Test func turningTheSettingOffDeletesTheCopies() async throws {
+        let h = try await CopyAppHarness()
+        defer { h.fixture.cleanUp() }
+        await h.settleBootstrap()
+        await waitFor { h.access.openFolder == h.folder }
+        let session = try #require(h.app.accountSession)
+        let store = h.fixture.library.store(h.folder)
+        #expect(await store.write("chat", Data("payload".utf8)))
+        h.app.setKeepsChats(false)
+        await waitFor { !FileManager.default.fileExists(atPath: h.fixture.root.appendingPathComponent(h.folder).path) }
+        #expect(session.chatCopies == nil)
+        #expect(h.app.foldersToKeep.isEmpty)
+        h.access.isInFront = false
+        h.access.isInFront = true
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(h.access.openFolder == nil)
+        h.app.setKeepsChats(true)
+        await waitFor { h.access.openFolder == h.folder }
+        #expect(await store.write("chat", Data("new".utf8)))
+    }
+
+    @Test func theSettingIsKeptForTheAccount() async throws {
+        let h = try await CopyAppHarness()
+        defer { h.fixture.cleanUp() }
+        await h.settleBootstrap()
+        await waitFor { h.access.openFolder == h.folder }
+        h.app.setKeepsChats(false)
+        let secondAccess = CopyAccess(library: h.fixture.library, isDataAvailable: { true }, isInFront: true,
+            keeping: { [] })
+        let second = AppModel(auth: h.auth, defaults: h.defaults, copies: { _ in secondAccess })
+        let session = try #require(second.accountSession)
+        #expect(!session.keepsChats)
+        #expect(session.chatCopies == nil)
+        #expect(second.foldersToKeep.isEmpty)
+        secondAccess.isInFront = false
+        secondAccess.isInFront = true
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(secondAccess.openFolder == nil)
+    }
+
 }

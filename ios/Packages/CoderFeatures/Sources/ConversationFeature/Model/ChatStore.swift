@@ -17,6 +17,10 @@ public final class ChatStore {
     /// Counts the batches, so a reader can tell the state is unchanged
     /// without comparing it.
     @ObservationIgnored public private(set) var revision = 0
+    /// When the server last confirmed the saved copy this store was opened from. Nil once the stream or a new page has confirmed it.
+    public internal(set) var savedAt: Date?
+    /// The copy was written by another build, which can have dropped fields this one knows. Its snapshot version must not be used.
+    @ObservationIgnored var isFromAnotherBuild = false
 
     // Narrow copies of `state` and `view`. A parts flush changes only the
     // stream, so a reader of these alone, such as the composer, does not

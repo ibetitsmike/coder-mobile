@@ -15,10 +15,13 @@ public actor SavedCopies {
     static let maxBytes = 50 * 1024 * 1024
     static let maxAge: TimeInterval = 30 * 24 * 60 * 60
 
-    private nonisolated let state = Mutex((isOpen: false, isFinal: false, opens: 0, isUnavailable: false))
+    private nonisolated let state = Mutex((
+        isOpen: false, isFinal: false, opens: 0, isUnavailable: false,
+        waiters: [UUID: CheckedContinuation<Void, Never>]()
+    ))
     private let directory: URL
     private let keyStore: any CopyKeyStore
-    private let build: String
+    public nonisolated let build: String
     private let isLocked: @Sendable () -> Bool
     private let now: @Sendable () -> Date
     private let folder: String
@@ -40,13 +43,34 @@ public actor SavedCopies {
         folder = directory.lastPathComponent
     }
 
+    /// Waits until the store may be read: at a cold start it opens only after the cleanup, and with the app lock only after the unlock.
+    public nonisolated func opened() async {
+        let id = UUID()
+        await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                let ready = state.withLock { value -> Bool in
+                    if value.isOpen || value.isFinal || Task.isCancelled { return true }
+                    value.waiters[id] = continuation
+                    return false
+                }
+                if ready { continuation.resume() }
+            }
+        } onCancel: {
+            state.withLock { $0.waiters.removeValue(forKey: id) }?.resume()
+        }
+    }
+
     public nonisolated func open() {
-        state.withLock { value in
-            guard !value.isFinal else { return }
+        let waiters = state.withLock { value -> [CheckedContinuation<Void, Never>] in
+            guard !value.isFinal else { return [] }
             value.isOpen = true
             value.opens += 1
             value.isUnavailable = false
+            let pending = Array(value.waiters.values)
+            value.waiters.removeAll()
+            return pending
         }
+        for waiter in waiters { waiter.resume() }
     }
 
     @discardableResult
@@ -63,10 +87,15 @@ public actor SavedCopies {
 
     @discardableResult
     public nonisolated func deleteAll(isFinal: Bool) -> Task<Void, Never> {
-        state.withLock { value in
+        let waiters = state.withLock { value -> [CheckedContinuation<Void, Never>] in
             value.isOpen = false
             if isFinal { value.isFinal = true }
+            let pending = Array(value.waiters.values)
+            value.waiters.removeAll()
+            return pending
         }
+        // A chat that waits must load from the server instead.
+        for waiter in waiters { waiter.resume() }
         // Final deletion is permanent because an ended session is still on screen and would save its chat again.
         return Task {
             await predecessor?.value

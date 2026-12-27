@@ -99,6 +99,10 @@ final class SignedInSession: Identifiable {
     nonisolated let id: DeploymentID
 
     var isDemo: Bool { demo != nil }
+    private let copies: SavedCopies?
+    fileprivate(set) var keepsChats: Bool
+    var chatCopies: SavedCopies? { keepsChats ? copies : nil }
+    var cannotSaveChats: Bool { keepsChats && copies?.isUnavailable == true }
 
     /// An `open_preview` panel tab's preview, framed on the deployment's
     /// origin with this account's web view storage.
@@ -117,11 +121,14 @@ final class SignedInSession: Identifiable {
         WorkspaceDetailModel.canDebugBuilds(experiments: experiments, canCreateChat: canUseAgents)
     }
 
-    init(account: SavedAccount, client: APIClient, sequences: WorkspaceSequenceRegistry, demo: DemoServer? = nil, accounts: AccountDirectory? = nil, defaults: UserDefaults = .standard) {
+    init(account: SavedAccount, client: APIClient, sequences: WorkspaceSequenceRegistry, demo: DemoServer? = nil,
+        accounts: AccountDirectory? = nil, copies: SavedCopies? = nil, keepsChats: Bool = true, defaults: UserDefaults = .standard) {
         self.account = account
         id = account.deployment
         self.client = client
         self.demo = demo
+        self.copies = copies
+        self.keepsChats = keepsChats
         drafts = demo == nil ? .userDefaults : .inMemory()
         let fetcher = ImageFetcher.live(client: client)
         icons = RemoteIconStore(deployment: client.baseURL) { url in
@@ -344,7 +351,7 @@ final class AppModel {
         didSet {
             let old: SignedInSession? = if case .signedIn(let session) = oldValue { session } else { nil }
             guard old !== currentSession else { return }
-            copies?.setAccount(accountSession.map { Self.copiesFolder($0.account) })
+            openCopies(accountSession)
             // The old deployment's watch stream must not outlive its session.
             if let old {
                 old.agentsList.stop()
@@ -396,6 +403,8 @@ final class AppModel {
         }
     }
     private(set) var accounts: [SavedAccount] = []
+    /// The accounts whose copies stay at the app start: signed in, with the setting on.
+    var foldersToKeep: Set<String> { Set(auth.accounts.accounts.filter { !$0.signedOut && keepsChats($0) }.map { Self.copiesFolder($0) }) }
     /// Another app's share waits for a new chat page to take it.
     private(set) var hasShares = false
     /// The chat opened for a share that is for it.
@@ -434,7 +443,7 @@ final class AppModel {
         copies: { model in
             CopyAccess.live(keeping: { [weak model] in
                 guard let model else { return nil }
-                return Set(model.auth.accounts.accounts.filter { !$0.signedOut }.map { AppModel.copiesFolder($0) })
+                return model.foldersToKeep
             })
         }
     )
@@ -472,6 +481,17 @@ final class AppModel {
         SavedCopiesLibrary.folder(deployment: account.deployment.rawValue, userID: account.userID)
     }
 
+    private func keepsChats(_ account: SavedAccount) -> Bool {
+        !defaults.bool(forKey: "copies.off.\(Self.copiesFolder(account))")
+    }
+
+    private func openCopies(_ session: SignedInSession?) {
+        let folder = session.flatMap { $0.keepsChats ? Self.copiesFolder($0.account) : nil }
+        copies?.setAccount(folder, saveChats: { [weak session] in
+            session?.chatStores.saveCopies() ?? []
+        })
+    }
+
     var currentSession: SignedInSession? {
         if case .signedIn(let session) = phase { return session }
         return nil
@@ -481,6 +501,23 @@ final class AppModel {
     /// act on. The demo is not one: nothing outside its screens reaches it.
     var accountSession: SignedInSession? {
         currentSession.flatMap { $0.isDemo ? nil : $0 }
+    }
+
+    func setKeepsChats(_ keeps: Bool) {
+        guard let session = accountSession, session.keepsChats != keeps else { return }
+        let folder = Self.copiesFolder(session.account)
+        let key = "copies.off.\(folder)"
+        if keeps {
+            defaults.removeObject(forKey: key)
+        } else {
+            defaults.set(true, forKey: key)
+        }
+        session.keepsChats = keeps
+        if keeps {
+            openCopies(session)
+        } else {
+            copies?.clear(folder)
+        }
     }
 
     func notificationCredentials(_ account: SavedAccount) -> SessionCredentials? {
@@ -741,8 +778,13 @@ final class AppModel {
         await copies?.end(Self.copiesFolder(account)).value
         if !account.signedOut { await auth.signOut(account.deployment) }
         purgeAccountData(account)
+        forgetKeepsChats(account)
         auth.accounts.remove(account.deployment)
         reloadAccounts()
+    }
+
+    private func forgetKeepsChats(_ account: SavedAccount) {
+        defaults.removeObject(forKey: "copies.off.\(Self.copiesFolder(account))")
     }
 
     /// Back to the capability check for this deployment, which then offers
@@ -777,7 +819,8 @@ final class AppModel {
         auth.accounts.setCurrent(account.deployment)
         enter(SignedInSession(
             account: account, client: auth.apiClient(for: credentials),
-            sequences: workspaceSequences(for: account.deployment), accounts: auth.accounts, defaults: defaults
+            sequences: workspaceSequences(for: account.deployment), accounts: auth.accounts,
+            copies: copies?.store(Self.copiesFolder(account)), keepsChats: keepsChats(account), defaults: defaults
         ))
         return true
     }
@@ -826,6 +869,7 @@ final class AppModel {
             onForget: { [weak self] in
                 self?.forgetNotifications($0)
                 self?.copies?.end(Self.copiesFolder($0))
+                self?.forgetKeepsChats($0)
                 self?.defaults.removeObject(forKey: SignedInSession.createsWorkspacesKey($0))
             },
             onSessionEnded: { [weak self] in
@@ -846,7 +890,8 @@ final class AppModel {
         if !isLocked { self.requireBiometry = requireBiometry }
         enter(SignedInSession(
             account: result.account, client: result.client,
-            sequences: workspaceSequences(for: result.account.deployment), accounts: auth.accounts, defaults: defaults
+            sequences: workspaceSequences(for: result.account.deployment), accounts: auth.accounts,
+            copies: copies?.store(Self.copiesFolder(result.account)), keepsChats: keepsChats(result.account), defaults: defaults
         ))
     }
 

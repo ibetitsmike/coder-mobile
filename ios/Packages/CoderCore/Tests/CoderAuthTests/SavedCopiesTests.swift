@@ -1,5 +1,6 @@
 import Dispatch
 import Foundation
+import Synchronization
 import Testing
 @testable import CoderAuth
 
@@ -546,5 +547,75 @@ private func putBigEndian<T: FixedWidthInteger>(_ value: T, in data: inout Data,
         #expect(!(await old.write("chat:old", Data("again".utf8))))
         #expect((await successor.read("chat:new"))?.data == Data("new".utf8))
         #expect(FileManager.default.fileExists(atPath: fixture.accountDir().appendingPathComponent("key").path))
+    }
+
+    @Test func openedWaitsForTheFirstOpen() async throws {
+        let fixture = try SavedCopiesFixture()
+        let copies = fixture.store()
+        let returned = Mutex(false)
+        let waiting = Task {
+            await copies.opened()
+            returned.withLock { $0 = true }
+        }
+        try await Task.sleep(for: .milliseconds(20))
+        #expect(!returned.withLock { $0 })
+        copies.open()
+        await waiting.value
+        #expect(returned.withLock { $0 })
+    }
+
+    @Test func openedReturnsForAnOpenStore() async throws {
+        let fixture = try SavedCopiesFixture()
+        let copies = fixture.store()
+        copies.open()
+        await copies.opened()
+    }
+
+    @Test func openedReturnsAfterAFinalDeletion() async throws {
+        let fixture = try SavedCopiesFixture()
+        let copies = fixture.store()
+        let returned = Mutex(false)
+        let waiting = Task {
+            await copies.opened()
+            returned.withLock { $0 = true }
+        }
+        try await Task.sleep(for: .milliseconds(20))
+        #expect(!returned.withLock { $0 })
+        await copies.deleteAll(isFinal: true).value
+        await waiting.value
+        #expect(returned.withLock { $0 })
+        await copies.opened()
+    }
+
+    @Test func openedReturnsAfterADeletionThatIsNotFinal() async throws {
+        let fixture = try SavedCopiesFixture()
+        let copies = fixture.store()
+        let returned = Mutex(false)
+        let waiting = Task {
+            await copies.opened()
+            returned.withLock { $0 = true }
+        }
+        try await Task.sleep(for: .milliseconds(20))
+        #expect(!returned.withLock { $0 })
+        await copies.deleteAll(isFinal: false).value
+        await waiting.value
+        #expect(returned.withLock { $0 })
+        copies.open()
+        await copies.opened()
+    }
+
+    @Test func openedReturnsWhenCancelled() async throws {
+        let fixture = try SavedCopiesFixture()
+        let copies = fixture.store()
+        let returned = Mutex(false)
+        let waiting = Task {
+            await copies.opened()
+            returned.withLock { $0 = true }
+        }
+        try await Task.sleep(for: .milliseconds(20))
+        #expect(!returned.withLock { $0 })
+        waiting.cancel()
+        await waiting.value
+        #expect(returned.withLock { $0 })
     }
 }
