@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.coder.agents.R
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.auth.optionalRequest
 import kotlinx.coroutines.CancellationException
@@ -15,6 +16,25 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 internal enum class SignInWait { Waiting, Abandoned }
+
+internal sealed interface Blocker {
+    object Check : Blocker
+    object NoName : Blocker
+    object BadName : Blocker
+    data class SignIn(val id: String, val name: String) : Blocker
+    object Form : Blocker
+    data class Missing(val name: String, val title: String) : Blocker
+    data class Invalid(val name: String, val title: String) : Blocker
+}
+
+internal fun blockerText(blocker: Blocker, format: NoticeFormat): String = when (blocker) {
+    Blocker.Check, Blocker.Form -> format.text(R.string.create_blocker_check)
+    Blocker.NoName -> format.text(R.string.create_blocker_no_name)
+    Blocker.BadName -> format.text(R.string.create_blocker_bad_name)
+    is Blocker.SignIn -> format.text(R.string.create_blocker_sign_in, blocker.name)
+    is Blocker.Missing -> format.text(R.string.create_blocker_missing, blocker.title)
+    is Blocker.Invalid -> format.text(R.string.create_blocker_invalid, blocker.title)
+}
 
 internal class CreateWorkspaceForm(
     template: CreatableTemplate,
@@ -61,11 +81,37 @@ internal class CreateWorkspaceForm(
         creation.evaluate(template.activeVersion, inputs)
 
     val rows get() = parameters.filter { parameter ->
-        !fixed(parameter.name) || showsPreset || parameter.missing || parameter.problems.isNotEmpty()
+        !fixed(parameter.name) || showsPreset || parameter.missing || parameter.problems.isNotEmpty() ||
+            valueProblem(parameter)
     }
     val dashboard get() = creation.dashboard(template)
-    val canSubmit get() = editing && name.isNotEmpty() && nameProblem(name) == null &&
-        signIns.all { it.done || it.optional } && complete
+    val canSubmit get() = editing && !evaluating && evaluationFailure == null && name.isNotEmpty() &&
+        nameProblem(name) == null && signIns.all { it.done || it.optional } && complete
+
+    private fun valueProblem(parameter: FormParameter): Boolean {
+        val value = value(parameter.name)
+        return value != parameter.value || !parameter.passes(value)
+    }
+
+    val blocker: Blocker?
+        get() {
+            if (canSubmit || !editing || evaluating) return null
+            if (evaluationFailure != null) return Blocker.Check
+            if (name.isEmpty()) return Blocker.NoName
+            if (nameProblem(name) != null) return Blocker.BadName
+            val signIn = signIns.firstOrNull { !it.done && !it.optional }
+            if (signIn != null) return Blocker.SignIn(signIn.id, signIn.name)
+            if (diagnostics.any { it.error }) return Blocker.Form
+            val missing = rows.firstOrNull { row ->
+                row.diagnostics.any { it.error && it.code == "required" }
+            }
+            if (missing != null) return Blocker.Missing(missing.name, missing.title)
+            val invalid = rows.firstOrNull { row ->
+                row.diagnostics.any { it.error && it.code != "required" } || valueProblem(row)
+            }
+            if (invalid != null) return Blocker.Invalid(invalid.name, invalid.title)
+            return null
+        }
 
     fun load() {
         loading?.cancel()
@@ -86,7 +132,13 @@ internal class CreateWorkspaceForm(
                     start(loadedAnswer)
                     loaded = true
                 }
-                choosePreset(this@CreateWorkspaceForm.presets.firstOrNull { it.default }?.id)
+                // Do not turn the default preset's first evaluation into a slow wait.
+                slowTimerEnabled = false
+                try {
+                    choosePreset(this@CreateWorkspaceForm.presets.firstOrNull { it.default }?.id)
+                } finally {
+                    slowTimerEnabled = true
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -116,7 +168,7 @@ internal class CreateWorkspaceForm(
         return scope.launch {
             try {
                 evaluation?.join()
-                if (!complete) return@launch
+                if (!complete || evaluationFailure != null) return@launch
                 created = creation.create(template.activeVersion, name, values, presetId)
                 refresh()
             } catch (e: CancellationException) {

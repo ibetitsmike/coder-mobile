@@ -3,6 +3,8 @@ package com.coder.agents.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -121,7 +123,13 @@ internal fun FailureNote(error: Exception, fallback: String, extra: String? = nu
 }
 
 @Composable
-internal fun ParameterFields(form: ParameterValues, parameters: List<FormParameter>, enabled: Boolean) {
+internal fun ParameterFields(
+    form: ParameterValues,
+    parameters: List<FormParameter>,
+    enabled: Boolean,
+    target: String? = null,
+    position: BringIntoViewRequester? = null,
+) {
     val colors = CoderTheme.colors
     // The app switcher's snapshot never holds a masked value.
     var revealed by remember(form) { mutableStateOf(emptySet<String>()) }
@@ -131,7 +139,9 @@ internal fun ParameterFields(form: ParameterValues, parameters: List<FormParamet
         parameters.forEachIndexed { index, parameter ->
             if (index > 0) HorizontalDivider(color = colors.borderDefault)
             key(parameter.name) {
-                ParameterField(form, parameter, enabled && form.editable(parameter), parameter.name in revealed) {
+                ParameterField(form, parameter, enabled && form.editable(parameter), parameter.name in revealed,
+                    modifier = if (parameter.name == target && position != null)
+                        Modifier.bringIntoViewRequester(position) else Modifier) {
                     revealed = if (parameter.name in revealed) revealed - parameter.name else revealed + parameter.name
                 }
             }

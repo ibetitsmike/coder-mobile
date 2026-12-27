@@ -1,7 +1,9 @@
 package com.coder.agents.workspaces
 
+import com.coder.agents.R
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.auth.SlowAnswer
+import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -16,12 +18,22 @@ import okhttp3.Request
 import okio.Buffer
 import org.json.JSONArray
 import org.json.JSONObject
+import org.w3c.dom.Element
+import javax.xml.parsers.DocumentBuilderFactory
 import org.junit.Assert.*
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class CreateWorkspaceFormTest {
     private val dispatcher = StandardTestDispatcher()
+    private val strings = run {
+        val found = DocumentBuilderFactory.newInstance().newDocumentBuilder()
+            .parse(File("src/main/res/values/create_workspace.xml")).getElementsByTagName("string")
+        List(found.length) { (found.item(it) as Element).let { row -> row.getAttribute("name") to row.textContent } }
+    }.toMap()
+    private val format = NoticeFormat { id, args ->
+        strings.getValue(R.string::class.java.fields.first { it.getInt(null) == id }.name).format(*args)
+    }
     private val contract = JSONObject(javaClass.getResourceAsStream("/contracts/create-workspace.json")!!.reader().readText())
     private fun cases(key: String): List<JSONObject> {
         val rows = contract.getJSONArray(key)
@@ -50,16 +62,22 @@ class CreateWorkspaceFormTest {
     private var createRequest: Request? = null
     private var refreshes = 0
 
+    private fun parameterRow(name: String, value: String) = JSONObject()
+        .put("name", name).put("display_name", name)
+        .put("form_type", if (name == "tags") "tag-select" else "dropdown")
+        .put("type", if (name == "tags") "list(string)" else "string")
+        .put("mutable", true)
+        .put("value", JSONObject().put("value", value).put("valid", true))
+
+    private fun diagnosticRow(code: String) = JSONObject()
+        .put("severity", "error").put("summary", code).put("detail", "")
+        .put("extra", JSONObject().put("code", code))
+
     private fun echo(inputs: JSONObject): String {
         val rows = JSONArray()
         for (name in parameterNames) {
             val value = inputs.optString(name, parameterDefaults[name].orEmpty())
-            rows.put(JSONObject()
-                .put("name", name).put("display_name", name)
-                .put("form_type", if (name == "tags") "tag-select" else "dropdown")
-                .put("type", if (name == "tags") "list(string)" else "string")
-                .put("mutable", true)
-                .put("value", JSONObject().put("value", value).put("valid", true)))
+            rows.put(parameterRow(name, value))
         }
         return JSONObject().put("parameters", rows).toString()
     }
@@ -319,4 +337,270 @@ class CreateWorkspaceFormTest {
         assertEquals(1, refreshes)
         assertFalse(form.submitting)
     }
+
+    @Test fun `blocker names the name and required sign-in in order`() = runTest(dispatcher) {
+        signIns = signIns(signInRow("github", false))
+        val form = openForm()
+        assertEquals(Blocker.NoName, form.blocker)
+        form.name = "not valid"
+        assertEquals(Blocker.BadName, form.blocker)
+        form.name = "dev"
+        assertEquals(Blocker.SignIn("github", "github"), form.blocker)
+        signInAnswers = mutableListOf(signIns(signInRow("github", true)))
+        form.refreshSignIns()
+        advanceUntilIdle()
+        assertNull(form.blocker)
+        assertTrue(form.canSubmit)
+    }
+
+    @Test fun `a failed evaluation is the first blocker`() = runTest(dispatcher) {
+        val form = openForm()
+        evaluate = { throw IOException() }
+        form.set("region", "eu")
+        advanceUntilIdle()
+        assertTrue(form.evaluationFailure is IOException)
+        assertEquals(Blocker.Check, form.blocker)
+        assertFalse(form.canSubmit)
+    }
+
+    @Test fun `a form diagnostic is a blocker before parameter diagnostics`() = runTest(dispatcher) {
+        evaluate = { inputs ->
+            val answer = JSONObject(echo(inputs))
+            answer.put("diagnostics", JSONArray().put(diagnosticRow("form")))
+            answer.getJSONArray("parameters").getJSONObject(0)
+                .put("diagnostics", JSONArray().put(diagnosticRow("required")))
+            answer.toString()
+        }
+        val form = openForm()
+        form.name = "dev"
+        assertEquals(Blocker.Form, form.blocker)
+        assertFalse(form.canSubmit)
+    }
+
+    @Test fun `required and other parameter diagnostics are named`() = runTest(dispatcher) {
+        evaluate = { inputs ->
+            val answer = JSONObject(echo(inputs))
+            answer.getJSONArray("parameters").getJSONObject(0)
+                .put("diagnostics", JSONArray().put(diagnosticRow("required")))
+            answer.toString()
+        }
+        val required = openForm()
+        required.name = "dev"
+        assertEquals(Blocker.Missing("region", "region"), required.blocker)
+        assertFalse(required.canSubmit)
+
+        evaluate = { inputs ->
+            val answer = JSONObject(echo(inputs))
+            answer.getJSONArray("parameters").getJSONObject(0)
+                .put("diagnostics", JSONArray().put(diagnosticRow("invalid")))
+            answer.toString()
+        }
+        val invalid = openForm()
+        invalid.name = "dev"
+        assertEquals(Blocker.Invalid("region", "region"), invalid.blocker)
+        assertFalse(invalid.canSubmit)
+    }
+
+    @Test fun `required diagnostics take priority over earlier invalid parameters`() = runTest(dispatcher) {
+        parameterNames = listOf("region", "size")
+        parameterDefaults = mapOf("region" to "us", "size" to "small")
+        evaluate = { inputs ->
+            val answer = JSONObject(echo(inputs))
+            answer.getJSONArray("parameters").getJSONObject(0)
+                .put("diagnostics", JSONArray().put(diagnosticRow("invalid")))
+            answer.getJSONArray("parameters").getJSONObject(1)
+                .put("diagnostics", JSONArray().put(diagnosticRow("required")))
+            answer.toString()
+        }
+        val form = openForm()
+        form.name = "dev"
+        assertEquals(Blocker.Missing("size", "size"), form.blocker)
+    }
+
+    @Test fun `a value left different by evaluation is invalid`() = runTest(dispatcher) {
+        val form = openForm()
+        form.name = "dev"
+        evaluate = { inputs ->
+            val answer = JSONObject(echo(inputs))
+            if (inputs.optString("region") == "eu") {
+                answer.getJSONArray("parameters").getJSONObject(0).getJSONObject("value")
+                    .put("value", "us").put("valid", true)
+            }
+            answer.toString()
+        }
+        form.set("region", "eu")
+        advanceUntilIdle()
+        assertNull(form.evaluationFailure)
+        assertFalse(form.evaluating)
+        assertEquals(Blocker.Invalid("region", "region"), form.blocker)
+    }
+
+    @Test fun `nothing is named before loading or while an evaluation runs`() = runTest(dispatcher) {
+        val initial = CompletableDeferred<Unit>()
+        evaluate = { inputs -> initial.await(); echo(inputs) }
+        val loading = CreateWorkspaceForm(decodeTemplate(listed), creation, this) { refreshes++ }
+        loading.load()
+        runCurrent()
+        advanceTimeBy(1_000)
+        runCurrent()
+        assertNull(loading.blocker)
+        assertFalse(loading.slow)
+        initial.complete(Unit)
+        advanceUntilIdle()
+
+        val form = openForm()
+        form.name = "dev"
+        val request = CompletableDeferred<Unit>()
+        evaluate = { inputs -> request.await(); echo(inputs) }
+        form.set("region", "eu")
+        runCurrent()
+        assertTrue(form.evaluating)
+        assertNull(form.blocker)
+        request.complete(Unit)
+        advanceUntilIdle()
+        assertFalse(form.evaluating)
+        assertNull(form.blocker)
+    }
+
+    @Test fun `a grey button has a blocker whenever nothing is running`() = runTest(dispatcher) {
+        val create = CompletableDeferred<Unit>()
+        createGate = create
+        val form = openForm()
+        form.name = "dev"
+        assertTrue(form.canSubmit || form.blocker != null)
+        val job = form.submit()
+        assertNotNull(job)
+        runCurrent()
+        assertTrue(form.submitting)
+        assertNull(form.blocker)
+        create.complete(Unit)
+        advanceUntilIdle()
+        job!!.join()
+        assertNotNull(form.created)
+        assertNull(form.blocker)
+    }
+
+    @Test fun `slow starts at one second and restarts after a new edit`() = runTest(dispatcher) {
+        val form = openForm()
+        form.name = "dev"
+        val first = CompletableDeferred<Unit>()
+        val second = CompletableDeferred<Unit>()
+        val gates = mutableListOf(first, second)
+        evaluate = { inputs -> gates.removeAt(0).await(); echo(inputs) }
+        form.set("region", "eu")
+        runCurrent()
+        assertTrue(form.evaluating)
+        assertFalse(form.slow)
+        advanceTimeBy(999)
+        runCurrent()
+        assertFalse(form.slow)
+        advanceTimeBy(1)
+        runCurrent()
+        assertTrue(form.slow)
+
+        form.set("size", "large")
+        runCurrent()
+        assertTrue(form.evaluating)
+        assertFalse(form.slow)
+        advanceTimeBy(999)
+        runCurrent()
+        assertFalse(form.slow)
+        advanceTimeBy(1)
+        runCurrent()
+        assertTrue(form.slow)
+        second.complete(Unit)
+        advanceUntilIdle()
+        assertFalse(form.evaluating)
+        assertFalse(form.slow)
+    }
+
+    @Test fun `a preset with two evaluations is one slow wait`() = runTest(dispatcher) {
+        parameterNames = listOf("size")
+        parameterDefaults = mapOf("size" to "small")
+        presets = JSONArray().put(JSONObject()
+            .put("ID", "p").put("Name", "P").put("Default", false)
+            .put("Parameters", JSONArray()
+                .put(JSONObject().put("Name", "size").put("Value", "large"))
+                .put(JSONObject().put("Name", "gpu").put("Value", "yes")))).toString()
+        val form = openForm()
+        form.name = "dev"
+        val first = CompletableDeferred<Unit>()
+        val second = CompletableDeferred<Unit>()
+        var evaluations = 0
+        evaluate = { inputs ->
+            evaluations++
+            if (evaluations == 1) first.await() else second.await()
+            val answer = JSONObject(echo(inputs))
+            answer.getJSONArray("parameters").put(parameterRow("gpu", inputs.optString("gpu", "no")))
+            answer.toString()
+        }
+        form.choosePreset("p")
+        runCurrent()
+        advanceTimeBy(1_000)
+        runCurrent()
+        assertTrue(form.slow)
+        first.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(2, evaluations)
+        assertTrue(form.evaluating)
+        assertTrue(form.slow)
+        second.complete(Unit)
+        advanceUntilIdle()
+        assertFalse(form.evaluating)
+        assertFalse(form.slow)
+    }
+
+    @Test fun `blocker texts are plain formatted strings`() {
+        assertEquals("Check the message at the top", blockerText(Blocker.Check, format))
+        assertEquals("Check the message at the top", blockerText(Blocker.Form, format))
+        assertEquals("Enter a workspace name", blockerText(Blocker.NoName, format))
+        assertEquals("Check the workspace name", blockerText(Blocker.BadName, format))
+        assertEquals("Sign in to GitHub first", blockerText(Blocker.SignIn("github", "GitHub"), format))
+        assertEquals("Fill in Region", blockerText(Blocker.Missing("region", "Region"), format))
+        assertEquals("Check Region", blockerText(Blocker.Invalid("region", "Region"), format))
+    }
+
+    @Test fun `the default preset does not make the first load slow`() = runTest(dispatcher) {
+        parameterNames = listOf("size")
+        parameterDefaults = mapOf("size" to "small")
+        presets = JSONArray().put(JSONObject()
+            .put("ID", "p").put("Name", "P").put("Default", true)
+            .put("Parameters", JSONArray().put(JSONObject().put("Name", "size").put("Value", "large")))).toString()
+        val second = CompletableDeferred<Unit>()
+        var evaluations = 0
+        evaluate = { inputs ->
+            evaluations++
+            if (evaluations == 2) second.await()
+            echo(inputs)
+        }
+        val form = CreateWorkspaceForm(decodeTemplate(listed), creation, this) { refreshes++ }
+        form.load()
+        repeat(50) { if (evaluations < 2) runCurrent() }
+        assertEquals(2, evaluations)
+        assertTrue(form.evaluating)
+        advanceTimeBy(1_000)
+        runCurrent()
+        assertFalse(form.slow)
+        second.complete(Unit)
+        advanceUntilIdle()
+        assertFalse(form.evaluating)
+        assertFalse(form.slow)
+    }
+
+    @Test fun `a failed evaluation cannot create with otherwise complete values`() = runTest(dispatcher) {
+        parameterDefaults = mapOf("region" to "eu", "size" to "small")
+        val form = openForm()
+        form.name = "dev"
+        evaluate = { throw IOException() }
+        form.set("region", "us")
+        advanceUntilIdle()
+        form.set("region", "eu")
+        advanceUntilIdle()
+        assertTrue(form.evaluationFailure is IOException)
+        assertEquals("eu", form.value("region"))
+        assertFalse(form.canSubmit)
+        assertNull(form.submit())
+        assertTrue(requests.none { it.first == "/api/v2/users/u/workspaces" })
+    }
+
 }

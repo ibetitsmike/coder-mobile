@@ -37,11 +37,20 @@ internal abstract class ParameterValues(
     val drafts = mutableStateMapOf<String, String>()
     var evaluationFailure by mutableStateOf<Exception?>(null)
         private set
+    // A request includes its debounce wait and any follow-up preset evaluation.
+    var evaluating by mutableStateOf(false)
+        private set
+    var slow by mutableStateOf(false)
+        private set
     // Values the user or the build set, which an evaluation leaves alone.
     private var kept = emptySet<String>()
     private var preset by mutableStateOf<Map<String, String>>(emptyMap())
     protected var evaluation: Job? = null
         private set
+    private var slowTimer: Job? = null
+    private var requestId = 0L
+    // The initial template and default preset are still the form's first load.
+    protected var slowTimerEnabled = true
 
     // What an evaluation is asked with.
     val inputs get() = if (creates) values.filterKeys { it in kept } else values
@@ -105,18 +114,35 @@ internal abstract class ParameterValues(
     }
 
     private fun request(wait: Boolean) {
+        val id = ++requestId
         evaluation?.cancel()
+        slowTimer?.cancel()
+        evaluating = true
+        slow = false
+        slowTimer = if (slowTimerEnabled) scope.launch {
+            delay(1_000)
+            if (id == requestId) slow = true
+        } else null
         evaluation = scope.launch {
             try {
                 if (wait) delay(500)
                 do {
                     apply(evaluate(inputs))
                 } while (takePreset())
-                evaluationFailure = null
+                if (id == requestId) evaluationFailure = null
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                evaluationFailure = e
+                if (id == requestId) evaluationFailure = e
+            }
+        }.also { job ->
+            job.invokeOnCompletion {
+                if (id == requestId) {
+                    evaluating = false
+                    slow = false
+                    slowTimer?.cancel()
+                    slowTimer = null
+                }
             }
         }
     }
