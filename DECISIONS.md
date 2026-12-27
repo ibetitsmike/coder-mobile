@@ -2071,8 +2071,7 @@ agent and build. docker-go has two presets.
 ### P82 Encrypted copies of chats and workspaces on the phone (2026-12-26)
 
 Both apps follow #244. Android leads. The shared cases are in
-`shared/fixtures/contracts/saved-chat.json`. Android keeps the chats. The saved
-lists and the offline texts are still missing there.
+`shared/fixtures/contracts/saved-chat.json`. Android has all of it.
 
 **What is saved**
 
@@ -2184,6 +2183,10 @@ lists and the offline texts are still missing there.
   with "You're offline" as the reason. Nothing is queued.
 - Search, filters, archived chats and older messages say that they need a
   connection.
+- Only a stream that cannot connect counts as offline, not a slow or failed
+  request. Any answer from the server ends it.
+- Android writes the chat list at most once a minute, because the app reads it
+  again after every change.
 
 **Setting**
 

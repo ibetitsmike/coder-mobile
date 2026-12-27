@@ -59,9 +59,15 @@ Blocked notification categories open Android settings. Foreground alerts do not 
 open are saved encrypted, so they open at once and stay readable when the
 connection drops. The app keeps up to 100 chats and 50 MB for each account, and
 deletes a copy 30 days after the server last confirmed it. Turning the setting
-off or signing out deletes them at once. The demo saves nothing. The chat list
-is not saved yet, so without a connection you can open a chat only from a list
-that is already loaded.
+off or signing out deletes them at once. The demo saves nothing. The first page
+of your chats and your own workspaces are saved too. For workspaces the app
+saves only what it shows, never environment variables, scripts or metadata.
+
+**Without a connection** the app shows what it saved and how old it is. A chat
+that was running says **Was working**. A chat without a copy says **Not saved on
+this phone**. You can still write a draft, but sending it and every other action
+that needs the server are off. Search, filters, archived chats and older
+messages need a connection. Nothing is queued to run later.
 
 **Completion sound** is off by default. While the app is open, it plays when an
 agent finishes a turn in a chat that is not on screen. It follows silent mode,
