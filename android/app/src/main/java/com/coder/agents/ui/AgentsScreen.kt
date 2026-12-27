@@ -409,7 +409,8 @@ internal fun AgentsScreen(
             }
         }
     }
-    LaunchedEffect(lifecycle, source) {
+    LaunchedEffect(online) { if (online && projectError) revision++ }
+    LaunchedEffect(lifecycle, source, online) {
         lifecycle.repeatOnStart {
             try {
                 projectOrgs = source.organizations()

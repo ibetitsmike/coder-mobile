@@ -82,6 +82,7 @@ internal fun ConversationRoute(feed: ConversationFeed, onBack: () -> Unit, actio
     }
     val view by feed.view.collectAsState()
     val online by feed.session.online.collectAsState()
+    LaunchedEffect(online) { if (online && feed.view.value.failure == LoadFailure.Failed) retry++ }
     val pick = rememberFilePicker(view.canAttach, view.composer.draft.files,
         feed::edit, feed::upload)
     var focusComposer by remember { mutableStateOf(false) }
@@ -266,8 +267,8 @@ internal fun ConversationScreen(view: ConversationView, onBack: (() -> Unit)?, o
             when {
                 view.failure == LoadFailure.Missing -> Text(stringResource(R.string.conversation_missing), style = type.body)
                 view.failure == LoadFailure.Failed -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(stringResource(R.string.conversation_failed), style = type.heading)
-                    Text(stringResource(R.string.conversation_error), style = type.body)
+                    Text(stringResource(if (offline) R.string.offline_action else R.string.conversation_failed), style = type.heading)
+                    Text(stringResource(if (offline) R.string.offline_chat else R.string.conversation_error), style = type.body)
                     TextButton(onClick = onRetry) { Text(stringResource(R.string.conversation_retry)) }
                 }
                 view.history == null -> CoderSpinner()
