@@ -61,6 +61,8 @@ public final class GitWatcher {
 
     @ObservationIgnored private let service: GitWatchService
     @ObservationIgnored private let outbox = SocketOutbox()
+    /// Runs after a frame with changes was applied.
+    @ObservationIgnored var onChanges: (() -> Void)?
 
     public init(service: GitWatchService) {
         self.service = service
@@ -163,5 +165,6 @@ public final class GitWatcher {
             prepared = nextPrepared
         }
         if dirty != everDirty { everDirty = dirty }
+        onChanges?()
     }
 }

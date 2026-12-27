@@ -19,6 +19,8 @@ public struct GitFileDiff: Hashable, Sendable, Identifiable {
     public var change: GitFileChange
     public var hunks: [DiffHunk]
     public var isBinary: Bool
+    /// A symlink or submodule, whose patch holds the whole file.
+    public var isWhole: Bool = false
 
     public var id: String { name }
 
@@ -28,6 +30,13 @@ public struct GitFileDiff: Hashable, Sendable, Identifiable {
 
     public var deletions: Int {
         hunks.reduce(0) { $0 + $1.lines.count { $0.kind == .deletion } }
+    }
+
+    public var isExpandable: Bool {
+        guard !isWhole, !isBinary, !hunks.isEmpty else { return false }
+        if case .modified = change { return true }
+        if case .renamed = change { return true }
+        return false
     }
 
     /// The last path component.
@@ -88,10 +97,13 @@ private func parseGitFile(_ lines: [String], from start: Int) -> (GitFileDiff, I
     var isNew = false
     var isDeleted = false
     var isBinary = false
+    var isWhole = false
     var i = start + 1
     while i < lines.count, !lines[i].hasPrefix("diff --git "), !lines[i].hasPrefix("@@ ") {
         let line = lines[i]
-        if line.hasPrefix("new file mode") {
+        if isWholeFileMode(line) {
+            isWhole = true
+        } else if line.hasPrefix("new file mode") {
             isNew = true
         } else if line.hasPrefix("deleted file mode") {
             isDeleted = true
@@ -138,9 +150,14 @@ private func parseGitFile(_ lines: [String], from start: Int) -> (GitFileDiff, I
         previousName: { if case .renamed = change { previous } else { nil } }(),
         change: change,
         hunks: hunks,
-        isBinary: isBinary
+        isBinary: isBinary,
+        isWhole: isWhole
     )
     return (file, i)
+}
+
+private func isWholeFileMode(_ line: String) -> Bool {
+    line.range(of: #"^(index \S+|new mode) 1[26]0000$"#, options: .regularExpression) != nil
 }
 
 /// The path of a `---` or `+++` line, nil for `/dev/null`.

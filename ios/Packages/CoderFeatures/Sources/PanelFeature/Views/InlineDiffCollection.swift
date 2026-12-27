@@ -23,6 +23,7 @@ final class InlineDiffController {
 struct InlineDiffCollection: UIViewControllerRepresentable {
     let model: GitPanelModel
     let files: [GitFileDiff]
+    let hidden: [String: HiddenLinesDisplay]
     let commentBox: DiffCommentBox?
     let wraps: Bool
     let controller: InlineDiffController
@@ -35,7 +36,7 @@ struct InlineDiffCollection: UIViewControllerRepresentable {
     }
 
     func updateUIViewController(_ viewController: InlineDiffViewController, context: Context) {
-        viewController.apply(files: files, commentBox: commentBox, wraps: wraps, typeSize: context.environment.dynamicTypeSize)
+        viewController.apply(files: files, hidden: hidden, commentBox: commentBox, wraps: wraps, typeSize: context.environment.dynamicTypeSize)
     }
 }
 
@@ -74,7 +75,7 @@ final class InlineDiffViewController: UIViewController, UICollectionViewDelegate
 
     enum Item: Hashable {
         case header
-        /// A file's row (`DiffRow.id`): a hunk header or a line.
+        /// A file's row (`DiffRow.id`): a hunk header, hidden-lines row or line.
         case row(Int, Int)
         case editor(Int)
     }
@@ -95,6 +96,7 @@ final class InlineDiffViewController: UIViewController, UICollectionViewDelegate
     /// before the bump redraws when it shows.
     private var versions: [String: Int] = [:]
     private var filesByName: [String: GitFileDiff] = [:]
+    private var hidden: [String: HiddenLinesDisplay] = [:]
     private var rowsByFile: [String: [DiffRow]] = [:]
     private var commentBox: DiffCommentBox?
     private var wraps = false
@@ -201,8 +203,8 @@ final class InlineDiffViewController: UIViewController, UICollectionViewDelegate
 
     // MARK: Updates
 
-    func apply(files: [GitFileDiff], commentBox: DiffCommentBox?, wraps: Bool, typeSize: DynamicTypeSize) {
-        guard files != self.files || commentBox != self.commentBox || wraps != self.wraps || typeSize != self.typeSize else { return }
+    func apply(files: [GitFileDiff], hidden: [String: HiddenLinesDisplay], commentBox: DiffCommentBox?, wraps: Bool, typeSize: DynamicTypeSize) {
+        guard files != self.files || hidden != self.hidden || commentBox != self.commentBox || wraps != self.wraps || typeSize != self.typeSize else { return }
         #if DEBUG
         let span = StreamPerfSpans.begin()
         defer { StreamPerfSpans.end("gitList.apply", span) }
@@ -225,10 +227,13 @@ final class InlineDiffViewController: UIViewController, UICollectionViewDelegate
         var byName: [String: GitFileDiff] = [:]
         for file in files {
             byName[file.name] = file
-            guard filesByName[file.name] != file else { continue }
-            if filesByName[file.name] != nil { reconfigured.insert(file.name) }
-            rowsByFile[file.name] = file.rows(layout: .unified)
-            rowWidths[file.name] = nil
+            let patchChanged = filesByName[file.name] != file
+            if patchChanged || hidden[file.name] != self.hidden[file.name] {
+                if filesByName[file.name] != nil { reconfigured.insert(file.name) }
+                rowsByFile[file.name] = hidden[file.name]?.expanded.rows(layout: .unified) ?? file.rows(layout: .unified)
+                rowWidths[file.name] = nil
+            }
+            guard patchChanged else { continue }
             emphasis[file.name] = nil
             emphasisTasks.removeValue(forKey: file.name)?.cancel()
         }
@@ -240,6 +245,7 @@ final class InlineDiffViewController: UIViewController, UICollectionViewDelegate
             emphasis[name] = nil
             emphasisTasks.removeValue(forKey: name)?.cancel()
         }
+        self.hidden = hidden
         self.files = files
         filesByName = byName
         for name in reconfigured {
@@ -305,7 +311,7 @@ final class InlineDiffViewController: UIViewController, UICollectionViewDelegate
         let end = commentBox.flatMap { $0.fileName == name ? DiffLineRef(side: $0.endSide, number: $0.end) : nil }
         return FileDiffContent.segments(rowsByFile[name] ?? [], editorAfter: end).flatMap { segment -> [Item] in
             switch segment {
-            case .header(let index, _): [.row(file, index)]
+            case .header(let index, _), .hidden(let index, _): [.row(file, index)]
             case .lines(_, let rows): rows.map { .row(file, $0.id) }
             case .editor: [.editor(file)]
             }
@@ -341,7 +347,8 @@ final class InlineDiffViewController: UIViewController, UICollectionViewDelegate
             }
             .margins(.all, 0)
         case .row(let fileID, let index):
-            guard let name = fileNames[fileID], let file = filesByName[name], let row = rowsByFile[name]?[safe: index] else { return nil }
+            guard let name = fileNames[fileID], let file = filesByName[name],
+                  let shownFile = shown(name), let row = rowsByFile[name]?[safe: index] else { return nil }
             ensureEmphasis(file)
             let ranges: [Range<Int>]
             var isSelected = false
@@ -353,21 +360,24 @@ final class InlineDiffViewController: UIViewController, UICollectionViewDelegate
             } else {
                 ranges = []
             }
+            let model = model
             return UIHostingConfiguration {
                 InlineDiffRow(
-                    row: row, numberDigits: file.hunks.lineNumberDigits, isSelected: isSelected, emphasis: ranges,
-                    wraps: wraps, viewport: viewportWidth, width: wraps ? 0 : rowWidth(name)
+                    row: row, numberDigits: shownFile.hunks.lineNumberDigits, isSelected: isSelected, emphasis: ranges,
+                    wraps: wraps, viewport: viewportWidth, width: wraps ? 0 : rowWidth(name),
+                    hidden: hidden[name],
+                    onOpenHidden: { lines, end in Task { await model.openHiddenLines(lines, end, in: file) } }
                 ) { [weak self] ref in self?.tap(ref, in: name) }
                     .environment(\.dynamicTypeSize, typeSize)
             }
             .margins(.all, 0)
         case .editor(let fileID):
-            guard let box = commentBox, box.fileName == fileNames[fileID] else { return nil }
+            guard let box = commentBox, let name = fileNames[fileID], box.fileName == name,
+                  let file = shown(name) else { return nil }
             let model = model
-            let files = files
             return UIHostingConfiguration {
                 DiffBoxEditor(
-                    box: box, files: files,
+                    box: box, files: [file],
                     commentBox: Bindable(model).commentBox, draft: Bindable(model).commentDraft
                 ) { comment in
                     model.addComment(comment, focusComposer: true)
@@ -422,9 +432,13 @@ final class InlineDiffViewController: UIViewController, UICollectionViewDelegate
 
     // MARK: Sideways scrolling
 
+    private func shown(_ name: String) -> GitFileDiff? {
+        hidden[name]?.expanded.file ?? filesByName[name]
+    }
+
     private func rowWidth(_ name: String) -> CGFloat {
         if let width = rowWidths[name] { return width }
-        guard let file = filesByName[name], let font = CoderTextStyle.code.uiFont(typeSize ?? .large) else { return 0 }
+        guard let file = shown(name), let font = CoderTextStyle.code.uiFont(typeSize ?? .large) else { return 0 }
         let width = file.hunks.unwrappedRowWidth(font: font)
         rowWidths[name] = width
         return width
@@ -512,8 +526,8 @@ final class InlineDiffViewController: UIViewController, UICollectionViewDelegate
     }
 }
 
-/// A hunk header across the visible width, or a line: wrapped, or as wide
-/// as the file's widest line.
+/// A hunk header, hidden-lines row, or diff line. Lines are wrapped, or as
+/// wide as the file's widest line.
 private struct InlineDiffRow: View {
     let row: DiffRow
     let numberDigits: Int
@@ -522,6 +536,8 @@ private struct InlineDiffRow: View {
     let wraps: Bool
     let viewport: CGFloat
     let width: CGFloat
+    let hidden: HiddenLinesDisplay?
+    let onOpenHidden: (HiddenLines, HiddenLinesModel.End) -> Void
     let onTap: (DiffLineRef) -> Void
 
     var body: some View {
@@ -542,6 +558,13 @@ private struct InlineDiffRow: View {
                     .frame(width: Swift.max(viewport, width), alignment: .leading)
                     .frame(width: viewport, alignment: .leading)
             }
+        case .hiddenLines(_, let lines):
+            HiddenLinesRow(
+                lines: lines,
+                isLoading: hidden?.loading == lines.stretch,
+                failure: hidden?.failure?.stretch == lines.stretch ? hidden?.failure : nil,
+                onOpen: { onOpenHidden(lines, $0) }
+            )
         case .split:
             EmptyView()
         }

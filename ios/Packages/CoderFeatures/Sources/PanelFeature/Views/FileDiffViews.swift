@@ -24,14 +24,16 @@ struct FileDiffScreen: View {
         let scrollsSideways = layout == .unified && !model.wrapsLines
         ScrollView(scrollsSideways ? [.vertical, .horizontal] : .vertical) {
             if let index {
+                let file = files[index]
                 FileDiffContent(
-                    file: files[index],
-                    files: files,
+                    file: file,
                     layout: layout,
                     wraps: model.wrapsLines,
                     commentBox: $model.commentBox,
                     draft: $model.commentDraft,
-                    sidewaysViewport: scrollsSideways ? viewportWidth : nil
+                    sidewaysViewport: scrollsSideways ? viewportWidth : nil,
+                    hidden: model.hiddenLines(in: file),
+                    onOpenHidden: { lines, end in Task { await model.openHiddenLines(lines, end, in: file) } }
                 ) { comment in
                     model.addComment(comment, focusComposer: false)
                 }
@@ -183,11 +185,12 @@ struct InlineDiffList: View {
             Section {
                 FileDiffContent(
                     file: file,
-                    files: files,
                     layout: model.diffStyle == .split && sizeClass == .regular ? .split : .unified,
                     wraps: model.wrapsLines,
                     commentBox: $model.commentBox,
-                    draft: $model.commentDraft
+                    draft: $model.commentDraft,
+                    hidden: model.hiddenLines(in: file),
+                    onOpenHidden: { lines, end in Task { await model.openHiddenLines(lines, end, in: file) } }
                 ) { comment in
                     model.addComment(comment, focusComposer: true)
                 }
@@ -228,7 +231,6 @@ struct InlineFileHeader: View {
 /// it; tapping another line while it is open extends the selection.
 struct FileDiffContent: View {
     let file: GitFileDiff
-    let files: [GitFileDiff]
     let layout: DiffLayout
     let wraps: Bool
     @Binding var commentBox: DiffCommentBox?
@@ -237,18 +239,23 @@ struct FileDiffContent: View {
     /// file sideways: rows are then lazy and as wide as the widest line, and
     /// hunk headers and the editor stay in view.
     var sidewaysViewport: CGFloat?
+    let hidden: HiddenLinesDisplay?
+    let onOpenHidden: (HiddenLines, HiddenLinesModel.End) -> Void
     let onSubmit: (DiffLineComment) -> Void
     @State private var width: CGFloat = 0
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
+    private var shown: GitFileDiff { hidden?.expanded.file ?? file }
+
     enum Segment: Identifiable, Equatable {
         case header(Int, String)
+        case hidden(Int, HiddenLines)
         case lines(Int, [DiffRow])
         case editor
 
         var id: Int {
             switch self {
-            case .header(let id, _), .lines(let id, _): id
+            case .header(let id, _), .hidden(let id, _), .lines(let id, _): id
             case .editor: -1
             }
         }
@@ -277,6 +284,13 @@ struct FileDiffContent: View {
                 switch segment {
                 case .header(_, let text):
                     DiffHunkHeaderView(text)
+                case .hidden(_, let lines):
+                    HiddenLinesRow(
+                        lines: lines,
+                        isLoading: hidden?.loading == lines.stretch,
+                        failure: hidden?.failure?.stretch == lines.stretch ? hidden?.failure : nil,
+                        onOpen: { onOpenHidden(lines, $0) }
+                    )
                 case .lines(_, let rows):
                     lines(rows, emphasis: emphasis)
                 case .editor:
@@ -289,12 +303,13 @@ struct FileDiffContent: View {
 
     private enum Item: Identifiable {
         case header(Int, String)
+        case hidden(Int, HiddenLines)
         case row(DiffRow)
         case editor
 
         var id: Int {
             switch self {
-            case .header(let id, _): id
+            case .header(let id, _), .hidden(let id, _): id
             case .row(let row): row.id
             case .editor: -1
             }
@@ -308,6 +323,7 @@ struct FileDiffContent: View {
         let items: [Item] = segments.flatMap { segment -> [Item] in
             switch segment {
             case .header(let id, let text): [.header(id, text)]
+            case .hidden(let id, let hidden): [.hidden(id, hidden)]
             case .lines(_, let rows): rows.map(Item.row)
             case .editor: [.editor]
             }
@@ -317,6 +333,14 @@ struct FileDiffContent: View {
                 switch item {
                 case .header(_, let text):
                     DiffHunkHeaderView(text).keepsInView(width: viewport)
+                case .hidden(_, let lines):
+                    HiddenLinesRow(
+                        lines: lines,
+                        isLoading: hidden?.loading == lines.stretch,
+                        failure: hidden?.failure?.stretch == lines.stretch ? hidden?.failure : nil,
+                        onOpen: { onOpenHidden(lines, $0) }
+                    )
+                    .keepsInView(width: viewport)
                 case .row(let row):
                     rowView(row, emphasis: emphasis)
                 case .editor:
@@ -338,13 +362,13 @@ struct FileDiffContent: View {
         defer { StreamPerfSpans.end("diff.width", span) }
         #endif
         guard let font = CoderTextStyle.code.uiFont(dynamicTypeSize) else { return 0 }
-        return file.hunks.unwrappedRowWidth(font: font)
+        return shown.hunks.unwrappedRowWidth(font: font)
     }
 
     @ViewBuilder
     private var editor: some View {
         if let box = activeBox {
-            DiffBoxEditor(box: box, files: files, commentBox: $commentBox, draft: $draft, onSubmit: onSubmit)
+            DiffBoxEditor(box: box, files: [shown], commentBox: $commentBox, draft: $draft, onSubmit: onSubmit)
         }
     }
 
@@ -358,7 +382,7 @@ struct FileDiffContent: View {
         let span = StreamPerfSpans.begin()
         defer { StreamPerfSpans.end("diff.segments", span) }
         #endif
-        return Self.segments(file.rows(layout: layout), editorAfter: activeBox.map { DiffLineRef(side: $0.endSide, number: $0.end) })
+        return Self.segments(hidden?.expanded.rows(layout: layout) ?? file.rows(layout: layout), editorAfter: activeBox.map { DiffLineRef(side: $0.endSide, number: $0.end) })
     }
 
     /// Hunk headers, runs of lines, and the editor after the row that shows
@@ -374,6 +398,11 @@ struct FileDiffContent: View {
             if case .hunkHeader(let index, let text) = row {
                 flush()
                 segments.append(.header(index, text))
+                continue
+            }
+            if case .hiddenLines(let index, let hidden) = row {
+                flush()
+                segments.append(.hidden(index, hidden))
                 continue
             }
             run.append(row)
@@ -398,21 +427,21 @@ struct FileDiffContent: View {
     @ViewBuilder
     private func rowView(_ row: DiffRow, emphasis: DiffEmphasis) -> some View {
         switch row {
-        case .hunkHeader:
+        case .hunkHeader, .hiddenLines:
             EmptyView()
         case .unified(_, let line):
-            DiffLineView(line: line, number: line.newNumber ?? line.oldNumber, numberDigits: file.hunks.lineNumberDigits, isSelected: isSelected(line.ref), wraps: wraps, emphasis: emphasis.ranges(for: line))
+            DiffLineView(line: line, number: line.newNumber ?? line.oldNumber, numberDigits: shown.hunks.lineNumberDigits, isSelected: isSelected(line.ref), wraps: wraps, emphasis: emphasis.ranges(for: line))
                 .contentShape(Rectangle())
                 .onTapGesture { tap(line.ref) }
         case .split(_, let left, let right):
             let leftRef = left?.oldNumber.map { DiffLineRef(side: .deletions, number: $0) }
             let rightRef = right?.newNumber.map { DiffLineRef(side: .additions, number: $0) }
             HStack(spacing: 0) {
-                DiffLineView(line: left, number: left?.oldNumber, numberDigits: file.hunks.lineNumberDigits, isSelected: isSelected(leftRef), wraps: true, emphasis: emphasis.ranges(for: left), fillsHeight: true)
+                DiffLineView(line: left, number: left?.oldNumber, numberDigits: shown.hunks.lineNumberDigits, isSelected: isSelected(leftRef), wraps: true, emphasis: emphasis.ranges(for: left), fillsHeight: true)
                     .contentShape(Rectangle())
                     .onTapGesture { tap(leftRef) }
                 Divider().overlay(CoderColor.border)
-                DiffLineView(line: right, number: right?.newNumber, numberDigits: file.hunks.lineNumberDigits, isSelected: isSelected(rightRef), wraps: true, emphasis: emphasis.ranges(for: right), fillsHeight: true)
+                DiffLineView(line: right, number: right?.newNumber, numberDigits: shown.hunks.lineNumberDigits, isSelected: isSelected(rightRef), wraps: true, emphasis: emphasis.ranges(for: right), fillsHeight: true)
                     .contentShape(Rectangle())
                     .onTapGesture { tap(rightRef) }
             }

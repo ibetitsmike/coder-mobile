@@ -25,6 +25,8 @@ public struct DiffHunk: Hashable, Sendable {
     /// The text after the second `@@` of the header, usually the enclosing
     /// function.
     public var context: String = ""
+    public var oldEndsWithoutNewline: Bool = false
+    public var newEndsWithoutNewline: Bool = false
 }
 
 public struct FileDiff: Hashable, Sendable {
@@ -300,12 +302,20 @@ func hunkHeader(_ line: String) -> HunkHeader? {
 }
 
 private func parseRange(_ text: String) -> (start: Int, count: Int)? {
-    if let comma = text.firstIndex(of: ",") {
-        guard let start = Int(text[..<comma]), let count = Int(text[text.index(after: comma)...]) else { return nil }
-        return (start, count)
+    let parts = text.split(separator: ",", omittingEmptySubsequences: false)
+    guard parts.count <= 2, let start = parseRangeNumber(parts[0]) else { return nil }
+    var count = 1
+    if parts.count == 2 {
+        guard let parsedCount = parseRangeNumber(parts[1]) else { return nil }
+        count = parsedCount
     }
-    guard let start = Int(text) else { return nil }
-    return (start, 1)
+    return (start, count)
+}
+
+private func parseRangeNumber(_ text: Substring) -> Int? {
+    guard !text.isEmpty, text.count <= 10,
+          text.allSatisfy({ $0 >= "0" && $0 <= "9" }) else { return nil }
+    return Int(text)
 }
 
 func parseHunkBody(_ lines: [String], from start: Int, header: HunkHeader) -> (DiffHunk, Int) {
@@ -314,10 +324,22 @@ func parseHunkBody(_ lines: [String], from start: Int, header: HunkHeader) -> (D
     var newNum = header.newStart
     var oldRem = header.oldLines
     var newRem = header.newLines
+    var parsed = hunk(from: header, lines: [])
     var i = start
-    while i < lines.count, oldRem > 0 || newRem > 0 {
+    func markNoNewline() {
+        switch result.last?.kind {
+        case .deletion: parsed.oldEndsWithoutNewline = true
+        case .addition: parsed.newEndsWithoutNewline = true
+        case .context:
+            parsed.oldEndsWithoutNewline = true
+            parsed.newEndsWithoutNewline = true
+        case nil: break
+        }
+    }
+    body: while i < lines.count, oldRem > 0 || newRem > 0 {
         let line = lines[i]
         if line.hasPrefix("\\") {
+            markNoNewline()
             i += 1
             continue
         }
@@ -338,11 +360,16 @@ func parseHunkBody(_ lines: [String], from start: Int, header: HunkHeader) -> (D
                 oldNumber: oldRem > 0 ? oldNum : nil, newNumber: nil))
             if oldRem > 0 { oldNum += 1; oldRem -= 1 }
         default:
-            return (hunk(from: header, lines: result), i)
+            break body
         }
         i += 1
     }
-    return (hunk(from: header, lines: result), i)
+    if i < lines.count, lines[i].hasPrefix("\\") {
+        markNoNewline()
+        i += 1
+    }
+    parsed.lines = result
+    return (parsed, i)
 }
 
 func hunk(from header: HunkHeader, lines: [DiffLine]) -> DiffHunk {

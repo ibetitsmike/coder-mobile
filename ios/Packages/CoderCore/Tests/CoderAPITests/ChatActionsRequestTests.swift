@@ -206,4 +206,14 @@ struct ChatActionsRequestTests {
             body: #"{"checks":{"canShareChat":{"object":{"resource_type":"chat","organization_id":"\#(workspaceID)","owner_id":"\#(aclUserID)"},"action":"share"}}}"#
         )
     }
+
+    @Test("The read files check names the workspace")
+    func canReadFiles() {
+        expectGolden(
+            API.checkAuthorization(.canReadFiles(workspaceID: workspaceID)),
+            method: "POST",
+            url: "https://coder.example.com/api/v2/authcheck",
+            body: #"{"checks":{"canReadFiles":{"object":{"resource_type":"workspace","resource_id":"\#(workspaceID)"},"action":"ssh"}}}"#
+        )
+    }
 }

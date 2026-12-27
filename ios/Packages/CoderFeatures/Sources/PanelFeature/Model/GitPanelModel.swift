@@ -61,9 +61,20 @@ public final class GitPanelModel {
     public private(set) var diffStyle: DiffStyle
     public var wrapsLines = false
     public var toast: CoderToast?
+    /// The Working diff while a comment is open. It catches up when the comment closes.
+    private var heldFiles: (repoRoot: String, files: [GitFileDiff])?
     /// The one open inline comment input (`CommentableDiffViewer.tsx:205-206`)
     /// and its text.
-    public var commentBox: DiffCommentBox?
+    public var commentBox: DiffCommentBox? {
+        didSet {
+            if commentBox == nil {
+                heldFiles = nil
+                dropChangedHiddenLines()
+            } else if oldValue == nil, case .local(let root) = effectiveView {
+                heldFiles = (root, watcher.prepared[root]?.files ?? [])
+            }
+        }
+    }
     public var commentDraft = ""
     /// The file whose diff is open: pushed on compact, scrolled to in the
     /// inline list on regular, so a fold or unfold keeps it (docs/11).
@@ -73,6 +84,8 @@ public final class GitPanelModel {
 
     @ObservationIgnored let cache: QueryCache
     @ObservationIgnored let fetchDiff: @Sendable (_ chatID: String, _ ref: DiffStatusRef?) async throws -> ChatDiffContents
+    @ObservationIgnored let localFiles: LocalFileReader?
+    @ObservationIgnored private let hiddenLines: HiddenLinesModel?
     @ObservationIgnored let preferences: PanelPreferences
     @ObservationIgnored public weak var composer: (any PanelComposer)?
     /// "Review": returns to the conversation, where the pending comments
@@ -82,6 +95,7 @@ public final class GitPanelModel {
     /// The last remote diff and its files. Comparing a diff with the one the
     /// cache still holds is instant, hashing it is not.
     @ObservationIgnored private var remoteFiles: (diff: String, files: [GitFileDiff])?
+    private var fileAccess: (workspaceID: String, isAllowed: Bool)?
 
     public init(
         chatID: String,
@@ -89,6 +103,7 @@ public final class GitPanelModel {
         watcher: GitWatcher,
         preferences: PanelPreferences,
         deploymentURL: URL? = nil,
+        localFiles: LocalFileReader? = nil,
         fetchDiff: @escaping @Sendable (String, DiffStatusRef?) async throws -> ChatDiffContents
     ) {
         self.chatID = chatID
@@ -97,7 +112,12 @@ public final class GitPanelModel {
         self.preferences = preferences
         self.deploymentURL = deploymentURL
         self.fetchDiff = fetchDiff
+        self.localFiles = localFiles
+        self.hiddenLines = localFiles.map { HiddenLinesModel(read: $0.read) }
         diffStyle = preferences.read(PanelPreferences.diffStyleKey).flatMap(DiffStyle.init(rawValue:)) ?? .unified
+        watcher.onChanges = { [weak self] in
+            self?.dropChangedHiddenLines()
+        }
     }
 
     public static func live(
@@ -108,7 +128,8 @@ public final class GitPanelModel {
         preferences: PanelPreferences = .userDefaults
     ) -> GitPanelModel {
         GitPanelModel(
-            chatID: chatID, cache: cache, watcher: watcher, preferences: preferences, deploymentURL: client.baseURL
+            chatID: chatID, cache: cache, watcher: watcher, preferences: preferences, deploymentURL: client.baseURL,
+            localFiles: .live(chatID: chatID, client: client)
         ) { chatID, ref in
             try await client.send(API.getChatDiffContents(chatID: chatID, ref: ref))
         }
@@ -144,6 +165,41 @@ public final class GitPanelModel {
             remoteDiffStats: remoteDiffStats,
             primaryRefID: primaryRefID
         )
+    }
+
+    public var canOpenHiddenLines: Bool {
+        guard case .local = effectiveView,
+              let workspaceID = chat?.workspaceID,
+              let fileAccess,
+              fileAccess.workspaceID == workspaceID else { return false }
+        return fileAccess.isAllowed
+    }
+
+    var fileAccessID: String? {
+        if case .local = effectiveView { return chat?.workspaceID }
+        return nil
+    }
+
+    public func checkFileAccess() async {
+        guard let localFiles,
+              let workspaceID = chat?.workspaceID,
+              fileAccess?.workspaceID != workspaceID else { return }
+        do {
+            let isAllowed = try await localFiles.isAvailable(workspaceID)
+            fileAccess = (workspaceID, isAllowed)
+        } catch {}
+    }
+
+    func hiddenLines(in file: GitFileDiff) -> HiddenLinesDisplay? {
+        guard canOpenHiddenLines, case .local(let root) = effectiveView,
+              let expanded = hiddenLines?.expanded(root: root, file: file) else { return nil }
+        let state = hiddenLines?.state(root: root, file: file)
+        return HiddenLinesDisplay(expanded: expanded, loading: state?.loading, failure: state?.failure)
+    }
+
+    func openHiddenLines(_ hidden: HiddenLines, _ end: HiddenLinesModel.End, in file: GitFileDiff) async {
+        guard case .local(let root) = effectiveView, let hiddenLines else { return }
+        await hiddenLines.open(hidden, end, root: root, file: file)
     }
 
     public var items: [GitViewItem] {
@@ -268,8 +324,13 @@ public final class GitPanelModel {
 
     // MARK: Files
 
+    private func dropChangedHiddenLines() {
+        hiddenLines?.dropChanged { files(forRepo: $0) }
+    }
+
     func files(forRepo root: String) -> [GitFileDiff] {
-        watcher.prepared[root]?.files ?? []
+        if let heldFiles, heldFiles.repoRoot == root { return heldFiles.files }
+        return watcher.prepared[root]?.files ?? []
     }
 
     private func remoteFiles(_ diff: String?) -> [GitFileDiff] {
