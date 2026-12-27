@@ -25,6 +25,31 @@ struct WorkspaceSupportDecodingTests {
         #expect(try WireJSON.decoder.decode(Template.self, from: Data(older.utf8)).maxPortShareLevel == nil)
     }
 
+    @Test("Template schedule limits decode and derive autostart days")
+    func templateScheduleLimits() throws {
+        let json = #"""
+        {"id":"t-1","organization_id":"o-1","organization_name":"coder","organization_display_name":"Coder",
+         "name":"docker","display_name":"Docker","icon":"","active_version_id":"tv-2","build_time_stats":{},
+         "deprecated":false,"deprecation_message":"","require_active_version":false,"allow_user_cancel_workspace_jobs":false,
+         "allow_user_autostart":true,"allow_user_autostop":false,
+         "autostart_requirement":{"days_of_week":["monday","Friday"]},"default_ttl_ms":7200000,"activity_bump_ms":3600000}
+        """#
+        let template = try WireJSON.decoder.decode(Template.self, from: Data(json.utf8))
+        #expect(template.allowUserAutostart == true)
+        #expect(template.allowUserAutostop == false)
+        #expect(template.autostartRequirement?.daysOfWeek == ["monday", "Friday"])
+        #expect(template.defaultTTLMs == 7_200_000)
+        #expect(template.activityBumpMs == 3_600_000)
+        #expect(template.autostartDays == [.monday, .friday])
+
+        let olderJSON = json
+            .replacingOccurrences(of: #""allow_user_autostart":true,"#, with: "")
+            .replacingOccurrences(of: #""autostart_requirement":{"days_of_week":["monday","Friday"]},"#, with: "")
+        let older = try WireJSON.decoder.decode(Template.self, from: Data(olderJSON.utf8))
+        #expect(older.autostartDays == Set(Weekday.allCases))
+        #expect(older.allowUserAutostart == nil)
+    }
+
     @Test("A preview parameter keeps the read-only screen's fields and defaults the ones an older server omits")
     func previewParameterFullDecode() throws {
         let json = #"""
