@@ -150,7 +150,7 @@ internal class SavedCopies(
     private fun readLocked(name: String, key: ByteArray, nameKey: ByteArray): SavedCopy? {
         val file = fileFor(name, nameKey)
         val bytes = try { if (!file.isFile) return null else file.readBytes() } catch (_: IOException) { return null }
-        if (bytes.size < MIN_FILE_BYTES) { deleteAllLocked(); return null }
+        if (bytes.size < MIN_FILE_BYTES) { deleteAllLocked(); tried = false; return null }
         val header = bytes.copyOf(HEADER_BYTES)
         if (ByteBuffer.wrap(header).getInt() != FORMAT) { attempt { file.delete() }; return null }
         return try {
@@ -162,7 +162,7 @@ internal class SavedCopies(
             val plain = cipher.doFinal(bytes, HEADER_BYTES + IV_BYTES, bytes.size - HEADER_BYTES - IV_BYTES)
             file.setLastModified(clock())
             SavedCopy(plain, confirmedAt)
-        } catch (_: GeneralSecurityException) { deleteAllLocked(); null }
+        } catch (_: GeneralSecurityException) { deleteAllLocked(); tried = false; null }
     }
 
     private fun writeLocked(name: String, bytes: ByteArray, key: ByteArray, nameKey: ByteArray, confirmedAt: Long?) {
