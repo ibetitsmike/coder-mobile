@@ -44,7 +44,7 @@ internal fun AutomationScreen(
     val online by session.online.collectAsState()
     val automation = page.automation
     val failure = page.failure
-    LaunchedEffect(page) { lifecycle.repeatOnStart { page.poll() } }
+    LaunchedEffect(page, online) { lifecycle.repeatOnStart { page.poll() } }
     BackHandler(onBack = onBack)
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -86,23 +86,25 @@ internal fun AutomationScreen(
                         AutomationLastRunSection(automation, now, onChat)
                         AutomationTargetSection(automation, page, onChat)
                         DetailSection(stringResource(R.string.automations_prompt)) {
-                            SelectionContainer(Modifier.fillMaxWidth()) {
-                                Text(automation.prompt, style = type.body)
+                            Column(Modifier.padding(vertical = 12.dp)) {
+                                SelectionContainer(Modifier.fillMaxWidth()) {
+                                    Text(automation.prompt, style = type.body)
+                                }
                             }
                         }
-                        if (automation.ownerId != viewer) {
-                            val ownerName = automation.ownerName ?: automation.ownerId
-                            DetailSection(stringResource(R.string.automations_owner_label)) {
-                                Fact(stringResource(R.string.automations_owner_label), ownerName, icon = {
-                                    Avatar(ownerName, automation.ownerAvatar, 20.dp)
-                                })
-                            }
-                        }
-                        if (page.organizations.size > 1) {
-                            val organization = page.organizations.firstOrNull { it.id == automation.organizationId }
-                            DetailSection(stringResource(R.string.automations_organization_label)) {
-                                Fact(stringResource(R.string.automations_organization_label),
-                                    organization?.name ?: automation.organizationId)
+                        if (automation.ownerId != viewer || page.organizations.size > 1) {
+                            DetailSection(stringResource(R.string.automations_details)) {
+                                if (automation.ownerId != viewer) {
+                                    val ownerName = automation.ownerName ?: automation.ownerId
+                                    Fact(stringResource(R.string.automations_owner_label), ownerName, icon = {
+                                        Avatar(ownerName, automation.ownerAvatar, 20.dp)
+                                    })
+                                }
+                                if (page.organizations.size > 1) {
+                                    val organization = page.organizations.firstOrNull { it.id == automation.organizationId }
+                                    Fact(stringResource(R.string.automations_organization_label),
+                                        organization?.name ?: automation.organizationId)
+                                }
                             }
                         }
                     }
@@ -122,28 +124,30 @@ private fun AutomationScheduleSection(automation: Automation, now: Instant) {
         colors.contentWarning
     } else colors.contentSecondary
     DetailSection(stringResource(title)) {
-        when (automation.kind) {
-            AutomationKind.Schedule -> {
-                val words = AutomationScheduleText(automation)
-                Text(words, style = type.listTitle)
-                automation.cron?.takeIf { it.isNotBlank() && it != words }?.let {
-                    Text(it, Modifier.padding(top = 4.dp), style = type.mono, color = colors.contentSecondary)
+        Column(Modifier.padding(vertical = 12.dp)) {
+            when (automation.kind) {
+                AutomationKind.Schedule -> {
+                    val words = AutomationScheduleText(automation)
+                    Text(words, style = type.listTitle)
+                    automation.cron?.takeIf { it.isNotBlank() && it != words }?.let {
+                        Text(it, Modifier.padding(top = 4.dp), style = type.mono, color = colors.contentSecondary)
+                    }
+                    automation.zone?.takeIf { it.isNotBlank() }?.let {
+                        Text(it, Modifier.padding(top = 4.dp), style = type.bodySmall, color = colors.contentSecondary)
+                    }
+                    AutomationDetailText(automation, now)?.let {
+                        Text(it, Modifier.padding(top = 4.dp), style = type.bodySmall, color = detailColor)
+                    }
                 }
-                automation.zone?.takeIf { it.isNotBlank() }?.let {
-                    Text(it, Modifier.padding(top = 4.dp), style = type.bodySmall, color = colors.contentSecondary)
+                AutomationKind.Event -> {
+                    Text(automation.eventName?.takeIf { it.isNotBlank() }
+                        ?: stringResource(R.string.automations_mcp_event), style = type.listTitle)
+                    AutomationDetailText(automation, now)?.let {
+                        Text(it, Modifier.padding(top = 4.dp), style = type.bodySmall, color = detailColor)
+                    }
                 }
-                AutomationDetailText(automation, now)?.let {
-                    Text(it, Modifier.padding(top = 4.dp), style = type.bodySmall, color = detailColor)
-                }
+                AutomationKind.Unknown -> Text(stringResource(R.string.automations_unknown_kind), style = type.body)
             }
-            AutomationKind.Event -> {
-                Text(automation.eventName?.takeIf { it.isNotBlank() }
-                    ?: stringResource(R.string.automations_mcp_event), style = type.listTitle)
-                AutomationDetailText(automation, now)?.let {
-                    Text(it, Modifier.padding(top = 4.dp), style = type.bodySmall, color = detailColor)
-                }
-            }
-            AutomationKind.Unknown -> Text(stringResource(R.string.automations_unknown_kind), style = type.body)
         }
     }
 }
@@ -176,7 +180,7 @@ private fun AutomationLastRunSection(automation: Automation, now: Instant, onCha
             }
             run.chatId?.takeIf(::validResourceId)?.let { id ->
                 DetailLink(stringResource(R.string.automations_open_chat), { onChat(id) },
-                    icon = { DetailIcon(R.drawable.ic_chat_list) }) {
+                    icon = { DetailIcon(R.drawable.ic_agents) }) {
                     DetailIcon(R.drawable.ic_conversation_chevron)
                 }
             }
@@ -215,7 +219,7 @@ private fun AutomationTargetSection(automation: Automation, page: AutomationPage
                         style = type.body, color = CoderTheme.colors.contentSecondary)
                 } else {
                     val open: (() -> Unit)? = target.id?.takeIf(::validResourceId)?.let { id -> ({ onChat(id) }) }
-                    DetailLink(target.title, open, icon = { DetailIcon(R.drawable.ic_chat_list) }) {
+                    DetailLink(target.title, open, icon = { DetailIcon(R.drawable.ic_agents) }) {
                         DetailIcon(R.drawable.ic_conversation_chevron)
                     }
                     if (target.archived) Text(stringResource(R.string.automations_archived),

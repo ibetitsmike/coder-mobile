@@ -46,6 +46,7 @@
     <string name="automations_last_run">Last run</string>
     <string name="automations_target">Target</string>
     <string name="automations_prompt">Prompt</string>
+    <string name="automations_details">Details</string>
     <string name="automations_owner_label">Owner</string>
     <string name="automations_organization_label">Organization</string>
     <string name="automations_deleted">This automation was deleted.</string>

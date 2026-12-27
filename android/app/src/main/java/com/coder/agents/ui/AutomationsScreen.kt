@@ -68,7 +68,7 @@ internal fun AutomationsScreen(
         delay(300)
         feed.filter = feed.filter.copy(search = search)
     }
-    LaunchedEffect(feed, filter, selectedOrganization) {
+    LaunchedEffect(feed, filter, selectedOrganization, online) {
         lifecycle.repeatOnStart { feed.poll() }
     }
     BackHandler(onBack = onBack)
