@@ -3,6 +3,7 @@ import CoderAuth
 import CoderModels
 import CoderRealtime
 import Foundation
+import Synchronization
 import QueryCache
 import Testing
 @testable import ConversationFeature
@@ -464,6 +465,60 @@ private func makeSharedModel(
         let saved = try #require(await saved(copies, chatID: chat.id))
         #expect(saved.copy.page.messages.map(\.id).contains(4000))
         #expect(registry.saveCopies().isEmpty)
+    }
+
+    @Test func aSavedCopyIsAnnounced() async throws {
+        let (copies, folder) = try open.makeCopies()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let chat = try open.chat()
+        let page = open.makePage(chatID: chat.id, messageIDs: [10, 11], version: 4)
+        let registry = ChatStoreRegistry()
+        let model = ConversationModel(
+            chatID: chat.id,
+            service: ConversationService(
+                getChat: { chat },
+                fetchMessages: { _, _, _ in page },
+                streamEvents: { _, _ in AsyncStream { _ in } }
+            ),
+            cache: QueryCache(), registry: registry, copies: { copies }
+        )
+        let announced = Mutex<String?>(nil)
+        model.onCopySaved = { chat in announced.withLock { $0 = chat.id } }
+        let run = Task { await model.run() }
+        defer { run.cancel() }
+        try await open.until { model.chat != nil && model.store?.state.orderedMessageIDs == open.ids(page) }
+        run.cancel()
+        await run.value
+        for write in registry.saveCopies() { await write.value }
+        #expect(announced.withLock { $0 } == chat.id)
+    }
+
+    @Test func aFailedWriteIsNotAnnounced() async throws {
+        let (copies, folder) = try open.makeCopies()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let chat = try open.chat()
+        let page = open.makePage(chatID: chat.id, messageIDs: [10, 11], version: 4)
+        let registry = ChatStoreRegistry()
+        let model = ConversationModel(
+            chatID: chat.id,
+            service: ConversationService(
+                getChat: { chat },
+                fetchMessages: { _, _, _ in page },
+                streamEvents: { _, _ in AsyncStream { _ in } }
+            ),
+            cache: QueryCache(), registry: registry, copies: { copies }
+        )
+        let announced = Mutex<String?>(nil)
+        model.onCopySaved = { chat in announced.withLock { $0 = chat.id } }
+        let run = Task { await model.run() }
+        defer { run.cancel() }
+        try await open.until { model.chat != nil && model.store?.state.orderedMessageIDs == open.ids(page) }
+        let close = copies.close()
+        await close.value
+        run.cancel()
+        await run.value
+        for write in registry.saveCopies() { await write.value }
+        #expect(announced.withLock { $0 } == nil)
     }
 
     @Test func aChatOpenedWithTheSettingOffIsSavedAfterItIsTurnedOn() async throws {

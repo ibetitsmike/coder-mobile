@@ -95,7 +95,7 @@ public final class AgentsListModel {
     @ObservationIgnored var summariesRefreshInterval: Duration = .seconds(1)
     @ObservationIgnored private var isStarted = false
     @ObservationIgnored private let scopeStore: ProjectScopeStore?
-    @ObservationIgnored private let savedList: @MainActor () -> SavedChatList?
+    @ObservationIgnored public var savedList: @MainActor () -> SavedChatList?
     private nonisolated static let log = Logger(subsystem: "com.coder.ios", category: "AgentsList")
 
     public static let defaultParams = ChatListParams(sources: [.createdByMe])

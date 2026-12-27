@@ -607,6 +607,18 @@ struct CopyAccessTests {
         #expect(access.openFolder == nil)
     }
 
+    @Test func theSavedListFollowsTheSetting() async throws {
+        let h = try await CopyAppHarness()
+        defer { h.fixture.cleanUp() }
+        await h.settleBootstrap()
+        let session = try #require(h.app.accountSession)
+        #expect(session.agentsList.savedList() != nil)
+        h.app.setKeepsChats(false)
+        #expect(session.agentsList.savedList() == nil)
+        h.app.setKeepsChats(true)
+        #expect(session.agentsList.savedList() != nil)
+    }
+
     @Test func turningTheSettingOffDeletesTheCopies() async throws {
         let h = try await CopyAppHarness()
         defer { h.fixture.cleanUp() }

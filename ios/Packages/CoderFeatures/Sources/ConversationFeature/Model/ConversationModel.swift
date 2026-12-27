@@ -236,6 +236,8 @@ public final class ConversationModel {
     @ObservationIgnored private let cache: QueryCache
     @ObservationIgnored private let registry: ChatStoreRegistry
     @ObservationIgnored private let copies: @MainActor () -> SavedCopies?
+    /// The chat's copy was written. The app adds the chat to the saved list.
+    @ObservationIgnored public var onCopySaved: (@Sendable (Chat) async -> Void)?
     /// The chat stream opened (true) or closed (false). The server marks the
     /// chat read at both (`exp_chats.go:4076-4081`).
     @ObservationIgnored public var onStreamConnection: (@MainActor (Bool) -> Void)?
@@ -331,12 +333,15 @@ public final class ConversationModel {
         let at = isConnected ? nil : confirmedAt
         hasSaved = true
         let name = copyName
+        let copySaved = onCopySaved
         return registry.enqueue(chatID) {
             let data = await Task.detached {
                 ChatCopy(state: state, chat: snapshot)?.encoded()
             }.value
             if let data {
-                _ = await copies.write(name, data, confirmedAt: at)
+                if await copies.write(name, data, confirmedAt: at) {
+                    await copySaved?(snapshot)
+                }
             } else {
                 await copies.delete(name)
             }

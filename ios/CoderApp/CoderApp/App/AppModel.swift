@@ -100,8 +100,10 @@ final class SignedInSession: Identifiable {
 
     var isDemo: Bool { demo != nil }
     private let copies: SavedCopies?
+    private let savedChats: SavedChatList?
     fileprivate(set) var keepsChats: Bool
     var chatCopies: SavedCopies? { keepsChats ? copies : nil }
+    var savedChatList: SavedChatList? { keepsChats ? savedChats : nil }
     var cannotSaveChats: Bool { keepsChats && copies?.isUnavailable == true }
 
     /// An `open_preview` panel tab's preview, framed on the deployment's
@@ -128,6 +130,7 @@ final class SignedInSession: Identifiable {
         self.client = client
         self.demo = demo
         self.copies = copies
+        savedChats = copies.map { SavedChatList(copies: $0) }
         self.keepsChats = keepsChats
         drafts = demo == nil ? .userDefaults : .inMemory()
         let fetcher = ImageFetcher.live(client: client)
@@ -242,6 +245,8 @@ final class SignedInSession: Identifiable {
             beginBackgroundTask: SignedInSession.beginBackgroundTask
         )
         agentsList.onWatchReconnect = { [weak self] in Task { await self?.syncActivities() } }
+        agentsList.savedList = { [weak self] in self?.savedChatList }
+        chatActions.isOffline = { [weak agentsList] in agentsList?.isOffline ?? false }
     }
 
     /// The model of the New chat page.
