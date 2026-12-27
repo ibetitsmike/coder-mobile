@@ -157,6 +157,14 @@ return to its threshold. Enter a whole percentage from 0 to 100.
 applies. Setting 100 disables the model's own trigger, not the organization's.
 Use **Reset to default** to remove a saved threshold.
 
+**Settings > Automations** appears when your deployment has the
+`chat-automations` experiment. It lists the scheduled and event automations you
+can see, with the next run and how the last one ended. Search, or filter by
+state, owner and organization. Tap an automation for its schedule, target and
+prompt, and to open the chat of its last run. Times are in the schedule's time
+zone. You cannot create, change, pause or run automations in the app yet. The
+demo has none.
+
 Use **Settings > MCP connections** to see the servers your organization
 provides. **Connect** opens the provider sign-in in a browser tab. Return to
 the app to check the status. **Disconnect** removes your credentials for
