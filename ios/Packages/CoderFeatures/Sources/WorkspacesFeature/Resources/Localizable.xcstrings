@@ -5248,6 +5248,303 @@
         }
       }
     },
+    "schedule.default.allExcluded": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All workspaces are excluded. Remove at least one, or turn off the option above."
+          }
+        }
+      }
+    },
+    "schedule.default.apply": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apply to my existing workspaces"
+          }
+        }
+      }
+    },
+    "schedule.default.apply.help": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Existing workspaces switch to this schedule the next time they restart."
+          }
+        }
+      }
+    },
+    "schedule.default.autostart.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select the days and time on which your workspaces start automatically."
+          }
+        }
+      }
+    },
+    "schedule.default.autostop.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop workspaces a set number of hours after they start. They stay on while you're connected."
+          }
+        }
+      }
+    },
+    "schedule.default.changedElsewhere": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The schedule was changed somewhere else, so your change was not saved."
+          }
+        }
+      }
+    },
+    "schedule.default.dayRange": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ to %2$@"
+          }
+        }
+      }
+    },
+    "schedule.default.description": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set when your workspaces start and stop automatically. A template will override it."
+          }
+        }
+      }
+    },
+    "schedule.default.everyDay": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "every day"
+          }
+        }
+      }
+    },
+    "schedule.default.exclude": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exclude workspaces"
+          }
+        }
+      }
+    },
+    "schedule.default.exclude.help": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Excluded workspaces keep their current schedule."
+          }
+        }
+      }
+    },
+    "schedule.default.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The workspace schedule was not saved."
+          }
+        }
+      }
+    },
+    "schedule.default.noMatch": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No workspaces found."
+          }
+        }
+      }
+    },
+    "schedule.default.none": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No schedule set. Each workspace uses its template's default."
+          }
+        }
+      }
+    },
+    "schedule.default.row.none": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No schedule"
+          }
+        }
+      }
+    },
+    "schedule.default.row.start": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starts %1$@, %2$@"
+          }
+        }
+      }
+    },
+    "schedule.default.row.startStop": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starts %1$@, %2$@, stops after %3$@"
+          }
+        }
+      }
+    },
+    "schedule.default.row.stop": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stops after %1$@"
+          }
+        }
+      }
+    },
+    "schedule.default.saved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Workspace schedule saved."
+          }
+        }
+      }
+    },
+    "schedule.default.scope": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scope"
+          }
+        }
+      }
+    },
+    "schedule.default.search": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search workspaces"
+          }
+        }
+      }
+    },
+    "schedule.default.severalTimes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "several times"
+          }
+        }
+      }
+    },
+    "schedule.default.start": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starts at %1$@ %2$@. Stops after the template default."
+          }
+        }
+      }
+    },
+    "schedule.default.startStop": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starts at %1$@ %2$@ and stops after %3$@."
+          }
+        }
+      }
+    },
+    "schedule.default.stop": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No autostart defined. Stops %1$@ after you start a workspace."
+          }
+        }
+      }
+    },
+    "schedule.default.stopAfter": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop after"
+          }
+        }
+      }
+    },
+    "schedule.default.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Workspace schedule"
+          }
+        }
+      }
+    },
     "schedule.extendFailed": {
       "extractionState": "manual",
       "localizations": {

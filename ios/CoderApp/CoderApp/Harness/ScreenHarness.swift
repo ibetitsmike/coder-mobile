@@ -594,6 +594,7 @@ enum ScreenHarness {
             AnyView(HarnessWorkspaces(variant: .detail("coder-dev-jordan"), sharing: HarnessSharing(fixture: .readOnlyDisabled, opens: false)))
         },
         Route(ids: HarnessSchedule.screenIDs) { id in HarnessSchedule.screen(id) },
+        Route(ids: DefaultScheduleHarness.screenIDs) { id in DefaultScheduleHarness.screen(id) },
         Route(ids: ["DuoOpen-WorkspaceSharing"]) { _ in
             AnyView(HarnessRegular(variant: .workspaces, sharing: HarnessSharing(fixture: .shared, opens: false)))
         },

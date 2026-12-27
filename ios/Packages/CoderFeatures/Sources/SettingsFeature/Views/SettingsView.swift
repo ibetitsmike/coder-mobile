@@ -16,6 +16,7 @@ public struct SettingsView: View {
         case voice
         case notifications
         case workspaceProxy
+        case workspaceSchedule
         case inbox
     }
 
@@ -30,6 +31,9 @@ public struct SettingsView: View {
     let proxies: WorkspaceProxyModel?
     /// Nil hides the Inbox row.
     let inbox: InboxModel?
+    /// The page of the account's default workspace schedule, which WorkspacesFeature owns.
+    /// Nil hides the row.
+    let workspaceSchedule: (() -> AnyView)?
     let onOpenInboxLink: (InboxLink) -> Void
     /// The inbox's settings button; nil hides it.
     let onOpenNotificationSettings: (() -> Void)?
@@ -66,6 +70,7 @@ public struct SettingsView: View {
         usage: UsageIndicatorModel? = nil,
         proxies: WorkspaceProxyModel? = nil,
         inbox: InboxModel? = nil,
+        workspaceSchedule: (() -> AnyView)? = nil,
         onOpenInboxLink: @escaping (InboxLink) -> Void = { _ in },
         onOpenNotificationSettings: (() -> Void)? = nil,
         isConnected: Bool?,
@@ -85,6 +90,7 @@ public struct SettingsView: View {
         self.usage = usage
         self.proxies = proxies
         self.inbox = inbox
+        self.workspaceSchedule = workspaceSchedule
         self.onOpenInboxLink = onOpenInboxLink
         self.onOpenNotificationSettings = onOpenNotificationSettings
         self.isConnected = isConnected
@@ -121,6 +127,14 @@ public struct SettingsView: View {
                 .surfaceListRow(minHeight: 48, background: rowBackground(.deployments))
                 if let proxies, proxies.offersChoice {
                     proxyRow(proxies)
+                }
+                if workspaceSchedule != nil {
+                    routeLink(.workspaceSchedule) {
+                        Text(L10n.string("settings.workspace_schedule"))
+                            .coderTextStyle(.rowTitle, size: 15)
+                            .foregroundStyle(CoderColor.contentPrimary)
+                    }
+                    .surfaceListRow(minHeight: 48, background: rowBackground(.workspaceSchedule))
                 }
                 if let usage, usage.hasUsage {
                     usageRow(usage)
@@ -318,6 +332,8 @@ public struct SettingsView: View {
             if let proxies {
                 WorkspaceProxyListView(model: proxies)
             }
+        case .workspaceSchedule:
+            if let workspaceSchedule { workspaceSchedule() }
         case .inbox:
             if let inbox {
                 InboxView(
