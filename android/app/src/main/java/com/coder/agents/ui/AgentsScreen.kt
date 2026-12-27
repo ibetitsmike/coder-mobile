@@ -757,10 +757,11 @@ internal fun ChatItem(row: ChatSummary, now: Instant, onChat: (String) -> Unit, 
     stale: Boolean = false, kept: Set<String>? = null) {
     val current = row.id == selectedId
     val available = row.id !in actions.pending
+    val online by actions.source.online.collectAsState()
     val expanded = if (row.children.isEmpty()) null else expansion?.isExpanded(row.id)
     val options = row.actions(actions.source.userId, current, expanded, listRow)
     val shortcuts = if (!available) emptyList() else buildList {
-        options.filter { row.enabled(it) }.forEach { action ->
+        options.filter { row.enabled(it, online) }.forEach { action ->
             add(CustomAccessibilityAction(action.label(row.children.size)) { actions.show(row.id, action, fromList = listRow); true })
         }
         // WCAG 2.5.7: Move up and Move down are the single-pointer alternative
@@ -804,7 +805,7 @@ internal fun ChatItem(row: ChatSummary, now: Instant, onChat: (String) -> Unit, 
     val leading = if (listRow) options.filter { it == ChatAction.MarkRead || it == ChatAction.MarkUnread } else emptyList()
     val trailing = if (listRow) listOf(ChatAction.Archive, ChatAction.Pin, ChatAction.Unpin).filter { it in options } else emptyList()
     SwipeActions(actions.swiped == row.id, { actions.swiped = row.id.takeIf { _ -> it } }, leading, trailing,
-        enabled = { available && row.enabled(it) }, onAction = { actions.show(row.id, it, fromList = true) }) {
+        enabled = { available && row.enabled(it, online) }, onAction = { actions.show(row.id, it, fromList = true) }) {
         Row(background, verticalAlignment = Alignment.CenterVertically) {
             LiveRow(content, Modifier.weight(1f).then(modifier)) { ChatRow(it, pane, hasDisclosure = expanded != null) }
             if (expansion != null && expanded != null) {

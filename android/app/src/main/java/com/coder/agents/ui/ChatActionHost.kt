@@ -120,6 +120,7 @@ internal fun ChatActionHost(
     val page by rememberUpdatedState(pageFeed)
     val active by rememberUpdatedState(conversation)
     val source = state.source
+    val online by source.online.collectAsState()
     val openWindow = LocalOpenWindow.current
     val openWorkspace by rememberUpdatedState(onOpenWorkspace)
     val leave by rememberUpdatedState(onLeave)
@@ -200,8 +201,13 @@ internal fun ChatActionHost(
     val options = chat?.actions(source.userId, current != null, expanded, target.fromList, shareAllowed,
         windows = openWindow != null)
         .orEmpty().withPinMoves(moves)
-    if (chat == null || action != null && (action !in options || !chat.enabled(action))) {
-        LaunchedEffect(target) { state.dismiss() }
+    if (chat == null || action != null && (action !in options || !chat.enabled(action, online))) {
+        LaunchedEffect(target) {
+            state.dismiss()
+            if (!online && action != null && action in options && chat?.enabled(action) == true) scope.launch {
+                state.snackbar.showSnackbar(resources.getString(R.string.offline_action))
+            }
+        }
         return
     }
     fun write(edit: ChatEdit) {
@@ -237,7 +243,7 @@ internal fun ChatActionHost(
                 state.dismiss()
                 current.submit(Submission.Interrupt)
             }) else null
-            ChatActions(chat, subtitle, project, pr, options, { state.show(id, it, target.fromList) }, state::dismiss, stop)
+            ChatActions(chat, subtitle, project, pr, options, { state.show(id, it, target.fromList) }, state::dismiss, stop, online = online)
         }
         ChatAction.ShowSubagents, ChatAction.HideSubagents -> LaunchedEffect(target) {
             state.dismiss()
