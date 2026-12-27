@@ -662,6 +662,24 @@ class ConversationCopyTest {
         }
     }
 
+    @Test fun `a retry does not keep counting down after disconnection`() = runBlocking {
+        val feed = feed(loadRecord = { 200 to titled("Current", "running") }) { 200 to copyPage().toString() }
+        withTimeout(10000) {
+            val job = launch { feed.run() }
+            try {
+                val socket = openRunningChat(feed)
+                socket.listener.onMessage(socket,
+                    """[{"type":"retry","retry":{"attempt":0,"error":" temporary "}}]""")
+                feed.view.first { it.history?.retry != null }
+                loseConnection(socket)
+                val lost = withTimeout(5000) { feed.view.first { it.copiedAt != null } }
+                assertNull(lost.history?.retry)
+            } finally {
+                job.cancelAndJoin()
+            }
+        }
+    }
+
     @Test fun `a chat that is back online is live again`() = runBlocking {
         val reads = AtomicInteger()
         val refreshed = CountDownLatch(1)

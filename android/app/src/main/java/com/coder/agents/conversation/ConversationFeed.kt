@@ -801,7 +801,7 @@ internal class ConversationFeed(
     // The last known state stays on screen, but nothing in it looks live.
     private fun ConversationView.disconnected() = if (copiedAt != null) this else copy(copiedAt = Instant.now(),
         record = record?.copy(status = status ?: record.status),
-        history = history?.copy(status = null, subagentStatus = emptyMap()))
+        history = history?.copy(status = null, subagentStatus = emptyMap(), retry = null))
 
     private suspend fun record(): ChatRecord {
         val chat = JSONObject(session.get(requests.chat))
