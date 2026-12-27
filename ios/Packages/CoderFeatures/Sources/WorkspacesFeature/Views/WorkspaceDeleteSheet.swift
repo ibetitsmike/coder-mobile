@@ -13,6 +13,7 @@ struct WorkspaceDeleteSheet: View {
     @State private var submittedInvalid = false
     @FocusState private var isFocused: Bool
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.isOffline) private var isOffline
 
     private static let docsURL = URL(string: "https://coder.com/docs/workspaces/workspace-management#workspace-resources")!
 
@@ -73,7 +74,7 @@ struct WorkspaceDeleteSheet: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button(L10n.string("delete.confirm"), role: .destructive, action: confirm)
                         .tint(CoderColor.destructive)
-                        .disabled(!isConfirmed)
+                        .disabled(!isConfirmed || isOffline)
                 }
             }
         }
@@ -119,6 +120,7 @@ struct WorkspaceDeleteSheet: View {
     }
 
     private func confirm() {
+        guard !isOffline else { return }
         actions.confirmDelete(prompt, typedName: typedName, orphan: orphan)
     }
 }

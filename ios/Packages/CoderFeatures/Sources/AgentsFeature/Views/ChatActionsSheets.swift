@@ -125,6 +125,7 @@ struct MoveToProjectSheet: View {
     let chat: Chat
     let actions: ChatActionsModel
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.isOffline) private var isOffline
 
     var body: some View {
         NavigationStack {
@@ -139,6 +140,7 @@ struct MoveToProjectSheet: View {
                         } label: {
                             Label(L10n.string("move.remove"), systemImage: "folder.badge.minus")
                         }
+                        .disabled(isOffline)
                     }
                 }
             }
@@ -178,6 +180,7 @@ struct MoveToProjectSheet: View {
                         }
                     }
                 }
+                .disabled(isOffline)
                 .accessibilityAddTraits(isCurrent ? .isSelected : [])
             }
         } else if let error = actions.projectsState.error {
@@ -196,6 +199,7 @@ struct ArchiveAndDeleteSheet: View {
     let actions: ChatActionsModel
     @State private var typedName = ""
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.isOffline) private var isOffline
 
     private var name: String { confirmation.workspace.deletionName(viewerID: actions.currentUserID) }
     private var canDelete: Bool { typedName == name }
@@ -238,7 +242,7 @@ struct ArchiveAndDeleteSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(L10n.string("delete.confirm"), role: .destructive, action: confirm)
-                        .disabled(!canDelete)
+                        .disabled(!canDelete || isOffline)
                 }
             }
         }
@@ -246,7 +250,7 @@ struct ArchiveAndDeleteSheet: View {
     }
 
     private func confirm() {
-        guard canDelete else { return }
+        guard !isOffline, canDelete else { return }
         actions.confirmArchiveAndDelete(confirmation)
     }
 }

@@ -9,6 +9,7 @@ struct WorkspaceSharingSheet: View {
     @Bindable var model: WorkspaceSharingModel
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.isOffline) private var isOffline
 
     var body: some View {
         NavigationStack {
@@ -157,7 +158,7 @@ struct WorkspaceSharingSheet: View {
                     }
                 }
             }
-            .disabled(!model.canAdd)
+            .disabled(!model.canAdd || isOffline)
         } footer: {
             if let description = WorkspaceSharingModel.roleDescription(model.newRole) {
                 Text(description)
@@ -229,7 +230,7 @@ struct WorkspaceSharingSheet: View {
             ProgressView()
         }
         if model.canManage {
-            RoleMenu(name: name, role: role, isDisabled: model.isChangePending, setRole: setRole, remove: remove)
+            RoleMenu(name: name, role: role, isDisabled: model.isChangePending || isOffline, setRole: setRole, remove: remove)
         } else {
             Text(verbatim: WorkspaceSharingModel.roleLabel(role))
                 .coderTextStyle(.callout)

@@ -34,6 +34,21 @@ struct WorkspaceOfflineTests {
         #expect(!actions.canDelete(workspace))
     }
 
+    @Test("An open question sends nothing")
+    func anOpenQuestionSendsNothing() throws {
+        let workspace = try Fixture.workspace { $0.latestBuild.status = .running }
+        let log = CallLog()
+        let (actions, _) = harness(workspace, service: stubService(workspace, log: log))
+        actions.perform(.stop, on: workspace, surface: .list)
+        let confirmation = try #require(actions.confirmation)
+        #expect(log.calls.isEmpty)
+        actions.isServerUnreachable = { true }
+        actions.confirm(confirmation)
+        #expect(log.calls.isEmpty)
+        #expect(actions.toast?.text == "You're offline")
+        #expect(actions.toast?.style == .error)
+    }
+
     @Test("Offline the page shows the list's row")
     func offlineThePageShowsTheListsRow() async throws {
         let workspace = try Fixture.workspace()

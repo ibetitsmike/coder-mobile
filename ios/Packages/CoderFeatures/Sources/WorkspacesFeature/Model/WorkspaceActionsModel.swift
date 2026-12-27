@@ -477,6 +477,10 @@ public final class WorkspaceActionsModel {
     }
 
     private func run(_ command: WorkspaceCommand, on workspace: Workspace, surface: WorkspaceActionSurface) {
+        guard !isOffline else {
+            show(.error, L10n.string("offline.action"))
+            return
+        }
         switch command {
         case .delete: return // `confirmDelete` sends it.
         case .start:

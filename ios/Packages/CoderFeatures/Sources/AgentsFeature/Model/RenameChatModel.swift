@@ -39,10 +39,10 @@ public final class RenameChatModel: Identifiable {
 
     public var canSave: Bool {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        return !trimmed.isEmpty && trimmed != chat.title && !isRenaming && !isGenerating && !isTyping
+        return !trimmed.isEmpty && trimmed != chat.title && !isRenaming && !isGenerating && !isTyping && actions?.isOffline() != true
     }
 
-    public var canGenerate: Bool { !isRenaming && !isGenerating && !isTyping }
+    public var canGenerate: Bool { !isRenaming && !isGenerating && !isTyping && actions?.isOffline() != true }
     public var isInputDisabled: Bool { isRenaming || isGenerating }
 
     /// The user typed: stop the generated typing and clear its error.
@@ -76,6 +76,7 @@ public final class RenameChatModel: Identifiable {
 
     /// Returns true when the dialog should close.
     public func save() async -> Bool {
+        guard actions?.isOffline() != true else { return false }
         if isTyping {
             cancelTyping()
             return false

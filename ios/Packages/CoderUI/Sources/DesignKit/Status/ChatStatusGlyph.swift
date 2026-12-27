@@ -5,6 +5,8 @@ import UIKit
 extension EnvironmentValues {
     /// The server has not confirmed the statuses on screen, so none may look live (DECISIONS.md P82).
     @Entry public var isStatusStale = false
+    /// The server cannot be reached, so nothing can be sent (DECISIONS.md P82).
+    @Entry public var isOffline = false
 }
 
 /// Display treatment of a `ChatStatus` (docs/09 Chat status, docs/06 section 3.2,
