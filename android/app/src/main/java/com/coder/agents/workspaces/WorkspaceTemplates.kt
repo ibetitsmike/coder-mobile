@@ -18,6 +18,8 @@ import org.json.JSONObject
 internal class WorkspaceTemplates(
     private val origin: HttpUrl,
     private val userId: String,
+    private val read: (String) -> String? = { null },
+    private val save: (String, String?) -> Unit = { _, _ -> },
     private val decoding: CoroutineDispatcher = Dispatchers.Default,
     private val send: suspend (Request) -> String,
 ) {
@@ -27,6 +29,10 @@ internal class WorkspaceTemplates(
         private set
     var failure by mutableStateOf<Exception?>(null)
         private set
+    private var remembered by mutableStateOf(read(createsKey) == "true")
+
+    val creates: Boolean
+        get() = all?.isNotEmpty() ?: remembered
 
     suspend fun refresh() {
         try {
@@ -51,6 +57,8 @@ internal class WorkspaceTemplates(
                 all = emptyList()
                 denied = false
             }
+            remembered = creates
+            save(createsKey, remembered.toString())
             failure = null
         } catch (e: CancellationException) {
             throw e
@@ -64,6 +72,15 @@ internal class WorkspaceTemplates(
     }
 
     fun offers(organization: String?): Boolean = !of(organization).isNullOrEmpty()
+
+    fun forget() {
+        remembered = false
+        save(createsKey, null)
+    }
+
+    companion object {
+        const val createsKey = "workspaces.creates"
+    }
 }
 
 internal fun CreatableTemplate.matches(query: String): Boolean {
