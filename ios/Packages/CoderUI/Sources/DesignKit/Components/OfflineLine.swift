@@ -11,8 +11,10 @@ public struct OfflineLine: View {
 
     public nonisolated static func text(savedAt: Date?, now: Date) -> String {
         guard let savedAt else { return DK.string("offline.line") }
-        let referenceDate = now.timeIntervalSince(savedAt) < 1 ? now.addingTimeInterval(-1) : savedAt
-        let style = Date.AnchoredRelativeFormatStyle(anchor: referenceDate, presentation: .numeric, unitsStyle: .wide)
+        if now.timeIntervalSince(savedAt) < 60 {
+            return DK.string("offline.saved.recently")
+        }
+        let style = Date.AnchoredRelativeFormatStyle(anchor: savedAt, presentation: .numeric, unitsStyle: .wide)
         return DK.format("offline.saved", style.format(now))
     }
 

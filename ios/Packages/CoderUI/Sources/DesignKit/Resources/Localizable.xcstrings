@@ -386,6 +386,17 @@
         }
       }
     },
+    "offline.saved.recently": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Offline. Saved less than a minute ago."
+          }
+        }
+      }
+    },
     "pr.closed": {
       "extractionState": "manual",
       "localizations": {

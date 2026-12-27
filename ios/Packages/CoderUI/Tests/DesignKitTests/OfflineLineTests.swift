@@ -23,14 +23,20 @@ struct OfflineLineTests {
         #expect(OfflineLine.text(savedAt: savedAt, now: now) == "Offline. Saved 1 minute ago.")
     }
 
-    @Test("The same instant counts as one second ago")
-    func savedAtNow() {
-        #expect(OfflineLine.text(savedAt: now, now: now) == "Offline. Saved 1 second ago.")
+    @Test("59 seconds before gives the new text")
+    func savedFiftyNineSecondsAgo() {
+        let savedAt = now.addingTimeInterval(-59)
+        #expect(OfflineLine.text(savedAt: savedAt, now: now) == "Offline. Saved less than a minute ago.")
     }
 
-    @Test("A future confirmation counts as one second ago")
+    @Test("The same instant gives the new text")
+    func savedAtNow() {
+        #expect(OfflineLine.text(savedAt: now, now: now) == "Offline. Saved less than a minute ago.")
+    }
+
+    @Test("A future confirmation gives the new text")
     func savedInFuture() {
         let savedAt = now.addingTimeInterval(60 * 60)
-        #expect(OfflineLine.text(savedAt: savedAt, now: now) == "Offline. Saved 1 second ago.")
+        #expect(OfflineLine.text(savedAt: savedAt, now: now) == "Offline. Saved less than a minute ago.")
     }
 }
