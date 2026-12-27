@@ -37,6 +37,14 @@ internal sealed interface AutomationTarget {
     data object Unknown : AutomationTarget
 }
 
+internal sealed interface AutomationDetail {
+    data class NextRun(val at: Instant) : AutomationDetail
+    data class FirstRun(val at: Instant) : AutomationDetail
+    data object NoUpcomingRun : AutomationDetail
+    data object Paused : AutomationDetail
+    data object Ended : AutomationDetail
+}
+
 internal data class Automation(
     val id: String,
     val organizationId: String,
@@ -51,12 +59,23 @@ internal data class Automation(
     val cron: String? = null,
     val zone: String? = null,
     val eventName: String? = null,
+    val eventEnded: Boolean = false,
     val nextRun: Instant? = null,
     val nextRuns: List<Instant> = emptyList(),
     val lastRun: AutomationRun? = null,
     val createdAt: Instant? = null,
     val updatedAt: Instant? = null,
 )
+
+internal fun Automation.detail(): AutomationDetail? {
+    if (kind == AutomationKind.Unknown) return null
+    if (!enabled) return AutomationDetail.Paused
+    if (kind == AutomationKind.Event) {
+        return if (eventEnded) AutomationDetail.Ended else null
+    }
+    val at = nextRun ?: return AutomationDetail.NoUpcomingRun
+    return if (lastRun == null) AutomationDetail.FirstRun(at) else AutomationDetail.NextRun(at)
+}
 
 private fun JSONObject.string(key: String): String? = opt(key) as? String
 private fun JSONObject.stringOrEmpty(key: String): String = string(key).orEmpty()
@@ -132,6 +151,7 @@ internal fun decodeAutomation(row: JSONObject): Automation? {
         cron = row.string("schedule_cron"),
         zone = row.string("schedule_time_zone"),
         eventName = event?.string("event_name"),
+        eventEnded = event?.string("state") == "terminated",
         nextRun = row.time("schedule_next_run_at"),
         nextRuns = nextRuns,
         lastRun = decodeRun(row.optJSONObject("last_run")),

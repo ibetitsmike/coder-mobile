@@ -48,13 +48,12 @@ internal fun automationPermissions(origin: HttpUrl, automations: List<Automation
 
 internal fun decodeAutomationPermissions(body: String, automations: List<Automation>): Map<String, AutomationAccess> {
     val answer = JSONObject(body)
-    val values = answer.optJSONObject("checks") ?: answer
     return automations.distinctBy { it.ownerId to it.organizationId }.associate { automation ->
         val prefix = "${automation.ownerId}:${automation.organizationId}"
         prefix to AutomationAccess(
-            run = values.optBoolean("$prefix:run"),
-            update = values.optBoolean("$prefix:update"),
-            delete = values.optBoolean("$prefix:delete"),
+            run = answer.optBoolean("$prefix:run"),
+            update = answer.optBoolean("$prefix:update"),
+            delete = answer.optBoolean("$prefix:delete"),
         )
     }
 }

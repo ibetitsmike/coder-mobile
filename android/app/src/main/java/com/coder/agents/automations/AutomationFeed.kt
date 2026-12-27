@@ -6,7 +6,6 @@ import androidx.compose.runtime.setValue
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.wire.Organization
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -15,13 +14,16 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import okhttp3.HttpUrl
 import okhttp3.Request
+import org.json.JSONException
+import org.json.JSONObject
 
-private data class RefreshKey(val filter: AutomationFilter, val organization: String?, val revision: Long)
-private class RefreshFlight {
-    val done = CompletableDeferred<Unit>()
+private class Pass {
+    val lock = Mutex()
+    var done = 0
 }
 
 private data class OrganizationResult(
+    val filter: AutomationFilter,
     val organization: Organization,
     val rows: List<Automation>?,
     val failure: Exception?,
@@ -33,86 +35,127 @@ private data class AccessResult(
     val failure: Exception?,
 )
 
+private val organizationOrder = Comparator<Organization> { left, right ->
+    if (left.default != right.default) right.default.compareTo(left.default)
+    else String.CASE_INSENSITIVE_ORDER.compare(left.name, right.name)
+}
+
 internal class AutomationFeed(
     private val origin: HttpUrl,
-    viewer: String,
     private val send: suspend (Request) -> String,
     organizations: suspend () -> List<Organization>,
 ) {
+    sealed interface Found {
+        data class Row(val automation: Automation) : Found
+        data object Deleted : Found
+        data object Unavailable : Found
+    }
+
     private val organizationsSource = organizations
     var organizations by mutableStateOf<List<Organization>>(emptyList())
         private set
-    var rows by mutableStateOf<List<Automation>>(emptyList())
-        private set
-    var failures by mutableStateOf<Map<String, Exception>>(emptyMap())
-        private set
-    var loaded by mutableStateOf(false)
-        private set
-    var unavailable by mutableStateOf(false)
+    var organizationsFailure by mutableStateOf<Exception?>(null)
         private set
     var access by mutableStateOf<Map<String, AutomationAccess>>(emptyMap())
         private set
     var accessFailure by mutableStateOf<Exception?>(null)
         private set
 
-    private val filterState = mutableStateOf(AutomationFilter())
-    var filter: AutomationFilter
-        get() = filterState.value
-        private set(value) {
-            filterState.value = value
-        }
+    private var organizationsLoaded by mutableStateOf(false)
+        private set
+    private var results by mutableStateOf<Map<String, OrganizationResult>>(emptyMap())
+        private set
 
-    private val organizationState = mutableStateOf<String?>(null)
-    var organization: String?
-        get() = organizationState.value
+    private var pass = Pass()
+
+    var filter: AutomationFilter = AutomationFilter()
         set(value) {
-            if (organizationState.value == value) return
-            organizationState.value = value
-            invalidateList()
-            publishRows()
+            if (field == value) return
+            field = value
+            pass = Pass()
         }
 
-    private val organizationsLock = Mutex()
-    private var organizationsCache: List<Organization>? = null
-    private var rowsByOrganization: Map<String, List<Automation>> = emptyMap()
-    private var answered: Set<String> = emptySet()
-    private var missing: Set<String> = emptySet()
-    private var revision = 0L
-    private val flights = mutableMapOf<RefreshKey, RefreshFlight>()
+    var organization: String? = null
+        set(value) {
+            if (field == value) return
+            field = value
+            pass = Pass()
+        }
+
+    private val shownOrganizations: List<Organization>
+        get() = organizations.filter { organization == null || it.id == organization }
+
+    private fun hasResultsFor(filter: AutomationFilter) = results.values.any { it.filter == filter }
+
+    val rows: List<Automation>
+        get() {
+            val current = hasResultsFor(filter)
+            return shownOrganizations.flatMap { organization ->
+                val result = results[organization.id] ?: return@flatMap emptyList()
+                if (current && result.filter != filter) emptyList() else result.rows.orEmpty()
+            }
+        }
+
+    val failures: Map<String, Exception>
+        get() {
+            val current = hasResultsFor(filter)
+            return buildMap {
+                for ((id, result) in results) {
+                    val failure = result.failure ?: continue
+                    if (!current || result.filter == filter) put(id, failure)
+                }
+            }
+        }
+
+    val loaded: Boolean
+        get() = organizationsLoaded && organizationsFailure == null && shownOrganizations.all {
+            results[it.id]?.filter == filter
+        }
+
+    val unavailable: Boolean
+        get() {
+            val shown = shownOrganizations
+            return shown.isNotEmpty() && shown.all {
+                results[it.id]?.let { result -> result.filter == filter && result.missing } == true
+            }
+        }
 
     private fun pair(automation: Automation) = "${automation.ownerId}:${automation.organizationId}"
 
-    private fun currentKey() = RefreshKey(filter, organization, revision)
-
-    private fun isCurrent(key: RefreshKey) = revision == key.revision && filter == key.filter && organization == key.organization
-
-    private fun invalidateList() {
-        revision++
-        answered = emptySet()
-        missing = emptySet()
-        loaded = false
-        unavailable = false
+    private suspend fun organizationsFor(mine: Pass): List<Organization>? {
+        val previous = organizations
+        val all = try {
+            organizationsSource().sortedWith(organizationOrder)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (pass !== mine) return null
+            if (previous.isEmpty()) {
+                organizationsFailure = e
+                return null
+            }
+            previous.sortedWith(organizationOrder)
+        }
+        if (pass !== mine) return null
+        organizations = all
+        organizationsFailure = null
+        organizationsLoaded = true
+        return all
     }
 
-    private fun publishRows() {
-        rows = organizations.filter { organization == null || it.id == organization }
-            .flatMap { rowsByOrganization[it.id].orEmpty() }
-    }
-
-    private suspend fun organizationsOnce(): List<Organization> = organizationsLock.withLock {
-        organizationsCache ?: organizationsSource().also { organizationsCache = it }
-    }
-
-    private suspend fun readOrganization(organization: Organization, filter: AutomationFilter): OrganizationResult = try {
+    private suspend fun readOrganization(
+        organization: Organization,
+        filter: AutomationFilter,
+    ): OrganizationResult = try {
         val request = AutomationRequests(origin, organization.id).list(filter)
-        OrganizationResult(organization, decodeAutomations(send(request)), null)
+        OrganizationResult(filter, organization, decodeAutomations(send(request)), null)
     } catch (e: CancellationException) {
         throw e
     } catch (e: HttpFailure) {
-        if (e.status == 404) OrganizationResult(organization, emptyList(), null, missing = true)
-        else OrganizationResult(organization, null, e)
+        if (e.status == 404) OrganizationResult(filter, organization, emptyList(), null, missing = true)
+        else OrganizationResult(filter, organization, null, e)
     } catch (e: Exception) {
-        OrganizationResult(organization, null, e)
+        OrganizationResult(filter, organization, null, e)
     }
 
     private suspend fun requestAccess(automations: List<Automation>): AccessResult = try {
@@ -124,92 +167,8 @@ internal class AutomationFeed(
         AccessResult(emptyMap(), e)
     }
 
-    private suspend fun runRefresh(key: RefreshKey, onlyOrganization: String?) {
-        val candidate = RefreshFlight()
-        val existing = synchronized(flights) {
-            flights[key] ?: candidate.also { flights[key] = it }
-        }
-        if (existing !== candidate) {
-            existing.done.await()
-            return
-        }
-        try {
-            load(key, onlyOrganization)
-        } finally {
-            synchronized(flights) {
-                if (flights[key] === candidate) flights.remove(key)
-            }
-            candidate.done.complete(Unit)
-        }
-    }
-
-    private suspend fun load(key: RefreshKey, onlyOrganization: String?) {
-        val allOrganizations = organizationsOnce()
-        if (!isCurrent(key)) return
-        val shown = allOrganizations.filter { key.organization == null || it.id == key.organization }
-        val targets = onlyOrganization?.let { id -> shown.filter { it.id == id } } ?: shown
-        val results = coroutineScope {
-            targets.map { organization -> async { readOrganization(organization, key.filter) } }.awaitAll()
-        }
-        if (!isCurrent(key)) return
-
-        val nextRowsByOrganization = rowsByOrganization.toMutableMap()
-        val nextFailures = failures.toMutableMap()
-        val nextAnswered = answered.toMutableSet()
-        val nextMissing = missing.toMutableSet()
-        for (result in results) {
-            val id = result.organization.id
-            nextAnswered += id
-            val failure = result.failure
-            if (failure != null) {
-                nextFailures[id] = failure
-                nextMissing -= id
-            } else {
-                nextFailures -= id
-                if (result.missing) nextMissing += id else nextMissing -= id
-                nextRowsByOrganization[id] = result.rows.orEmpty()
-            }
-        }
-        val nextRows = shown.flatMap { nextRowsByOrganization[it.id].orEmpty() }
-        val unknown = nextRows.filter { pair(it) !in access }.distinctBy { it.ownerId to it.organizationId }
-        val accessResult = if (unknown.isEmpty()) null else requestAccess(unknown)
-        val nextAccess = access.toMutableMap()
-        var nextAccessFailure = accessFailure
-        if (accessResult != null) {
-            val keys = unknown.map(::pair).toSet()
-            if (accessResult.failure == null) {
-                nextAccess.putAll(accessResult.values)
-                nextAccessFailure = null
-            } else {
-                keys.forEach(nextAccess::remove)
-                nextAccessFailure = accessResult.failure
-            }
-        }
-
-        // A filter or organization change makes every answer from the old list stale.
-        if (!isCurrent(key)) return
-        organizations = allOrganizations
-        rowsByOrganization = nextRowsByOrganization
-        failures = nextFailures
-        answered = nextAnswered
-        missing = nextMissing
-        rows = nextRows
-        loaded = shown.all { it.id in nextAnswered }
-        unavailable = shown.isNotEmpty() && shown.all { it.id in nextMissing }
-        access = nextAccess
-        accessFailure = nextAccessFailure
-    }
-
-    suspend fun refresh() = runRefresh(currentKey(), null)
-
-    suspend fun retry(organization: String) = runRefresh(currentKey(), organization)
-
-    suspend fun retryAccess() {
-        val key = currentKey()
-        val unknown = rows.filter { pair(it) !in access }.distinctBy { it.ownerId to it.organizationId }
-        if (unknown.isEmpty()) return
-        val result = requestAccess(unknown)
-        if (!isCurrent(key)) return
+    private fun applyAccess(mine: Pass, unknown: List<Automation>, result: AccessResult) {
+        if (pass !== mine) return
         val keys = unknown.map(::pair).toSet()
         if (result.failure == null) {
             access = access + result.values
@@ -220,20 +179,94 @@ internal class AutomationFeed(
         }
     }
 
-    suspend fun setFilter(filter: AutomationFilter) {
-        if (this.filter == filter) {
-            refresh()
-            return
+    private fun publishResult(mine: Pass, result: OrganizationResult) {
+        if (pass !== mine) return
+        val previous = results[result.organization.id]
+        val current = results.values.any { it.filter == result.filter }
+        val retained = if (result.failure != null && previous?.filter == result.filter) {
+            result.copy(rows = previous.rows, missing = false)
+        } else result
+        results = if (current) {
+            results + (result.organization.id to retained)
+        } else {
+            mapOf(result.organization.id to retained)
         }
-        this.filter = filter
-        invalidateList()
-        // Keep the old rows until the first answer for the new filter arrives.
-        refresh()
     }
 
-    suspend fun setOrganization(organization: String?) {
-        this.organization = organization
-        refresh()
+    private suspend fun load(mine: Pass, onlyOrganization: String? = null) {
+        val filter = this.filter
+        val selected = this.organization
+        val all = organizationsFor(mine) ?: return
+        if (pass !== mine) return
+        val shown = all.filter { selected == null || it.id == selected }
+        val targets = onlyOrganization?.let { id -> shown.filter { it.id == id } } ?: shown
+        coroutineScope {
+            targets.map { organization ->
+                async {
+                    val result = readOrganization(organization, filter)
+                    publishResult(mine, result)
+                }
+            }.awaitAll()
+        }
+        if (pass !== mine) return
+        val currentRows = shown.flatMap { organization ->
+            results[organization.id]?.takeIf { it.filter == filter }?.rows.orEmpty()
+        }
+        val unknown = currentRows.filter { pair(it) !in access }
+            .distinctBy { it.ownerId to it.organizationId }
+        if (unknown.isEmpty()) return
+        val result = requestAccess(unknown)
+        applyAccess(mine, unknown, result)
+    }
+
+    suspend fun refresh() {
+        val mine = pass
+        val done = mine.done
+        mine.lock.withLock {
+            if (mine.done != done || pass !== mine) return
+            load(mine)
+            mine.done++
+        }
+    }
+
+    suspend fun retry(organization: String) {
+        val mine = pass
+        val done = mine.done
+        mine.lock.withLock {
+            if (mine.done != done || pass !== mine) return
+            load(mine, organization)
+        }
+    }
+
+    suspend fun retryAccess() {
+        val mine = pass
+        val done = mine.done
+        mine.lock.withLock {
+            if (mine.done != done || pass !== mine) return
+            val unknown = rows.filter { pair(it) !in access }
+                .distinctBy { it.ownerId to it.organizationId }
+            if (unknown.isEmpty()) return
+            val result = requestAccess(unknown)
+            applyAccess(mine, unknown, result)
+        }
+    }
+
+    suspend fun find(organization: String, id: String): Found {
+        val requests = AutomationRequests(origin, organization)
+        try {
+            val automation = decodeAutomation(JSONObject(send(requests.get(id))))
+                ?: throw JSONException("Invalid automation")
+            return Found.Row(automation)
+        } catch (e: HttpFailure) {
+            if (e.status != 404) throw e
+        }
+        val listed = try {
+            decodeAutomations(send(requests.list()))
+        } catch (e: HttpFailure) {
+            if (e.status == 404) return Found.Unavailable
+            throw e
+        }
+        return listed.firstOrNull { it.id == id }?.let(Found::Row) ?: Found.Deleted
     }
 
     suspend fun poll() {

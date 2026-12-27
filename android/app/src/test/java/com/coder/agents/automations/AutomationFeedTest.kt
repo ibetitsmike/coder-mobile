@@ -40,7 +40,7 @@ class AutomationFeedTest {
     }
 
     private fun feed(organizations: List<Organization>, send: suspend (Request) -> String) =
-        AutomationFeed(origin, "viewer", send = send, organizations = { organizations })
+        AutomationFeed(origin, send = send, organizations = { organizations })
 
     @Test fun `one organization fails without losing the other rows`() = runTest {
         var failFirst = false
@@ -122,7 +122,8 @@ class AutomationFeedTest {
         blockOld = true
         val oldRefresh = backgroundScope.launch { feed.refresh() }
         runCurrent()
-        val change = backgroundScope.launch { feed.setFilter(AutomationFilter(search = "new")) }
+        feed.filter = AutomationFilter(search = "new")
+        val change = backgroundScope.launch { feed.refresh() }
         runCurrent()
         assertEquals(AutomationFilter(search = "new"), feed.filter)
         assertEquals(listOf("new"), feed.rows.map { it.id })
@@ -281,11 +282,215 @@ class AutomationFeedTest {
             }
         }
         val feed = feed(listOf(first, second), send)
-        feed.setOrganization(second.id)
-        assertEquals(listOf(second.id), requested)
-        assertEquals(listOf("second"), feed.rows.map { it.id })
-        feed.setOrganization(null)
-        assertEquals(listOf(second.id, first.id, second.id), requested)
+        feed.refresh()
+        assertEquals(listOf(first.id, second.id), requested)
         assertEquals(listOf("first", "second"), feed.rows.map { it.id })
+        feed.organization = second.id
+        assertEquals(listOf("second"), feed.rows.map { it.id })
+        assertEquals(listOf(first.id, second.id), requested)
+        feed.refresh()
+        assertEquals(listOf(first.id, second.id, second.id), requested)
+        assertEquals(listOf("second"), feed.rows.map { it.id })
+        feed.organization = null
+        assertEquals(listOf("first", "second"), feed.rows.map { it.id })
+        assertEquals(listOf(first.id, second.id, second.id), requested)
+        feed.refresh()
+        assertEquals(listOf(first.id, second.id, second.id, first.id, second.id), requested)
+        assertEquals(listOf("first", "second"), feed.rows.map { it.id })
+    }
+
+    @Test fun `one organization shows rows while another is still waiting`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        var accessCalls = 0
+        val send: suspend (Request) -> String = { request ->
+            when (request.url.encodedPath) {
+                "/api/v2/authcheck" -> {
+                    accessCalls++
+                    accessAnswer(request)
+                }
+                path(first.id) -> rows(row("first", first.id))
+                path(second.id) -> {
+                    gate.await()
+                    rows(row("second", second.id))
+                }
+                else -> error(request.url.toString())
+            }
+        }
+        val feed = feed(listOf(first, second), send)
+        val refresh = backgroundScope.launch { feed.refresh() }
+        runCurrent()
+        assertEquals(listOf("first"), feed.rows.map { it.id })
+        assertFalse(feed.loaded)
+        assertEquals(0, accessCalls)
+        gate.complete(Unit)
+        refresh.join()
+        runCurrent()
+        assertEquals(listOf("first", "second"), feed.rows.map { it.id })
+        assertTrue(feed.loaded)
+        assertEquals(1, accessCalls)
+    }
+
+    @Test fun `organization request failure is stored and a later refresh recovers`() = runTest {
+        var failOrganizations = true
+        val send: suspend (Request) -> String = { request ->
+            when (request.url.encodedPath) {
+                "/api/v2/authcheck" -> accessAnswer(request)
+                path(first.id) -> rows(row("row", first.id))
+                else -> error(request.url.toString())
+            }
+        }
+        val feed = AutomationFeed(origin, send = send, organizations = {
+            if (failOrganizations) throw IOException("organizations offline")
+            listOf(first)
+        })
+        feed.refresh()
+        assertTrue(feed.organizationsFailure is IOException)
+        assertTrue(feed.rows.isEmpty())
+        assertFalse(feed.loaded)
+        failOrganizations = false
+        feed.refresh()
+        assertNull(feed.organizationsFailure)
+        assertEquals(listOf("row"), feed.rows.map { it.id })
+        assertTrue(feed.loaded)
+    }
+
+    @Test fun `organization request failure keeps known organizations`() = runTest {
+        var failOrganizations = false
+        var organizationCalls = 0
+        var value = "before"
+        val send: suspend (Request) -> String = { request ->
+            when (request.url.encodedPath) {
+                "/api/v2/authcheck" -> accessAnswer(request)
+                path(first.id) -> rows(row(value, first.id))
+                else -> error(request.url.toString())
+            }
+        }
+        val feed = AutomationFeed(origin, send = send, organizations = {
+            organizationCalls++
+            if (failOrganizations) throw IOException("organizations offline")
+            listOf(first)
+        })
+        feed.refresh()
+        failOrganizations = true
+        value = "after"
+        feed.refresh()
+        assertEquals(2, organizationCalls)
+        assertNull(feed.organizationsFailure)
+        assertEquals(listOf("after"), feed.rows.map { it.id })
+    }
+
+    @Test fun `first answer for a new filter removes old rows on failure`() = runTest {
+        var newFilter = false
+        val send: suspend (Request) -> String = { request ->
+            when (request.url.encodedPath) {
+                "/api/v2/authcheck" -> accessAnswer(request)
+                path(first.id) -> {
+                    if (newFilter) throw IOException("new filter failed")
+                    rows(row("old", first.id))
+                }
+                else -> error(request.url.toString())
+            }
+        }
+        val feed = feed(listOf(first), send)
+        feed.refresh()
+        assertEquals(listOf("old"), feed.rows.map { it.id })
+        newFilter = true
+        feed.filter = AutomationFilter(search = "new")
+        assertEquals(listOf("old"), feed.rows.map { it.id })
+        feed.refresh()
+        assertTrue(feed.rows.isEmpty())
+        assertTrue(feed.failures[first.id] is IOException)
+    }
+
+    @Test fun `a canceled first refresh lets the second refresh load`() = runTest {
+        val firstGate = CompletableDeferred<Unit>()
+        var listCalls = 0
+        val send: suspend (Request) -> String = { request ->
+            when (request.url.encodedPath) {
+                "/api/v2/authcheck" -> accessAnswer(request)
+                path(first.id) -> {
+                    listCalls++
+                    if (listCalls == 1) firstGate.await()
+                    rows(row("row-$listCalls", first.id))
+                }
+                else -> error(request.url.toString())
+            }
+        }
+        val feed = feed(listOf(first), send)
+        val firstRefresh = backgroundScope.launch { feed.refresh() }
+        runCurrent()
+        val secondRefresh = backgroundScope.launch { feed.refresh() }
+        runCurrent()
+        assertEquals(1, listCalls)
+        firstRefresh.cancelAndJoin()
+        runCurrent()
+        secondRefresh.join()
+        runCurrent()
+        assertEquals(2, listCalls)
+        assertEquals(listOf("row-2"), feed.rows.map { it.id })
+    }
+
+    @Test fun `default organization is first and names ignore case`() = runTest {
+        val default = Organization("default", "Zulu", true)
+        val alpha = Organization("alpha", "alpha", false)
+        val beta = Organization("beta", "Beta", false)
+        val send: suspend (Request) -> String = { request ->
+            when (request.url.encodedPath) {
+                "/api/v2/authcheck" -> accessAnswer(request)
+                path(default.id) -> rows(row("default-row", default.id))
+                path(alpha.id) -> rows(row("alpha-row", alpha.id))
+                path(beta.id) -> rows(row("beta-row", beta.id))
+                else -> error(request.url.toString())
+            }
+        }
+        val feed = feed(listOf(beta, alpha, default), send)
+        feed.refresh()
+        assertEquals(listOf(default, alpha, beta), feed.organizations)
+        assertEquals(listOf("default-row", "alpha-row", "beta-row"), feed.rows.map { it.id })
+    }
+
+    @Test fun `find returns a row or distinguishes deleted and unavailable`() = runTest {
+        var getMissing = false
+        var listMode = 0
+        val send: suspend (Request) -> String = { request ->
+            when (request.url.encodedPath) {
+                "${path(first.id)}/row" -> {
+                    if (getMissing) throw HttpFailure(404)
+                    row("row", first.id).toString()
+                }
+                path(first.id) -> when (listMode) {
+                    0 -> rows(row("row", first.id))
+                    1 -> rows(row("other", first.id))
+                    else -> throw HttpFailure(404)
+                }
+                else -> error(request.url.toString())
+            }
+        }
+        val feed = feed(listOf(first), send)
+        val direct = feed.find(first.id, "row") as AutomationFeed.Found.Row
+        assertEquals("row", direct.automation.id)
+        getMissing = true
+        val listed = feed.find(first.id, "row") as AutomationFeed.Found.Row
+        assertEquals("row", listed.automation.id)
+        listMode = 1
+        assertEquals(AutomationFeed.Found.Deleted, feed.find(first.id, "row"))
+        listMode = 2
+        assertEquals(AutomationFeed.Found.Unavailable, feed.find(first.id, "row"))
+    }
+
+    @Test fun `find throws other request failures`() = runTest {
+        val send: suspend (Request) -> String = { request ->
+            when (request.url.encodedPath) {
+                "${path(first.id)}/row" -> throw HttpFailure(500)
+                else -> error(request.url.toString())
+            }
+        }
+        val feed = feed(listOf(first), send)
+        try {
+            feed.find(first.id, "row")
+            fail("Expected the request failure")
+        } catch (e: HttpFailure) {
+            assertEquals(500, e.status)
+        }
     }
 }

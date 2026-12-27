@@ -65,14 +65,16 @@ class AutomationsTest {
             value.time.format(DateTimeFormatter.ofPattern("h:mm a", Locale.US))
     }
 
-    private fun detail(automation: Automation): String? = when {
-        automation.kind == AutomationKind.Event -> automation.eventName
-        automation.kind == AutomationKind.Unknown -> null
-        !automation.enabled && automation.updatedAt != null ->
-            "Paused since ${time(automation.updatedAt, "MMM d", zone(automation))}"
-        automation.nextRun == null -> "No upcoming runs"
-        automation.lastRun == null -> "First run ${time(automation.nextRun, "MMM d, h:mm a", zone(automation))}"
-        else -> "Next run ${time(automation.nextRun, "MMM d, h:mm a", zone(automation))}"
+    private fun detail(automation: Automation): String? {
+        val zone = zone(automation)
+        return when (val detail = automation.detail()) {
+            null -> if (automation.kind == AutomationKind.Event) automation.eventName else null
+            is AutomationDetail.NextRun -> "Next run ${time(detail.at, "MMM d, h:mm a", zone)}"
+            is AutomationDetail.FirstRun -> "First run ${time(detail.at, "MMM d, h:mm a", zone)}"
+            AutomationDetail.NoUpcomingRun -> "No upcoming runs"
+            AutomationDetail.Paused -> "Paused"
+            AutomationDetail.Ended -> "Gets no more events"
+        }
     }
 
     private fun lastRun(automation: Automation): String? {
@@ -110,6 +112,7 @@ class AutomationsTest {
         assertEquals(response.opt("schedule_cron") as? String, automation.cron)
         assertEquals(response.opt("schedule_time_zone") as? String, automation.zone)
         assertEquals(response.optJSONObject("event")?.opt("event_name") as? String, automation.eventName)
+        assertEquals(response.optJSONObject("event")?.opt("state") == "terminated", automation.eventEnded)
         assertEquals(instant(response.opt("schedule_next_run_at")), automation.nextRun)
         val expectedRuns = response.optJSONArray("next_run_times")?.let { rows ->
             List(rows.length()) { instant(rows.opt(it)) }.filterNotNull()
@@ -295,5 +298,34 @@ class AutomationsTest {
             }
         }
         assertNull(scheduleText(null))
+    }
+
+    @Test fun `permission answers ignore a nested checks object`() {
+        val base = decodeAutomations(JSONArray().put(contract.getJSONArray("list").getJSONObject(0)
+            .getJSONObject("response")).toString()).single()
+        val prefix = "${base.ownerId}:${base.organizationId}"
+        val nested = JSONObject().put("checks", JSONObject()
+            .put("$prefix:run", true)
+            .put("$prefix:update", true)
+            .put("$prefix:delete", true)).toString()
+        assertEquals(mapOf(prefix to AutomationAccess(false, false, false)),
+            decodeAutomationPermissions(nested, listOf(base)))
+    }
+
+    @Test fun `detail covers schedule and event branches`() {
+        val base = decodeAutomations(JSONArray().put(contract.getJSONArray("list").getJSONObject(0)
+            .getJSONObject("response")).toString()).single()
+        val at = Instant.parse("2026-12-28T08:00:00Z")
+        val schedule = base.copy(kind = AutomationKind.Schedule, enabled = true, nextRun = null, lastRun = null)
+        assertEquals(AutomationDetail.NoUpcomingRun, schedule.detail())
+        assertEquals(AutomationDetail.Paused, schedule.copy(enabled = false).detail())
+        assertEquals(AutomationDetail.FirstRun(at), schedule.copy(nextRun = at).detail())
+        assertEquals(AutomationDetail.NextRun(at), schedule.copy(nextRun = at,
+            lastRun = AutomationRun(at, "accepted")).detail())
+        assertNull(schedule.copy(kind = AutomationKind.Unknown, enabled = false).detail())
+        val event = schedule.copy(kind = AutomationKind.Event, eventName = "issue.created")
+        assertNull(event.detail())
+        assertEquals(AutomationDetail.Ended, event.copy(eventEnded = true).detail())
+        assertEquals(AutomationDetail.Paused, event.copy(enabled = false, eventEnded = true).detail())
     }
 }
