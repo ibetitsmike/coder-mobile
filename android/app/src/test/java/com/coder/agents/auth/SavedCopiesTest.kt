@@ -116,6 +116,42 @@ class SavedCopiesTest {
         assertFalse(copies.unavailable.value)
     }
 
+    @Test fun `a delete while the key store is busy happens after the next open`() = runBlocking {
+        val copies = store()
+        val kept = "kept payload".toByteArray()
+        copies.open()
+        copies.write("chat:gone", "gone payload".toByteArray())
+        copies.write("chat:kept", kept)
+        copies.close()
+        keys.busy = true
+        copies.open()
+        copies.delete("chat:gone")
+        copies.close()
+        keys.busy = false
+        copies.open()
+
+        assertNull(copies.read("chat:gone"))
+        assertArrayEquals(kept, copies.read("chat:kept")!!.bytes)
+    }
+
+    @Test fun `a new copy after a late delete stays`() = runBlocking {
+        val copies = store()
+        copies.open()
+        copies.write("chat:gone", "old payload".toByteArray())
+        copies.write("chat:kept", "kept payload".toByteArray())
+        copies.close()
+        keys.busy = true
+        copies.open()
+        copies.delete("chat:gone")
+        copies.close()
+        keys.busy = false
+        copies.open()
+        val replacement = "new payload".toByteArray()
+        copies.write("chat:gone", replacement)
+
+        assertArrayEquals(replacement, copies.read("chat:gone")!!.bytes)
+    }
+
     @Test fun `a key that cannot be made is reported`() = runBlocking {
         val copies = store()
         keys.failWrap = true
