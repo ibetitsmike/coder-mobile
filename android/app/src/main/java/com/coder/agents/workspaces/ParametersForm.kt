@@ -11,6 +11,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
+// The parameters form of one workspace (WorkspaceParametersPage.tsx, DECISIONS
+// P33 to P36).
 internal class ParametersForm(
     val row: Workspace,
     // The web's ?templateVersionId=: a form on another version is an update.
@@ -49,6 +51,7 @@ internal class ParametersForm(
     override val editing get() = canUpdate && submitting == null
 
     override suspend fun evaluate(inputs: Map<String, String>): ParametersAnswer = builds.evaluate(row, checkNotNull(version), inputs)
+
     fun load() {
         loading?.cancel()
         failure = null

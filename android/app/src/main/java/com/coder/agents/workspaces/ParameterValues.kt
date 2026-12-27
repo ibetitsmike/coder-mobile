@@ -87,7 +87,8 @@ internal abstract class ParameterValues(
     // (CreateWorkspacePageView.tsx:333-405).
     fun applyPreset(values: Map<String, String>) {
         preset = values
-        if (takePreset()) request(wait = false)
+        takePreset()
+        if (parameters.any { value(it.name) != it.value }) request(wait = false)
     }
 
     // Whether a value changed.

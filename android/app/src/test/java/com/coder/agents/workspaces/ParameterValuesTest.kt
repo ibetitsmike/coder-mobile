@@ -1,11 +1,13 @@
 package com.coder.agents.workspaces
 
+import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -124,6 +126,25 @@ class ParameterValuesTest {
 
         assertEquals(listOf(mapOf("size" to "large")), form.asked)
         assertEquals(1, form.asked.size)
+    }
+
+    @Test fun `the same preset is asked again after a failed evaluation`() = runTest {
+        val size = dropdown("size", "small", "small", "large")
+        var evaluations = 0
+        val form = TestParameterValues(this, answer = { inputs ->
+            if (evaluations++ == 0) throw IOException()
+            ParametersAnswer(parameters = listOf(size.copy(value = inputs["size"] ?: size.value)))
+        })
+        form.open(ParametersAnswer(parameters = listOf(size)))
+
+        form.applyPreset(mapOf("size" to "large"))
+        advanceUntilIdle()
+        assertTrue(form.evaluationFailure is IOException)
+        form.applyPreset(mapOf("size" to "large"))
+        advanceUntilIdle()
+
+        assertEquals(2, form.asked.size)
+        assertNull(form.evaluationFailure)
     }
 
     @Test fun `an immutable parameter takes a value only in a new workspace`() = runTest {
