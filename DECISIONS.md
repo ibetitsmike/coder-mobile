@@ -2218,3 +2218,78 @@ Both apps follow #244. Android leads. The shared cases are in
   what is saved, that it is encrypted on this phone, and that signing out
   deletes it. Turning it off deletes the key and all copies at once. The line
   says so when the phone cannot save chats. The demo saves nothing.
+
+### P83 Files in a workspace (2026-12-27)
+
+Both apps follow #246. Android leads. The scripts, the requests and their answers
+are in `shared/files/README.md`, the shared cases in
+`shared/fixtures/contracts/workspace-files.json`.
+
+**The route**
+
+- The apps talk to a small script in the workspace over the route of their
+  terminal. It works wherever the terminal does and needs the same permission.
+  The MCP server needs an experiment and the OAuth2 provider and cannot send
+  pictures. The chat's file routes cannot browse.
+- The script is sent as readable text over the terminal's input. The workspace's
+  process list shows only the line that loads it, with the name
+  `coder-mobile-files`. Listing and reading use a script that has
+  no code to change anything. Changes have a session of their own.
+- One session serves a visit. It ends when the page is left and 30 seconds after
+  the app goes to the background. A download or an upload has its own session,
+  which closes when it is done, fails or is canceled.
+
+**What it shows**
+
+- "Files" on the workspace's page starts in the agent's folder. Up to 5,000
+  entries are listed, and the page says when there are more. Search looks for a
+  name in the open folder and below it, without crossing into another file
+  system. It can be canceled.
+- A file's name is bytes. The apps keep the bytes that came and send those back.
+  Text is only for the screen, because two names can look the same as text.
+- Links are marked. Opening a link to a folder goes to the real folder. Pipes,
+  sockets, devices and broken links are listed but do not open.
+- Text and pictures open in the attachment viewer, up to its limits. Larger and
+  other files can only be downloaded or shared. The preview's file is deleted
+  when the viewer closes and is never part of the copies of P82.
+- A download fails when the file's size or date changes meanwhile. A checksum
+  covers both directions. Notifications for transfers name no file.
+- Windows agents and workspaces without the needed tools get a sentence instead
+  of a list.
+
+**When transfers are off**
+
+- Download, share and upload are off, with the reason, when the agent has
+  `CODER_AGENT_BLOCK_FILE_TRANSFER`, when the deployment is browser only, or when
+  the workspace's template is. Looking at files stays, as in the terminal.
+- The script cannot see `--block-file-transfer` on the agent's command line, and
+  a server that does not send a template's `browser_only` leaves only the
+  deployment's setting. This is a courtesy to the administrator's intent, not a
+  barrier: the terminal can still print a file.
+
+**Deleting**
+
+- One entry at a time, no trash. The question names the entry, says how many
+  entries a folder holds, up to 1,000, and in another person's workspace names
+  the workspace as owner/name (P73).
+- The script gets the folder and the name separately. It refuses when the
+  folder's real path is not the one on the screen, and for a name that is empty,
+  `.`, `..` or has a slash.
+- It refuses the home folder, the agent's folder, everything above them, however
+  the path is spelled, and whatever is or holds a mounted file system.
+- Deleting a link removes the link and never its target.
+
+**Uploading**
+
+- The file goes into a hidden one that only its owner can read, and gets its
+  name at the end. A taken name asks: replace, or keep both under a new name.
+- Replacing keeps the old file's permissions, but not setuid, setgid, its owner
+  or other hard links. A link is not replaced, and the app says that it is one.
+- A new name never overwrites a file that appeared meanwhile. That needs a file
+  system with hard links. On others only replacing works, and the app shows the
+  error.
+- The hidden file goes away when the session ends. After a lost connection the
+  agent keeps the session for some minutes first.
+
+**Left out:** editing, renaming, moving, permissions, search in files, deleting
+several entries, and devcontainers.
