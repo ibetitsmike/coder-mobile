@@ -196,7 +196,8 @@ struct HarnessWorkspaces: View {
                 .workspaceActionsPresentations(actions)
             }
             Tab("Settings", systemImage: "slider.horizontal.3", value: 2) { Color.clear }
-            Tab("New chat", systemImage: "square.and.pencil", value: 3, role: SignedInShell.newChatRole) { Color.clear }
+            Tab(value: 3, role: SignedInShell.newChatRole) { Color.clear }
+                label: { ShellActionLabel(createsWorkspace: true) }
         }
         .sheet(isPresented: .constant(isFilter)) {
             WorkspaceFilterSheet(model: list)

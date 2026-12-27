@@ -2293,3 +2293,15 @@ are in `shared/files/README.md`, the shared cases in
 
 **Left out:** editing, renaming, moving, permissions, search in files, deleting
 several entries, and devcontainers.
+
+### P84 New workspace button on iOS (2026-12-27)
+
+Requested by the product owner in #313. On the compact Workspaces tab the
+round button is New workspace, with a display and a plus as its icon. On the
+other tabs it is New chat. There is no visible label because the system does
+not show it.
+It stays New chat when the user cannot create a workspace or the app does not
+know it yet. The row above the list is gone; the empty list keeps its button
+and the regular layout keeps its plus.
+New chat stays reachable from the Workspaces tab by the quick action, search
+and the keyboard shortcut. Android's floating button does the same.
