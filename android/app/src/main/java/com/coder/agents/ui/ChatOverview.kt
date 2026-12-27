@@ -426,14 +426,16 @@ private fun ColumnScope.Attachments(attachments: OverviewAttachments, onRetry: (
     val open = rememberFileOpener()
     var expanded by rememberSaveable { mutableStateOf(false) }
     val (pictures, others) = files.indices.partition { files[it].media.rasterImage }
-    Gallery(if (expanded) pictures else pictures.take(collapsedPictures)) { index, size -> Picture(files[index], size,
-        attachments.sources?.get(index), attachments.caption(index)) { open(files, files[index]) } }
+    Gallery(if (expanded) pictures else pictures.take(collapsedPictures)) { index, size ->
+        Picture(files[index], size, attachments.sources?.get(index), attachments.caption(index)) { open(files, files[index]) }
+    }
     DividedRows(if (expanded) others else others.take(collapsedRows)) { index, _ ->
         val file = files[index]
         OverviewRow({ FileTile(file, rememberPreview(file, thumbnail = true), 32.dp) }, file.displayName(),
             attachments.caption(index), onClick = { open(files, file) })
     }
-    ShowMore(expanded, maxOf(pictures.size - collapsedPictures, 0) + maxOf(others.size - collapsedRows, 0)) { expanded = !expanded }
+    val hidden = maxOf(pictures.size - collapsedPictures, 0) + maxOf(others.size - collapsedRows, 0)
+    ShowMore(expanded, hidden) { expanded = !expanded }
     if (attachments.failed) Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(R.string.overview_attachments_failed), Modifier.weight(1f), style = CoderTheme.type.bodySmall,
             color = CoderTheme.colors.contentSecondary)
@@ -443,44 +445,78 @@ private fun ColumnScope.Attachments(attachments: OverviewAttachments, onRetry: (
 
 @Composable
 private fun Gallery(items: List<Int>, tile: @Composable (Int, Dp) -> Unit) {
+    if (items.isEmpty()) return
     val gap = 6.dp
-    if (items.isNotEmpty()) BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
         // Three on a phone, and no huge pictures in a wide panel.
         val columns = maxOf(3, (maxWidth / 128.dp).toInt())
         val size = (maxWidth - gap * (columns - 1)) / columns
         Column(verticalArrangement = Arrangement.spacedBy(gap)) {
-            for (row in items.chunked(columns)) Row(horizontalArrangement = Arrangement.spacedBy(gap)) { for (index in row) tile(index, size) } }
+            for (row in items.chunked(columns)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    for (index in row) tile(index, size)
+                }
+            }
+        }
     }
 }
 
 @Composable
 private fun Picture(file: ViewerFile, size: Dp, source: FileSource?, caption: String?, onClick: () -> Unit) {
     val description = stringResource(R.string.attach_view, file.displayName()) + (caption?.let { ", $it" } ?: "")
-    Box(Modifier.size(size).clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = description }) {
-        FileTile(file, rememberPreview(file, thumbnail = true), size, RoundedCornerShape(8.dp))
-        if (source != null) Text(stringResource(when (source) {
-            FileSource.You -> R.string.overview_source_you
-            FileSource.Team -> R.string.overview_source_team
-            FileSource.Agent -> R.string.overview_source_agent
-        }), Modifier.align(Alignment.BottomStart).padding(4.dp)
-            .background(CoderTheme.colors.surfaceSecondary, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp)
-            .clearAndSetSemantics {}, style = CoderTheme.type.caption.copy(fontSize = 11.sp),
-            color = CoderTheme.colors.contentPrimary, maxLines = 1)
+    val shape = RoundedCornerShape(8.dp)
+    val label = source?.let {
+        stringResource(
+            when (it) {
+                FileSource.You -> R.string.overview_source_you
+                FileSource.Team -> R.string.overview_source_team
+                FileSource.Agent -> R.string.overview_source_agent
+            }
+        )
+    }
+    Box(
+        Modifier.size(size).clip(shape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = description }
+    ) {
+        FileTile(file, rememberPreview(file, thumbnail = true), size, shape)
+        if (label != null) Text(
+            label,
+            Modifier.align(Alignment.BottomStart).padding(4.dp)
+                .background(CoderTheme.colors.surfaceSecondary, RoundedCornerShape(4.dp))
+                .padding(horizontal = 6.dp, vertical = 2.dp)
+                .clearAndSetSemantics {},
+            style = CoderTheme.type.caption.copy(fontSize = 11.sp),
+            color = CoderTheme.colors.contentPrimary,
+            maxLines = 1
+        )
     }
 }
 
 @Composable
-private fun <T> DividedRows(items: List<T>, row: @Composable (item: T, previous: T?) -> Unit) = items.forEachIndexed { index, item ->
-    if (index > 0) HorizontalDivider(color = CoderTheme.colors.borderDefault)
-    row(item, items.getOrNull(index - 1)) }
+private fun <T> DividedRows(items: List<T>, row: @Composable (item: T, previous: T?) -> Unit) {
+    items.forEachIndexed { index, item ->
+        if (index > 0) HorizontalDivider(color = CoderTheme.colors.borderDefault)
+        row(item, items.getOrNull(index - 1))
+    }
+}
 
 @Composable
-private fun ShowMore(expanded: Boolean, hidden: Int, onToggle: () -> Unit) = if (hidden > 0) {
+private fun ShowMore(expanded: Boolean, hidden: Int, onToggle: () -> Unit) {
+    if (hidden <= 0) return
     HorizontalDivider(color = CoderTheme.colors.borderDefault)
-    Box(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onToggle).heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
-        Text(if (expanded) stringResource(R.string.overview_show_fewer) else stringResource(R.string.overview_show_more, hidden), style = CoderTheme.type.bodySmall, color = CoderTheme.colors.contentLink)
+    Box(
+        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onToggle).heightIn(min = 48.dp),
+        contentAlignment = Alignment.CenterStart
+    ) {
+        Text(
+            if (expanded) stringResource(R.string.overview_show_fewer)
+            else stringResource(R.string.overview_show_more, hidden),
+            style = CoderTheme.type.bodySmall,
+            color = CoderTheme.colors.contentLink
+        )
     }
-} else Unit
+}
 
 @Composable
 private fun <T> ColumnScope.OverviewRows(items: List<T>, row: @Composable (item: T, previous: T?) -> Unit) {
