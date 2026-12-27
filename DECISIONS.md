@@ -542,20 +542,19 @@ chips, attachment previews) as the first row until the server's copy
 replaces it. If the page fails to load, the row goes and the web's load
 error shows.
 
-### P11 Selects open in a popover beside their trigger (2026-11-23)
+### P11 Selects open the system's menus (2026-12-27)
 
-iOS 26 menus morph out of the control that opens them and cover it, so the
-current value disappears while the user picks. The web's selects are
-popovers below their trigger with the current option checked
-(`ModelSelector.tsx:156-320`). Settings selects (General, organization,
-model rows, workspace filter, project form and access, chat filter group,
-the Git panel's view menu) use `SelectPopover`: the trigger stays visible,
-the list scrolls to the checked option and opens toward the larger side of
-the screen. The popover draws an arrow to its trigger, which the web's does
-not; no public SwiftUI option hides it. In Settings > Agents the effort
-moves into the model popover as the web's slider and the row reads
+Replaces the popover of 2026-11-23, at the product owner's request (#315).
+Rows in settings, filters and sheets are menu pickers. A field of the app's
+own (preset, dropdown parameters, a member's role, the Git panel's view) is
+the label of a menu. The menu covers its trigger while it is open, which is
+accepted. Parameters with several choices use a menu of toggles that stays
+open, from eleven options on a list page with a search. Notes that explained
+the options stand under the row's title or in the section's footer. The model
+picker is not a select: it has a search and the effort (P12). In Settings >
+Agents the effort moves into the model picker and the row reads
 "Sonnet 5.5 · High" as the pill does (P9); the separate Effort row is gone,
-as on the web. Picking a model with efforts keeps the popover open, as the
+as on the web. Picking a model with efforts keeps the picker open, as the
 web does (`ModelSelector.tsx:296-303`).
 
 ### P12 The composer and model picker follow the composer brief (2026-11-23)
@@ -586,7 +585,7 @@ from the web:
 - D89-6 Settings > Agents model rows use the same picker as the composer:
   a sheet on compact width, a popover on regular width, the fixed default
   rows first, no Recent, the effort block when the model has efforts. Other
-  Settings selects stay `SelectPopover` (P11).
+  Settings selects are menus (P11).
 
 On iPad the editable composer uses a flat secondary surface, icon actions
 and the web's usage bar and percentage beside the microphone. The bar's
@@ -2048,6 +2047,9 @@ administrator.
 - The parameters use the form of P33 and P36. Unlike there, an immutable
   parameter takes a value, and only the values that the user or a preset set are
   sent for evaluation. The template still derives the others from them.
+- While Create workspace is grey, a line under it names the first thing that is
+  missing and goes there; after a second of checking the parameters it says that
+  instead.
 - The default preset is chosen. A preset's parameters are locked, and hidden
   unless "Show preset parameters" is on or one has a problem. "None" keeps the
   last values and unlocks them.

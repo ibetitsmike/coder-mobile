@@ -2,6 +2,8 @@ package com.coder.agents.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
@@ -9,14 +11,21 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.coder.agents.R
@@ -81,6 +90,13 @@ private fun TemplateRow(template: CreatableTemplate, choose: (CreatableTemplate)
 @Composable
 private fun CreateForm(creator: WorkspaceCreator, form: CreateWorkspaceForm, openLink: (String) -> Unit, onCreated: (Workspace) -> Unit) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val scope = rememberCoroutineScope()
+    val topPosition = remember { BringIntoViewRequester() }
+    val namePosition = remember { BringIntoViewRequester() }
+    val nameFocus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val signInPosition = remember { BringIntoViewRequester() }
+    val parameterPosition = remember { BringIntoViewRequester() }
     form.created?.let { created -> LaunchedEffect(created) { onCreated(created) } }
     LaunchedEffect(lifecycle, form) { lifecycle.repeatOnStart { form.refreshSignIns() } }
     SettingsPage(R.string.create_title, onBack = creator::back) {
@@ -94,22 +110,34 @@ private fun CreateForm(creator: WorkspaceCreator, form: CreateWorkspaceForm, ope
             CoderSpinner()
             return@SettingsPage
         }
+        val blocker = form.blocker
         val template = form.template
         TemplateHeader(template)
         if (template.classic) Text(stringResource(R.string.create_classic), style = CoderTheme.type.bodySmall, color = CoderTheme.colors.contentWarning)
-        NameField(form)
-        if (form.signIns.isNotEmpty()) SignIns(form, openLink)
-        for (diagnostic in form.diagnostics) NoteCard(diagnosticColor(diagnostic)) { DiagnosticText(diagnostic) }
+        val evaluationFailure = form.evaluationFailure
+        if (evaluationFailure != null || form.diagnostics.isNotEmpty()) {
+            Column(Modifier.fillMaxWidth().bringIntoViewRequester(topPosition),
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (evaluationFailure != null) FailureNote(evaluationFailure, stringResource(R.string.parameters_evaluate_failed))
+                for (diagnostic in form.diagnostics) NoteCard(diagnosticColor(diagnostic)) { DiagnosticText(diagnostic) }
+            }
+        }
+        NameField(form, namePosition, nameFocus)
+        val signInId = (blocker as? Blocker.SignIn)?.id
+        if (form.signIns.isNotEmpty()) SignIns(form, openLink, signInId, signInPosition)
         if (form.presets.isNotEmpty()) Presets(form)
+        val parameterName = when (blocker) {
+            is Blocker.Missing -> blocker.name
+            is Blocker.Invalid -> blocker.name
+            else -> null
+        }
         if (form.rows.isNotEmpty()) {
             FormHeading(stringResource(R.string.create_parameters))
             Text(stringResource(R.string.create_parameters_detail), style = CoderTheme.type.bodySmall, color = CoderTheme.colors.contentSecondary)
-            ParameterFields(form, form.rows, enabled = !form.submitting)
+            ParameterFields(form, form.rows, enabled = !form.submitting, target = parameterName, position = parameterPosition)
         }
         val submitFailure = form.submitFailure
-        val evaluationFailure = form.evaluationFailure
         if (submitFailure != null) FailureNote(submitFailure, stringResource(R.string.create_failed))
-        else if (evaluationFailure != null) FailureNote(evaluationFailure, stringResource(R.string.parameters_evaluate_failed))
         Button(onClick = { form.submit() }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = form.canSubmit) {
             if (form.submitting) {
                 CoderSpinner(size = 16.dp)
@@ -117,7 +145,44 @@ private fun CreateForm(creator: WorkspaceCreator, form: CreateWorkspaceForm, ope
             }
             Text(stringResource(if (form.submitting) R.string.create_submitting else R.string.create_submit), style = CoderTheme.type.button)
         }
+        CreateBlockerLine(blocker, form.slow) { current ->
+            scope.launch {
+                when (current) {
+                    Blocker.Check, Blocker.Form -> topPosition.bringIntoView()
+                    Blocker.NoName, Blocker.BadName -> {
+                        namePosition.bringIntoView()
+                        nameFocus.requestFocus()
+                        // A field that kept the focus does not bring the keyboard back by itself.
+                        keyboard?.show()
+                    }
+                    is Blocker.SignIn -> signInPosition.bringIntoView()
+                    is Blocker.Missing, is Blocker.Invalid -> parameterPosition.bringIntoView()
+                }
+            }
+        }
         InDashboard(form, openLink)
+    }
+}
+
+@Composable
+private fun CreateBlockerLine(blocker: Blocker?, slow: Boolean, onClick: (Blocker) -> Unit) {
+    val colors = CoderTheme.colors
+    val type = CoderTheme.type
+    val format = noticeFormat(LocalContext.current)
+    val clickable = if (!slow && blocker != null) Modifier.clickable(role = Role.Button) { onClick(blocker) } else Modifier
+    Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).then(clickable), contentAlignment = Alignment.Center) {
+        if (slow) {
+            Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+                horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                CoderSpinner(size = 16.dp)
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.create_checking), style = type.bodySmall, color = colors.contentSecondary)
+            }
+        } else if (blocker != null) {
+            Text(blockerText(blocker, format),
+                Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+                style = type.bodySmall, color = colors.contentSecondary, textAlign = TextAlign.Center)
+        }
     }
 }
 
@@ -133,13 +198,14 @@ private fun TemplateHeader(template: CreatableTemplate) {
 }
 
 @Composable
-private fun NameField(form: CreateWorkspaceForm) {
+private fun NameField(form: CreateWorkspaceForm, position: BringIntoViewRequester, focus: FocusRequester) {
     val problem = nameProblem(form.name)
     val message = problem?.let { stringResource(when (it) {
         NameProblem.Characters -> R.string.create_name_characters
         NameProblem.TooLong -> R.string.create_name_long
     }) }
-    OutlinedTextField(form.name, { form.name = it.trim() }, Modifier.fillMaxWidth(), enabled = !form.submitting,
+    OutlinedTextField(form.name, { form.name = it.trim() },
+        Modifier.fillMaxWidth().bringIntoViewRequester(position).focusRequester(focus), enabled = !form.submitting,
         singleLine = true, label = { Text(stringResource(R.string.create_name)) }, textStyle = CoderTheme.type.body,
         keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, capitalization = KeyboardCapitalization.None),
         shape = fieldShape, colors = fieldColors(), isError = problem != null,
@@ -150,24 +216,35 @@ private fun NameField(form: CreateWorkspaceForm) {
 }
 
 @Composable
-private fun SignIns(form: CreateWorkspaceForm, openLink: (String) -> Unit) {
+private fun SignIns(
+    form: CreateWorkspaceForm,
+    openLink: (String) -> Unit,
+    target: String?,
+    position: BringIntoViewRequester,
+) {
     FormHeading(stringResource(R.string.create_sign_ins))
     Text(stringResource(R.string.create_sign_ins_detail), style = CoderTheme.type.bodySmall, color = CoderTheme.colors.contentSecondary)
     SettingsGroup {
         form.signIns.forEachIndexed { index, signIn ->
             if (index > 0) HorizontalDivider(color = CoderTheme.colors.borderDefault)
-            SignInRow(form, signIn, openLink)
+            SignInRow(form, signIn, openLink, if (signIn.id == target) position else null)
         }
     }
 }
 
 @Composable
-private fun SignInRow(form: CreateWorkspaceForm, signIn: TemplateSignIn, openLink: (String) -> Unit) {
+private fun SignInRow(
+    form: CreateWorkspaceForm,
+    signIn: TemplateSignIn,
+    openLink: (String) -> Unit,
+    position: BringIntoViewRequester?,
+) {
     val colors = CoderTheme.colors
     val type = CoderTheme.type
     val signInDescription = stringResource(R.string.create_sign_in_with, signIn.name)
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
+        .then(position?.let { Modifier.bringIntoViewRequester(it) } ?: Modifier),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         IconTile(signIn.name, signIn.icon, size = 24.dp)
         FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {

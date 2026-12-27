@@ -1,5 +1,6 @@
 import CoderModels
 import SwiftUI
+import UIKit
 
 /// What the model picker lists for a query,
 /// pure so the rules are tested without a view.
@@ -697,4 +698,29 @@ public struct EffortBlock: View {
             .accessibilityHidden(true)
         }
     }
+}
+
+/// Reads the trigger's place in its window. Left to itself the system can
+/// open a tall popover on the short side of a list row and squeeze it under
+/// the navigation bar, so the popover opens toward the larger side.
+private final class SelectAnchorProbe: UIView {
+    var openingEdge: Edge? {
+        guard let window else { return nil }
+        let frame = convert(bounds, to: window)
+        let above = frame.minY - window.safeAreaInsets.top
+        let below = window.bounds.height - window.safeAreaInsets.bottom - frame.maxY
+        // The popover's edge that carries the arrow: `.top` opens below.
+        return below >= above ? .top : .bottom
+    }
+}
+
+private struct SelectAnchorProbeView: UIViewRepresentable {
+    let probe: SelectAnchorProbe
+
+    func makeUIView(context: Context) -> SelectAnchorProbe {
+        probe.isUserInteractionEnabled = false
+        return probe
+    }
+
+    func updateUIView(_ view: SelectAnchorProbe, context: Context) {}
 }

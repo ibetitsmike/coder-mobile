@@ -111,6 +111,24 @@ struct DemoModeTests {
         if case .onboarding = app.phase { true } else { false }
     }
 
+    @Test func theDemoKnowsAtTheStartThatItCreatesWorkspaces() async throws {
+        let suite = "demo-mode-tests-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let app = makeApp(defaults)
+        guard case .onboarding(let welcome) = app.phase else {
+            Issue.record("A fresh install starts at onboarding")
+            return
+        }
+        let tryDemo = try #require(welcome.onTryDemo)
+        tryDemo()
+        let session = try #require(app.currentSession)
+        for _ in 0..<500 where !session.workspaceTemplates.canCreate {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(session.workspaceTemplates.canCreate)
+    }
+
     @Test func aDemoSessionRunsTheAppInProcessAndLeavesNothingBehind() async throws {
         let suite = "demo-mode-tests-\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))

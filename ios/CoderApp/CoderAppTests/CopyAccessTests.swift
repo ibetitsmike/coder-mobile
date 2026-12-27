@@ -326,6 +326,31 @@ struct CopyAccessTests {
         #expect(h.access.openFolder == nil)
     }
 
+    @Test func signOutForgetsThatTheAccountCreatesWorkspaces() async throws {
+        let h = try await CopyAppHarness()
+        defer { h.fixture.cleanUp() }
+        await h.settleBootstrap()
+        let key = SignedInSession.createsWorkspacesKey(h.account)
+        h.defaults.set(true, forKey: key)
+        await h.app.signOut()
+        #expect(h.defaults.object(forKey: key) == nil)
+    }
+
+    @Test func aLateAnswerAfterTheSignOutIsNotRemembered() async throws {
+        let h = try await CopyAppHarness()
+        defer { h.fixture.cleanUp() }
+        await h.settleBootstrap()
+        let key = SignedInSession.createsWorkspacesKey(h.account)
+        SignedInSession.remember(createsWorkspaces: true, account: h.account, accounts: h.auth.accounts, defaults: h.defaults)
+        #expect(h.defaults.object(forKey: key) != nil)
+        await h.app.signOut()
+        SignedInSession.remember(createsWorkspaces: true, account: h.account, accounts: h.auth.accounts, defaults: h.defaults)
+        #expect(h.defaults.object(forKey: key) == nil)
+        h.auth.accounts.remove(h.account.deployment)
+        SignedInSession.remember(createsWorkspaces: true, account: h.account, accounts: h.auth.accounts, defaults: h.defaults)
+        #expect(h.defaults.object(forKey: key) == nil)
+    }
+
     @Test func forgettingASavedDeploymentDeletesItsCopies() async throws {
         let h = try await CopyAppHarness()
         defer { h.fixture.cleanUp() }
@@ -361,6 +386,20 @@ struct CopyAccessTests {
             !FileManager.default.fileExists(atPath: h.fixture.root.appendingPathComponent(h.folder).path)
         }
         #expect(!(await store.write("chat", Data("again".utf8))))
+        await waitFor { h.defaults.object(forKey: key) == nil }
+        #expect(h.defaults.object(forKey: key) == nil)
+    }
+
+    @Test func forgettingASavedDeploymentForgetsThatItCreatesWorkspaces() async throws {
+        let h = try await CopyAppHarness()
+        defer { h.fixture.cleanUp() }
+        await h.settleBootstrap()
+        h.app.switchDeployment()
+        let key = SignedInSession.createsWorkspacesKey(h.account)
+        h.defaults.set(true, forKey: key)
+        let onboardingModel: OnboardingFlowModel? = if case .onboarding(let model) = h.app.phase { model } else { nil }
+        let onboarding = try #require(onboardingModel)
+        onboarding.urlModel.remove(try #require(onboarding.urlModel.recents.first))
         await waitFor { h.defaults.object(forKey: key) == nil }
         #expect(h.defaults.object(forKey: key) == nil)
     }

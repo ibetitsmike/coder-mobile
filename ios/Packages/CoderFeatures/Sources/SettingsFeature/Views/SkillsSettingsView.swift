@@ -41,20 +41,24 @@ private struct OrganizationSkillsSections: View {
     let onOpen: (SkillEditorModel) -> Void
 
     var body: some View {
+        let optionTitle = { (id: String) -> String in
+            guard let organization = model.memberOrganizations.first(where: { $0.id == id }) else { return "" }
+            return model.label(organization)
+        }
         Section {
             if model.showsOrganizationPicker {
-                SelectPicker(
-                    selection: Binding(get: { selected.id }, set: model.selectOrganization),
-                    options: model.pickerOrganizations.map(\.id),
-                    title: { id in
-                        guard let organization = model.memberOrganizations.first(where: { $0.id == id }) else { return "" }
-                        return model.label(organization)
-                    }
+                Picker(
+                    selection: Binding(get: { selected.id }, set: model.selectOrganization)
                 ) {
+                    ForEach(model.pickerOrganizations.map(\.id), id: \.self) { id in
+                        Text(verbatim: optionTitle(id)).tag(id)
+                    }
+                } label: {
                     Text(L10n.string("agents.organization"))
                         .coderTextStyle(.rowTitle)
                         .foregroundStyle(CoderColor.contentPrimary)
                 }
+                .pickerStyle(.menu)
                 .surfaceListRow()
             }
         } header: {

@@ -38,11 +38,19 @@ internal val fieldShape = RoundedCornerShape(12.dp)
 // One field of the parameters form: DynamicParameter.tsx's label, its control
 // and its diagnostics.
 @Composable
-internal fun ParameterField(form: ParameterValues, parameter: FormParameter, enabled: Boolean, revealed: Boolean, onReveal: () -> Unit) {
+internal fun ParameterField(
+    form: ParameterValues,
+    parameter: FormParameter,
+    enabled: Boolean,
+    revealed: Boolean,
+    modifier: Modifier = Modifier,
+    onReveal: () -> Unit,
+) {
     val colors = CoderTheme.colors
     val value = form.value(parameter.name)
     fun set(value: String) = form.set(parameter.name, value)
-    Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 12.dp).then(modifier),
+        verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp),
                 itemVerticalAlignment = Alignment.CenterVertically) {

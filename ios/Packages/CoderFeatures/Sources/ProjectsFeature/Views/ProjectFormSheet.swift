@@ -41,19 +41,20 @@ public struct ProjectFormSheet: View {
                 }
                 if model.isCreate {
                     Section {
-                        SelectPicker(
-                            selection: $model.organizationID,
-                            options: (model.selectedOrganization == nil ? [model.organizationID] : []) + model.organizations.map(\.id),
-                            isDisabled: model.isSaving || model.organizations.isEmpty,
-                            title: { id in
-                                if let organization = model.organizations.first(where: { $0.id == id }) {
-                                    return ProjectsListModel.displayName(organization)
-                                }
-                                return L10n.string("form.organization.placeholder")
+                        Picker(selection: $model.organizationID) {
+                            ForEach((model.selectedOrganization == nil ? [model.organizationID] : []) + model.organizations.map(\.id), id: \.self) { id in
+                                Text(verbatim: {
+                                    if let organization = model.organizations.first(where: { $0.id == id }) {
+                                        return ProjectsListModel.displayName(organization)
+                                    }
+                                    return L10n.string("form.organization.placeholder")
+                                }()).tag(id)
                             }
-                        ) {
+                        } label: {
                             Text(L10n.string("form.organization"))
                         }
+                        .pickerStyle(.menu)
+                        .disabled(model.isSaving || model.organizations.isEmpty)
                     } footer: {
                         if let error = model.error(for: .organizationID) {
                             Text(verbatim: error).foregroundStyle(CoderColor.destructive)
