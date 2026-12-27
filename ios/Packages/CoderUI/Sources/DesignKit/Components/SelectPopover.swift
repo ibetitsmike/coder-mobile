@@ -128,8 +128,9 @@ public struct SelectPopover<Label: View, Footer: View>: View {
                 onDismiss: { isPresented = false },
                 footer: footer
             )
+            // Not `presentationBackground`: iOS 27.2 then lays the popover out without end in some sheets, and the app freezes.
+            .background(CoderColor.surfacePrimary)
             .presentationCompactAdaptation(.popover)
-            .presentationBackground(CoderColor.surfacePrimary)
         }
         #if DEBUG
         .task {
@@ -178,7 +179,7 @@ struct SelectAnchorProbeView: UIViewRepresentable {
 /// Screen harness only: `-CoderOpenSelect open|search` opens the first
 /// select on screen once, since simulator taps cannot reach every display.
 @MainActor enum SelectPopoverHarness {
-    private static var pending = UserDefaults.standard.string(forKey: "CoderOpenSelect")
+    static var pending = UserDefaults.standard.string(forKey: "CoderOpenSelect")
     static let focusesSearch = UserDefaults.standard.string(forKey: "CoderOpenSelect") == "search"
 
     static func claimOpen() -> Bool {

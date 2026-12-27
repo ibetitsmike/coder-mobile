@@ -60,7 +60,9 @@ struct HarnessCreateWorkspace: View {
     }
 
     var body: some View {
-        CreateWorkspaceView(templates: templates, template: template) { _ in }
+        CoderColor.surfacePrimary.sheet(isPresented: .constant(true)) {
+            CreateWorkspaceView(templates: templates, template: template) { _ in }
+        }
     }
 }
 #endif
