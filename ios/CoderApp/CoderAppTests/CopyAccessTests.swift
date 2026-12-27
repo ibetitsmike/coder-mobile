@@ -343,6 +343,28 @@ struct CopyAccessTests {
         #expect(!(await store.write("chat", Data("again".utf8))))
     }
 
+    @Test func forgettingASavedDeploymentForgetsTheSetting() async throws {
+        let h = try await CopyAppHarness()
+        defer { h.fixture.cleanUp() }
+        await h.settleBootstrap()
+        await waitFor { h.access.openFolder == h.folder }
+        let store = h.fixture.library.store(h.folder)
+        #expect(await store.write("chat", Data("payload".utf8)))
+        h.app.setKeepsChats(false)
+        let key = "copies.off.\(h.folder)"
+        #expect(h.defaults.bool(forKey: key))
+        h.app.switchDeployment()
+        let onboardingModel: OnboardingFlowModel? = if case .onboarding(let model) = h.app.phase { model } else { nil }
+        let onboarding = try #require(onboardingModel)
+        onboarding.urlModel.remove(try #require(onboarding.urlModel.recents.first))
+        await waitFor {
+            !FileManager.default.fileExists(atPath: h.fixture.root.appendingPathComponent(h.folder).path)
+        }
+        #expect(!(await store.write("chat", Data("again".utf8))))
+        await waitFor { h.defaults.object(forKey: key) == nil }
+        #expect(h.defaults.object(forKey: key) == nil)
+    }
+
     @Test func anExpiredSessionDeletesTheCopies() async throws {
         let h = try await CopyAppHarness()
         defer { h.fixture.cleanUp() }

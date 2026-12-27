@@ -26,7 +26,8 @@ struct ChatCopyTests {
     }
 
     private func expectReopen(_ state: ChatStoreState, _ copy: ChatCopy, _ comment: Comment) throws {
-        let decoded = try #require(ChatCopy.decode(copy.encoded()))
+        let data = try #require(copy.encoded())
+        let decoded = try #require(ChatCopy.decode(data))
         #expect(decoded == copy, comment)
         var reopened = ChatStoreState()
         reopened.seed(copy.page)
@@ -210,7 +211,8 @@ struct ChatCopyTests {
         var state = ChatStoreState()
         state.seed(page)
         let copy = try #require(ChatCopy(state: state, chat: chat, maxBytes: .max))
-        var object = try #require(JSONSerialization.jsonObject(with: copy.encoded()) as? [String: Any])
+        let data = try #require(copy.encoded())
+        var object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
         object["snapshot_version"] = 0
         let zeroVersion = try JSONSerialization.data(withJSONObject: object)
         #expect(ChatCopy.decode(zeroVersion) == nil)

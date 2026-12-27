@@ -27,7 +27,7 @@ struct ChatCopy: Codable, Equatable, Sendable {
         var first = rows.count
         var bytes = 0
         for index in rows.indices.reversed() {
-            let size = try! WireJSON.encoder.encode(rows[index]).count
+            guard let size = try? WireJSON.encoder.encode(rows[index]).count else { return nil }
             if bytes + size > maxBytes { break }
             bytes += size
             first = index
@@ -61,8 +61,8 @@ struct ChatCopy: Codable, Equatable, Sendable {
         return copy
     }
 
-    func encoded() -> Data {
-        try! WireJSON.encoder.encode(self)
+    func encoded() -> Data? {
+        try? WireJSON.encoder.encode(self)
     }
 }
 

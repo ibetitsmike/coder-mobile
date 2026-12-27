@@ -433,6 +433,36 @@ private func makeSharedModel(
         secondRun.cancel()
         await firstRun.value
         await secondRun.value
+        for write in registry.saveCopies() { await write.value }
+        #expect(registry.saveCopies().isEmpty)
+    }
+
+    @Test func leavingAChatAndTheAppAtOnceSavesIt() async throws {
+        let (copies, folder) = try open.makeCopies()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let chat = try open.chat()
+        let page = open.makePage(chatID: chat.id, messageIDs: Array(1...4000), version: 4)
+        let registry = ChatStoreRegistry()
+        let model = ConversationModel(
+            chatID: chat.id,
+            service: ConversationService(
+                getChat: { chat },
+                fetchMessages: { _, _, _ in page },
+                streamEvents: { _, _ in AsyncStream { _ in } }
+            ),
+            cache: QueryCache(), registry: registry, copies: { copies }
+        )
+        let run = Task { await model.run() }
+        defer { run.cancel() }
+        try await open.until { model.chat != nil && model.store?.state.orderedMessageIDs == open.ids(page) }
+        #expect(await copies.read("chat:\(chat.id)") == nil)
+        run.cancel()
+        await run.value
+        let writes = registry.saveCopies()
+        #expect(!writes.isEmpty)
+        for write in writes { await write.value }
+        let saved = try #require(await saved(copies, chatID: chat.id))
+        #expect(saved.copy.page.messages.map(\.id).contains(4000))
         #expect(registry.saveCopies().isEmpty)
     }
 

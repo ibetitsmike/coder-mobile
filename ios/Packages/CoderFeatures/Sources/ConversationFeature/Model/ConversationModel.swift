@@ -123,6 +123,7 @@ public final class ChatStoreRegistry {
     private var entries: [String: Entry] = [:]
     private var running: [ObjectIdentifier: ConversationModel] = [:]
     private var saving: [String: Task<Void, Never>] = [:]
+    private var savingNumbers: [String: Int] = [:]
     private var refused: Set<String> = []
     private let retention: TimeInterval
     private let now: () -> Date
@@ -156,17 +157,25 @@ public final class ChatStoreRegistry {
     @discardableResult
     func enqueue(_ chatID: String, _ work: @escaping @Sendable () async -> Void) -> Task<Void, Never> {
         let previous = saving[chatID]
-        let task = Task {
+        let number = (savingNumbers[chatID] ?? 0) + 1
+        savingNumbers[chatID] = number
+        let task = Task { @MainActor in
             await previous?.value
             await work()
+            if savingNumbers[chatID] == number {
+                saving.removeValue(forKey: chatID)
+                savingNumbers.removeValue(forKey: chatID)
+            }
         }
         saving[chatID] = task
         return task
     }
 
-    /// Writes every open chat, for when the app leaves the front.
+    /// Writes every open chat, and returns all writes and deletions that have not ended,
+    /// also of chats that were just left.
     public func saveCopies() -> [Task<Void, Never>] {
-        running.values.compactMap { $0.saveCopy() }
+        for model in running.values { _ = model.saveCopy() }
+        return Array(saving.values)
     }
 
     func acquire(_ chatID: String) -> ChatStore? {
@@ -231,7 +240,9 @@ public final class ConversationModel {
     /// chat read at both (`exp_chats.go:4076-4081`).
     @ObservationIgnored public var onStreamConnection: (@MainActor (Bool) -> Void)?
     /// The stream is about to connect: the server may accept it, and mark
-    /// the chat read, before the app sees it open.
+    /// the chat read, before the app sees it open. While only a copy shows,
+    /// the visit starts when the socket opens: the user has not seen the
+    /// messages that a read mark would cover.
     @ObservationIgnored public var onStreamStart: (@MainActor () -> Void)?
     /// New messages the open stream delivered, without its catch-up.
     @ObservationIgnored public var onLiveMessages: (@MainActor ([ChatMessage]) -> Void)?
@@ -774,7 +785,9 @@ public final class ConversationModel {
         controller.requestStop = { [weak self] in self?.isStreamStopped = true }
         var reloadAttempted = false
         repeat {
-            onStreamStart?()
+            // While only a copy shows, the visit starts when the socket opens:
+            // the user has not seen the messages that a read mark would cover.
+            if store.savedAt == nil { onStreamStart?() }
             let end = await consume(service.streamEvents({ @MainActor [store] in
                 Int64(store.state.syncedSnapshotVersion)
             }, trigger), into: controller)
@@ -827,6 +840,7 @@ public final class ConversationModel {
         for await event in events {
             switch event {
             case .open:
+                if controller.store.savedAt != nil { onStreamStart?() }
                 opened = true
                 // Only the newest page may replace a copy of another build, and an open socket shows that the server can be reached.
                 if controller.store.isFromAnotherBuild { return (opened, true) }

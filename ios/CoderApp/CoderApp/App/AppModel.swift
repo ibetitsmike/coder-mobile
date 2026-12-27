@@ -758,9 +758,13 @@ final class AppModel {
         await copies?.end(Self.copiesFolder(account)).value
         if !account.signedOut { await auth.signOut(account.deployment) }
         purgeAccountData(account)
-        defaults.removeObject(forKey: "copies.off.\(Self.copiesFolder(account))")
+        forgetKeepsChats(account)
         auth.accounts.remove(account.deployment)
         reloadAccounts()
+    }
+
+    private func forgetKeepsChats(_ account: SavedAccount) {
+        defaults.removeObject(forKey: "copies.off.\(Self.copiesFolder(account))")
     }
 
     /// Back to the capability check for this deployment, which then offers
@@ -845,6 +849,7 @@ final class AppModel {
             onForget: { [weak self] in
                 self?.forgetNotifications($0)
                 self?.copies?.end(Self.copiesFolder($0))
+                self?.forgetKeepsChats($0)
             },
             onSessionEnded: { [weak self] in self?.copies?.end(Self.copiesFolder($0)) },
             onOpenSaved: { [weak self] in self?.openSaved($0) ?? false },
