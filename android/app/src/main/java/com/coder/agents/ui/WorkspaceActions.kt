@@ -32,6 +32,7 @@ import com.coder.agents.workspaces.BuildStatus
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.flowOf
 
 private val WorkspaceAction.label get() = when (this) {
     WorkspaceAction.Activate -> R.string.ws_activate
@@ -77,7 +78,9 @@ internal fun WorkspaceActions(
     var sharing by remember(row.id) { mutableStateOf<SharingAccess?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(lifecycle, attempt, row.build) {
+    val online by remember(detail) { detail?.online ?: flowOf(true) }.collectAsState(initial = true)
+    val offline = !online
+    LaunchedEffect(lifecycle, attempt, row.build, online) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             error = null
             access = null
@@ -106,10 +109,11 @@ internal fun WorkspaceActions(
     }
     val actions = available.filterNot { controller.busy(row.id, it) }
     val terminalTitle = stringResource(R.string.ws_terminal)
-    val terminalAgent = row.terminalAgent.takeIf { controller.hasTerminal && row.opensTerminal }
+    val terminalAgent = row.terminalAgent.takeIf { !offline && controller.hasTerminal && row.opensTerminal }
     val controls: @Composable () -> Unit = {
-        error?.let { WorkspaceError(it) { attempt++ } }
-        if (error == null && (access == null || controller.busy(row.id))) {
+        if (offline) OfflineLine(controller.feed.confirmedAt)
+        else error?.let { WorkspaceError(it) { attempt++ } }
+        if (!offline && error == null && (access == null || controller.busy(row.id))) {
             Box(Modifier.fillMaxWidth().height(52.dp), contentAlignment = Alignment.Center) { CoderSpinner() }
         }
         if (asPage) {
@@ -205,7 +209,7 @@ internal fun WorkspaceActions(
     }
     if (asPage) {
         check(detail != null)
-        WorkspaceDetail(controller, detail, row, now, dismiss, onChat, controls,
+        WorkspaceDetail(controller, detail, offline, row, now, dismiss, onChat, controls,
             available, ::choose, dashboard, schedule, links, selection, onDebug)
     } else if (log) {
         key(row.build.id) { BuildLog(builds, row, now) { log = false } }

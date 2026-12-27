@@ -1,6 +1,8 @@
 package com.coder.agents.auth
 
+import androidx.core.content.edit
 import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
 import java.security.KeyStore
 import java.util.UUID
 import kotlinx.coroutines.runBlocking
@@ -8,6 +10,8 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 
 class SavedCopiesDeviceTest {
@@ -43,6 +47,30 @@ class SavedCopiesDeviceTest {
             recovered.write("chat:new", replacement)
             assertArrayEquals(replacement, recovered.read("chat:new")!!.bytes)
         } finally {
+            copies.deleteAll()
+        }
+    }
+
+    @Test fun cleanupDeletesAnAccountWhoseSettingIsOff() = runBlocking {
+        val copies = SavedCopies(context, account)
+        val folder = File(context.noBackupFilesDir, "copies/" + copiesFolderName(account))
+        copies.deleteAll()
+        try {
+            copies.open()
+            copies.write("chat:secret", "private device payload".toByteArray())
+            copies.close()
+            context.preferences(account).edit(commit = true) { putBoolean(keepChatsKey, false) }
+            val root = File(context.noBackupFilesDir, "copies")
+            assumeTrue(root.listFiles().orEmpty().filter { it.isDirectory }
+                .all { it.name == copiesFolderName(account) })
+            assertTrue(folder.isDirectory)
+
+            SavedCopies.cleanup(context, listOf(account))
+
+            assertFalse(folder.exists())
+            assertFalse(keyStore().containsAlias(alias))
+        } finally {
+            context.preferences(account).edit(commit = true) { remove(keepChatsKey) }
             copies.deleteAll()
         }
     }

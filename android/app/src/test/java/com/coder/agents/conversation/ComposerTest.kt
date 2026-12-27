@@ -116,6 +116,19 @@ class ComposerTest {
         assertFalse(submitting.canAttach)
     }
 
+    @Test fun `drafting is independent of the catalog and still requires an active owner`() {
+        val noCatalog = view.copy(composer = composer.copy(catalog = null))
+        assertTrue(noCatalog.canDraft)
+        assertFalse(noCatalog.canAttach)
+        assertFalse(noCatalog.editable)
+        assertFalse(noCatalog.canSend)
+        assertTrue(view.canDraft)
+        assertTrue(view.canAttach)
+        assertTrue(view.editable)
+        assertFalse(view.copy(record = record.copy(archived = true)).canDraft)
+        assertFalse(view.copy(record = record.copy(owned = false)).canDraft)
+    }
+
     @Test fun `binding survives a missing model while sends stay gated`() {
         val noModel = view.copy(composer = composer.copy(catalog = null))
         assertFalse(noModel.editable)

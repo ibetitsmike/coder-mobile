@@ -61,7 +61,11 @@ internal fun ChatSummary.actions(
     if (owned && root && !archived && workspaceId != null) add(ChatAction.ArchiveAndDelete)
 }
 
-internal fun ChatSummary.enabled(action: ChatAction) = when (action) {
+private val localActions = setOf(ChatAction.ShowSubagents, ChatAction.HideSubagents, ChatAction.OpenWindow,
+    ChatAction.ViewPullRequest, ChatAction.CopyId, ChatAction.CopyBranch)
+
+internal fun ChatSummary.enabled(action: ChatAction, online: Boolean = true) =
+    if (!online) action in localActions else when (action) {
     ChatAction.Archive, ChatAction.ArchiveAndDelete -> block == null
     ChatAction.Move -> block != FamilyBlock.Active
     else -> true

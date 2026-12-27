@@ -3,6 +3,7 @@ package com.coder.agents.workspaces
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -50,10 +51,17 @@ internal enum class WorkspaceFilter(val status: BuildStatus?) {
 }
 
 internal class WorkspaceFeed(
+    private val saved: suspend () -> SavedWorkspacePage? = { null },
     private val links: suspend (List<String>) -> Map<String, String>? = { emptyMap() },
     private val fetch: suspend (offset: Int) -> WorkspacePage,
 ) {
     var page by mutableStateOf<WorkspacePage?>(null)
+        private set
+    /** When the server last confirmed the page. */
+    var confirmedAt by mutableStateOf<Instant?>(null)
+        private set
+    /** The page came from the phone and the server has not answered yet. */
+    var stale by mutableStateOf(false)
         private set
     var nextOffset by mutableStateOf<Int?>(null)
         private set
@@ -92,6 +100,14 @@ internal class WorkspaceFeed(
     }
 
     suspend fun run(focus: () -> String? = { null }) {
+        if (page == null) {
+            val savedPage = saved()
+            if (savedPage != null) {
+                stale = true
+                page = savedPage.page
+                confirmedAt = savedPage.confirmedAt
+            }
+        }
         refresh()
         while (true) {
             val interval = pollMillis
@@ -152,6 +168,8 @@ internal class WorkspaceFeed(
         pages = next
         page = WorkspacePage(rows, last.total)
         nextOffset = end.takeIf { last.rows.isNotEmpty() && end < last.total }
+        stale = false
+        confirmedAt = Instant.now()
     }
 
     private suspend fun load(start: Int?, focus: String?) {

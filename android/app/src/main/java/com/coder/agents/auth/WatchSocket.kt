@@ -79,9 +79,21 @@ internal suspend fun Session.readFrames(
     url: HttpUrl,
     sockets: WebSocket.Factory,
     onFrame: suspend (SocketFrame) -> Unit,
-) = authorized(url) { access ->
-    val request = Request.Builder().url(url).header("Authorization", "Bearer $access").build()
-    (demo ?: sockets).frames(request).collect(onFrame)
+) {
+    var opened = false
+    try {
+        authorized(url) { access ->
+            val request = Request.Builder().url(url).header("Authorization", "Bearer $access").build()
+            (demo ?: sockets).frames(request).collect { frame ->
+                if (frame is SocketFrame.Open) { opened = true; answered(true) }
+                onFrame(frame)
+            }
+        }
+    } catch (error: IOException) {
+        if (!opened && error !is HttpFailure) answered(false)
+        // A stream that drops after it was open changes nothing; its next attempt decides.
+        throw error
+    }
 }
 
 internal sealed interface SocketFrame {

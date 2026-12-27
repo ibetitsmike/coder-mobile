@@ -55,6 +55,7 @@ import kotlinx.coroutines.CancellationException
 internal fun WorkspaceDetail(
     controller: WorkspaceController,
     detail: WorkspaceDetailFeed,
+    offline: Boolean,
     row: Workspace,
     now: Instant,
     onBack: () -> Unit,
@@ -119,7 +120,7 @@ internal fun WorkspaceDetail(
             }
             Text(stringResource(R.string.workspaces_title), Modifier.weight(1f), style = type.listTitle,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (row.ownerId == controller.userId) IconButton(onClick = { controller.submitFavorite(row, detail) }) {
+            if (row.ownerId == controller.userId) IconButton(onClick = { controller.submitFavorite(row, detail) }, enabled = !offline) {
                 Icon(painterResource(if (row.favorite) R.drawable.ic_star_filled else R.drawable.ic_star),
                     stringResource(if (row.favorite) R.string.ws_unfavorite else R.string.ws_favorite))
             }
@@ -133,7 +134,7 @@ internal fun WorkspaceDetail(
                 Text(row.template, style = type.body, color = colors.contentSecondary)
                 FlowRow(itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    WorkspaceStatusBadge(row.build.status)
+                    WorkspaceStatusBadge(row.build.status, stale = offline)
                     if (!row.health.healthy) Text(stringResource(R.string.ws_unhealthy), style = type.label, color = colors.contentWarning)
                     if (row.dormant) Text(stringResource(R.string.ws_dormant), style = type.label, color = colors.contentWarning)
                     if (row.outdated) Text(stringResource(R.string.ws_filter_outdated), style = type.label, color = colors.contentLink)
@@ -143,7 +144,7 @@ internal fun WorkspaceDetail(
                     Text(it, style = type.bodySmall, color = colors.contentDestructive)
                     if (onDebug != null) PageAction(R.drawable.ic_agents, stringResource(R.string.ws_debug), filled = false) { onDebug(row.build.id) }
                 }
-                detail.failure?.let { WorkspaceError(it, retry = { attempt++ }) }
+                detail.failure?.takeUnless { offline }?.let { WorkspaceError(it, retry = { attempt++ }) }
                 controls()
             }
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {

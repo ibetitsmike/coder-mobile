@@ -13,10 +13,13 @@ import javax.crypto.*
 import javax.crypto.spec.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.*
+import kotlinx.coroutines.flow.*
 import okio.ByteString.Companion.encodeUtf8
 import okio.ByteString.Companion.toByteString
 
 internal data class SavedCopy(val bytes: ByteArray, val confirmedAt: Long)
+
+internal class CopyKeyLostException : GeneralSecurityException()
 
 internal interface CopyKeyStore {
     fun wrap(dataKey: ByteArray, alias: String): ByteArray
@@ -36,6 +39,11 @@ internal class SavedCopies(
     private var nameKey: ByteArray? = null
     @Volatile private var unlocked = false
     private var tried = false
+    // Names that were deleted while no key was there. File names need the key.
+    private val undeleted = mutableSetOf<String>()
+    private val failed = MutableStateFlow(false)
+    /** No key could be made or opened since the last unlock. */
+    val unavailable: StateFlow<Boolean> get() = failed
 
     constructor(context: Context, account: Account) : this(
         File(File(context.noBackupFilesDir, "copies"), copiesFolderName(account)), AndroidCopyKeyStore(),
@@ -45,6 +53,7 @@ internal class SavedCopies(
     fun open() {
         tried = false
         unlocked = true
+        failed.value = false
     }
 
     suspend fun close() {
@@ -58,13 +67,19 @@ internal class SavedCopies(
         readLocked(name, dataKey!!, nameKey!!)
     } }
 
-    suspend fun write(name: String, bytes: ByteArray) = withContext(Dispatchers.IO) { lock.withLock {
-        if (!ready()) return@withLock
-        try { writeLocked(name, bytes, dataKey!!, nameKey!!) } catch (_: IOException) { }
+    suspend fun write(name: String, bytes: ByteArray, confirmedAt: Long? = null): Boolean = withContext(Dispatchers.IO) { lock.withLock {
+        if (!ready()) return@withLock false
+        try { writeLocked(name, bytes, dataKey!!, nameKey!!, confirmedAt); true } catch (_: IOException) { false }
+    } }
+
+    /** Those of [names] that have a file. */
+    suspend fun kept(names: Collection<String>): Set<String> = withContext(Dispatchers.IO) { lock.withLock {
+        if (!ready()) return@withLock emptySet()
+        names.filterTo(mutableSetOf()) { fileFor(it, nameKey!!).isFile }
     } }
 
     suspend fun delete(name: String) = withContext(Dispatchers.IO) { lock.withLock {
-        if (!ready()) return@withLock
+        if (!ready()) { undeleted += name; return@withLock }
         attempt { fileFor(name, nameKey!!).delete() }
     } }
 
@@ -83,6 +98,10 @@ internal class SavedCopies(
             tried = true
             openLocked()
         }
+        if (dataKey != null) {
+            undeleted.forEach { attempt { fileFor(it, nameKey!!).delete() } }
+            undeleted.clear()
+        }
         return dataKey != null
     }
 
@@ -96,10 +115,13 @@ internal class SavedCopies(
             if (dataFiles().isNotEmpty()) deleteAllLocked()
             createKey()
         } else try {
-            if (wrapped.size < IV_BYTES + TAG_BYTES) throw GeneralSecurityException()
+            if (wrapped.size < IV_BYTES + TAG_BYTES) throw CopyKeyLostException()
             setKey(keyStore.unwrap(wrapped, alias))
-        } catch (_: Exception) {
-            if (locked()) clearKey() else { deleteAllLocked(); createKey() }
+        } catch (e: Exception) {
+            if (locked()) clearKey()
+            else if (e is CopyKeyLostException || e is AEADBadTagException) {
+                deleteAllLocked(); createKey()
+            } else { clearKey(); failed.value = true }
         }
         pruneLocked()
     }
@@ -112,15 +134,17 @@ internal class SavedCopies(
         } catch (_: Exception) {
             clearKey()
             attempt { keyStore.delete(alias) }
+            if (!locked()) failed.value = true
         }
     }
 
     private fun setKey(key: ByteArray) {
-        if (key.size != DATA_KEY_BYTES) throw GeneralSecurityException()
+        if (key.size != DATA_KEY_BYTES) throw CopyKeyLostException()
         val derivation = Mac.getInstance(HMAC_ALGORITHM)
         derivation.init(SecretKeySpec(key, HMAC_ALGORITHM))
         dataKey = key
         nameKey = derivation.doFinal(NAME_KEY_LABEL.toByteArray(Charsets.UTF_8))
+        failed.value = false
     }
 
     private fun readLocked(name: String, key: ByteArray, nameKey: ByteArray): SavedCopy? {
@@ -141,9 +165,9 @@ internal class SavedCopies(
         } catch (_: GeneralSecurityException) { deleteAllLocked(); null }
     }
 
-    private fun writeLocked(name: String, bytes: ByteArray, key: ByteArray, nameKey: ByteArray) {
+    private fun writeLocked(name: String, bytes: ByteArray, key: ByteArray, nameKey: ByteArray, confirmedAt: Long?) {
         val now = clock()
-        val header = ByteBuffer.allocate(HEADER_BYTES).putInt(FORMAT).putLong(now).array()
+        val header = ByteBuffer.allocate(HEADER_BYTES).putInt(FORMAT).putLong(confirmedAt ?: now).array()
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"))
         cipher.updateAAD(additionalData(name, header))
@@ -189,6 +213,7 @@ internal class SavedCopies(
     } catch (_: IOException) { null }
 
     private fun deleteAllLocked() {
+        undeleted.clear()
         clearKey()
         attempt { keyStore.delete(alias) }
         attempt { File(directory, KEY_FILE).delete() }
@@ -241,7 +266,9 @@ internal class SavedCopies(
         }
 
         suspend fun cleanup(context: Context, accounts: List<Account>) {
-            val retained = accounts.mapTo(mutableSetOf(), ::copiesFolderName)
+            // The app may have been killed before deleteAll() ran.
+            val retained = accounts.filter { context.preferences(it).getBoolean(keepChatsKey, true) }
+                .mapTo(mutableSetOf(), ::copiesFolderName)
             cleanup(File(context.noBackupFilesDir, "copies"), retained, AndroidCopyKeyStore())
         }
 
@@ -262,31 +289,31 @@ internal fun copiesFolderName(account: Account): String =
 
 private class AndroidCopyKeyStore : CopyKeyStore {
     override fun wrap(dataKey: ByteArray, alias: String): ByteArray {
-        val key = key(alias, create = true) ?: throw KeyStoreException()
-        val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.ENCRYPT_MODE, key)
-        cipher.updateAAD(alias.toByteArray(Charsets.UTF_8))
-        return cipher.iv + cipher.doFinal(dataKey)
+        fun encrypt(key: SecretKey): ByteArray = Cipher.getInstance(TRANSFORMATION).run {
+            init(Cipher.ENCRYPT_MODE, key)
+            updateAAD(alias.toByteArray(Charsets.UTF_8))
+            iv + doFinal(dataKey)
+        }
+        return try { encrypt(generate(alias, strongBox = true)) } catch (_: Exception) {
+            encrypt(generate(alias, strongBox = false))
+        }
     }
 
-    override fun unwrap(wrapped: ByteArray, alias: String): ByteArray {
-        val key = key(alias, create = false) ?: throw KeyStoreException()
-        if (wrapped.size < IV_BYTES + TAG_BYTES) throw GeneralSecurityException()
+    override fun unwrap(wrapped: ByteArray, alias: String): ByteArray = try {
+        val key = key(alias) ?: throw CopyKeyLostException()
+        if (wrapped.size < IV_BYTES + TAG_BYTES) throw CopyKeyLostException()
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BITS, wrapped, 0, IV_BYTES))
         cipher.updateAAD(alias.toByteArray(Charsets.UTF_8))
-        return cipher.doFinal(wrapped, IV_BYTES, wrapped.size - IV_BYTES)
+        cipher.doFinal(wrapped, IV_BYTES, wrapped.size - IV_BYTES)
+    } catch (e: Exception) {
+        if (generateSequence<Throwable>(e) { it.cause }.any { it is KeyPermanentlyInvalidatedException }) throw CopyKeyLostException()
+        throw e
     }
 
     override fun delete(alias: String) { keyStore().deleteEntry(alias) }
 
-    private fun key(alias: String, create: Boolean): SecretKey? {
-        val existing = keyStore().getKey(alias, null) as? SecretKey
-        if (existing != null || !create) return existing
-        return try { generate(alias, strongBox = true) } catch (_: StrongBoxUnavailableException) {
-            generate(alias, strongBox = false)
-        }
-    }
+    private fun key(alias: String): SecretKey? = keyStore().getKey(alias, null) as? SecretKey
 
     private fun generate(alias: String, strongBox: Boolean): SecretKey {
         val builder = KeyGenParameterSpec.Builder(alias,

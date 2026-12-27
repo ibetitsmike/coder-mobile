@@ -60,8 +60,9 @@ import com.coder.agents.ui.theme.CoderTheme
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun ModelPlaceholder(catalog: ModelCatalog?) {
+internal fun ModelPlaceholder(catalog: ModelCatalog?, offline: Boolean = false) {
     val label = stringResource(when {
+        catalog == null && offline -> R.string.offline_models
         catalog == null -> R.string.composer_model_loading
         !catalog.hasConfiguredModels -> R.string.agent_setup_no_configured
         catalog.needsKey -> R.string.agent_setup_keys

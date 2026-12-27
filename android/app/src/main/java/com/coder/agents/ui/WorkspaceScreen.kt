@@ -104,6 +104,7 @@ internal fun WorkspaceScreen(
 ) {
     val icons = LocalProjectIcons.current
     val feed = controller.feed
+    val online by detail.online.collectAsState()
     val page = feed.page
     val query = controller.query
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -211,6 +212,10 @@ internal fun WorkspaceScreen(
         batch.listChanged()
     }
     val error = feed.failure
+    val offline = !online
+    val offlineList = offline && query != WorkspaceQuery()
+    // The feed does not poll after a failure.
+    LaunchedEffect(feed, online) { if (!online || feed.failure != null) feed.refresh() }
     val filtered = query != WorkspaceQuery()
     val listed = selection.page?.let { id -> rows.firstOrNull { it.id == id } }
     // Stopping a workspace drops it from a list of running ones. Its page stays.
@@ -263,7 +268,13 @@ internal fun WorkspaceScreen(
                     tint = if (query != WorkspaceQuery(search = query.search)) colors.contentLink else colors.contentSecondary)
             }
         }
-        if (error != null) WorkspaceError(error, host, queryValidationMessage(error), feed::refresh)
+        if (offline && page != null) {
+            Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                OfflineLine(feed.confirmedAt, Modifier.weight(1f))
+                TextButton(onClick = feed::refresh) { Text(stringResource(R.string.chat_retry)) }
+            }
+        } else if (error != null) WorkspaceError(error, if (offlineList) null else host,
+            if (offlineList) stringResource(R.string.offline_list) else queryValidationMessage(error), feed::refresh)
         PullToRefreshBox(feed.refreshing, onRefresh = feed::pull, modifier = Modifier.fillMaxWidth().weight(1f)) {
             LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy((-1).dp)) {
@@ -302,14 +313,14 @@ internal fun WorkspaceScreen(
                     }
                     val shape = RoundedCornerShape(top, top, bottom, bottom)
                     val marked = selection.actions == row.id || batch.selecting && row in batch
-                    val modifier = Modifier.padding(horizontal = 16.dp).alpha(if (error == null) 1f else 0.6f)
+                    val modifier = Modifier.padding(horizontal = 16.dp).alpha(if (error == null || offline) 1f else 0.6f)
                         .border(1.dp, colors.borderDefault, shape)
                         .background(if (marked) colors.surfaceSelected else colors.surfacePrimary, shape)
                     val content = row.rowData(controller.userId, icons?.image(row.templateIcon),
-                        caption?.let { stringResource(it) }, caption == R.string.ws_filter_outdated)
+                        caption?.let { stringResource(it) }, caption == R.string.ws_filter_outdated, stale = offline || feed.stale)
                     if (batch.selecting) BatchRow(batch, row, content, now, enabled = error == null, modifier)
-                    else LiveRow(content, modifier.combinedClickable(enabled = error == null, onClick = { selection.page = row.id },
-                        onLongClick = if (row.templateLoaded) ({ selection.actions = row.id }) else null, onLongClickLabel = title)) { WorkspaceRow(it, now) }
+                    else LiveRow(content, modifier.combinedClickable(enabled = error == null || offline, onClick = { selection.page = row.id },
+                        onLongClick = if (error == null && row.templateLoaded) ({ selection.actions = row.id }) else null, onLongClickLabel = title)) { WorkspaceRow(it, now) }
                 }
                 if (feed.nextOffset != null && error == null && !feed.loading) item {
                     LaunchedEffect(feed, feed.nextOffset) { feed.more() }

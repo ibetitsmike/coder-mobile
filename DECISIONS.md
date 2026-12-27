@@ -2071,8 +2071,7 @@ agent and build. docker-go has two presets.
 ### P82 Encrypted copies of chats and workspaces on the phone (2026-12-26)
 
 Both apps follow #244. Android leads. The shared cases are in
-`shared/fixtures/contracts/saved-chat.json`. Android keeps the chats. The saved
-lists and the offline texts are still missing there.
+`shared/fixtures/contracts/saved-chat.json`. Android has all of it.
 
 **What is saved**
 
@@ -2119,8 +2118,8 @@ lists and the offline texts are still missing there.
 
 - One random AES-256 data key for each signed-in account encrypts its files
   with AES-GCM. The hardware key only wraps that data key: Android Keystore,
-  StrongBox if present; Secure Enclave on iOS. StrongBox is too slow for whole
-  chats.
+  StrongBox if present and working; Secure Enclave on iOS. StrongBox is too
+  slow for whole chats.
 - The unwrapped data key is in memory only while the app is unlocked and in
   front. When the user leaves, the app writes the copy first, then drops the
   key and locks. If the system does not give enough time, it drops the write,
@@ -2154,7 +2153,11 @@ lists and the offline texts are still missing there.
 - A 403 or 404 for a chat deletes its copy. A chat that is missing from the
   list is not proof, because the list has pages.
 - A key that is gone or no longer opens a file deletes all copies of that
-  account. A locked phone is not such a failure.
+  account. A locked phone is not such a failure. Neither is a key store that
+  fails for another reason: the files stay, and the app goes without copies
+  until the next unlock.
+- At app start, copies of an account with the setting off are deleted too, in
+  case the app was killed halfway.
 - An unreadable or older file format counts as no copy.
 
 **Limits, for each account**
@@ -2180,11 +2183,15 @@ lists and the offline texts are still missing there.
   with "You're offline" as the reason. Nothing is queued.
 - Search, filters, archived chats and older messages say that they need a
   connection.
+- Only a stream that cannot connect counts as offline, not a slow or failed
+  request. Any answer from the server ends it.
+- Android writes the chat list at most once a minute, because the app reads it
+  again after every change.
 
 **Setting**
 
 - Settings > "Keep chats on this phone" for each account, on by default,
   because the product owner wants chats to be readable offline. One line says
   what is saved, that it is encrypted on this phone, and that signing out
-  deletes it. Turning it off deletes the key and all copies at once. The demo
-  saves nothing.
+  deletes it. Turning it off deletes the key and all copies at once. The line
+  says so when the phone cannot save chats. The demo saves nothing.

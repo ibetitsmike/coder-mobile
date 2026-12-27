@@ -86,6 +86,7 @@ internal fun ChatActions(
     onAction: (ChatAction) -> Unit,
     onDismiss: () -> Unit,
     onStop: (() -> Unit)? = null,
+    online: Boolean = true,
 ) {
     val colors = CoderTheme.colors
     val sheetTitle = stringResource(R.string.action_sheet_title)
@@ -98,6 +99,8 @@ internal fun ChatActions(
         ) {
             ChatActionsHeader(chat, subtitle)
             HorizontalDivider(color = colors.borderDefault)
+            if (!online) Text(stringResource(R.string.offline_action), Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                style = CoderTheme.type.bodySmall, color = colors.contentSecondary)
             if (onStop != null) {
                 Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onStop)
                     .padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically,
@@ -120,11 +123,11 @@ internal fun ChatActions(
                     action = action,
                     label = action.label(chat.children.size),
                     trailing = trailing,
-                    enabled = chat.enabled(action),
+                    enabled = chat.enabled(action, online),
                     onAction = onAction,
                 )
             }
-            if (ChatAction.Archive in actions) ArchiveHint(chat)
+            if (online && ChatAction.Archive in actions) ArchiveHint(chat)
         }
     }
 }

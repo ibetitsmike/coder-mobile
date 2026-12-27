@@ -6,6 +6,8 @@ import com.coder.agents.conversation.thumbnailSource
 import java.io.OutputStream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -145,6 +147,10 @@ internal class Session(
 ) {
     private val mutex = Mutex()
     private var retired = false
+    private val connection = MutableStateFlow(true)
+    /** False from the first stream that cannot connect until the deployment answers again. */
+    val online: StateFlow<Boolean> get() = connection
+    internal fun answered(value: Boolean) { connection.value = value }
 
     suspend fun get(url: HttpUrl): String = request(Request.Builder().url(url).build())
 
@@ -162,7 +168,7 @@ internal class Session(
             account.tokens
         }
         try {
-            return send(original.access)
+            return answer(original.access, send)
         } catch (e: HttpFailure) {
             if (e.status != 401) throw e
         }
@@ -184,7 +190,7 @@ internal class Session(
             account.tokens
         }
         try {
-            return send(current.access)
+            return answer(current.access, send)
         } catch (failure: HttpFailure) {
             if (failure.status != 401) throw failure
             mutex.withLock {
@@ -193,6 +199,13 @@ internal class Session(
             }
             throw SessionExpired()
         }
+    }
+
+    private suspend fun <T> answer(access: String, send: suspend (String) -> T): T = try {
+        send(access).also { answered(true) }
+    } catch (failure: HttpFailure) {
+        answered(true)
+        throw failure
     }
 
     // Wait for any token rotation to finish before another deployment owns the active slot.

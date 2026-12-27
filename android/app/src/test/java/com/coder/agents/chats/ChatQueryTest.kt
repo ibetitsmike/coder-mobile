@@ -28,6 +28,16 @@ class ChatQueryTest {
         assertTrue(ChatQuery(ChatFilters(sources = emptyList()), projectId = "p").narrowsPins)
     }
 
+    @Test fun `only the unfiltered active list is saved`() {
+        assertTrue(ChatQuery().saved)
+        assertFalse(ChatQuery(search = "fix").saved)
+        assertFalse(ChatQuery(projectId = "p").saved)
+        assertFalse(ChatQuery(ChatFilters(unread = true)).saved)
+        assertFalse(ChatQuery(ChatFilters(statuses = listOf(ChatStatusOption.Running))).saved)
+        assertFalse(ChatQuery(ChatFilters(sources = listOf(ChatSourceOption.SharedWithMe))).saved)
+        assertFalse(ChatQuery(ChatFilters(archived = true)).saved)
+    }
+
     private val origin = "https://coder.example.com".toHttpUrl()
 
     private fun url(query: ChatQuery, offset: Int = 0) = query.url(origin, offset)

@@ -34,6 +34,7 @@ import com.coder.agents.chats.ChatQuery
 import com.coder.agents.chats.DeploymentChats
 import com.coder.agents.chats.ProjectPins
 import com.coder.agents.chats.ProjectScopeStore
+import com.coder.agents.chats.SavedChats
 import com.coder.agents.conversation.ChatDraftStore
 import com.coder.agents.conversation.Composer
 import com.coder.agents.conversation.ConversationFeed
@@ -62,6 +63,7 @@ import com.coder.agents.workspaces.WorkspaceBuilds
 import com.coder.agents.workspaces.WorkspaceController
 import com.coder.agents.workspaces.WorkspaceQuery
 import com.coder.agents.workspaces.WorkspaceRequests
+import com.coder.agents.workspaces.SavedWorkspaces
 import com.coder.agents.workspaces.PendingStarts
 import com.coder.agents.workspaces.PortProtocolPreference
 import com.coder.agents.workspaces.WorkspaceDetailFeed
@@ -76,6 +78,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.mapNotNull
@@ -183,16 +187,20 @@ internal class SignedIn(
     private val recentModels = RecentModels(session.account.id, read, save)
     private val favoriteModels = FavoriteModels(session, scope)
     private val homes = mutableListOf<Home>()
+    private val copies = if (session.demo != null) null else SavedCopies.of(application, session.account)
+    private val savedChats = copies?.let { SavedChats(it) }
+    private val savedWorkspaces = copies?.let { SavedWorkspaces(it) }
     /** The main window's. */
     val home = newHome()
     val workspaceLogs = WorkspaceToolLogs(session, builds)
     val alerts = if (session.demo == null) AgentAlerts(application, session, prefs, scope, home.workspaces) else null
     private val shares = ShareTargets(application)
     val chats = DeploymentChats(session, { chat, kind -> alerts?.observe(chat, kind) },
+        savedChats = savedChats,
         onArchived = { shares.forget(session.account.windowKey, it) })
     val pins = ProjectPins(session)
     private val drafts = ConcurrentHashMap<String, Composer>()
-    private val copies = if (session.demo != null) null else SavedCopies.of(application, session.account)
+    val copiesUnavailable: StateFlow<Boolean> = copies?.unavailable ?: MutableStateFlow(false)
     // The chats used last, which is the order of the map.
     private val feeds = LinkedHashMap<String, ConversationFeed>(16, 0.75f, true)
 
@@ -230,6 +238,7 @@ internal class SignedIn(
 
     fun conversation(id: String): ConversationFeed = feeds[id] ?: ConversationFeed(session, id, drafts = drafts, preference = read,
         save = save, proxies = proxies, skillDirectory = skills, savedDrafts = savedDrafts, copies = copies, writes = writes,
+        onCopied = { savedChats?.opened(it) },
         costVisible = chats::showsCost, chatCost = chats::chatCost,
         terminalFor = terminalFor, portProtocol = portProtocol, diffStyle = diffStyle, recentModels = recentModels, favoriteModels = favoriteModels, previewSupport = previewSupport, uploadScope = scope).also {
         // A chat that a window shows stays, or that window and the next one to open it would each have their own.
@@ -248,7 +257,7 @@ internal class SignedIn(
 
     private fun newHome(): Home = Home(
         WorkspaceController(session.account.id, builds, scope, terminalFor, { pages.choices(session::request) }) { query ->
-            pages.feed(query, session::request)
+            pages.feed(query, savedWorkspaces, session::request)
         },
         WorkspaceDetailFeed(session, builds.requests, regions = proxies.region, protocol = portProtocol),
         NewChat(session, read, skills, writes, savedDrafts, scope, recentModels, favoriteModels, save),
