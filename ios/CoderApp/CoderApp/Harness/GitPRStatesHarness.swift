@@ -5,7 +5,6 @@ import SwiftUI
 /// The Git view switcher with one pull request in each state (merged,
 /// closed, draft, open), so the menu rows and the selected trigger show
 /// every state glyph and color, and long titles truncate next to them.
-/// Open the menu with `-CoderOpenSelect open`.
 @MainActor
 enum GitPRStatesHarness {
     nonisolated static let screenIDs = ["Debug-GitPRStates"]
