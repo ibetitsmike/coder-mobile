@@ -102,7 +102,7 @@ class WorkspaceFileTransferTest {
 
     @Test fun `asking upload counts as a running transfer`() {
         val transfer = FileTransfer("file.txt", download = false)
-        transfer.state = FileTransfer.State.Asking(FileEnd.Exists)
+        transfer.ask(FileEnd.Exists)
         assertTrue(fileTransferRunning(transfer))
         assertFalse(workspaceFileActionsEnabled(Transfers.Allowed, transfer))
     }

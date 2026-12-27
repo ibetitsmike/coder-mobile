@@ -11,11 +11,13 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import okio.Buffer
 import okio.ByteString
@@ -29,30 +31,32 @@ internal data class ShareTarget(
     val owner: Any,
 )
 
+internal enum class UploadAnswer { Replace, KeepBoth }
+
 internal class FileTransfer(
     name: String,
     val share: ShareTarget? = null,
-    download: Boolean = true,
+    override val download: Boolean = true,
     val workspaceId: String? = null,
     val agentId: String? = null,
 ) : RunningUpload {
     sealed interface State {
         data object Running : State
-        data class Asking(val reason: FileEnd) : State
+        data class Asking(val reason: FileEnd) : State {
+            val answer = CompletableDeferred<UploadAnswer>()
+        }
         data object Finished : State
         data class Failed(val error: Exception) : State
     }
 
     var name: String = name
         private set
-    override var download: Boolean = download
-        internal set
     var done by mutableLongStateOf(0L)
         private set
     var total by mutableStateOf<Long?>(null)
         private set
     var state by mutableStateOf<State>(State.Running)
-        internal set
+        private set
 
     override val sent: Long get() = done
     override val size: Long? get() = total
@@ -74,6 +78,16 @@ internal class FileTransfer(
         this.name = name.utf8()
     }
 
+    internal fun ask(reason: FileEnd): State.Asking {
+        val asking = State.Asking(reason)
+        state = asking
+        return asking
+    }
+
+    internal fun running() {
+        state = State.Running
+    }
+
     internal fun finish(error: Exception?) {
         state = error?.let { State.Failed(it) } ?: State.Finished
     }
@@ -87,26 +101,6 @@ internal class FileTransfer(
 
 internal typealias FileTransferState = FileTransfer.State
 
-private sealed interface UploadResult {
-    val pending: FileChanges.PendingUpload
-
-    data class Saved(override val pending: FileChanges.PendingUpload, val name: ByteString) : UploadResult
-    data class Asking(
-        override val pending: FileChanges.PendingUpload,
-        val name: ByteString,
-        val reason: FileEnd,
-    ) : UploadResult
-}
-
-private class UploadOperation(val transfer: FileTransfer) {
-    var pending: FileChanges.PendingUpload? = null
-    var askedName: ByteString? = null
-    var keepBothBase: ByteString? = null
-    var keepBothNumber = 0
-    var job: Job? = null
-    var askingJob: Job? = null
-}
-
 private data class ChangeListener(
     val workspaceId: String,
     val agentId: String,
@@ -118,7 +112,6 @@ internal class FileTransfers(internal val scope: CoroutineScope) {
     var current by mutableStateOf<FileTransfer?>(null)
         private set
     private var job: Job? = null
-    private var operation: UploadOperation? = null
     private val listeners = mutableSetOf<ChangeListener>()
 
     fun listen(workspaceId: String, agentId: String, changed: () -> Unit): () -> Unit {
@@ -135,8 +128,6 @@ internal class FileTransfers(internal val scope: CoroutineScope) {
         discard: () -> Unit,
     ): Boolean {
         if (busy(current)) return false
-        operation = null
-        transfer.download = true
         current = transfer
         job = scope.launch {
             var target: TargetOutputStream? = null
@@ -189,71 +180,103 @@ internal class FileTransfers(internal val scope: CoroutineScope) {
         open: () -> InputStream,
     ): Boolean {
         if (busy(current)) return false
-        operation = null
-        transfer.download = false
         current = transfer
         transfer.rename(name)
-        val own = UploadOperation(transfer)
-        operation = own
-        own.job = scope.launch {
+        job = scope.launch {
+            var pending: FileChanges.PendingUpload? = null
+            var failure: Exception? = null
+            var saved = false
+            var saving = false
             try {
-                val result = RunningUploads.track(transfer) {
-                    own.pending = openUpload(transfer, changes, folder, name, open)
-                    savePending(own, name, replace = false, keepBoth = false)
+                val upload = RunningUploads.track(transfer) {
+                    openUpload(transfer, changes, folder, name, open)
                 }
-                applyUploadResult(own, result)
+                pending = upload
+                var target = name
+                var replace = false
+                var keepBothBase: ByteString? = null
+                var keepBothNumber = 0
+                var numbering = false
+                var saveCount = 0
+                while (true) {
+                    saving = true
+                    saveCount++
+                    try {
+                        RunningUploads.track(transfer) { upload.save(target, replace) }
+                        saving = false
+                        transfer.rename(target)
+                        saved = true
+                        return@launch
+                    } catch (e: FileFailure) {
+                        saving = false
+                        when (e.end) {
+                            FileEnd.Exists, FileEnd.Link -> {
+                                if (e.end == FileEnd.Exists && saveCount >= 99) throw e
+                                if (e.end == FileEnd.Exists && numbering) {
+                                    val base = keepBothBase ?: throw e
+                                    keepBothNumber++
+                                    target = keepBothName(base, keepBothNumber)
+                                    replace = false
+                                    continue
+                                }
+                                val answer = waitForAnswer(transfer, upload, e.end, target)
+                                transfer.running()
+                                if (answer == UploadAnswer.Replace) {
+                                    if (e.end != FileEnd.Exists) throw IOException("A link cannot be replaced")
+                                    replace = true
+                                    keepBothBase = null
+                                    keepBothNumber = 0
+                                    numbering = false
+                                } else {
+                                    if (saveCount >= 99) throw e
+                                    val base = keepBothBase ?: target
+                                    val number = if (keepBothBase == null) 1 else keepBothNumber + 1
+                                    keepBothBase = base
+                                    keepBothNumber = number
+                                    target = keepBothName(base, number)
+                                    replace = false
+                                    numbering = true
+                                }
+                            }
+                            else -> throw e
+                        }
+                    }
+                }
             } catch (e: CancellationException) {
-                failUpload(own, e)
+                failure = e
             } catch (e: Exception) {
-                failUpload(own, e)
+                failure = e
+            } finally {
+                withContext(NonCancellable) {
+                    if (transfer.cancellationRequested) failure = CancellationException()
+                    runCatching { pending?.discard() }
+                    transfer.finish(failure)
+                    if (failure is CancellationException && current === transfer) {
+                        current = null
+                        job = null
+                    }
+                    if (saved || failure is ChangeUnknown ||
+                        (failure is CancellationException && saving)
+                    ) {
+                        notifyChanged(transfer)
+                    }
+                }
             }
         }
         return true
     }
 
     fun replace() {
-        val own = operation ?: return
         val transfer = current ?: return
-        if (own.transfer !== transfer) return
         val asking = transfer.state as? FileTransfer.State.Asking ?: return
-        if (asking.reason != FileEnd.Exists) return
-        val name = own.askedName ?: return
-        own.keepBothBase = null
-        own.keepBothNumber = 0
-        save(own, name, replace = true, keepBoth = false)
+        if (asking.reason == FileEnd.Exists) asking.answer.complete(UploadAnswer.Replace)
     }
 
     fun keepBoth() {
-        val own = operation ?: return
         val transfer = current ?: return
-        if (own.transfer !== transfer) return
         val asking = transfer.state as? FileTransfer.State.Asking ?: return
-        if (asking.reason != FileEnd.Exists && asking.reason != FileEnd.Link) return
-        val asked = own.askedName ?: return
-        val base = own.keepBothBase ?: asked.also { own.keepBothBase = it }
-        val number = if (own.keepBothNumber == 0) 1 else own.keepBothNumber + 1
-        if (number > 99) return
-        own.keepBothNumber = number
-        save(own, keepBothName(base, number), replace = false, keepBoth = true)
-    }
-
-    private fun save(own: UploadOperation, name: ByteString, replace: Boolean, keepBoth: Boolean) {
-        val transfer = own.transfer
-        if (current !== transfer || transfer.state !is FileTransfer.State.Asking) return
-        own.askingJob?.cancel()
-        own.askingJob = null
-        transfer.state = FileTransfer.State.Running
-        own.job = scope.launch {
-            try {
-                val result = RunningUploads.track(transfer) {
-                    savePending(own, name, replace, keepBoth)
-                }
-                applyUploadResult(own, result)
-            } catch (e: CancellationException) {
-                failUpload(own, e)
-            } catch (e: Exception) {
-                failUpload(own, e)
-            }
+        if (asking.reason == FileEnd.Exists || asking.reason == FileEnd.Link) {
+            asking.answer.complete(UploadAnswer.KeepBoth)
         }
     }
 
@@ -292,99 +315,17 @@ internal class FileTransfers(internal val scope: CoroutineScope) {
         }
     }
 
-    private suspend fun savePending(
-        own: UploadOperation,
-        initialName: ByteString,
-        replace: Boolean,
-        keepBoth: Boolean,
-    ): UploadResult {
-        val pending = own.pending ?: throw IOException("Upload session is closed")
-        val base = own.keepBothBase
-        var name = initialName
-        var number = own.keepBothNumber
-        while (true) {
-            try {
-                pending.save(name, replace)
-                return UploadResult.Saved(pending, name)
-            } catch (e: FileFailure) {
-                when (e.end) {
-                    FileEnd.Exists -> {
-                        if (keepBoth && base != null) {
-                            if (number >= 99) throw e
-                            number++
-                            own.keepBothNumber = number
-                            name = keepBothName(base, number)
-                            continue
-                        }
-                        return UploadResult.Asking(pending, name, FileEnd.Exists)
-                    }
-                    FileEnd.Link -> return UploadResult.Asking(pending, name, FileEnd.Link)
-                    else -> throw e
-                }
-            }
-        }
-    }
-
-    private fun applyUploadResult(own: UploadOperation, result: UploadResult) {
-        val transfer = own.transfer
-        if (operation !== own || current !== transfer) {
-            result.pending.discard()
-            return
-        }
-        when (result) {
-            is UploadResult.Saved -> {
-                own.pending = null
-                own.askedName = null
-                own.keepBothBase = null
-                own.keepBothNumber = 0
-                transfer.rename(result.name)
-                transfer.finish(null)
-                notifyChanged(transfer)
-            }
-            is UploadResult.Asking -> {
-                own.askedName = result.name
-                transfer.rename(result.name)
-                transfer.state = FileTransfer.State.Asking(result.reason)
-                own.job = null
-                watchAsking(own)
-            }
-        }
-    }
-
-    private fun watchAsking(own: UploadOperation) {
-        val transfer = own.transfer
-        own.askingJob = scope.launch {
-            try {
-                own.pending?.awaitClosed()
-                if (operation !== own || current !== transfer ||
-                    transfer.state !is FileTransfer.State.Asking
-                ) return@launch
-                own.pending?.discard()
-                own.pending = null
-                own.askedName = null
-                transfer.finish(ChangeUnknown(IOException("File session is closed")))
-                operation = null
-            } catch (_: CancellationException) {
-            }
-        }
-    }
-
-    private suspend fun failUpload(own: UploadOperation, error: Exception) {
-        withContext(NonCancellable) {
-            own.askingJob?.cancel()
-            own.askingJob = null
-            own.pending?.discard()
-            own.pending = null
-            own.askedName = null
-            own.keepBothBase = null
-            own.keepBothNumber = 0
-            if (operation === own && current === own.transfer) {
-                own.transfer.finish(error)
-                if (error is CancellationException) {
-                    current = null
-                    operation = null
-                }
-            }
+    private suspend fun waitForAnswer(
+        transfer: FileTransfer,
+        pending: FileChanges.PendingUpload,
+        reason: FileEnd,
+        target: ByteString,
+    ): UploadAnswer {
+        transfer.rename(target)
+        val asking = transfer.ask(reason)
+        return select {
+            asking.answer.onAwait { it }
+            pending.ended.onJoin { throw IOException("File session is closed") }
         }
     }
 
@@ -403,32 +344,9 @@ internal class FileTransfers(internal val scope: CoroutineScope) {
     fun cancel() {
         val transfer = current ?: return
         when (transfer.state) {
-            is FileTransfer.State.Running -> {
+            is FileTransfer.State.Running, is FileTransfer.State.Asking -> {
                 transfer.requestCancellation()
-                val own = operation
-                if (own?.transfer === transfer) {
-                    own.askingJob?.cancel()
-                    own.job?.cancel()
-                } else {
-                    job?.cancel()
-                }
-            }
-            is FileTransfer.State.Asking -> {
-                val own = operation
-                own?.askingJob?.cancel()
-                own?.pending?.discard()
-                if (own != null) {
-                    own.pending = null
-                    own.askedName = null
-                    own.keepBothBase = null
-                    own.keepBothNumber = 0
-                }
-                transfer.finish(CancellationException())
-                if (current === transfer) {
-                    current = null
-                    job = null
-                    if (operation === own) operation = null
-                }
+                job?.cancel()
             }
             else -> {
             }
@@ -438,7 +356,11 @@ internal class FileTransfers(internal val scope: CoroutineScope) {
     fun cancelShare(owner: Any) {
         val transfer = current ?: return
         if (transfer.share?.owner !== owner) return
-        if (transfer.state is FileTransfer.State.Running) cancel() else dismiss()
+        if (transfer.state is FileTransfer.State.Running || transfer.state is FileTransfer.State.Asking) {
+            cancel()
+        } else {
+            dismiss()
+        }
     }
 
     fun openFinishedShare(owner: Any, resumed: Boolean, open: (FileTransfer) -> Unit): Boolean {
@@ -457,7 +379,6 @@ internal class FileTransfers(internal val scope: CoroutineScope) {
         if (transfer.state !is FileTransfer.State.Running && transfer.state !is FileTransfer.State.Asking) {
             current = null
             job = null
-            if (operation?.transfer === transfer) operation = null
         }
     }
 }

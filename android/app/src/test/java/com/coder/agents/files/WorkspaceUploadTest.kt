@@ -3,8 +3,13 @@ package com.coder.agents.files
 import com.coder.agents.conversation.RunningUploads
 import com.coder.agents.conversation.TransferKind
 import com.coder.agents.conversation.kind
-import kotlinx.coroutines.CompletableDeferred
+import java.io.IOException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -53,8 +58,14 @@ class WorkspaceUploadTest {
         while (transfer.state is FileTransfer.State.Running) delay(10)
     }
 
+    private suspend fun awaitAsking(transfer: FileTransfer, reason: FileEnd) = withTimeout(5_000) {
+        while (transfer.state !is FileTransfer.State.Asking ||
+            (transfer.state as FileTransfer.State.Asking).reason != reason
+        ) delay(10)
+    }
+
     private suspend fun awaitFinished(transfer: FileTransfer) = withTimeout(5_000) {
-        while (transfer.state is FileTransfer.State.Running) delay(10)
+        while (transfer.state is FileTransfer.State.Running || transfer.state is FileTransfer.State.Asking) delay(10)
     }
 
     private suspend fun awaitFailed(transfer: FileTransfer) = withTimeout(5_000) {
@@ -300,7 +311,8 @@ class WorkspaceUploadTest {
             awaitAsking(transfer)
             server.sockets.single().lose()
             awaitFailed(transfer)
-            assertTrue((transfer.state as FileTransfer.State.Failed).error is ChangeUnknown)
+            val error = (transfer.state as FileTransfer.State.Failed).error
+            assertEquals(IOException::class.java, error.javaClass)
         }
         run {
             val server = FileServer(this@runBlocking)
@@ -417,4 +429,142 @@ class WorkspaceUploadTest {
         withTimeout(5_000) { while (requests(server).count { fields(it)[1] == "ls" } < 2) delay(10) }
         host.close()
     }
+
+    @Test fun `a failed replace is not sent again`() = runBlocking {
+        val server = uploadServer(this, saveEnds = mutableListOf(FileEnd.Exists, FileEnd.Failed))
+        val transfers = FileTransfers(this)
+        val transfer = startUpload(transfers, server)
+        awaitAsking(transfer)
+        transfers.replace()
+        awaitFailed(transfer)
+        val error = (transfer.state as FileTransfer.State.Failed).error
+        assertTrue(error is FileFailure)
+        assertEquals(FileEnd.Failed, (error as FileFailure).end)
+        assertEquals(2, saves(server).size)
+        val requestCount = requests(server).size
+        delay(50)
+        assertEquals(requestCount, requests(server).size)
+    }
+
+    @Test fun `keep both never replaces a name`() = runBlocking {
+        val server = uploadServer(this, saveEnds = mutableListOf(
+            FileEnd.Exists, FileEnd.Exists, FileEnd.Ok,
+        ))
+        val transfers = FileTransfers(this)
+        val transfer = startUpload(transfers, server)
+        awaitAsking(transfer)
+        transfers.keepBoth()
+        awaitFinished(transfer)
+        assertEquals(FileTransfer.State.Finished, transfer.state)
+        assertEquals(3, saves(server).size)
+        assertTrue(saves(server).all { fields(it)[4] == "new" })
+    }
+
+    @Test fun `99 taken names end as Failed with Exists`() = runBlocking {
+        val server = uploadServer(this, saveEnds = MutableList(99) { FileEnd.Exists })
+        val transfers = FileTransfers(this)
+        val transfer = startUpload(transfers, server)
+        awaitAsking(transfer)
+        transfers.keepBoth()
+        awaitFailed(transfer)
+        val error = (transfer.state as FileTransfer.State.Failed).error
+        assertTrue(error is FileFailure)
+        assertEquals(FileEnd.Exists, (error as FileFailure).end)
+        assertEquals(99, saves(server).size)
+    }
+
+    @Test fun `a link on a numbered name asks again`() = runBlocking {
+        val server = uploadServer(this, saveEnds = mutableListOf(
+            FileEnd.Exists, FileEnd.Link, FileEnd.Ok,
+        ))
+        val transfers = FileTransfers(this)
+        val transfer = startUpload(transfers, server)
+        awaitAsking(transfer)
+        transfers.keepBoth()
+        awaitAsking(transfer, FileEnd.Link)
+        assertEquals(FileTransfer.State.Asking(FileEnd.Link), transfer.state)
+        assertEquals("file (1).txt", transfer.name)
+        assertEquals(2, saves(server).size)
+        transfers.replace()
+        delay(50)
+        assertEquals(FileTransfer.State.Asking(FileEnd.Link), transfer.state)
+        assertEquals(2, saves(server).size)
+        transfers.keepBoth()
+        awaitFinished(transfer)
+        assertEquals(FileTransfer.State.Finished, transfer.state)
+        assertEquals(
+            listOf("file.txt", "file (1).txt", "file (2).txt"),
+            saves(server).map { fields(it)[3].decodeBase64()!!.utf8() },
+        )
+    }
+
+    @Test fun `uncertain saves refresh the matching files host`() = runBlocking {
+        for (cancelWhileSaving in listOf(false, true)) {
+            val server = FileServer(this)
+            val secondStarted = CompletableDeferred<Unit>()
+            var secondId = ""
+            var saveCount = 0
+            server.onRequest = { _, request ->
+                val id = fields(request)[0]
+                when (fields(request)[1]) {
+                    "ls" -> listingResponse(request, emptyList(), pwd = "/work/app")
+                    "new" -> listOf(end(id))
+                    "part" -> listOf("$id go", end(id))
+                    "check" -> sumResponse(request, Cksum().apply { update("abc".encodeToByteArray()) }.result())
+                    "save" -> {
+                        saveCount++
+                        if (saveCount == 1) listOf(end(id, FileEnd.Exists)) else {
+                            secondId = id
+                            secondStarted.complete(Unit)
+                            if (cancelWhileSaving) emptyList() else listOf("LOSE")
+                        }
+                    }
+                    else -> emptyList()
+                }
+            }
+            val transfers = FileTransfers(this)
+            val host = FilesHost("workspace", "agent", "Files", true, WorkspaceFiles(server::open),
+                { null }, this, transfers, changes = FileChanges(server::open))
+            host.start()
+            withTimeout(5_000) { while (host.listing == null) delay(10) }
+            val transfer = FileTransfer("file.txt", download = false,
+                workspaceId = host.workspaceId, agentId = host.agentId)
+            assertTrue(transfers.upload(transfer, host.changes, folder, name) { "abc".byteInputStream() })
+            awaitAsking(transfer)
+            transfers.replace()
+            secondStarted.await()
+            if (cancelWhileSaving) {
+                transfers.cancel()
+                server.sockets.last().bytes(end(secondId) + "\n")
+                awaitCurrentNull(transfers)
+            } else {
+                awaitFailed(transfer)
+                assertTrue((transfer.state as FileTransfer.State.Failed).error is ChangeUnknown)
+            }
+            withTimeout(5_000) {
+                while (requests(server).count { fields(it)[1] == "ls" } < 2) delay(10)
+            }
+            host.close()
+        }
+    }
+
+    @Test fun `cancelling the account scope while asking closes without another save`() = runBlocking {
+        val account = CoroutineScope(SupervisorJob() + coroutineContext.minusKey(Job))
+        try {
+            val server = uploadServer(account, saveEnds = mutableListOf(FileEnd.Exists))
+            val transfers = FileTransfers(account)
+            val transfer = startUpload(transfers, server)
+            awaitAsking(transfer)
+            account.cancel()
+            awaitFailed(transfer)
+            val socket = server.sockets.single()
+            assertTrue(socket.data().contains("q quit\n") || socket.cancellations > 0)
+            assertEquals(1, saves(server).size)
+            delay(50)
+            assertEquals(1, saves(server).size)
+        } finally {
+            account.cancel()
+        }
+    }
+
 }

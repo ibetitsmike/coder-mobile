@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -246,10 +247,6 @@ internal fun rememberWorkspaceUploadPicker(
             ui.uploadStarting = true
             try {
                 picker.launch(arrayOf("*/*"))
-            } catch (_: ActivityNotFoundException) {
-                ui.pendingUploadFolder = null
-                ui.uploadStarting = false
-                showUploadFailed(context)
             } catch (_: RuntimeException) {
                 ui.pendingUploadFolder = null
                 ui.uploadStarting = false
@@ -385,6 +382,7 @@ internal fun WorkspaceUploadQuestion(host: FilesHost) {
     when (asking.reason) {
         FileEnd.Exists -> AlertDialog(
             onDismissRequest = transfers::cancel,
+            properties = DialogProperties(dismissOnClickOutside = false),
             title = { Text(stringResource(R.string.files_upload_exists_title, name), style = CoderTheme.type.heading) },
             text = { Text(stringResource(R.string.files_upload_exists_text), style = CoderTheme.type.body) },
             confirmButton = {
@@ -402,6 +400,7 @@ internal fun WorkspaceUploadQuestion(host: FilesHost) {
         )
         FileEnd.Link -> AlertDialog(
             onDismissRequest = transfers::cancel,
+            properties = DialogProperties(dismissOnClickOutside = false),
             title = { Text(stringResource(R.string.files_upload_link_title, name), style = CoderTheme.type.heading) },
             text = { Text(stringResource(R.string.files_upload_link_text), style = CoderTheme.type.body) },
             confirmButton = {
@@ -422,11 +421,7 @@ internal fun WorkspaceFileTransferStatus(
     modifier: Modifier = Modifier,
     showBlocked: Boolean = false,
 ) {
-    val transfer = host.fileTransfers.current?.let { current ->
-        if (!current.download && current.workspaceId != null &&
-            (current.workspaceId != host.workspaceId || current.agentId != host.agentId)
-        ) null else current
-    }
+    val transfer = host.fileTransfers.current
     when {
         transfer != null -> FileTransferStatus(transfer, host.fileTransfers, modifier)
         showBlocked -> {

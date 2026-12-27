@@ -198,9 +198,7 @@ internal class FileChanges(private val open: () -> FileSession) {
             owner.close()
         }
 
-        suspend fun awaitClosed() {
-            session.awaitClosed()
-        }
+        val ended: Job get() = session.ended
 
         fun discard() {
             owner.close()

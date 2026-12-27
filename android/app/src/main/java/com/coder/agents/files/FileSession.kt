@@ -97,7 +97,7 @@ internal class FileSession(
     private val startLock = Mutex()
     private val requestLock = Mutex()
     private val startup = CompletableDeferred<FileHost>()
-    private val closedSignal = CompletableDeferred<Unit>()
+    private val endedJob = Job()
     private val lines = LineBuffer()
 
     private var connection: Job? = null
@@ -110,9 +110,7 @@ internal class FileSession(
     var closed = false
         private set
 
-    suspend fun awaitClosed() {
-        closedSignal.await()
-    }
+    val ended: Job get() = endedJob
 
     suspend fun start(): FileHost {
         if (closed) throw IOException("File session is closed")
@@ -167,7 +165,7 @@ internal class FileSession(
     fun close() {
         if (closed) return
         closed = true
-        closedSignal.complete(Unit)
+        endedJob.cancel()
         val current = socket
         val idle = ready && active == null && current != null
         if (idle) {

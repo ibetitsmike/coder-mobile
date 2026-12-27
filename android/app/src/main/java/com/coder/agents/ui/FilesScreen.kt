@@ -460,7 +460,7 @@ private fun FileRow(
                 if (entry.kind == FileKind.Folder) onOpen(folder.child(entry.name)) else onFile(entry)
             }) else Modifier)
             .then(if (clickable) Modifier else Modifier.alpha(0.6f))
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Icon(painterResource(if (entry.kind == FileKind.Folder) R.drawable.ic_folder else R.drawable.ic_file), null,
                 Modifier.size(24.dp), tint = colors.contentSecondary)
