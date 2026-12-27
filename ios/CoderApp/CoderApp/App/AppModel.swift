@@ -324,6 +324,7 @@ final class AppModel {
         didSet {
             let old: SignedInSession? = if case .signedIn(let session) = oldValue { session } else { nil }
             guard old !== currentSession else { return }
+            copies?.setAccount(accountSession.map { Self.copiesFolder($0.account) })
             // The old deployment's watch stream must not outlive its session.
             if let old {
                 old.agentsList.stop()
@@ -366,6 +367,7 @@ final class AppModel {
     /// leaving one account on the lock screen does not open the others.
     var isLocked = false {
         didSet {
+            copies?.isAppLocked = isLocked
             if !isLocked, let (route, id) = pendingNotification {
                 pendingNotification = nil
                 openNotification(route, accountID: id)
@@ -400,6 +402,7 @@ final class AppModel {
     }
 
     let auth: AuthService
+    @ObservationIgnored private(set) var copies: CopyAccess?
     private let defaults: UserDefaults
     private let shareInbox: ShareInbox?
 
@@ -407,19 +410,27 @@ final class AppModel {
     /// before any window exists.
     static let shared = AppModel(
         auth: AuthService(store: KeychainSecureStore(), accounts: AccountDirectory()),
-        prefill: LaunchArguments.deploymentURL ?? ""
+        prefill: LaunchArguments.deploymentURL ?? "",
+        copies: { model in
+            CopyAccess.live(keeping: { [weak model] in
+                guard let model else { return nil }
+                return Set(model.auth.accounts.accounts.filter { !$0.signedOut }.map { AppModel.copiesFolder($0) })
+            })
+        }
     )
     private static let requireBiometryKey = "coder.device.requireBiometry"
     private static let log = Logger(subsystem: "com.coder.ios", category: "App")
 
     init(
         auth: AuthService, defaults: UserDefaults = .standard, prefill: String = "",
-        shareInbox: ShareInbox? = Bundle.main.bundleIdentifier.flatMap(ShareInbox.init(appID:))
+        shareInbox: ShareInbox? = Bundle.main.bundleIdentifier.flatMap(ShareInbox.init(appID:)),
+        copies: ((AppModel) -> CopyAccess)? = nil
     ) {
         self.auth = auth
         self.shareInbox = shareInbox
         self.defaults = defaults
         requireBiometry = defaults.bool(forKey: Self.requireBiometryKey)
+        self.copies = copies?(self)
         showLaunchPhase(prefill: prefill)
     }
 
@@ -428,13 +439,18 @@ final class AppModel {
         reloadAccounts()
         if let current = auth.accounts.current, !current.signedOut, enter(current) {
             isLocked = requireBiometry
-            return
+        } else {
+            phase = .onboarding(makeOnboarding(startAtURL: !accounts.isEmpty, prefill: prefill))
+            isLocked = requireBiometry && hasSignedInAccount
         }
-        phase = .onboarding(makeOnboarding(startAtURL: !accounts.isEmpty, prefill: prefill))
-        isLocked = requireBiometry && hasSignedInAccount
+        copies?.isAppLocked = isLocked
     }
 
     private var hasSignedInAccount: Bool { accounts.contains { !$0.signedOut } }
+
+    private static func copiesFolder(_ account: SavedAccount) -> String {
+        SavedCopiesLibrary.folder(deployment: account.deployment.rawValue, userID: account.userID)
+    }
 
     var currentSession: SignedInSession? {
         if case .signedIn(let session) = phase { return session }
@@ -678,6 +694,8 @@ final class AppModel {
             isSigningOut = false
             removingAccounts.remove(session.account.deployment)
         }
+        // Before the first request, which can take long or never end.
+        await copies?.end(Self.copiesFolder(session.account)).value
         // The device leaves the account while its token still works.
         await session.push?.unregister()
         let result = await auth.signOut(session.account.deployment)
@@ -699,6 +717,8 @@ final class AppModel {
         guard removingAccounts.insert(account.deployment).inserted else { return }
         defer { removingAccounts.remove(account.deployment) }
         forgetNotifications(account)
+        // Before the first request, which can take long or never end.
+        await copies?.end(Self.copiesFolder(account)).value
         if !account.signedOut { await auth.signOut(account.deployment) }
         purgeAccountData(account)
         auth.accounts.remove(account.deployment)
@@ -783,7 +803,11 @@ final class AppModel {
             prefill: prefill,
             onCancel: onCancel,
             onTryDemo: tryDemo,
-            onForget: { [weak self] in self?.forgetNotifications($0) },
+            onForget: { [weak self] in
+                self?.forgetNotifications($0)
+                self?.copies?.end(Self.copiesFolder($0))
+            },
+            onSessionEnded: { [weak self] in self?.copies?.end(Self.copiesFolder($0)) },
             onOpenSaved: { [weak self] in self?.openSaved($0) ?? false },
             onSessionExpired: { [weak self] deployment in await self?.sessionExpired(deployment) },
             onFinish: { [weak self] result, requireBiometry in
@@ -815,6 +839,7 @@ final class AppModel {
         if let account = auth.accounts.accounts.first(where: { $0.deployment == deployment }) {
             forgetNotifications(account)
             purgeAccountData(account)
+            copies?.end(Self.copiesFolder(account))
             // Its credentials are dead, so the DELETE waits for the user to
             // sign in to it again.
             LocalNotifications.shared.pushDevice.owe(PushDevice.Account(account))

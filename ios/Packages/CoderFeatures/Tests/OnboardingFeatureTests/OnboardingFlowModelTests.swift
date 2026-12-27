@@ -5,6 +5,7 @@ import CoderNotifications
 import CoderTestSupport
 import Foundation
 import OnboardingFeature
+import Synchronization
 import Testing
 
 @MainActor
@@ -27,7 +28,8 @@ struct OnboardingFlowModelTests {
         var finish: FinishBox
     }
 
-    private func makeFlow(server: StubTransport) -> Flow {
+    private func makeFlow(server: StubTransport,
+        onSessionEnded: @escaping @MainActor (SavedAccount) -> Void = { _ in }) -> Flow {
         let finish = FinishBox()
         let defaults = UserDefaults(suiteName: "test-\(UUID())")!
         let accounts = AccountDirectory(defaults: UserDefaults(suiteName: "test-\(UUID())")!)
@@ -35,6 +37,7 @@ struct OnboardingFlowModelTests {
         let model = OnboardingFlowModel(
             auth: auth,
             startAtURL: true,
+            onSessionEnded: onSessionEnded,
             onSessionExpired: { _ in },
             defaults: defaults
         ) { result, biometry in
@@ -222,5 +225,34 @@ struct OnboardingFlowModelTests {
 
         #expect(flow.finish.biometry == false)
         #expect(flow.finish.notifications == NotificationSettings())
+    }
+
+    @Test(arguments: [true, false])
+    func aNewSignInEndsTheOldSession(givenUp: Bool) async throws {
+        let server = StubTransport()
+        try scriptHappyDeployment(server)
+        _ = scriptTokenAndUser(server)
+        let ended = Mutex([SavedAccount]())
+        let userResponseSawEnd = Mutex(false)
+        let userData = try Fixture.data("users-me")
+        server.on("GET", "/api/v2/users/me") { _ in
+            let accounts = ended.withLock { $0 }
+            userResponseSawEnd.withLock { $0 = !accounts.isEmpty }
+            return givenUp ? (500, Data(#"{"message":"failed"}"#.utf8)) : (200, userData)
+        }
+        let flow = makeFlow(server: server, onSessionEnded: { account in
+            ended.withLock { $0.append(account) }
+        })
+        flow.accounts.upsert(SavedAccount(deployment: localDeployment,
+            userID: "10000023-0000-4000-8000-000000000035", username: "jordan", name: "Jordan Lee",
+            avatarURL: nil, lastUsedAt: .now, signedOut: false))
+        let previous = try #require(flow.accounts.account(for: localDeployment))
+
+        await runCheck(flow.model)
+        await signInThroughBrowser(flow.model)
+
+        #expect(ended.withLock { $0 } == [previous])
+        #expect(userResponseSawEnd.withLock { $0 })
+        #expect(flow.accounts.account(for: localDeployment)?.signedOut == givenUp)
     }
 }
