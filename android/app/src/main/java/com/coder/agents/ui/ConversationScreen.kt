@@ -81,6 +81,7 @@ internal fun ConversationRoute(feed: ConversationFeed, onBack: () -> Unit, actio
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { feed.run() }
     }
     val view by feed.view.collectAsState()
+    val online by feed.session.online.collectAsState()
     val pick = rememberFilePicker(view.canAttach, view.composer.draft.files,
         feed::edit, feed::upload)
     var focusComposer by remember { mutableStateOf(false) }
@@ -133,7 +134,7 @@ internal fun ConversationRoute(feed: ConversationFeed, onBack: () -> Unit, actio
             AgentPanes(width, true, list, chat = { split ->
                 Box(Modifier.graphicsLayer { alpha = fade.value }) {
                     val showList = LocalShowList.current
-                    ConversationScreen(view, onBack.takeUnless { split || showList != null }, onList = showList, onRetry = { retry++ }, onOlder = feed::older, feed = feed,
+                    ConversationScreen(view, onBack.takeUnless { split || showList != null }, onList = showList, onRetry = { retry++ }, onOlder = feed::older, feed = feed, offline = !online,
                         onPanel = if (chat == null) null else ::togglePanel, panelOpen = panelContent != null, unread = unread,
                         onActions = if (chat != null && feed.id !in actions.pending) ({ actions.show(feed.id) }) else null,
                         onWorkspace = {
@@ -146,7 +147,7 @@ internal fun ConversationRoute(feed: ConversationFeed, onBack: () -> Unit, actio
                             return@ConversationScreen
                         }
                         PinnedQuestions(view, feed::submit, questionDraft)
-                        ComposerBar(view, feed, pick, if (focusComposer) ({ focusComposer = false }) else null, voice.open)
+                        ComposerBar(view, feed, pick, if (focusComposer) ({ focusComposer = false }) else null, voice.open, offline = !online)
                     }
                 }
             }, panel = panelContent, onAutoOpenLayout = { beside, panelHasFocus ->
@@ -177,7 +178,7 @@ private fun statusAnnouncement(chatId: String?, status: ChatStatus?): String? {
 @Composable
 internal fun ConversationScreen(view: ConversationView, onBack: (() -> Unit)?, onRetry: () -> Unit, onOlder: () -> Unit,
     onPanel: (() -> Unit)? = null, panelOpen: Boolean = false, unread: Int = 0, onList: (() -> Unit)? = null,
-    feed: ConversationFeed? = null, onActions: (() -> Unit)? = null, onWorkspace: () -> Unit = {}, composer: @Composable () -> Unit) {
+    feed: ConversationFeed? = null, offline: Boolean = false, onActions: (() -> Unit)? = null, onWorkspace: () -> Unit = {}, composer: @Composable () -> Unit) {
     val colors = CoderTheme.colors
     val type = CoderTheme.type
     // Keep composition in reading order. LazyColumn clamps the initial index to the last item.
@@ -259,6 +260,8 @@ internal fun ConversationScreen(view: ConversationView, onBack: (() -> Unit)?, o
                 }
             },
         )
+        if (offline && view.history != null) OfflineLine(view.copiedAt,
+            Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
         Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
             when {
                 view.failure == LoadFailure.Missing -> Text(stringResource(R.string.conversation_missing), style = type.body)
@@ -269,7 +272,7 @@ internal fun ConversationScreen(view: ConversationView, onBack: (() -> Unit)?, o
                 }
                 view.history == null -> CoderSpinner()
                 else -> threadState.SaveableStateProvider("thread") {
-                    ConversationThread(view, view.history, onOlder, feed, thread)
+                    ConversationThread(view, view.history, onOlder, feed, thread, offline)
                 }
             }
         }
@@ -287,7 +290,7 @@ private enum class ThreadContent { Row, Tool, Text }
 private val anchors = setOf(ThreadContent.Row, ThreadContent.Tool)
 
 @Composable
-private fun BoxScope.ConversationThread(view: ConversationView, history: ConversationState, onOlder: () -> Unit, feed: ConversationFeed?, list: LazyListState) {
+private fun BoxScope.ConversationThread(view: ConversationView, history: ConversationState, onOlder: () -> Unit, feed: ConversationFeed?, list: LazyListState, offline: Boolean) {
     val live = if (view.status == ChatStatus.Error) MessageContent() else history.shownLive
     val receipts = remember(history.resetVersion) { ReceiptCache() }
     var expandedWork by rememberSaveable(history.resetVersion) { mutableStateOf(emptyMap<String, Boolean>()) }
@@ -365,21 +368,22 @@ private fun BoxScope.ConversationThread(view: ConversationView, history: Convers
         lastScroll = view.composer.scroll
     }
     val start = history.messages.firstOrNull()?.id
-    LaunchedEffect(start, history.resetVersion, view.paging, history.hasMore) {
+    LaunchedEffect(start, history.resetVersion, view.paging, history.hasMore, offline) {
         if (view.paging != Paging.Ready) return@LaunchedEffect
         anchor?.let { (key, offset) ->
             val index = items.indexOfFirst { it.key == key }
             if (index >= 0 && !follow) list.scrollToItem(index, -offset)
             anchor = null
         }
-        if (history.hasMore && start != null) {
+        if (history.hasMore && start != null && !offline) {
             withFrameNanos { }
             snapshotFlow { list.canScrollBackward }.collect { canScroll -> if (!canScroll) earlier() }
         }
     }
+    val showOlder = view.paging != Paging.Ready || offline && history.hasMore
     val messageIndex by rememberUpdatedState { key: String ->
         val index = items.indexOfFirst { it.key == key }
-        if (index < 0 || view.paging == Paging.Ready) index else index + 1
+        if (index < 0 || !showOlder) index else index + 1
     }
     fun jumpTo(key: String) {
         jumpFrom = null
@@ -438,7 +442,7 @@ private fun BoxScope.ConversationThread(view: ConversationView, history: Convers
     val type = CoderTheme.type
     val notice = when {
         view.notice == StreamNotice.Malformed -> stringResource(R.string.conversation_malformed)
-        view.notice == StreamNotice.Reconnecting -> stringResource(R.string.conversation_disconnected)
+        view.notice == StreamNotice.Reconnecting && !offline -> stringResource(R.string.conversation_disconnected)
         view.status == ChatStatus.Error -> history.error?.message ?: view.record?.error ?: stringResource(R.string.conversation_processing_failed)
         history.retry != null -> history.retry.error.ifBlank { stringResource(R.string.conversation_retrying) }
         view.status == ChatStatus.Interrupting -> stringResource(R.string.conversation_interrupting)
@@ -455,9 +459,12 @@ private fun BoxScope.ConversationThread(view: ConversationView, history: Convers
     }
     LazyColumn(Modifier.fillMaxSize(), state = list,
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp)) {
-        if (view.paging != Paging.Ready) item(key = "older") {
+        if (showOlder) item(key = "older") {
             Box(Modifier.fillMaxWidth().padding(bottom = 12.dp), contentAlignment = Alignment.Center) {
-                if (view.paging == Paging.Failed) TextButton(onClick = ::earlier) {
+                if (offline) Text(stringResource(
+                    if (history.turnStartId != null && start != null && history.turnStartId < start) R.string.offline_steps else R.string.offline_older),
+                    style = type.bodySmall, color = colors.contentSecondary)
+                else if (view.paging == Paging.Failed) TextButton(onClick = ::earlier) {
                     Text(stringResource(R.string.conversation_retry_older))
                 } else Text(stringResource(R.string.conversation_older), style = type.bodySmall, color = colors.contentSecondary)
             }

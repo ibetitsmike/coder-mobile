@@ -1,0 +1,8 @@
+<resources>
+    <string name="offline">Offline.</string>
+    <string name="offline_saved">Offline. Saved %1$s ago.</string>
+    <string name="offline_action">You\'re offline</string>
+    <string name="offline_older">Older messages need a connection.</string>
+    <string name="offline_steps">Earlier steps are not saved on this phone.</string>
+    <string name="offline_models">Models not loaded</string>
+</resources>
