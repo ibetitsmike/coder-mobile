@@ -289,12 +289,10 @@ struct SignedInShell: View {
             }
             if new == .background {
                 recordForBackground()
-                if let save = session.defaultSchedule.flush() {
-                    let end = SignedInSession.beginBackgroundTask("Workspace schedule")
-                    Task {
-                        await save.value
-                        end()
-                    }
+                let end = SignedInSession.beginBackgroundTask("Workspace schedule")
+                Task {
+                    await session.defaultSchedule.finishSaving()
+                    end()
                 }
                 AgentActivities.shared.watchFromBackground(in: app)
                 QuickActions.shared.refresh(app)

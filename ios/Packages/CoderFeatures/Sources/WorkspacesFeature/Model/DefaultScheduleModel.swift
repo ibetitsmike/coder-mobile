@@ -143,6 +143,12 @@ public final class DefaultScheduleModel {
         return save()
     }
 
+    /// Saves what still waits for its delay, and returns once no request runs.
+    public func finishSaving() async {
+        flush()
+        await last?.value
+    }
+
     @discardableResult
     public func save() -> Task<Void, Never>? {
         guard let next = form else { return nil }

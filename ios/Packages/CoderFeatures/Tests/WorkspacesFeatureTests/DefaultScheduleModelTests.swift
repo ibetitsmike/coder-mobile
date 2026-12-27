@@ -177,6 +177,30 @@ struct DefaultScheduleModelTests {
         #expect(model.flush() == nil)
     }
 
+    @Test func finishSavingWaitsForARunningSave() async throws {
+        let server = DefaultScheduleServer()
+        let gate = Gate()
+        server.putGate = gate
+        let model = makeModel(server)
+        await model.refresh().value
+        setHours(model, "4")
+        model.flush()
+        await until { server.puts.count == 1 }
+        var finished = false
+        let task = Task {
+            await model.finishSaving()
+            finished = true
+        }
+        for _ in 0..<50 {
+            await Task.yield()
+        }
+        #expect(finished == false)
+        gate.open()
+        await task.value
+        #expect(model.saved?.form.autostop.hours == "4")
+        #expect(finished == true)
+    }
+
     @Test func aFailedSaveCanBeTriedAgain() async throws {
         let server = DefaultScheduleServer()
         let model = makeModel(server)
