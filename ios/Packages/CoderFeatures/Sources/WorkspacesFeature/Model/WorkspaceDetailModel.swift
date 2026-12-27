@@ -57,6 +57,7 @@ public final class WorkspaceDetailModel {
     @ObservationIgnored private var observedChatID: String?
     @ObservationIgnored private var extendTask: Task<Void, Never>?
     @ObservationIgnored private var deadlineBeforeExtend: Timestamp??
+    @ObservationIgnored private var changeBeforeExtend: WorkspaceDeadlineChange?
     @ObservationIgnored private var sharingSettingsKey: QueryKey?
     /// The latest version and `resolve-autostart`, observed only while a
     /// notice needs them.
@@ -603,11 +604,15 @@ public final class WorkspaceDetailModel {
     /// a 500 ms debounce (`WorkspaceScheduleControls.tsx:147-176`).
     private func changeDeadline(by interval: TimeInterval) {
         guard let workspace, let deadline else { return }
-        if deadlineBeforeExtend == nil { deadlineBeforeExtend = .some(workspace.latestBuild.deadline) }
+        if deadlineBeforeExtend == nil {
+            deadlineBeforeExtend = .some(workspace.latestBuild.deadline)
+            changeBeforeExtend = workspace.latestBuild.deadlineChange
+        }
         let next = deadline.addingTimeInterval(interval)
         cache.setData(key, as: Workspace.self) { current in
             guard var current else { return nil }
             current.latestBuild.deadline = Timestamp(date: next)
+            current.latestBuild.deadlineChange = nil
             return current
         }
         extendTask?.cancel()
@@ -620,6 +625,7 @@ public final class WorkspaceDetailModel {
                 try await service.extend(id, next)
                 guard let self else { return }
                 self.deadlineBeforeExtend = nil
+                self.changeBeforeExtend = nil
                 self.actions.show(.success, L10n.format("schedule.extended", name))
             } catch {
                 guard let self else { return }
@@ -627,10 +633,12 @@ public final class WorkspaceDetailModel {
                     self.cache.setData(self.key, as: Workspace.self) { current in
                         guard var current else { return nil }
                         current.latestBuild.deadline = original
+                        current.latestBuild.deadlineChange = self.changeBeforeExtend
                         return current
                     }
                 }
                 self.deadlineBeforeExtend = nil
+                self.changeBeforeExtend = nil
                 self.actions.show(.error, errorMessage(error, fallback: L10n.format("schedule.extendFailed", name)))
             }
         }

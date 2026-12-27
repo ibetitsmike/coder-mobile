@@ -530,6 +530,46 @@ struct WorkspaceDetailModelTests {
         #expect(h.detail.deadline == deadline)
     }
 
+    @Test("Moving the stop time drops the old reason")
+    func movingTheStopTimeDropsTheOldReason() async throws {
+        let deadline = Date().addingTimeInterval(2 * 3600).rounded()
+        var workspace = try onWithDeadline(deadline)
+        let object: [String: Any] = [
+            "reason": "user_changed",
+            "changed_at": Timestamp(date: deadline).rawValue,
+            "changed_by": ["username": "ada"],
+            "sources": [],
+        ]
+        workspace.latestBuild.deadlineChange = try decodeJSON(WorkspaceDeadlineChange.self, object)
+        let h = harness(workspace)
+        h.detail.start()
+        await until { h.detail.canAddHour }
+        h.detail.addHour()
+        #expect(h.detail.workspace?.latestBuild.deadlineChange == nil)
+    }
+
+    @Test("A failed move brings the old reason back")
+    func aFailedMoveBringsTheReasonBack() async throws {
+        let deadline = Date().addingTimeInterval(2 * 3600).rounded()
+        var workspace = try onWithDeadline(deadline)
+        let object: [String: Any] = [
+            "reason": "user_changed",
+            "changed_at": Timestamp(date: deadline).rawValue,
+            "changed_by": ["username": "ada"],
+            "sources": [],
+        ]
+        let change = try decodeJSON(WorkspaceDeadlineChange.self, object)
+        workspace.latestBuild.deadlineChange = change
+        let h = harness(workspace, extendFails: true)
+        h.detail.start()
+        await until { h.detail.canAddHour }
+        h.detail.addHour()
+        #expect(h.detail.workspace?.latestBuild.deadlineChange == nil)
+        await until { h.detail.actions.toast != nil }
+        #expect(h.detail.workspace?.latestBuild.deadlineChange == change)
+        #expect(h.detail.deadline == deadline)
+    }
+
     @Test("Without updateWorkspace there is no +1 or -1 hour")
     func noPermission() async throws {
         let h = harness(try onWithDeadline(Date().addingTimeInterval(7200)), permissions: ["updateWorkspace": false])

@@ -630,9 +630,21 @@ public struct WorkspaceDetailView: View {
 #endif
                 let now = context.date
                 let autostop = WorkspaceSchedule.autostop(workspace, activity: WorkspaceActivityStatus(workspace, now: now), now: now)
-                Text(verbatim: autostop.message)
-                    .coderTextStyle(.caption)
-                    .foregroundStyle(autostop.danger ? CoderColor.destructive : CoderColor.contentSecondary)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: autostop.message)
+                        .coderTextStyle(.caption)
+                        .foregroundStyle(autostop.danger ? CoderColor.destructive : CoderColor.contentSecondary)
+                    if autostop.kind != .shuttingDown,
+                       let change = workspace.latestBuild.deadlineChange,
+                       let reason = WorkspaceSchedule.deadlineReason(
+                           change, template: templateDisplayName(workspace),
+                           isRequiredStop: autostop.kind == .requiredStopSoon, now: now
+                       ) {
+                        Text(verbatim: reason)
+                            .coderTextStyle(.caption)
+                            .foregroundStyle(CoderColor.contentSecondary)
+                    }
+                }
             }
         }
     }
