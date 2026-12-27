@@ -192,54 +192,22 @@ internal class FileTransfers(internal val scope: CoroutineScope) {
                     openUpload(transfer, changes, folder, name, open)
                 }
                 pending = upload
-                var target = name
+                // Above 0 the person chose Keep both, and a numbered name is never replaced.
+                var number = 0
                 var replace = false
-                var keepBothBase: ByteString? = null
-                var keepBothNumber = 0
-                var numbering = false
-                var saveCount = 0
-                while (true) {
+                while (!saved) {
+                    val target = if (number == 0) name else keepBothName(name, number)
+                    transfer.rename(target)
                     saving = true
-                    saveCount++
                     try {
                         RunningUploads.track(transfer) { upload.save(target, replace) }
-                        saving = false
-                        transfer.rename(target)
                         saved = true
-                        return@launch
                     } catch (e: FileFailure) {
                         saving = false
-                        when (e.end) {
-                            FileEnd.Exists, FileEnd.Link -> {
-                                if (e.end == FileEnd.Exists && saveCount >= 99) throw e
-                                if (e.end == FileEnd.Exists && numbering) {
-                                    val base = keepBothBase ?: throw e
-                                    keepBothNumber++
-                                    target = keepBothName(base, keepBothNumber)
-                                    replace = false
-                                    continue
-                                }
-                                val answer = waitForAnswer(transfer, upload, e.end, target)
-                                transfer.running()
-                                if (answer == UploadAnswer.Replace) {
-                                    if (e.end != FileEnd.Exists) throw IOException("A link cannot be replaced")
-                                    replace = true
-                                    keepBothBase = null
-                                    keepBothNumber = 0
-                                    numbering = false
-                                } else {
-                                    if (saveCount >= 99) throw e
-                                    val base = keepBothBase ?: target
-                                    val number = if (keepBothBase == null) 1 else keepBothNumber + 1
-                                    keepBothBase = base
-                                    keepBothNumber = number
-                                    target = keepBothName(base, number)
-                                    replace = false
-                                    numbering = true
-                                }
-                            }
-                            else -> throw e
-                        }
+                        if (e.end != FileEnd.Exists && e.end != FileEnd.Link) throw e
+                        replace = (number == 0 || e.end == FileEnd.Link) &&
+                            waitForAnswer(transfer, upload, e.end) == UploadAnswer.Replace
+                        if (!replace && ++number > 99) throw e
                     }
                 }
             } catch (e: CancellationException) {
@@ -275,9 +243,7 @@ internal class FileTransfers(internal val scope: CoroutineScope) {
     fun keepBoth() {
         val transfer = current ?: return
         val asking = transfer.state as? FileTransfer.State.Asking ?: return
-        if (asking.reason == FileEnd.Exists || asking.reason == FileEnd.Link) {
-            asking.answer.complete(UploadAnswer.KeepBoth)
-        }
+        asking.answer.complete(UploadAnswer.KeepBoth)
     }
 
     private suspend fun openUpload(
@@ -287,31 +253,18 @@ internal class FileTransfers(internal val scope: CoroutineScope) {
         name: ByteString,
         open: () -> InputStream,
     ): FileChanges.PendingUpload {
-        val source = try {
-            withContext(Dispatchers.IO) { open() }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            throw SourceFailed(e)
-        }
-        var pending: FileChanges.PendingUpload? = null
-        var failure: Throwable? = null
+        var source: InputStream? = null
         try {
-            pending = changes.upload(folder, name, source) { sent ->
-                transfer.progress(sent, transfer.total)
+            val input = withContext(Dispatchers.IO) {
+                try {
+                    open().also { source = it }
+                } catch (e: Exception) {
+                    throw SourceFailed(e)
+                }
             }
-            return pending
-        } catch (e: Throwable) {
-            failure = e
-            throw e
+            return changes.upload(folder, name, input) { sent -> transfer.progress(sent, transfer.total) }
         } finally {
-            val closeFailure = withContext(NonCancellable + Dispatchers.IO) {
-                runCatching { source.close() }.exceptionOrNull()
-            }
-            if (closeFailure != null) {
-                pending?.discard()
-                if (failure == null) throw SourceFailed(closeFailure)
-            }
+            withContext(NonCancellable + Dispatchers.IO) { runCatching { source?.close() } }
         }
     }
 
@@ -319,14 +272,14 @@ internal class FileTransfers(internal val scope: CoroutineScope) {
         transfer: FileTransfer,
         pending: FileChanges.PendingUpload,
         reason: FileEnd,
-        target: ByteString,
     ): UploadAnswer {
-        transfer.rename(target)
         val asking = transfer.ask(reason)
-        return select {
+        val answer = select {
             asking.answer.onAwait { it }
             pending.ended.onJoin { throw IOException("File session is closed") }
         }
+        transfer.running()
+        return answer
     }
 
     private fun notifyChanged(transfer: FileTransfer) {
@@ -343,20 +296,15 @@ internal class FileTransfers(internal val scope: CoroutineScope) {
 
     fun cancel() {
         val transfer = current ?: return
-        when (transfer.state) {
-            is FileTransfer.State.Running, is FileTransfer.State.Asking -> {
-                transfer.requestCancellation()
-                job?.cancel()
-            }
-            else -> {
-            }
-        }
+        if (!busy(transfer)) return
+        transfer.requestCancellation()
+        job?.cancel()
     }
 
     fun cancelShare(owner: Any) {
         val transfer = current ?: return
         if (transfer.share?.owner !== owner) return
-        if (transfer.state is FileTransfer.State.Running || transfer.state is FileTransfer.State.Asking) {
+        if (busy(transfer)) {
             cancel()
         } else {
             dismiss()
@@ -376,7 +324,7 @@ internal class FileTransfers(internal val scope: CoroutineScope) {
 
     fun dismiss() {
         val transfer = current ?: return
-        if (transfer.state !is FileTransfer.State.Running && transfer.state !is FileTransfer.State.Asking) {
+        if (!busy(transfer)) {
             current = null
             job = null
         }

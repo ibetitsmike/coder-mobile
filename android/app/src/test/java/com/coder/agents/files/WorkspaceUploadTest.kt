@@ -460,8 +460,8 @@ class WorkspaceUploadTest {
         assertTrue(saves(server).all { fields(it)[4] == "new" })
     }
 
-    @Test fun `99 taken names end as Failed with Exists`() = runBlocking {
-        val server = uploadServer(this, saveEnds = MutableList(99) { FileEnd.Exists })
+    @Test fun `99 taken numbers end as Failed with Exists`() = runBlocking {
+        val server = uploadServer(this, saveEnds = MutableList(100) { FileEnd.Exists })
         val transfers = FileTransfers(this)
         val transfer = startUpload(transfers, server)
         awaitAsking(transfer)
@@ -470,7 +470,7 @@ class WorkspaceUploadTest {
         val error = (transfer.state as FileTransfer.State.Failed).error
         assertTrue(error is FileFailure)
         assertEquals(FileEnd.Exists, (error as FileFailure).end)
-        assertEquals(99, saves(server).size)
+        assertEquals(100, saves(server).size)
     }
 
     @Test fun `a link on a numbered name asks again`() = runBlocking {
@@ -566,5 +566,4 @@ class WorkspaceUploadTest {
             account.cancel()
         }
     }
-
 }
