@@ -363,17 +363,19 @@ struct CreateWorkspaceForm: View {
                     .foregroundStyle(CoderColor.contentPrimary)
                     .accessibilityHidden(true)
                 Menu {
-                    Picker(L10n.string("create.preset"), selection: Binding(
+                    let presetSelection = Binding(
                         get: { model.selectedPresetID ?? "" },
                         set: { model.selectPreset($0.isEmpty ? nil : $0) }
-                    )) {
-                        Section {
-                            Text(L10n.string("create.preset.none")).tag("")
-                        }
-                        Section {
-                            ForEach(model.presets, id: \.id) { preset in
-                                Text(verbatim: Self.title(preset)).tag(preset.id)
-                            }
+                    )
+                    // Separate inline pickers make SwiftUI draw the divider that Sections ignore.
+                    Picker(L10n.string("create.preset"), selection: presetSelection) {
+                        Text(L10n.string("create.preset.none")).tag("")
+                    }
+                    .pickerStyle(.inline)
+                    .labelsHidden()
+                    Picker(L10n.string("create.preset"), selection: presetSelection) {
+                        ForEach(model.presets, id: \.id) { preset in
+                            Text(verbatim: Self.title(preset)).tag(preset.id)
                         }
                     }
                     .pickerStyle(.inline)
