@@ -24,6 +24,27 @@ private func writeDisconnected() -> RealtimeEvent {
 }
 
 @MainActor
+private func makeSharedModel(
+    chat: Chat, page: ChatMessagesResponse, copies: SavedCopies, registry: ChatStoreRegistry
+) -> ConversationModel {
+    ConversationModel(
+        chatID: chat.id,
+        service: ConversationService(
+            getChat: { chat },
+            fetchMessages: { _, _, _ in page },
+            streamEvents: { _, _ in
+                AsyncStream { continuation in
+                    continuation.yield(.open)
+                    continuation.yield(writeFrame([writeStatus(chat.id, .waiting)]))
+                    continuation.finish()
+                }
+            }
+        ),
+        cache: QueryCache(), registry: registry, copies: copies
+    )
+}
+
+@MainActor
 @Suite struct SavedChatWriteTests {
     private let open = SavedChatOpenTests()
 
@@ -217,6 +238,9 @@ private func writeDisconnected() -> RealtimeEvent {
         try await open.until { disconnected && model.store?.savedAt == savedChatDate }
         run.cancel()
         await run.value
+        let late = model.saveCopy()
+        await late?.value
+        #expect(late == nil)
         let saved = try #require(await saved(copies, chatID: chat.id))
         #expect(saved.confirmedAt == savedChatDate)
     }
@@ -269,6 +293,9 @@ private func writeDisconnected() -> RealtimeEvent {
         try await open.until { model.isStreamStopped }
         run.cancel()
         await run.value
+        let late = model.saveCopy()
+        await late?.value
+        #expect(late == nil)
         #expect((await copies.read("chat:\(chat.id)"))?.build == "0")
     }
 
@@ -302,6 +329,9 @@ private func writeDisconnected() -> RealtimeEvent {
         #expect(await waitForMissing(copies, chatID: chat.id))
         run.cancel()
         await run.value
+        let late = model.saveCopy()
+        await late?.value
+        #expect(late == nil)
         #expect(await copies.read("chat:\(chat.id)") == nil)
     }
 
@@ -366,4 +396,40 @@ private func writeDisconnected() -> RealtimeEvent {
         await run.value
         #expect(model.chatQueryState.status == .success)
     }
+
+    @Test func saveCopiesWritesEveryOpenChat() async throws {
+        let (copies, folder) = try open.makeCopies()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let firstChat = try open.chat()
+        var secondChat = firstChat
+        secondChat.id = "second"
+        let firstPage = open.makePage(chatID: firstChat.id, messageIDs: [10, 11], version: 4)
+        let secondPage = open.makePage(chatID: secondChat.id, messageIDs: [20, 21], version: 5)
+        let registry = ChatStoreRegistry()
+        let first = makeSharedModel(chat: firstChat, page: firstPage, copies: copies, registry: registry)
+        let second = makeSharedModel(chat: secondChat, page: secondPage, copies: copies, registry: registry)
+        let firstRun = Task { await first.run() }
+        let secondRun = Task { await second.run() }
+        defer {
+            firstRun.cancel()
+            secondRun.cancel()
+        }
+        try await open.until {
+            first.store?.state.orderedMessageIDs == open.ids(firstPage)
+                && second.store?.state.orderedMessageIDs == open.ids(secondPage)
+        }
+        _ = try #require(await waitForSaved(copies, chatID: firstChat.id))
+        _ = try #require(await waitForSaved(copies, chatID: secondChat.id))
+        let writes = registry.saveCopies()
+        #expect(writes.count == 2)
+        for write in writes { await write.value }
+        #expect(await saved(copies, chatID: firstChat.id) != nil)
+        #expect(await saved(copies, chatID: secondChat.id) != nil)
+        firstRun.cancel()
+        secondRun.cancel()
+        await firstRun.value
+        await secondRun.value
+        #expect(registry.saveCopies().isEmpty)
+    }
+
 }

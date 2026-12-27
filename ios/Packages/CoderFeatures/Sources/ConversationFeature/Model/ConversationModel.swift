@@ -121,12 +121,26 @@ public final class ChatStoreRegistry {
     }
 
     private var entries: [String: Entry] = [:]
+    private var running: [ObjectIdentifier: ConversationModel] = [:]
     private let retention: TimeInterval
     private let now: () -> Date
 
     public init(retention: TimeInterval = 5 * 60, now: @escaping () -> Date = Date.init) {
         self.retention = retention
         self.now = now
+    }
+
+    func started(_ model: ConversationModel) {
+        running[ObjectIdentifier(model)] = model
+    }
+
+    func ended(_ model: ConversationModel) {
+        running.removeValue(forKey: ObjectIdentifier(model))
+    }
+
+    /// Writes every open chat, for when the app leaves the front.
+    public func saveCopies() -> [Task<Void, Never>] {
+        running.values.compactMap { $0.saveCopy() }
     }
 
     func acquire(_ chatID: String) -> ChatStore? {
@@ -505,6 +519,7 @@ public final class ConversationModel {
     /// Runs the page for as long as the calling task lives: the chat record
     /// query and its poll, the newest page, then the stream.
     public func run() async {
+        registry.started(self)
         let getChat = service.getChat
         cache.observe(QueryDefinition(key: chatKey) { [weak self] in
             do {
@@ -543,6 +558,7 @@ public final class ConversationModel {
             registry.release(store)
             holdsStore = false
         }
+        registry.ended(self)
     }
 
     /// What the page shows, in the web's order (`AgentChatPage.tsx:813-851`).

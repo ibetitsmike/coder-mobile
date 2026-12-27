@@ -90,11 +90,11 @@ public actor SavedCopies {
         let waiters = state.withLock { value -> [CheckedContinuation<Void, Never>] in
             value.isOpen = false
             if isFinal { value.isFinal = true }
-            guard isFinal else { return [] }
             let pending = Array(value.waiters.values)
             value.waiters.removeAll()
             return pending
         }
+        // A chat that waits must load from the server instead.
         for waiter in waiters { waiter.resume() }
         // Final deletion is permanent because an ended session is still on screen and would save its chat again.
         return Task {

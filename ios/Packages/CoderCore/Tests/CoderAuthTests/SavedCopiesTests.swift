@@ -587,6 +587,23 @@ private func putBigEndian<T: FixedWidthInteger>(_ value: T, in data: inout Data,
         await copies.opened()
     }
 
+    @Test func openedReturnsAfterADeletionThatIsNotFinal() async throws {
+        let fixture = try SavedCopiesFixture()
+        let copies = fixture.store()
+        let returned = Mutex(false)
+        let waiting = Task {
+            await copies.opened()
+            returned.withLock { $0 = true }
+        }
+        try await Task.sleep(for: .milliseconds(20))
+        #expect(!returned.withLock { $0 })
+        await copies.deleteAll(isFinal: false).value
+        await waiting.value
+        #expect(returned.withLock { $0 })
+        copies.open()
+        await copies.opened()
+    }
+
     @Test func openedReturnsWhenCancelled() async throws {
         let fixture = try SavedCopiesFixture()
         let copies = fixture.store()

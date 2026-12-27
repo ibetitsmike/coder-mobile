@@ -39,7 +39,8 @@ final class ChatScreenModels {
             chatID: chatID,
             service: .live(client: session.client, chatID: chatID),
             cache: session.cache,
-            registry: session.chatStores
+            registry: session.chatStores,
+            copies: session.chatCopies
         )
         composer = ComposerModel(
             conversation: conversation,
