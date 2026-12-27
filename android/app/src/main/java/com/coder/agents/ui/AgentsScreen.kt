@@ -51,6 +51,7 @@ import com.coder.agents.conversation.NewChat
 import com.coder.agents.openWindow
 import com.coder.agents.ui.theme.CoderTheme
 import com.coder.agents.windowKey
+import com.coder.agents.workspaces.WorkspaceCreator
 import com.coder.agents.wire.Organization
 import com.coder.agents.wire.validResourceId
 import java.time.Duration
@@ -144,7 +145,7 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
             },
             usage = { UsageRings(signedIn.usage) },
             inbox = rememberInboxButton(session),
-            conversation = conversation, newChat = home.newChat,
+            conversation = conversation, newChat = home.newChat, creator = home.chatWorkspace,
             onChat = ::open, onCreate = create, onSearch = ::search,
             workspaces = { list ->
                 WorkspaceScreen(home.workspaces, home.workspaceDetail, list, host, onChat = ::open, openDashboard = {
@@ -289,6 +290,7 @@ internal fun AgentsScreen(
     onSearch: (() -> Unit)? = null,
     conversation: ConversationFeed? = null,
     newChat: NewChat? = null,
+    creator: WorkspaceCreator? = null,
     inbox: @Composable () -> Unit = {},
     actions: ChatActionState = rememberChatActions(source),
     workspaces: (@Composable (LazyListState) -> Unit)? = null,
@@ -512,7 +514,7 @@ internal fun AgentsScreen(
         val list: @Composable (Boolean) -> Unit = { pane -> chats(pane, preview = false) }
         Box(Modifier.fillMaxSize()) {
             when {
-                form != null -> NewChatScreen(form, projects,
+                form != null -> NewChatScreen(form, projects, creator = creator,
                     entry = selection.creatingProjectId?.let { id -> loadedProjects.orEmpty().firstOrNull { it.id == id } },
                     build = selection.debugBuild,
                     onCreated = { id, speaking ->

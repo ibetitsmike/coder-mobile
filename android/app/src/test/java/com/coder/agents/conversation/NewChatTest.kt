@@ -52,6 +52,7 @@ class NewChatTest {
     private var idle: String? = null
     private var startStatus = 201
     private val builds = mutableListOf<JSONObject>()
+    private val workspaceReads = mutableListOf<String>()
     private var disk: String? = null
     private var failure: JSONObject? = failedBuild()
     private var logReads = 0
@@ -78,7 +79,7 @@ class NewChatTest {
                 "/api/v2/workspaces" -> 200.also { hold?.await() } to """{"workspaces":[{"id":"wa","name":"dev","organization_id":"a",
                     "latest_build":{"resources":[{"agents":[{"id":"root","status":"connected"}]}]}},
                     {"id":"wb","name":"test","organization_id":"b"}${idle?.let { ",$it" }.orEmpty()}]}"""
-                "/api/v2/workspaces/wi" -> 200 to requireNotNull(idle)
+                "/api/v2/workspaces/wi" -> 200.also { workspaceReads += path } to requireNotNull(idle)
                 "/api/v2/workspaces/wi/builds" -> {
                     builds.add(body())
                     startStatus to """{"message":"No quota"}"""
@@ -617,6 +618,33 @@ class NewChatTest {
         form.load()
         assertTrue(form.state.denied)
         assertFalse(form.state.canDraft)
+    }
+
+    @Test fun `a new workspace is attached and the draft stays`() = runBlocking {
+        val form = form()
+        form.load()
+        form.edit { it.changed("Keep").copy(model = "first") }
+        val model = form.state.model
+        idle = """{"id":"wi","name":"created","organization_id":"a","latest_build":{"resources":[]}}"""
+        form.attach(workspace("wi", "a"))
+        assertEquals("wi", form.state.workspace)
+        assertEquals("Keep", form.state.draft.text)
+        assertEquals(model, form.state.model)
+        assertEquals(1, form.state.availableWorkspaces.count { it.id == "wi" })
+        assertEquals("wi", prefs["agents.selected-workspace-id"])
+        assertEquals(listOf("/api/v2/workspaces/wi"), workspaceReads)
+    }
+
+    @Test fun `a new workspace of another organization is not attached`() = runBlocking {
+        val form = form()
+        form.load()
+        form.edit { it.changed("Keep").copy(model = "first") }
+        val before = form.state
+        val saved = prefs.toMap()
+        form.attach(workspace("wb", "b"))
+        assertEquals(before, form.state)
+        assertEquals(saved, prefs)
+        assertTrue(workspaceReads.isEmpty())
     }
 
     private suspend fun NewChat.attach(source: LocalFile): DraftFile {
