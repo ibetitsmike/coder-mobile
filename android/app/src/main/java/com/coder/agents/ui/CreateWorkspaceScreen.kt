@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -93,6 +94,7 @@ private fun CreateForm(creator: WorkspaceCreator, form: CreateWorkspaceForm, ope
     val topPosition = remember { BringIntoViewRequester() }
     val namePosition = remember { BringIntoViewRequester() }
     val nameFocus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
     val signInPosition = remember { BringIntoViewRequester() }
     val parameterPosition = remember { BringIntoViewRequester() }
     form.created?.let { created -> LaunchedEffect(created) { onCreated(created) } }
@@ -150,6 +152,8 @@ private fun CreateForm(creator: WorkspaceCreator, form: CreateWorkspaceForm, ope
                     Blocker.NoName, Blocker.BadName -> {
                         namePosition.bringIntoView()
                         nameFocus.requestFocus()
+                        // A field that kept the focus does not bring the keyboard back by itself.
+                        keyboard?.show()
                     }
                     is Blocker.SignIn -> signInPosition.bringIntoView()
                     is Blocker.Missing, is Blocker.Invalid -> parameterPosition.bringIntoView()
