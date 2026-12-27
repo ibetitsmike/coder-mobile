@@ -264,7 +264,8 @@ class CreateWorkspaceFormTest {
     }
 
     @Test fun `a lost answer refreshes the list and a refusal does not`() = runTest(dispatcher) {
-        val lost = IOException("lost")
+        // Avoid coroutine recovery copying this exception across withContext.
+        val lost = object : IOException() {}
         createFailure = lost
         val form = openForm()
         form.name = "dev"
