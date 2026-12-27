@@ -212,7 +212,7 @@
           "text": "Weekdays at 9:00 AM",
           "time_zone": "Europe/Berlin"
         },
-        "detail": "Paused since Dec 24",
+        "detail": "Paused",
         "last_run": "Failed",
         "reason": "The model is not available",
         "last_run_at": "Dec 27, 9:00 AM",
@@ -265,6 +265,58 @@
         "kind": "mcp_event",
         "schedule": null,
         "detail": "issue.created",
+        "last_run": "No runs yet",
+        "reason": null,
+        "last_run_at": null,
+        "owner": null,
+        "view_chat": null,
+        "enabled": true
+      }
+    },
+    {
+      "response": {
+        "id": "0f000000-0000-4000-8000-000000000010",
+        "organization_id": "0a000000-0000-4000-8000-000000000001",
+        "owner_id": "0b000000-0000-4000-8000-000000000001",
+        "owner": {
+          "id": "0b000000-0000-4000-8000-000000000001",
+          "username": "lena",
+          "name": "Lena Meyer",
+          "avatar_url": ""
+        },
+        "name": "Subscription over",
+        "kind": "mcp_event",
+        "enabled": true,
+        "target_mode": "existing_chat",
+        "target_chat_id": "0c000000-0000-4000-8000-000000000001",
+        "target_chat": null,
+        "created_by_chat_id": null,
+        "created_by_chat": null,
+        "new_chat_model_config_id": null,
+        "project_id": null,
+        "prompt": "Summarize what changed.",
+        "schedule_cron": null,
+        "schedule_time_zone": null,
+        "event": {
+          "mcp_server_config_id": null,
+          "event_name": "issue.created",
+          "arguments": {
+            "team": "mobile"
+          },
+          "delivery": "webhook",
+          "state": "terminated"
+        },
+        "schedule_next_run_at": null,
+        "next_run_times": [],
+        "last_run": null,
+        "created_at": "2026-12-20T10:00:00Z",
+        "updated_at": "2026-12-20T10:00:00Z"
+      },
+      "expected": {
+        "id": "0f000000-0000-4000-8000-000000000010",
+        "kind": "mcp_event",
+        "schedule": null,
+        "detail": "Gets no more events",
         "last_run": "No runs yet",
         "reason": null,
         "last_run_at": null,
@@ -338,7 +390,7 @@
         "id": "0f000000-0000-4000-8000-000000000007",
         "kind": "schedule",
         "schedule": null,
-        "detail": "No upcoming runs",
+        "detail": "Paused",
         "last_run": "No runs yet",
         "reason": null,
         "last_run_at": null,
@@ -403,7 +455,13 @@
     "model_unavailable": "The model is not available",
     "prompt_hook_denied": "A rule of the deployment refused the prompt",
     "prompt_hook_failed": "A rule of the deployment could not check the prompt",
-    "mcp_auth_required": "The MCP server needs a sign-in"
+    "mcp_auth_required": "The MCP server needs a sign-in",
+    "mcp_forbidden": "The owner cannot use this MCP server",
+    "mcp_event_not_found": "The MCP server does not have this event",
+    "mcp_event_unsupported": "The MCP server cannot send this event",
+    "mcp_invalid_arguments": "The MCP server refused the event's arguments",
+    "mcp_server_unavailable": "The MCP server is not available",
+    "mcp_terminated": "The MCP server ended the subscription"
   },
   "permissions": {
     "owner_id": "0b000000-0000-4000-8000-000000000002",
@@ -697,6 +755,49 @@
       "outcome": "refused",
       "reason": null,
       "chat_id": null
+    }
+  ],
+  "saved": [
+    {
+      "name": "the server trims the name",
+      "sent": {
+        "name": "  Morning summary "
+      },
+      "answer": {
+        "name": "Morning summary",
+        "enabled": true
+      },
+      "missing": [],
+      "paused": false
+    },
+    {
+      "name": "one space between the fields",
+      "sent": {
+        "schedule_cron": " 0  9 * *   1-5 "
+      },
+      "answer": {
+        "schedule_cron": "0 9 * * 1-5",
+        "enabled": true
+      },
+      "missing": [],
+      "paused": false
+    },
+    {
+      "name": "a server that knows only the enabled state",
+      "sent": {
+        "name": "New name",
+        "prompt": "New prompt"
+      },
+      "answer": {
+        "name": "Old name",
+        "prompt": "Old prompt",
+        "enabled": false
+      },
+      "missing": [
+        "name",
+        "prompt"
+      ],
+      "paused": true
     }
   ]
 }

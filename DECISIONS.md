@@ -2335,7 +2335,8 @@ commit. Android leads. The shared cases are in
 - **Place:** an **Automations** row at the top of the Agents group in Settings.
   The web has it in the sidebar beside its settings. The chat overview links to
   the automations of the chat.
-- They are not part of the copies of P82. Offline the page says so.
+- They are not part of the copies of P82. Offline the page says so, and as in P82
+  every action is off.
 
 **The list**
 
@@ -2345,6 +2346,12 @@ commit. Android leads. The shared cases are in
 - A row has the name, the schedule or event, the next run, how the last run ended
   and, when it is not the user's own, the owner. The organization shows when
   there are several.
+- The organizations follow each other with the default one first and then by name,
+  each with its automations in the order of the server.
+- A paused automation says only that it is paused. The web says since when, but
+  every edit moves that date too.
+- An event automation whose subscription is `terminated` gets no more events,
+  although it is enabled. The row and the page say so.
 - The server searches names, prompts, owners and events. Filters: enabled or
   paused, mine or everyone's, and the organization. The web also picks one owner
   from all users; the search finds an owner's name.
@@ -2374,12 +2381,23 @@ commit. Android leads. The shared cases are in
 
 - Run now asks first, because it starts real work at once and the row sits in a
   menu. The web does not ask.
-- One action at a time for each automation. None is sent again by the app itself.
+- One action at a time for each automation. Neither the app nor its HTTP client
+  sends Run now, Create, an edit or Delete again by itself, also not after a
+  connection that broke.
 - After a lost answer or a 5xx to Run now the app says that the run may have
-  started and that another try could run it twice. After a lost answer to the
-  others it reads the automation again and shows what the server has.
-- A 404 to Delete counts as deleted. A 404 to the others means that the
-  automation is gone, and the list is read again.
+  started and that another try could run it twice. It reads the automation again:
+  a last run that is newer than the one before the tap shows that it did run.
+  Without one the warning stays, because the run can still be under way.
+- After a lost answer to the others it reads the automation again and shows what
+  the server has.
+- A 404 does not prove that the automation is gone. The server also sends it when
+  the experiment was turned off or the organization cannot be read any more.
+  After a 404 the app reads the list, and says "deleted" only when the list
+  answers without the automation.
+- A 409 means that nothing was done: the automation is paused or was changed
+  meanwhile, or the target of an edit is gone. The app shows the server's message
+  and detail and reads again. The same goes for a 400 without field errors, for
+  example at the limit of 50 automations.
 - The answer of Run now is shown as it is: accepted, with a link to its chat when
   it names one, or skipped or refused with the reason.
 
@@ -2418,4 +2436,5 @@ commit. Android leads. The shared cases are in
   other settings and reads a request without that state as a pause. It was on
   coder's main for one day, so the app does not work around it. It compares the
   answer with what it sent, says which settings were not saved, and says when
-  the automation is paused now.
+  the automation is paused now. It compares in the form of the server, which
+  trims the name and keeps one space between the fields of the expression.
