@@ -1,6 +1,7 @@
 package com.coder.agents.ui
 
 import androidx.compose.runtime.saveable.SaverScope
+import com.coder.agents.automations.AutomationRef
 import com.coder.agents.chats.ChatFilters
 import com.coder.agents.chats.saved
 import org.junit.Assert.*
@@ -109,6 +110,7 @@ class ChatSelectionTest {
             managingProjects = true
             projectPage = "page"
             creatingProjectId = "page"
+            automations = true
         }
         val scope = object : SaverScope { override fun canBeSaved(value: Any): Boolean = true }
         val saved = with(scope) { with(ChatSelection.saver) { save(selection) } }
@@ -120,6 +122,7 @@ class ChatSelectionTest {
         assertTrue(restored.managingProjects)
         assertEquals("page", restored.projectPage)
         assertEquals("page", restored.creatingProjectId)
+        assertTrue(restored.automations)
         assertFalse(restored.creating)
     }
 
@@ -131,5 +134,42 @@ class ChatSelectionTest {
         restored.close()
         assertEquals(HomeSection.Workspaces, restored.section)
         assertTrue(restored.backToChats)
+    }
+
+    @Test fun `a chat opened from Settings returns there with the automation still open`() {
+        val ref = AutomationRef("org", "auto")
+        val selection = ChatSelection().apply {
+            section = HomeSection.Settings
+            automations = true
+            automation = ref
+        }
+        selection.open("chat-1")
+        assertEquals(HomeSection.Agents, selection.section)
+        selection.close()
+        assertEquals(HomeSection.Settings, selection.section)
+        assertEquals(ref, selection.automation)
+        assertTrue(selection.automations)
+    }
+
+    @Test fun `automation selection saves and restores valid ids`() {
+        val ref = AutomationRef("org", "auto")
+        val selection = ChatSelection().apply {
+            section = HomeSection.Settings
+            automations = true
+            automation = ref
+            open("chat-1")
+        }
+        val saved = with(ChatSelection.saver) { SaverScope { true }.save(selection) }
+        val restored = ChatSelection.saver.restore(requireNotNull(saved))!!
+        assertEquals(ref, restored.automation)
+        assertTrue(restored.automations)
+        restored.close()
+        assertEquals(HomeSection.Settings, restored.section)
+    }
+
+    @Test fun `invalid saved automation ids are not restored`() {
+        val saved = listOf(ChatFilters.default.saved(), "", "", "false", "Settings", "Settings", "false", "", "", "", "", "true", "bad/org", "auto")
+        val restored = ChatSelection.saver.restore(saved)!!
+        assertNull(restored.automation)
     }
 }

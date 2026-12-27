@@ -2326,3 +2326,123 @@ know it yet. The row above the list is gone; the empty list keeps its button
 and the regular layout keeps its plus.
 New chat stays reachable from the Workspaces tab by the quick action, search
 and the keyboard shortcut. Android's floating button does the same.
+
+### P85 Automations (2026-12-27)
+
+Both apps follow #245: coder/coder#31770, #32596, #33810, #33811 and #33987, read
+at coder/coder `26f01bac`. The routes are experimental and newer than the pinned
+commit. Android leads. The shared cases are in
+`shared/fixtures/contracts/automations.json`.
+
+**When they show**
+
+- Only with `chat-automations` in `GET /api/v2/experiments`. Without it, while
+  the app does not know it, and in the demo, nothing about automations shows. A
+  404 from the list means the same: the server is older or has turned the
+  experiment off meanwhile. The page then says that automations are not available.
+- **Place:** an **Automations** row at the top of the Agents group in Settings.
+  The web has it in the sidebar beside its settings. The chat overview links to
+  the automations of the chat.
+- They are not part of the copies of P82. Offline the page says so, and as in P82
+  every action is off.
+
+**The list**
+
+- One request for each organization. One that fails shows its own error with
+  Retry, and the others stay usable. It is read again every 30 seconds while it is
+  on the screen, as on the web.
+- A row has the name, the schedule or event, the next run, how the last run ended
+  and, when it is not the user's own, the owner. The organization shows when
+  there are several.
+- The organizations follow each other with the default one first and then by name,
+  each with its automations in the order of the server.
+- A paused automation says only that it is paused. The web says since when, but
+  every edit moves that date too.
+- An event automation whose subscription is `terminated` gets no more events,
+  although it is enabled. The row and the page say so.
+- The server searches names, prompts, owners and events. Filters: enabled or
+  paused, mine or everyone's, and the organization. The web also picks one owner
+  from all users; the search finds an owner's name.
+- **Accepted** means that the chat took the prompt, not that the work is done.
+  `refused` shows as **Failed**, as on the web. The reason shows in words, and an
+  unknown one with spaces for its underscores.
+- A row opens the automation's page with the prompt, the target, the model and
+  project, the last run and up to five next runs.
+
+**Who may do what**
+
+- The app asks `authcheck` for `run`, `update` and `delete` on `chat_automation`
+  with the owner and the organization of each automation. Until it knows, and
+  when the check fails, the actions are off with a reason.
+- **Run now:** only the owner, and only an enabled schedule. An administrator
+  cannot send a prompt as somebody else.
+- **Pause and resume:** whoever may update, so also an administrator.
+- **Edit:** only the owner, and only with permission to update. Others see the
+  settings.
+- **Delete:** whoever may delete. The question names the automation, and its owner
+  when that is somebody else. It says that chats are kept.
+- An event automation can be paused, renamed, given another prompt and deleted.
+  It keeps its event and its chat. One of an unknown kind can only be paused and
+  deleted.
+
+**Run now, pause and delete**
+
+- Run now asks first, because it starts real work at once and the row sits in a
+  menu. The web does not ask.
+- One action at a time for each automation. Neither the app nor its HTTP client
+  sends Run now, Create, an edit or Delete again by itself, also not after a
+  connection that broke.
+- After a lost answer or a 5xx to Run now the app says that the run may have
+  started and that another try could run it twice. It reads the automation again:
+  a last run that is newer than the one before the tap shows that it did run.
+  Without one the warning stays, because the run can still be under way.
+- After a lost answer to the others it reads the automation again and shows what
+  the server has.
+- A 404 does not prove that the automation is gone. The server also sends it when
+  the experiment was turned off or the organization cannot be read any more.
+  After a 404 the app reads the list, and says "deleted" only when the list
+  answers without the automation.
+- A 409 means that nothing was done: the automation is paused or was changed
+  meanwhile, or the target of an edit is gone. The app shows the server's message
+  and detail and reads again. The same goes for a 400 without field errors, for
+  example at the limit of 50 automations.
+- The answer of Run now is shown as it is: accepted, with a link to its chat when
+  it names one, or skipped or refused with the reason.
+
+**Schedule and time zone**
+
+- The server keeps a cron expression with five fields and the name of a time
+  zone. A schedule at one time on some days shows as days and time. So do every
+  few minutes, every hour, and one day of the month. Everything else shows the
+  expression itself, because a wrong sentence is worse than none.
+- The zone's name always shows with the schedule. The next and the last run are in
+  the zone of the schedule, as on the web. Events use the phone's zone.
+- The form has days and a time, like P78, and **Custom** with the expression. A
+  schedule that days and a time cannot hold opens in Custom, and nothing changes
+  until the user edits it.
+- A new schedule starts with weekdays at 9:00 in the phone's time zone. The web
+  starts with UTC.
+- The app checks that there are five fields and a zone. The server checks the
+  rest, also that runs are five minutes apart, and its message shows at the field.
+
+**Create and edit**
+
+- Creating needs `create` on `chat_automation` in the organization.
+- Name up to 128 characters, prompt up to 131,072 bytes, both without a zero
+  character. The target is a new chat with a model and maybe a project, or one
+  of the user's own active root chats.
+- Saving sends only what changed. Another target is always sent whole, because
+  the server clears what is missing.
+- After a lost answer to Create the app says to look at the list before another
+  try, because it may exist.
+
+**Older and newer servers**
+
+- Missing fields count as empty and unknown ones are ignored. A row without an ID,
+  an organization or an owner is left out. An unknown outcome shows its word.
+- A server from before coder/coder#33811 knows only the enabled state. It drops
+  other settings and reads a request without that state as a pause. It was on
+  coder's main for one day, so the app does not work around it. It compares the
+  answer with what it sent, says which settings were not saved, and says when
+  the automation is paused now. It compares in the form of the server, which
+  trims the name and keeps one space between the fields of the expression.

@@ -46,7 +46,11 @@ import com.coder.agents.alerts.NotificationChoices
 import com.coder.agents.alerts.NotificationKind
 import com.coder.agents.alerts.backgroundMinutesKey
 import com.coder.agents.alerts.completionSoundKey
+import com.coder.agents.automations.AutomationPage
+import com.coder.agents.automations.AutomationRef
+import com.coder.agents.conversation.ModelCatalog
 import com.coder.agents.conversation.VoiceSettings
+import com.coder.agents.conversation.models
 import com.coder.agents.ui.theme.CoderTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -59,8 +63,32 @@ private enum class SettingsRoute { General, Agents, Skills, Compaction, Mcp, Sec
 
 @Composable
 internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollState,
-    onSwitch: () -> Unit, onSignOut: () -> Unit) {
+    selection: ChatSelection, onSwitch: () -> Unit, onSignOut: () -> Unit, onChat: (String) -> Unit) {
     var route by rememberSaveable { mutableStateOf<SettingsRoute?>(null) }
+    if (selection.automations) {
+        val feed = account.automations
+        if (feed != null) {
+            val ref = selection.automation
+            if (ref != null) {
+                val page = remember(ref, feed, account) {
+                    AutomationPage(ref, feed, models = { organization ->
+                        val origin = account.session.account.origin
+                        ModelCatalog.decode(account.session.get(origin.models(organization)), organization,
+                            includeUnavailable = true)
+                    }, projects = account.chats::projects)
+                }
+                AutomationScreen(page, account.session, account.session.account.id,
+                    onBack = { selection.automation = null }, onChat = onChat)
+            } else {
+                AutomationsScreen(feed, account.session, account.session.account.id, selection.automationsList, onOpen = {
+                    selection.automation = AutomationRef(it.organizationId, it.id)
+                }) {
+                    selection.automations = false
+                }
+            }
+            return
+        }
+    }
     route?.let { page ->
         val back = { route = null }
         BackHandler(onBack = back)
@@ -119,6 +147,9 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
             rows.loadValues()
         }
         launch {
+            if (!demo) account.loadExperiments()
+        }
+        launch {
             account.proxies.refetchIfStale()
         }
         launch {
@@ -129,11 +160,13 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
     }
     val proxies by account.proxies.state.collectAsState()
     val copiesUnavailable by account.copiesUnavailable.collectAsState()
-    Crossfade(waited || rows.known && account.usage.answered && proxies.loaded && account.defaultSchedule.answered, animationSpec = tween(150)) { ready ->
+    Crossfade(waited || rows.known && account.usage.answered && proxies.loaded && account.defaultSchedule.answered &&
+        (demo || account.experimentsKnown), animationSpec = tween(150)) { ready ->
         if (!ready) return@Crossfade SettingsLoading()
         // Fixed while the page is open. A later answer counts the next time it opens.
         val secretsShown = remember { rows.secrets == true }
         val agentsShown = remember { rows.agents == true }
+        val automationsShown = remember { account.offersAutomations }
         val manageShown = remember { rows.managesAgents && !demo }
         val usageShown = remember { account.usage.hasUsage }
         val proxyShown = remember { proxies.offersChoice }
@@ -162,6 +195,7 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
             }
             Text(stringResource(R.string.settings_agents), Modifier.semantics { heading() }, style = type.label, color = colors.contentSecondary)
             SettingsGroup {
+                if (automationsShown) SettingsLink(R.string.automations_title) { selection.automations = true }
                 SettingsLink(R.string.personal_settings_title) { route = SettingsRoute.General }
                 if (agentsShown) SettingsLink(R.string.agents_title, value = rows.defaultModel) { route = SettingsRoute.Agents }
                 SettingsLink(R.string.settings_compaction) { route = SettingsRoute.Compaction }

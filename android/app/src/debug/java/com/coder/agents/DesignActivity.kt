@@ -290,6 +290,10 @@ class DesignActivity : ComponentActivity() {
                             }
                         }
                         "work-summary" -> ConversationScreen(remember { sampleSteps() }, onBack = ::finish, onRetry = {}, onOlder = {}) {}
+                        "automations", "automations-empty", "automations-failed", "automations-unavailable" ->
+                            SampleAutomations(screen.orEmpty(), ::finish)
+                        "automation", "automation-chat", "automation-event", "automation-gone" ->
+                            SampleAutomation(screen.orEmpty(), ::finish)
                         "31-workspace-proxy", "31-workspace-proxy-refreshing" -> WorkspaceProxySettings(remember {
                             sampleProxies(refreshing = screen == "31-workspace-proxy-refreshing")
                         }, ::finish)

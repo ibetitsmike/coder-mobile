@@ -13,6 +13,7 @@ import androidx.core.net.toUri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.coder.agents.alerts.AgentAlerts
+import com.coder.agents.automations.AutomationFeed
 import com.coder.agents.auth.Account
 import com.coder.agents.auth.CredentialStore
 import com.coder.agents.auth.DeploymentDiscovery
@@ -67,6 +68,7 @@ import com.coder.agents.terminal.TerminalHost
 import com.coder.agents.terminal.TerminalTarget
 import com.coder.agents.terminal.newSessionId
 import com.coder.agents.ui.PreviewProfiles
+import com.coder.agents.wire.decodeOrganizations
 import com.coder.agents.workspaces.DefaultScheduleModel
 import com.coder.agents.workspaces.Workspace
 import com.coder.agents.workspaces.WorkspaceAgent
@@ -121,6 +123,9 @@ internal class Home(
 ) {
     var alerts: Job? = null
 }
+
+internal fun automationsOffered(experiments: Set<Any>?, hasFeed: Boolean): Boolean =
+    experiments?.contains("chat-automations") == true && hasFeed
 
 internal class SignedIn(
     val session: Session,
@@ -181,6 +186,13 @@ internal class SignedIn(
     val usage = UsageFeed(session)
     val proxies = WorkspaceProxies(session, read, save)
     val settingsRows = SettingsRows(session)
+    val automations: AutomationFeed? = if (session.demo == null) AutomationFeed(
+        session.account.origin,
+        send = session::request,
+        organizations = {
+            decodeOrganizations(session.get(NewChatRequests(session.account.origin).organizations))
+        },
+    ) else null
     val defaultSchedule = DefaultScheduleModel(session, writes) { Toast.makeText(application, it, Toast.LENGTH_SHORT).show() }
     val skills = SkillDirectory(session)
     val projectScope = ProjectScopeStore(read, save)
@@ -203,6 +215,10 @@ internal class SignedIn(
                     else "${workspace.ownerName}/${workspace.name}")
         }
     private var experiments by mutableStateOf<Set<Any>?>(null)
+    val experimentsKnown: Boolean
+        get() = experiments != null
+    val offersAutomations: Boolean
+        get() = automationsOffered(experiments, automations != null)
     private val previewSupport = if (session.demo != null) null else PreviewSupport(session.account.id,
         { experiments?.contains("open-preview") == true }, ::loadExperiments,
         watch = { target, refresh -> session.watchPreview(target, refresh) }) { target -> previewModel(session, scope, target) }
@@ -240,7 +256,7 @@ internal class SignedIn(
         home.workspaces.resume()
     }
 
-    private suspend fun loadExperiments() {
+    internal suspend fun loadExperiments() {
         if (experiments == null) experiments = optionalRequest {
             val enabled = JSONArray(session.get(session.account.origin.resolve("/api/v2/experiments")!!))
             List(enabled.length(), enabled::get).toSet()

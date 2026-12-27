@@ -84,7 +84,7 @@ internal fun parseAutostart(schedule: String?): AutostartForm {
         if (minute == null || hour == null) null else LocalTime.of(hour, minute), zone?.groupValues?.get(1) ?: "UTC")
 }
 
-private fun cronDays(field: String): Set<DayOfWeek> = buildSet {
+internal fun cronDays(field: String): Set<DayOfWeek> = buildSet {
     for (part in field.split(',')) {
         val (range, step) = part.split('/').let { it[0] to (it.getOrElse(1) { "1" }.toIntOrNull() ?: return emptySet()) }
         val ends = if (range == "*" || range == "?") listOf(0, 6) else range.split('-').map { cronDay(it) ?: return emptySet() }
@@ -95,7 +95,7 @@ private fun cronDays(field: String): Set<DayOfWeek> = buildSet {
     }
 }
 
-private fun cronDay(text: String): Int? =
+internal fun cronDay(text: String): Int? =
     text.toIntOrNull()?.takeIf { it in 0..6 } ?: dayNames.indexOf(text.uppercase(Locale.ROOT)).takeIf { it >= 0 }
 
 // The hours stay as typed. The web rounds them to whole hours, which would
