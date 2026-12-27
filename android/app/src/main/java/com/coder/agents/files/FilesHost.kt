@@ -4,7 +4,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.coder.agents.terminal.idleDetach
-import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -27,7 +26,7 @@ internal class FilesHost(
     private val policy: suspend (FileHost) -> TransferBlock?,
     private val scope: CoroutineScope,
     val fileTransfers: FileTransfers,
-    changes: FileChanges? = null,
+    val changes: FileChanges,
     val otherWorkspaceName: String? = null,
 ) {
     var listing by mutableStateOf<Listing?>(null)
@@ -62,11 +61,7 @@ internal class FilesHost(
     private var screens = 0
     private var closed = false
 
-    val editing = FileEditing(
-        changes ?: FileChanges { throw IOException("File changes are unavailable") },
-        scope,
-        { if (!closed) refresh() },
-    )
+    val editing = FileEditing(changes, scope, { if (!closed) refresh() })
 
     suspend fun read(path: ByteString, limit: Int): ByteArray = files.read(path, limit)
 

@@ -2,14 +2,11 @@ package com.coder.agents.files
 
 import com.coder.agents.auth.Session
 import com.coder.agents.auth.SocketFrame
-import com.coder.agents.auth.coderHttp
 import com.coder.agents.terminal.PtyRoute
-import com.coder.agents.terminal.newSessionId
 import com.coder.agents.terminal.newTerminalToken
 import com.coder.agents.terminal.TerminalSize
 import com.coder.agents.terminal.TerminalTarget
 import com.coder.agents.terminal.exitedCloseCode
-import com.coder.agents.workspaces.WorkspaceProxies
 import java.io.IOException
 import java.security.SecureRandom
 import kotlinx.coroutines.CancellationException
@@ -46,13 +43,10 @@ internal fun workspaceFiles(
     agentId: String,
     scope: CoroutineScope,
     read: (String) -> ByteArray,
-    sockets: WebSocket.Factory = coderHttp,
-    proxies: WorkspaceProxies? = null,
-    route: PtyRoute? = null,
+    route: PtyRoute,
 ): WorkspaceFiles {
     val script = fileScript("browse", read)
-    val fileRoute = route ?: PtyRoute(session, newSessionId(), sockets, proxies)
-    return WorkspaceFiles { fileSession(fileRoute, workspaceId, agentId, scope, script) }
+    return WorkspaceFiles { fileSession(route, workspaceId, agentId, scope, script) }
 }
 
 internal fun workspaceChanges(
@@ -61,13 +55,10 @@ internal fun workspaceChanges(
     agentId: String,
     scope: CoroutineScope,
     read: (String) -> ByteArray,
-    sockets: WebSocket.Factory = coderHttp,
-    proxies: WorkspaceProxies? = null,
-    route: PtyRoute? = null,
+    route: PtyRoute,
 ): FileChanges {
     val script = fileScript("change", read)
-    val fileRoute = route ?: PtyRoute(session, newSessionId(), sockets, proxies)
-    return FileChanges { fileSession(fileRoute, workspaceId, agentId, scope, script) }
+    return FileChanges { fileSession(route, workspaceId, agentId, scope, script) }
 }
 
 private fun fileSession(

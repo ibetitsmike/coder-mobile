@@ -27,7 +27,8 @@ class FilesHostTest {
         scope: TestScope,
         supported: Boolean = true,
         policy: suspend (FileHost) -> TransferBlock? = { null },
-    ) = FilesHost("workspace", "agent", "Files", supported, WorkspaceFiles(server::open), policy, scope, FileTransfers(scope))
+    ) = FilesHost("workspace", "agent", "Files", supported, WorkspaceFiles(server::open), policy, scope, FileTransfers(scope),
+        changes = FileChanges(server::open))
 
     private fun response(
         request: String,

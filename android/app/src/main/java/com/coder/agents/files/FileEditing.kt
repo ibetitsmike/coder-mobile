@@ -5,7 +5,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import okio.ByteString
@@ -68,8 +67,7 @@ internal class FileEditing(
     }
 
     private fun count(asked: DeleteQuestion) {
-        lateinit var job: Job
-        job = scope.launch(start = CoroutineStart.LAZY) {
+        countJob = scope.launch {
             try {
                 val result = changes.count(asked.folder, asked.name, 1_000)
                 if (question === asked && asked.content is Content.Counting) {
@@ -79,13 +77,9 @@ internal class FileEditing(
                 throw e
             } catch (e: Exception) {
                 if (question === asked) asked.content = Content.Failed(e)
-            } finally {
-                if (countJob === job) countJob = null
-                closeIfIdle()
             }
+            closeIfIdle()
         }
-        countJob = job
-        job.start()
     }
 
     fun delete() {
@@ -93,28 +87,26 @@ internal class FileEditing(
         val asked = question ?: return
         if (deleting || asked.content !is Content.None && asked.content !is Content.Counted) return
         deleting = true
-        lateinit var job: Job
-        job = scope.launch(start = CoroutineStart.LAZY) {
+        deleteJob = scope.launch {
+            var refresh = false
             try {
                 changes.delete(asked.folder, asked.name)
                 if (question === asked) question = null
-                changed()
+                refresh = true
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 if (question === asked) question = null
                 notice = e
                 noticeName = asked.name
-                if (e.refreshesFiles()) changed()
-            } finally {
-                deleting = false
-                if (deleteJob === job) deleteJob = null
-                closeIfIdle()
+                refresh = e.refreshesFiles()
             }
+            deleting = false
+            deleteJob = null
+            closeIfIdle()
+            if (refresh) changed()
         }
         // The page never cancels this job. Closing only defers the change session.
-        deleteJob = job
-        job.start()
     }
 
     fun dismiss() {
@@ -148,25 +140,23 @@ internal class FileEditing(
         }
         state.error = null
         state.running = true
-        lateinit var job: Job
-        job = scope.launch(start = CoroutineStart.LAZY) {
+        folderJob = scope.launch {
+            var refresh = false
             try {
                 changes.newFolder(state.folder, name)
                 if (newFolder === state) newFolder = null
-                changed()
+                refresh = true
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 if (newFolder === state) state.error = e
-                if (e.refreshesFiles()) changed()
-            } finally {
-                state.running = false
-                if (folderJob === job) folderJob = null
-                closeIfIdle()
+                refresh = e.refreshesFiles()
             }
+            state.running = false
+            folderJob = null
+            closeIfIdle()
+            if (refresh) changed()
         }
-        folderJob = job
-        job.start()
     }
 
     fun dismissNotice() {
@@ -176,7 +166,7 @@ internal class FileEditing(
     fun attach() {
         closeRequested = false
         val asked = question
-        if (asked?.content is Content.Counting && countJob == null) count(asked)
+        if (asked?.content is Content.Counting && countJob?.isActive != true) count(asked)
     }
 
     fun close() {

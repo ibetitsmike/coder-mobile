@@ -24,6 +24,7 @@ import com.coder.agents.auth.SavedCopies
 import com.coder.agents.auth.SavedSessions
 import com.coder.agents.auth.Session
 import com.coder.agents.auth.SessionExpired
+import com.coder.agents.auth.coderHttp
 import com.coder.agents.auth.appLockKey
 import com.coder.agents.auth.callbackUri
 import com.coder.agents.auth.keepChatsKey
@@ -61,8 +62,10 @@ import com.coder.agents.files.transferBlock
 import com.coder.agents.files.workspaceFiles
 import com.coder.agents.files.workspaceChanges
 import com.coder.agents.git.DiffStyle
+import com.coder.agents.terminal.PtyRoute
 import com.coder.agents.terminal.TerminalHost
 import com.coder.agents.terminal.TerminalTarget
+import com.coder.agents.terminal.newSessionId
 import com.coder.agents.ui.PreviewProfiles
 import com.coder.agents.workspaces.DefaultScheduleModel
 import com.coder.agents.workspaces.Workspace
@@ -187,10 +190,11 @@ internal class SignedIn(
     val fileTransfers = FileTransfers(scope)
     private val filesFor: ((Workspace, WorkspaceAgent) -> FilesHost)? =
         if (session.demo != null) null else { workspace, agent ->
+            val route = PtyRoute(session, newSessionId(), coderHttp, proxies)
             val files = workspaceFiles(session, workspace.id, agent.id, scope,
-                read = { name -> application.assets.open(name).use { it.readBytes() } }, proxies = proxies)
+                read = { name -> application.assets.open(name).use { it.readBytes() } }, route = route)
             val changes = workspaceChanges(session, workspace.id, agent.id, scope,
-                read = { name -> application.assets.open(name).use { it.readBytes() } }, proxies = proxies)
+                read = { name -> application.assets.open(name).use { it.readBytes() } }, route = route)
             FilesHost(workspace.id, agent.id,
                 if (workspace.agents.size > 1) agent.name else workspace.name,
                 agent.hasFiles, files, { host -> transferBlock(session, workspace, host) }, scope, fileTransfers,
