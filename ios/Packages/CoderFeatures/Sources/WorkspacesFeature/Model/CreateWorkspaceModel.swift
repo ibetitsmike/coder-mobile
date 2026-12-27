@@ -245,6 +245,8 @@ public final class CreateWorkspaceModel: Hashable {
                 cache.invalidateWorkspaceListQueries()
                 self?.created = workspace
             } catch {
+                // The answer can be lost after the server created the workspace.
+                cache.invalidateWorkspaceListQueries()
                 self?.submitError = error
             }
             self?.isCreating = false
