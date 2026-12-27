@@ -2,6 +2,7 @@ package com.coder.agents.workspaces
 
 import com.coder.agents.auth.SessionExpired
 import java.io.IOException
+import java.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancelAndJoin
@@ -19,6 +20,38 @@ class WorkspaceFeedTest {
         WorkspaceBuild("b", BuildStatus.Running, "start", "v", BuildStatus.Succeeded))
     private val failed = row.copy(id = "2", build = row.build.copy(status = BuildStatus.Failed))
     private val starting = row.copy(id = "3", build = row.build.copy(status = BuildStatus.Starting))
+
+    @Test fun `saved page is stale until the first server answer`() = runBlocking {
+        val confirmed = Instant.parse("2026-02-01T05:05:00Z")
+        val savedPage = SavedWorkspacePage(WorkspacePage(listOf(row), 1), confirmed)
+        val answer = CompletableDeferred<WorkspacePage>()
+        val feed = WorkspaceFeed(saved = { savedPage }) { answer.await() }
+        val job = launch { feed.run() }
+        yield()
+
+        assertEquals(savedPage.page, feed.page)
+        assertEquals(confirmed, feed.confirmedAt)
+        assertTrue(feed.stale)
+        assertNull(feed.nextOffset)
+        answer.complete(WorkspacePage(listOf(failed), 1))
+        yield()
+        assertEquals(WorkspacePage(listOf(failed), 1), feed.page)
+        assertFalse(feed.stale)
+        assertTrue(feed.confirmedAt != confirmed)
+        job.cancelAndJoin()
+    }
+
+    @Test fun `failed first answer keeps the saved page stale`() = runBlocking {
+        val savedPage = SavedWorkspacePage(WorkspacePage(listOf(row), 1), Instant.parse("2026-02-01T05:05:00Z"))
+        val feed = WorkspaceFeed(saved = { savedPage }) { throw IOException() }
+        val job = launch { feed.run() }
+        yield()
+
+        assertEquals(savedPage.page, feed.page)
+        assertTrue(feed.stale)
+        assertTrue(feed.failure is IOException)
+        job.cancelAndJoin()
+    }
 
     @Test fun `count and poll speed reflect the loaded snapshot, not just the filtered rows`() = runBlocking {
         val feed = WorkspaceFeed { offset ->

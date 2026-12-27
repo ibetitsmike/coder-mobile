@@ -63,6 +63,7 @@ import com.coder.agents.workspaces.WorkspaceBuilds
 import com.coder.agents.workspaces.WorkspaceController
 import com.coder.agents.workspaces.WorkspaceQuery
 import com.coder.agents.workspaces.WorkspaceRequests
+import com.coder.agents.workspaces.SavedWorkspaces
 import com.coder.agents.workspaces.PendingStarts
 import com.coder.agents.workspaces.PortProtocolPreference
 import com.coder.agents.workspaces.WorkspaceDetailFeed
@@ -186,13 +187,14 @@ internal class SignedIn(
     private val recentModels = RecentModels(session.account.id, read, save)
     private val favoriteModels = FavoriteModels(session, scope)
     private val homes = mutableListOf<Home>()
+    private val copies = if (session.demo != null) null else SavedCopies.of(application, session.account)
+    private val savedChats = copies?.let { SavedChats(it) }
+    private val savedWorkspaces = copies?.let { SavedWorkspaces(it) }
     /** The main window's. */
     val home = newHome()
     val workspaceLogs = WorkspaceToolLogs(session, builds)
     val alerts = if (session.demo == null) AgentAlerts(application, session, prefs, scope, home.workspaces) else null
     private val shares = ShareTargets(application)
-    private val copies = if (session.demo != null) null else SavedCopies.of(application, session.account)
-    private val savedChats = copies?.let { SavedChats(it) }
     val chats = DeploymentChats(session, { chat, kind -> alerts?.observe(chat, kind) },
         savedChats = savedChats,
         onArchived = { shares.forget(session.account.windowKey, it) })
@@ -255,7 +257,7 @@ internal class SignedIn(
 
     private fun newHome(): Home = Home(
         WorkspaceController(session.account.id, builds, scope, terminalFor, { pages.choices(session::request) }) { query ->
-            pages.feed(query, session::request)
+            pages.feed(query, savedWorkspaces, session::request)
         },
         WorkspaceDetailFeed(session, builds.requests, regions = proxies.region, protocol = portProtocol),
         NewChat(session, read, skills, writes, savedDrafts, scope, recentModels, favoriteModels, save),
