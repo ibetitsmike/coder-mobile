@@ -198,6 +198,10 @@ internal class FileChanges(private val open: () -> FileSession) {
             owner.close()
         }
 
+        suspend fun awaitClosed() {
+            session.awaitClosed()
+        }
+
         fun discard() {
             owner.close()
         }

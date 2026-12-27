@@ -59,6 +59,7 @@ import com.coder.agents.files.FilesHost
 import com.coder.agents.files.FilesUnavailable
 import com.coder.agents.files.Listing
 import com.coder.agents.files.NewFolder
+import com.coder.agents.files.Transfers
 import com.coder.agents.files.child
 import com.coder.agents.files.parent
 import com.coder.agents.ui.theme.CoderTheme
@@ -159,6 +160,7 @@ internal fun FilesPage(host: FilesHost, onClose: () -> Unit) {
     }
     val transferUi = retain(host) { WorkspaceFileTransferUi() }
     val transferActions = rememberWorkspaceFileTransferActions(host, transferUi)
+    val uploadPicker = rememberWorkspaceUploadPicker(host, transferUi)
     val opened = host.opened
     val openedPath = host.openedPath
     if (opened != null && openedPath != null) {
@@ -170,7 +172,7 @@ internal fun FilesPage(host: FilesHost, onClose: () -> Unit) {
         )
     }
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-        FilesBar(host, back)
+        FilesBar(host, back, uploadPicker, transferUi.uploadStarting)
         host.editing.notice?.let { failure ->
             FileChangeNotice(failure, host.editing.noticeName?.utf8(), host.editing::dismissNotice)
         }
@@ -198,10 +200,11 @@ internal fun FilesPage(host: FilesHost, onClose: () -> Unit) {
     }
     host.editing.question?.let { DeleteFileDialog(host, it) }
     host.editing.newFolder?.let { NewFolderDialog(it, host.editing) }
+    WorkspaceUploadQuestion(host)
 }
 
 @Composable
-private fun FilesBar(host: FilesHost, onBack: () -> Unit) {
+private fun FilesBar(host: FilesHost, onBack: () -> Unit, onUpload: () -> Unit, uploadStarting: Boolean) {
     val supported = host.supported
     var addMenu by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -220,6 +223,24 @@ private fun FilesBar(host: FilesHost, onBack: () -> Unit) {
                 Icon(painterResource(R.drawable.ic_plus), stringResource(R.string.files_add))
             }
             DropdownMenu(expanded = addMenu, onDismissRequest = { addMenu = false }) {
+                val blocked = host.transfers as? Transfers.Blocked
+                DropdownMenuItem(
+                    enabled = host.transfers == Transfers.Allowed && !fileTransferRunning(host.fileTransfers.current) &&
+                        !uploadStarting,
+                    text = {
+                        Column {
+                            Text(stringResource(R.string.files_upload))
+                            if (blocked != null) {
+                                Text(stringResource(transferBlockMessage(blocked.reason)),
+                                    style = CoderTheme.type.caption, color = CoderTheme.colors.contentSecondary)
+                            }
+                        }
+                    },
+                    onClick = {
+                        addMenu = false
+                        onUpload()
+                    },
+                )
                 DropdownMenuItem(text = { Text(stringResource(R.string.files_new_folder)) }, onClick = {
                     addMenu = false
                     host.listing?.let { host.editing.askFolder(it.folder) }
@@ -309,7 +330,7 @@ private fun FilesError(failure: Exception, retry: () -> Unit, modifier: Modifier
 }
 
 @Composable
-private fun FilesMessage.render(): String {
+internal fun FilesMessage.render(): String {
     val value = text
     if (value != null) return value
     val count = count

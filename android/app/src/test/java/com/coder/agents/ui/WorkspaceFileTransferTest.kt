@@ -2,12 +2,14 @@ package com.coder.agents.ui
 
 import com.coder.agents.R
 import com.coder.agents.conversation.unknownMedia
+import com.coder.agents.files.ChangeUnknown
 import com.coder.agents.files.FileChanged
 import com.coder.agents.files.FileEnd
 import com.coder.agents.files.FileEntry
 import com.coder.agents.files.FileFailure
 import com.coder.agents.files.FileKind
 import com.coder.agents.files.FileNotSaved
+import com.coder.agents.files.SourceFailed
 import com.coder.agents.files.FileTransfer
 import com.coder.agents.files.Transfers
 import com.coder.agents.files.TransferBlock
@@ -75,5 +77,33 @@ class WorkspaceFileTransferTest {
         assertEquals("image/png", workspaceShareMedia("image/png", null))
         assertEquals(unknownMedia, workspaceShareMedia("text/plain", FilePreview(bytes = byteArrayOf(1, 0, 2))))
         assertEquals(unknownMedia, workspaceShareMedia("image/png", failure(R.string.files_file_too_large)))
+    }
+
+
+    @Test fun `upload names preserve valid provider names and sanitize others`() {
+        assertEquals("a.txt", workspaceUploadName("a.txt"))
+        assertEquals(".bashrc", workspaceUploadName(".bashrc"))
+        assertEquals("a_b", workspaceUploadName("a/b"))
+        assertEquals("file", workspaceUploadName(null))
+        assertEquals("file", workspaceUploadName(""))
+    }
+
+    @Test fun `upload failures use upload specific plain messages`() {
+        assertEquals(R.string.files_upload_source_failed,
+            uploadFailureMessage(SourceFailed(IOException("read"))).resource)
+        assertEquals(R.string.files_upload_changed, uploadFailureMessage(FileChanged()).resource)
+        val unknown = uploadFailureMessage(ChangeUnknown(IOException("lost")), "file.txt")
+        assertEquals(R.string.files_upload_unknown, unknown.resource)
+        assertEquals("file.txt", unknown.name)
+        assertEquals(fileChangeMessage(FileFailure(FileEnd.Denied, ""), "file.txt").resource,
+            uploadFailureMessage(FileFailure(FileEnd.Denied, ""), "file.txt").resource)
+        assertEquals(R.string.files_upload_stopped, uploadFailureMessage(IOException("lost")).resource)
+    }
+
+    @Test fun `asking upload counts as a running transfer`() {
+        val transfer = FileTransfer("file.txt", download = false)
+        transfer.state = FileTransfer.State.Asking(FileEnd.Exists)
+        assertTrue(fileTransferRunning(transfer))
+        assertFalse(workspaceFileActionsEnabled(Transfers.Allowed, transfer))
     }
 }

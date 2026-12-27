@@ -60,6 +60,7 @@ internal class FilesHost(
     private var retryLoad: (() -> Unit)? = null
     private var screens = 0
     private var closed = false
+    private val stopListening = fileTransfers.listen(workspaceId, agentId, ::refresh)
 
     val editing = FileEditing(changes, scope, { if (!closed) refresh() })
 
@@ -252,6 +253,7 @@ internal class FilesHost(
 
     fun close() {
         closed = true
+        stopListening()
         fileTransfers.cancelShare(this)
         detaching?.cancel()
         detaching = null

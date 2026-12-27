@@ -371,6 +371,58 @@ class FileSessionTest {
         }
     }
 
+    @Test fun `file and change factories share one route`() = runTest {
+        val deployment = testSession(ownThread = true) { request ->
+            when (request.url.encodedPath) {
+                "/api/v2/regions" -> answer(request, 200, """{"regions":[{"id":"p","name":"primary","healthy":true,"path_app_url":"https://coder.example.com"},
+                    {"id":"t","name":"tokyo","healthy":true,"path_app_url":"https://tokyo.example.com:8443"}]}""")
+                "/api/v2/applications/reconnecting-pty-signed-token" ->
+                    answer(request, 200, """{"signed_token":"signed"}""")
+                else -> throw IOException()
+            }
+        }
+        val saved = """{"id":"t","auto":false}"""
+        val proxies = WorkspaceProxies(deployment, { saved }, clock = TestTimeSource()) { 1.0 }
+        proxies.refetchIfStale()
+        val socket = FakeFileSocket()
+        val route = PtyRoute(deployment, "visit", socket, proxies)
+        val read: (String) -> ByteArray = { "script".encodeToByteArray() }
+        val files = workspaceFiles(deployment, workspace, agent, this, read, route)
+        val changes = workspaceChanges(deployment, workspace, agent, this, read, route)
+
+        val first = async {
+            try {
+                files.host()
+                null
+            } catch (e: Throwable) {
+                e
+            }
+        }
+        runCurrent()
+        assertEquals("tokyo.example.com", socket.requests.last().url.host)
+        socket.lose()
+        runCurrent()
+        assertTrue(first.await() is IOException)
+        assertEquals(1, route.failures)
+
+        val second = async {
+            try {
+                changes.count("/work/app".encodeUtf8(), "file".encodeUtf8(), 1)
+                null
+            } catch (e: Throwable) {
+                e
+            }
+        }
+        runCurrent()
+        assertEquals("tokyo.example.com", socket.requests.last().url.host)
+        socket.lose()
+        runCurrent()
+        assertTrue(second.await() is IOException)
+        assertEquals(2, route.failures)
+        files.close()
+        changes.close()
+    }
+
     @Test fun `a shared route keeps proxy failures across file sessions`() = runTest {
         val deployment = testSession(ownThread = true) { request ->
             when (request.url.encodedPath) {
