@@ -527,10 +527,16 @@ public final class AgentsListModel {
         let params = params
         let defaultParams = Self.defaultParams
         let chats = service.chats
-        observeList(key: .chatList(params)) { [weak self] offset in
+        let onReload: (@MainActor @Sendable () -> Void)?
+        if params == defaultParams {
+            onReload = { [weak self] in self?.listReloaded() }
+        } else {
+            onReload = nil
+        }
+        observeList(key: .chatList(params), onReload: onReload) { [weak self] offset in
             let page = try await chats(params, offset)
             if params == defaultParams, offset == 0 {
-                await self?.listConfirmed(page)
+                await self?.firstPageArrived(page)
             }
             return page
         }
@@ -595,12 +601,15 @@ public final class AgentsListModel {
         keptChatIDs = rows.kept
     }
 
-    private func listConfirmed(_ page: [Chat]) {
+    private func firstPageArrived(_ page: [Chat]) {
         heardServer()
         isOffline = false
+        Task { await savedList()?.savePage(page) }
+    }
+
+    private func listReloaded() {
         isListSaved = false
         listConfirmedAt = clock()
-        Task { await savedList()?.savePage(page) }
     }
 
     private func observeProjectList(_ projectID: String) {
@@ -617,13 +626,18 @@ public final class AgentsListModel {
         if projectID != nil { cache.release(.chatList(params)) }
     }
 
-    private func observeList(key: QueryKey, fetch: @escaping @Sendable (Int) async throws -> [Chat]) {
+    private func observeList(
+        key: QueryKey,
+        onReload: (@MainActor @Sendable () -> Void)? = nil,
+        fetch: @escaping @Sendable (Int) async throws -> [Chat]
+    ) {
         cache.observe(InfiniteQueryDefinition<[Chat]>(
             key: key,
             options: QueryOptions(retry: 3, refetchOnForeground: true),
             initialPageParam: 0,
             nextPageParam: { last, pages in ChatListParams.nextPageParam(lastPage: last, pageCount: pages.count) },
-            fetchPage: { pageParam in try await fetch(ChatListParams.offset(forPageParam: pageParam)) }
+            fetchPage: { pageParam in try await fetch(ChatListParams.offset(forPageParam: pageParam)) },
+            onReload: onReload
         ))
     }
 

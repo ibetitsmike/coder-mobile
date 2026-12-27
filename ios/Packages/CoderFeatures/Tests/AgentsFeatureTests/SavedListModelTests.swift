@@ -435,6 +435,65 @@ private final class Gate: Sendable {
         #expect(model.shownConfirmedAt != confirmedAt)
     }
 
+    @Test func savedRowsStayUnconfirmedWhenALaterPageFails() async throws {
+        let (copies, folder) = try makeCopies()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let first = (0..<ChatListParams.pageLimit).map { chat("first\($0)") }
+        let second = (0..<ChatListParams.pageLimit).map { chat("second\($0)") }
+        let old = chat("old")
+        _ = await copies.write("chat:old", Data("x".utf8))
+        let list = SavedChatList(copies: copies)
+        await list.savePage(first)
+        await list.opened(old)
+        let failSecondPage = Mutex(false)
+        let (stream, continuation) = AsyncStream<RealtimeEvent>.makeStream()
+        let models = decodeFixture(OrganizationChatModelsResponse.self, [
+            "models": [], "providers": [], "unsupported_providers": [],
+        ])
+        let service = AgentsListService(
+            chats: { _, offset in
+                if offset == ChatListParams.pageLimit, failSecondPage.withLock({ $0 }) {
+                    throw URLError(.notConnectedToInternet)
+                }
+                return offset == 0 ? first : second
+            },
+            projects: { [] },
+            organizations: { [] },
+            models: { _ in models },
+            watch: { stream }
+        )
+        let model = AgentsListModel(
+            cache: QueryCache(sleep: { _ in }),
+            service: service,
+            currentUserID: "me",
+            clock: { parseStamp("2026-06-15T12:00:00Z") },
+            savedList: { list }
+        )
+        model.start()
+        try await waitFor {
+            model.chats?.count == ChatListParams.pageLimit && !model.isListSaved
+        }
+        model.loadMore()
+        try await waitFor { model.chats?.count == 2 * ChatListParams.pageLimit }
+        continuation.yield(disconnected(true))
+        try await waitFor {
+            model.isOffline && model.isListSaved
+                && model.chats?.contains(where: { $0.id == old.id }) == true
+        }
+        failSecondPage.withLock { $0 = true }
+        continuation.yield(.open)
+        try await waitFor { model.listState.status == .error }
+        #expect(model.isListSaved)
+        #expect(model.showsSavedRows)
+        #expect(model.chats?.contains(where: { $0.id == old.id }) == true)
+        failSecondPage.withLock { $0 = false }
+        await model.refresh()
+        try await waitFor {
+            !model.isListSaved && model.chats?.contains(where: { $0.id == old.id }) == false
+        }
+        #expect(!model.showsSavedRows)
+    }
+
     @Test func goingOfflineAddsTheSavedChats() async throws {
         let (copies, folder) = try makeCopies()
         defer { try? FileManager.default.removeItem(at: folder) }

@@ -1,5 +1,6 @@
 import CoderModels
 import Foundation
+import Synchronization
 @testable import QueryCache
 import Testing
 
@@ -269,6 +270,41 @@ struct InfiniteQueryTests {
         await cache.refetch(key)
         #expect(log.params == [0, 2, 0, 2])
         #expect(cache.data(key, as: InfiniteData<[Int]>.self)?.pages.count == 2)
+    }
+
+    @Test("onReload runs for whole reloads only")
+    func onReloadRunsForWholeReloadsOnly() async {
+        let cache = QueryCache(sleep: { _ in })
+        let log = FetchLog()
+        let reloads = Mutex(0)
+        let failSecondPage = Mutex(false)
+        let pageSizes = [2, 1, 2, 1, 2, 1]
+        cache.observe(InfiniteQueryDefinition(
+            key: key,
+            options: QueryOptions(retry: 0),
+            initialPageParam: 0,
+            nextPageParam: { lastPage, pages in lastPage.count < 2 ? nil : pages.count + 1 },
+            fetchPage: { param in
+                try await log.record(param)
+                if param == 2, failSecondPage.withLock({ $0 }) {
+                    throw URLError(.timedOut)
+                }
+                let index = min(log.count - 1, pageSizes.count - 1)
+                return Array(repeating: param, count: pageSizes[index])
+            },
+            onReload: { reloads.withLock { $0 += 1 } }
+        ))
+        await settle(cache, key)
+        #expect(reloads.withLock { $0 } == 1)
+        cache.fetchNextPage(key)
+        await settle(cache, key)
+        #expect(reloads.withLock { $0 } == 1)
+        await cache.refetch(key)
+        #expect(reloads.withLock { $0 } == 2)
+        failSecondPage.withLock { $0 = true }
+        await cache.refetch(key)
+        #expect(cache.state(key).status == .error)
+        #expect(reloads.withLock { $0 } == 2)
     }
 
     @Test("Offsets and next page follow the sidebar list (queries/chats.ts:1336-1352)")
