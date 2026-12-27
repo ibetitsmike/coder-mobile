@@ -576,7 +576,7 @@ public struct AgentsListView: View {
                 isExpanded: isExpanded,
                 onToggleExpanded: { withAnimation { model.toggleExpanded(chat.id) } },
                 projectName: project?.name,
-                isStale: model.isOffline || model.isListSaved,
+                isStale: model.isStale,
                 isMissing: model.isMissing(chat)
             )
             .contentShape(Rectangle())

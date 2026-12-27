@@ -114,6 +114,34 @@ private final class Gate: Sendable {
         }
     }
 
+    @Test func aFilterShowsConfirmedRows() async throws {
+        let (copies, folder) = try makeCopies()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let a = chat("a"), b = chat("b"), z = chat("z")
+        let list = SavedChatList(copies: copies)
+        await list.savePage([a, b])
+        let gate = Gate()
+        defer { gate.open() }
+        let calls = Calls()
+        let model = makeModel(chats: {
+            calls.record()
+            if calls.value == 1 {
+                await gate.wait()
+                return [a, b]
+            }
+            return [z]
+        }, savedList: list)
+        model.start()
+        try await waitFor { model.isListSaved && model.chats?.map(\.id) == ["a", "b"] }
+        #expect(model.showsSavedRows)
+        #expect(model.isStale)
+        model.setParams(ChatListParams(archived: true, sources: [.createdByMe]))
+        try await waitFor { model.chats?.map(\.id) == ["z"] }
+        #expect(model.isListSaved)
+        #expect(!model.showsSavedRows)
+        #expect(!model.isStale)
+    }
+
     @Test func aFailedRequestKeepsTheSavedList() async throws {
         let (copies, folder) = try makeCopies()
         defer { try? FileManager.default.removeItem(at: folder) }

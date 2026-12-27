@@ -109,6 +109,10 @@ public final class AgentsListModel {
     public private(set) var isOffline = false
     /// Some of the unfiltered rows come from the copies, and the server has not confirmed them.
     public private(set) var isListSaved = false
+    /// Some of the rows on screen come from the copies, and the server has not confirmed them.
+    public var showsSavedRows: Bool { isListSaved && params == Self.defaultParams }
+    /// The server has not confirmed the rows on screen.
+    public var isStale: Bool { isOffline || showsSavedRows }
     /// When the server last confirmed the unfiltered list.
     public private(set) var listConfirmedAt: Date?
     /// The chats of the saved list that open without a connection.

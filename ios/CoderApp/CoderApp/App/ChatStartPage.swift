@@ -61,7 +61,7 @@ struct ChatStartPage: View {
 
     private func chatChoice(_ chat: Chat) -> some View {
         let summary = chat.lastTurnSummary?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let isStale = session.agentsList.isOffline || session.agentsList.isListSaved
+        let isStale = session.agentsList.isStale
         let row = ChatRowContent(
             chat: chat, isActive: false, displayedTurnSummary: summary.isEmpty ? nil : summary,
             modelName: nil, isStale: isStale
