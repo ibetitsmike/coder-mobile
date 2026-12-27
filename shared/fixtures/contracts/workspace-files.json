@@ -404,7 +404,7 @@
     },
     {
       "case": "a folder is deleted",
-      "request": "0123456789abcdef-20 rm L3dvcms= bG9zdA==",
+      "request": "0123456789abcdef-20 rm L3dvcms= bG9zdA== folder",
       "answer": [
         "0123456789abcdef-20 end ok "
       ],
@@ -474,6 +474,17 @@
       ],
       "result": {
         "end": "ok"
+      }
+    },
+    {
+      "case": "a folder that the app did not show as one",
+      "request": "0123456789abcdef-27 rm L3dvcms= cmF3",
+      "answer": [
+        "0123456789abcdef-27 end failed cm06ICcuL3JhdycgaXMgYSBkaXJlY3Rvcnk="
+      ],
+      "result": {
+        "end": "failed",
+        "detail": "rm: './raw' is a directory"
       }
     }
   ]

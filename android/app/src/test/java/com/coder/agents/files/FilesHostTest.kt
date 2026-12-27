@@ -27,7 +27,8 @@ class FilesHostTest {
         scope: TestScope,
         supported: Boolean = true,
         policy: suspend (FileHost) -> TransferBlock? = { null },
-    ) = FilesHost("workspace", "agent", "Files", supported, WorkspaceFiles(server::open), policy, scope, FileTransfers(scope))
+    ) = FilesHost("workspace", "agent", "Files", supported, WorkspaceFiles(server::open), policy, scope, FileTransfers(scope),
+        changes = FileChanges(server::open))
 
     private fun response(
         request: String,
@@ -325,6 +326,25 @@ class FilesHostTest {
         testScheduler.advanceTimeBy(1_000)
         runCurrent()
         host.open("/work/app/after".encodeUtf8())
+        settle()
+        assertEquals(2, server.sockets.size)
+        host.close()
+    }
+
+    @Test fun `a refresh while the page is away waits for its return`() = runTest {
+        val server = FileServer(this)
+        server.onRequest = { _, request -> response(request) }
+        val host = host(server, this)
+        host.attach()
+        host.start()
+        settle()
+        host.detach()
+        testScheduler.advanceTimeBy(30_000)
+        settle()
+        host.refresh()
+        settle()
+        assertEquals(1, server.sockets.size)
+        host.attach()
         settle()
         assertEquals(2, server.sockets.size)
         host.close()

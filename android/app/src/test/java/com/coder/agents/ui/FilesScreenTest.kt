@@ -2,6 +2,9 @@ package com.coder.agents.ui
 
 import com.coder.agents.R
 import com.coder.agents.auth.HttpFailure
+import com.coder.agents.files.ChangeUnknown
+import com.coder.agents.files.Content
+import com.coder.agents.files.DeleteQuestion
 import com.coder.agents.files.FileEnd
 import com.coder.agents.files.FileEntry
 import com.coder.agents.files.FileFailure
@@ -44,6 +47,59 @@ class FilesScreenTest {
         assertEquals(R.string.files_unreachable, filesMessage(HttpFailure(500)).resource)
         assertEquals(R.string.files_unreachable, filesMessage(IOException("failed")).resource)
         assertEquals(R.string.chat_load_failed, filesMessage(FileFailure(FileEnd.Failed, "")).resource)
+    }
+
+    @Test fun `file change messages cover every failure kind`() {
+        val expected = mapOf(
+            FileEnd.Home to R.string.files_delete_home,
+            FileEnd.Mount to R.string.files_delete_mount,
+            FileEnd.Moved to R.string.files_delete_moved,
+            FileEnd.Gone to R.string.files_delete_gone,
+            FileEnd.Denied to R.string.files_delete_denied,
+            FileEnd.Exists to R.string.files_delete_exists,
+            FileEnd.Name to R.string.files_delete_name,
+        )
+        for ((ending, resource) in expected) {
+            assertEquals(resource, fileChangeMessage(FileFailure(ending, ""), "old").resource)
+        }
+        assertEquals("old", fileChangeMessage(FileFailure(FileEnd.Gone, ""), "old").name)
+        assertEquals("old", fileChangeMessage(FileFailure(FileEnd.Exists, ""), "old").name)
+        assertEquals("detail", fileChangeMessage(FileFailure(FileEnd.Failed, "detail")).text)
+        assertEquals(R.string.files_delete_failed,
+            fileChangeMessage(FileFailure(FileEnd.Failed, "")).resource)
+        assertEquals(FilesMessage(R.string.files_delete_partial, detail = "detail"),
+            fileChangeMessage(FileFailure(FileEnd.Failed, "detail"), "old", all = true))
+        assertEquals(FilesMessage(R.string.files_delete_partial),
+            fileChangeMessage(FileFailure(FileEnd.Failed, ""), "old", all = true))
+        assertEquals(R.string.files_delete_unknown,
+            fileChangeMessage(ChangeUnknown(IOException("lost"))).resource)
+        assertEquals(R.string.files_unreachable, fileChangeMessage(IOException("lost")).resource)
+        assertEquals(R.string.files_delete_failed, fileChangeMessage(IllegalStateException()).resource)
+    }
+
+    @Test fun `folder deletion messages cover count states`() {
+        fun question(content: Content, kind: FileKind = FileKind.Folder, link: Boolean = false) =
+            DeleteQuestion("/work/app".encodeUtf8(), "folder".encodeUtf8(), kind, link).also {
+                it.content = content
+            }
+
+        assertEquals(R.string.files_delete_counting,
+            fileDeleteContentMessage(question(Content.Counting), "folder").resource)
+        assertEquals(R.string.files_delete_empty,
+            fileDeleteContentMessage(question(Content.Counted(0, false)), "folder").resource)
+        assertEquals(R.string.files_delete_one,
+            fileDeleteContentMessage(question(Content.Counted(1, false)), "folder").resource)
+        val many = fileDeleteContentMessage(question(Content.Counted(2, false)), "folder")
+        assertEquals(R.string.files_delete_many, many.resource)
+        assertEquals(2, many.count)
+        assertEquals(R.string.files_delete_more,
+            fileDeleteContentMessage(question(Content.Counted(1_000, true)), "folder").resource)
+        assertEquals(R.string.files_delete_link,
+            fileDeleteContentMessage(question(Content.None, link = true), "folder").resource)
+        assertEquals(R.string.files_delete_irreversible,
+            fileDeleteContentMessage(question(Content.None, kind = FileKind.Other), "folder").resource)
+        assertEquals(R.string.files_delete_denied, fileDeleteContentMessage(
+            question(Content.Failed(FileFailure(FileEnd.Denied, ""))), "folder").resource)
     }
 
     @Test fun `file names replace control characters`() {

@@ -26,6 +26,8 @@ internal class FilesHost(
     private val policy: suspend (FileHost) -> TransferBlock?,
     private val scope: CoroutineScope,
     val fileTransfers: FileTransfers,
+    val changes: FileChanges,
+    val otherWorkspaceName: String? = null,
 ) {
     var listing by mutableStateOf<Listing?>(null)
         private set
@@ -57,6 +59,12 @@ internal class FilesHost(
     private var detaching: Job? = null
     private var retryLoad: (() -> Unit)? = null
     private var screens = 0
+    private var detached = false
+    private var outdated = false
+    private var closed = false
+    private val stopListening = fileTransfers.listen(workspaceId, agentId, ::refresh)
+
+    val editing = FileEditing(changes, scope, { if (!closed) refresh() })
 
     suspend fun read(path: ByteString, limit: Int): ByteArray = files.read(path, limit)
 
@@ -94,6 +102,12 @@ internal class FilesHost(
     }
 
     fun refresh() {
+        if (closed) return
+        if (detached) {
+            // An upload can end in the background, where the list must not open a session.
+            outdated = true
+            return
+        }
         requestPolicy()
         if (searched != null) {
             search()
@@ -225,9 +239,15 @@ internal class FilesHost(
 
     // The windows that show it. One can attach before the other lets go.
     fun attach() {
+        editing.attach()
         screens++
         detaching?.cancel()
         detaching = null
+        detached = false
+        if (outdated) {
+            outdated = false
+            refresh()
+        }
     }
 
     fun detach() {
@@ -236,17 +256,22 @@ internal class FilesHost(
         detaching = scope.launch {
             delay(idleDetach)
             detaching = null
+            detached = true
             cancelJobs()
             stopSearch(clearQuery = false)
             files.close()
+            editing.close()
         }
     }
 
     fun close() {
+        closed = true
+        stopListening()
         fileTransfers.cancelShare(this)
         detaching?.cancel()
         detaching = null
         cancelJobs()
         files.close()
+        editing.close()
     }
 }
