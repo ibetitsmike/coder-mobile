@@ -278,6 +278,24 @@ private func putBigEndian<T: FixedWidthInteger>(_ value: T, in data: inout Data,
         #expect(fixture.keys.deleted.count == 1)
     }
 
+    @Test func aChangedFileDoesNotStopLaterCopies() async throws {
+        let fixture = try SavedCopiesFixture()
+        let copies = fixture.store()
+        copies.open()
+        #expect(await copies.write("chat:a", Data("a".utf8)))
+        #expect(await copies.write("chat:b", Data("b".utf8)))
+        let file = try #require(fixture.dataFiles().first)
+        var bytes = try Data(contentsOf: file)
+        bytes[bytes.count - 1] ^= 1
+        try bytes.write(to: file)
+        let first = await copies.read("chat:a")
+        let second = await copies.read("chat:b")
+        #expect(first == nil || second == nil)
+        #expect(fixture.dataFiles().isEmpty)
+        #expect(await copies.write("chat:c", Data("c".utf8)))
+        #expect((await copies.read("chat:c"))?.data == Data("c".utf8))
+    }
+
     @Test func aChangedConfirmationTimeDeletesTheAccount() async throws {
         let fixture = try SavedCopiesFixture()
         let copies = fixture.store()
