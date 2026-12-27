@@ -96,6 +96,20 @@ RESULT is one of:
 - `home`: the entry is or holds the home folder or the agent's folder.
 - `mount`: the entry is or holds a mounted file system.
 
+## Rules for clients
+
+- After `quit`, wait up to 2 seconds for the server to close the socket (code
+  4000), and only then cut it. A client that cuts it at once can lose the
+  `quit`, and the script stays until the agent gives up on the session, about
+  five minutes later.
+- The script cannot stop in the middle of a request. To cancel a listing or a
+  search, close the session and start a new one with the next request.
+- Connections can go through a workspace proxy. All sessions of a page count
+  failed handshakes together, so that after two the next one goes to the
+  deployment itself.
+- One session answers one request at a time. A download has a session of its
+  own.
+
 ## Rules for changes to the scripts
 
 - They run in `dash`, BusyBox, `bash` and the `bash` 3.2 of macOS, as `sh`. Run

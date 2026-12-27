@@ -77,8 +77,13 @@ internal class IncomingShare(val text: String, private val uris: List<Uri>, val 
 
 private fun sharedFiles(context: Context) = File(context.cacheDir, "shared")
 
+internal fun workspaceShareDirectory(context: Context) = File(context.cacheDir, "files")
+
 /** No draft keeps a local file past the process that shared it. */
-internal fun discardOldShares(context: Context) { sharedFiles(context).deleteRecursively() }
+internal fun discardOldShares(context: Context) {
+    sharedFiles(context).deleteRecursively()
+    workspaceShareDirectory(context).deleteRecursively()
+}
 
 private fun AttachmentFile.copyInto(directory: File): DraftFile {
     val info = describe()

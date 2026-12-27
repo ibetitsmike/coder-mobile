@@ -41,6 +41,7 @@ internal data class WorkspaceAgent(
     val scripts: List<AgentScript> = emptyList(),
     val logsOverflowed: Boolean = false,
     val connectedBefore: Boolean = false,
+    val operatingSystem: String? = null,
 )
 
 // One reported metadata entry. The status follows the web's AgentMetadata
@@ -128,6 +129,7 @@ private fun decodeWorkspaceAgent(row: JSONObject): WorkspaceAgent {
         scripts = decodeAgentScripts(row),
         logsOverflowed = row.optBoolean("logs_overflowed"),
         connectedBefore = row.string("first_connected_at") != null,
+        operatingSystem = row.string("operating_system"),
     )
 }
 
