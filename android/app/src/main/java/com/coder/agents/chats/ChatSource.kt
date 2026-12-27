@@ -13,6 +13,7 @@ import com.coder.agents.wire.optional
 import com.coder.agents.workspaces.WorkspaceBuilds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 import okhttp3.WebSocket
 import org.json.JSONObject
@@ -20,6 +21,8 @@ import org.json.JSONObject
 // Everything the chats and projects screens ask the deployment. A model takes only the part it uses.
 internal interface ChatSource : ProjectFormSource, ProjectSkillSource, ProjectInstructionsSource, ProjectAccessSource, ChatSharingSource {
     val writes: ChatWrites
+    /** False while the deployment cannot be reached. */
+    val online: StateFlow<Boolean>
     suspend fun propose(id: String): String
     suspend fun workspaceName(chat: ChatSummary): String?
     suspend fun archivePlan(chat: ChatSummary): ArchivePlan
@@ -56,6 +59,8 @@ internal class DeploymentChats(
         if (change == ChatEdit.Archive(true) || change is ChatEdit.ArchiveAndDelete) onArchived(id)
         if (change is ChatEdit.ArchiveAndDelete && change.workspace != null) stalled = builds.deleteArchived(change.workspace)
     }
+
+    override val online get() = session.online
 
     override suspend fun propose(id: String): String {
         val body = session.request(ConversationRequests(origin, id).proposeTitle())

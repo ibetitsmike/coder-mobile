@@ -35,6 +35,7 @@ import com.coder.agents.demo.updateProjectSkill
 import com.coder.agents.wire.Organization
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.flow.MutableStateFlow
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.json.JSONArray
 import org.json.JSONObject
@@ -67,6 +68,7 @@ internal object SampleSource : ChatSource {
     override val userId = "sample"
     override val origin = "https://coder.example.com".toHttpUrl()
     override val writes = ChatWrites { _, _ -> }
+    override val online = MutableStateFlow(true)
     override suspend fun archivePlan(chat: ChatSummary) = ArchivePlan(null, confirm = false)
     override suspend fun chatAcl(chatId: String): ChatAcl = sharedAcl
     override suspend fun changeAcl(chatId: String, target: ShareOption, read: Boolean) {
