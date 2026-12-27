@@ -9,7 +9,6 @@ struct WorkspaceScheduleSheet: View {
     let canEdit: Bool
     let onSaved: (WorkspaceScheduleModel.Saved) -> Void
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @FocusState private var isEditingHours: Bool
 
     private static let calendar: Calendar = {
@@ -28,6 +27,12 @@ struct WorkspaceScheduleSheet: View {
     static func zones(matching query: String) -> [String] {
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: " ", with: "_")
         return term.isEmpty ? WorkspaceScheduleModel.timeZones : WorkspaceScheduleModel.timeZones.filter { $0.range(of: term, options: .caseInsensitive) != nil }
+    }
+
+    static func daysText(_ days: Set<Weekday>) -> String {
+        if days.isEmpty { return L10n.string("schedule.form.notSet") }
+        let names = Weekday.allCases.filter { days.contains($0) }.map { Calendar.current.shortWeekdaySymbols[$0.cronNumber] }
+        return ListFormatter.localizedString(byJoining: names)
     }
 
     private static func duration(_ ms: Int64) -> String { Duration.milliseconds(ms).formatted(.units(allowed: [.days, .hours, .minutes], width: .wide)) }
@@ -120,39 +125,17 @@ struct WorkspaceScheduleSheet: View {
                         Text(model.autostart.timeZone).foregroundStyle(CoderColor.contentSecondary)
                     }
                 }
-                days
+                NavigationLink { ScheduleDaysPicker(model: model) } label: {
+                    LabeledContent(L10n.string("schedule.form.days")) {
+                        Text(Self.daysText(model.autostart.days)).foregroundStyle(CoderColor.contentSecondary)
+                    }
+                }
             }
         } header: { Text(L10n.string("schedule.form.autostart")) } footer: {
             if let problem = model.startProblem { Text(verbatim: Self.problemText(problem)).foregroundStyle(CoderColor.destructive) }
             else { Text(L10n.string("schedule.form.autostart.detail")) }
         }
         .disabled(!autostartEnabled)
-    }
-
-    private var days: some View {
-        let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 4))
-        return VStack(alignment: .leading, spacing: 4) {
-            Text(L10n.string("schedule.form.days")).coderTextStyle(.caption)
-            layout {
-                ForEach(Weekday.allCases, id: \.self) { day in
-                    let picked = model.autostart.days.contains(day)
-                    let allowed = model.template?.autostartDays.contains(day) == true
-                    Button(action: {
-                        var days = model.autostart.days
-                        if picked { days.remove(day) } else { days.insert(day) }
-                        model.autostart.days = days
-                    }) {
-                        Text(dynamicTypeSize.isAccessibilitySize ? Calendar.current.weekdaySymbols[day.cronNumber] : Calendar.current.shortWeekdaySymbols[day.cronNumber])
-                            .lineLimit(1).minimumScaleFactor(0.7)
-                            .foregroundStyle(picked ? CoderColor.contentPrimary : CoderColor.contentSecondary).frame(maxWidth: .infinity, minHeight: 44)
-                            .background(RoundedRectangle(cornerRadius: 8).fill(picked ? CoderColor.surfaceTertiary : CoderColor.surfaceSecondary))
-                            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(picked ? CoderColor.contentLink : .clear))
-                    }
-                    .buttonStyle(.plain).disabled(!autostartEnabled || !allowed).opacity(allowed ? 1 : 0.4)
-                    .accessibilityLabel(Calendar.current.weekdaySymbols[day.cronNumber]).accessibilityAddTraits(picked ? .isSelected : [])
-                }
-            }
-        }
     }
 
     private var autostopSection: some View {
@@ -185,6 +168,33 @@ struct WorkspaceScheduleSheet: View {
             } else { Text(L10n.string("schedule.form.autostop.detail")) }
         }
         .disabled(!autostopEnabled)
+    }
+}
+
+private struct ScheduleDaysPicker: View {
+    let model: WorkspaceScheduleModel
+    var body: some View {
+        List {
+            ForEach(Weekday.allCases, id: \.self) { day in
+                let picked = model.autostart.days.contains(day)
+                let allowed = model.template?.autostartDays.contains(day) == true
+                Button(action: {
+                    var days = model.autostart.days
+                    if picked { days.remove(day) } else { days.insert(day) }
+                    model.autostart.days = days
+                }) {
+                    HStack {
+                        Text(Calendar.current.weekdaySymbols[day.cronNumber]).foregroundStyle(allowed ? CoderColor.contentPrimary : CoderColor.contentDisabled)
+                        Spacer()
+                        if picked { Image(systemName: "checkmark").foregroundStyle(CoderColor.contentLink).accessibilityHidden(true) }
+                    }
+                }
+                .accessibilityAddTraits(picked ? .isSelected : [])
+                .disabled(!allowed)
+            }
+        }
+        .navigationTitle(L10n.string("schedule.form.days"))
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 

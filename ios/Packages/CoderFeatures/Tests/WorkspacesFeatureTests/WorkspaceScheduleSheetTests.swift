@@ -39,4 +39,10 @@ struct WorkspaceScheduleSheetTests {
         #expect(WorkspaceScheduleSheet.zones(matching: " berlin ") == ["Europe/Berlin"])
         #expect(WorkspaceScheduleSheet.zones(matching: "nowhere").isEmpty)
     }
+
+    @Test func daysAreNamedInWeekOrder() {
+        let shortDays = Calendar.current.shortWeekdaySymbols
+        #expect(WorkspaceScheduleSheet.daysText([.sunday, .monday]) == ListFormatter.localizedString(byJoining: [shortDays[1], shortDays[0]]))
+        #expect(WorkspaceScheduleSheet.daysText([]) == "Not set")
+    }
 }
