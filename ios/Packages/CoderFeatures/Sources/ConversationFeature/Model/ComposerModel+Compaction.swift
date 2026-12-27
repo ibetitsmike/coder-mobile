@@ -55,11 +55,13 @@ public struct ContextCompactionSetting: Equatable, Sendable {
 extension ComposerModel {
     public var contextCompactAvailability: ContextCompactAvailability {
         guard chat != nil, store != nil, !isViewerNotOwner, !isArchived else { return .hidden }
+        if isOffline { return .disabled }
         return isBusy || isCompacting || isClearing ? .disabled : .enabled
     }
 
     public var contextClearAvailability: ContextClearAvailability {
         guard chat != nil, store != nil, !isViewerNotOwner, !isArchived else { return .hidden }
+        if isOffline { return .running }
         if isBusy || isCompacting || isClearing { return .running }
         return queuedMessages.isEmpty ? .enabled : .queued
     }

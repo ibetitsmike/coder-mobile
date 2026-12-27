@@ -43,6 +43,6 @@ extension ComposerModel {
     /// `Edit message` is offered to the owner when no request is pending
     /// (docs/07 section 4.5).
     public func canEditHistoryMessage(_ id: Int64) -> Bool {
-        !isViewerNotOwner && !isArchived && !isSubmissionPending && !isPendingRowID(id)
+        !isOffline && !isViewerNotOwner && !isArchived && !isSubmissionPending && !isPendingRowID(id)
     }
 }

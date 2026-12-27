@@ -30,12 +30,12 @@ extension ComposerModel {
     /// `canUpdateChatQueue` (`ChatPageContent.tsx:413-416`): Delete and Send
     /// now are offered only once the check allows it.
     public var canUpdateQueue: Bool {
-        !isViewerNotOwner && !isArchived && currentQueuePermission?.canUpdate == true
+        !isOffline && !isViewerNotOwner && !isArchived && currentQueuePermission?.canUpdate == true
     }
 
     /// `queueAuthorizationError` (`ChatPageContent.tsx:933-934`).
     public var queuePermissionError: ErrorAlertContent? {
-        guard !queuedMessages.isEmpty, let error = currentQueuePermission?.error else { return nil }
+        guard !isOffline, !queuedMessages.isEmpty, let error = currentQueuePermission?.error else { return nil }
         return ErrorAlertContent(error)
     }
 
