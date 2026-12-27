@@ -164,22 +164,20 @@ private fun CreateForm(creator: WorkspaceCreator, form: CreateWorkspaceForm, ope
 private fun CreateBlockerLine(blocker: Blocker?, slow: Boolean, onClick: (Blocker) -> Unit) {
     val colors = CoderTheme.colors
     val type = CoderTheme.type
-    val current = blocker
     val format = noticeFormat(LocalContext.current)
-    val clickable = if (!slow && current != null) Modifier.clickable(role = Role.Button) { onClick(current) } else Modifier
+    val clickable = if (!slow && blocker != null) Modifier.clickable(role = Role.Button) { onClick(blocker) } else Modifier
     Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).then(clickable), contentAlignment = Alignment.Center) {
         if (slow) {
             Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
                 horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                 CoderSpinner(size = 16.dp)
                 Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.create_checking), style = type.bodySmall, color = colors.contentSecondary,
-                    textAlign = TextAlign.Center, maxLines = 1)
+                Text(stringResource(R.string.create_checking), style = type.bodySmall, color = colors.contentSecondary)
             }
-        } else if (current != null) {
-            Text(blockerText(current, format),
+        } else if (blocker != null) {
+            Text(blockerText(blocker, format),
                 Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
-                style = type.bodySmall, color = colors.contentSecondary, textAlign = TextAlign.Center, maxLines = 1)
+                style = type.bodySmall, color = colors.contentSecondary, textAlign = TextAlign.Center)
         }
     }
 }
@@ -196,20 +194,14 @@ private fun TemplateHeader(template: CreatableTemplate) {
 }
 
 @Composable
-private fun NameField(
-    form: CreateWorkspaceForm,
-    position: BringIntoViewRequester? = null,
-    focus: FocusRequester? = null,
-) {
+private fun NameField(form: CreateWorkspaceForm, position: BringIntoViewRequester, focus: FocusRequester) {
     val problem = nameProblem(form.name)
     val message = problem?.let { stringResource(when (it) {
         NameProblem.Characters -> R.string.create_name_characters
         NameProblem.TooLong -> R.string.create_name_long
     }) }
-    val modifier = Modifier.fillMaxWidth()
-        .then(position?.let { Modifier.bringIntoViewRequester(it) } ?: Modifier)
-        .then(focus?.let { Modifier.focusRequester(it) } ?: Modifier)
-    OutlinedTextField(form.name, { form.name = it.trim() }, modifier, enabled = !form.submitting,
+    OutlinedTextField(form.name, { form.name = it.trim() },
+        Modifier.fillMaxWidth().bringIntoViewRequester(position).focusRequester(focus), enabled = !form.submitting,
         singleLine = true, label = { Text(stringResource(R.string.create_name)) }, textStyle = CoderTheme.type.body,
         keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, capitalization = KeyboardCapitalization.None),
         shape = fieldShape, colors = fieldColors(), isError = problem != null,
@@ -223,8 +215,8 @@ private fun NameField(
 private fun SignIns(
     form: CreateWorkspaceForm,
     openLink: (String) -> Unit,
-    target: String? = null,
-    position: BringIntoViewRequester? = null,
+    target: String?,
+    position: BringIntoViewRequester,
 ) {
     FormHeading(stringResource(R.string.create_sign_ins))
     Text(stringResource(R.string.create_sign_ins_detail), style = CoderTheme.type.bodySmall, color = CoderTheme.colors.contentSecondary)
@@ -241,7 +233,7 @@ private fun SignInRow(
     form: CreateWorkspaceForm,
     signIn: TemplateSignIn,
     openLink: (String) -> Unit,
-    position: BringIntoViewRequester? = null,
+    position: BringIntoViewRequester?,
 ) {
     val colors = CoderTheme.colors
     val type = CoderTheme.type

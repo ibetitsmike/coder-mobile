@@ -18,11 +18,11 @@ import kotlinx.coroutines.launch
 internal enum class SignInWait { Waiting, Abandoned }
 
 internal sealed interface Blocker {
-    object Check : Blocker
-    object NoName : Blocker
-    object BadName : Blocker
+    data object Check : Blocker
+    data object NoName : Blocker
+    data object BadName : Blocker
     data class SignIn(val id: String, val name: String) : Blocker
-    object Form : Blocker
+    data object Form : Blocker
     data class Missing(val name: String, val title: String) : Blocker
     data class Invalid(val name: String, val title: String) : Blocker
 }
@@ -82,17 +82,19 @@ internal class CreateWorkspaceForm(
 
     val rows get() = parameters.filter { parameter ->
         !fixed(parameter.name) || showsPreset || parameter.missing || parameter.problems.isNotEmpty() ||
-            valueProblem(parameter)
+            // A preset's values differ from the answer until it comes.
+            !evaluating && evaluationFailure == null && valueProblem(parameter)
     }
     val dashboard get() = creation.dashboard(template)
-    val canSubmit get() = editing && !evaluating && evaluationFailure == null && name.isNotEmpty() &&
-        nameProblem(name) == null && signIns.all { it.done || it.optional } && complete
+    val canSubmit get() = editing && name.isNotEmpty() && nameProblem(name) == null &&
+        signIns.all { it.done || it.optional } && complete
 
     private fun valueProblem(parameter: FormParameter): Boolean {
         val value = value(parameter.name)
         return value != parameter.value || !parameter.passes(value)
     }
 
+    /** The first thing on the page that keeps the workspace from being created, or null while nothing does or a check runs. */
     val blocker: Blocker?
         get() {
             if (canSubmit || !editing || evaluating) return null
@@ -132,13 +134,7 @@ internal class CreateWorkspaceForm(
                     start(loadedAnswer)
                     loaded = true
                 }
-                // Do not turn the default preset's first evaluation into a slow wait.
-                slowTimerEnabled = false
-                try {
-                    choosePreset(this@CreateWorkspaceForm.presets.firstOrNull { it.default }?.id)
-                } finally {
-                    slowTimerEnabled = true
-                }
+                choosePreset(this@CreateWorkspaceForm.presets.firstOrNull { it.default }?.id)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -168,7 +164,7 @@ internal class CreateWorkspaceForm(
         return scope.launch {
             try {
                 evaluation?.join()
-                if (!complete || evaluationFailure != null) return@launch
+                if (!complete) return@launch
                 created = creation.create(template.activeVersion, name, values, presetId)
                 refresh()
             } catch (e: CancellationException) {

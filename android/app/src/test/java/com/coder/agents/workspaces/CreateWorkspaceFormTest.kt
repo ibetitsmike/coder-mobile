@@ -560,7 +560,7 @@ class CreateWorkspaceFormTest {
         assertEquals("Check Region", blockerText(Blocker.Invalid("region", "Region"), format))
     }
 
-    @Test fun `the default preset does not make the first load slow`() = runTest(dispatcher) {
+    @Test fun `checking the default preset can be slow while the form is shown`() = runTest(dispatcher) {
         parameterNames = listOf("size")
         parameterDefaults = mapOf("size" to "small")
         presets = JSONArray().put(JSONObject()
@@ -580,14 +580,14 @@ class CreateWorkspaceFormTest {
         assertTrue(form.evaluating)
         advanceTimeBy(1_000)
         runCurrent()
-        assertFalse(form.slow)
+        assertTrue(form.slow)
         second.complete(Unit)
         advanceUntilIdle()
         assertFalse(form.evaluating)
         assertFalse(form.slow)
     }
 
-    @Test fun `a failed evaluation cannot create with otherwise complete values`() = runTest(dispatcher) {
+    @Test fun `a failed evaluation does not block values that were checked before`() = runTest(dispatcher) {
         parameterDefaults = mapOf("region" to "eu", "size" to "small")
         val form = openForm()
         form.name = "dev"
@@ -598,9 +598,27 @@ class CreateWorkspaceFormTest {
         advanceUntilIdle()
         assertTrue(form.evaluationFailure is IOException)
         assertEquals("eu", form.value("region"))
-        assertFalse(form.canSubmit)
-        assertNull(form.submit())
-        assertTrue(requests.none { it.first == "/api/v2/users/u/workspaces" })
+        assertTrue(form.canSubmit)
+        assertNull(form.blocker)
+    }
+
+    @Test fun `a preset's fields stay hidden while its values are checked`() = runTest(dispatcher) {
+        parameterNames = listOf("size")
+        parameterDefaults = mapOf("size" to "small")
+        presets = JSONArray().put(JSONObject()
+            .put("ID", "p").put("Name", "P").put("Default", false)
+            .put("Parameters", JSONArray().put(JSONObject().put("Name", "size").put("Value", "large")))).toString()
+        val form = openForm()
+        val answer = CompletableDeferred<Unit>()
+        evaluate = { inputs -> answer.await(); echo(inputs) }
+        form.choosePreset("p")
+        runCurrent()
+        assertTrue(form.evaluating)
+        assertEquals(emptyList<String>(), form.rows.map { it.name })
+        answer.complete(Unit)
+        advanceUntilIdle()
+        assertFalse(form.evaluating)
+        assertEquals(emptyList<String>(), form.rows.map { it.name })
     }
 
 }

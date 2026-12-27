@@ -37,9 +37,10 @@ internal abstract class ParameterValues(
     val drafts = mutableStateMapOf<String, String>()
     var evaluationFailure by mutableStateOf<Exception?>(null)
         private set
-    // A request includes its debounce wait and any follow-up preset evaluation.
+    // From an edit to the answer, with the wait for typed fields and what a preset asks after the first answer.
     var evaluating by mutableStateOf(false)
         private set
+    // The server has taken longer than a second.
     var slow by mutableStateOf(false)
         private set
     // Values the user or the build set, which an evaluation leaves alone.
@@ -47,10 +48,7 @@ internal abstract class ParameterValues(
     private var preset by mutableStateOf<Map<String, String>>(emptyMap())
     protected var evaluation: Job? = null
         private set
-    private var slowTimer: Job? = null
-    private var requestId = 0L
-    // The initial template and default preset are still the form's first load.
-    protected var slowTimerEnabled = true
+    private var latestRequest = 0
 
     // What an evaluation is asked with.
     val inputs get() = if (creates) values.filterKeys { it in kept } else values
@@ -114,34 +112,32 @@ internal abstract class ParameterValues(
     }
 
     private fun request(wait: Boolean) {
-        val id = ++requestId
+        val request = ++latestRequest
         evaluation?.cancel()
-        slowTimer?.cancel()
         evaluating = true
         slow = false
-        slowTimer = if (slowTimerEnabled) scope.launch {
-            delay(1_000)
-            if (id == requestId) slow = true
-        } else null
         evaluation = scope.launch {
+            var timer: Job? = null
             try {
                 if (wait) delay(500)
+                timer = launch {
+                    delay(1_000)
+                    slow = true
+                }
                 do {
                     apply(evaluate(inputs))
                 } while (takePreset())
-                if (id == requestId) evaluationFailure = null
+                evaluationFailure = null
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (id == requestId) evaluationFailure = e
-            }
-        }.also { job ->
-            job.invokeOnCompletion {
-                if (id == requestId) {
+                evaluationFailure = e
+            } finally {
+                timer?.cancel()
+                // A cancelled one ends after its successor began.
+                if (request == latestRequest) {
                     evaluating = false
                     slow = false
-                    slowTimer?.cancel()
-                    slowTimer = null
                 }
             }
         }
