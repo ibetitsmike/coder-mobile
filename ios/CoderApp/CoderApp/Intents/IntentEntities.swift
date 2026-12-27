@@ -62,7 +62,7 @@ struct ChatEntityQuery: EntityStringQuery {
         let session = try SignedInSession.forIntent()
         var found: [ChatEntity] = []
         for id in identifiers {
-            if let chat = session.agentsList.chats?.first(where: { $0.id == id }) {
+            if !session.agentsList.isListSaved, let chat = session.agentsList.chats?.first(where: { $0.id == id }) {
                 found.append(ChatEntity(chat))
             } else if let chat = try? await session.client.send(API.getChat(chatID: id)) {
                 found.append(ChatEntity(chat))

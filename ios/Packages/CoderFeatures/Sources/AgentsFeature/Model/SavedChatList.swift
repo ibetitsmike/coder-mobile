@@ -58,20 +58,36 @@ public actor SavedChatList {
         return Set(ids.filter { files.contains("chat:\($0)") })
     }
 
+    public func openedChats(besides ids: Set<String>) async -> [Chat] {
+        await copies.opened()
+        guard let opened = await readList("opened") else { return [] }
+        let chats = opened.chats
+        let keptIDs = await kept(Set(chats.map(\.id)))
+        let added = chats.filter {
+            !$0.archived && !ids.contains($0.id) && keptIDs.contains($0.id)
+        }
+        let rowIDs = ids.union(added.map(\.id))
+        return added.map { chat -> Chat in
+            var chat = chat
+            if let parentID = chat.parentChatID, !rowIDs.contains(parentID) {
+                chat.parentChatID = nil
+            }
+            return chat
+        }
+    }
+
     public func load() async -> Rows? {
         await copies.opened()
         let page = await readList("chats")
         let opened = await readList("opened")
         guard let confirmedAt = page?.confirmedAt ?? opened?.confirmedAt else { return nil }
         let pageChats = page?.chats ?? []
-        let openedChats = opened?.chats ?? []
+        let storedOpened = opened?.chats ?? []
         let pageIDs = Set(pageChats.flatMap { [$0.id] + $0.children.map(\.id) })
-        let all = pageChats + openedChats
+        let all = pageChats + storedOpened
         let ids = Set(all.flatMap { [$0.id] + $0.children.map(\.id) })
         let keptIDs = await kept(ids)
-        let added = openedChats.filter {
-            !$0.archived && !pageIDs.contains($0.id) && keptIDs.contains($0.id)
-        }
+        let added = await openedChats(besides: pageIDs)
         let rowIDs = Set((pageChats + added).map(\.id))
         let addedRows = added.map { chat -> Chat in
             var chat = chat

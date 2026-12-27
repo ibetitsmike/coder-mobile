@@ -531,6 +531,7 @@ final class AppModel {
             openCopies(session)
         } else {
             copies?.clear(folder)
+            session.agentsList.forgetSavedChats()
         }
     }
 

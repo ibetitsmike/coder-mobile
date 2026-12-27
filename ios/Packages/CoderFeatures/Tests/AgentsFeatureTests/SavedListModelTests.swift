@@ -361,4 +361,66 @@ private final class Gate: Sendable {
         #expect(model.shownConfirmedAt != nil)
         #expect(model.shownConfirmedAt != confirmedAt)
     }
+
+    @Test func goingOfflineAddsTheSavedChats() async throws {
+        let (copies, folder) = try makeCopies()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let a = chat("a"), b = chat("b")
+        for id in ["a", "b"] { _ = await copies.write("chat:\(id)", Data("x".utf8)) }
+        let list = SavedChatList(copies: copies)
+        await list.savePage([a])
+        await list.opened(b)
+        let (stream, continuation) = AsyncStream<RealtimeEvent>.makeStream()
+        let model = makeModel(chats: { [a] }, savedList: list, watch: { stream })
+        model.start()
+        try await waitFor { model.chats?.map(\.id) == ["a"] && !model.isListSaved }
+        continuation.yield(disconnected(true))
+        try await waitFor {
+            model.chats?.map(\.id) == ["a", "b"] && model.isListSaved && !model.isMissing(b)
+        }
+        continuation.yield(.open)
+        try await waitFor { !model.isOffline && model.isWatchConnected == true }
+        await model.refresh()
+        try await waitFor { model.chats?.map(\.id) == ["a"] && !model.isListSaved }
+    }
+
+    @Test func aFilteredRowKnowsItsCopy() async throws {
+        let (copies, folder) = try makeCopies()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let c = chat("c")
+        _ = await copies.write("chat:c", Data("x".utf8))
+        let list = SavedChatList(copies: copies)
+        let (stream, continuation) = AsyncStream<RealtimeEvent>.makeStream()
+        let model = makeModel(chats: { [c] }, savedList: list, watch: { stream })
+        model.setParams(ChatListParams(archived: true, sources: [.createdByMe]))
+        model.start()
+        try await waitFor { model.chats?.map(\.id) == ["c"] }
+        continuation.yield(disconnected(true))
+        try await waitFor { model.isOffline && model.keptChatIDs.contains("c") }
+        #expect(!model.isMissing(c))
+    }
+
+    @Test func forgottenCopiesAreMissing() async throws {
+        let (copies, folder) = try makeCopies()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let a = chat("a")
+        let list = SavedChatList(copies: copies)
+        await list.savePage([a])
+        let gate = Gate()
+        defer { gate.open() }
+        let (stream, continuation) = AsyncStream<RealtimeEvent>.makeStream()
+        let model = makeModel(chats: {
+            await gate.wait()
+            return [a]
+        }, savedList: list, watch: { stream })
+        model.start()
+        try await waitFor { model.isListSaved && model.chats?.map(\.id) == ["a"] }
+        _ = await copies.write("chat:a", Data("x".utf8))
+        gate.open()
+        try await waitFor { !model.isListSaved }
+        continuation.yield(disconnected(true))
+        try await waitFor { model.isOffline && model.keptChatIDs.contains("a") }
+        model.forgetSavedChats()
+        #expect(model.isMissing(a))
+    }
 }

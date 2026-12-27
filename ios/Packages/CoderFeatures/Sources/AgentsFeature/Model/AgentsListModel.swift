@@ -107,7 +107,7 @@ public final class AgentsListModel {
     @ObservationIgnored private var isInFront = true
     /// The server cannot be reached (DECISIONS.md P82). Not for a connection that dropped and comes back.
     public private(set) var isOffline = false
-    /// The unfiltered rows come from the copy, and the server has not confirmed them since the app start.
+    /// Some of the unfiltered rows come from the copies, and the server has not confirmed them.
     public private(set) var isListSaved = false
     /// When the server last confirmed the unfiltered list.
     public private(set) var listConfirmedAt: Date?
@@ -263,6 +263,9 @@ public final class AgentsListModel {
 
     /// The server cannot be reached and the chat has no copy.
     public func isMissing(_ chat: Chat) -> Bool { isOffline && !keptChatIDs.contains(chat.id) }
+
+    /// The copies are deleted.
+    public func forgetSavedChats() { keptChatIDs = [] }
 
     /// The loaded pages flattened in server order, after the read filter
     /// `select`. A scoped list starts from the project's chats the
@@ -530,6 +533,37 @@ public final class AgentsListModel {
         if let projectID { observeProjectList(projectID) }
     }
 
+    private func showSavedChats() async {
+        guard let list = savedList() else { return }
+        let key = QueryKey.chatList(Self.defaultParams)
+        if let pages = cache.data(key, as: ChatPages.self), !isListSaved {
+            let rows = pages.pages.joined()
+            let ids = Set(rows.flatMap { [$0.id] + $0.children.map(\.id) })
+            let added = await list.openedChats(besides: ids).filter {
+                cache.data(.chatEntity(chatID: $0.id), as: Chat.self)?.archived != true
+            }
+            if isOffline, !added.isEmpty {
+                let updatedAt = cache.state(key).dataUpdatedAt
+                cache.setData(key, as: ChatPages.self, updatedAt: updatedAt) { current in
+                    guard var current else { return nil }
+                    current.pages[current.pages.count - 1].append(contentsOf: added)
+                    return current
+                }
+                isListSaved = true
+            }
+        }
+        var ids: Set<String> = []
+        for key in cache.keys(matching: .chatListsAndProjectLists) {
+            let rows = (cache.data(key, as: ChatPages.self)?.pages ?? []).joined()
+            ids.formUnion(rows.flatMap { [$0.id] + $0.children.map(\.id) })
+        }
+        for key in cache.keys(matching: .chatSearches) {
+            let rows = cache.data(key, as: [Chat].self) ?? []
+            ids.formUnion(rows.flatMap { [$0.id] + $0.children.map(\.id) })
+        }
+        keptChatIDs = await list.kept(ids)
+    }
+
     private func showSavedList() async {
         guard let rows = await savedList()?.load() else { return }
         if listConfirmedAt != nil || cache.data(.chatList(Self.defaultParams), as: ChatPages.self) != nil {
@@ -633,15 +667,8 @@ public final class AgentsListModel {
                     let wasOffline = isOffline
                     isWatchConnected = false
                     isOffline = schedule.isUnreachable
-                    if !wasOffline && isOffline, !isListSaved, listConfirmedAt != nil {
-                        let rows = (cache.data(.chatList(Self.defaultParams), as: ChatPages.self)?.pages ?? []).joined()
-                        let ids = Set(rows.flatMap { [$0.id] + $0.children.map(\.id) })
-                        Task { [weak self] in
-                            guard let self else { return }
-                            if let list = self.savedList() {
-                                self.keptChatIDs = await list.kept(ids)
-                            }
-                        }
+                    if !wasOffline && isOffline {
+                        Task { [weak self] in await self?.showSavedChats() }
                     }
                 case .unauthorized, .closed:
                     let wasOffline = isOffline
