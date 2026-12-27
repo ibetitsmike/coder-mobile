@@ -426,6 +426,32 @@ struct GitPanelModelTests {
         #expect(model.toast?.description == "Connection lost. Reconnecting…")
     }
 
+    @Test func theWorkingDiffWaitsWhileACommentIsOpen() async {
+        let harness = WatcherHarness()
+        let (model, _) = makeModel(chat: makeChat(), harness: harness)
+        await harness.send(.open)
+        await harness.send(changesFrame([repo("/a", diff: sampleDiff)]))
+        model.commentBox = DiffCommentBox(fileName: "provisionerd/runner.go", line: 11, side: .additions)
+        await harness.send(changesFrame([repo("/a", diff: noNewlineDiff)]))
+        #expect(model.currentFiles == parseGitDiff(sampleDiff))
+        model.commentBox = DiffCommentBox(fileName: "provisionerd/runner.go", line: 12, side: .additions)
+        #expect(model.currentFiles == parseGitDiff(sampleDiff))
+        model.commentBox = nil
+        #expect(model.currentFiles == parseGitDiff(noNewlineDiff))
+        await harness.finish()
+    }
+
+    @Test func aCommentHoldsOnlyItsRepository() async {
+        let harness = WatcherHarness()
+        let (model, _) = makeModel(chat: makeChat(), harness: harness)
+        await harness.send(.open)
+        await harness.send(changesFrame([repo("/a", diff: sampleDiff), repo("/b", diff: sampleDiff)]))
+        model.commentBox = DiffCommentBox(fileName: "provisionerd/runner.go", line: 11, side: .additions)
+        await harness.send(changesFrame([repo("/b", diff: noNewlineDiff)]))
+        #expect(model.files(forRepo: "/b") == parseGitDiff(noNewlineDiff))
+        await harness.finish()
+    }
+
     @Test func diffStyleIsPersisted() async {
         let harness = WatcherHarness()
         let preferences = PanelPreferences.inMemory()

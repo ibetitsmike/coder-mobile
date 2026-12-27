@@ -144,4 +144,15 @@ extension AuthorizationRequest {
             ),
         ])
     }
+
+    public static let canReadFilesKey = "canReadFiles"
+
+    public static func canReadFiles(workspaceID: String) -> AuthorizationRequest {
+        AuthorizationRequest(checks: [
+            canReadFilesKey: AuthorizationCheck(
+                object: AuthorizationObject(resourceType: .workspace, resourceID: workspaceID),
+                action: .ssh
+            ),
+        ])
+    }
 }

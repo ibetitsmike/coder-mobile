@@ -68,4 +68,18 @@ struct DiffCommentAnchorTests {
         #expect(left?.oldNumber == 25)
         #expect(right?.newNumber == 27)
     }
+
+    @Test(arguments: [DiffLayout.unified, .split])
+    func hiddenRowsFormSegments(_ layout: DiffLayout) throws {
+        let file = try #require(parseGitDiff(Self.diff).first)
+        let expanded = try #require(file.expanded(with: nil, opened: [:]))
+        let segments = FileDiffContent.segments(expanded.rows(layout: layout), editorAfter: nil)
+        guard segments.count == 3,
+              case .hidden = segments[0],
+              case .lines = segments[1],
+              case .hidden = segments[2] else {
+            Issue.record("expected hidden, lines, hidden segments")
+            return
+        }
+    }
 }

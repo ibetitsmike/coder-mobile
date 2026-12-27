@@ -968,6 +968,7 @@ enum ScreenHarness {
         Route(ids: DiffGutterHarness.screenIDs) { id in
             DiffGutterHarness.screen(id)
         },
+        Route(ids: HiddenLinesHarness.screenIDs) { id in HiddenLinesHarness.screen(id) },
         Route(ids: WordEmphasisHarness.screenIDs) { id in
             WordEmphasisHarness.screen(id)
         },
