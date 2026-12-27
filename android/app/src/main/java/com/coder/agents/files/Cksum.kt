@@ -21,16 +21,16 @@ internal class Cksum {
     }
 
     private companion object {
-        const val POLYNOMIAL = 0x04C11DB7
-        val TABLE = IntArray(256) { value ->
+        const val polynomial = 0x04C11DB7
+        val table = IntArray(256) { value ->
             var crc = value shl 24
             repeat(8) {
-                crc = if (crc and Int.MIN_VALUE != 0) (crc shl 1) xor POLYNOMIAL else crc shl 1
+                crc = if (crc and Int.MIN_VALUE != 0) (crc shl 1) xor polynomial else crc shl 1
             }
             crc
         }
 
         fun updateByte(crc: Int, byte: Int): Int =
-            (crc shl 8) xor TABLE[((crc ushr 24) xor byte) and 0xff]
+            (crc shl 8) xor table[((crc ushr 24) xor byte) and 0xff]
     }
 }

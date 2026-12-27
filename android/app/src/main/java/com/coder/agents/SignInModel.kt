@@ -54,11 +54,16 @@ import com.coder.agents.conversation.RunningUploads
 import com.coder.agents.conversation.SettingsRows
 import com.coder.agents.conversation.SkillDirectory
 import com.coder.agents.demo.DemoServer
+import com.coder.agents.files.FilesHost
+import com.coder.agents.files.transferBlock
+import com.coder.agents.files.workspaceFiles
 import com.coder.agents.git.DiffStyle
 import com.coder.agents.terminal.TerminalHost
 import com.coder.agents.terminal.TerminalTarget
 import com.coder.agents.ui.PreviewProfiles
 import com.coder.agents.workspaces.DefaultScheduleModel
+import com.coder.agents.workspaces.Workspace
+import com.coder.agents.workspaces.WorkspaceAgent
 import com.coder.agents.workspaces.WorkspaceBuilds
 import com.coder.agents.workspaces.WorkspaceController
 import com.coder.agents.workspaces.WorkspaceCreator
@@ -176,6 +181,14 @@ internal class SignedIn(
     private val pages = WorkspaceRequests(session.account.origin)
     private val terminalFor: ((String, TerminalTarget) -> TerminalHost)? =
         if (session.demo != null) null else { title, target -> TerminalHost(title, target, session, scope, proxies = proxies) }
+    private val filesFor: ((Workspace, WorkspaceAgent) -> FilesHost)? =
+        if (session.demo != null) null else { workspace, agent ->
+            val files = workspaceFiles(session, workspace.id, agent.id, scope,
+                read = { name -> application.assets.open(name).use { it.readBytes() } }, proxies = proxies)
+            FilesHost(workspace.id, agent.id,
+                if (workspace.agents.size > 1) agent.name else workspace.name,
+                files, { host -> transferBlock(session, workspace, host) }, scope)
+        }
     private var experiments by mutableStateOf<Set<Any>?>(null)
     private val previewSupport = if (session.demo != null) null else PreviewSupport(session.account.id,
         { experiments?.contains("open-preview") == true }, ::loadExperiments,
@@ -262,7 +275,8 @@ internal class SignedIn(
     fun openHome() = newHome().also { it.alerts = alerts?.watch(it.workspaces) }
 
     private fun newHome(): Home {
-        val workspaces = WorkspaceController(session.account.id, builds, scope, terminalFor, { pages.choices(session::request) }) { query ->
+        val workspaces = WorkspaceController(session.account.id, builds, scope, terminalFor,
+            filesFor = filesFor, choicesFor = { pages.choices(session::request) }) { query ->
             pages.feed(query, savedWorkspaces, session::request)
         }
         return Home(workspaces,

@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.coder.agents.R
+import com.coder.agents.files.FilesHost
 import com.coder.agents.terminal.TerminalHost
 import com.coder.agents.terminal.TerminalTarget
 import com.coder.agents.terminal.newTerminalToken
@@ -39,6 +40,7 @@ internal class WorkspaceController(
     private val scope: CoroutineScope,
     // Null in the demo, which has no workspace to connect to.
     private val terminalFor: ((title: String, TerminalTarget) -> TerminalHost)? = null,
+    private val filesFor: ((Workspace, WorkspaceAgent) -> FilesHost)? = null,
     private val choicesFor: suspend () -> WorkspaceFilterChoices = { WorkspaceFilterChoices() },
     private val feedFor: (WorkspaceQuery) -> WorkspaceFeed,
 ) {
@@ -130,6 +132,20 @@ internal class WorkspaceController(
     fun closeTerminal() {
         terminal?.close()
         terminal = null
+    }
+
+    var files by mutableStateOf<FilesHost?>(null)
+        private set
+    val hasFiles get() = filesFor != null
+
+    fun openFiles(row: Workspace, agent: WorkspaceAgent) {
+        files?.close()
+        files = filesFor?.invoke(row, agent)
+    }
+
+    fun closeFiles() {
+        files?.close()
+        files = null
     }
 
     // The build goes on when the form closes; its failure then shows like any
@@ -305,6 +321,7 @@ internal class WorkspaceController(
     /** Closes what a window shows, and returns once what it started is done, such as a restart. */
     suspend fun finish() {
         closeTerminal()
+        closeFiles()
         closeParameters()
         batch.join()
         do {
@@ -315,6 +332,7 @@ internal class WorkspaceController(
 
     fun cancel() {
         closeTerminal()
+        closeFiles()
         closeParameters()
         batch.cancel()
         writes.values.toList().forEach { it.cancel() }

@@ -10,9 +10,9 @@ import okio.ByteString
 import okio.ByteString.Companion.encodeUtf8
 import okio.ByteString.Companion.toByteString
 
-private const val LIST_LIMIT = 5_000
-private const val FIND_LIMIT = 500
-private const val READ_BLOCK = 262_144
+private const val listLimit = 5_000
+private const val findLimit = 500
+private const val readBlock = 262_144
 
 internal data class Listing(val folder: ByteString, val entries: List<FileEntry>, val more: Boolean)
 
@@ -21,17 +21,17 @@ internal class FileChanged : IOException()
 
 internal class WorkspaceFiles(private val open: () -> FileSession) {
     private var current: FileSession? = null
-    private var answered = false
+    private var answeredSession: FileSession? = null
 
     fun close() {
         current?.close()
         current = null
-        answered = false
+        answeredSession = null
     }
 
     suspend fun host(): FileHost = request { it.start() }
 
-    suspend fun list(folder: ByteString): Listing = listing("ls", folder, LIST_LIMIT, null, sort = true)
+    suspend fun list(folder: ByteString): Listing = listing("ls", folder, listLimit, null, sort = true)
 
     suspend fun find(folder: ByteString, text: String): Listing {
         val escaped = buildString {
@@ -40,7 +40,7 @@ internal class WorkspaceFiles(private val open: () -> FileSession) {
                 append(char)
             }
         }
-        return listing("find", folder, FIND_LIMIT, "*$escaped*", sort = false)
+        return listing("find", folder, findLimit, "*$escaped*", sort = false)
     }
 
     suspend fun read(path: ByteString, limit: Int): ByteArray {
@@ -52,14 +52,14 @@ internal class WorkspaceFiles(private val open: () -> FileSession) {
         var done = 0L
         var block = 0L
         while (true) {
-            val answer = ask("read", path, READ_BLOCK.toString(), block.toString())
+            val answer = ask("read", path, readBlock.toString(), block.toString())
             val data = answer.data ?: throw IOException("File read returned no data")
             if (data.size > 0) {
                 done += data.size
                 if (done > limit.toLong()) throw FileTooLarge(done)
                 output.write(data.toByteArray())
             }
-            if (data.size < READ_BLOCK) break
+            if (data.size < readBlock) break
             block++
         }
         return output.toByteArray()
@@ -75,13 +75,11 @@ internal class WorkspaceFiles(private val open: () -> FileSession) {
         val checksum = Cksum()
         var done = 0L
         var block = 0L
-        var blocks = 0
         while (true) {
             // Once a block has been written, a new session cannot safely continue it.
-            val firstBlock = blocks == 0
+            val firstBlock = block == 0L
             val answer = ask(
-                "read", path, READ_BLOCK.toString(), block.toString(),
-                retry = firstBlock, reopen = firstBlock,
+                "read", path, readBlock.toString(), block.toString(), resume = firstBlock,
             )
             val data = answer.data ?: throw IOException("File read returned no data")
             val bytes = data.toByteArray()
@@ -89,13 +87,12 @@ internal class WorkspaceFiles(private val open: () -> FileSession) {
             checksum.update(bytes)
             done += bytes.size
             progress(done, before.size)
-            blocks++
-            if (data.size < READ_BLOCK) break
+            if (data.size < readBlock) break
             block++
         }
 
-        val final = ask("at", path, retry = false, reopen = false)
-        val sum = ask("sum", path, retry = false, reopen = false)
+        val final = ask("at", path, resume = false)
+        val sum = ask("sum", path, resume = false)
         val after = final.stat()
         if (before != after || done != after.size || sum.sum?.trim() != checksum.result()) {
             throw FileChanged()
@@ -132,45 +129,47 @@ internal class WorkspaceFiles(private val open: () -> FileSession) {
         operation: String,
         path: ByteString,
         vararg arguments: String,
-        retry: Boolean = true,
-        reopen: Boolean = true,
+        resume: Boolean = true,
     ): FileAnswer {
-        val answer = request(retry, reopen) { it.ask(operation, path, *arguments) }
+        val answer = request(resume) { it.ask(operation, path, *arguments) }
         if (answer.end != FileEnd.Ok) throw FileFailure(answer.end, answer.detail)
         return answer
     }
 
     private suspend fun <T> request(
-        retry: Boolean = true,
-        reopen: Boolean = true,
+        resume: Boolean = true,
         block: suspend (FileSession) -> T,
     ): T {
-        var replaced = false
+        var retried = false
         while (true) {
-            val session = session(reopen)
-            val hadAnswer = answered
+            val session = session(resume)
+            val hadAnswer = answeredSession === session
             try {
                 val result = block(session)
-                answered = true
+                if (current === session) answeredSession = session
                 return result
             } catch (e: IOException) {
-                if (e is FilesUnavailable || !retry || !reopen || replaced || !hadAnswer) throw e
+                if (e is FilesUnavailable || !resume || retried) throw e
+                if (current !== session) {
+                    // Another request already replaced the lost session.
+                    retried = true
+                    continue
+                }
+                if (!hadAnswer) throw e
                 session.close()
-                val replacement = open()
-                current = replacement
-                answered = false
-                replaced = true
+                session(resume)
+                retried = true
             }
         }
     }
 
-    private fun session(reopen: Boolean): FileSession {
+    private fun session(resume: Boolean): FileSession {
         val existing = current
         if (existing != null && !existing.closed) return existing
-        if (!reopen) throw IOException("File session is closed")
+        if (!resume) throw IOException("File session is closed")
         val created = open()
         current = created
-        answered = false
+        answeredSession = null
         return created
     }
 }

@@ -75,10 +75,10 @@ android {
 
     val emojiData = emojiDataDir.get().asFile.path
     sourceSets.getByName("main").assets.directories.addAll(listOf(
-        "../../shared/rendering/assets", "../../shared/demo/assets", emojiData,
+        "../../shared/rendering/assets", "../../shared/demo/assets", "../../shared/files/scripts", emojiData,
     ))
     sourceSets.getByName("test").resources.directories.addAll(listOf(
-        "../../shared/fixtures", "../../shared/goldens", "../../shared/demo/assets", "src/main/assets", emojiData,
+        "../../shared/fixtures", "../../shared/goldens", "../../shared/demo/assets", "../../shared/files/scripts", "src/main/assets", emojiData,
         "../../ios/Packages/CoderUI/Tests/DiffKitTests/WordDiffGoldens",
     ))
     buildFeatures {

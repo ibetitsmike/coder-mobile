@@ -11,8 +11,9 @@ import org.json.JSONObject
 
 internal enum class TransferBlock { Agent, Deployment, Template }
 
-internal suspend fun transferBlock(session: Session, workspace: Workspace, host: FileHost): TransferBlock? =
-    coroutineScope {
+internal suspend fun transferBlock(session: Session, workspace: Workspace, host: FileHost): TransferBlock? {
+    if (host.blocked) return TransferBlock.Agent
+    return coroutineScope {
         val requests = BuildRequests(session.account.origin)
         val deployment = async {
             JSONObject(session.get(requests.entitlements)).optJSONObject("features")
@@ -20,7 +21,7 @@ internal suspend fun transferBlock(session: Session, workspace: Workspace, host:
         }
         val template = async {
             try {
-                JSONObject(session.get(requests.template(workspace))).optBoolean("browser_only") == true
+                JSONObject(session.get(requests.template(workspace))).optBoolean("browser_only")
             } catch (e: HttpFailure) {
                 if (e.status == 403 || e.status == 404) false else throw e
             }
@@ -28,11 +29,11 @@ internal suspend fun transferBlock(session: Session, workspace: Workspace, host:
         val deploymentBlocked = deployment.await()
         val templateBlocked = template.await()
         when {
-            host.blocked -> TransferBlock.Agent
             deploymentBlocked -> TransferBlock.Deployment
             templateBlocked -> TransferBlock.Template
             else -> null
         }
     }
+}
 
 internal val WorkspaceAgent.hasFiles get() = operatingSystem != "windows"

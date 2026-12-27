@@ -53,8 +53,9 @@ class FilePolicyTest {
         val requests = mutableListOf<String>()
         val session = session(entitlementEnabled = true, templateEnabled = true, requests = requests)
         assertEquals(TransferBlock.Agent, block(session, blocked = true))
-        assertEquals(setOf("/api/v2/entitlements", "/api/v2/templates/template"), requests.toSet())
+        assertTrue(requests.isEmpty())
         assertEquals(TransferBlock.Deployment, block(session))
+        assertEquals(setOf("/api/v2/entitlements", "/api/v2/templates/template"), requests.toSet())
 
         val templateSession = session(templateEnabled = true)
         assertEquals(TransferBlock.Template, block(templateSession))

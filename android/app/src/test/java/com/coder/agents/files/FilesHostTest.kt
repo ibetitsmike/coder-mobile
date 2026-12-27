@@ -1,0 +1,259 @@
+package com.coder.agents.files
+
+import java.io.IOException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import okio.ByteString.Companion.decodeBase64
+import okio.ByteString.Companion.encodeUtf8
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class FilesHostTest {
+    private fun TestScope.settle() {
+        repeat(8) { runCurrent() }
+    }
+
+    private fun host(
+        server: FileServer,
+        scope: TestScope,
+        policy: suspend (FileHost) -> TransferBlock? = { null },
+    ) = FilesHost("workspace", "agent", "Files", WorkspaceFiles(server::open), policy, scope)
+
+    private fun response(
+        request: String,
+        entries: List<FileEntry> = emptyList(),
+        pwd: String? = null,
+    ): List<String> {
+        val folder = fields(request)[2].decodeBase64()!!.utf8()
+        return listingResponse(request, entries, pwd = pwd ?: folder)
+    }
+
+    @Test fun `start lists the agent folder and asks the policy once`() = runTest {
+        val server = FileServer(this)
+        server.onRequest = { _, request -> response(request, listOf(entry("a"))) }
+        var policyCalls = 0
+        val host = host(server, this) {
+            policyCalls++
+            null
+        }
+        host.start()
+        settle()
+        assertEquals("/work/app", host.listing?.folder?.utf8())
+        assertEquals(1, policyCalls)
+        assertEquals(Transfers.Allowed, host.transfers)
+        host.start()
+        settle()
+        assertEquals(1, policyCalls)
+        assertEquals(1, server.sockets.size)
+        host.close()
+    }
+
+    @Test fun `a failed policy is asked again by refresh`() = runTest {
+        val server = FileServer(this)
+        server.onRequest = { _, request -> response(request) }
+        var policyCalls = 0
+        val host = host(server, this) {
+            policyCalls++
+            if (policyCalls == 1) throw IOException("policy failed")
+            null
+        }
+        host.start()
+        settle()
+        assertNull(host.transfers)
+        assertNull(host.failure)
+        assertEquals(1, policyCalls)
+        host.refresh()
+        settle()
+        assertEquals(2, policyCalls)
+        assertEquals(Transfers.Allowed, host.transfers)
+        host.close()
+    }
+
+    @Test fun `open up and back follow folder history`() = runTest {
+        val server = FileServer(this)
+        server.onRequest = { _, request -> response(request) }
+        val host = host(server, this)
+        host.start()
+        settle()
+        host.open("/work/app/one".encodeUtf8())
+        settle()
+        assertEquals("/work/app/one", host.listing?.folder?.utf8())
+        host.open("/work/app/one/two".encodeUtf8())
+        settle()
+        assertEquals("/work/app/one/two", host.listing?.folder?.utf8())
+        host.up()
+        settle()
+        assertEquals("/work/app/one", host.listing?.folder?.utf8())
+        assertTrue(host.back())
+        settle()
+        assertEquals("/work/app/one/two", host.listing?.folder?.utf8())
+        assertTrue(host.back())
+        settle()
+        assertEquals("/work/app/one", host.listing?.folder?.utf8())
+        assertTrue(host.back())
+        settle()
+        assertEquals("/work/app", host.listing?.folder?.utf8())
+        assertFalse(host.back())
+        host.close()
+    }
+
+    @Test fun `opening a linked folder uses its real path`() = runTest {
+        val server = FileServer(this)
+        server.onRequest = { _, request ->
+            if (fields(request)[1] == "ls" && fields(request)[2].decodeBase64()!!.utf8() == "/work/app/link") {
+                response(request, pwd = "/work/app/real")
+            } else {
+                response(request)
+            }
+        }
+        val host = host(server, this)
+        host.start()
+        settle()
+        host.open("/work/app/link".encodeUtf8())
+        settle()
+        assertEquals("/work/app/real", host.listing?.folder?.utf8())
+        host.close()
+    }
+
+    @Test fun `a failed open keeps the current listing`() = runTest {
+        val server = FileServer(this)
+        server.onRequest = { _, request -> response(request) }
+        val host = host(server, this)
+        host.start()
+        settle()
+        val old = host.listing
+        server.onRequest = { _, request ->
+            if (fields(request)[2].decodeBase64()!!.utf8() == "/bad") {
+                listingResponse(request, emptyList(), end = FileEnd.Gone)
+            } else {
+                response(request)
+            }
+        }
+        host.open("/bad".encodeUtf8())
+        settle()
+        assertSame(old, host.listing)
+        assertTrue(host.failure is FileFailure)
+        assertFalse(host.loading)
+        host.close()
+    }
+
+    @Test fun `only the newest of two opens counts`() = runTest {
+        val server = FileServer(this)
+        var held = false
+        server.onRequest = { _, request ->
+            val folder = fields(request)[2].decodeBase64()!!.utf8()
+            if (folder == "/first" && !held) {
+                held = true
+                emptyList()
+            } else {
+                response(request)
+            }
+        }
+        val host = host(server, this)
+        host.start()
+        settle()
+        host.open("/first".encodeUtf8())
+        settle()
+        assertTrue(held)
+        host.open("/second".encodeUtf8())
+        settle()
+        assertEquals("/second", host.listing?.folder?.utf8())
+        assertNull(host.failure)
+        assertFalse(host.loading)
+        host.close()
+    }
+
+    @Test fun `new searches cancel the old one and back clears search first`() = runTest {
+        val server = FileServer(this)
+        var held = false
+        server.onRequest = { _, request ->
+            if (fields(request)[1] == "find") {
+                val pattern = fields(request)[4].decodeBase64()!!.utf8()
+                if (pattern.contains("first") && !held) {
+                    held = true
+                    emptyList()
+                } else {
+                    listingResponse(request, listOf(entry("second")), pwd = null)
+                }
+            } else {
+                response(request)
+            }
+        }
+        val host = host(server, this)
+        host.start()
+        settle()
+        host.query = " first "
+        host.search()
+        settle()
+        assertTrue(held)
+        assertTrue(host.searching)
+        host.query = "second"
+        host.search()
+        settle()
+        assertEquals("second", host.searched)
+        assertEquals(listOf("second"), host.results?.entries?.map { it.text })
+        assertFalse(host.searching)
+        host.cancelSearch()
+        assertNull(host.results)
+        assertNull(host.searched)
+        assertEquals("", host.query)
+
+        host.query = "second"
+        host.search()
+        settle()
+        val listing = host.listing
+        assertTrue(host.back())
+        assertNull(host.results)
+        assertNull(host.searched)
+        assertEquals("", host.query)
+        assertSame(listing, host.listing)
+        host.close()
+    }
+
+    @Test fun `detach closes after thirty seconds and the next open reopens`() = runTest {
+        val server = FileServer(this)
+        server.onRequest = { _, request -> response(request) }
+        val host = host(server, this)
+        host.attach()
+        host.start()
+        settle()
+        host.detach()
+        testScheduler.advanceTimeBy(29_000)
+        runCurrent()
+        host.open("/work/app/before".encodeUtf8())
+        settle()
+        assertEquals(1, server.sockets.size)
+        testScheduler.advanceTimeBy(1_000)
+        runCurrent()
+        host.open("/work/app/after".encodeUtf8())
+        settle()
+        assertEquals(2, server.sockets.size)
+        host.close()
+    }
+
+    @Test fun `attach within thirty seconds keeps the session`() = runTest {
+        val server = FileServer(this)
+        server.onRequest = { _, request -> response(request) }
+        val host = host(server, this)
+        host.attach()
+        host.start()
+        settle()
+        host.detach()
+        testScheduler.advanceTimeBy(29_000)
+        runCurrent()
+        host.attach()
+        testScheduler.advanceTimeBy(2_000)
+        runCurrent()
+        host.open("/work/app/after".encodeUtf8())
+        settle()
+        assertEquals(1, server.sockets.size)
+        host.close()
+    }
+}

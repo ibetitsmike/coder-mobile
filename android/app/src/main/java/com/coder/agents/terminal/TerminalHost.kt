@@ -30,10 +30,10 @@ internal enum class TerminalKey(val code: Int?, val arrow: Boolean = false) {
 private const val controlModifier = 4
 
 // TERMINAL_IDLE_DETACH_MS (AgentsPage/components/TerminalPanel.tsx:23-24).
-private const val idleDetach = 30_000L
+internal const val idleDetach = 30_000L
 
 // generateConnectionSessionId (site/src/utils/random.ts:49-51).
-private fun newSessionId() = ByteArray(16).also(SecureRandom()::nextBytes).joinToString("") { "%02x".format(it) }
+internal fun newSessionId() = ByteArray(16).also(SecureRandom()::nextBytes).joinToString("") { "%02x".format(it) }
 
 internal fun newTerminalToken() = UUID.randomUUID().toString()
 

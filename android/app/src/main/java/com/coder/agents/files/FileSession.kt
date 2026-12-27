@@ -1,10 +1,15 @@
 package com.coder.agents.files
 
+import com.coder.agents.auth.Session
 import com.coder.agents.auth.SocketFrame
+import com.coder.agents.auth.coderHttp
 import com.coder.agents.terminal.PtyRoute
+import com.coder.agents.terminal.newSessionId
+import com.coder.agents.terminal.newTerminalToken
 import com.coder.agents.terminal.TerminalSize
 import com.coder.agents.terminal.TerminalTarget
 import com.coder.agents.terminal.exitedCloseCode
+import com.coder.agents.workspaces.WorkspaceProxies
 import java.io.IOException
 import java.security.SecureRandom
 import kotlinx.coroutines.CancellationException
@@ -33,6 +38,26 @@ internal fun fileCommand(nonce: String, length: Int): String =
 internal fun newFileNonce(): String {
     val bytes = ByteArray(8).also(SecureRandom()::nextBytes)
     return bytes.joinToString("") { "%02x".format(it.toInt() and 0xff) }
+}
+
+internal fun workspaceFiles(
+    session: Session,
+    workspaceId: String,
+    agentId: String,
+    scope: CoroutineScope,
+    read: (String) -> ByteArray,
+    sockets: WebSocket.Factory = coderHttp,
+    proxies: WorkspaceProxies? = null,
+): WorkspaceFiles {
+    val script = fileScript("browse", read)
+    val route = PtyRoute(session, newSessionId(), sockets, proxies)
+    return WorkspaceFiles {
+        val nonce = newFileNonce()
+        val target = TerminalTarget(
+            workspaceId, agentId, newTerminalToken(), fileCommand(nonce, script.size), buffered = true,
+        )
+        FileSession(route, target, script, nonce, scope)
+    }
 }
 
 // One script session. All calls come from one thread, the scope's, as in
