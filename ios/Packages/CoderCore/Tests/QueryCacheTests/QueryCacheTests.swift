@@ -151,6 +151,17 @@ struct QueryCacheTests {
         #expect(cache.data(.chatEntity(chatID: "a"), as: Int.self) == 8)
     }
 
+    @Test("Saved data keeps its date")
+    func savedDataKeepsItsDate() {
+        let now = Date(timeIntervalSince1970: 2)
+        let cache = QueryCache(now: { now }, sleep: { _ in })
+        let savedAt = Date(timeIntervalSince1970: 1)
+        cache.setData(key, as: Int.self, updatedAt: savedAt) { _ in 7 }
+        #expect(cache.state(key).dataUpdatedAt == savedAt)
+        cache.setData(key, as: Int.self) { _ in 8 }
+        #expect(cache.state(key).dataUpdatedAt == now)
+    }
+
     @Test("Retries back off 1 s, 2 s like react-query and then succeed")
     func retries() async {
         let delays = LockedDelays()

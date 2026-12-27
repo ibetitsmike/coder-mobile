@@ -226,18 +226,21 @@ public final class QueryCache {
     // MARK: Writing
 
     /// `setQueryData`. A `nil` result leaves the entry unchanged.
-    public func setData<Value: Sendable>(_ key: QueryKey, as type: Value.Type = Value.self, _ update: (Value?) -> Value?) {
+    /// `updatedAt` is when the server gave the data, for data that was saved.
+    public func setData<Value: Sendable>(
+        _ key: QueryKey, as type: Value.Type = Value.self, updatedAt: Date? = nil, _ update: (Value?) -> Value?
+    ) {
         let current = entries[key]?.value as? Value
         guard let next = update(current) else { return }
         #if DEBUG
         StreamPerfSpans.count("query.setData")
         #endif
-        let updatedAt = now()
+        let timestamp = updatedAt ?? now()
         write(key) { entry in
             entry.setValue(next)
             entry.status = .success
             entry.error = nil
-            entry.updatedAt = updatedAt
+            entry.updatedAt = timestamp
             entry.isInvalidated = false
         }
     }

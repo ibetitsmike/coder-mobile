@@ -256,6 +256,8 @@ final class SignedInSession: Identifiable {
         agentsList.onWatchReconnect = { [weak self] in Task { await self?.syncActivities() } }
         agentsList.savedList = { [weak self] in self?.savedChatList }
         workspacesList.isServerUnreachable = { [weak agentsList] in agentsList?.isOffline ?? false }
+        workspaceActions.isServerUnreachable = { [weak agentsList] in agentsList?.isOffline ?? false }
+        workspaceActions.listed = { [weak workspacesList] in workspacesList?.listed(owner: $0, name: $1) }
         workspacesList.savedList = { [weak self] in self.flatMap { $0.keepsChats ? $0.savedWorkspaces : nil } }
         chatActions.isOffline = { [weak agentsList] in agentsList?.isOffline ?? false }
     }

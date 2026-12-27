@@ -140,12 +140,13 @@ public final class WorkspacesListModel {
     }
 
     /// The workspace as the list has it, for its page while the server cannot be reached.
-    public func listed(owner: String, name: String) -> (workspace: Workspace, confirmedAt: Date?)? {
+    public func listed(owner: String, name: String) -> (workspace: Workspace, confirmedAt: Date)? {
         let key: QueryKey = .workspaces(q: WorkspaceFilterQuery.fallback)
         guard let pages = cache.data(key, as: InfiniteData<WorkspacesResponse>.self) else { return nil }
         guard let workspace = pages.pages.flatMap(\.workspaces).first(where: { $0.ownerName == owner && $0.name == name }) else {
             return nil
         }
+        guard let confirmedAt else { return nil }
         return (workspace, confirmedAt)
     }
 
