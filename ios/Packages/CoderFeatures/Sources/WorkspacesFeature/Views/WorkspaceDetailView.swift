@@ -582,7 +582,6 @@ public struct WorkspaceDetailView: View {
 
     /// The relative stop time and whether an hour can come off change with
     /// the clock, so they redraw every second.
-    @ViewBuilder
     private func scheduleRow(_ workspace: Workspace, deadline: Date) -> some View {
         // At accessibility sizes the buttons go under the text: beside it
         // they leave the title a column too narrow for one word.
@@ -619,14 +618,11 @@ public struct WorkspaceDetailView: View {
                 .fixedSize()
             }
         }
-        if workspace.latestBuild.deadlineChange == nil || !hasReason {
-            layout.surfaceListRow()
-        } else {
-            VStack(alignment: .leading, spacing: CoderMetrics.space8) {
-                layout
-                if !stacked { scheduleReason(workspace) }
-            }.surfaceListRow()
+        return VStack(alignment: .leading, spacing: CoderMetrics.space8) {
+            layout
+            if hasReason, !stacked { scheduleReason(workspace) }
         }
+        .surfaceListRow()
     }
 
     private func scheduleText(_ workspace: Workspace, deadline: Date) -> some View {
