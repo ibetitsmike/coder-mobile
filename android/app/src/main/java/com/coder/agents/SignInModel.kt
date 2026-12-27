@@ -270,7 +270,8 @@ internal class SignedIn(
             NewChat(session, read, skills, writes, savedDrafts, scope, recentModels, favoriteModels, save),
             JumpSearch(chats = { chats.page(ChatQuery(search = it), 0).rows },
                 workspaces = { pages.load(WorkspaceQuery(search = it), 0, session::request).rows }),
-            WorkspaceCreator(templates, creation, scope, workspaces::changed), WorkspaceCreator(templates, creation, scope, workspaces::changed)).also(homes::add)
+            WorkspaceCreator(templates, creation, scope, workspaces::changed),
+            WorkspaceCreator(templates, creation, scope, workspaces::changed)).also(homes::add)
     }
 
     fun closeHome(home: Home) {

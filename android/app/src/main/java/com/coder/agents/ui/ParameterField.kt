@@ -33,7 +33,7 @@ import com.coder.agents.ui.theme.CoderTheme
 import com.coder.agents.workspaces.*
 import kotlin.math.roundToInt
 
-private val fieldShape = RoundedCornerShape(12.dp)
+internal val fieldShape = RoundedCornerShape(12.dp)
 
 // One field of the parameters form: DynamicParameter.tsx's label, its control
 // and its diagnostics.
@@ -52,6 +52,7 @@ internal fun ParameterField(form: ParameterValues, parameter: FormParameter, ena
                 }, style = CoderTheme.type.listTitle)
                 if (!parameter.mutable) ParameterBadge(R.string.parameters_immutable, colors.contentWarning)
                 if (parameter.ephemeral) ParameterBadge(R.string.parameters_ephemeral, colors.contentLink)
+                if (form.fixed(parameter.name)) ParameterBadge(R.string.create_preset, colors.contentLink)
                 if (form.canUpdate && parameter.missing) ParameterBadge(R.string.parameters_required, colors.contentDestructive)
             }
             if (parameter.description.isNotEmpty()) {
@@ -87,7 +88,7 @@ internal fun ParameterField(form: ParameterValues, parameter: FormParameter, ena
 }
 
 @Composable
-private fun ParameterBadge(text: Int, color: Color) {
+internal fun ParameterBadge(text: Int, color: Color) {
     val shape = RoundedCornerShape(6.dp)
     Text(stringResource(text), Modifier.border(1.dp, color.copy(alpha = 0.5f), shape).padding(horizontal = 8.dp, vertical = 2.dp),
         style = CoderTheme.type.caption, color = color)
@@ -113,7 +114,7 @@ private fun FieldBox(enabled: Boolean, modifier: Modifier = Modifier, content: @
 }
 
 @Composable
-private fun fieldColors() = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = CoderTheme.colors.borderControl,
+internal fun fieldColors() = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = CoderTheme.colors.borderControl,
     focusedBorderColor = CoderTheme.colors.contentLink)
 
 @Composable
