@@ -45,7 +45,7 @@ public struct WorkspaceFilterSheet: View {
                 }
                 Section {
                     Picker(selection: chip("template")) {
-                        ForEach([nil] + model.templates.map { Optional($0.name) }, id: \.self) { option in
+                        ForEach(Self.menuOptions(model.templates.map(\.name), current: model.filter.value("template")), id: \.self) { option in
                             Text(verbatim: {
                                 guard let name = option else { return L10n.string("filter.any") }
                                 guard let template = model.templates.first(where: { $0.name == name }) else { return name }
@@ -60,7 +60,7 @@ public struct WorkspaceFilterSheet: View {
                     // Hidden with a single organization (docs/10 screen 20).
                     if organizations.count > 1 {
                         Picker(selection: chip("organization")) {
-                            ForEach([nil] + organizations.map { Optional($0.name) }, id: \.self) { option in
+                            ForEach(Self.menuOptions(organizations.map(\.name), current: model.filter.value("organization")), id: \.self) { option in
                                 Text(verbatim: {
                                     guard let name = option else { return L10n.string("filter.any") }
                                     return organizations.first(where: { $0.name == name })?.label ?? name
@@ -168,6 +168,19 @@ public struct WorkspaceFilterSheet: View {
         }
         .accessibilityAddTraits(isOn ? .isSelected : [])
         .listRowInsets(Self.rowInsets)
+    }
+
+    /// "Any", each name once, and the current value when the list does not have it: the system's menu shows nothing for an unknown value.
+    nonisolated static func menuOptions(_ names: [String], current: String?) -> [String?] {
+        var options: [String?] = [nil]
+        var seen: Set<String> = []
+        for name in names where seen.insert(name).inserted {
+            options.append(name)
+        }
+        if let current, !seen.contains(current) {
+            options.append(current)
+        }
+        return options
     }
 
     private static let rowInsets = EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16)
