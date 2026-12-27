@@ -30,6 +30,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 private const val channel = "uploads"
 private const val notificationId = 4
+private const val jobId = 1
 
 /**
  * Keeps the app running while files transfer, and shows how far they are. Uploads stay where
@@ -44,14 +45,12 @@ class UploadJob : JobService() {
 
     override fun onStartJob(params: JobParameters): Boolean {
         // The system repeats a job whose process ended, and its uploads ended too.
-        if (RunningUploads.files.value.isEmpty()) return false
+        if (ends()) return false
         watch = scope.launch {
             // Most files are done before anyone needs to know. The system allows ten seconds.
             withTimeoutOrNull(3.seconds) { RunningUploads.files.first { it.isEmpty() } }
-            while (true) {
-                val files = RunningUploads.files.value
-                if (files.isEmpty()) break
-                setNotification(params, notificationId, notification(files), JOB_END_NOTIFICATION_POLICY_REMOVE)
+            while (!ends()) {
+                setNotification(params, notificationId, notification(RunningUploads.files.value), JOB_END_NOTIFICATION_POLICY_REMOVE)
                 withTimeoutOrNull(1.seconds) { RunningUploads.files.first { it.isEmpty() } }
             }
             jobFinished(params, false)
@@ -59,7 +58,18 @@ class UploadJob : JobService() {
         return true
     }
 
+    /** A file that begins later needs a new job, so one that began meanwhile counts here. */
+    private fun ends(): Boolean {
+        if (RunningUploads.files.value.isNotEmpty()) return false
+        live = false
+        if (RunningUploads.files.value.isEmpty()) return true
+        live = true
+        return false
+    }
+
     override fun onStopJob(params: JobParameters): Boolean {
+        // This also comes late for a job that has ended, when the next one is scheduled already.
+        if (watch?.isActive == true) live = false
         watch?.cancel()
         return RunningUploads.files.value.isNotEmpty()
     }
@@ -92,10 +102,19 @@ class UploadJob : JobService() {
     }
 }
 
-/** Works only while the app is on screen. Android 13 has no such job. */
+/** A job is scheduled or runs, and still looks for files. */
+@Volatile private var live = false
+
+/**
+ * Works only while the app is on screen. Android 13 has no such job. A live job is not replaced:
+ * after quick replacements the system once waited for the notification of a job without files,
+ * and reported that the app does not respond.
+ */
 internal fun scheduleUploadJob(context: Context) {
     if (Build.VERSION.SDK_INT < 34) return
-    context.getSystemService(JobScheduler::class.java).forNamespace(channel).schedule(
-        JobInfo.Builder(1, ComponentName(context, UploadJob::class.java)).setUserInitiated(true)
-            .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).build())
+    val jobs = context.getSystemService(JobScheduler::class.java).forNamespace(channel)
+    if (live && jobs.getPendingJob(jobId) != null) return
+    live = true
+    jobs.schedule(JobInfo.Builder(jobId, ComponentName(context, UploadJob::class.java)).setUserInitiated(true)
+        .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).build())
 }
