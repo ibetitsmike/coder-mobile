@@ -22,8 +22,10 @@ internal class FileChanged : IOException()
 internal class WorkspaceFiles(private val open: () -> FileSession) {
     private var current: FileSession? = null
     private var answeredSession: FileSession? = null
+    private var closeVersion = 0L
 
     fun close() {
+        closeVersion++
         current?.close()
         current = null
         answeredSession = null
@@ -140,15 +142,20 @@ internal class WorkspaceFiles(private val open: () -> FileSession) {
         resume: Boolean = true,
         block: suspend (FileSession) -> T,
     ): T {
+        // A close invalidates requests using the old session, but not later ones.
+        val version = closeVersion
         var retried = false
         while (true) {
+            if (version != closeVersion) throw IOException("File session is closed")
             val session = session(resume)
             val hadAnswer = answeredSession === session
             try {
                 val result = block(session)
+                if (version != closeVersion) throw IOException("File session is closed")
                 if (current === session) answeredSession = session
                 return result
             } catch (e: IOException) {
+                if (version != closeVersion) throw e
                 if (e is FilesUnavailable || !resume || retried) throw e
                 if (current !== session) {
                     // Another request already replaced the lost session.

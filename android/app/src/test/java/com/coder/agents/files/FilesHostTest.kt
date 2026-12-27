@@ -1,6 +1,7 @@
 package com.coder.agents.files
 
 import java.io.IOException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -256,4 +257,105 @@ class FilesHostTest {
         assertEquals(1, server.sockets.size)
         host.close()
     }
+    @Test fun `policy survives folder navigation`() = runTest {
+        val server = FileServer(this)
+        server.onRequest = { _, request -> response(request) }
+        val release = CompletableDeferred<TransferBlock?>()
+        var policyCalls = 0
+        val host = host(server, this) {
+            policyCalls++
+            release.await()
+        }
+        host.start()
+        settle()
+        assertEquals(1, policyCalls)
+        assertNull(host.transfers)
+        host.open("/work/app/one".encodeUtf8())
+        settle()
+        host.up()
+        settle()
+        host.back()
+        settle()
+        assertEquals(1, policyCalls)
+        assertNull(host.transfers)
+        release.complete(null)
+        settle()
+        assertEquals(Transfers.Allowed, host.transfers)
+        host.close()
+    }
+
+    @Test fun `back cancels a folder load without losing history`() = runTest {
+        val server = FileServer(this)
+        server.onRequest = { _, request -> response(request) }
+        val host = host(server, this)
+        host.start()
+        settle()
+        host.open("/work/app/one".encodeUtf8())
+        settle()
+        val current = host.listing
+        server.onRequest = { _, request ->
+            if (fields(request)[2].decodeBase64()!!.utf8() == "/slow") emptyList() else response(request)
+        }
+        host.open("/slow".encodeUtf8())
+        settle()
+        assertTrue(host.loading)
+        assertTrue(host.back())
+        assertFalse(host.loading)
+        assertSame(current, host.listing)
+        assertTrue(host.back())
+        settle()
+        assertEquals("/work/app", host.listing?.folder?.utf8())
+        host.close()
+    }
+
+    @Test fun `detach cancels search but keeps its query`() = runTest {
+        val server = FileServer(this)
+        server.onRequest = { _, request ->
+            if (fields(request)[1] == "find") emptyList() else response(request)
+        }
+        val host = host(server, this)
+        host.attach()
+        host.start()
+        settle()
+        host.query = "needle"
+        host.search()
+        settle()
+        assertTrue(host.searching)
+        host.detach()
+        testScheduler.advanceTimeBy(30_000)
+        runCurrent()
+        assertFalse(host.searching)
+        assertNull(host.results)
+        assertNull(host.searched)
+        assertNull(host.searchFailure)
+        assertEquals("needle", host.query)
+        assertEquals(1, server.sockets.size)
+        host.close()
+    }
+
+    @Test fun `detach restarts an unfinished first listing`() = runTest {
+        val server = FileServer(this)
+        var hold = true
+        server.onRequest = { _, request ->
+            if (hold && fields(request)[1] == "ls") emptyList() else response(request)
+        }
+        val host = host(server, this)
+        host.attach()
+        host.start()
+        settle()
+        assertTrue(host.loading)
+        assertNull(host.listing)
+        host.detach()
+        testScheduler.advanceTimeBy(30_000)
+        runCurrent()
+        assertFalse(host.loading)
+        hold = false
+        host.attach()
+        host.start()
+        settle()
+        assertEquals("/work/app", host.listing?.folder?.utf8())
+        assertEquals(2, server.sockets.size)
+        host.close()
+    }
+
 }

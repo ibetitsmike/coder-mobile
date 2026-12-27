@@ -389,4 +389,23 @@ class WorkspaceFilesTest {
         val bytes = byteArrayOf(0xff.toByte()).toByteString()
         assertEquals(bytes, "/".encodeUtf8().child(bytes).let { it.substring(1) })
     }
+    @Test fun `close fails a running request without reopening it`() = runTest {
+        val server = FileServer(this)
+        server.onRequest = { _, _ -> emptyList() }
+        val files = WorkspaceFiles(server::open)
+        val running = capture { files.list(path) }
+        settle()
+        assertEquals(1, server.sockets.size)
+        files.close()
+        settle()
+        assertTrue(running.await() is IOException)
+        assertEquals(1, server.sockets.size)
+        server.onRequest = { _, request -> listingResponse(request, listOf(entry("a"))) }
+        val later = async { files.list(path) }
+        settle()
+        later.await()
+        assertEquals(2, server.sockets.size)
+        files.close()
+    }
+
 }
