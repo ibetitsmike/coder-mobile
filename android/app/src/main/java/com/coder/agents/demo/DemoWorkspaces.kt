@@ -12,8 +12,8 @@ internal class DemoWorkspaces(fixture: (String) -> String, private val now: () -
     private val workspaces = JSONArray(fixture("workspaces")).rows()
         .associateByTo(LinkedHashMap()) { it.getString("id") }.apply { schedule(); noticeStates() }
     private val gone = mutableMapOf<String, Instant>()
-    private val templates = JSONArray(fixture("templates")).rows().associateBy { it.getString("id") }
-        .apply { deprecated() }
+    private val templates = JSONArray(fixture("templates")).rows().associateByTo(LinkedHashMap()) { it.getString("id") }
+        .apply { successor(); deprecated() }
     private val versions = JSONObject(fixture("template-versions"))
     private val histories = JSONObject(fixture("workspace-builds"))
     private val buildLogs = JSONObject(fixture("build-logs"))
@@ -159,6 +159,9 @@ internal class DemoWorkspaces(fixture: (String) -> String, private val now: () -
             return result
         }
         val row = JSONObject(copy(source.toString()))
+        val template = templates.values.first { it.getString("active_version_id") == version && !it.optBoolean("deprecated") }
+        row.put("template_id", template.getString("id")).put("template_name", template.getString("name"))
+            .put("template_display_name", template.getString("display_name"))
         val stamp = Instant.now().toString()
         row.put("created_at", stamp).put("updated_at", stamp).put("last_used_at", stamp).put("favorite", false)
         row.remove("dormant_at")
@@ -227,6 +230,13 @@ internal class DemoWorkspaces(fixture: (String) -> String, private val now: () -
         row.getJSONObject("latest_build").put("deadline", deadline).put("updated_at", Instant.now().toString())
             .put("deadline_change", deadlineChange("user_changed", row))
         return JSONObject().put("message", "Deadline updated to $deadline.").toString()
+    }
+
+    // The template that replaces the deprecated one, so that a workspace can be created from it.
+    private fun MutableMap<String, JSONObject>.successor() {
+        val old = values.first { it.getString("name") == "docker-go" }
+        val id = "de300000-0000-4000-8000-000000000003"
+        put(id, JSONObject(old.toString()).put("id", id).put("name", "docker-go-v2").put("display_name", "Go on Docker v2"))
     }
 
     // One built-in template is deprecated so the detail page shows the

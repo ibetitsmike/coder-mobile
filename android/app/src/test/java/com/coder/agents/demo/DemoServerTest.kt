@@ -417,6 +417,10 @@ class DemoServerTest {
             val created = JSONObject(session.request(createWorkspace("my-api", source.activeVersion!!,
                 mapOf("cpu" to "8", "memory" to "16"))))
             assertEquals("my-api", created.getString("name"))
+            assertEquals("docker-go-v2", created.getString("template_name"))
+            assertEquals("Go on Docker v2", created.getString("template_display_name"))
+            val template = JSONObject(session.get(origin.resolve("/api/v2/templates/${created.getString("template_id")}")!!))
+            assertFalse(template.getBoolean("deprecated"))
             assertNotEquals(source.id, created.getString("id"))
             val build = created.getJSONObject("latest_build")
             assertEquals("running", build.getString("status"))
