@@ -3,6 +3,7 @@ package com.coder.agents.files
 import com.coder.agents.auth.SocketFrame
 import com.coder.agents.terminal.PtyRoute
 import com.coder.agents.terminal.TerminalSize
+import com.coder.agents.terminal.TerminalTarget
 import com.coder.agents.terminal.exitedCloseCode
 import java.io.IOException
 import java.security.SecureRandom
@@ -10,11 +11,11 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.WebSocket
 import okio.Buffer
 import okio.ByteString
@@ -22,9 +23,9 @@ import okio.ByteString.Companion.decodeBase64
 import okio.ByteString.Companion.encodeUtf8
 import org.json.JSONObject
 
-data class FileHost(val home: ByteString, val folder: ByteString, val blocked: Boolean)
+internal data class FileHost(val home: ByteString, val folder: ByteString, val blocked: Boolean)
 
-class FilesUnavailable(val tool: String?) : IOException()
+internal class FilesUnavailable(val tool: String?) : IOException()
 
 internal fun fileCommand(nonce: String, length: Int): String =
     "exec /bin/sh -c 'stty raw -echo && printf \"%s load\\n\" \"\$1\" && eval \"\$(head -c \"\$2\")\"' coder-mobile-files $nonce $length"
@@ -34,10 +35,12 @@ internal fun newFileNonce(): String {
     return bytes.joinToString("") { "%02x".format(it.toInt() and 0xff) }
 }
 
-// One script session. A connection is never replaced: after it ends, later
-// requests fail instead of replaying output from an earlier shell.
+// One script session. All calls come from one thread, the scope's, as in
+// PtySession. A connection is never replaced: after it ends, later requests
+// fail instead of replaying output from an earlier shell.
 internal class FileSession(
     private val route: PtyRoute,
+    private val target: TerminalTarget,
     private val script: ByteString,
     private val nonce: String,
     private val scope: CoroutineScope,
@@ -58,16 +61,13 @@ internal class FileSession(
 
     private var connection: Job? = null
     private var socket: WebSocket? = null
-    private var connected = false
     private var ready = false
     private var scriptSent = false
     private var counter = 0
     private var active: ActiveRequest? = null
 
-    @Volatile
-    private var isClosed = false
-
-    val closed: Boolean get() = isClosed
+    var closed = false
+        private set
 
     suspend fun start(): FileHost {
         if (closed) throw IOException("File session is closed")
@@ -75,15 +75,17 @@ internal class FileSession(
             if (closed) throw IOException("File session is closed")
             if (connection == null) connection = scope.launch { connect() }
         }
-        try {
-            return withTimeout(30_000L) { startup.await() }
-        } catch (e: TimeoutCancellationException) {
-            close()
-            throw IOException("File session did not become ready", e)
+        val host = try {
+            withTimeoutOrNull(30_000L) { startup.await() }
         } catch (e: CancellationException) {
             close()
             throw e
         }
+        if (host == null) {
+            close()
+            throw IOException("File session did not become ready")
+        }
+        return host
     }
 
     suspend fun ask(
@@ -118,23 +120,24 @@ internal class FileSession(
 
     fun close() {
         if (closed) return
+        closed = true
         val current = socket
-        val idle = ready && active == null
-        if (connected && idle) {
+        val idle = ready && active == null && current != null
+        if (idle) {
             try {
                 sendInput("q quit\n", current)
-            } catch (_: Exception) {
-                // Cancelling the socket is sufficient when the peer is gone.
+            } catch (_: IOException) {
+                // The delayed cancellation covers a socket that cannot accept input.
             }
-        }
-        isClosed = true
-        connected = false
-        try {
+            scope.launch {
+                delay(2_000L)
+                connection?.cancel()
+            }
+        } else {
             current?.cancel()
-        } catch (_: Exception) {
-            // The socket may already have failed.
+            connection?.cancel()
         }
-        connection?.cancel()
+        socket = null
         val error = IOException("File session is closed")
         if (!startup.isCompleted) startup.completeExceptionally(error)
         active?.answer?.completeExceptionally(error)
@@ -143,13 +146,10 @@ internal class FileSession(
 
     private suspend fun connect() {
         try {
-            val closing = route.connect(TerminalSize(24, 80)) { frame ->
+            val closing = route.connect(target, TerminalSize(24, 80)) { frame ->
                 when (frame) {
                     is SocketFrame.Open -> {
-                        if (closed) frame.socket.cancel() else {
-                            socket = frame.socket
-                            connected = true
-                        }
+                        if (closed) frame.socket.cancel() else socket = frame.socket
                     }
                     is SocketFrame.Bytes -> consume(frame.value)
                     is SocketFrame.Closing -> {}
@@ -169,7 +169,7 @@ internal class FileSession(
 
     private fun connectionEnded(code: Int?) {
         if (closed) return
-        connected = false
+        socket = null
         val failure: IOException = if (!ready && code == exitedCloseCode) {
             FilesUnavailable(null)
         } else {
@@ -182,7 +182,7 @@ internal class FileSession(
 
     private fun connectionFailed(error: IOException) {
         if (closed) return
-        connected = false
+        socket = null
         if (!startup.isCompleted) startup.completeExceptionally(error)
         active?.answer?.completeExceptionally(error)
         close()
@@ -234,7 +234,7 @@ internal class FileSession(
                 val endSeparator = value.indexOf(' ')
                 val word = if (endSeparator < 0) value else value.substring(0, endSeparator)
                 val encodedDetail = if (endSeparator < 0) "" else value.substring(endSeparator + 1)
-                val detail = decode(encodedDetail)?.utf8() ?: ""
+                val detail = encodedDetail.decodeBase64()?.utf8() ?: ""
                 val answer = FileAnswer(FileEnd.fromWord(word), detail, pending.values.toMap())
                 active = null
                 pending.answer.complete(answer)
@@ -246,9 +246,9 @@ internal class FileSession(
     private fun readReady(line: String) {
         val fields = line.removePrefix("$nonce ready ").split(' ')
         if (fields.size != 3) return
-        val home = decode(fields[0]) ?: return
-        val folder = decode(fields[1]) ?: return
-        val blocked = decode(fields[2])?.utf8() ?: return
+        val home = fields[0].decodeBase64() ?: return
+        val folder = fields[1].decodeBase64() ?: return
+        val blocked = fields[2].decodeBase64()?.utf8() ?: return
         ready = true
         startup.complete(FileHost(home, folder, blocked.isBlocked()))
     }
@@ -263,15 +263,11 @@ internal class FileSession(
                 Character.isLowSurrogate(text[end])
             ) end--
             val chunk = text.substring(offset, end)
-            target.send(JSONObject().put("data", chunk).toString().encodeUtf8())
+            if (!target.send(JSONObject().put("data", chunk).toString().encodeUtf8())) {
+                throw IOException("File session could not send input")
+            }
             offset = end
         }
-    }
-
-    private fun decode(value: String): ByteString? = try {
-        value.decodeBase64()
-    } catch (_: IllegalArgumentException) {
-        null
     }
 
     private fun String.isBlocked(): Boolean =

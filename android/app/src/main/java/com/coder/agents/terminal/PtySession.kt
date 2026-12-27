@@ -78,7 +78,7 @@ internal class PtySession(
     private val requests = BuildRequests(session.account.origin)
     private val size = MutableStateFlow(size)
     private var socket: WebSocket? = null
-    private val route = PtyRoute(session, target, sessionId, sockets, proxies)
+    private val route = PtyRoute(session, sessionId, sockets, proxies)
 
     // Stays connected until the caller is cancelled or the process exits.
     suspend fun run() = coroutineScope {
@@ -102,7 +102,6 @@ internal class PtySession(
     }
 
     private suspend fun connect(onOpen: () -> Unit): SocketFrame.Closing? = coroutineScope {
-        var closing: SocketFrame.Closing? = null
         val opened = CompletableDeferred<WebSocket>()
         val live = launch {
             val socket = opened.await()
@@ -118,17 +117,16 @@ internal class PtySession(
                     opened.complete(frame.socket)
                 }
                 is SocketFrame.Bytes -> output(frame.value.toByteArray())
-                is SocketFrame.Closing -> closing = frame
+                is SocketFrame.Closing -> {}
                 is SocketFrame.Text -> {}
             }
         }
         try {
-            closing = route.connect(size.value ?: unmeasured, onFrame)
+            route.connect(target, size.value ?: unmeasured, onFrame)
         } finally {
             socket = null
             live.cancel()
         }
-        closing
     }
 
     fun send(input: String) {

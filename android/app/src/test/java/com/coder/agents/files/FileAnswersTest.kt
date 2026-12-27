@@ -49,6 +49,12 @@ class FileAnswersTest {
         }
     }
 
+    @Test fun `every end word maps back to its enum entry`() {
+        for (end in FileEnd.entries) {
+            assertEquals(end, FileEnd.fromWord(end.name.lowercase()))
+        }
+    }
+
     @Test fun `unknown endings and damaged or inconsistent parts are safe`() {
         assertEquals(FileEnd.Failed, FileEnd.fromWord("not-an-ending"))
         val case = fixture.getJSONArray("cases").getJSONObject(2)

@@ -8,7 +8,6 @@ import com.coder.agents.auth.readFrames
 import com.coder.agents.workspaces.BuildRequests
 import com.coder.agents.workspaces.WorkspaceProxies
 import com.coder.agents.workspaces.string
-import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.HttpUrl
@@ -16,34 +15,40 @@ import okhttp3.Request
 import okhttp3.WebSocket
 import org.json.JSONObject
 
-// The route chooses the workspace proxy until two handshakes fail, then uses
-// the deployment directly until a socket opens again.
+// codersdk.SignedAppTokenQueryParameter
+private const val signedTokenParameter = "coder_signed_app_token_23db1dde"
+private const val proxyTimeout = 10_000L
+private const val failuresBeforePrimary = 2
+
 internal class PtyRoute(
     private val session: Session,
-    private val target: TerminalTarget,
     private val sessionId: String,
     private val sockets: WebSocket.Factory,
     private val proxies: WorkspaceProxies?,
 ) {
     private val requests = BuildRequests(session.account.origin)
 
-    private var failureCount = 0
-    val failures: Int get() = failureCount
+    var failures = 0
+        private set
 
-    suspend fun connect(size: TerminalSize, onFrame: suspend (SocketFrame) -> Unit): SocketFrame.Closing? {
+    suspend fun connect(
+        target: TerminalTarget,
+        size: TerminalSize,
+        onFrame: suspend (SocketFrame) -> Unit,
+    ): SocketFrame.Closing? {
         var closing: SocketFrame.Closing? = null
         val frameHandler: suspend (SocketFrame) -> Unit = { frame ->
-            if (frame is SocketFrame.Open) failureCount = 0
+            if (frame is SocketFrame.Open) failures = 0
             if (frame is SocketFrame.Closing) closing = frame
             onFrame(frame)
         }
         val url = requests.terminal(target, sessionId, size)
-        val proxied = proxied(url)
+        val proxied = proxied(target, url)
         if (proxied == null) {
             session.readFrames(url, sockets, frameHandler)
         } else {
             // Counts as failed until it opens.
-            failureCount++
+            failures++
             sockets.frames(proxied).collect(frameHandler)
         }
         return closing
@@ -53,8 +58,8 @@ internal class PtyRoute(
     // token from the deployment and never the session's own token. Null asks for
     // the deployment itself: with the primary region, without a token, and after
     // two failed handshakes until a socket opens again.
-    private suspend fun proxied(url: HttpUrl): Request? {
-        if (failureCount >= failuresBeforePrimary) return null
+    private suspend fun proxied(target: TerminalTarget, url: HttpUrl): Request? {
+        if (failures >= failuresBeforePrimary) return null
         val proxies = proxies ?: return null
         // A connected terminal keeps its route, so the first one waits for the regions.
         if (!proxies.state.value.loaded) withTimeoutOrNull(proxyTimeout) { proxies.region.first() }
@@ -64,12 +69,5 @@ internal class PtyRoute(
             optionalRequest { JSONObject(session.request(requests.terminalToken(target, sessionId, foreign))).string("signed_token") }
         } ?: return null
         return Request.Builder().url(foreign.newBuilder().addQueryParameter(signedTokenParameter, token).build()).build()
-    }
-
-    private companion object {
-        // codersdk.SignedAppTokenQueryParameter
-        const val signedTokenParameter = "coder_signed_app_token_23db1dde"
-        const val proxyTimeout = 10_000L
-        const val failuresBeforePrimary = 2
     }
 }
