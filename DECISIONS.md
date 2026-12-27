@@ -2236,10 +2236,15 @@ are in `shared/files/README.md`, the shared cases in
 - Text and pictures open in the attachment viewer, up to its limits. Larger and
   other files can only be downloaded or shared. The preview's file is deleted
   when the viewer closes and is never part of the copies of P82.
+- Text is colored by its file name up to 16 KB; longer text is plain.
 - A download fails when the file's size or date changes meanwhile. A checksum
   covers both directions. Notifications for transfers name no file.
+- A download goes on when the page is closed, one at a time for each account.
+  On Android it runs in the job of P57, so on Android 13 it needs the open app.
+  A share is canceled when the page closes.
 - Windows agents and workspaces without the needed tools get a sentence instead
   of a list.
+- The demo has no Files page, like it has no terminal.
 
 **When transfers are off**
 
