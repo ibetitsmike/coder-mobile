@@ -248,6 +248,8 @@ public final class ConversationModel {
     @ObservationIgnored public var onStreamStart: (@MainActor () -> Void)?
     /// New messages the open stream delivered, without its catch-up.
     @ObservationIgnored public var onLiveMessages: (@MainActor ([ChatMessage]) -> Void)?
+    /// Set by the app: the server cannot be reached (DECISIONS.md P82).
+    @ObservationIgnored public var isServerUnreachable: @MainActor () -> Bool = { false }
     /// The persisted messages' spawn model IDs, rescanned only when the
     /// page's message count or end IDs change; a 2,000 message scan takes
     /// about 1.5 ms in a debug build and the waiter rechecks on every chunk.
@@ -280,7 +282,7 @@ public final class ConversationModel {
     @ObservationIgnored private var isConnected = false {
         didSet { if oldValue && !isConnected { confirmedAt = .now } }
     }
-    @ObservationIgnored private var confirmedAt: Date?
+    private var confirmedAt: Date?
     @ObservationIgnored private var lastStatus: ChatStatus?
     @ObservationIgnored private var hasSaved = false
     /// The stream stopped after updates that do not decode (`streamFailure`).
@@ -351,6 +353,20 @@ public final class ConversationModel {
     public var chat: Chat? { cache.data(chatKey, as: Chat.self) }
     public var chatQueryState: QueryState { cache.state(chatKey) }
 
+    public var isOffline: Bool { isServerUnreachable() }
+
+    /// The server has not confirmed what is on screen, so nothing in it may look live.
+    public var isStale: Bool { isOffline || store?.savedAt != nil }
+
+    /// When the server last confirmed the chat, for the line at the top.
+    /// It is `store?.savedAt`, else `confirmedAt`.
+    public var shownConfirmedAt: Date? { store?.savedAt ?? confirmedAt }
+
+    public var wasWorking: Bool {
+        let status = store?.chatStatus ?? chat?.status
+        return isStale && (status == .running || status == .interrupting)
+    }
+
     /// `getParentChatID`: a chat never parents itself.
     var parentChatID: String? {
         guard let id = chat?.parentChatID, !id.isEmpty, id != chatID else { return nil }
@@ -401,6 +417,7 @@ public final class ConversationModel {
         let view = store.view
         let inputs = TranscriptInputs(
             revision: store.revision,
+            isStale: isStale,
             cachedErrorReason: store.cachedErrorReason,
             chat: chat,
             displayPreferences: displayPreferences,
@@ -428,6 +445,7 @@ public final class ConversationModel {
     /// the store, whose batches `revision` counts.
     private struct TranscriptInputs: Equatable {
         var revision: Int
+        var isStale: Bool
         var cachedErrorReason: ChatDetailError?
         var chat: Chat?
         var displayPreferences: UserPreferenceSettings?
@@ -448,7 +466,7 @@ public final class ConversationModel {
 
     /// Parsing every durable message takes most of a derivation, and a
     /// streaming flush changes none of them.
-    private func durableParse(state: ChatStoreState, view: ChatView) -> DurableTranscriptParse {
+    private func durableParse(state: ChatStoreState, view: ChatView, chat: Chat?) -> DurableTranscriptParse {
         let key = DurableTranscriptParse.Key(state: state, view: view, chat: chat)
         if let durableTranscriptParse, durableTranscriptParse.key == key { return durableTranscriptParse.parse }
         let parse = DurableTranscriptParse(key)
@@ -472,13 +490,26 @@ public final class ConversationModel {
     }
 
     private func transcript(state: ChatStoreState, view: ChatView, cachedErrorReason: ChatDetailError? = nil) -> ConversationTranscript {
+        var state = state
+        var chat = chat
+        if isStale {
+            if state.chatStatus == .running || state.chatStatus == .interrupting {
+                state.chatStatus = .waiting
+            }
+            state.reconnectState = nil
+            state.retryState = nil
+            if chat?.status == .running || chat?.status == .interrupting {
+                chat?.status = .waiting
+            }
+        }
         var transcript = ConversationTranscript(
             state: state,
             view: view,
             chat: chat,
             cachedErrorReason: cachedErrorReason,
             keptBlockKeys: keptBlockKeys,
-            durable: durableParse(state: state, view: view)
+            durable: durableParse(state: state, view: view, chat: chat),
+            isStale: isStale
         )
         transcript.displayPreferences = displayPreferences
         transcript.spawnModels = spawnModels

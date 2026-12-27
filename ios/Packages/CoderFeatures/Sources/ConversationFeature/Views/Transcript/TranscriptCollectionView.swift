@@ -13,6 +13,7 @@ struct TranscriptContent {
     var editedMessageID: Int64?
     var isFetchingOlder: Bool
     var hasFetchOlderError: Bool
+    var offlineText: String? = nil
     var layout: ShellLayout = .compact
     var repository: URL?
 }
@@ -570,6 +571,7 @@ final class TranscriptViewController: UIViewController, UICollectionViewDelegate
             case Self.olderID:
                 hasher.combine(content.isFetchingOlder)
                 hasher.combine(content.hasFetchOlderError)
+                hasher.combine(content.offlineText)
             case Self.failureID:
                 hasher.combine(transcript.liveStatus.phase)
                 hasher.combine(transcript.isStreamStopped)
@@ -633,7 +635,10 @@ final class TranscriptViewController: UIViewController, UICollectionViewDelegate
         let item: TranscriptCellContent.Item
         switch id {
         case Self.olderID:
-            item = .older(isFetching: content.isFetchingOlder, hasError: content.hasFetchOlderError)
+            item = .older(
+                isFetching: content.isFetchingOlder, hasError: content.hasFetchOlderError,
+                offlineText: content.offlineText
+            )
         case Self.failureID:
             guard case .failed(let error) = content.transcript.liveStatus.phase else { return nil }
             item = .failure(error, retriesStream: content.transcript.isStreamStopped)
@@ -928,7 +933,7 @@ final class TranscriptViewController: UIViewController, UICollectionViewDelegate
 /// One cell's SwiftUI content, in the thread column.
 struct TranscriptCellContent: View {
     enum Item {
-        case older(isFetching: Bool, hasError: Bool)
+        case older(isFetching: Bool, hasError: Bool, offlineText: String?)
         case slice(TranscriptSlice, isAfterEdit: Bool)
         case block(TranscriptBlock, ReceiptSummary, isAfterEdit: Bool)
         case failure(ChatDetailError, retriesStream: Bool)
@@ -944,10 +949,15 @@ struct TranscriptCellContent: View {
     var body: some View {
         Group {
             switch item {
-            case .older(let isFetching, let hasError):
+            case .older(let isFetching, let hasError, let offlineText):
                 // Older history loads near the top; the progress and the
                 // retry button sit there (`ChatMessageScroller.tsx:36-101`).
-                if hasError {
+                if let offlineText {
+                    Text(verbatim: offlineText)
+                        .coderTextStyle(.caption)
+                        .foregroundStyle(CoderColor.contentSecondary)
+                        .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
+                } else if hasError {
                     Button(L10n.string("conversation.olderRetry"), action: onRetryOlder)
                         .coderTextStyle(.callout)
                         .buttonStyle(.bordered)

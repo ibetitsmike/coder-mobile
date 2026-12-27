@@ -85,7 +85,8 @@ func deriveLiveStatus(
     streamError: ChatDetailError?,
     persistedError: ChatDetailError?,
     isAwaitingFirstStreamChunk: Bool,
-    chatStatus: ChatStatus?
+    chatStatus: ChatStatus?,
+    isStale: Bool = false
 ) -> LiveStatus {
     let hasAccumulatedOutput = !(streamState?.blocks.isEmpty ?? true)
     // The stream is cleared on error, so leftover blocks are stale.
@@ -96,10 +97,14 @@ func deriveLiveStatus(
     if let reconnectState { return LiveStatus(phase: .reconnecting(reconnectState), hasAccumulatedOutput: showOutput) }
     // The interrupt outranks stream leftovers: while the worker drains an
     // interruption, the transcript must not claim the agent still writes.
-    if chatStatus == .interrupting { return LiveStatus(phase: .interrupting, hasAccumulatedOutput: hasAccumulatedOutput) }
-    if isAwaitingFirstStreamChunk { return LiveStatus(phase: .starting, hasAccumulatedOutput: hasAccumulatedOutput) }
+    if chatStatus == .interrupting {
+        return LiveStatus(phase: isStale ? .idle : .interrupting, hasAccumulatedOutput: hasAccumulatedOutput)
+    }
+    if isAwaitingFirstStreamChunk {
+        return LiveStatus(phase: isStale ? .idle : .starting, hasAccumulatedOutput: hasAccumulatedOutput)
+    }
     if streamState != nil && chatStatus != .error {
-        return LiveStatus(phase: .streaming, hasAccumulatedOutput: hasAccumulatedOutput)
+        return LiveStatus(phase: isStale ? .idle : .streaming, hasAccumulatedOutput: hasAccumulatedOutput)
     }
     if let persistedError { return LiveStatus(phase: .failed(persistedError), hasAccumulatedOutput: showOutput) }
     return LiveStatus(phase: .idle, hasAccumulatedOutput: showOutput)

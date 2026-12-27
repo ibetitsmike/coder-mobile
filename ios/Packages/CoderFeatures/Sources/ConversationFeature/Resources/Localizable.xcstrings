@@ -2773,6 +2773,72 @@
         }
       }
     },
+    "conversation.offline.missing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This chat is not saved on this phone."
+          }
+        }
+      }
+    },
+    "conversation.offline.missing.ipad": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This chat is not saved on this iPad."
+          }
+        }
+      }
+    },
+    "conversation.offline.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You're offline"
+          }
+        }
+      }
+    },
+    "conversation.older.offline": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Older messages need a connection."
+          }
+        }
+      }
+    },
+    "conversation.older.steps": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Earlier steps are not saved on this phone."
+          }
+        }
+      }
+    },
+    "conversation.older.steps.ipad": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Earlier steps are not saved on this iPad."
+          }
+        }
+      }
+    },
     "conversation.olderLoading": {
       "extractionState": "manual",
       "localizations": {
@@ -3000,6 +3066,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Unarchive agent"
+          }
+        }
+      }
+    },
+    "conversation.wasWorking": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Was working"
           }
         }
       }
