@@ -71,4 +71,18 @@ class GitFeedTest {
         assertTrue(removed.changed("""{"type":"changes","repositories":[{"repo_root":"/a"}]}""").repositories.isEmpty())
         assertTrue(reconnect.changed("""{"type":"changes"}""").repositories.isEmpty())
     }
+
+    @Test fun `the last roots stay known until the next snapshot`() {
+        val tree = WorkingTree().changed("""{"type":"changes","repositories":[{"repo_root":"/b","unified_diff":"one"}]}""")
+        assertTrue(tree.lastKnownRoots.isEmpty())
+        val away = tree.copy(connected = false, received = false)
+        assertEquals(setOf("/b"), away.lastKnownRoots)
+        assertEquals(setOf("/b"), away.changed("{}").lastKnownRoots)
+        val empty = away.changed("""{"type":"changes","repositories":[]}""")
+        assertTrue(empty.repositories.isEmpty())
+        assertTrue(empty.lastKnownRoots.isEmpty())
+        val previous = WorkingTree(previousRoots = setOf("/a"))
+        assertEquals(setOf("/a"), previous.lastKnownRoots)
+        assertTrue(previous.changed("""{"type":"changes","repositories":[]}""").previousRoots.isEmpty())
+    }
 }

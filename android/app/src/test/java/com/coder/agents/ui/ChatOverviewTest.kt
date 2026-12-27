@@ -8,6 +8,7 @@ import com.coder.agents.chats.DiffRef
 import com.coder.agents.chats.toDiff
 import com.coder.agents.conversation.BoundAgent
 import com.coder.agents.conversation.BoundWorkspace
+import com.coder.agents.conversation.OverviewSection
 import com.coder.agents.git.LocalRepository
 import com.coder.agents.git.WorkingTree
 import com.coder.agents.workspaces.BuildStatus
@@ -59,6 +60,17 @@ class ChatOverviewTest {
     @Test fun `repositories are sorted by path`() {
         val repos = listOf("/work/site", "/work/api").map { LocalRepository(it, "main", null, "") }
         assertEquals(listOf("api", "site"), ChatOverview(chat, WorkingTree(repos.associateBy { it.root })).repositories.map { it.name })
+    }
+
+    @Test fun `an agent that is away leaves only the names of its repositories`() {
+        val away = ChatOverview(chat, WorkingTree(previousRoots = setOf("/work/site", "/work/api")))
+        assertEquals(listOf("api", "site"), away.repositories.map { it.name })
+        assertTrue(away.lastKnownRepositories)
+        assertTrue(away.repositories.all { it.branch.isEmpty() })
+        assertTrue(OverviewSection.Repositories in away.sections(null, attachments = false))
+        val current = ChatOverview(chat, WorkingTree(mapOf("/work/api" to LocalRepository("/work/api", "main", null, "")), received = true))
+        assertFalse(current.lastKnownRepositories)
+        assertEquals("main", current.repositories.single().branch)
     }
 
     @Test fun `the newest open one leads, then the review state decides`() {

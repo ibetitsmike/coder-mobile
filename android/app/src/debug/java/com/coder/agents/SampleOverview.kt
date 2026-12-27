@@ -27,7 +27,7 @@ import java.time.Instant
 @Composable
 internal fun SampleOverview(full: Boolean) {
     val (chat, workspace) = remember(full) { sampleOverview(full) }
-    val overview = remember(chat) { ChatOverview(chat, WorkingTree(if (full) sampleOverviewRepos() else emptyMap())) }
+    val overview = remember(chat) { ChatOverview(chat, WorkingTree(if (full) sampleOverviewRepos() else emptyMap(), received = full)) }
     Column(Modifier.fillMaxSize().background(CoderTheme.colors.surfacePrimary).safeDrawingPadding()) {
         PanelTabs(pane = true, tab = PanelTab.Summary, tabs = listOf(PanelTab.Summary, PanelTab.Git)) {}
         ChatAttachments(SampleFiles, emptySet()) { ChatOverviewView(overview, chat, workspace, workspace?.agents?.values?.firstOrNull(), workspaceFailed = false,

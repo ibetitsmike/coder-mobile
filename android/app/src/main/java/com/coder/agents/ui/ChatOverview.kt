@@ -322,12 +322,14 @@ private fun ColumnScope.Repositories(overview: ChatOverview, onOpenGit: (GitView
         val added = repo.files.sumOf { it.additions }
         val deleted = repo.files.sumOf { it.deletions }
         val changed = added > 0 || deleted > 0
-        OverviewRow(R.drawable.ic_folder, repo.name, repo.branch.trim().ifEmpty { stringResource(R.string.overview_no_branch) },
-            detail = {
+        OverviewRow(R.drawable.ic_folder, repo.name, if (overview.lastKnownRepositories)
+            stringResource(R.string.overview_repository_last_known)
+        else repo.branch.trim().ifEmpty { stringResource(R.string.overview_no_branch) },
+            detail = if (overview.lastKnownRepositories) null else ({
                 if (changed) LineCounts(added, deleted)
                 else Text("+0 \u22120", style = CoderTheme.type.mono, color = CoderTheme.colors.contentSecondary)
-            },
-            onClick = if (changed) ({ onOpenGit(GitView.Working(repo.root)) }) else null)
+            }),
+            onClick = if (changed && !overview.lastKnownRepositories) ({ onOpenGit(GitView.Working(repo.root)) }) else null)
     }
 }
 

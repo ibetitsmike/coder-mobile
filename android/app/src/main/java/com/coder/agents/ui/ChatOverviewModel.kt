@@ -9,6 +9,7 @@ import com.coder.agents.chats.pullRepository
 import com.coder.agents.conversation.BoundAgent
 import com.coder.agents.conversation.BoundWorkspace
 import com.coder.agents.conversation.OverviewSection
+import com.coder.agents.git.LocalRepository
 import com.coder.agents.git.WorkingTree
 import com.coder.agents.git.repoLabel
 import com.coder.agents.workspaces.BuildStatus
@@ -65,7 +66,10 @@ private fun host(origin: String): String {
 // What the chat panel's Overview lists (iOS ChatOverview.swift and
 // OverviewBranches.swift, web ChatOverviewCard.tsx).
 internal class ChatOverview(chat: ChatSummary, working: WorkingTree, liveStatus: Map<String, ChatStatus> = emptyMap()) {
-    val repositories = working.repositories.values.sortedWith(compareBy(Collator.getInstance()) { it.root })
+    /** Only the names are certain while the workspace's agent or its Git connection is away. */
+    val lastKnownRepositories = working.lastKnownRoots.isNotEmpty()
+    val repositories = (if (lastKnownRepositories) working.lastKnownRoots.map { LocalRepository(it, "", null, "") }
+        else working.repositories.values).sortedWith(compareBy(Collator.getInstance()) { it.root })
 
     // The chat's own open pull request leads, or else the newest open one.
     // The others follow by review state, newest first within one.

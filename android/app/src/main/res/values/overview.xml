@@ -17,6 +17,7 @@
     <string name="overview_preparing">Preparing</string>
     <string name="overview_repositories">Repositories</string>
     <string name="overview_no_branch">No branch</string>
+    <string name="overview_repository_last_known">Last known repository</string>
     <string name="overview_pull_request">Pull request</string>
     <string name="overview_open_pull_request">Open pull request</string>
     <string name="overview_unknown_repo">Unknown repository</string>

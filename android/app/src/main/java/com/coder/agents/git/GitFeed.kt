@@ -32,7 +32,14 @@ internal data class WorkingTree(
     val everDirty: Set<String> = emptySet(),
     val received: Boolean = false,
     val connected: Boolean = false,
+    /** The workspace these repositories belong to. */
+    val workspace: String? = null,
+    /** From before the agent went away, until the next snapshot replaces them. */
+    val previousRoots: Set<String> = emptySet(),
 ) {
+    /** Known while the agent or its socket is away, so their branches and counts may be old (coder/coder#33951). */
+    val lastKnownRoots get() = if (received) emptySet() else repositories.keys.ifEmpty { previousRoots }
+
     fun changed(text: String): WorkingTree {
         try {
             val event = JSONObject(text)
@@ -53,7 +60,7 @@ internal data class WorkingTree(
                         repo.optional("remote_origin"), diff)
                 }
             }
-            return copy(repositories = next.toSortedMap(), everDirty = dirty, received = true)
+            return copy(repositories = next.toSortedMap(), everDirty = dirty, received = true, previousRoots = emptySet())
         } catch (_: JSONException) {
             return this
         }
@@ -95,7 +102,6 @@ internal class GitFeed(
     private val sockets: WebSocket.Factory,
 ) {
     private val visit = Mutex()
-    private var workspace: String? = null
     private val state = MutableStateFlow(WorkingTree())
     val panel = MutableStateFlow<GitPanel?>(null)
     val working = state.asStateFlow()
@@ -142,10 +148,7 @@ internal class GitFeed(
     }
 
     suspend fun watch(workspaceId: String): Nothing = visit.withLock {
-        if (workspaceId != workspace) {
-            workspace = workspaceId
-            state.value = WorkingTree()
-        }
+        if (workspaceId != state.value.workspace) state.value = WorkingTree(workspace = workspaceId)
         val url = requests.chat.newBuilder().addPathSegments("stream/git").build()
         try {
             session.watch({ url }, sockets, onOpen = {
@@ -159,7 +162,10 @@ internal class GitFeed(
             }
         } finally {
             socket = null
-            state.value = WorkingTree(everDirty = state.value.everDirty)
+            state.value = state.value.let {
+                WorkingTree(everDirty = it.everDirty, workspace = it.workspace,
+                    previousRoots = it.repositories.keys.ifEmpty { it.previousRoots }.toSet())
+            }
         }
     }
 }
