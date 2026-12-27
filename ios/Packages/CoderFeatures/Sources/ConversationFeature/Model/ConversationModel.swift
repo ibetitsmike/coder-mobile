@@ -221,6 +221,17 @@ public final class ConversationModel {
     @ObservationIgnored private var olderFetch: Task<Void, Never>?
     @ObservationIgnored private var controller: ChatStreamController?
     @ObservationIgnored private var holdsStore = false
+    /// The server has confirmed the shown messages during this visit. Before that
+    /// a write would only make an old copy look new.
+    @ObservationIgnored private var isConfirmed = false
+    @ObservationIgnored private var isConnected = false {
+        didSet { if oldValue && !isConnected { confirmedAt = .now } }
+    }
+    @ObservationIgnored private var confirmedAt: Date?
+    @ObservationIgnored private var lastStatus: ChatStatus?
+    @ObservationIgnored private var hasSaved = false
+    @ObservationIgnored private var isRefused = false
+    @ObservationIgnored private var saving: Task<Void, Never>?
     /// The stream stopped after updates that do not decode (`streamFailure`).
     public private(set) var isStreamStopped = false
     /// Page state for collapsed steps (`ConversationTimeline.tsx:433-441`).
@@ -243,6 +254,33 @@ public final class ConversationModel {
 
     private var chatKey: QueryKey { .chatEntity(chatID: chatID) }
     private var copyName: String { "chat:\(chatID)" }
+
+    /// Writes the chat as it is now. The task is not part of the visit, whose end would cancel it.
+    @discardableResult
+    public func saveCopy() -> Task<Void, Never>? {
+        guard let copies, let store, let chat, isConfirmed, !isRefused, !store.isFromAnotherBuild else { return nil }
+        let state = store.state
+        var copiedChat = chat
+        copiedChat.status = store.chatStatus ?? lastStatus ?? copiedChat.status
+        let snapshot = copiedChat
+        let at = isConnected ? nil : confirmedAt
+        hasSaved = true
+        let name = copyName
+        let previous = saving
+        let task = Task {
+            await previous?.value
+            let data = await Task.detached {
+                ChatCopy(state: state, chat: snapshot)?.encoded()
+            }.value
+            if let data {
+                _ = await copies.write(name, data, confirmedAt: at)
+            } else {
+                await copies.delete(name)
+            }
+        }
+        saving = task
+        return task
+    }
 
     public var chat: Chat? { cache.data(chatKey, as: Chat.self) }
     public var chatQueryState: QueryState { cache.state(chatKey) }
@@ -467,7 +505,17 @@ public final class ConversationModel {
     /// Runs the page for as long as the calling task lives: the chat record
     /// query and its poll, the newest page, then the stream.
     public func run() async {
-        cache.observe(QueryDefinition(key: chatKey, fetch: service.getChat))
+        let getChat = service.getChat
+        cache.observe(QueryDefinition(key: chatKey) { [weak self] in
+            do {
+                let chat = try await getChat()
+                await self?.accessChecked(nil)
+                return chat
+            } catch {
+                await self?.accessChecked(error)
+                throw error
+            }
+        })
         defer { cache.release(chatKey) }
         let entitlements = service.entitlements
         if let entitlements { cache.observe(QueryDefinition(key: .entitlements, fetch: entitlements)) }
@@ -486,6 +534,7 @@ public final class ConversationModel {
                 await streamWhileAIGatewayEnabled(into: store)
             }
         }
+        saveCopy()
         _ = await poll
         _ = await licensePermission
         _ = await spawnModelQueries
@@ -505,7 +554,8 @@ public final class ConversationModel {
         // The web reads a 404 only from the first load and keeps a page whose
         // record later 404s; here a record gone while open is not found too.
         if chatState.status == .error, (chatState.error as? APIError)?.status == 404 { return .notFound }
-        let chatLoadFailed = chatState.status == .error && chat == nil
+        let chatLoadFailed = chatState.status == .error
+            && (chat == nil || (chatState.error as? APIError)?.status == 403)
         var messagesError: (any Error)?
         if case .failed(let error) = loadState { messagesError = error }
         if chatLoadFailed || messagesError != nil {
@@ -558,9 +608,12 @@ public final class ConversationModel {
             }
             let next = ChatStore(chatID: chatID)
             next.batch { $0.seed(page) }
+            isConfirmed = true
+            confirmedAt = .now
             registry.insert(next)
             adopt(next)
         } catch {
+            accessChecked(error)
             loadState = .failed(error)
         }
         optimisticFirstMessage = nil
@@ -588,10 +641,12 @@ public final class ConversationModel {
         next.savedAt = saved.confirmedAt
         next.isFromAnotherBuild = saved.build != copies.build
         registry.insert(next)
+        let recordFailed = chatQueryState.status == .error
         if chat == nil {
             cache.setData(chatKey, as: Chat.self) { _ in copy.chat }
         }
         adopt(next)
+        if recordFailed { Task { await cache.refetch(chatKey) } }
         return true
     }
 
@@ -680,12 +735,15 @@ public final class ConversationModel {
                         let page = try await fetchMessagesPage(beforeID: nil, fetch: service.fetchMessages)
                         if Task.isCancelled { break }
                         store.batch { $0.replaceHistory(with: page) }
+                        isConfirmed = true
+                        confirmedAt = .now
                         store.isFromAnotherBuild = false
                         store.savedAt = nil
                         historyWasReset(chatID: chatID)
                         reloadAttempted = true
                         continue
                     } catch {
+                        accessChecked(error)
                         if Task.isCancelled { break }
                     }
                 }
@@ -711,12 +769,14 @@ public final class ConversationModel {
     /// Returning drops `events`, which closes its socket.
     private func consume(_ events: AsyncStream<RealtimeEvent>, into controller: ChatStreamController) async -> (opened: Bool, isRejected: Bool) {
         var opened = false
+        defer { isConnected = false }
         for await event in events {
             switch event {
             case .open:
                 opened = true
                 // Only the newest page may replace a copy of another build, and an open socket shows that the server can be reached.
                 if controller.store.isFromAnotherBuild { return (opened, true) }
+                isConnected = true
                 controller.handleOpen()
                 onStreamConnection?(true)
                 if controller.store.savedAt != nil { confirmCopy(controller.store) }
@@ -724,6 +784,7 @@ public final class ConversationModel {
                 controller.handleFrame(frame.data)
                 if isStreamStopped { return (opened, false) }
             case .disconnected(let schedule):
+                isConnected = false
                 controller.handleDisconnect(schedule)
                 onStreamConnection?(false)
             case .unauthorized:
@@ -733,6 +794,22 @@ public final class ConversationModel {
             }
         }
         return (opened, false)
+    }
+
+    private func accessChecked(_ error: (any Error)?) {
+        if error == nil {
+            isRefused = false
+            return
+        }
+        guard let status = (error as? APIError)?.status, status == 403 || status == 404 else { return }
+        isRefused = true
+        guard let copies else { return }
+        let previous = saving
+        let name = copyName
+        saving = Task {
+            await previous?.value
+            await copies.delete(name)
+        }
     }
 
     private func confirmCopy(_ store: ChatStore) {
@@ -841,6 +918,10 @@ public final class ConversationModel {
 
 extension ConversationModel: ChatStreamEffects {
     public func patchListStatus(chatID: String, status: ChatStatus) {
+        let wasActive = isActiveChatStatus(lastStatus)
+        lastStatus = status
+        isConfirmed = true
+        if !hasSaved || (wasActive && !isActiveChatStatus(status)) { saveCopy() }
         cache.updateInfiniteChatsCache { chats in
             chats.map { chat in
                 guard chat.id == chatID, chat.status != status else { return chat }
