@@ -28,9 +28,20 @@ public struct Template: Codable, Hashable, Sendable, Identifiable {
     /// `active_user_count`: below zero while the server has no count.
     public var activeUserCount: Int?
     public var useClassicParameterFlow: Bool?
+    public var allowUserAutostart: Bool?
+    public var allowUserAutostop: Bool?
+    public var autostartRequirement: TemplateAutostartRequirement?
+    public var defaultTTLMs: Int64?
+    public var activityBumpMs: Int64?
 
     /// `display_name || name`.
     public var title: String { displayName.isEmpty ? name : displayName }
+
+    /// The days on which the template lets a workspace start by itself.
+    public var autostartDays: Set<Weekday> {
+        guard let days = autostartRequirement?.daysOfWeek else { return Set(Weekday.allCases) }
+        return Set(days.compactMap { Weekday(rawValue: $0.lowercased()) })
+    }
 
     public init(
         id: String,
@@ -49,7 +60,12 @@ public struct Template: Codable, Hashable, Sendable, Identifiable {
         maxPortShareLevel: WorkspaceAgentPortShareLevel? = nil,
         description: String? = nil,
         activeUserCount: Int? = nil,
-        useClassicParameterFlow: Bool? = nil
+        useClassicParameterFlow: Bool? = nil,
+        allowUserAutostart: Bool? = nil,
+        allowUserAutostop: Bool? = nil,
+        autostartRequirement: TemplateAutostartRequirement? = nil,
+        defaultTTLMs: Int64? = nil,
+        activityBumpMs: Int64? = nil
     ) {
         self.id = id
         self.organizationID = organizationID
@@ -68,6 +84,11 @@ public struct Template: Codable, Hashable, Sendable, Identifiable {
         self.description = description
         self.activeUserCount = activeUserCount
         self.useClassicParameterFlow = useClassicParameterFlow
+        self.allowUserAutostart = allowUserAutostart
+        self.allowUserAutostop = allowUserAutostop
+        self.autostartRequirement = autostartRequirement
+        self.defaultTTLMs = defaultTTLMs
+        self.activityBumpMs = activityBumpMs
     }
 
     /// `build_time_stats[transition]` (`TemplateBuildTimeStats`).
@@ -93,7 +114,19 @@ public struct Template: Codable, Hashable, Sendable, Identifiable {
         case description
         case activeUserCount = "active_user_count"
         case useClassicParameterFlow = "use_classic_parameter_flow"
+        case allowUserAutostart = "allow_user_autostart"
+        case allowUserAutostop = "allow_user_autostop"
+        case autostartRequirement = "autostart_requirement"
+        case defaultTTLMs = "default_ttl_ms"
+        case activityBumpMs = "activity_bump_ms"
     }
+}
+
+/// `TemplateAutostartRequirement`.
+public struct TemplateAutostartRequirement: Codable, Hashable, Sendable {
+    public var daysOfWeek: [String]?
+    public init(daysOfWeek: [String]?) { self.daysOfWeek = daysOfWeek }
+    enum CodingKeys: String, CodingKey { case daysOfWeek = "days_of_week" }
 }
 
 /// `TransitionStats`: historical build durations in milliseconds, null for a

@@ -204,7 +204,12 @@ struct WorkspaceDetailModelTests {
         service.watchWorkspace = { _ in watch.stream }
         service.watchAgentMetadata = { _ in metadata.stream }
         service.permissions = { _ in permissions }
-        service.template = { id in Template(id: id, organizationID: "o", organizationName: "coder", name: "t", activeVersionID: "v") }
+        service.template = { id in
+            log.append("template \(id)")
+            return Template(id: id, organizationID: "o", organizationName: "coder", name: "t", activeVersionID: "v")
+        }
+        service.setAutostart = { _, schedule in log.append("autostart \(schedule)") }
+        service.setAutostop = { _, ttl in log.append("ttl \(ttl.map { String($0) } ?? "nil")") }
         service.listeningPorts = { _ in try decodeJSON(WorkspaceAgentListeningPortsResponse.self, ["ports": [["process_name": "node", "network": "tcp", "port": 3000]]]) }
         service.regions = {
             try decodeJSON(RegionsResponse.self, ["regions": [[
@@ -532,6 +537,68 @@ struct WorkspaceDetailModelTests {
         await until { h.detail.permissions != nil }
         #expect(!h.detail.canAddHour)
         #expect(!h.detail.canSubtractHour)
+    }
+
+    @Test func aSavedScheduleShowsAndAsksAboutARestart() async throws {
+        let workspace = try Fixture.workspace()
+        let stopped = build(from: workspace, number: workspace.latestBuild.buildNumber + 1, transition: .stop, job: .succeeded)
+        let h = harness(workspace, configure: { service, log in
+            service.stop = { id in
+                log.append("stop \(id)")
+                return stopped
+            }
+            service.build = { _, _, _ in stopped }
+        })
+        h.detail.start()
+        await until { h.detail.workspace != nil }
+        h.detail.showSchedule()
+        let schedule = try #require(h.detail.schedule)
+        await schedule.load()
+        schedule.autostop = AutostopForm(isOn: true, hours: "2")
+        let saved = await schedule.save()
+        h.detail.scheduleSaved(try #require(saved))
+        #expect(h.detail.workspace?.ttlMs == 7_200_000)
+        #expect(h.detail.schedule == nil)
+        #expect(!h.detail.asksScheduleRestart)
+        h.detail.scheduleClosed()
+        #expect(h.detail.asksScheduleRestart)
+        h.detail.restartForSchedule()
+        await until { h.log.calls.contains("stop \(workspace.id)") && h.detail.actions.sequences.isEmpty }
+        #expect(h.detail.actions.confirmation == nil)
+    }
+
+    @Test func anAutostartChangeAsksNothing() async throws {
+        let workspace = try Fixture.workspace { $0.autostartSchedule = "CRON_TZ=UTC 30 9 * * 1-5" }
+        let h = harness(workspace)
+        h.detail.start()
+        await until { h.detail.workspace != nil }
+        h.detail.showSchedule()
+        let schedule = try #require(h.detail.schedule)
+        await schedule.load()
+        schedule.autostart.time = ClockTime(hour: 10, minute: 0)
+        let saved = await schedule.save()
+        h.detail.scheduleSaved(try #require(saved))
+        h.detail.scheduleClosed()
+        #expect(!h.detail.asksScheduleRestart)
+    }
+
+    @Test func aStoppedWorkspaceIsNotAsked() async throws {
+        let workspace = try Fixture.workspace {
+            $0.latestBuild.transition = .stop
+            $0.latestBuild.status = .stopped
+            $0.latestBuild.job.status = .succeeded
+        }
+        let h = harness(workspace)
+        h.detail.start()
+        await until { h.detail.workspace != nil }
+        h.detail.showSchedule()
+        let schedule = try #require(h.detail.schedule)
+        await schedule.load()
+        schedule.autostop = AutostopForm(isOn: true, hours: "2")
+        let saved = await schedule.save()
+        h.detail.scheduleSaved(try #require(saved))
+        h.detail.scheduleClosed()
+        #expect(!h.detail.asksScheduleRestart)
     }
 
     @Test("The port rows and the Ports row need a wildcard host, the agent's port forwarding app and a connection")
