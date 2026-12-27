@@ -110,9 +110,9 @@ internal val ConversationView.interrupting get() = status == ChatStatus.Interrup
 internal val ConversationView.selectedModel get() = composer.catalog?.selected(composer.draft.model, record?.settings?.model)
 internal val ConversationView.effort get() = selectedModel?.effort(composer.draft.effort ?: record?.settings?.effort)
 internal val ConversationView.owned get() = record?.let { it.owned && !it.archived } == true
-internal val ConversationView.canDraft get() = owned && composer.catalog != null &&
+internal val ConversationView.canDraft get() = owned &&
     composer.pending != Submission.Plan && composer.pending !is WorkspaceChange
-internal val ConversationView.canAttach get() = canDraft && composer.pending == null
+internal val ConversationView.canAttach get() = canDraft && composer.catalog != null && composer.pending == null
 internal val ConversationView.editable get() = canDraft && selectedModel != null
 internal val ConversationView.busy get() = active || history?.live?.blocks?.isNotEmpty() == true
 internal val ConversationView.canSpeak get() = editable && composer.connected && composer.pending == null && !interrupting
@@ -120,7 +120,7 @@ internal val ConversationView.canSend get() = canSpeak && composer.draft.sendabl
     composer.draft.files.none { it.deferred || it.result is UploadedFile.Workspace && it.result.workspace != record?.workspaceId }
 internal fun ConversationView.accepts(action: ContextAction) = owned && history != null && composer.connected &&
     composer.pending == null && !busy && (action.command == ChatCommand.Compact || history.shownQueue.isEmpty())
-internal val ConversationView.canInterrupt get() = owned && busy && !interrupting && composer.pending == null
+internal val ConversationView.canInterrupt get() = owned && busy && copiedAt == null && !interrupting && composer.pending == null
 
 internal class SubmissionRequest(
     val action: Submission,

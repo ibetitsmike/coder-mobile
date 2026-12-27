@@ -46,6 +46,12 @@ class WorkspaceRowTest {
         assertFalse(workspace(BuildStatus.Running, created = Instant.EPOCH).rowData("user", null).starting)
     }
 
+    @Test fun `stale starting workspace is not live`() {
+        val workspace = workspace(BuildStatus.Starting, created = Instant.EPOCH)
+        assertTrue(workspace.rowData("user", null).starting)
+        assertFalse(workspace.rowData("user", null, stale = true).starting)
+    }
+
     @Test fun `row data keeps owner naming, error and template label sources`() {
         val row = workspace(BuildStatus.Starting, created = Instant.EPOCH).rowData("user", null)
         assertEquals("ws", row.name)

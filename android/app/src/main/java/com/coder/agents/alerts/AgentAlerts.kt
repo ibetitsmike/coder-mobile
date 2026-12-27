@@ -84,7 +84,8 @@ internal class AgentAlerts(
 
     /** Alerts about the builds in a window's list. The windows share what was seen, so a build alerts once. */
     fun watch(workspaces: WorkspaceController) = scope.launch {
-        snapshotFlow { workspaces.feed.page }.collect { page ->
+        // A change since the phone saved the page is not news.
+        snapshotFlow { with(workspaces.feed) { page.takeUnless { stale } } }.collect { page ->
             val rows = page?.rows.orEmpty()
             val changed = builds.changes(rows)
             val duplicates = mutableSetOf<String>()

@@ -307,7 +307,9 @@ internal fun AgentsScreen(
     val resources = LocalResources.current
     var everywhere by retain(source) { mutableStateOf(false) }
     val query = ChatQuery(selection.filters, search, selection.projectId.takeUnless { everywhere && search.isNotBlank() })
-    val feed = retain(query, source) { ChatFeed(query) { offset -> source.page(query, offset) } }
+    val feed = retain(query, source) { ChatFeed(query, { source.saved(query) }) { offset -> source.page(query, offset) } }
+    val online by source.online.collectAsState()
+    LaunchedEffect(feed, online) { if (!online) feed.refresh() }
     val expansion = retain(source) { SubagentExpansion() }
     val tree = feed.rows.takeIf { query.search.isBlank() }
     LaunchedEffect(expansion, selection.chatId, tree) { expansion.select(selection.chatId, tree) }
@@ -407,7 +409,8 @@ internal fun AgentsScreen(
             }
         }
     }
-    LaunchedEffect(lifecycle, source) {
+    LaunchedEffect(online) { if (online && projectError) revision++ }
+    LaunchedEffect(lifecycle, source, online) {
         lifecycle.repeatOnStart {
             try {
                 projectOrgs = source.organizations()
@@ -460,7 +463,7 @@ internal fun AgentsScreen(
     }
     @Composable
     fun chats(pane: Boolean, preview: Boolean) {
-        ChatList(host, selection, input, { input = it }, account, inbox, onChat, query, feed, expansion, actions,
+        ChatList(host, selection, input, { input = it }, account, inbox, onChat, query, feed, online, expansion, actions,
             scope, everywhere, { everywhere = it }, projectError, now, listState, pane, onCreate, preview, refreshProjects = { revision++ },
             onManageProjects = {
                 if (!preview) {
@@ -602,6 +605,7 @@ private fun ChatList(
     onChat: (String) -> Unit,
     query: ChatQuery,
     feed: ChatFeed,
+    online: Boolean,
     expansion: SubagentExpansion,
     actions: ChatActionState,
     scope: ProjectScope,
@@ -627,8 +631,8 @@ private fun ChatList(
     val groups = remember(chats, now, query.filters.groupBy) {
         grouped(chats.orEmpty(), now.atZone(ZoneId.systemDefault()).toLocalDate(), query.filters.groupBy, actions.source.userId)
     }
-    val counts = remember(chats, query, feed.nextOffset) {
-        if (feed.nextOffset == null && query == ChatQuery()) chats?.groupingBy { it.projectId }?.eachCount() else null
+    val counts = remember(chats, query, feed.nextOffset, feed.kept) {
+        if (feed.kept == null && feed.nextOffset == null && query == ChatQuery()) chats?.groupingBy { it.projectId }?.eachCount() else null
     }
     val colors = CoderTheme.colors
     val type = CoderTheme.type
@@ -639,17 +643,22 @@ private fun ChatList(
         QuickFilters(ChatFilter.presetOf(selection.filters), feed.rows.orEmpty().any { it.unread }) {
             selection.filters = it.apply(selection.filters)
         }
-        val unreachable = feed.failure?.deploymentUnreachable == true
-        if (feed.failed || projectError) {
+        val offline = !online
+        fun missing(row: ChatSummary) = offline && feed.kept?.let { row.id !in it } == true
+        if (feed.failed || projectError || offline) {
             Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                val message = when {
-                    unreachable -> stringResource(R.string.unreachable, host)
-                    feed.failed -> stringResource(R.string.chat_load_failed)
-                    else -> stringResource(R.string.action_projects_failed)
+                if (offline && feed.rows != null) OfflineLine(feed.confirmedAt, Modifier.weight(1f))
+                else {
+                    val message = when {
+                        offline && !query.saved -> stringResource(R.string.offline_list)
+                        offline || feed.failure?.deploymentUnreachable == true -> stringResource(R.string.unreachable, host)
+                        feed.failed -> stringResource(R.string.chat_load_failed)
+                        else -> stringResource(R.string.action_projects_failed)
+                    }
+                    Text(message, Modifier.weight(1f), style = type.bodySmall)
                 }
-                Text(message, Modifier.weight(1f), style = type.bodySmall)
                 TextButton(onClick = {
-                    if (feed.failed) feed.refresh()
+                    if (feed.failed || offline) feed.refresh()
                     if (projectError) refreshProjects()
                 }) { Text(stringResource(R.string.chat_retry)) }
             }
@@ -674,14 +683,15 @@ private fun ChatList(
                     }
                     itemsIndexed(rows, key = { _, row -> row.id }) { index, row ->
                         ChatCardRow(index, rows.size, pane,
-                            modifier = Modifier.alpha(if (unreachable) 0.6f else 1f)) {
+                            modifier = Modifier.alpha(if (missing(row)) 0.6f else 1f)) {
                             val moves = if (heading == R.string.chat_pinned) {
                                 actions.pinMoves(rows, row.id, query)
                             } else {
                                 PinMoves.none
                             }
                             ChatItem(row, now, onChat, actions, expansion.takeIf { query.search.isBlank() },
-                                pane, selection.chatId.takeUnless { preview }, moves)
+                                pane, selection.chatId.takeUnless { preview }, moves,
+                                stale = offline || feed.stale, kept = feed.kept.takeIf { offline })
                         }
                     }
                 }
@@ -744,13 +754,15 @@ internal fun ChatCardRow(index: Int, count: Int, pane: Boolean, modifier: Modifi
 @Composable
 internal fun ChatItem(row: ChatSummary, now: Instant, onChat: (String) -> Unit, actions: ChatActionState,
     expansion: SubagentExpansion?, pane: Boolean, selectedId: String?, moves: PinMoves = PinMoves.none,
-    cost: String? = null, costNote: String? = null, listRow: Boolean = true) {
+    cost: String? = null, costNote: String? = null, listRow: Boolean = true,
+    stale: Boolean = false, kept: Set<String>? = null) {
     val current = row.id == selectedId
     val available = row.id !in actions.pending
+    val online by actions.source.online.collectAsState()
     val expanded = if (row.children.isEmpty()) null else expansion?.isExpanded(row.id)
     val options = row.actions(actions.source.userId, current, expanded, listRow)
     val shortcuts = if (!available) emptyList() else buildList {
-        options.filter { row.enabled(it) }.forEach { action ->
+        options.filter { row.enabled(it, online) }.forEach { action ->
             add(CustomAccessibilityAction(action.label(row.children.size)) { actions.show(row.id, action, fromList = listRow); true })
         }
         // WCAG 2.5.7: Move up and Move down are the single-pointer alternative
@@ -769,8 +781,16 @@ internal fun ChatItem(row: ChatSummary, now: Instant, onChat: (String) -> Unit, 
     // Opaque, so the swipe actions stay hidden behind it.
     val background = Modifier.background(CoderTheme.colors.surfaceSecondary)
         .then(if (current) Modifier.background(CoderTheme.colors.surfaceSelected) else Modifier)
-    val content = ChatRowData(row.title, row.status, chatStatus(row.status) ?: row.status.wire,
-        row.summary?.takeIf { it.isNotBlank() }, relativeTime(row.updatedAt, now), row.unread,
+    val wasWorking = stale && row.status.working
+    val missing = kept != null && row.id !in kept
+    val status = if (wasWorking) ChatStatus.Waiting else row.status
+    val label = if (wasWorking) stringResource(R.string.conversation_was_working) else chatStatus(row.status) ?: row.status.wire
+    val activity = when {
+        missing -> stringResource(R.string.offline_missing)
+        wasWorking -> null
+        else -> row.summary?.takeIf { it.isNotBlank() }
+    }
+    val content = ChatRowData(row.title, status, label, activity, relativeTime(row.updatedAt, now), row.unread,
         if (!row.unread && (row.additions > 0 || row.deletions > 0)) lineCountsText(row.additions, row.deletions) else null,
         row.openPr, cost = cost, costNote = costNote, shared = row.shared)
     val description = content.description()
@@ -786,7 +806,7 @@ internal fun ChatItem(row: ChatSummary, now: Instant, onChat: (String) -> Unit, 
     val leading = if (listRow) options.filter { it == ChatAction.MarkRead || it == ChatAction.MarkUnread } else emptyList()
     val trailing = if (listRow) listOf(ChatAction.Archive, ChatAction.Pin, ChatAction.Unpin).filter { it in options } else emptyList()
     SwipeActions(actions.swiped == row.id, { actions.swiped = row.id.takeIf { _ -> it } }, leading, trailing,
-        enabled = { available && row.enabled(it) }, onAction = { actions.show(row.id, it, fromList = true) }) {
+        enabled = { available && row.enabled(it, online) }, onAction = { actions.show(row.id, it, fromList = true) }) {
         Row(background, verticalAlignment = Alignment.CenterVertically) {
             LiveRow(content, Modifier.weight(1f).then(modifier)) { ChatRow(it, pane, hasDisclosure = expanded != null) }
             if (expansion != null && expanded != null) {
@@ -799,7 +819,7 @@ internal fun ChatItem(row: ChatSummary, now: Instant, onChat: (String) -> Unit, 
         }
     }
     if (expanded == true) Column(Modifier.padding(start = 26.dp)) {
-        row.children.forEach { child -> key(child.id) { ChatItem(child, now, onChat, actions, null, pane, selectedId) } }
+        row.children.forEach { child -> key(child.id) { ChatItem(child, now, onChat, actions, null, pane, selectedId, stale = stale, kept = kept) } }
     }
 }
 

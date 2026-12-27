@@ -149,4 +149,18 @@ class ChatActionsTest {
         assertTrue(parent.enabled(ChatAction.ShowSubagents))
         assertTrue(parent.enabled(ChatAction.HideSubagents))
     }
+
+    @Test fun `offline enables only local actions for an idle owned chat`() {
+        val local = setOf(ChatAction.ShowSubagents, ChatAction.HideSubagents, ChatAction.OpenWindow,
+            ChatAction.ViewPullRequest, ChatAction.CopyId, ChatAction.CopyBranch)
+        for (action in ChatAction.entries) {
+            assertEquals(action.name, action in local, chat.enabled(action, online = false))
+        }
+    }
+
+    @Test fun `online keeps a working chat archive disabled and rename enabled`() {
+        val working = chat.copy(status = ChatStatus.Running)
+        assertFalse(working.enabled(ChatAction.Archive, online = true))
+        assertTrue(working.enabled(ChatAction.Rename, online = true))
+    }
 }

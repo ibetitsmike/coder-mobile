@@ -13,6 +13,7 @@ import com.coder.agents.wire.optional
 import com.coder.agents.workspaces.WorkspaceBuilds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 import okhttp3.WebSocket
 import org.json.JSONObject
@@ -20,10 +21,14 @@ import org.json.JSONObject
 // Everything the chats and projects screens ask the deployment. A model takes only the part it uses.
 internal interface ChatSource : ProjectFormSource, ProjectSkillSource, ProjectInstructionsSource, ProjectAccessSource, ChatSharingSource {
     val writes: ChatWrites
+    /** False while the deployment cannot be reached. */
+    val online: StateFlow<Boolean>
     suspend fun propose(id: String): String
     suspend fun workspaceName(chat: ChatSummary): String?
     suspend fun archivePlan(chat: ChatSummary): ArchivePlan
     suspend fun page(query: ChatQuery, offset: Int): ChatPage
+    /** What the phone keeps of this list, or null. */
+    suspend fun saved(query: ChatQuery): SavedChatList? = null
     suspend fun projects(): List<ChatProject>
     // The organizations the create project form offers (GET /api/v2/organizations).
     suspend fun organizations(): List<Organization>
@@ -40,6 +45,7 @@ internal class DeploymentChats(
     private val session: Session,
     private val observe: (ChatSummary, String?) -> Unit,
     private val sockets: WebSocket.Factory = coderHttp,
+    private val savedChats: SavedChats? = null,
     private val onArchived: suspend (String) -> Unit = {},
 ) : ChatSource {
     override val origin = session.account.origin
@@ -53,6 +59,8 @@ internal class DeploymentChats(
         if (change == ChatEdit.Archive(true) || change is ChatEdit.ArchiveAndDelete) onArchived(id)
         if (change is ChatEdit.ArchiveAndDelete && change.workspace != null) stalled = builds.deleteArchived(change.workspace)
     }
+
+    override val online get() = session.online
 
     override suspend fun propose(id: String): String {
         val body = session.request(ConversationRequests(origin, id).proposeTitle())
@@ -69,8 +77,12 @@ internal class DeploymentChats(
 
     override suspend fun archivePlan(chat: ChatSummary) = builds.archivePlan(requireNotNull(chat.workspaceId), chat.createdAt)
 
+    override suspend fun saved(query: ChatQuery): SavedChatList? =
+        if (query.saved) savedChats?.load() else null
+
     override suspend fun page(query: ChatQuery, offset: Int): ChatPage {
         val body = session.get(query.url(origin, offset))
+        if (query.saved && offset == 0) savedChats?.savePage(body)
         val page = withContext(Dispatchers.Default) {
             decodeChatPage(body, search = query.search.isNotBlank(), archived = query.filters.archived)
         }

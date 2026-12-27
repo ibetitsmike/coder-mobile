@@ -43,7 +43,7 @@ import kotlinx.coroutines.flow.drop
 
 @Composable
 internal fun ComposerBar(view: ConversationView, feed: ConversationFeed, pick: AttachmentPicker?, onFocus: (() -> Unit)?,
-    openVoice: (() -> Unit)?) {
+    openVoice: (() -> Unit)?, offline: Boolean) {
     val record = view.record ?: return
     val colors = CoderTheme.colors
     val type = CoderTheme.type
@@ -56,14 +56,14 @@ internal fun ComposerBar(view: ConversationView, feed: ConversationFeed, pick: A
     // Each visit loads the models, so only later writes matter.
     LaunchedEffect(feed) { snapshotFlow { feed.writes.version }.drop(1).collect { feed.reloadCatalog() } }
     val model = view.selectedModel
-    val disabled = !view.owned || model == null
+    val disabled = !view.owned || state.catalog != null && model == null
     val ready = !disabled && state.pending == null
     val sending = state.sendingDraft != null
     val draft = state.sendingDraft ?: state.draft
     val planning = record.settings?.planning == true
-    val voice = rememberVoiceInput(draft, ready && !view.working && state.editing == null, feed::edit)
+    val voice = rememberVoiceInput(draft, ready && model != null && !view.working && state.editing == null, feed::edit)
     val typing = ready && voice.preview == null
-    val configure = typing && state.connected
+    val configure = typing && model != null && state.connected
     val voiceMode = openVoice?.takeIf { configure && state.editing == null }
     val usage = rememberComposerContext(view, feed) { dashboard(feed.mcpConnections) }
     val mcp = rememberMcpPicker(state.mcp, view.mcpIds, feed.mcpConnections, record.settings?.organization,
@@ -86,7 +86,7 @@ internal fun ComposerBar(view: ConversationView, feed: ConversationFeed, pick: A
         val label = if (record.archived) stringResource(R.string.composer_archived)
         else stringResource(R.string.composer_readonly, record.settings?.ownerLabel ?: stringResource(R.string.composer_other))
         Text(label, Modifier.padding(horizontal = 16.dp), style = type.bodySmall, color = colors.contentSecondary)
-    } else ComposerNotices(view, feed)
+    } else ComposerNotices(view, feed, offline)
     var showSecrets by remember { mutableStateOf(false) }
     ModelKeyHelp(state.catalog) { showSecrets = true }
     if (showSecrets) SecretsDialog(feed.session, feed.writes) { showSecrets = false }
@@ -128,7 +128,7 @@ internal fun ComposerBar(view: ConversationView, feed: ConversationFeed, pick: A
                     }
                 }
             }, model = {
-                if (model == null) ModelPlaceholder(state.catalog)
+                if (model == null) ModelPlaceholder(state.catalog, offline)
                 else ModelPicker(state.catalog!!.options, feed.recentModels.ids, feed.favoriteModels, model, view.effort, typing,
                     onModel = { id ->
                         if (id != model.id) feed.edit { it.copy(model = id, effort = state.catalog.model(id)?.effort(null)) }
@@ -311,13 +311,14 @@ private fun PlatformKey.isSoftwareKey() = device?.isVirtual != false || flags an
 private val noticeInset = 24.dp
 
 @Composable
-private fun ComposerNotices(view: ConversationView, feed: ConversationFeed) {
+private fun ComposerNotices(view: ConversationView, feed: ConversationFeed, offline: Boolean) {
     val colors = CoderTheme.colors
     val type = CoderTheme.type
     val state = view.composer
     val catalog = state.catalog
     val missing = catalog?.unavailable(view.record?.settings?.model) == true
     val message = when {
+        offline -> R.string.offline_action
         state.catalogFailed -> R.string.composer_error
         catalog == null -> null
         missing && view.selectedModel != null -> R.string.composer_model_missing
@@ -328,8 +329,8 @@ private fun ComposerNotices(view: ConversationView, feed: ConversationFeed) {
         else -> null
     }
     if (message != null) Text(stringResource(message), Modifier.padding(horizontal = noticeInset), style = type.bodySmall, color = colors.contentSecondary)
-    if (state.mcpFailed) Text(stringResource(R.string.mcp_load_failed), Modifier.padding(horizontal = noticeInset), style = type.bodySmall, color = colors.contentSecondary)
-    if (state.catalogFailed || state.mcpFailed) {
+    if (!offline && state.mcpFailed) Text(stringResource(R.string.mcp_load_failed), Modifier.padding(horizontal = noticeInset), style = type.bodySmall, color = colors.contentSecondary)
+    if (!offline && (state.catalogFailed || state.mcpFailed)) {
         TextButton(onClick = feed::reloadCatalog, Modifier.padding(horizontal = noticeInset - 12.dp)) { Text(stringResource(R.string.chat_retry)) }
     }
     state.error?.let { error ->
@@ -359,10 +360,10 @@ private fun ComposerNotices(view: ConversationView, feed: ConversationFeed) {
             Text(listOfNotNull(label, error.detail).joinToString("\n"), style = type.bodySmall)
         }
     }
-    view.commandCandidate?.takeIf { view.canSend && view.sendAction() == null }?.let {
+    view.commandCandidate?.takeIf { !offline && view.canSend && view.sendAction() == null }?.let {
         Text(stringResource(R.string.command_checking, it.trigger), Modifier.padding(horizontal = noticeInset), style = type.bodySmall, color = colors.contentSecondary)
     }
-    if (state.permission == QueuePermission.Failed) {
+    if (!offline && state.permission == QueuePermission.Failed) {
         TextButton(onClick = feed::retryPermissions, Modifier.padding(horizontal = noticeInset - 12.dp)) { Text(stringResource(R.string.composer_queue_retry)) }
     }
 }

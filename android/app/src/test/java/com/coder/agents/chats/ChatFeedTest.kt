@@ -1,7 +1,9 @@
 package com.coder.agents.chats
 
+import com.coder.agents.auth.HttpFailure
 import java.io.IOException
 import java.net.ConnectException
+import java.net.SocketTimeoutException
 import java.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -78,6 +80,167 @@ class ChatFeedTest {
         runCurrent()
         assertEquals(4, loads.size)
         alone.cancelAndJoin()
+    }
+
+    @Test fun `saved rows show before the first answer`() = runTest {
+        val answer = CompletableDeferred<ChatPage>()
+        val savedRows = listOf(first[0].copy(id = "saved", title = "Saved"))
+        val savedKept = setOf("saved")
+        val savedAt = Instant.EPOCH.plusSeconds(60)
+        val feed = ChatFeed(ChatQuery(), saved = {
+            SavedChatList(savedRows, savedKept, savedAt)
+        }) { answer.await() }
+        val job = launch { feed.run() }
+        runCurrent()
+        assertEquals(savedRows, feed.rows)
+        assertEquals(savedKept, feed.kept)
+        assertEquals(savedAt, feed.confirmedAt)
+        assertTrue(feed.stale)
+
+        answer.complete(ChatPage(first.take(1), 1))
+        runCurrent()
+        assertEquals(first.take(1), feed.rows)
+        assertNull(feed.kept)
+        assertFalse(feed.stale)
+        assertTrue(feed.confirmedAt!! > savedAt)
+        job.cancelAndJoin()
+    }
+
+    @Test fun `saved rows start the first load without the watch wait`() = runTest {
+        val answer = CompletableDeferred<ChatPage>()
+        val loads = mutableListOf<Long>()
+        val savedRows = listOf(first[0].copy(id = "saved"))
+        val feed = ChatFeed(ChatQuery(), saved = {
+            SavedChatList(savedRows, setOf("saved"), Instant.EPOCH)
+        }) {
+            loads += testScheduler.currentTime
+            answer.await()
+        }
+        val job = launch { feed.run() }
+        runCurrent()
+        assertEquals(listOf(0L), loads)
+        assertEquals(savedRows, feed.rows)
+        job.cancelAndJoin()
+    }
+
+    @Test fun `a failed first load keeps the saved rows`() = runTest {
+        val savedRows = listOf(first[0].copy(id = "saved"))
+        val savedKept = setOf("saved")
+        var savedCalls = 0
+        val feed = ChatFeed(ChatQuery(), saved = {
+            savedCalls++
+            SavedChatList(savedRows, savedKept, Instant.EPOCH)
+        }) { throw ConnectException() }
+        val job = launch { feed.run() }
+        runCurrent()
+        assertEquals(savedRows, feed.rows)
+        assertEquals(savedKept, feed.kept)
+        assertTrue(feed.stale)
+        assertTrue(feed.failed)
+        assertNull(feed.nextOffset)
+        assertEquals(2, savedCalls)
+        job.cancelAndJoin()
+    }
+
+    @Test fun `two failed loads use the latest saved kept`() = runTest {
+        val kept = listOf(setOf("initial"), setOf("first failure"), setOf("second failure"))
+        var savedCalls = 0
+        val feed = ChatFeed(ChatQuery(), saved = {
+            SavedChatList(emptyList(), kept[savedCalls++], Instant.EPOCH)
+        }) { throw ConnectException() }
+        val job = launch { feed.run() }
+        runCurrent()
+        assertEquals(setOf("first failure"), feed.kept)
+        feed.refresh()
+        runCurrent()
+        assertEquals(setOf("second failure"), feed.kept)
+        job.cancelAndJoin()
+    }
+
+    @Test fun `a failed refresh merges only missing saved rows`() = runBlocking {
+        val child = first[1].copy(id = "child", parentId = "root")
+        val root = first[0].copy(id = "root", children = listOf(child))
+        val other = first[2].copy(id = "other")
+        val loaded = listOf(root, other)
+        val savedOnly = first[3].copy(id = "saved")
+        val savedKept = setOf("child", "saved")
+        val saved = SavedChatList(listOf(child, savedOnly), savedKept, Instant.EPOCH)
+        var calls = 0
+        val feed = ChatFeed(ChatQuery(), saved = { saved }) {
+            when (++calls) {
+                1, 3 -> ChatPage(loaded, loaded.size)
+                2 -> throw ConnectException()
+                else -> error("unexpected fetch")
+            }
+        }
+        val job = launch { feed.run() }
+        yield()
+        assertEquals(loaded, feed.rows)
+        assertNull(feed.kept)
+        val confirmedAt = requireNotNull(feed.confirmedAt)
+
+        feed.refresh()
+        yield()
+        assertEquals(listOf(root, other, savedOnly), feed.rows)
+        assertEquals(1, feed.rows!!.flatMap { listOf(it) + it.children }.count { it.id == "child" })
+        assertEquals(savedKept, feed.kept)
+        assertEquals(confirmedAt, feed.confirmedAt)
+
+        feed.refresh()
+        yield()
+        assertEquals(loaded, feed.rows)
+        assertNull(feed.kept)
+        job.cancelAndJoin()
+    }
+
+    @Test fun `an HTTP failure does not reload saved rows`() = runBlocking {
+        var savedCalls = 0
+        var calls = 0
+        val feed = ChatFeed(ChatQuery(), saved = {
+            savedCalls++
+            null
+        }) {
+            if (++calls == 1) ChatPage(first.take(1), 1) else throw HttpFailure(500)
+        }
+        val job = launch { feed.run() }
+        yield()
+        assertEquals(first.take(1), feed.rows)
+        assertEquals(1, savedCalls)
+        savedCalls = 0
+
+        feed.refresh()
+        yield()
+        assertEquals(0, savedCalls)
+        assertNull(feed.kept)
+        assertTrue(feed.failed)
+        job.cancelAndJoin()
+    }
+
+    @Test fun `a timed out refresh does not make loaded rows stale`() = runBlocking {
+        var calls = 0
+        val feed = ChatFeed(ChatQuery()) {
+            when (++calls) {
+                1 -> ChatPage(first.take(1), 1)
+                2 -> throw SocketTimeoutException()
+                else -> ChatPage(first.take(2), 2)
+            }
+        }
+        val job = launch { feed.run() }
+        yield()
+        assertEquals(first.take(1), feed.rows)
+        assertFalse(feed.stale)
+
+        feed.refresh()
+        yield()
+        assertTrue(feed.failed)
+        assertFalse(feed.stale)
+        assertEquals(first.take(1), feed.rows)
+
+        feed.refresh()
+        yield()
+        assertFalse(feed.failed)
+        assertEquals(first.take(2), feed.rows)
+        job.cancelAndJoin()
     }
 
     @Test fun `an in-flight stale response cannot clobber a newer watch title`() = runBlocking {
