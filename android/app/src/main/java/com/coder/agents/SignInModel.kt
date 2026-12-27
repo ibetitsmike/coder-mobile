@@ -54,6 +54,7 @@ import com.coder.agents.conversation.RunningUploads
 import com.coder.agents.conversation.SettingsRows
 import com.coder.agents.conversation.SkillDirectory
 import com.coder.agents.demo.DemoServer
+import com.coder.agents.files.FileTransfers
 import com.coder.agents.files.FilesHost
 import com.coder.agents.files.hasFiles
 import com.coder.agents.files.transferBlock
@@ -182,13 +183,19 @@ internal class SignedIn(
     private val pages = WorkspaceRequests(session.account.origin)
     private val terminalFor: ((String, TerminalTarget) -> TerminalHost)? =
         if (session.demo != null) null else { title, target -> TerminalHost(title, target, session, scope, proxies = proxies) }
+    val fileTransfers = FileTransfers(scope)
     private val filesFor: ((Workspace, WorkspaceAgent) -> FilesHost)? =
         if (session.demo != null) null else { workspace, agent ->
             val files = workspaceFiles(session, workspace.id, agent.id, scope,
                 read = { name -> application.assets.open(name).use { it.readBytes() } }, proxies = proxies)
             FilesHost(workspace.id, agent.id,
                 if (workspace.agents.size > 1) agent.name else workspace.name,
-                agent.hasFiles, files, { host -> transferBlock(session, workspace, host) }, scope)
+                agent.hasFiles, files, { host -> transferBlock(session, workspace, host) }, scope,
+                fileTransfers = fileTransfers,
+                transferFiles = {
+                    workspaceFiles(session, workspace.id, agent.id, scope,
+                        read = { name -> application.assets.open(name).use { it.readBytes() } }, proxies = proxies)
+                })
         }
     private var experiments by mutableStateOf<Set<Any>?>(null)
     private val previewSupport = if (session.demo != null) null else PreviewSupport(session.account.id,

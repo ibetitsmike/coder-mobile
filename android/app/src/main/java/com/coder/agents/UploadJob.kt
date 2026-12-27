@@ -15,7 +15,10 @@ import android.content.Intent
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
+import com.coder.agents.conversation.RunningUpload
 import com.coder.agents.conversation.RunningUploads
+import com.coder.agents.conversation.TransferKind
+import com.coder.agents.conversation.kind
 import com.coder.agents.conversation.percent
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Job
@@ -29,8 +32,8 @@ private const val channel = "uploads"
 private const val notificationId = 4
 
 /**
- * Keeps the app running while files upload, and shows how far they are. The uploads stay where
- * they began, in a chat or the New chat form, so this ends with them.
+ * Keeps the app running while files transfer, and shows how far they are. Uploads stay where
+ * they began, in a chat or the New chat form; downloads use the account's transfer scope.
  */
 // Its jobs have a namespace, so their IDs cannot meet WorkManager's.
 @SuppressLint("SpecifyJobSchedulerIdRange")
@@ -48,7 +51,7 @@ class UploadJob : JobService() {
             while (true) {
                 val files = RunningUploads.files.value
                 if (files.isEmpty()) break
-                setNotification(params, notificationId, notification(files.size, files.percent()), JOB_END_NOTIFICATION_POLICY_REMOVE)
+                setNotification(params, notificationId, notification(files), JOB_END_NOTIFICATION_POLICY_REMOVE)
                 withTimeoutOrNull(1.seconds) { RunningUploads.files.first { it.isEmpty() } }
             }
             jobFinished(params, false)
@@ -67,13 +70,22 @@ class UploadJob : JobService() {
     }
 
     // It shows on the lock screen, so it names no file.
-    private fun notification(files: Int, percent: Int?): Notification {
+    private fun notification(files: List<RunningUpload>): Notification {
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(channel, getString(R.string.upload_channel), NotificationManager.IMPORTANCE_LOW))
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        val kind = files.kind
+        val title = when (kind) {
+            TransferKind.Uploads -> resources.getQuantityString(R.plurals.upload_running, files.size, files.size)
+            TransferKind.Downloads -> resources.getQuantityString(R.plurals.download_running, files.size, files.size)
+            TransferKind.Both -> getString(R.string.transfer_running, files.size)
+        }
+        val percent = files.percent()
         return NotificationCompat.Builder(this, channel).setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(resources.getQuantityString(R.plurals.upload_running, files, files))
-            .setContentText(percent?.let { getString(R.string.attach_workspace_percent, it) })
+            .setContentTitle(title)
+            .setContentText(percent?.let {
+                getString(if (kind == TransferKind.Uploads) R.string.attach_workspace_percent else R.string.transfer_percent, it)
+            })
             .setProgress(100, percent ?: 0, percent == null)
             .setCategory(NotificationCompat.CATEGORY_PROGRESS).setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOnlyAlertOnce(true).setOngoing(true).setContentIntent(open).build()

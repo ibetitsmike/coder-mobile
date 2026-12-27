@@ -2,6 +2,7 @@ package com.coder.agents.files
 
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -41,6 +42,40 @@ class FilesHostTest {
         val server = FileServer(this)
         val host = host(server, this, supported = false)
         assertFalse(host.supported)
+        host.close()
+    }
+
+    @Test fun `transfer files use an independent session`() = runTest {
+        val server = FileServer(this)
+        server.onRequest = { _, request -> response(request) }
+        val host = host(server, this)
+        host.start()
+        settle()
+        val transferFiles = host.newTransferFiles()
+        val listing = async { transferFiles.list("/work/app".encodeUtf8()) }
+        settle()
+        listing.await()
+        assertEquals(2, server.sockets.size)
+        transferFiles.close()
+        host.close()
+    }
+
+    @Test fun `opening a file retries a failed policy request`() = runTest {
+        val server = FileServer(this)
+        server.onRequest = { _, request -> response(request) }
+        var policyCalls = 0
+        val host = host(server, this) {
+            policyCalls++
+            if (policyCalls == 1) throw IOException("policy failed")
+            null
+        }
+        host.start()
+        settle()
+        assertNull(host.transfers)
+        host.openFile("/work/app/a".encodeUtf8(), entry("a"))
+        settle()
+        assertEquals(2, policyCalls)
+        assertEquals(Transfers.Allowed, host.transfers)
         host.close()
     }
 

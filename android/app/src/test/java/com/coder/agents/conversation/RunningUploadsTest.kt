@@ -39,4 +39,18 @@ class RunningUploadsTest {
         }
         RunningUploads.track(listOf(file(size = null), file("image/png"))) { assertNull(RunningUploads.files.value.percent()) }
     }
+
+    @Test fun `downloads and mixed transfers keep their kind and percentage`() = runBlocking {
+        val download = RunningUpload(sent = 50, size = 100, download = true)
+        RunningUploads.track(download) {
+            assertEquals(TransferKind.Downloads, RunningUploads.files.value.kind)
+            assertEquals(50, RunningUploads.files.value.percent())
+            RunningUploads.track(listOf(file(sent = 50, size = 100))) {
+                assertEquals(TransferKind.Both, RunningUploads.files.value.kind)
+                assertEquals(50, RunningUploads.files.value.percent())
+            }
+            assertEquals(TransferKind.Downloads, RunningUploads.files.value.kind)
+        }
+        assertTrue(RunningUploads.files.value.isEmpty())
+    }
 }

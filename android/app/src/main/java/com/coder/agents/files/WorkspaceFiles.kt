@@ -31,6 +31,9 @@ internal class WorkspaceFiles(private val open: () -> FileSession) {
         answeredSession = null
     }
 
+    /** A transfer gets its own session and close lifecycle, never the browser's. */
+    fun newSession(): WorkspaceFiles = WorkspaceFiles(open)
+
     suspend fun host(): FileHost = request { it.start() }
 
     suspend fun list(folder: ByteString): Listing = listing("ls", folder, listLimit, null, sort = true)
@@ -85,7 +88,9 @@ internal class WorkspaceFiles(private val open: () -> FileSession) {
             )
             val data = answer.data ?: throw IOException("File read returned no data")
             val bytes = data.toByteArray()
-            withContext(Dispatchers.IO) { sink.write(bytes) }
+            // Return target failures as values so coroutine stack recovery does not copy them.
+            val writeFailure = withContext(Dispatchers.IO) { runCatching { sink.write(bytes) }.exceptionOrNull() }
+            if (writeFailure != null) throw writeFailure
             checksum.update(bytes)
             done += bytes.size
             progress(done, before.size)
