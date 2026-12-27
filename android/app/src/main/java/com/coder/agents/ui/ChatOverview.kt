@@ -51,6 +51,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -98,6 +99,14 @@ internal class OverviewAttachments(
     private val all = files.map { it.source(owner, viewer) }
     /** Who added each file, or null when all have one source. */
     val sources = all.takeIf { it.distinct().size > 1 }
+    /** What the filter offers, null for all files. Empty when all files have one source. */
+    val choices: List<FileSource?> = if (sources == null) emptyList() else listOf(null) + FileSource.entries.filter { it in sources }
+
+    /** The chosen source, or null for all files once it has none left. */
+    fun active(chosen: FileSource?) = chosen?.takeIf { it in choices }
+
+    /** The indices in [files] that [source] added. */
+    fun listed(source: FileSource?) = files.indices.filter { source == null || all[it] == source }
 
     fun byOwner(index: Int) = (files[index].createdBy ?: owner) == owner
 }
@@ -167,6 +176,10 @@ internal fun ChatOverviewView(
     collapsed: CollapsedSections,
     onOrder: (List<OverviewSection>) -> Unit,
 ) {
+    var chosen by rememberSaveable { mutableStateOf<FileSource?>(null) }
+    val source = attachments.active(chosen)
+    // Files can be missing only because the earlier ones are still loading.
+    LaunchedEffect(source, attachments.complete) { if (attachments.complete) chosen = source }
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Summary(chat, cost)
@@ -182,13 +195,15 @@ internal fun ChatOverviewView(
                 SectionHeader(section, overview.title(section, attachments), closed, { collapsed.toggle(section) },
                     canMove = order != null && shown.size > 1,
                     up = order?.moving(section, -1, shown)?.let { { onOrder(it) } },
-                    down = order?.moving(section, 1, shown)?.let { { onOrder(it) } })
+                    down = order?.moving(section, 1, shown)?.let { { onOrder(it) } }) {
+                        if (section == OverviewSection.Attachments && !closed) SourceFilter(attachments, source) { chosen = it }
+                    }
                 if (!closed) SettingsGroup {
                     when (section) {
                         OverviewSection.Repositories -> Repositories(overview, onOpenGit)
                         OverviewSection.Branches -> Branches(overview, onOpenGit)
                         OverviewSection.Subagents -> Subagents(overview, onOpenChat)
-                        OverviewSection.Attachments -> Attachments(attachments, onRetry)
+                        OverviewSection.Attachments -> Attachments(attachments, source, onRetry)
                     }
                 }
             }
@@ -203,9 +218,17 @@ private val OverviewSection.label get() = when (this) {
     OverviewSection.Attachments -> R.string.overview_attachments
 }
 
+private val FileSource?.label get() = when (this) {
+    null -> R.string.overview_source_all
+    FileSource.You -> R.string.overview_source_you
+    FileSource.Team -> R.string.overview_source_team
+    FileSource.Agent -> R.string.overview_source_agent
+}
+
 @Composable
 private fun SectionHeader(section: OverviewSection, title: String, collapsed: Boolean, onToggle: () -> Unit,
-    canMove: Boolean, up: (() -> Unit)?, down: (() -> Unit)?) {
+    canMove: Boolean, up: (() -> Unit)?, down: (() -> Unit)?,
+    action: @Composable () -> Unit) {
     val colors = CoderTheme.colors
     val state = stringResource(if (collapsed) R.string.receipt_collapsed else R.string.receipt_expanded)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -217,6 +240,7 @@ private fun SectionHeader(section: OverviewSection, title: String, collapsed: Bo
             Chevron(!collapsed)
             Text(title, style = CoderTheme.type.label, color = colors.contentSecondary)
         }
+        action()
         if (canMove) Box {
             var open by remember { mutableStateOf(false) }
             IconButton(onClick = { open = true }) {
@@ -233,6 +257,41 @@ private fun SectionHeader(section: OverviewSection, title: String, collapsed: Bo
                         })
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun SourceFilter(attachments: OverviewAttachments, current: FileSource?, onChoose: (FileSource?) -> Unit) {
+    if (attachments.choices.isEmpty()) return
+    val label = stringResource(current.label)
+    val description = stringResource(R.string.overview_filter, label)
+    var open by remember { mutableStateOf(false) }
+    Box {
+        Row(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(8.dp))
+            .clickable(role = Role.DropdownList) { open = true }
+            .semantics { contentDescription = description }.padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Icon(painterResource(R.drawable.ic_filter), null, Modifier.size(16.dp),
+                tint = CoderTheme.colors.contentSecondary)
+            Text(label, Modifier.clearAndSetSemantics {}, style = CoderTheme.type.label,
+                color = CoderTheme.colors.contentSecondary)
+        }
+        AgentMenu(open, onDismissRequest = { open = false }) {
+            for (choice in attachments.choices) DropdownMenuItem(
+                text = { Text(stringResource(choice.label), style = CoderTheme.type.body) },
+                modifier = Modifier.semantics { selected = choice == current },
+                trailingIcon = {
+                    Row(verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (attachments.complete) Text(attachments.listed(choice).size.toString(),
+                            style = CoderTheme.type.bodySmall, color = CoderTheme.colors.contentSecondary)
+                        Box(Modifier.size(20.dp)) {
+                            if (choice == current) Icon(painterResource(R.drawable.ic_check), null, Modifier.size(20.dp))
+                        }
+                    }
+                },
+                onClick = { open = false; onChoose(choice) })
         }
     }
 }
@@ -421,18 +480,20 @@ private fun OverviewAttachments.caption(index: Int): String? = when (sources?.ge
 }
 
 @Composable
-private fun ColumnScope.Attachments(attachments: OverviewAttachments, onRetry: () -> Unit) {
+private fun ColumnScope.Attachments(attachments: OverviewAttachments, source: FileSource?, onRetry: () -> Unit) {
     val files = rememberStoredFiles(attachments.files.map { it.file })
     val open = rememberFileOpener()
     var expanded by rememberSaveable { mutableStateOf(false) }
-    val (pictures, others) = files.indices.partition { files[it].media.rasterImage }
+    val listed = if (files.isEmpty()) emptyList() else attachments.listed(source)
+    val (pictures, others) = listed.partition { files[it].media.rasterImage }
+    val shown = listed.map { files[it] }
     Gallery(if (expanded) pictures else pictures.take(collapsedPictures)) { index, size ->
-        Picture(files[index], size, attachments.sources?.get(index), attachments.caption(index)) { open(files, files[index]) }
+        Picture(files[index], size, attachments.sources?.get(index), attachments.caption(index)) { open(shown, files[index]) }
     }
     DividedRows(if (expanded) others else others.take(collapsedRows)) { index, _ ->
         val file = files[index]
         OverviewRow({ FileTile(file, rememberPreview(file, thumbnail = true), 32.dp) }, file.displayName(),
-            attachments.caption(index), onClick = { open(files, file) })
+            attachments.caption(index), onClick = { open(shown, files[index]) })
     }
     val hidden = maxOf(pictures.size - collapsedPictures, 0) + maxOf(others.size - collapsedRows, 0)
     ShowMore(expanded, hidden) { expanded = !expanded }
@@ -465,15 +526,7 @@ private fun Gallery(items: List<Int>, tile: @Composable (Int, Dp) -> Unit) {
 private fun Picture(file: ViewerFile, size: Dp, source: FileSource?, caption: String?, onClick: () -> Unit) {
     val description = stringResource(R.string.attach_view, file.displayName()) + (caption?.let { ", $it" } ?: "")
     val shape = RoundedCornerShape(8.dp)
-    val label = source?.let {
-        stringResource(
-            when (it) {
-                FileSource.You -> R.string.overview_source_you
-                FileSource.Team -> R.string.overview_source_team
-                FileSource.Agent -> R.string.overview_source_agent
-            }
-        )
-    }
+    val label = source?.let { stringResource(it.label) }
     Box(
         Modifier.size(size).clip(shape)
             .clickable(role = Role.Button, onClick = onClick)

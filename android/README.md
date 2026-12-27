@@ -337,7 +337,10 @@ workspace, repositories, branches, subagents and attachments. Each row opens
 what it names. Hold a pull request to open it in the browser or copy its link.
 Tap a section's heading to collapse it, which the app remembers
 for each chat. Branches start collapsed. The button beside a heading moves the
-section up or down, and the order is saved to your account. The **Git** tab lists tracked branches, pull requests and
+section up or down, and the order is saved to your account.
+When attachments come from more than one source, the filter beside their heading
+lists only yours, your team's or the agent's.
+The **Git** tab lists tracked branches, pull requests and
 working changes from a connected workspace. A chat reopens on the tab you used
 last. Tap a file to read its diff or
 open it directly from a file edit card. Changed words stand out within
