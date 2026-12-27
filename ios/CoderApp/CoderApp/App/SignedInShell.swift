@@ -281,6 +281,8 @@ struct SignedInShell: View {
             // A restart or update suspended between its stop and its start
             // continues on return (docs/10 screen 21).
             if old == .background, new != .background {
+                session.agentsList.setInFront(true)
+                session.chatStores.setInFront(true)
                 session.workspaceActions.resumePendingSequences()
                 Task { await session.proxies.refetchRegions() }
                 session.push?.sync()
@@ -292,6 +294,8 @@ struct SignedInShell: View {
                 session.defaultSchedule.refresh()
             }
             if new == .background {
+                session.agentsList.setInFront(false)
+                session.chatStores.setInFront(false)
                 recordForBackground()
                 let end = SignedInSession.beginBackgroundTask("Workspace schedule")
                 Task {

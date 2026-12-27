@@ -102,6 +102,9 @@ public final class AgentsListModel {
 
     /// The time rows and date sections are computed against.
     @ObservationIgnored public let clock: @MainActor () -> Date
+    /// When the app left the front, until the server is heard after the return. A connection that is lost while the app sleeps is noticed only later.
+    @ObservationIgnored private var leftFrontAt: Date?
+    @ObservationIgnored private var isInFront = true
     /// The server cannot be reached (DECISIONS.md P82). Not for a connection that dropped and comes back.
     public private(set) var isOffline = false
     /// The unfiltered rows come from the copy, and the server has not confirmed them since the app start.
@@ -199,6 +202,15 @@ public final class AgentsListModel {
             storedScopeLabel = scope.label
         }
         recentProjectIDs = scopeStore?.recentIDs ?? []
+    }
+
+    public func setInFront(_ value: Bool) {
+        if !value && isInFront { leftFrontAt = clock() }
+        isInFront = value
+    }
+
+    private func heardServer() {
+        if leftFrontAt != nil { leftFrontAt = isInFront ? nil : clock() }
     }
 
     // MARK: Lifecycle
@@ -532,6 +544,7 @@ public final class AgentsListModel {
     }
 
     private func listConfirmed(_ page: [Chat]) {
+        heardServer()
         isOffline = false
         isListSaved = false
         listConfirmedAt = clock()
@@ -590,6 +603,7 @@ public final class AgentsListModel {
                 guard let self else { return }
                 switch event {
                 case .open:
+                    heardServer()
                     let isReconnect = isWatchConnected == false
                     isWatchConnected = true
                     isOffline = false
@@ -599,6 +613,7 @@ public final class AgentsListModel {
                         onWatchReconnect?()
                     }
                 case .frame(let frame):
+                    heardServer()
                     guard let watchEvent = await Self.decode(frame.data) else { continue }
                     #if DEBUG
                     let span = StreamPerfSpans.begin()
@@ -613,7 +628,7 @@ public final class AgentsListModel {
                     onWatchEvent?(watchEvent)
                 case .disconnected(let schedule):
                     if isWatchConnected == true, listConfirmedAt != nil {
-                        listConfirmedAt = clock()
+                        listConfirmedAt = leftFrontAt ?? clock()
                     }
                     let wasOffline = isOffline
                     isWatchConnected = false

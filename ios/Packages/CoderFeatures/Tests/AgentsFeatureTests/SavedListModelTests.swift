@@ -3,6 +3,7 @@ import CoderModels
 import CoderRealtime
 import Foundation
 import QueryCache
+import Synchronization
 import Testing
 
 private final class Calls: @unchecked Sendable {
@@ -201,6 +202,84 @@ private final class Gate: Sendable {
         try await waitFor { model.isOffline }
         continuation.yield(disconnected())
         try await waitFor { !model.isOffline }
+    }
+
+    @Test func aLossNoticedAfterSleepKeepsTheLeavingTime() async throws {
+        let leaving = Date.now.addingTimeInterval(-5 * 60 * 60)
+        let clock = Mutex(leaving)
+        let (stream, continuation) = AsyncStream<RealtimeEvent>.makeStream()
+        let listed = chat("a")
+        let models = decodeFixture(OrganizationChatModelsResponse.self, [
+            "models": [], "providers": [], "unsupported_providers": [],
+        ])
+        let service = AgentsListService(
+            chats: { _, _ in [listed] },
+            projects: { [] },
+            organizations: { [] },
+            models: { _ in models },
+            watch: { stream }
+        )
+        let model = AgentsListModel(
+            cache: QueryCache(sleep: { _ in }),
+            service: service,
+            currentUserID: "me",
+            clock: { clock.withLock { $0 } }
+        )
+        model.start()
+        continuation.yield(.open)
+        try await waitFor { model.listConfirmedAt != nil && model.isWatchConnected == true }
+        model.setInFront(false)
+        let returned = leaving.addingTimeInterval(4 * 60 * 60)
+        clock.withLock { $0 = returned }
+        model.setInFront(true)
+        continuation.yield(disconnected())
+        try await waitFor { model.isWatchConnected == false }
+        let confirmed = try #require(model.listConfirmedAt)
+        #expect(abs(confirmed.timeIntervalSince(leaving)) < 1)
+        #expect(Date.now.timeIntervalSince(confirmed) >= 0)
+        #expect(Date.now.timeIntervalSince(confirmed) < 30 * 24 * 60 * 60)
+    }
+
+    @Test func theServerHeardAfterTheReturnCounts() async throws {
+        let leaving = Date.now.addingTimeInterval(-5 * 60 * 60)
+        let clock = Mutex(leaving)
+        let (stream, continuation) = AsyncStream<RealtimeEvent>.makeStream()
+        let listed = chat("a")
+        let models = decodeFixture(OrganizationChatModelsResponse.self, [
+            "models": [], "providers": [], "unsupported_providers": [],
+        ])
+        let service = AgentsListService(
+            chats: { _, _ in [listed] },
+            projects: { [] },
+            organizations: { [] },
+            models: { _ in models },
+            watch: { stream }
+        )
+        let model = AgentsListModel(
+            cache: QueryCache(sleep: { _ in }),
+            service: service,
+            currentUserID: "me",
+            clock: { clock.withLock { $0 } }
+        )
+        model.start()
+        continuation.yield(.open)
+        try await waitFor { model.listConfirmedAt != nil && model.isWatchConnected == true }
+        model.setInFront(false)
+        let returned = leaving.addingTimeInterval(4 * 60 * 60)
+        clock.withLock { $0 = returned }
+        model.setInFront(true)
+        let event: [String: Any] = [
+            "kind": "status_change",
+            "chat": chatObject(id: "a", updatedAt: stamp(Date.now)),
+        ]
+        let frame = String(decoding: try JSONSerialization.data(withJSONObject: event), as: UTF8.self)
+        continuation.yield(.frame(.text(frame)))
+        continuation.yield(disconnected())
+        try await waitFor { model.isWatchConnected == false }
+        let confirmed = try #require(model.listConfirmedAt)
+        #expect(abs(confirmed.timeIntervalSince(returned)) < 1)
+        #expect(Date.now.timeIntervalSince(confirmed) >= 0)
+        #expect(Date.now.timeIntervalSince(confirmed) < 30 * 24 * 60 * 60)
     }
 
     @Test func aListAnswerEndsOffline() async throws {

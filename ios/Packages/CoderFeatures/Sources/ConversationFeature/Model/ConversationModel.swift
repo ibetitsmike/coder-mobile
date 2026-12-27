@@ -122,6 +122,7 @@ public final class ChatStoreRegistry {
 
     private var entries: [String: Entry] = [:]
     private var running: [ObjectIdentifier: ConversationModel] = [:]
+    private var isInFront = true
     private var saving: [String: Task<Void, Never>] = [:]
     private var savingNumbers: [String: Int] = [:]
     private var refused: Set<String> = []
@@ -135,6 +136,12 @@ public final class ChatStoreRegistry {
 
     func started(_ model: ConversationModel) {
         running[ObjectIdentifier(model)] = model
+        model.setInFront(isInFront)
+    }
+
+    public func setInFront(_ value: Bool) {
+        isInFront = value
+        for model in running.values { model.setInFront(value) }
     }
 
     func ended(_ model: ConversationModel) {
@@ -236,6 +243,7 @@ public final class ConversationModel {
     @ObservationIgnored private let cache: QueryCache
     @ObservationIgnored private let registry: ChatStoreRegistry
     @ObservationIgnored private let copies: @MainActor () -> SavedCopies?
+    @ObservationIgnored private let clock: @MainActor () -> Date
     /// The chat's copy was written. The app adds the chat to the saved list.
     @ObservationIgnored public var onCopySaved: (@Sendable (Chat) async -> Void)?
     /// The chat stream opened (true) or closed (false). The server marks the
@@ -282,9 +290,12 @@ public final class ConversationModel {
     /// a write would only make an old copy look new.
     @ObservationIgnored private var isConfirmed = false
     @ObservationIgnored private var isConnected = false {
-        didSet { if oldValue && !isConnected { confirmedAt = .now } }
+        didSet { if oldValue && !isConnected { confirmedAt = leftFrontAt ?? clock() } }
     }
     private var confirmedAt: Date?
+    /// When the app left the front, until the server is heard after the return. A connection that is lost while the app sleeps is noticed only later.
+    @ObservationIgnored private var leftFrontAt: Date?
+    @ObservationIgnored private var isInFront = true
     @ObservationIgnored private var lastStatus: ChatStatus?
     @ObservationIgnored private var hasSaved = false
     /// The stream stopped after updates that do not decode (`streamFailure`).
@@ -301,13 +312,15 @@ public final class ConversationModel {
 
     public init(
         chatID: String, service: ConversationService, cache: QueryCache, registry: ChatStoreRegistry,
-        copies: @escaping @MainActor () -> SavedCopies? = { nil }
+        copies: @escaping @MainActor () -> SavedCopies? = { nil },
+        clock: @escaping @MainActor () -> Date = Date.init
     ) {
         self.chatID = chatID
         self.service = service
         self.cache = cache
         self.registry = registry
         self.copies = copies
+        self.clock = clock
     }
 
     private var chatKey: QueryKey { .chatEntity(chatID: chatID) }
@@ -325,6 +338,15 @@ public final class ConversationModel {
         }
     }
 
+    func setInFront(_ value: Bool) {
+        if !value && isInFront { leftFrontAt = clock() }
+        isInFront = value
+    }
+
+    private func heardServer() {
+        if leftFrontAt != nil { leftFrontAt = isInFront ? nil : clock() }
+    }
+
     /// Writes the chat as it is now. The task is not part of the visit, whose end would cancel it.
     @discardableResult
     public func saveCopy() -> Task<Void, Never>? {
@@ -334,7 +356,7 @@ public final class ConversationModel {
         var copiedChat = chat
         copiedChat.status = store.chatStatus ?? lastStatus ?? copiedChat.status
         let snapshot = copiedChat
-        let at = isConnected ? nil : confirmedAt
+        let at = isConnected ? leftFrontAt : confirmedAt
         hasSaved = true
         let name = copyName
         let copySaved = onCopySaved
@@ -716,7 +738,8 @@ public final class ConversationModel {
             let next = ChatStore(chatID: chatID)
             next.batch { $0.seed(page) }
             isConfirmed = true
-            confirmedAt = .now
+            heardServer()
+            confirmedAt = clock()
             registry.insert(next)
             adopt(next)
         } catch {
@@ -844,7 +867,8 @@ public final class ConversationModel {
                         if Task.isCancelled { break }
                         store.batch { $0.replaceHistory(with: page) }
                         isConfirmed = true
-                        confirmedAt = .now
+                        heardServer()
+                        confirmedAt = clock()
                         store.isFromAnotherBuild = false
                         store.savedAt = nil
                         historyWasReset(chatID: chatID)
@@ -880,6 +904,7 @@ public final class ConversationModel {
         for await event in events {
             switch event {
             case .open:
+                heardServer()
                 if controller.store.savedAt != nil { onStreamStart?() }
                 opened = true
                 // Only the newest page may replace a copy of another build, and an open socket shows that the server can be reached.
@@ -889,6 +914,7 @@ public final class ConversationModel {
                 onStreamConnection?(true)
                 if controller.store.savedAt != nil { confirmCopy(controller.store) }
             case .frame(let frame):
+                heardServer()
                 controller.handleFrame(frame.data)
                 if isStreamStopped { return (opened, false) }
             case .disconnected(let schedule):
