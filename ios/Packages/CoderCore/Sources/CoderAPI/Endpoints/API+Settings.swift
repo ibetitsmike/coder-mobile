@@ -15,6 +15,16 @@ extension API {
         APIRequest.json(.put, "/api/v2/users/me/preferences", body: request)
     }
 
+    /// Newer than the pinned commit (`coder/coder#32987`); `SavedDefaultSchedule` reads the body.
+    public static func getUserDefaultWorkspaceSchedule() -> APIRequest<[String: JSONValue]> {
+        APIRequest(method: .get, path: "/api/v2/users/me/workspace-schedule")
+    }
+
+    /// Newer than the pinned commit (`coder/coder#32987`); `SavedDefaultSchedule` reads the body.
+    public static func updateUserDefaultWorkspaceSchedule(_ body: [String: JSONValue]) -> APIRequest<[String: JSONValue]> {
+        APIRequest.json(.put, "/api/v2/users/me/workspace-schedule", body: body)
+    }
+
     /// `getUserChatCustomPrompt` (`api.ts:3976-3982`), `GET /api/v2/chats/config/user-prompt`.
     public static func getUserChatCustomPrompt() -> APIRequest<UserChatCustomPrompt> {
         APIRequest(method: .get, path: "/api/v2/chats/config/user-prompt")

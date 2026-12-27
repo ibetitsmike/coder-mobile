@@ -68,9 +68,6 @@ public struct SavedDefaultSchedule: Hashable, Sendable {
         }
         return result
     }
-
-    public static func == (lhs: Self, rhs: Self) -> Bool { lhs.body == rhs.body }
-    public func hash(into hasher: inout Hasher) { hasher.combine(body) }
 }
 
 extension AutostopForm {
