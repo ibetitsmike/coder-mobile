@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.coder.agents.conversation.RunningUpload
 import com.coder.agents.conversation.RunningUploads
+import java.io.File
 import java.io.IOException
 import java.io.OutputStream
 import kotlinx.coroutines.CancellationException
@@ -18,12 +19,15 @@ import okio.ByteString
 
 internal class FileNotSaved(cause: Throwable) : IOException(cause)
 
+internal data class ShareTarget(
+    val file: File,
+    val media: String,
+)
+
 internal class FileTransfer(
     val name: String,
-    val workspaceId: String,
-    val agentId: String,
-    val share: Boolean,
-) {
+    val share: ShareTarget? = null,
+) : RunningUpload {
     sealed interface State {
         data object Running : State
         data object Finished : State
@@ -37,6 +41,18 @@ internal class FileTransfer(
     var state by mutableStateOf<State>(State.Running)
         private set
 
+    override val sent: Long get() = done
+    override val size: Long? get() = total
+    override val download: Boolean = true
+
+    private var shareOpened = false
+    internal var cancellationRequested = false
+        private set
+
+    internal fun requestCancellation() {
+        cancellationRequested = true
+    }
+
     internal fun progress(done: Long, total: Long) {
         this.done = done
         this.total = total
@@ -44,6 +60,12 @@ internal class FileTransfer(
 
     internal fun finish(error: Exception?) {
         state = error?.let { State.Failed(it) } ?: State.Finished
+    }
+
+    internal fun takeShare(): FileTransfer? {
+        if (state != State.Finished || share == null || shareOpened) return null
+        shareOpened = true
+        return this
     }
 }
 
@@ -67,7 +89,6 @@ internal class FileTransfers(private val scope: CoroutineScope) {
         job = scope.launch {
             var target: TargetOutputStream? = null
             var failure: Exception? = null
-            val running = RunningUpload(size = null, download = true)
             try {
                 val output = withContext(Dispatchers.IO) {
                     try {
@@ -80,13 +101,8 @@ internal class FileTransfers(private val scope: CoroutineScope) {
                 }
                 val sink = TargetOutputStream(output)
                 target = sink
-                RunningUploads.track(running) {
-                    files.download(path, sink) { done, total ->
-                        transfer.progress(done, total)
-                        running.size = total
-                        running.sent = done
-                        RunningUploads.update(running)
-                    }
+                RunningUploads.track(transfer) {
+                    files.download(path, sink) { done, total -> transfer.progress(done, total) }
                 }
             } catch (e: CancellationException) {
                 failure = e
@@ -94,15 +110,21 @@ internal class FileTransfers(private val scope: CoroutineScope) {
                 failure = e
             } finally {
                 withContext(NonCancellable) {
+                    if (transfer.cancellationRequested) failure = CancellationException()
                     withContext(Dispatchers.IO) {
                         val closeFailure = runCatching { target?.close() }.exceptionOrNull()
                         if (failure == null && closeFailure != null) {
                             failure = closeFailure as? Exception ?: FileNotSaved(closeFailure)
                         }
                         if (failure != null) runCatching { discard() }
-                        runCatching { files.close() }
                     }
+                    // FileSession and its socket belong to the scope, not the IO dispatcher.
+                    runCatching { files.close() }
                     transfer.finish(failure)
+                    if (failure is CancellationException && current === transfer) {
+                        current = null
+                        job = null
+                    }
                 }
             }
         }
@@ -110,7 +132,28 @@ internal class FileTransfers(private val scope: CoroutineScope) {
     }
 
     fun cancel() {
-        if (current?.state is FileTransfer.State.Running) job?.cancel()
+        val transfer = current
+        if (transfer?.state is FileTransfer.State.Running) {
+            transfer.requestCancellation()
+            job?.cancel()
+        }
+    }
+
+    fun cancelShare() {
+        val transfer = current ?: return
+        if (transfer.share == null) return
+        if (transfer.state is FileTransfer.State.Running) cancel() else dismiss()
+    }
+
+    fun openFinishedShare(resumed: Boolean, open: (FileTransfer) -> Unit): Boolean {
+        if (!resumed) return false
+        val transfer = current?.takeShare() ?: return false
+        try {
+            open(transfer)
+        } finally {
+            if (current === transfer) dismiss()
+        }
+        return true
     }
 
     fun dismiss() {

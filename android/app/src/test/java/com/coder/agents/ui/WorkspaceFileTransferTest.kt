@@ -64,7 +64,7 @@ class WorkspaceFileTransferTest {
         assertFalse(workspaceFileActionsEnabled(null, null))
         assertFalse(workspaceFileActionsEnabled(Transfers.Blocked(TransferBlock.Deployment), null))
         assertTrue(workspaceFileActionsEnabled(Transfers.Allowed, null))
-        val running = FileTransfer("file.txt", "workspace", "agent", share = false)
+        val running = FileTransfer("file.txt")
         assertFalse(workspaceFileActionsEnabled(Transfers.Allowed, running))
         running.finish(null)
         assertTrue(workspaceFileActionsEnabled(Transfers.Allowed, running))

@@ -151,7 +151,7 @@ internal fun rememberFileOpener(): (List<ViewerFile>, ViewerFile) -> Unit {
     val viewer = LocalViewer.current
     if (viewer != null) return viewer::open
     var selection by remember { mutableStateOf<Selection.Files?>(null) }
-    selection?.let { AttachmentViewer(it.files, it.start) { selection = null } }
+    selection?.let { AttachmentViewer(it.files, it.start, dismiss = { selection = null }) }
     return { files, file -> selection = selection(files, file) }
 }
 

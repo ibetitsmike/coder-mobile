@@ -25,8 +25,7 @@ internal class FilesHost(
     private val files: WorkspaceFiles,
     private val policy: suspend (FileHost) -> TransferBlock?,
     private val scope: CoroutineScope,
-    val fileTransfers: FileTransfers = FileTransfers(scope),
-    private val transferFiles: () -> WorkspaceFiles = { files.newSession() },
+    val fileTransfers: FileTransfers,
 ) {
     var listing by mutableStateOf<Listing?>(null)
         private set
@@ -61,7 +60,7 @@ internal class FilesHost(
 
     suspend fun read(path: ByteString, limit: Int): ByteArray = files.read(path, limit)
 
-    fun newTransferFiles(): WorkspaceFiles = transferFiles()
+    fun newSession(): WorkspaceFiles = files.newSession()
 
     fun openFile(path: ByteString, entry: FileEntry) {
         if (transfers == null) requestPolicy()
@@ -244,6 +243,7 @@ internal class FilesHost(
     }
 
     fun close() {
+        fileTransfers.cancelShare()
         detaching?.cancel()
         detaching = null
         cancelJobs()

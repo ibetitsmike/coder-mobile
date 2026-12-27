@@ -2,6 +2,7 @@ package com.coder.agents.files
 
 import com.coder.agents.conversation.RunningUploads
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.IOException
 import java.io.OutputStream
 import kotlinx.coroutines.CancellationException
@@ -14,6 +15,7 @@ import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -23,7 +25,7 @@ class FileTransfersTest {
 
     @After fun reset() { RunningUploads.onBegin = {} }
 
-    private fun transfer(name: String = "file.txt") = FileTransfer(name, "workspace", "agent", share = false)
+    private fun transfer(name: String = "file.txt") = FileTransfer(name)
 
     private suspend fun await(transfer: FileTransfer) {
         withTimeout(5_000) {
@@ -34,6 +36,22 @@ class FileTransfersTest {
     private suspend fun awaitRead(server: FileServer) {
         withTimeout(5_000) {
             while (server.sockets.singleOrNull()?.data()?.any { fields(it).getOrNull(1) == "read" } != true) delay(10)
+        }
+    }
+
+    private fun FileServer.observeQuit(block: () -> Unit) {
+        val requests = onRequest
+        var watching = false
+        onRequest = { socket, request ->
+            if (!watching) {
+                watching = true
+                val send = socket.onSend
+                socket.onSend = { input ->
+                    if (input.getString("data") == "q quit\n") block()
+                    send?.invoke(input)
+                }
+            }
+            requests(socket, request)
         }
     }
 
@@ -87,6 +105,7 @@ class FileTransfersTest {
         transfers.cancel()
         await(transfer)
         assertTrue((transfer.state as FileTransfer.State.Failed).error is CancellationException)
+        assertNull(transfers.current)
         assertTrue(closed)
         assertEquals(1, discarded)
         assertTrue(server.sockets.single().cancellations > 0)
@@ -131,7 +150,7 @@ class FileTransfersTest {
             await(transfer)
             val error = (transfer.state as FileTransfer.State.Failed).error
             assertTrue(error is FileNotSaved)
-            assertSame(failure, error.cause)
+            assertTrue(generateSequence(error as Throwable?) { it.cause }.any { it === failure })
             assertTrue(closed)
             assertEquals(1, discarded)
         }
@@ -159,5 +178,76 @@ class FileTransfersTest {
         await(next)
         assertEquals(FileTransfer.State.Finished, next.state)
         assertSame(next, transfers.current)
+    }
+
+    @Test fun `session close runs on the transfer scope thread`() = runBlocking {
+        val server = server(this)
+        var closeThread: Thread? = null
+        server.observeQuit { closeThread = Thread.currentThread() }
+        val files = WorkspaceFiles(server::open)
+        val transfers = FileTransfers(this)
+        val transfer = transfer()
+        assertTrue(transfers.start(transfer, files, path, { ByteArrayOutputStream() }, {}))
+        await(transfer)
+        assertSame(Thread.currentThread(), closeThread)
+    }
+
+    @Test fun `finished share opens once after resume and dismisses`() = runBlocking {
+        val server = server(this)
+        val files = WorkspaceFiles(server::open)
+        val transfers = FileTransfers(this)
+        val transfer = FileTransfer("file.txt", ShareTarget(File("share.txt"), "text/plain"))
+        assertTrue(transfers.start(transfer, files, path, { ByteArrayOutputStream() }, {}))
+        await(transfer)
+        var opened = 0
+        assertFalse(transfers.openFinishedShare(resumed = false) { opened++ })
+        assertEquals(0, opened)
+        assertTrue(transfers.openFinishedShare(resumed = true) {
+            assertSame(transfer, it)
+            opened++
+        })
+        assertEquals(1, opened)
+        assertFalse(transfers.openFinishedShare(resumed = true) { opened++ })
+        assertEquals(1, opened)
+        assertNull(transfers.current)
+    }
+
+    @Test fun `closing the files host cancels a share but leaves a download`() = runBlocking {
+        fun hangingServer(): FileServer {
+            val server = FileServer(this)
+            server.onRequest = { _, request ->
+                if (fields(request)[1] == "at") atResponse(request, size = 1) else emptyList()
+            }
+            return server
+        }
+
+        val shareServer = hangingServer()
+        val shareTransfers = FileTransfers(this)
+        val shareHost = FilesHost("workspace", "agent", "Files", true,
+            WorkspaceFiles(shareServer::open), { null }, this, shareTransfers)
+        val share = FileTransfer("share.txt", ShareTarget(File("share.txt"), "text/plain"))
+        var shareDiscarded = 0
+        assertTrue(shareTransfers.start(share, shareHost.newSession(), path,
+            { ByteArrayOutputStream() }, { shareDiscarded++ }))
+        awaitRead(shareServer)
+        shareHost.close()
+        await(share)
+        assertNull(shareTransfers.current)
+        assertEquals(1, shareDiscarded)
+
+        val downloadServer = hangingServer()
+        val downloadTransfers = FileTransfers(this)
+        val downloadHost = FilesHost("workspace", "agent", "Files", true,
+            WorkspaceFiles(downloadServer::open), { null }, this, downloadTransfers)
+        val download = FileTransfer("download.txt")
+        assertTrue(downloadTransfers.start(download, downloadHost.newSession(), path,
+            { ByteArrayOutputStream() }, {}))
+        awaitRead(downloadServer)
+        downloadHost.close()
+        assertSame(download, downloadTransfers.current)
+        assertTrue(download.state is FileTransfer.State.Running)
+        downloadTransfers.cancel()
+        await(download)
+        assertNull(downloadTransfers.current)
     }
 }

@@ -39,6 +39,7 @@ import com.coder.agents.files.FileNotSaved
 import com.coder.agents.files.FileTransfer
 import com.coder.agents.files.FileTransfers
 import com.coder.agents.files.FilesHost
+import com.coder.agents.files.ShareTarget
 import com.coder.agents.files.TransferBlock
 import com.coder.agents.files.Transfers
 import com.coder.agents.ui.theme.CoderTheme
@@ -51,21 +52,11 @@ import okio.ByteString
 internal data class WorkspaceTransferRequest(
     val path: ByteString,
     val name: String,
-    val media: String,
 )
 
-internal data class PendingWorkspaceShare(
-    val request: WorkspaceTransferRequest,
-    val directory: File,
-    val file: File,
-    val transfer: FileTransfer,
-)
-
-/** Picker and chooser state survives a rotation with the files host. */
+/** Picker state survives a rotation with the files host. */
 internal class WorkspaceFileTransferUi {
     var pendingDownload by mutableStateOf<WorkspaceTransferRequest?>(null)
-    var pendingShare by mutableStateOf<PendingWorkspaceShare?>(null)
-    var shareOpened by mutableStateOf(false)
 }
 
 internal data class WorkspaceFileTransferActions(
@@ -117,7 +108,7 @@ internal fun transferFailureMessage(error: Exception): Int = when (error) {
     else -> R.string.files_transfer_stopped
 }
 
-private fun WorkspaceFile.transferRequest() = WorkspaceTransferRequest(path, name, media)
+private fun WorkspaceFile.transferRequest() = WorkspaceTransferRequest(path, name)
 
 @Composable
 internal fun rememberWorkspaceFileTransferActions(
@@ -125,11 +116,12 @@ internal fun rememberWorkspaceFileTransferActions(
     ui: WorkspaceFileTransferUi,
 ): WorkspaceFileTransferActions {
     val context = LocalContext.current
+    val application = context.applicationContext
     val picker = rememberLauncherForActivityResult(CreateDocument(unknownMedia)) { uri ->
         val pending = ui.pendingDownload ?: return@rememberLauncherForActivityResult
         ui.pendingDownload = null
         if (uri == null) return@rememberLauncherForActivityResult
-        startWorkspaceDownload(host, pending, uri, context)
+        startWorkspaceDownload(host, pending, uri, application)
     }
     val download: (WorkspaceFile) -> Unit = { file ->
         if (ui.pendingDownload == null) {
@@ -147,48 +139,33 @@ internal fun rememberWorkspaceFileTransferActions(
         }
     }
     val share: (WorkspaceFile, FilePreview?) -> Unit = { file, preview ->
-        if (ui.pendingShare == null) {
-            val request = file.transferRequest()
-            val directory = workspaceShareDirectory(context)
-            val target = File(directory, uploadName(request.name))
-            val transfer = FileTransfer(request.name, host.workspaceId, host.agentId, share = true)
-            val pending = PendingWorkspaceShare(
-                request.copy(media = workspaceShareMedia(file.media, preview)), directory, target, transfer,
-            )
-            ui.pendingShare = pending
-            ui.shareOpened = false
-            val started = host.fileTransfers.start(
-                transfer, host.newTransferFiles(), request.path,
-                open = {
-                    if (!directory.deleteRecursively() && directory.exists()) {
-                        throw IOException("Could not clear share directory")
-                    }
-                    if (!directory.mkdirs() && !directory.isDirectory) {
-                        throw IOException("Could not create share directory")
-                    }
-                    FileOutputStream(target)
-                },
-                discard = { directory.deleteRecursively() },
-            )
-            if (!started && ui.pendingShare === pending) ui.pendingShare = null
-        }
+        val request = file.transferRequest()
+        val directory = workspaceShareDirectory(application)
+        val target = File(directory, uploadName(request.name))
+        val transfer = FileTransfer(
+            request.name,
+            ShareTarget(target, workspaceShareMedia(file.media, preview)),
+        )
+        host.fileTransfers.start(
+            transfer, host.newSession(), request.path,
+            open = {
+                if (!directory.deleteRecursively() && directory.exists()) {
+                    throw IOException("Could not clear share directory")
+                }
+                if (!directory.mkdirs() && !directory.isDirectory) {
+                    throw IOException("Could not create share directory")
+                }
+                FileOutputStream(target)
+            },
+            discard = { directory.deleteRecursively() },
+        )
     }
+    val current = host.fileTransfers.current
+    val state = current?.state
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
-    val pendingShare = ui.pendingShare
-    val shareState = pendingShare?.transfer?.state
-    val currentTransfer = host.fileTransfers.current
-    LaunchedEffect(lifecycle, pendingShare, shareState, currentTransfer, ui.shareOpened) {
-        val pending = pendingShare ?: return@LaunchedEffect
-        if (shareState is FileTransfer.State.Failed ||
-            currentTransfer !== pending.transfer && shareState == FileTransfer.State.Finished) {
-            pending.directory.deleteRecursively()
-            if (ui.pendingShare === pending) ui.pendingShare = null
-            return@LaunchedEffect
-        }
-        if (lifecycle.isAtLeast(Lifecycle.State.RESUMED) && currentTransfer === pending.transfer &&
-            shareState == FileTransfer.State.Finished && !ui.shareOpened) {
-            ui.shareOpened = true
-            openWorkspaceShare(context, host, ui, pending)
+    LaunchedEffect(current, state, lifecycle) {
+        host.fileTransfers.openFinishedShare(lifecycle.isAtLeast(Lifecycle.State.RESUMED)) {
+            openWorkspaceShare(context, it)
         }
     }
     return remember(host, ui, context, picker) { WorkspaceFileTransferActions(download, share) }
@@ -208,9 +185,9 @@ private fun startWorkspaceDownload(
         Toast.makeText(context, context.getString(R.string.attach_download_failed, pending.name), Toast.LENGTH_LONG).show()
         return
     }
-    val transfer = FileTransfer(pending.name, host.workspaceId, host.agentId, share = false)
+    val transfer = FileTransfer(pending.name)
     val started = host.fileTransfers.start(
-        transfer, host.newTransferFiles(), pending.path,
+        transfer, host.newSession(), pending.path,
         open = {
             context.contentResolver.openOutputStream(uri, "wt") ?: throw IOException("Could not open document")
         },
@@ -223,23 +200,16 @@ private fun startWorkspaceDownload(
     if (!started) runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }
 }
 
-private fun openWorkspaceShare(
-    context: Context,
-    host: FilesHost,
-    ui: WorkspaceFileTransferUi,
-    pending: PendingWorkspaceShare,
-) {
+private fun openWorkspaceShare(context: Context, transfer: FileTransfer) {
+    val share = transfer.share ?: return
     try {
-        val uri = FileProvider.getUriForFile(context, "${context.packageName}.camera", pending.file)
-        val send = Intent(Intent.ACTION_SEND).setType(pending.request.media).putExtra(Intent.EXTRA_STREAM, uri)
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.camera", share.file)
+        val send = Intent(Intent.ACTION_SEND).setType(share.media).putExtra(Intent.EXTRA_STREAM, uri)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        send.clipData = ClipData.newRawUri(pending.request.name, uri)
+        send.clipData = ClipData.newRawUri(transfer.name, uri)
         context.startActivity(Intent.createChooser(send, context.getString(R.string.files_share)))
     } catch (_: Exception) {
-        pending.directory.deleteRecursively()
-    } finally {
-        if (ui.pendingShare === pending) ui.pendingShare = null
-        if (host.fileTransfers.current === pending.transfer) host.fileTransfers.dismiss()
+        share.file.parentFile?.deleteRecursively()
     }
 }
 
@@ -248,8 +218,8 @@ internal fun WorkspaceFileActions(
     file: WorkspaceFile,
     host: FilesHost,
     actions: WorkspaceFileTransferActions,
+    preview: FilePreview?,
 ) {
-    val preview = LocalViewerPreview.current
     if (!workspaceFileActionsShown(file, preview, host.transfers)) return
     val enabled = workspaceFileActionsEnabled(host.transfers, host.fileTransfers.current)
     val share = stringResource(R.string.files_share_name, file.displayName())
@@ -267,14 +237,18 @@ internal fun WorkspaceFileActions(
 }
 
 @Composable
-internal fun WorkspaceFileTransferStatus(host: FilesHost, modifier: Modifier = Modifier) {
-    val blocked = host.transfers as? Transfers.Blocked
-    val transfer = host.fileTransfers.current?.takeIf {
-        it.workspaceId == host.workspaceId && it.agentId == host.agentId
-    }
+internal fun WorkspaceFileTransferStatus(
+    host: FilesHost,
+    modifier: Modifier = Modifier,
+    showBlocked: Boolean = false,
+) {
+    val transfer = host.fileTransfers.current
     when {
-        blocked != null -> TransferNote(stringResource(transferBlockMessage(blocked.reason)), modifier)
         transfer != null -> FileTransferStatus(transfer, host.fileTransfers, modifier)
+        showBlocked -> {
+            val blocked = host.transfers as? Transfers.Blocked
+            if (blocked != null) TransferNote(stringResource(transferBlockMessage(blocked.reason)), modifier)
+        }
     }
 }
 
@@ -301,7 +275,7 @@ private fun FileTransferStatus(transfer: FileTransfer, transfers: FileTransfers,
 private fun RunningTransferStatus(transfer: FileTransfer, transfers: FileTransfers, modifier: Modifier) {
     val context = LocalContext.current
     val total = transfer.total
-    val title = if (total == null) stringResource(R.string.files_transfer_preparing, transfer.name)
+    val title = if (transfer.share != null) stringResource(R.string.files_transfer_preparing, transfer.name)
     else stringResource(R.string.files_transfer_downloading, transfer.name)
     val fraction = total?.takeIf { it > 0 }?.let { (transfer.done.toFloat() / it).coerceIn(0f, 1f) }
     Column(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),

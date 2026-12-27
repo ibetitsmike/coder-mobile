@@ -88,9 +88,7 @@ internal class WorkspaceFiles(private val open: () -> FileSession) {
             )
             val data = answer.data ?: throw IOException("File read returned no data")
             val bytes = data.toByteArray()
-            // Return target failures as values so coroutine stack recovery does not copy them.
-            val writeFailure = withContext(Dispatchers.IO) { runCatching { sink.write(bytes) }.exceptionOrNull() }
-            if (writeFailure != null) throw writeFailure
+            withContext(Dispatchers.IO) { sink.write(bytes) }
             checksum.update(bytes)
             done += bytes.size
             progress(done, before.size)

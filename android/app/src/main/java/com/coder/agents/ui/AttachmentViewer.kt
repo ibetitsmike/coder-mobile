@@ -71,20 +71,13 @@ private const val tapZoom = 2.5f
 private const val markdownLimit = 100_000
 private const val highlightLimit = 16 * 1024
 
-internal val LocalViewerPreview = compositionLocalOf<FilePreview?> { null }
-
 /** Shows one of `files` on the whole screen. A swipe goes to the next one. */
-@Composable
-internal fun AttachmentViewer(files: List<ViewerFile>, start: Int, dismiss: () -> Unit) {
-    AttachmentViewer(files, start, dismiss, actions = {}, footer = {})
-}
-
 @Composable
 internal fun AttachmentViewer(
     files: List<ViewerFile>,
     start: Int,
     dismiss: () -> Unit,
-    actions: @Composable () -> Unit = {},
+    actions: @Composable (FilePreview?) -> Unit = {},
     footer: @Composable () -> Unit = {},
 ) {
     val pager = rememberPagerState(start) { files.size }
@@ -111,7 +104,7 @@ internal fun AttachmentViewer(
                         dismiss()
                     }) { Text(stringResource(R.string.attach_inline)) }
                     if (!file.expired) DownloadButton(file, result)
-                    CompositionLocalProvider(LocalViewerPreview provides result) { actions() }
+                    actions(result)
                 }
                 HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), userScrollEnabled = !zoomed, pageSpacing = 16.dp) { page ->
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -119,7 +112,7 @@ internal fun AttachmentViewer(
                             onLoaded = { if (it == null) loaded.remove(page) else loaded[page] = it })
                     }
                 }
-                CompositionLocalProvider(LocalViewerPreview provides result) { footer() }
+                footer()
             }
         }
     }

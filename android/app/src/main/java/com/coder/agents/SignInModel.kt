@@ -190,12 +190,7 @@ internal class SignedIn(
                 read = { name -> application.assets.open(name).use { it.readBytes() } }, proxies = proxies)
             FilesHost(workspace.id, agent.id,
                 if (workspace.agents.size > 1) agent.name else workspace.name,
-                agent.hasFiles, files, { host -> transferBlock(session, workspace, host) }, scope,
-                fileTransfers = fileTransfers,
-                transferFiles = {
-                    workspaceFiles(session, workspace.id, agent.id, scope,
-                        read = { name -> application.assets.open(name).use { it.readBytes() } }, proxies = proxies)
-                })
+                agent.hasFiles, files, { host -> transferBlock(session, workspace, host) }, scope, fileTransfers)
         }
     private var experiments by mutableStateOf<Set<Any>?>(null)
     private val previewSupport = if (session.demo != null) null else PreviewSupport(session.account.id,

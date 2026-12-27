@@ -41,7 +41,11 @@ class RunningUploadsTest {
     }
 
     @Test fun `downloads and mixed transfers keep their kind and percentage`() = runBlocking {
-        val download = RunningUpload(sent = 50, size = 100, download = true)
+        val download = object : RunningUpload {
+            override val sent: Long = 50
+            override val size: Long? = 100
+            override val download: Boolean = true
+        }
         RunningUploads.track(download) {
             assertEquals(TransferKind.Downloads, RunningUploads.files.value.kind)
             assertEquals(50, RunningUploads.files.value.percent())
@@ -52,5 +56,15 @@ class RunningUploadsTest {
             assertEquals(TransferKind.Downloads, RunningUploads.files.value.kind)
         }
         assertTrue(RunningUploads.files.value.isEmpty())
+    }
+
+    @Test fun `upload progress is read from the source`() = runBlocking {
+        val draft = file(sent = 0, size = 100)
+        val source = requireNotNull(draft.source)
+        RunningUploads.track(listOf(draft)) {
+            assertEquals(0, RunningUploads.files.value.percent())
+            source.sent = 50
+            assertEquals(50, RunningUploads.files.value.percent())
+        }
     }
 }

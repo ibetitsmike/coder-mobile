@@ -105,8 +105,8 @@ internal fun FilesPage(host: FilesHost, onClose: () -> Unit) {
         val file = remember(host, opened, openedPath) { WorkspaceFile(openedPath, opened, host::read) }
         AttachmentViewer(
             listOf(file), 0, host::closeFile,
-            actions = { WorkspaceFileActions(file, host, transferActions) },
-            footer = { WorkspaceFileTransferStatus(host) },
+            actions = { preview -> WorkspaceFileActions(file, host, transferActions, preview) },
+            footer = { WorkspaceFileTransferStatus(host, showBlocked = true) },
         )
     }
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {

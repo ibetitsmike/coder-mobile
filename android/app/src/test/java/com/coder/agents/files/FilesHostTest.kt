@@ -27,7 +27,7 @@ class FilesHostTest {
         scope: TestScope,
         supported: Boolean = true,
         policy: suspend (FileHost) -> TransferBlock? = { null },
-    ) = FilesHost("workspace", "agent", "Files", supported, WorkspaceFiles(server::open), policy, scope)
+    ) = FilesHost("workspace", "agent", "Files", supported, WorkspaceFiles(server::open), policy, scope, FileTransfers(scope))
 
     private fun response(
         request: String,
@@ -51,7 +51,7 @@ class FilesHostTest {
         val host = host(server, this)
         host.start()
         settle()
-        val transferFiles = host.newTransferFiles()
+        val transferFiles = host.newSession()
         val listing = async { transferFiles.list("/work/app".encodeUtf8()) }
         settle()
         listing.await()
