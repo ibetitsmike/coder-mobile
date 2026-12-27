@@ -24,8 +24,9 @@ class FilesHostTest {
     private fun host(
         server: FileServer,
         scope: TestScope,
+        supported: Boolean = true,
         policy: suspend (FileHost) -> TransferBlock? = { null },
-    ) = FilesHost("workspace", "agent", "Files", WorkspaceFiles(server::open), policy, scope)
+    ) = FilesHost("workspace", "agent", "Files", supported, WorkspaceFiles(server::open), policy, scope)
 
     private fun response(
         request: String,
@@ -34,6 +35,13 @@ class FilesHostTest {
     ): List<String> {
         val folder = fields(request)[2].decodeBase64()!!.utf8()
         return listingResponse(request, entries, pwd = pwd ?: folder)
+    }
+
+    @Test fun `support is fixed when the host is created`() = runTest {
+        val server = FileServer(this)
+        val host = host(server, this, supported = false)
+        assertFalse(host.supported)
+        host.close()
     }
 
     @Test fun `start lists the agent folder and asks the policy once`() = runTest {
@@ -215,6 +223,40 @@ class FilesHostTest {
         assertNull(host.searched)
         assertEquals("", host.query)
         assertSame(listing, host.listing)
+        host.close()
+    }
+
+    @Test fun `refresh repeats a shown search instead of the folder list`() = runTest {
+        val server = FileServer(this)
+        var lists = 0
+        var finds = 0
+        server.onRequest = { _, request ->
+            when (fields(request)[1]) {
+                "ls" -> {
+                    lists++
+                    response(request)
+                }
+                "find" -> {
+                    finds++
+                    listingResponse(request, listOf(entry("result")), pwd = null)
+                }
+                else -> response(request)
+            }
+        }
+        val host = host(server, this)
+        host.start()
+        settle()
+        host.query = "needle"
+        host.search()
+        settle()
+        assertEquals(1, finds)
+        assertEquals(1, lists)
+        host.refresh()
+        settle()
+        assertEquals(2, finds)
+        assertEquals(1, lists)
+        assertEquals("needle", host.searched)
+        assertEquals(listOf("result"), host.results?.entries?.map { it.text })
         host.close()
     }
 

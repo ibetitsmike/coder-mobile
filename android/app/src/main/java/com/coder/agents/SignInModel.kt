@@ -55,6 +55,7 @@ import com.coder.agents.conversation.SettingsRows
 import com.coder.agents.conversation.SkillDirectory
 import com.coder.agents.demo.DemoServer
 import com.coder.agents.files.FilesHost
+import com.coder.agents.files.hasFiles
 import com.coder.agents.files.transferBlock
 import com.coder.agents.files.workspaceFiles
 import com.coder.agents.git.DiffStyle
@@ -187,7 +188,7 @@ internal class SignedIn(
                 read = { name -> application.assets.open(name).use { it.readBytes() } }, proxies = proxies)
             FilesHost(workspace.id, agent.id,
                 if (workspace.agents.size > 1) agent.name else workspace.name,
-                files, { host -> transferBlock(session, workspace, host) }, scope)
+                agent.hasFiles, files, { host -> transferBlock(session, workspace, host) }, scope)
         }
     private var experiments by mutableStateOf<Set<Any>?>(null)
     private val previewSupport = if (session.demo != null) null else PreviewSupport(session.account.id,

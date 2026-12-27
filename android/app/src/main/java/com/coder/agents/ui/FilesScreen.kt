@@ -16,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -67,16 +68,18 @@ internal fun filesMessage(failure: Exception): FilesMessage = when (failure) {
 }
 
 internal fun fileNameText(text: String): String = buildString(text.length) {
-    for (char in text) append(if (char.isISOControl() || char == '\u2028' || char == '\u2029') '�' else char)
+    for (char in text) append(if (char.isISOControl() || char == '\u2028' || char == '\u2029' ||
+        char in '\u202a'..'\u202e' || char in '\u2066'..'\u2069') '�' else char)
 }
 
 internal fun filesEntryClickable(entry: FileEntry): Boolean = entry.kind != FileKind.Other
 
 @Composable
-internal fun FilesPage(host: FilesHost, supported: Boolean, onClose: () -> Unit) {
+internal fun FilesPage(host: FilesHost, onClose: () -> Unit) {
+    val supported = host.supported
     val back = { if (!host.back()) onClose() }
     BackHandler(onBack = back)
-    LifecycleStartEffect(host, supported) {
+    LifecycleStartEffect(host) {
         if (supported) {
             host.attach()
             host.start()
@@ -86,7 +89,7 @@ internal fun FilesPage(host: FilesHost, supported: Boolean, onClose: () -> Unit)
         }
     }
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-        FilesBar(host, supported, back)
+        FilesBar(host, back)
         if (!supported) {
             Box(Modifier.weight(1f).fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
                 Text(stringResource(R.string.files_unsupported), style = CoderTheme.type.body,
@@ -97,12 +100,10 @@ internal fun FilesPage(host: FilesHost, supported: Boolean, onClose: () -> Unit)
         val shown = host.results ?: host.listing
         if (shown == null) {
             val failure = host.failure
-            val searchFailure = host.searchFailure
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 when {
                     host.loading -> CoderSpinner()
                     failure != null -> FilesError(failure, host::retry, Modifier.fillMaxWidth())
-                    searchFailure != null -> FilesError(searchFailure, host::search, Modifier.fillMaxWidth())
                     else -> CoderSpinner()
                 }
             }
@@ -113,7 +114,8 @@ internal fun FilesPage(host: FilesHost, supported: Boolean, onClose: () -> Unit)
 }
 
 @Composable
-private fun FilesBar(host: FilesHost, supported: Boolean, onBack: () -> Unit) {
+private fun FilesBar(host: FilesHost, onBack: () -> Unit) {
+    val supported = host.supported
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onBack) {
             Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back))
@@ -144,6 +146,7 @@ private fun FilesBrowser(host: FilesHost, listing: Listing, modifier: Modifier) 
     }
     val listState = remember(listing.folder, host.searched) { LazyListState() }
     val folder = listing.folder
+    val focusManager = LocalFocusManager.current
     Column(modifier) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = host::up, enabled = folder.parent() != null) {
@@ -156,7 +159,10 @@ private fun FilesBrowser(host: FilesHost, listing: Listing, modifier: Modifier) 
             host.query = value
             if (value.isEmpty()) host.cancelSearch()
         }, stringResource(R.string.files_search_placeholder),
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), onGo = host::search)
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), onGo = {
+                host.search()
+                focusManager.clearFocus()
+            })
         host.failure?.let { FilesError(it, host::retry, Modifier.fillMaxWidth()) }
         host.searchFailure?.let { FilesError(it, host::search, Modifier.fillMaxWidth()) }
         if (host.searching) {

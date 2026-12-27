@@ -6,7 +6,6 @@ import androidx.compose.runtime.setValue
 import com.coder.agents.terminal.idleDetach
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -22,6 +21,7 @@ internal class FilesHost(
     val workspaceId: String,
     val agentId: String,
     val title: String,
+    val supported: Boolean,
     private val files: WorkspaceFiles,
     private val policy: suspend (FileHost) -> TransferBlock?,
     private val scope: CoroutineScope,
@@ -75,6 +75,10 @@ internal class FilesHost(
 
     fun refresh() {
         requestPolicy()
+        if (searched != null) {
+            search()
+            return
+        }
         val current = listing
         if (current == null) {
             start()
@@ -117,27 +121,19 @@ internal class FilesHost(
         searched = text
         searchFailure = null
         searching = true
-        val job = scope.launch(start = CoroutineStart.LAZY) {
-            val current = coroutineContext[Job]!!
+        searchJob = scope.launch {
             try {
                 val value = files.find(folder, text)
-                if (searchJob !== current || !current.isActive) return@launch
                 results = value
                 searchFailure = null
                 searching = false
-                searchJob = null
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (searchJob === current && current.isActive) {
-                    searchFailure = e
-                    searching = false
-                    searchJob = null
-                }
+                searchFailure = e
+                searching = false
             }
         }
-        searchJob = job
-        job.start()
     }
 
     fun cancelSearch() {
@@ -146,7 +142,6 @@ internal class FilesHost(
 
     private fun stopSearch(clearQuery: Boolean) {
         searchJob?.cancel()
-        searchJob = null
         results = null
         searched = null
         searchFailure = null
@@ -159,63 +154,53 @@ internal class FilesHost(
         loading = true
         failure = null
         retryLoad = retry
-        val job = scope.launch(start = CoroutineStart.LAZY) {
-            val current = coroutineContext[Job]!!
+        listJob = scope.launch {
             try {
                 val host = fileHost ?: files.host()
-                if (listJob !== current || !current.isActive) return@launch
                 if (fileHost == null) {
                     fileHost = host
                     requestPolicy()
                 }
                 val value = files.list(folder ?: host.folder)
-                if (listJob !== current || !current.isActive) return@launch
                 onSuccess(value)
-                if (listJob === current && current.isActive) {
-                    loading = false
-                    retryLoad = null
-                    listJob = null
-                }
+                loading = false
+                retryLoad = null
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (listJob === current && current.isActive) {
-                    failure = e
-                    loading = false
-                    listJob = null
-                }
+                failure = e
+                loading = false
             }
         }
-        listJob = job
-        job.start()
     }
 
     private fun cancelList() {
         listJob?.cancel()
-        listJob = null
         loading = false
         retryLoad = null
     }
 
     private fun requestPolicy() {
-        if (transfers != null || policyJob != null) return
+        if (transfers != null || policyJob?.isActive == true) return
         val host = fileHost ?: return
-        val job = scope.launch(start = CoroutineStart.LAZY) {
-            val current = coroutineContext[Job]!!
+        policyJob = scope.launch {
             try {
-                if (policyJob !== current || !current.isActive) return@launch
                 val reason = policy(host)
-                if (policyJob !== current || !current.isActive) return@launch
                 transfers = reason?.let { Transfers.Blocked(it) } ?: Transfers.Allowed
-                policyJob = null
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                if (policyJob === current && current.isActive) policyJob = null
             }
         }
-        policyJob = job
-        job.start()
+    }
+
+    private fun cancelJobs() {
+        listJob?.cancel()
+        searchJob?.cancel()
+        policyJob?.cancel()
+        loading = false
+        searching = false
+        retryLoad = null
     }
 
     // The windows that show it. One can attach before the other lets go.
@@ -231,14 +216,7 @@ internal class FilesHost(
         detaching = scope.launch {
             delay(idleDetach)
             detaching = null
-            listJob?.cancel()
-            searchJob?.cancel()
-            policyJob?.cancel()
-            listJob = null
-            searchJob = null
-            policyJob = null
-            loading = false
-            retryLoad = null
+            cancelJobs()
             stopSearch(clearQuery = false)
             files.close()
         }
@@ -247,15 +225,7 @@ internal class FilesHost(
     fun close() {
         detaching?.cancel()
         detaching = null
-        listJob?.cancel()
-        searchJob?.cancel()
-        policyJob?.cancel()
-        listJob = null
-        searchJob = null
-        policyJob = null
-        loading = false
-        searching = false
-        retryLoad = null
+        cancelJobs()
         files.close()
     }
 }

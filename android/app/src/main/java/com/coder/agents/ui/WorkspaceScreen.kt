@@ -31,7 +31,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.coder.agents.R
 import com.coder.agents.auth.HttpFailure
-import com.coder.agents.files.hasFiles
 import com.coder.agents.ui.theme.CoderTheme
 import com.coder.agents.workspaces.*
 import java.time.Instant
@@ -239,9 +238,7 @@ internal fun WorkspaceScreen(
         }
     }
     controller.files?.let { host ->
-        val workspace = (rows + listOfNotNull(linked)).firstOrNull { row -> row.agents.any { it.id == host.agentId } }
-        val agent = workspace?.agents?.first { it.id == host.agentId }
-        FilesPage(host, agent?.hasFiles == true, controller::closeFiles)
+        FilesPage(host, controller::closeFiles)
         return
     }
     controller.terminal?.let { host ->
