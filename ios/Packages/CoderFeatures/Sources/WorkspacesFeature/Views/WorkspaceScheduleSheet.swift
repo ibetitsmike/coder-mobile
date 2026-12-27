@@ -10,6 +10,7 @@ struct WorkspaceScheduleSheet: View {
     let onSaved: (WorkspaceScheduleModel.Saved) -> Void
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @FocusState private var isEditingHours: Bool
 
     private static let calendar: Calendar = {
         var calendar = Calendar(identifier: .gregorian)
@@ -168,8 +169,11 @@ struct WorkspaceScheduleSheet: View {
             if model.autostop.isOn {
                 LabeledContent(L10n.string("schedule.form.hours")) {
                     TextField("", text: $model.autostop.hours).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
-                    .accessibilityLabel(L10n.string("schedule.form.hours"))
+                    .frame(maxWidth: 72)
+                    .focused($isEditingHours)
                 }
+                .contentShape(Rectangle())
+                .onTapGesture { isEditingHours = true }
                 if model.stopProblem == nil, let ttl = model.autostop.ttl {
                     Text(L10n.format("schedule.form.stopAfter", Self.duration(ttl))).coderTextStyle(.caption).foregroundStyle(CoderColor.contentSecondary)
                 }
