@@ -24,6 +24,8 @@ internal interface ChatSource : ProjectFormSource, ProjectSkillSource, ProjectIn
     suspend fun workspaceName(chat: ChatSummary): String?
     suspend fun archivePlan(chat: ChatSummary): ArchivePlan
     suspend fun page(query: ChatQuery, offset: Int): ChatPage
+    /** What the phone keeps of this list, or null. */
+    suspend fun saved(query: ChatQuery): SavedChatList? = null
     suspend fun projects(): List<ChatProject>
     // The organizations the create project form offers (GET /api/v2/organizations).
     suspend fun organizations(): List<Organization>
@@ -40,6 +42,7 @@ internal class DeploymentChats(
     private val session: Session,
     private val observe: (ChatSummary, String?) -> Unit,
     private val sockets: WebSocket.Factory = coderHttp,
+    private val savedChats: SavedChats? = null,
     private val onArchived: suspend (String) -> Unit = {},
 ) : ChatSource {
     override val origin = session.account.origin
@@ -69,8 +72,12 @@ internal class DeploymentChats(
 
     override suspend fun archivePlan(chat: ChatSummary) = builds.archivePlan(requireNotNull(chat.workspaceId), chat.createdAt)
 
+    override suspend fun saved(query: ChatQuery): SavedChatList? =
+        if (query.saved) savedChats?.load() else null
+
     override suspend fun page(query: ChatQuery, offset: Int): ChatPage {
         val body = session.get(query.url(origin, offset))
+        if (query.saved && offset == 0) savedChats?.savePage(body)
         val page = withContext(Dispatchers.Default) {
             decodeChatPage(body, search = query.search.isNotBlank(), archived = query.filters.archived)
         }

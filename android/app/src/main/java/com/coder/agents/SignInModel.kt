@@ -34,6 +34,7 @@ import com.coder.agents.chats.ChatQuery
 import com.coder.agents.chats.DeploymentChats
 import com.coder.agents.chats.ProjectPins
 import com.coder.agents.chats.ProjectScopeStore
+import com.coder.agents.chats.SavedChats
 import com.coder.agents.conversation.ChatDraftStore
 import com.coder.agents.conversation.Composer
 import com.coder.agents.conversation.ConversationFeed
@@ -190,11 +191,13 @@ internal class SignedIn(
     val workspaceLogs = WorkspaceToolLogs(session, builds)
     val alerts = if (session.demo == null) AgentAlerts(application, session, prefs, scope, home.workspaces) else null
     private val shares = ShareTargets(application)
+    private val copies = if (session.demo != null) null else SavedCopies.of(application, session.account)
+    private val savedChats = copies?.let { SavedChats(it) }
     val chats = DeploymentChats(session, { chat, kind -> alerts?.observe(chat, kind) },
+        savedChats = savedChats,
         onArchived = { shares.forget(session.account.windowKey, it) })
     val pins = ProjectPins(session)
     private val drafts = ConcurrentHashMap<String, Composer>()
-    private val copies = if (session.demo != null) null else SavedCopies.of(application, session.account)
     val copiesUnavailable: StateFlow<Boolean> = copies?.unavailable ?: MutableStateFlow(false)
     // The chats used last, which is the order of the map.
     private val feeds = LinkedHashMap<String, ConversationFeed>(16, 0.75f, true)
@@ -233,6 +236,7 @@ internal class SignedIn(
 
     fun conversation(id: String): ConversationFeed = feeds[id] ?: ConversationFeed(session, id, drafts = drafts, preference = read,
         save = save, proxies = proxies, skillDirectory = skills, savedDrafts = savedDrafts, copies = copies, writes = writes,
+        onCopied = { savedChats?.opened(it) },
         costVisible = chats::showsCost, chatCost = chats::chatCost,
         terminalFor = terminalFor, portProtocol = portProtocol, diffStyle = diffStyle, recentModels = recentModels, favoriteModels = favoriteModels, previewSupport = previewSupport, uploadScope = scope).also {
         // A chat that a window shows stays, or that window and the next one to open it would each have their own.
