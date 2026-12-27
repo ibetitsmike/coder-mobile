@@ -1,0 +1,480 @@
+{
+  "nonce": "0123456789abcdef",
+  "command": "exec /bin/sh -c 'stty raw -echo && printf \"%s load\\n\" \"$1\" && eval \"$(head -c \"$2\")\"' coder-mobile-files {nonce} {length}",
+  "load": "0123456789abcdef load",
+  "ready": {
+    "line": "0123456789abcdef ready L3Jvb3Q= L3dvcmsvYXBw ZmFsc2U=",
+    "home": "/root",
+    "folder": "/work/app",
+    "blockFileTransfer": "false"
+  },
+  "missing": {
+    "line": "0123456789abcdef missing stat",
+    "tool": "stat"
+  },
+  "cases": [
+    {
+      "case": "two names that look the same as text",
+      "request": "0123456789abcdef-1 ls L3dvcmsvcmF3 5001",
+      "answer": [
+        "0123456789abcdef-1 pwd L3dvcmsvcmF3",
+        "0123456789abcdef-1 names Li9h77+9AC4vYf8A",
+        "0123456789abcdef-1 kinds ff",
+        "0123456789abcdef-1 stats ODFhNCAwIDE3NjczMjMwNDUKODFhNCAwIDE3NjczMjMwNDUK",
+        "0123456789abcdef-1 end ok "
+      ],
+      "result": {
+        "end": "ok",
+        "path": "/work/raw",
+        "entries": [
+          {
+            "name": "a�",
+            "bytes": "Ye+/vQ==",
+            "kind": "file",
+            "link": false,
+            "size": 0,
+            "modified": 1767323045
+          },
+          {
+            "name": "a�",
+            "bytes": "Yf8=",
+            "kind": "file",
+            "link": false,
+            "size": 0,
+            "modified": 1767323045
+          }
+        ]
+      }
+    },
+    {
+      "case": "a path with two slashes in front",
+      "request": "0123456789abcdef-2 ls Ly93b3Jr 5001",
+      "answer": [
+        "0123456789abcdef-2 end failed "
+      ],
+      "result": {
+        "end": "failed"
+      }
+    },
+    {
+      "case": "a folder with links, a pipe and odd names",
+      "request": "0123456789abcdef-3 ls L3dvcmsvYXBw 5001",
+      "answer": [
+        "0123456789abcdef-3 pwd L3dvcmsvYXBw",
+        "0123456789abcdef-3 names Li8uaGlkZGVuAC4vUkVBRE1FLm1kAC4vYSBiAC4vYnJva2VuAC4vZW1wdHkALi9uZXcKbGluZQAuL3BpcGUALi9yZWFkAC4vc291cmNlAC4vc3JjAC4vw7xuw68udHh0AA==",
+        "0123456789abcdef-3 kinds fffOdfoFDdf",
+        "0123456789abcdef-3 stats ODFhNCAwIDE3NjczMjMwNDUKODFlZCA2IDE3NjczMjMwNDUKODFhNCAwIDE3NjczMjMwNDUKYTFmZiA0IDE3NjczMjMwNDUKNDFlZCA0MDk2IDE3NjczMjMwNDUKODFhNCAxIDE3NjczMjMwNDUKMTFhNCAwIDE3NjczMjMwNDUKYTFmZiA5IDE3NjczMjMwNDUKYTFmZiAzIDE3NjczMjMwNDUKNDFlZCA0MDk2IDE3NjczMjMwNDUKODFhNCAwIDE3NjczMjMwNDUK",
+        "0123456789abcdef-3 end ok "
+      ],
+      "result": {
+        "end": "ok",
+        "path": "/work/app",
+        "entries": [
+          {
+            "name": ".hidden",
+            "bytes": "LmhpZGRlbg==",
+            "kind": "file",
+            "link": false,
+            "size": 0,
+            "modified": 1767323045
+          },
+          {
+            "name": "README.md",
+            "bytes": "UkVBRE1FLm1k",
+            "kind": "file",
+            "link": false,
+            "size": 6,
+            "modified": 1767323045
+          },
+          {
+            "name": "a b",
+            "bytes": "YSBi",
+            "kind": "file",
+            "link": false,
+            "size": 0,
+            "modified": 1767323045
+          },
+          {
+            "name": "broken",
+            "bytes": "YnJva2Vu",
+            "kind": "other",
+            "link": true,
+            "size": 4,
+            "modified": 1767323045
+          },
+          {
+            "name": "empty",
+            "bytes": "ZW1wdHk=",
+            "kind": "folder",
+            "link": false,
+            "size": 4096,
+            "modified": 1767323045
+          },
+          {
+            "name": "new\nline",
+            "bytes": "bmV3CmxpbmU=",
+            "kind": "file",
+            "link": false,
+            "size": 1,
+            "modified": 1767323045
+          },
+          {
+            "name": "pipe",
+            "bytes": "cGlwZQ==",
+            "kind": "other",
+            "link": false,
+            "size": 0,
+            "modified": 1767323045
+          },
+          {
+            "name": "read",
+            "bytes": "cmVhZA==",
+            "kind": "file",
+            "link": true,
+            "size": 9,
+            "modified": 1767323045
+          },
+          {
+            "name": "source",
+            "bytes": "c291cmNl",
+            "kind": "folder",
+            "link": true,
+            "size": 3,
+            "modified": 1767323045
+          },
+          {
+            "name": "src",
+            "bytes": "c3Jj",
+            "kind": "folder",
+            "link": false,
+            "size": 4096,
+            "modified": 1767323045
+          },
+          {
+            "name": "ünï.txt",
+            "bytes": "w7xuw68udHh0",
+            "kind": "file",
+            "link": false,
+            "size": 0,
+            "modified": 1767323045
+          }
+        ]
+      }
+    },
+    {
+      "case": "an empty folder",
+      "request": "0123456789abcdef-4 ls L3dvcmsvYXBwL2VtcHR5 5001",
+      "answer": [
+        "0123456789abcdef-4 pwd L3dvcmsvYXBwL2VtcHR5",
+        "0123456789abcdef-4 names ",
+        "0123456789abcdef-4 kinds ",
+        "0123456789abcdef-4 stats ",
+        "0123456789abcdef-4 end ok "
+      ],
+      "result": {
+        "end": "ok",
+        "path": "/work/app/empty",
+        "entries": []
+      }
+    },
+    {
+      "case": "only the first two entries",
+      "request": "0123456789abcdef-5 ls L3dvcmsvYXBw 2",
+      "answer": [
+        "0123456789abcdef-5 pwd L3dvcmsvYXBw",
+        "0123456789abcdef-5 names Li8uaGlkZGVuAC4vUkVBRE1FLm1kAA==",
+        "0123456789abcdef-5 kinds ff",
+        "0123456789abcdef-5 stats ODFhNCAwIDE3NjczMjMwNDUKODFlZCA2IDE3NjczMjMwNDUK",
+        "0123456789abcdef-5 end ok "
+      ],
+      "result": {
+        "end": "ok",
+        "path": "/work/app",
+        "entries": [
+          {
+            "name": ".hidden",
+            "bytes": "LmhpZGRlbg==",
+            "kind": "file",
+            "link": false,
+            "size": 0,
+            "modified": 1767323045
+          },
+          {
+            "name": "README.md",
+            "bytes": "UkVBRE1FLm1k",
+            "kind": "file",
+            "link": false,
+            "size": 6,
+            "modified": 1767323045
+          }
+        ]
+      }
+    },
+    {
+      "case": "a folder that is gone",
+      "request": "0123456789abcdef-6 ls L3dvcmsvbm9wZQ== 5001",
+      "answer": [
+        "0123456789abcdef-6 end gone "
+      ],
+      "result": {
+        "end": "gone"
+      }
+    },
+    {
+      "case": "a search for main, whatever the case",
+      "request": "0123456789abcdef-7 find L3dvcmsvYXBw 501 Kk1BSU4q",
+      "answer": [
+        "0123456789abcdef-7 names Li9zcmMvbWFpbi5nbwA=",
+        "0123456789abcdef-7 kinds f",
+        "0123456789abcdef-7 stats ODFhNCAxMyAxNzY3MzIzMDQ1Cg==",
+        "0123456789abcdef-7 end ok "
+      ],
+      "result": {
+        "end": "ok",
+        "entries": [
+          {
+            "name": "src/main.go",
+            "bytes": "c3JjL21haW4uZ28=",
+            "kind": "file",
+            "link": false,
+            "size": 13,
+            "modified": 1767323045
+          }
+        ]
+      }
+    },
+    {
+      "case": "a file",
+      "request": "0123456789abcdef-8 at L3dvcmsvYXBwL1JFQURNRS5tZA==",
+      "answer": [
+        "0123456789abcdef-8 names L3dvcmsvYXBwL1JFQURNRS5tZAA=",
+        "0123456789abcdef-8 kinds f",
+        "0123456789abcdef-8 stats ODFlZCA2IDE3NjczMjMwNDUK",
+        "0123456789abcdef-8 end ok "
+      ],
+      "result": {
+        "end": "ok",
+        "entries": [
+          {
+            "name": "/work/app/README.md",
+            "bytes": "L3dvcmsvYXBwL1JFQURNRS5tZA==",
+            "kind": "file",
+            "link": false,
+            "size": 6,
+            "modified": 1767323045
+          }
+        ]
+      }
+    },
+    {
+      "case": "a link to a file",
+      "request": "0123456789abcdef-9 at L3dvcmsvYXBwL3JlYWQ=",
+      "answer": [
+        "0123456789abcdef-9 names L3dvcmsvYXBwL3JlYWQA",
+        "0123456789abcdef-9 kinds F",
+        "0123456789abcdef-9 stats YTFmZiA5IDE3NjczMjMwNDUK",
+        "0123456789abcdef-9 target ODFlZCA2IDE3NjczMjMwNDUK",
+        "0123456789abcdef-9 end ok "
+      ],
+      "result": {
+        "end": "ok",
+        "entries": [
+          {
+            "name": "/work/app/read",
+            "bytes": "L3dvcmsvYXBwL3JlYWQ=",
+            "kind": "file",
+            "link": true,
+            "size": 9,
+            "modified": 1767323045
+          }
+        ],
+        "target": {
+          "size": 6,
+          "modified": 1767323045
+        }
+      }
+    },
+    {
+      "case": "the first block of a file",
+      "request": "0123456789abcdef-10 read L3dvcmsvYXBwL1JFQURNRS5tZA== 262144 0",
+      "answer": [
+        "0123456789abcdef-10 data aGVsbG8K",
+        "0123456789abcdef-10 end ok "
+      ],
+      "result": {
+        "end": "ok",
+        "text": "hello\n"
+      }
+    },
+    {
+      "case": "the block after the end",
+      "request": "0123456789abcdef-11 read L3dvcmsvYXBwL1JFQURNRS5tZA== 262144 1",
+      "answer": [
+        "0123456789abcdef-11 data ",
+        "0123456789abcdef-11 end ok "
+      ],
+      "result": {
+        "end": "ok",
+        "text": ""
+      }
+    },
+    {
+      "case": "a folder cannot be read",
+      "request": "0123456789abcdef-12 read L3dvcmsvYXBwL3NyYw== 262144 0",
+      "answer": [
+        "0123456789abcdef-12 end failed "
+      ],
+      "result": {
+        "end": "failed"
+      }
+    },
+    {
+      "case": "a checksum",
+      "request": "0123456789abcdef-13 sum L3dvcmsvYXBwL1JFQURNRS5tZA==",
+      "answer": [
+        "0123456789abcdef-13 sum 3015617425 6",
+        "0123456789abcdef-13 end ok "
+      ],
+      "result": {
+        "end": "ok",
+        "sum": "3015617425 6"
+      }
+    },
+    {
+      "case": "the content of a folder is counted",
+      "request": "0123456789abcdef-14 count L3dvcmsvYXBw c3Jj 1001",
+      "answer": [
+        "0123456789abcdef-14 count 1",
+        "0123456789abcdef-14 end ok "
+      ],
+      "result": {
+        "end": "ok",
+        "count": 1
+      }
+    },
+    {
+      "case": "the home folder is refused",
+      "request": "0123456789abcdef-15 rm Lw== cm9vdA==",
+      "answer": [
+        "0123456789abcdef-15 end home "
+      ],
+      "result": {
+        "end": "home"
+      }
+    },
+    {
+      "case": "a path that leads through a link",
+      "request": "0123456789abcdef-16 rm L3dvcmsvYXBwL3NvdXJjZQ== bWFpbi5nbw==",
+      "answer": [
+        "0123456789abcdef-16 end moved "
+      ],
+      "result": {
+        "end": "moved"
+      }
+    },
+    {
+      "case": "a name that is a path",
+      "request": "0123456789abcdef-17 rm L3dvcms= Li4vd29yaw==",
+      "answer": [
+        "0123456789abcdef-17 end name "
+      ],
+      "result": {
+        "end": "name"
+      }
+    },
+    {
+      "case": "a name that is not text",
+      "request": "0123456789abcdef-18 rm L3dvcmsvcmF3 Yf8=",
+      "answer": [
+        "0123456789abcdef-18 end ok "
+      ],
+      "result": {
+        "end": "ok"
+      }
+    },
+    {
+      "case": "damaged Base64",
+      "request": "0123456789abcdef-19 rm L3dvcms= cHJv!!!!",
+      "answer": [
+        "0123456789abcdef-19 end failed "
+      ],
+      "result": {
+        "end": "failed"
+      }
+    },
+    {
+      "case": "a folder is deleted",
+      "request": "0123456789abcdef-20 rm L3dvcms= bG9zdA==",
+      "answer": [
+        "0123456789abcdef-20 end ok "
+      ],
+      "result": {
+        "end": "ok"
+      }
+    },
+    {
+      "case": "a folder is created",
+      "request": "0123456789abcdef-21 mkdir L3dvcms= bmV3",
+      "answer": [
+        "0123456789abcdef-21 end ok "
+      ],
+      "result": {
+        "end": "ok"
+      }
+    },
+    {
+      "case": "a taken name",
+      "request": "0123456789abcdef-22 mkdir L3dvcms= bmV3",
+      "answer": [
+        "0123456789abcdef-22 end exists "
+      ],
+      "result": {
+        "end": "exists"
+      }
+    },
+    {
+      "case": "an upload starts",
+      "request": "0123456789abcdef-23 new L3dvcms= dXAudHh0",
+      "answer": [
+        "0123456789abcdef-23 end ok "
+      ],
+      "result": {
+        "end": "ok"
+      }
+    },
+    {
+      "case": "a part of an upload",
+      "request": "0123456789abcdef-24 part Lw== 8",
+      "data": "dXBsb2Fk",
+      "answer": [
+        "0123456789abcdef-24 go",
+        "0123456789abcdef-24 end ok "
+      ],
+      "result": {
+        "end": "ok"
+      }
+    },
+    {
+      "case": "the checksum of the upload",
+      "request": "0123456789abcdef-25 check Lw==",
+      "answer": [
+        "0123456789abcdef-25 sum 4125989676 6",
+        "0123456789abcdef-25 end ok "
+      ],
+      "result": {
+        "end": "ok",
+        "sum": "4125989676 6"
+      }
+    },
+    {
+      "case": "the upload gets its name",
+      "request": "0123456789abcdef-26 save Lw== dXAudHh0 new",
+      "answer": [
+        "0123456789abcdef-26 end ok "
+      ],
+      "result": {
+        "end": "ok"
+      }
+    }
+  ]
+}
