@@ -9,21 +9,25 @@ struct MCPConnectionsView: View {
     @Bindable var model: MCPConnectionsModel
 
     var body: some View {
-        List {
+        let optionTitle = { (id: String) -> String in
+            guard let organization = model.organizations.first(where: { $0.id == id }) else { return "" }
+            return model.label(organization)
+        }
+        return List {
             Section {
                 if let selected = model.selectedOrganization, model.organizations.count > 1 {
-                    SelectPicker(
-                        selection: Binding(get: { selected.id }, set: model.selectOrganization),
-                        options: model.organizations.map(\.id),
-                        title: { id in
-                            guard let organization = model.organizations.first(where: { $0.id == id }) else { return "" }
-                            return model.label(organization)
-                        }
+                    Picker(
+                        selection: Binding(get: { selected.id }, set: model.selectOrganization)
                     ) {
+                        ForEach(model.organizations.map(\.id), id: \.self) { id in
+                            Text(verbatim: optionTitle(id)).tag(id)
+                        }
+                    } label: {
                         Text(L10n.string("agents.organization"))
                             .coderTextStyle(.rowTitle)
                             .foregroundStyle(CoderColor.contentPrimary)
                     }
+                    .pickerStyle(.menu)
                     .surfaceListRow()
                 }
             } footer: {
