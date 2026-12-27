@@ -5,10 +5,14 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.io.OutputStream
+import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
 import okio.ByteString.Companion.encodeUtf8
 import okio.ByteString.Companion.toByteString
 import org.junit.After
@@ -118,6 +122,35 @@ class FileTransfersTest {
         assertEquals(1, discarded)
         assertTrue(server.sockets.single().cancellations > 0)
         assertTrue(RunningUploads.files.value.isEmpty())
+    }
+
+    @Test fun `cancel while opening closes the stream before discarding`() = runBlocking {
+        val server = FileServer(this)
+        val files = WorkspaceFiles(server::open)
+        val transfers = FileTransfers(this)
+        val transfer = transfer()
+        val opening = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val events = ConcurrentLinkedQueue<String>()
+        val output = object : OutputStream() {
+            override fun write(b: Int) {}
+            override fun close() { events.add("close") }
+        }
+        assertTrue(transfers.start(transfer, files, path, {
+            opening.countDown()
+            check(release.await(5, TimeUnit.SECONDS))
+            output
+        }, { events.add("discard") }))
+        yield()
+        check(opening.await(5, TimeUnit.SECONDS))
+        transfers.cancel()
+        release.countDown()
+        await(transfer)
+        withTimeout(5_000) {
+            while (transfers.current != null) delay(10)
+        }
+        assertEquals(listOf("close", "discard"), events.toList())
+        assertNull(transfers.current)
     }
 
     @Test fun `a changed file fails and discards the partial target`() = runBlocking {

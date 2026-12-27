@@ -92,17 +92,15 @@ internal class FileTransfers(private val scope: CoroutineScope) {
             var target: TargetOutputStream? = null
             var failure: Exception? = null
             try {
-                val output = withContext(Dispatchers.IO) {
+                val sink = withContext(Dispatchers.IO) {
                     try {
-                        open()
+                        TargetOutputStream(open()).also { target = it }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
                         throw FileNotSaved(e)
                     }
                 }
-                val sink = TargetOutputStream(output)
-                target = sink
                 RunningUploads.track(transfer) {
                     files.download(path, sink) { done, total -> transfer.progress(done, total) }
                 }
