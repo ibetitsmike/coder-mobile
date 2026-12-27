@@ -31,7 +31,7 @@ public struct CreateWorkspaceView: View {
                     }
                 }
                 .navigationDestination(for: CreateWorkspaceModel.self) { model in
-                    CreateWorkspaceForm(model: model) { workspace in
+                    CreateWorkspaceForm(model: model, isOffline: templates.isOffline) { workspace in
                         dismiss()
                         onCreated(workspace)
                     }
@@ -65,6 +65,9 @@ struct WorkspaceTemplatePicker: View {
                         .buttonStyle(.plain)
                         .surfaceListRow()
                 }
+            } else if templates.isOffline {
+                CreateLoadError(title: L10n.string("create.offline"), detail: nil) { Task { await templates.refresh() } }
+                    .listRowBackground(Color.clear)
             } else if let error = templates.error {
                 CreateLoadError(
                     title: errorMessage(error, fallback: L10n.string("create.templates.failed")), detail: errorDetail(error)
@@ -84,7 +87,7 @@ struct WorkspaceTemplatePicker: View {
         .autocorrectionDisabled()
         .navigationTitle(L10n.string("create.templates.title"))
         .navigationBarTitleDisplayMode(.inline)
-        .task { await templates.refresh() }
+        .task(id: templates.isOffline) { await templates.refresh() }
     }
 
     private func row(_ template: Template) -> some View {
@@ -114,6 +117,7 @@ struct WorkspaceTemplatePicker: View {
 
 struct CreateWorkspaceForm: View {
     @Bindable var model: CreateWorkspaceModel
+    let isOffline: Bool
     let onCreated: (Workspace) -> Void
 
     @Environment(\.openURL) private var openURL
@@ -130,15 +134,20 @@ struct CreateWorkspaceForm: View {
 
     private func list(_ proxy: ScrollViewProxy) -> some View {
         List {
-            switch model.phase {
-            case .loading:
-                ProgressView().frame(maxWidth: .infinity).listRowBackground(Color.clear)
-            case .failed:
-                CreateLoadError(title: model.errorText?.title ?? "", detail: model.errorText?.detail, retry: model.load)
+            if model.phase != .loaded, isOffline {
+                CreateLoadError(title: L10n.string("create.offline"), detail: nil, retry: model.load)
                     .listRowBackground(Color.clear)
-                dashboardSection
-            case .loaded:
-                loaded(proxy)
+            } else {
+                switch model.phase {
+                case .loading:
+                    ProgressView().frame(maxWidth: .infinity).listRowBackground(Color.clear)
+                case .failed:
+                    CreateLoadError(title: model.errorText?.title ?? "", detail: model.errorText?.detail, retry: model.load)
+                        .listRowBackground(Color.clear)
+                    dashboardSection
+                case .loaded:
+                    loaded(proxy)
+                }
             }
         }
         .listStyle(.insetGrouped)
@@ -151,6 +160,7 @@ struct CreateWorkspaceForm: View {
         // Going back while the server creates it would lose the result.
         .navigationBarBackButtonHidden(model.isCreating)
         .onAppear(perform: model.load)
+        .onChange(of: isOffline) { if !isOffline { model.load() } }
         .onChange(of: model.created) { _, workspace in
             if let workspace { onCreated(workspace) }
         }
@@ -215,8 +225,13 @@ struct CreateWorkspaceForm: View {
                 .frame(maxWidth: .infinity)
             }
             .buttonStyle(DetailActionStyle(prominent: true, horizontalPadding: CoderMetrics.space16))
-            .disabled(!model.canSubmit)
+            .disabled(isOffline || !model.canSubmit)
         } footer: {
+            if isOffline {
+                Text(L10n.string("offline.action"))
+                    .coderTextStyle(.caption)
+                    .foregroundStyle(CoderColor.contentSecondary)
+            }
             if model.form.isSlow && !model.isCreating {
                 HStack(spacing: CoderMetrics.space8) {
                     ProgressView().controlSize(.small)

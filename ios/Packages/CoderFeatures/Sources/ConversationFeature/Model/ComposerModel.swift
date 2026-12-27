@@ -218,12 +218,15 @@ public final class ComposerModel {
 
     var chat: Chat? { conversation.chat }
     var store: ChatStore? { conversation.store }
+    public var isOffline: Bool { conversation.isOffline }
 
     var chatStatus: ChatStatus? { store?.chatStatus ?? chat?.status }
 
     /// `ChatPageContent.tsx:691`.
+    /// A copy that the server has not confirmed offers no Stop (DECISIONS.md P82).
     public var isBusy: Bool {
-        store?.isStreaming == true || isActiveChatStatus(chatStatus)
+        guard !conversation.isStale else { return false }
+        return store?.isStreaming == true || isActiveChatStatus(chatStatus)
     }
 
     public var isArchived: Bool { chat?.archived ?? false }
@@ -286,6 +289,7 @@ public final class ComposerModel {
     /// The notice above the composer; `modelCount` waits for the catalog
     /// (`AgentChatPage.tsx:234-247`).
     public var setupNotice: AgentSetupNotice? {
+        guard !isOffline else { return nil }
         let catalog = modelCatalog
         return setup.notice(catalog: catalog, modelCount: catalog == nil ? nil : modelOptions.count)
     }
@@ -712,9 +716,12 @@ public final class ComposerModel {
 
     /// `isInputDisabled` (`AgentChatPage.tsx:512-517`).
     public var isInputDisabled: Bool {
-        !hasModelOptions || isArchived || isPlanModePending || isWorkspacePending || isViewerNotOwner
+        isOffline || !hasModelOptions || isArchived || isPlanModePending || isWorkspacePending || isViewerNotOwner
             || setup.isAIGatewayDisabled
     }
+
+    /// The text stays a draft that can be typed offline, though nothing can be sent.
+    public var isTextDisabled: Bool { isOffline ? isArchived || isViewerNotOwner : isInputDisabled }
 
     /// The question and plan cards may send (`canSubmitChatTurn`,
     /// `AgentChatPageView.tsx:268`).
@@ -905,7 +912,7 @@ public final class ComposerModel {
     /// before another submission started does not read it as sent.
     private func submitTurn(_ turn: ComposerTurn) -> Task<Void, any Error> {
         let content = buildChatInputContent(turn)
-        guard !content.isEmpty, !isSubmissionPending, hasModelOptions, let store else {
+        guard !content.isEmpty, !isSubmissionPending, !isOffline, hasModelOptions, let store else {
             return Task { throw SubmissionNotStartedError() }
         }
         let mediaTypes = Dictionary(

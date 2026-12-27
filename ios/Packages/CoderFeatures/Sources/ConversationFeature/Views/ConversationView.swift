@@ -2,6 +2,7 @@ import CoderModels
 import DesignKit
 import MarkdownKit
 import SwiftUI
+import UIKit
 
 /// Builds the chat actions menu items for the top bar menu from the chat
 /// and its live status. The Agents feature owns the actions, so the shell
@@ -178,6 +179,17 @@ public struct ConversationView: View {
             }
             .reportsHostBarBottom($hostBarBottom)
         }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if model.isOffline, model.shownTranscript != nil {
+                OfflineLine(savedAt: model.shownConfirmedAt)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, CoderMetrics.space16)
+                    .padding(.vertical, CoderMetrics.space8)
+                    .frame(maxWidth: layout.chatColumnWidth)
+                    .frame(maxWidth: .infinity)
+                    .background(CoderColor.surfacePrimary, ignoresSafeAreaEdges: [])
+            }
+        }
         .background(CoderColor.surfacePrimary.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
         .toolbarVisibility(.hidden, for: .tabBar)
@@ -270,6 +282,9 @@ public struct ConversationView: View {
         .task { composer?.showInterruptedUploads() }
         .task { await composer?.observeKeyboardQueries() }
         .task(id: [model.chat?.organizationID, model.chat?.projectID]) { await composer?.observeSlashQueries() }
+        .onChange(of: model.isOffline) {
+            if !model.isOffline { Task { await model.retryLoad() } }
+        }
         .onDisappear {
             if runsModel { composer?.endVisit() }
         }
@@ -330,13 +345,26 @@ public struct ConversationView: View {
         }
     }
 
+    private var offlineMissingView: some View {
+        let key = UIDevice.current.userInterfaceIdiom == .pad
+            ? "conversation.offline.missing.ipad" : "conversation.offline.missing"
+        return loadFailedView(
+            message: L10n.string(key), detail: nil,
+            title: L10n.string("conversation.offline.title")
+        )
+    }
+
     @ViewBuilder
     private var pageStateView: some View {
         switch model.pageState {
         case .loading:
-            ConversationSkeletonView()
-                .frame(maxWidth: layout.chatColumnWidth)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            if model.isOffline && model.hasLookedForCopy {
+                offlineMissingView
+            } else {
+                ConversationSkeletonView()
+                    .frame(maxWidth: layout.chatColumnWidth)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            }
         case .notFound:
             Text(L10n.string("conversation.notFound"))
                 .coderTextStyle(.body)
@@ -345,16 +373,20 @@ public struct ConversationView: View {
                 .padding(.horizontal, CoderMetrics.space24)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .failed(let message, let detail):
-            loadFailedView(message: message, detail: detail)
+            if model.isOffline {
+                offlineMissingView
+            } else {
+                loadFailedView(message: message, detail: detail)
+            }
         case .loaded:
             EmptyView()
         }
     }
 
     /// `AgentChatPageErrorView` (`AgentChatPageErrorView.tsx:25-42`).
-    private func loadFailedView(message: String?, detail: String?) -> some View {
+    private func loadFailedView(message: String?, detail: String?, title: String? = nil) -> some View {
         VStack(spacing: 0) {
-            Text(L10n.string("conversation.loadFailed.title"))
+            Text(title ?? L10n.string("conversation.loadFailed.title"))
                 .font(CoderTextStyle.body.font(size: 16).weight(.medium))
                 .foregroundStyle(CoderColor.contentPrimary)
                 .accessibilityAddTraits(.isHeader)
@@ -420,7 +452,7 @@ public struct ConversationView: View {
             .frame(maxWidth: .infinity, minHeight: CoderMetrics.touchTarget)
         }
         .primaryActionStyle(controlSize: .regular)
-        .disabled(isUnarchiving)
+        .disabled(isUnarchiving || model.isOffline)
         .padding(.horizontal, 12)
         .padding(.top, CoderMetrics.space8)
         .padding(.bottom, 4)
@@ -564,9 +596,15 @@ public struct ConversationView: View {
                         .foregroundStyle(CoderColor.contentSecondary)
                         .accessibilityLabel(L10n.string("conversation.shared"))
                 }
-                if layout == .regular, let status = headerStatus {
-                    ChatStatusGlyph(status, size: 16)
-                        .help(ChatStatusAppearance(status).label)
+                if layout == .regular {
+                    if let status = headerStatus {
+                        ChatStatusGlyph(status, size: 16)
+                            .help(ChatStatusAppearance(status).label)
+                    } else if model.wasWorking {
+                        Text(L10n.string("conversation.wasWorking"))
+                            .coderTextStyle(.caption)
+                            .foregroundStyle(CoderColor.contentSecondary)
+                    }
                 }
             }
             if let workspaceMenu {
@@ -574,9 +612,13 @@ public struct ConversationView: View {
                     .hoverEffect(.highlight)
             } else if layout == .regular {
                 if let workspaceName, !workspaceName.isEmpty { workspaceLabel(workspaceName) }
-            } else if headerStatus != nil || workspaceName?.isEmpty == false {
+            } else if model.wasWorking || headerStatus != nil || workspaceName?.isEmpty == false {
                 HStack(spacing: 0) {
-                    if let status = headerStatus { statusLabel(status, isLast: workspaceName?.isEmpty != false) }
+                    if model.wasWorking {
+                        wasWorkingLabel(isLast: workspaceName?.isEmpty != false)
+                    } else if let status = headerStatus {
+                        statusLabel(status, isLast: workspaceName?.isEmpty != false)
+                    }
                     if let workspaceName { Text(verbatim: workspaceName) }
                 }
                 .font(Self.subtitleFont)
@@ -623,7 +665,9 @@ public struct ConversationView: View {
                 // Only the name gives way when the bar is narrow; the status,
                 // the icon and the chevron stay whole.
                 HStack(spacing: 0) {
-                    if let status { statusLabel(status) }
+                    if model.wasWorking {
+                        wasWorkingLabel()
+                    } else if let status { statusLabel(status) }
                     Image(systemName: menu.systemImage)
                     Text(verbatim: menu.name)
                         .lineLimit(1)
@@ -687,7 +731,7 @@ public struct ConversationView: View {
     }
 
     private var headerStatus: ChatStatus? {
-        guard let status else { return nil }
+        guard !model.wasWorking, let status else { return nil }
         switch status {
         case .waiting, .unknown: return nil
         default: return status
@@ -695,6 +739,15 @@ public struct ConversationView: View {
     }
 
     private static let subtitleFont = CoderTextStyle.caption.font(size: 12)
+
+    private func wasWorkingLabel(isLast: Bool = false) -> some View {
+        HStack(spacing: 0) {
+            Text(L10n.string("conversation.wasWorking"))
+            if !isLast { Text(verbatim: " \u{00B7} ") }
+        }
+        .foregroundStyle(CoderColor.contentSecondary)
+        .fixedSize()
+    }
 
     /// The phone header's status, before the workspace. Only a status that
     /// needs a look takes its color; the spinner marks a working chat.
@@ -715,7 +768,21 @@ public struct ConversationView: View {
 
     private func transcriptView(_ transcript: ConversationTranscript) -> some View {
         let isEmpty = transcript.rows.isEmpty && transcript.liveStatus.phase == .idle
+        let offlineText: String?
+        if !model.isOffline {
+            offlineText = nil
+        } else if let state = model.store?.state,
+                  let turnStartID = state.turnStartID,
+                  let firstMessageID = state.oldestStoredMessageID,
+                  turnStartID < firstMessageID {
+            let key = UIDevice.current.userInterfaceIdiom == .pad
+                ? "conversation.older.steps.ipad" : "conversation.older.steps"
+            offlineText = L10n.string(key)
+        } else {
+            offlineText = L10n.string("conversation.older.offline")
+        }
         var context = context
+        context.isStale = model.isStale
         context.mcpIcons = composer?.mcpIcons ?? [:]
         context.mcpSlugIcons = composer?.mcpSlugIcons ?? [:]
         return TranscriptCollection(
@@ -725,6 +792,7 @@ public struct ConversationView: View {
                 editedMessageID: composer?.editedHistoryMessageID,
                 isFetchingOlder: model.isFetchingOlderMessages,
                 hasFetchOlderError: model.hasFetchOlderError,
+                offlineText: offlineText,
                 layout: layout,
                 repository: layout == .regular && showsDeploymentLinks ? model.chat?.transcriptRepository : nil
             ),
@@ -736,8 +804,12 @@ public struct ConversationView: View {
             buildLogs: model.buildLogs,
             markdownImages: model.markdownImages,
             portForward: model.portForward,
-            onNearTop: { Task { await model.fetchOlderMessages() } },
-            onRetryOlder: { Task { await model.retryOlderMessages() } },
+            onNearTop: {
+                if !model.isOffline { Task { await model.fetchOlderMessages() } }
+            },
+            onRetryOlder: {
+                if !model.isOffline { Task { await model.retryOlderMessages() } }
+            },
             onRetryStream: { model.retryStream() },
             onSetBlockExpanded: { model.setBlockExpanded($0, $1) }
         )

@@ -78,6 +78,17 @@
         }
       }
     },
+    "chat.status.wasWorking": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Was working"
+          }
+        }
+      }
+    },
     "cost.about": {
       "extractionState": "manual",
       "localizations": {
@@ -360,6 +371,39 @@
           "stringUnit": {
             "state": "translated",
             "value": "Model"
+          }
+        }
+      }
+    },
+    "offline.line": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Offline."
+          }
+        }
+      }
+    },
+    "offline.saved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Offline. Saved %@."
+          }
+        }
+      }
+    },
+    "offline.saved.recently": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Offline. Saved less than a minute ago."
           }
         }
       }

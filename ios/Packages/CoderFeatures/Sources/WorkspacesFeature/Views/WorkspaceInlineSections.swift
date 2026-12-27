@@ -101,49 +101,56 @@ struct WorkspaceInfoSections: View {
         } header: {
             SectionLabel(L10n.string("detail.details")).padding(.horizontal, -16)
         }
-        Section {
-            switch parameters.phase {
-            case .loading:
-                ProgressView().surfaceListRow()
-            case .failed:
-                WorkspaceLoadErrorView(error: parameters.error, onRetry: parameters.retry).surfaceListRow()
-            case .loaded:
-                let rows = parameters.form.rows
-                if let version = parameters.versionNote {
-                    Text(verbatim: version).coderTextStyle(.caption).surfaceListRow()
-                }
-                if rows.isEmpty {
-                    Text(L10n.string("parameters.empty")).coderTextStyle(.callout).surfaceListRow()
-                }
-                ForEach(rows) { row in
-                    LabeledContent {
-                        WorkspaceParameterValueText(row: row)
-                    } label: {
-                        Text(verbatim: row.title)
-                            .coderTextStyle(.callout)
-                            .foregroundStyle(CoderColor.contentSecondary)
-                    }
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(row.accessibilityTitle)
-                    .accessibilityValue(row.accessibilityValue)
-                    .surfaceListRow()
-                }
+        .onChange(of: detail.isOffline) {
+            if !detail.isOffline, parameters.phase == .failed {
+                parameters.retry()
             }
-        } header: {
-            Button { detail.showParameters() } label: {
-                HStack {
-                    SectionLabel(L10n.string("parameters.screenTitle"))
-                    Spacer()
-                    Image(systemName: "slider.horizontal.3")
-                }
-                .frame(minHeight: CoderMetrics.touchTarget)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .hoverEffect(.highlight)
-            .padding(.horizontal, -16)
         }
-        .onAppear { parameters.load() }
+        if !detail.isOffline {
+            Section {
+                switch parameters.phase {
+                case .loading:
+                    ProgressView().surfaceListRow()
+                case .failed:
+                    WorkspaceLoadErrorView(error: parameters.error, onRetry: parameters.retry).surfaceListRow()
+                case .loaded:
+                    let rows = parameters.form.rows
+                    if let version = parameters.versionNote {
+                        Text(verbatim: version).coderTextStyle(.caption).surfaceListRow()
+                    }
+                    if rows.isEmpty {
+                        Text(L10n.string("parameters.empty")).coderTextStyle(.callout).surfaceListRow()
+                    }
+                    ForEach(rows) { row in
+                        LabeledContent {
+                            WorkspaceParameterValueText(row: row)
+                        } label: {
+                            Text(verbatim: row.title)
+                                .coderTextStyle(.callout)
+                                .foregroundStyle(CoderColor.contentSecondary)
+                        }
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(row.accessibilityTitle)
+                        .accessibilityValue(row.accessibilityValue)
+                        .surfaceListRow()
+                    }
+                }
+            } header: {
+                Button { detail.showParameters() } label: {
+                    HStack {
+                        SectionLabel(L10n.string("parameters.screenTitle"))
+                        Spacer()
+                        Image(systemName: "slider.horizontal.3")
+                    }
+                    .frame(minHeight: CoderMetrics.touchTarget)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .hoverEffect(.highlight)
+                .padding(.horizontal, -16)
+            }
+            .onAppear { parameters.load() }
+        }
     }
 
     private func info(_ label: String, _ value: String) -> some View {

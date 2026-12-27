@@ -42,7 +42,7 @@ struct ContextCompactButton: View {
         // model ignores a second tap.
         .disabled(model.contextCompactAvailability != .enabled && !model.isCompacting)
         .accessibilityHint(model.contextCompactAvailability == .disabled && !model.isCompacting
-            ? L10n.string("composer.context.compactHint") : "")
+            ? (model.isOffline ? L10n.string("composer.offline") : L10n.string("composer.context.compactHint")) : "")
         .contextActionConfirmation(.compact, model: model, onDone: onCompacted)
     }
 }

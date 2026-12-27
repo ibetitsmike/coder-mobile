@@ -541,7 +541,7 @@ extension ComposerModel {
     }
 
     public func canRetryAttachment(_ attachment: ComposerAttachment) -> Bool {
-        attachment.failure != nil && uploadRetries[attachment.id] != nil
+        !isOffline && attachment.failure != nil && uploadRetries[attachment.id] != nil
     }
 
     public func removeAttachment(_ id: UUID) {

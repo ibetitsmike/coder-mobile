@@ -1,5 +1,6 @@
 import CoderModels
 import Foundation
+import Synchronization
 @testable import QueryCache
 import Testing
 
@@ -151,6 +152,17 @@ struct QueryCacheTests {
         #expect(cache.data(.chatEntity(chatID: "a"), as: Int.self) == 8)
     }
 
+    @Test("Saved data keeps its date")
+    func savedDataKeepsItsDate() {
+        let now = Date(timeIntervalSince1970: 2)
+        let cache = QueryCache(now: { now }, sleep: { _ in })
+        let savedAt = Date(timeIntervalSince1970: 1)
+        cache.setData(key, as: Int.self, updatedAt: savedAt) { _ in 7 }
+        #expect(cache.state(key).dataUpdatedAt == savedAt)
+        cache.setData(key, as: Int.self) { _ in 8 }
+        #expect(cache.state(key).dataUpdatedAt == now)
+    }
+
     @Test("Retries back off 1 s, 2 s like react-query and then succeed")
     func retries() async {
         let delays = LockedDelays()
@@ -196,6 +208,33 @@ struct QueryCacheTests {
         #expect(cache.state(key).status == .error)
         #expect(cache.data(key, as: Int.self) == 1)
     }
+
+    @Test("retryFailed loads only what failed")
+    func retryFailedLoadsOnlyWhatFailed() async {
+        let cache = makeCache()
+        let failed = FetchLog()
+        failed.fail(times: 1)
+        let succeeded = FetchLog()
+        let otherKey = QueryKey.chatEntity(chatID: "other")
+        cache.observe(plain(failed))
+        cache.observe(QueryDefinition(key: otherKey, options: QueryOptions(retry: 0)) {
+            try await succeeded.record(0)
+            return succeeded.count
+        })
+        await settle(cache, key)
+        await settle(cache, otherKey)
+        #expect(cache.state(key).error != nil)
+        #expect(cache.data(otherKey, as: Int.self) == 1)
+
+        cache.retryFailed()
+        await settle(cache, key)
+        await settle(cache, otherKey)
+
+        #expect(cache.data(key, as: Int.self) == 2)
+        #expect(cache.state(key).error == nil)
+        #expect(failed.count == 2)
+        #expect(succeeded.count == 1)
+    }
 }
 
 @MainActor
@@ -231,6 +270,41 @@ struct InfiniteQueryTests {
         await cache.refetch(key)
         #expect(log.params == [0, 2, 0, 2])
         #expect(cache.data(key, as: InfiniteData<[Int]>.self)?.pages.count == 2)
+    }
+
+    @Test("onReload runs for whole reloads only")
+    func onReloadRunsForWholeReloadsOnly() async {
+        let cache = QueryCache(sleep: { _ in })
+        let log = FetchLog()
+        let reloads = Mutex(0)
+        let failSecondPage = Mutex(false)
+        let pageSizes = [2, 1, 2, 1, 2, 1]
+        cache.observe(InfiniteQueryDefinition(
+            key: key,
+            options: QueryOptions(retry: 0),
+            initialPageParam: 0,
+            nextPageParam: { lastPage, pages in lastPage.count < 2 ? nil : pages.count + 1 },
+            fetchPage: { param in
+                try await log.record(param)
+                if param == 2, failSecondPage.withLock({ $0 }) {
+                    throw URLError(.timedOut)
+                }
+                let index = min(log.count - 1, pageSizes.count - 1)
+                return Array(repeating: param, count: pageSizes[index])
+            },
+            onReload: { reloads.withLock { $0 += 1 } }
+        ))
+        await settle(cache, key)
+        #expect(reloads.withLock { $0 } == 1)
+        cache.fetchNextPage(key)
+        await settle(cache, key)
+        #expect(reloads.withLock { $0 } == 1)
+        await cache.refetch(key)
+        #expect(reloads.withLock { $0 } == 2)
+        failSecondPage.withLock { $0 = true }
+        await cache.refetch(key)
+        #expect(cache.state(key).status == .error)
+        #expect(reloads.withLock { $0 } == 2)
     }
 
     @Test("Offsets and next page follow the sidebar list (queries/chats.ts:1336-1352)")

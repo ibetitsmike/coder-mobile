@@ -57,6 +57,7 @@ let package = Package(
             dependencies: core + [
                 .product(name: "QueryCache", package: "CoderCore"),
                 .product(name: "CoderRealtime", package: "CoderCore"),
+                .product(name: "CoderAuth", package: "CoderCore"),
             ],
             resources: [.process("Resources/Localizable.xcstrings")]
         ),
@@ -91,6 +92,7 @@ let package = Package(
             name: "WorkspacesFeature",
             dependencies: core + [
                 .product(name: "QueryCache", package: "CoderCore"),
+                .product(name: "CoderAuth", package: "CoderCore"),
                 .product(name: "CoderRealtime", package: "CoderCore"),
                 .product(name: "MarkdownKit", package: "CoderUI"),
                 .product(name: "TerminalKit", package: "CoderUI"),
@@ -139,6 +141,7 @@ let package = Package(
                 "PortsFeature",
                 .product(name: "TerminalKit", package: "CoderUI"),
                 .product(name: "CoderModels", package: "CoderCore"),
+                .product(name: "CoderAuth", package: "CoderCore"),
                 .product(name: "CoderAPI", package: "CoderCore"),
                 .product(name: "CoderRealtime", package: "CoderCore"),
                 .product(name: "QueryCache", package: "CoderCore"),
@@ -178,6 +181,7 @@ let package = Package(
                 .product(name: "DesignKit", package: "CoderUI"),
                 .product(name: "QueryCache", package: "CoderCore"),
                 .product(name: "CoderModels", package: "CoderCore"),
+                .product(name: "CoderAuth", package: "CoderCore"),
             ]
         ),
         .testTarget(

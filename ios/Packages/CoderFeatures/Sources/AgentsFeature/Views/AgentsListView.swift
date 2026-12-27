@@ -102,7 +102,12 @@ public struct AgentsListView: View {
         .toolbar(layout == .regular ? .hidden : .automatic, for: .navigationBar)
         .refreshable { await model.refresh() }
         .safeAreaInset(edge: .top, spacing: 0) {
-            if model.isWatchConnected == false { OfflineBanner() }
+            if model.isOffline {
+                OfflineLine(savedAt: model.chats == nil ? nil : model.shownConfirmedAt)
+                    .offlineBannerLayout()
+            } else if model.isWatchConnected == false {
+                OfflineBanner()
+            }
         }
         .onAppear {
             model.start()
@@ -332,6 +337,11 @@ public struct AgentsListView: View {
             if layout == .compact { compactHeader(menu) }
             if let content {
                 loaded(content, now: now)
+            } else if model.isOffline {
+                Section {
+                    NeedsConnectionView(onRetry: searching ? search.retry : model.retry)
+                        .listRowBackground(Color.clear)
+                }
             } else if searching ? search.error != nil : model.listState.status == .error {
                 Section {
                     LoadErrorView(error: searching ? search.error : model.listState.error, onRetry: searching ? search.retry : model.retry)
@@ -421,7 +431,7 @@ public struct AgentsListView: View {
                 .listRowBackground(Color.clear)
             }
         }
-        if !searching, model.listState.hasNextPage || model.listState.fetchStatus == .fetchingNextPage {
+        if !model.isOffline, !searching, model.listState.hasNextPage || model.listState.fetchStatus == .fetchingNextPage {
             Section {
                 LoadMoreSentinel(
                     hasNextPage: model.listState.hasNextPage,
@@ -430,6 +440,16 @@ public struct AgentsListView: View {
                     onLoadMore: model.loadMore
                 )
                 .listRowBackground(Color.clear)
+            }
+        }
+        if model.isOffline, !searching, model.listState.hasNextPage {
+            Section {
+                Text(L10n.string("offline.more"))
+                    .coderTextStyle(.caption)
+                    .foregroundStyle(CoderColor.contentSecondary)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+                    .listRowBackground(Color.clear)
             }
         }
     }
@@ -555,7 +575,9 @@ public struct AgentsListView: View {
                 now: now,
                 isExpanded: isExpanded,
                 onToggleExpanded: { withAnimation { model.toggleExpanded(chat.id) } },
-                projectName: project?.name
+                projectName: project?.name,
+                isStale: model.isStale,
+                isMissing: model.isMissing(chat)
             )
             .contentShape(Rectangle())
         }
@@ -623,7 +645,7 @@ public struct AgentsListView: View {
                 Button(L10n.string("actions.moveDown")) { actions.movePinned(chat, to: target) }
             }
         }
-        if layout == .regular, menu.pinToggle == .pin, !isReordering {
+        if layout == .regular, menu.pinToggle == .pin, !menu.isOffline, !isReordering {
             button.draggable(ChatPinDrag(id: chat.id, list: dragListID))
         } else {
             button
@@ -702,6 +724,22 @@ struct LoadErrorView: View {
     }
 }
 
+struct NeedsConnectionView: View {
+    let onRetry: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CoderMetrics.space12) {
+            Text(L10n.string("offline.list"))
+                .coderTextStyle(.rowTitle, size: 15)
+                .foregroundStyle(CoderColor.contentPrimary)
+            Button(L10n.string("error.retry"), action: onRetry)
+                .secondaryActionStyle()
+                .controlSize(.regular)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
 struct EmptyListView: View {
     let message: String
     var detail: String?
@@ -745,12 +783,7 @@ struct OfflineBanner: View {
         Label(L10n.string("offline.banner"), systemImage: "wifi.slash")
             .coderTextStyle(.caption)
             .foregroundStyle(CoderColor.contentSecondary)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, CoderMetrics.listMargin)
-            .padding(.vertical, CoderMetrics.space8)
-            // A color background fills the safe area by default, which here
-            // is the bar and large title above the inset.
-            .background(CoderColor.surfaceTertiary, ignoresSafeAreaEdges: [])
+            .offlineBannerLayout()
     }
 }
 

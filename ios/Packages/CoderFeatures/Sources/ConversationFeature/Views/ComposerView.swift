@@ -87,6 +87,13 @@ struct ComposerView: View {
                 }
                 card
             }
+            if model.isOffline {
+                Text(L10n.string("composer.offline"))
+                    .font(CoderTextStyle.body.font(size: 12))
+                    .foregroundStyle(CoderColor.contentSecondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 12)
+            }
             if model.showsAPIKeysHelp {
                 APIKeysHelpLine()
                     .padding(.horizontal, 12)
@@ -200,13 +207,13 @@ struct ComposerView: View {
                     onUndoChips: { model.chips = $0 },
                     isFocused: $isFocused,
                     placeholder: placeholder,
-                    isDisabled: model.isInputDisabled,
+                    isDisabled: model.isTextDisabled,
                     accessibilityLabel: L10n.string("composer.accessibilityLabel"),
                     accessibilityHint: keyboardHint,
                     maximumLines: isRegular ? 8 : 6,
                     maximumHeight: limits?.text,
                     minimumHeight: isRegular ? 72 : 0,
-                    paste: ComposerPasteTarget(acceptsFile: model.acceptsAttachment(mediaType:), attach: attachHandler),
+                    paste: model.isInputDisabled ? nil : ComposerPasteTarget(acceptsFile: model.acceptsAttachment(mediaType:), attach: attachHandler),
                     sendShortcut: model.sendShortcut,
                     recallsPrompts: true,
                     onKey: handleKey
@@ -229,6 +236,7 @@ struct ComposerView: View {
                     PlanFirstChip(isPending: model.isPlanModePending) {
                         Task { await model.setPlanMode(false) }
                     }
+                    .disabled(model.isOffline)
                     .layoutValue(key: ComposerSlot.self, value: chipSlot)
                     .layoutValue(key: ComposerWraps.self, value: isRegular)
                 }
@@ -241,7 +249,8 @@ struct ComposerView: View {
                     isLoading: model.isModelCatalogLoading,
                     isDisabled: model.isInputDisabled,
                     onSelect: model.selectModel,
-                    onSelectEffort: model.selectReasoningEffort
+                    onSelectEffort: model.selectReasoningEffort,
+                    isOffline: model.isOffline
                 )
                 .layoutValue(key: ComposerSlot.self, value: chipSlot)
                 .layoutValue(key: ComposerWraps.self, value: true)
@@ -351,10 +360,10 @@ struct ComposerView: View {
         )) {
             Label(L10n.string("composer.planFirst"), systemImage: "list.bullet.clipboard")
         }
-        .disabled(model.isArchived || model.isViewerNotOwner || model.isPlanModePending)
+        .disabled(model.isOffline || model.isArchived || model.isViewerNotOwner || model.isPlanModePending)
         if model.canAttachWorkspace {
             Button(L10n.string("composer.attachWorkspace"), systemImage: "desktopcomputer") { showsWorkspacePicker = true }
-                .disabled(model.isWorkspacePending || model.isWorkspaceOptionsLoading)
+                .disabled(model.isOffline || model.isWorkspacePending || model.isWorkspaceOptionsLoading)
         }
         if model.offersVoiceMode {
             Button(L10n.string("voice.mode.open"), systemImage: "waveform") { model.openVoiceMode() }
@@ -817,6 +826,7 @@ struct ComposerModelChip: View {
     let onSelectEffort: (String) -> Void
     /// A static chip with no picker (`ReadOnlyChatComposer.tsx:145-159`).
     var isReadOnly = false
+    var isOffline = false
     /// The most lines the name takes at accessibility sizes.
     var accessibilityNameLines = 2
 
@@ -849,7 +859,7 @@ struct ComposerModelChip: View {
     }
 
     @ViewBuilder private var chip: some View {
-        if isLoading && options.isEmpty {
+        if isLoading && options.isEmpty && !isOffline {
             Capsule()
                 .fill(CoderColor.contentPrimary.opacity(0.08))
                 .frame(width: Self.loadingWidth, height: ComposerMetrics.chipHeight)
@@ -880,7 +890,8 @@ struct ComposerModelChip: View {
     }
 
     private var placeholderText: String {
-        switch placeholder {
+        if isOffline && options.isEmpty { return L10n.string("model.notLoaded") }
+        return switch placeholder {
         case .selectModel: L10n.string("model.select")
         case .loadingModels: L10n.string("model.loading")
         case .configureAPIKeys: L10n.string("model.configureKeys")

@@ -7,6 +7,7 @@ import SwiftUI
 struct ChatSharingSheet: View {
     let model: ChatSharingModel
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.isOffline) private var isOffline
 
     var body: some View {
         NavigationStack {
@@ -39,7 +40,7 @@ struct ChatSharingSheet: View {
                             }
                         }
                     }
-                    .disabled(!model.canAdd)
+                    .disabled(!model.canAdd || isOffline)
                 }
                 content
             }
@@ -137,7 +138,7 @@ struct ChatSharingSheet: View {
                     .contentShape(.rect)
             }
             .accessibilityLabel(L10n.string("share.openMenu"))
-            .disabled(model.isMutating)
+            .disabled(model.isMutating || isOffline)
         }
     }
 }

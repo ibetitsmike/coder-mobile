@@ -70,7 +70,7 @@ struct QueuedMessagesView: View {
         [(.steer, "queue.nextStep"), (.queue, "queue.afterTurn")]
     }
 
-    private var canAct: Bool { !model.isViewerNotOwner && !model.isArchived }
+    private var canAct: Bool { !model.isOffline && !model.isViewerNotOwner && !model.isArchived }
 
     @ViewBuilder
     private func row(_ item: Item, laneLabel: String) -> some View {
@@ -244,7 +244,8 @@ struct AttachmentStrip: View {
                             attachment: attachment,
                             onRemove: { model.removeAttachment(attachment.id) },
                             onRetry: model.canRetryAttachment(attachment) ? { model.retryAttachment(attachment.id) } : nil,
-                            onStartWorkspace: { model.workspaceStart.start() }
+                            onStartWorkspace: { model.workspaceStart.start() },
+                            isStartDisabled: model.isOffline
                         ) {
                             await model.pasteInline(attachment.id, loading: $0, replacing: selection)
                         }
@@ -362,6 +363,7 @@ struct AttachmentChip: View {
     /// Nil when the file cannot upload again.
     var onRetry: (() -> Void)?
     var onStartWorkspace: () -> Void = {}
+    var isStartDisabled = false
     /// Inserts a `text/plain` file's text into the editor, given a loader
     /// of the text that returns nil when it cannot be read.
     var onPasteInline: (@MainActor (_ load: @MainActor () async -> String?) async -> Void)?
@@ -545,6 +547,7 @@ struct AttachmentChip: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .disabled(isStartDisabled)
                 }
             }
             .frame(width: statusWraps ? 200 * nameScale : nil, alignment: .leading)

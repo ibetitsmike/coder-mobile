@@ -64,7 +64,7 @@ public struct WorkspacesListView: View {
     /// Select's place in the compact bar: not where the status bar shares
     /// the row (Duo closed), which has room for Search and Filter only.
     private var barHasSelect: Bool {
-        batch != nil && !(isShortCompact && sharesBarRowWithStatusBar)
+        batch != nil && !model.isOffline && !(isShortCompact && sharesBarRowWithStatusBar)
     }
 
     public var body: some View {
@@ -144,11 +144,18 @@ public struct WorkspacesListView: View {
             model.start()
             searchText = model.filter.freeText
         }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if model.isOffline {
+                OfflineLine(savedAt: model.workspaces == nil ? nil : model.shownConfirmedAt).offlineBannerLayout()
+            }
+        }
+        .onChange(of: model.isOffline) { if !model.isOffline { model.retry() } }
         .onDisappear { model.stop() }
         .onChange(of: model.isSearchVisible) { _, visible in searchFocused = visible }
         .onChange(of: scenePhase) { old, new in
             if old == .background, new != .background { model.enterForeground() }
         }
+        .environment(\.isStatusStale, model.isStale)
     }
 
     private func focusList() {
@@ -372,7 +379,7 @@ public struct WorkspacesListView: View {
                         }
                     }
                 }
-                if state.hasNextPage || state.fetchStatus == .fetchingNextPage {
+                if !model.isOffline, state.hasNextPage || state.fetchStatus == .fetchingNextPage {
                     Section {
                         LoadMoreSentinel(
                             hasNextPage: state.hasNextPage,
@@ -383,6 +390,23 @@ public struct WorkspacesListView: View {
                         .listRowBackground(Color.clear)
                         .selectionDisabled()
                     }
+                }
+                if model.isOffline, state.hasNextPage {
+                    Section {
+                        Text(L10n.string("offline.more"))
+                            .coderTextStyle(.caption)
+                            .foregroundStyle(CoderColor.contentSecondary)
+                            .multilineTextAlignment(.center)
+                            .frame(maxWidth: .infinity)
+                            .listRowBackground(Color.clear)
+                            .selectionDisabled()
+                    }
+                }
+            } else if model.isOffline {
+                Section {
+                    WorkspacesNeedConnectionView(onRetry: model.retry)
+                        .listRowBackground(Color.clear)
+                        .selectionDisabled()
                 }
             } else if state.status == .error, model.queryValidationMessage == nil {
                 Section {
@@ -509,7 +533,7 @@ public struct WorkspacesListView: View {
                 WorkspaceRowView(
                     workspace: workspace,
                     hasChat: chatID != nil,
-                    isBusy: actions.sequences[workspace.id] != nil || actions.inFlight[workspace.id] != nil,
+                    isBusy: !model.isOffline && (actions.sequences[workspace.id] != nil || actions.inFlight[workspace.id] != nil),
                     now: now,
                     onOpenChat: openChat
                 )
@@ -552,7 +576,7 @@ public struct WorkspacesListView: View {
     private func rowWithActions(_ workspace: Workspace, now: Date) -> some View {
         plainRow(workspace, now: now)
             .accessibilityActions {
-                if let batch {
+                if let batch, !model.isOffline {
                     Button(L10n.string("batch.select")) { batch.begin(selecting: workspace.id) }
                 }
             }
@@ -562,7 +586,7 @@ public struct WorkspacesListView: View {
                         Label(L10n.string("menu.newWindow"), systemImage: "macwindow.badge.plus")
                     }
                 }
-                if let batch {
+                if let batch, !model.isOffline {
                     Button { batch.begin(selecting: workspace.id) } label: {
                         Label(L10n.string("batch.select"), systemImage: "checkmark.circle")
                     }
@@ -878,6 +902,22 @@ struct WorkspaceLoadErrorView: View {
                     .coderTextStyle(.caption)
                     .foregroundStyle(CoderColor.contentSecondary)
             }
+            Button(L10n.string("error.retry"), action: onRetry)
+                .secondaryActionStyle()
+                .controlSize(.regular)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+private struct WorkspacesNeedConnectionView: View {
+    let onRetry: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CoderMetrics.space12) {
+            Text(L10n.string("offline.list"))
+                .coderTextStyle(.rowTitle, size: 15)
+                .foregroundStyle(CoderColor.contentPrimary)
             Button(L10n.string("error.retry"), action: onRetry)
                 .secondaryActionStyle()
                 .controlSize(.regular)

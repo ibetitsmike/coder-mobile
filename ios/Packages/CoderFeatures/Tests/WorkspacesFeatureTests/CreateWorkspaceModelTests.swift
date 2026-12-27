@@ -686,4 +686,30 @@ struct WorkspaceTemplatesModelTests {
         #expect(model.canCreate)
         #expect(answers.isEmpty)
     }
+
+    @Test func rememberedAnswerStaysOffline() async {
+        let offline = Flag(true)
+        let answer = template("a", "one", users: 1)
+        var service = CreateServer().service
+        service.templates = {
+            if offline.value {
+                throw APIError.transport(code: -1009, description: "")
+            }
+            return [answer]
+        }
+        service.creatableOrganizations = { ids, _ in ids }
+        let model = WorkspaceTemplatesModel(
+            service: service, userID: "me", deploymentURL: URL(string: "https://x")!, cache: QueryCache(),
+            remembersCreate: true
+        )
+        model.isServerUnreachable = { offline.value }
+        await model.refresh()
+        #expect(model.templates == nil)
+        #expect(model.canCreate)
+        #expect(model.isOffline)
+
+        offline.value = false
+        await model.refresh()
+        #expect(model.templates?.map(\.name) == ["a"])
+    }
 }

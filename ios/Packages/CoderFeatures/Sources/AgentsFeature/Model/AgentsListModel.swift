@@ -95,12 +95,28 @@ public final class AgentsListModel {
     @ObservationIgnored var summariesRefreshInterval: Duration = .seconds(1)
     @ObservationIgnored private var isStarted = false
     @ObservationIgnored private let scopeStore: ProjectScopeStore?
+    @ObservationIgnored public var savedList: @MainActor () -> SavedChatList?
     private nonisolated static let log = Logger(subsystem: "com.coder.ios", category: "AgentsList")
 
     public static let defaultParams = ChatListParams(sources: [.createdByMe])
 
     /// The time rows and date sections are computed against.
     @ObservationIgnored public let clock: @MainActor () -> Date
+    /// When the app left the front, until the server is heard after the return. A connection that is lost while the app sleeps is noticed only later.
+    @ObservationIgnored private var leftFrontAt: Date?
+    @ObservationIgnored private var isInFront = true
+    /// The server cannot be reached (DECISIONS.md P82). Not for a connection that dropped and comes back.
+    public private(set) var isOffline = false
+    /// Some of the unfiltered rows come from the copies, and the server has not confirmed them.
+    public private(set) var isListSaved = false
+    /// Some of the rows on screen come from the copies, and the server has not confirmed them.
+    public var showsSavedRows: Bool { isListSaved && params == Self.defaultParams }
+    /// The server has not confirmed the rows on screen.
+    public var isStale: Bool { isOffline || showsSavedRows }
+    /// When the server last confirmed the unfiltered list.
+    public private(set) var listConfirmedAt: Date?
+    /// The chats of the saved list that open without a connection.
+    public private(set) var keptChatIDs: Set<String> = []
 
     /// Moves the conversation on screen to `chatID`, or to none. Opening a
     /// chat clears its dot (`AgentsPageLayout.tsx:308-328`). Leaving it
@@ -174,7 +190,8 @@ public final class AgentsListModel {
         currentUserID: String,
         clock: @escaping @MainActor () -> Date = Date.init,
         scopeStore: ProjectScopeStore? = nil,
-        pins: ProjectPins? = nil
+        pins: ProjectPins? = nil,
+        savedList: @escaping @MainActor () -> SavedChatList? = { nil }
     ) {
         self.cache = cache
         self.pins = pins
@@ -182,6 +199,7 @@ public final class AgentsListModel {
         self.currentUserID = currentUserID
         self.clock = clock
         self.scopeStore = scopeStore
+        self.savedList = savedList
         params = Self.defaultParams
         if let scope = scopeStore?.scope {
             projectID = scope.projectID
@@ -190,15 +208,30 @@ public final class AgentsListModel {
         recentProjectIDs = scopeStore?.recentIDs ?? []
     }
 
+    public func setInFront(_ value: Bool) {
+        if !value && isInFront { leftFrontAt = clock() }
+        isInFront = value
+    }
+
+    private func heardServer() {
+        if leftFrontAt != nil { leftFrontAt = isInFront ? nil : clock() }
+    }
+
     // MARK: Lifecycle
+
+    /// Finds out whether the server can be reached, before the chat list is on screen.
+    public func startWatching() {
+        if watchTask == nil { startWatch() }
+    }
 
     /// Starts the queries and the watch stream; call when the list appears.
     /// Safe to call on every appearance: queries are observed once.
     public func start() {
-        if watchTask == nil { startWatch() }
+        startWatching()
         guard !isStarted else { return }
         isStarted = true
         observeList()
+        Task { [weak self] in await self?.showSavedList() }
         cache.observe(QueryDefinition(key: .organizations, fetch: service.organizations))
         syncOrganizationQueries()
     }
@@ -225,6 +258,18 @@ public final class AgentsListModel {
         if let projectID { .chatProjectList(projectID: projectID, params: params) } else { .chatList(params) }
     }
     public var listState: QueryState { cache.state(listKey) }
+
+    /// When the server last confirmed the rows on screen.
+    public var shownConfirmedAt: Date? {
+        if listKey == .chatList(Self.defaultParams) { return listConfirmedAt }
+        return listState.dataUpdatedAt ?? listConfirmedAt
+    }
+
+    /// The server cannot be reached and the chat has no copy.
+    public func isMissing(_ chat: Chat) -> Bool { isOffline && !keptChatIDs.contains(chat.id) }
+
+    /// The copies are deleted.
+    public func forgetSavedChats() { keptChatIDs = [] }
 
     /// The loaded pages flattened in server order, after the read filter
     /// `select`. A scoped list starts from the project's chats the
@@ -480,9 +525,91 @@ public final class AgentsListModel {
     private func observeList() {
         guard isStarted else { return }
         let params = params
+        let defaultParams = Self.defaultParams
         let chats = service.chats
-        observeList(key: .chatList(params)) { offset in try await chats(params, offset) }
+        let onReload: (@MainActor @Sendable () -> Void)?
+        if params == defaultParams {
+            onReload = { [weak self] in self?.listReloaded() }
+        } else {
+            onReload = nil
+        }
+        observeList(key: .chatList(params), onReload: onReload) { [weak self] offset in
+            let page = try await chats(params, offset)
+            if params == defaultParams, offset == 0 {
+                await self?.firstPageArrived(page)
+            }
+            return page
+        }
         if let projectID { observeProjectList(projectID) }
+    }
+
+    private var loadedChatIDs: Set<String> {
+        var ids: Set<String> = []
+        for key in cache.keys(matching: .chatListsAndProjectLists) {
+            let rows = (cache.data(key, as: ChatPages.self)?.pages ?? []).joined()
+            ids.formUnion(rows.flatMap { [$0.id] + $0.children.map(\.id) })
+        }
+        for key in cache.keys(matching: .chatSearches) {
+            let rows = cache.data(key, as: [Chat].self) ?? []
+            ids.formUnion(rows.flatMap { [$0.id] + $0.children.map(\.id) })
+        }
+        return ids
+    }
+
+    private func showSavedChats() async {
+        guard let list = savedList() else { return }
+        let key = QueryKey.chatList(Self.defaultParams)
+        if let pages = cache.data(key, as: ChatPages.self), !isListSaved {
+            let rows = Array(pages.pages.joined())
+            let added = await list.openedChats(besides: rows).filter {
+                cache.data(.chatEntity(chatID: $0.id), as: Chat.self)?.archived != true
+            }
+            if isOffline, !added.isEmpty {
+                let updatedAt = cache.state(key).dataUpdatedAt
+                cache.setData(key, as: ChatPages.self, updatedAt: updatedAt) { current in
+                    guard var current else { return nil }
+                    current.pages[current.pages.count - 1].append(contentsOf: added)
+                    return current
+                }
+                isListSaved = true
+            }
+        }
+        // The saved list can appear while this waits.
+        var ids = loadedChatIDs
+        while true {
+            let kept = await list.kept(ids)
+            guard savedList() != nil else { return }
+            let now = loadedChatIDs
+            if now == ids {
+                keptChatIDs = kept
+                return
+            }
+            ids = now
+        }
+    }
+
+    private func showSavedList() async {
+        guard let rows = await savedList()?.load() else { return }
+        if listConfirmedAt != nil || cache.data(.chatList(Self.defaultParams), as: ChatPages.self) != nil {
+            return
+        }
+        cache.setData(.chatList(Self.defaultParams), as: ChatPages.self) { _ in
+            ChatPages(pages: [rows.chats], pageParams: [0])
+        }
+        isListSaved = true
+        listConfirmedAt = rows.confirmedAt
+        keptChatIDs = rows.kept
+    }
+
+    private func firstPageArrived(_ page: [Chat]) {
+        heardServer()
+        isOffline = false
+        Task { await savedList()?.savePage(page) }
+    }
+
+    private func listReloaded() {
+        isListSaved = false
+        listConfirmedAt = clock()
     }
 
     private func observeProjectList(_ projectID: String) {
@@ -499,13 +626,18 @@ public final class AgentsListModel {
         if projectID != nil { cache.release(.chatList(params)) }
     }
 
-    private func observeList(key: QueryKey, fetch: @escaping @Sendable (Int) async throws -> [Chat]) {
+    private func observeList(
+        key: QueryKey,
+        onReload: (@MainActor @Sendable () -> Void)? = nil,
+        fetch: @escaping @Sendable (Int) async throws -> [Chat]
+    ) {
         cache.observe(InfiniteQueryDefinition<[Chat]>(
             key: key,
             options: QueryOptions(retry: 3, refetchOnForeground: true),
             initialPageParam: 0,
             nextPageParam: { last, pages in ChatListParams.nextPageParam(lastPage: last, pageCount: pages.count) },
-            fetchPage: { pageParam in try await fetch(ChatListParams.offset(forPageParam: pageParam)) }
+            fetchPage: { pageParam in try await fetch(ChatListParams.offset(forPageParam: pageParam)) },
+            onReload: onReload
         ))
     }
 
@@ -537,11 +669,17 @@ public final class AgentsListModel {
                 guard let self else { return }
                 switch event {
                 case .open:
+                    heardServer()
                     let isReconnect = isWatchConnected == false
                     isWatchConnected = true
+                    isOffline = false
                     cache.applyChatWatchOpen(activeChatID: activeChatID)
-                    if isReconnect { onWatchReconnect?() }
+                    if isReconnect {
+                        cache.retryFailed()
+                        onWatchReconnect?()
+                    }
                 case .frame(let frame):
+                    heardServer()
                     guard let watchEvent = await Self.decode(frame.data) else { continue }
                     #if DEBUG
                     let span = StreamPerfSpans.begin()
@@ -554,10 +692,21 @@ public final class AgentsListModel {
                     #endif
                     if Self.changesProjectSummaries(watchEvent) { invalidateProjectSummariesSoon() }
                     onWatchEvent?(watchEvent)
-                case .disconnected:
+                case .disconnected(let schedule):
+                    if isWatchConnected == true, listConfirmedAt != nil {
+                        listConfirmedAt = leftFrontAt ?? clock()
+                    }
+                    let wasOffline = isOffline
                     isWatchConnected = false
+                    isOffline = schedule.isUnreachable
+                    if !wasOffline && isOffline {
+                        Task { [weak self] in await self?.showSavedChats() }
+                    }
                 case .unauthorized, .closed:
+                    let wasOffline = isOffline
                     isWatchConnected = false
+                    isOffline = false
+                    if wasOffline { cache.retryFailed() }
                     return
                 }
             }

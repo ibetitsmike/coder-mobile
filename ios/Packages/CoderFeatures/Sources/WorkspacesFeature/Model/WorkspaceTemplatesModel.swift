@@ -16,6 +16,10 @@ public final class WorkspaceTemplatesModel {
     public private(set) var isDenied = false
     public private(set) var error: (any Error)?
 
+    /// Set by the app: the server cannot be reached (DECISIONS.md P82).
+    @ObservationIgnored public var isServerUnreachable: @MainActor () -> Bool = { false }
+    public var isOffline: Bool { isServerUnreachable() }
+
     @ObservationIgnored private let service: WorkspacesService
     @ObservationIgnored private let userID: String
     @ObservationIgnored private let deploymentURL: URL

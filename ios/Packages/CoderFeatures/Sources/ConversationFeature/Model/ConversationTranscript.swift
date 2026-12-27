@@ -66,7 +66,7 @@ public struct ConversationTranscript: Sendable {
     /// `durable` must be built from this state, view and chat.
     init(
         state: ChatStoreState, view: ChatView, chat: Chat?, cachedErrorReason: ChatDetailError?,
-        keptBlockKeys: Set<String>, durable: DurableTranscriptParse
+        keptBlockKeys: Set<String>, durable: DurableTranscriptParse, isStale: Bool = false
     ) {
         let chatStatus = state.chatStatus ?? chat?.status
         self.chatStatus = chatStatus
@@ -82,10 +82,16 @@ public struct ConversationTranscript: Sendable {
             streamError: state.shownError,
             persistedError: persistedDetailError(chatStatus: chatStatus, chat: chat, cachedError: cachedErrorReason),
             isAwaitingFirstStreamChunk: awaiting,
-            chatStatus: chatStatus
+            chatStatus: chatStatus,
+            isStale: isStale
         )
         isStreamStopped = state.streamFailure != nil
         streamTools = buildStreamTools(live)
+        if isStale {
+            for index in streamTools.indices where streamTools[index].status == .running {
+                streamTools[index].status = .completed
+            }
+        }
         let showsStreamOutput = liveStatus.phase == .streaming || liveStatus.hasAccumulatedOutput
         liveBlocks = showsStreamOutput ? live?.blocks ?? [] : []
         liveTools = showsStreamOutput ? streamTools : []

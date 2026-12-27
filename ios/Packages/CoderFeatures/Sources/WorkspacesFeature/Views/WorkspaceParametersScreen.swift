@@ -14,6 +14,7 @@ struct WorkspaceParametersScreen: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.isOffline) private var isOffline
     /// Masked fields showing their value. Cleared when the app leaves the
     /// foreground, so the app switcher's snapshot never holds one.
     @State private var revealed: Set<String> = []
@@ -136,7 +137,7 @@ struct WorkspaceParametersScreen: View {
                 .frame(maxWidth: .infinity)
             }
             .buttonStyle(DetailActionStyle(prominent: true, horizontalPadding: CoderMetrics.space16))
-            .disabled(!model.canSubmit)
+            .disabled(!model.canSubmit || isOffline)
             // The web's `ConfirmDialog` is a modal; an alert keeps the
             // text readable at large sizes, where a popover hyphenates it.
             .alert(

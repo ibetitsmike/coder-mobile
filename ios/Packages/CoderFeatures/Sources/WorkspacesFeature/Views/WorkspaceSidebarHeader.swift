@@ -38,7 +38,7 @@ struct WorkspaceSidebarHeader: View {
                     }
                     .buttonStyle(.plain)
                     .hoverEffect(.highlight)
-                    .disabled(batch.isRunning)
+                    .disabled(batch.isRunning || (model.isOffline && !batch.isSelecting))
                 }
             }
             HStack(spacing: CoderMetrics.space8) {

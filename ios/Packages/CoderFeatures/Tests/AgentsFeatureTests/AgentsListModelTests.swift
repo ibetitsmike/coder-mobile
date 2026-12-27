@@ -343,4 +343,43 @@ struct AgentsListModelTests {
         try await Task.sleep(for: .milliseconds(50))
         #expect(reconnects == 2)
     }
+
+    @Test("A reconnect loads again what failed")
+    func aReconnectLoadsAgainWhatFailed() async throws {
+        let (stream, continuation) = AsyncStream<RealtimeEvent>.makeStream()
+        let model = makeListModel(chats: [], watch: { stream })
+        final class FetchCounter: @unchecked Sendable {
+            private let lock = NSLock()
+            private var count = 0
+            func next() -> Int {
+                lock.lock()
+                defer { lock.unlock() }
+                count += 1
+                return count
+            }
+        }
+        let counter = FetchCounter()
+        let preferences = UserPreferenceSettings(
+            thinkingDisplayMode: .auto, shellToolDisplayMode: .auto, codeDiffDisplayMode: .auto,
+            agentChatSendShortcut: .enter
+        )
+        model.cache.observe(QueryDefinition(key: .preferenceSettings, options: QueryOptions(retry: 0)) {
+            if counter.next() == 1 { throw URLError(.timedOut) }
+            return preferences
+        })
+        model.start()
+        for _ in 0..<100 where model.cache.state(.preferenceSettings).error == nil {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(model.cache.state(.preferenceSettings).error != nil)
+
+        continuation.yield(.open)
+        continuation.yield(.disconnected(ReconnectSchedule(attempt: 1, delayMilliseconds: 0, retryingAt: .now)))
+        continuation.yield(.open)
+
+        for _ in 0..<100 where !model.cache.hasData(.preferenceSettings) {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(model.cache.hasData(.preferenceSettings))
+    }
 }

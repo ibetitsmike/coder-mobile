@@ -61,8 +61,12 @@ struct ChatStartPage: View {
 
     private func chatChoice(_ chat: Chat) -> some View {
         let summary = chat.lastTurnSummary?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let subtitle = summary.isEmpty ? ChatStatusAppearance(chat.status).label : summary
-        let row = ChatRowContent(chat: chat, isActive: false, displayedTurnSummary: subtitle, modelName: nil)
+        let isStale = session.agentsList.isStale
+        let row = ChatRowContent(
+            chat: chat, isActive: false, displayedTurnSummary: summary.isEmpty ? nil : summary,
+            modelName: nil, isStale: isStale
+        )
+        let subtitle = row.subtitle ?? ChatStatusAppearance(row.status).label
         let age = shortRelativeTime(chat.updatedAt.date, now: session.agentsList.clock())
         return DetailChoice(action: { openChat(chat.id) }) {
             ChatStatusGlyph(chat.status)

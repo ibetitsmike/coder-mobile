@@ -2806,6 +2806,17 @@
         }
       }
     },
+    "create.offline": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Creating a workspace needs a connection."
+          }
+        }
+      }
+    },
     "create.parameters": {
       "extractionState": "manual",
       "localizations": {
@@ -4595,6 +4606,61 @@
           "stringUnit": {
             "state": "translated",
             "value": "An update is available for your workspace"
+          }
+        }
+      }
+    },
+    "offline.action": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You're offline"
+          }
+        }
+      }
+    },
+    "offline.list": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This list needs a connection."
+          }
+        }
+      }
+    },
+    "offline.more": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More workspaces need a connection."
+          }
+        }
+      }
+    },
+    "offline.workspace": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This workspace is not saved on this phone."
+          }
+        }
+      }
+    },
+    "offline.workspace.ipad": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This workspace is not saved on this iPad."
           }
         }
       }

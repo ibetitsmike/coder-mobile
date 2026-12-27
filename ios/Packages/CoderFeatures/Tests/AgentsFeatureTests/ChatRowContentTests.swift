@@ -217,5 +217,67 @@ struct ChatRowContentTests {
         #expect(!gate.isStale(isStreaming: false, summary: "Fresh summary"))
         #expect(gate.displayed(isStreaming: false, summary: "Fresh summary") == "Fresh summary")
     }
+
+    @Test("A stale running chat is waiting and was working")
+    func staleRunningChat() {
+        let chat = makeChat(id: "c1", status: "running", updatedAt: updated, extra: ["last_turn_summary": "Halfway through"])
+        let row = ChatRowContent(
+            chat: chat, isActive: false, displayedTurnSummary: "Halfway through", modelName: "Sonnet", isStale: true
+        )
+        #expect(row.status == .waiting)
+        #expect(row.subtitle == "Was working")
+        #expect(!row.subtitleIsError)
+    }
+
+    @Test("A stale waiting chat keeps its summary")
+    func staleWaitingChat() {
+        let chat = makeChat(id: "c1", status: "waiting", updatedAt: updated, extra: ["last_turn_summary": "Opened PR #18"])
+        let row = ChatRowContent(
+            chat: chat, isActive: false, displayedTurnSummary: "Opened PR #18", modelName: "Sonnet", isStale: true
+        )
+        #expect(row.status == .waiting)
+        #expect(row.subtitle == "Opened PR #18")
+    }
+
+    @Test("A stale error chat keeps its message")
+    func staleErrorChat() {
+        let chat = makeChat(id: "c1", status: "error", updatedAt: updated, extra: [
+            "last_error": ["message": "Workspace startup failed", "retryable": false],
+        ])
+        let row = ChatRowContent(
+            chat: chat, isActive: false, displayedTurnSummary: nil, modelName: "Sonnet", isStale: true
+        )
+        #expect(row.status == .error)
+        #expect(row.subtitle == "Workspace startup failed")
+        #expect(row.subtitleIsError)
+    }
+
+    @Test("Missing text wins over an error and over was working")
+    func missingTextWins() {
+        let errorChat = makeChat(id: "c1", status: "error", updatedAt: updated, extra: [
+            "last_error": ["message": "Workspace startup failed", "retryable": false],
+        ])
+        let errorRow = ChatRowContent(
+            chat: errorChat, isActive: false, displayedTurnSummary: nil, modelName: "Sonnet",
+            missingText: "Not saved on this phone"
+        )
+        #expect(errorRow.subtitle == "Not saved on this phone")
+        #expect(!errorRow.subtitleIsError)
+
+        let runningChat = makeChat(id: "c2", status: "running", updatedAt: updated)
+        let runningRow = ChatRowContent(
+            chat: runningChat, isActive: false, displayedTurnSummary: nil, modelName: "Sonnet",
+            isStale: true, missingText: "Not saved on this phone"
+        )
+        #expect(runningRow.subtitle == "Not saved on this phone")
+        #expect(!runningRow.subtitleIsError)
+    }
+
+    @Test("Without the new parameters a running chat stays running")
+    func runningChatStaysRunningByDefault() {
+        let chat = makeChat(id: "c1", status: "running", updatedAt: updated)
+        let row = ChatRowContent(chat: chat, isActive: false, displayedTurnSummary: nil, modelName: "Sonnet")
+        #expect(row.status == .running)
+    }
 }
 

@@ -161,6 +161,47 @@ struct WorkspaceParametersModelTests {
         detail.stop()
     }
 
+    @Test("An open restart question sends nothing offline")
+    func anOpenRestartQuestionSendsNothingOffline() async throws {
+        let workspace = try Fixture.workspace()
+        let log = CallLog()
+        var service = stubService(workspace, log: log)
+        service.buildParameters = { _ in [WorkspaceBuildParameter(name: "region", value: "eu")] }
+        service.evaluateParameters = { _, _, _ in
+            DynamicParametersResponse(id: 1, parameters: [
+                PreviewParameter(
+                    name: "region", ephemeral: false,
+                    value: NullHCLString(value: "eu", valid: true)
+                )
+            ])
+        }
+        service.startWithParameters = { _, _, _ in
+            log.append("start")
+            return build(from: workspace, number: workspace.latestBuild.buildNumber + 2, transition: .start)
+        }
+        let actions = WorkspaceActionsModel(
+            cache: QueryCache(), service: service, deploymentURL: URL(string: "https://coder.example.com")!,
+            isOwner: false, sleep: { _ in }
+        )
+        let model = WorkspaceParametersModel(
+            workspace: workspace, service: service, dashboardURL: dashboard, actions: actions,
+            permissions: { [AuthorizationRequest.WorkspacePermission.updateWorkspace: true] }
+        )
+        model.load()
+        await until { model.phase == .loaded }
+        await until { model.canSubmit }
+        model.submit()
+        await until { model.confirmingRestart }
+        #expect(model.confirmingRestart)
+
+        actions.isServerUnreachable = { true }
+        let calls = log.calls
+        model.confirmRestart()
+        #expect(log.calls == calls)
+        #expect(actions.toast?.text == "You're offline")
+        #expect(model.submission == nil)
+    }
+
     @Test("A dialog's request opens its workspace's form on the requested version")
     func detailTakesParametersRequest() async throws {
         let workspace = try Fixture.workspace()

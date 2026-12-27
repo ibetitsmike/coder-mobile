@@ -27,6 +27,11 @@ public struct WorkspaceActionsMenuContent: View {
     }
 
     public var body: some View {
+        if actions.isOffline {
+            Section {
+                Text(L10n.string("offline.action"))
+            }
+        }
         let items = actions.items(for: workspace, surface: surface, excluding: excluded)
         if !items.isEmpty {
             Section {
@@ -47,17 +52,18 @@ public struct WorkspaceActionsMenuContent: View {
                 Button(action: onAttachToChat) {
                     Label(L10n.string("menu.attachToChat"), systemImage: "bubble.left")
                 }
+                .disabled(actions.isOffline)
             }
             if actions.terminalService != nil {
                 Button { actions.openTerminal(workspace) } label: {
                     Label(L10n.string("menu.openTerminal"), systemImage: "apple.terminal")
                 }
-                .disabled(!WorkspaceTerminalRequest.canOpen(workspace))
+                .disabled(actions.isOffline || !WorkspaceTerminalRequest.canOpen(workspace))
             }
             Button { actions.downloadLogs(workspace) } label: {
                 Label(L10n.string("menu.downloadLogs"), systemImage: "arrow.down.to.line")
             }
-            .disabled(actions.downloadingLogs.contains(workspace.id))
+            .disabled(actions.isOffline || actions.downloadingLogs.contains(workspace.id))
         }
         if actions.canDelete(workspace) {
             Section {

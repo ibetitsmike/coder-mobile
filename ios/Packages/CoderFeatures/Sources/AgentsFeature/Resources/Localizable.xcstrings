@@ -1310,6 +1310,17 @@
         }
       }
     },
+    "offline.action": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You're offline"
+          }
+        }
+      }
+    },
     "offline.banner": {
       "extractionState": "manual",
       "localizations": {
@@ -1317,6 +1328,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Not connected. The list updates again when the connection returns."
+          }
+        }
+      }
+    },
+    "offline.list": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This list needs a connection."
+          }
+        }
+      }
+    },
+    "offline.more": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More chats need a connection."
           }
         }
       }
@@ -1453,6 +1486,28 @@
         }
       }
     },
+    "row.notSaved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not saved on this phone"
+          }
+        }
+      }
+    },
+    "row.notSaved.ipad": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not saved on this iPad"
+          }
+        }
+      }
+    },
     "row.project": {
       "extractionState": "manual",
       "localizations": {
@@ -1493,6 +1548,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "(unread)"
+          }
+        }
+      }
+    },
+    "row.wasWorking": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Was working"
           }
         }
       }

@@ -86,6 +86,10 @@ struct ChatSearchView: View {
                     SectionLabel(L10n.string("search.recent"))
                 }
             }
+        } else if model.isOffline, model.results == nil {
+            Section {
+                NeedsConnectionView(onRetry: model.retry).listRowBackground(Color.clear)
+            }
         } else if let error = model.error {
             Section {
                 LoadErrorView(error: error, onRetry: model.retry).listRowBackground(Color.clear)
@@ -135,7 +139,9 @@ struct ChatSearchView: View {
                     now: now,
                     isExpanded: nil,
                     onToggleExpanded: {},
-                    fixedSubtitle: ChatSearchModel.subtitle(for: chat)
+                    fixedSubtitle: ChatSearchModel.subtitle(for: chat),
+                    isStale: model.isStale,
+                    isMissing: model.isMissing(chat)
                 )
                 .contentShape(Rectangle())
             }

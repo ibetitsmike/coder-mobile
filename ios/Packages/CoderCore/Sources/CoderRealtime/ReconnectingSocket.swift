@@ -187,7 +187,8 @@ public struct ReconnectingSocket: Sendable {
             continuation.yield(.disconnected(ReconnectSchedule(
                 attempt: attempt,
                 delayMilliseconds: delay,
-                retryingAt: now().addingTimeInterval(Double(delay) / 1000)
+                retryingAt: now().addingTimeInterval(Double(delay) / 1000),
+                isUnreachable: !opened && closed?.httpStatus == nil
             )))
             do { try await sleep(.milliseconds(delay)) } catch { return }
         }

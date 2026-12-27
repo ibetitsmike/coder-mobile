@@ -6,7 +6,7 @@ extension ComposerModel {
     /// `modelsQuery.error`, shown under the top bar even beside earlier
     /// data (`AgentChatPageView.tsx:624-626`).
     public var modelCatalogError: ErrorAlertContent? {
-        guard let organizationID,
+        guard !isOffline, let organizationID,
               let error = cache.state(.organizationChatModels(organizationID: organizationID)).error else { return nil }
         return ErrorAlertContent(error)
     }
@@ -18,7 +18,7 @@ extension ComposerModel {
 
     /// `unavailableModelNotice` (`AgentChatPage.tsx:464-478`).
     public var unavailableModelNotice: String? {
-        guard hasResolvedModelData else { return nil }
+        guard !isOffline, hasResolvedModelData else { return nil }
         let options = modelOptions
         let isUserFixable = hasUserFixableProviders(modelCatalog)
         if isUnavailableHistoricalModelID(chat?.lastModelConfigID, options: options) {
@@ -31,7 +31,7 @@ extension ComposerModel {
 
     /// `getModelSelectorHelp` (`ModelSelectorHelp.tsx:10-37`).
     public var showsAPIKeysHelp: Bool {
-        showsModelSelectorHelp(isLoading: isModelCatalogLoading, options: modelOptions, catalog: modelCatalog)
+        !isOffline && showsModelSelectorHelp(isLoading: isModelCatalogLoading, options: modelOptions, catalog: modelCatalog)
     }
 }
 

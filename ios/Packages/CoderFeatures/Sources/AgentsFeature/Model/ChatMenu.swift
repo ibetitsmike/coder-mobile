@@ -77,6 +77,7 @@ public struct ChatMenu: Equatable, Sendable {
     public enum PinToggle: Equatable, Sendable { case pin, unpin }
     public enum SubagentToggle: Equatable, Sendable { case show(Int), hide }
 
+    public var isOffline: Bool
     public var readToggle: ReadToggle?
     public var readToggleDisabled = false
     public var pinToggle: PinToggle?
@@ -106,8 +107,14 @@ public struct ChatMenu: Equatable, Sendable {
         isUpdatingReadState: Bool,
         canShare: Bool,
         liveStatus: ChatStatus? = nil,
-        children: [Chat]? = nil
+        children: [Chat]? = nil,
+        isOffline: Bool = false
     ) {
+        self.isOffline = isOffline
+        readToggleDisabled = isOffline
+        archiveDisabled = isOffline
+        moveBlocked = isOffline
+
         // Ownership, not authorization, decides (`ChatActionsMenuItems.tsx:107-117`).
         let canManage = chat.ownerID == currentUserID
         let isChild = chat.parentChatID != nil
@@ -123,11 +130,11 @@ public struct ChatMenu: Equatable, Sendable {
 
         if case .list(let isActive, _, _, _) = surface, !isActive {
             readToggle = chat.hasUnread ? .markRead : .markUnread
-            readToggleDisabled = isUpdatingReadState
+            readToggleDisabled = isUpdatingReadState || isOffline
         }
         if !archived, !isChild { pinToggle = chat.pinOrder > 0 ? .unpin : .pin }
         if case .list(_, _, _, let moves) = surface, !archived, !isChild, chat.pinOrder > 0 {
-            pinMoves = moves
+            pinMoves = isOffline ? .none : moves
         }
         showsRename = !archived
         showsShare = canShare && !isChild
@@ -135,25 +142,30 @@ public struct ChatMenu: Equatable, Sendable {
         if !archived, !isChild {
             showsMove = true
             // SetProject refuses only a busy family (`ChatActionsMenuItems.tsx:370-371`).
-            moveBlocked = blocked == .active
+            moveBlocked = isOffline || blocked == .active
             showsArchive = true
             showsArchiveAndDelete = chat.workspaceID != nil
             archiveBlockedReason = blocked
-            archiveDisabled = isArchiving || blocked != nil
+            archiveDisabled = isOffline || isArchiving || blocked != nil
         }
         if archived, !isChild {
             showsUnarchive = true
-            archiveDisabled = isArchiving
+            archiveDisabled = isOffline || isArchiving
         }
     }
 
     /// The hint under the archive items (`ChatActionsMenuItems.tsx:543-552`).
     public var archiveBlockedHint: String? {
-        switch archiveBlockedReason {
+        guard !isOffline else { return nil }
+        return switch archiveBlockedReason {
         case .paused: L10n.string("actions.archiveBlocked.paused")
         case .active: L10n.string("actions.archiveBlocked.active")
         case nil: nil
         }
+    }
+
+    public var offlineHint: String? {
+        isOffline ? L10n.string("offline.action") : nil
     }
 
     /// PR rows with a state and a URL (`ChatTreeNode.tsx:243`, `statusConfig.ts:105-107`).

@@ -184,6 +184,11 @@ public final class WorkspaceActionsModel {
     @ObservationIgnored private let sleep: @Sendable (Duration) async throws -> Void
     @ObservationIgnored private let backgroundTask: @MainActor (String) -> @MainActor () -> Void
     @ObservationIgnored private let ephemeralCheckTimeout: Duration
+    /// Set by the app: the server cannot be reached (DECISIONS.md P82).
+    @ObservationIgnored public var isServerUnreachable: @MainActor () -> Bool = { false }
+    public var isOffline: Bool { isServerUnreachable() }
+    /// Set by the app: the workspace as the list has it.
+    @ObservationIgnored public var listed: @MainActor (_ owner: String, _ name: String) -> (workspace: Workspace, confirmedAt: Date)? = { _, _ in nil }
 
     public var toast: CoderToast?
     public var confirmation: WorkspaceConfirmation?
@@ -257,6 +262,7 @@ public final class WorkspaceActionsModel {
     public func items(
         for workspace: Workspace, surface: WorkspaceActionSurface, excluding: Set<WorkspaceCommand> = []
     ) -> [WorkspaceActionItem] {
+        if isOffline { return [] }
         let abilities = abilities(workspace)
         var items: [WorkspaceActionItem]
         if let kind = sequences[workspace.id] {
@@ -471,6 +477,10 @@ public final class WorkspaceActionsModel {
     }
 
     private func run(_ command: WorkspaceCommand, on workspace: Workspace, surface: WorkspaceActionSurface) {
+        guard !isOffline else {
+            show(.error, L10n.string("offline.action"))
+            return
+        }
         switch command {
         case .delete: return // `confirmDelete` sends it.
         case .start:
@@ -599,7 +609,7 @@ public final class WorkspaceActionsModel {
     /// The web disables the whole menu without `canAcceptJobs` and leaves the
     /// permission to the server (`WorkspaceMoreActions.tsx`, DECISIONS O13).
     public func canDelete(_ workspace: Workspace) -> Bool {
-        abilities(workspace).canAcceptJobs
+        !isOffline && abilities(workspace).canAcceptJobs
             && workspace.latestBuild.status != .deleted && !activeBuildStatuses.contains(workspace.latestBuild.status)
             && sequences[workspace.id] == nil && inFlight[workspace.id] == nil
     }

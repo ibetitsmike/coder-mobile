@@ -72,6 +72,24 @@ struct ChatActionsModelTests {
         #expect(rename.canSave)
     }
 
+    @Test("Offline the open rename sheet sends nothing")
+    func offlineTheOpenRenameSheetSendsNothing() async {
+        let recorder = ActionsRecorder()
+        let actions = makeActions(recorder)
+        actions.startRename(chat)
+        let rename = actions.renaming!
+        rename.userEdited("New title")
+        #expect(rename.canSave)
+        #expect(rename.canGenerate)
+        actions.isOffline = { true }
+        #expect(!rename.canSave)
+        #expect(!rename.canGenerate)
+        let closes = await rename.save()
+        #expect(!closes)
+        #expect(recorder.updates.isEmpty)
+        #expect(rename.title == "New title")
+    }
+
     @Test("Titles are cut at 200 characters")
     func maxLength() {
         let actions = makeActions(ActionsRecorder())

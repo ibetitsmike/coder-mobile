@@ -3,6 +3,7 @@ import CoderAuth
 import CoderModels
 import CoderRealtime
 import Foundation
+import Synchronization
 import QueryCache
 import Testing
 @testable import ConversationFeature
@@ -279,6 +280,99 @@ private func makeSharedModel(
         #expect(Date.now.timeIntervalSince(saved.confirmedAt) >= 1)
     }
 
+    @Test func aLossNoticedAfterSleepKeepsTheLeavingTime() async throws {
+        let (copies, folder) = try open.makeCopies()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let chat = try open.chat()
+        let page = open.makePage(chatID: chat.id, messageIDs: [10, 11], version: 4)
+        let leaving = Date.now.addingTimeInterval(-5 * 60 * 60)
+        let clock = Mutex(leaving)
+        let registry = ChatStoreRegistry()
+        let (stream, continuation) = AsyncStream<RealtimeEvent>.makeStream()
+        let model = ConversationModel(
+            chatID: chat.id,
+            service: ConversationService(
+                getChat: { chat },
+                fetchMessages: { _, _, _ in page },
+                streamEvents: { _, _ in stream }
+            ),
+            cache: QueryCache(), registry: registry, copies: { copies },
+            clock: { clock.withLock { $0 } }
+        )
+        var connected = false
+        model.onStreamConnection = { connected = $0 }
+        let run = Task { await model.run() }
+        defer { run.cancel() }
+        continuation.yield(.open)
+        try await open.until {
+            connected && model.store?.state.orderedMessageIDs == open.ids(page)
+        }
+        registry.setInFront(false)
+        let returned = leaving.addingTimeInterval(4 * 60 * 60)
+        clock.withLock { $0 = returned }
+        registry.setInFront(true)
+        continuation.yield(writeDisconnected())
+        try await open.until { !connected }
+        let shown = try #require(model.shownConfirmedAt)
+        #expect(abs(shown.timeIntervalSince(leaving)) < 1)
+        #expect(Date.now.timeIntervalSince(shown) >= 0)
+        #expect(Date.now.timeIntervalSince(shown) < 30 * 24 * 60 * 60)
+        run.cancel()
+        await run.value
+        for write in registry.saveCopies() { await write.value }
+        let saved = try #require(await saved(copies, chatID: chat.id))
+        #expect(abs(saved.confirmedAt.timeIntervalSince(leaving)) < 1)
+        #expect(Date.now.timeIntervalSince(saved.confirmedAt) >= 0)
+        #expect(Date.now.timeIntervalSince(saved.confirmedAt) < 30 * 24 * 60 * 60)
+    }
+
+    @Test func theServerHeardAfterTheReturnCounts() async throws {
+        let (copies, folder) = try open.makeCopies()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let chat = try open.chat()
+        let page = open.makePage(chatID: chat.id, messageIDs: [10, 11], version: 4)
+        let leaving = Date.now.addingTimeInterval(-5 * 60 * 60)
+        let clock = Mutex(leaving)
+        let registry = ChatStoreRegistry()
+        let (stream, continuation) = AsyncStream<RealtimeEvent>.makeStream()
+        let model = ConversationModel(
+            chatID: chat.id,
+            service: ConversationService(
+                getChat: { chat },
+                fetchMessages: { _, _, _ in page },
+                streamEvents: { _, _ in stream }
+            ),
+            cache: QueryCache(), registry: registry, copies: { copies },
+            clock: { clock.withLock { $0 } }
+        )
+        var connected = false
+        model.onStreamConnection = { connected = $0 }
+        let run = Task { await model.run() }
+        defer { run.cancel() }
+        continuation.yield(.open)
+        try await open.until {
+            connected && model.store?.state.orderedMessageIDs == open.ids(page)
+        }
+        registry.setInFront(false)
+        let returned = leaving.addingTimeInterval(4 * 60 * 60)
+        clock.withLock { $0 = returned }
+        registry.setInFront(true)
+        continuation.yield(writeFrame([writeStatus(chat.id, .running)]))
+        continuation.yield(writeDisconnected())
+        try await open.until { !connected }
+        let shown = try #require(model.shownConfirmedAt)
+        #expect(abs(shown.timeIntervalSince(returned)) < 1)
+        #expect(Date.now.timeIntervalSince(shown) >= 0)
+        #expect(Date.now.timeIntervalSince(shown) < 30 * 24 * 60 * 60)
+        run.cancel()
+        await run.value
+        for write in registry.saveCopies() { await write.value }
+        let saved = try #require(await saved(copies, chatID: chat.id))
+        #expect(abs(saved.confirmedAt.timeIntervalSince(returned)) < 1)
+        #expect(Date.now.timeIntervalSince(saved.confirmedAt) >= 0)
+        #expect(Date.now.timeIntervalSince(saved.confirmedAt) < 30 * 24 * 60 * 60)
+    }
+
     @Test func aCopyOfAnotherBuildIsNotWrittenBeforeTheReload() async throws {
         let (copies, folder) = try open.makeCopies()
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -464,6 +558,60 @@ private func makeSharedModel(
         let saved = try #require(await saved(copies, chatID: chat.id))
         #expect(saved.copy.page.messages.map(\.id).contains(4000))
         #expect(registry.saveCopies().isEmpty)
+    }
+
+    @Test func aSavedCopyIsAnnounced() async throws {
+        let (copies, folder) = try open.makeCopies()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let chat = try open.chat()
+        let page = open.makePage(chatID: chat.id, messageIDs: [10, 11], version: 4)
+        let registry = ChatStoreRegistry()
+        let model = ConversationModel(
+            chatID: chat.id,
+            service: ConversationService(
+                getChat: { chat },
+                fetchMessages: { _, _, _ in page },
+                streamEvents: { _, _ in AsyncStream { _ in } }
+            ),
+            cache: QueryCache(), registry: registry, copies: { copies }
+        )
+        let announced = Mutex<String?>(nil)
+        model.onCopySaved = { chat in announced.withLock { $0 = chat.id } }
+        let run = Task { await model.run() }
+        defer { run.cancel() }
+        try await open.until { model.chat != nil && model.store?.state.orderedMessageIDs == open.ids(page) }
+        run.cancel()
+        await run.value
+        for write in registry.saveCopies() { await write.value }
+        #expect(announced.withLock { $0 } == chat.id)
+    }
+
+    @Test func aFailedWriteIsNotAnnounced() async throws {
+        let (copies, folder) = try open.makeCopies()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let chat = try open.chat()
+        let page = open.makePage(chatID: chat.id, messageIDs: [10, 11], version: 4)
+        let registry = ChatStoreRegistry()
+        let model = ConversationModel(
+            chatID: chat.id,
+            service: ConversationService(
+                getChat: { chat },
+                fetchMessages: { _, _, _ in page },
+                streamEvents: { _, _ in AsyncStream { _ in } }
+            ),
+            cache: QueryCache(), registry: registry, copies: { copies }
+        )
+        let announced = Mutex<String?>(nil)
+        model.onCopySaved = { chat in announced.withLock { $0 = chat.id } }
+        let run = Task { await model.run() }
+        defer { run.cancel() }
+        try await open.until { model.chat != nil && model.store?.state.orderedMessageIDs == open.ids(page) }
+        let close = copies.close()
+        await close.value
+        run.cancel()
+        await run.value
+        for write in registry.saveCopies() { await write.value }
+        #expect(announced.withLock { $0 } == nil)
     }
 
     @Test func aChatOpenedWithTheSettingOffIsSavedAfterItIsTurnedOn() async throws {

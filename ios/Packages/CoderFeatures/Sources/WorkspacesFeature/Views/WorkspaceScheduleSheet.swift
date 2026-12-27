@@ -9,6 +9,7 @@ struct WorkspaceScheduleSheet: View {
     let canEdit: Bool
     let onSaved: (WorkspaceScheduleModel.Saved) -> Void
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.isOffline) private var isOffline
     @FocusState private var isEditingHours: Bool
 
     static let calendar: Calendar = {
@@ -84,7 +85,7 @@ struct WorkspaceScheduleSheet: View {
                         Button(action: { Task { if let saved = await model.save() { onSaved(saved) } } }) {
                             if model.isSaving { ProgressView() } else { Text(L10n.string("schedule.form.save")) }
                         }
-                        .disabled(!model.canSave)
+                        .disabled(!model.canSave || isOffline)
                     }
                 }
             }

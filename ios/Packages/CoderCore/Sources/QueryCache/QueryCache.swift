@@ -102,19 +102,23 @@ public struct InfiniteQueryDefinition<Page: Sendable>: Sendable {
     public var initialPageParam: Int
     public var nextPageParam: @Sendable (_ lastPage: Page, _ pages: [Page]) -> Int?
     public var fetchPage: @Sendable (_ pageParam: Int) async throws -> Page
+    /// Runs when a first load or a refetch, with all its pages, is in the cache. Not for a next page.
+    public var onReload: (@MainActor @Sendable () -> Void)?
 
     public init(
         key: QueryKey,
         options: QueryOptions = QueryOptions(),
         initialPageParam: Int,
         nextPageParam: @escaping @Sendable (_ lastPage: Page, _ pages: [Page]) -> Int?,
-        fetchPage: @escaping @Sendable (_ pageParam: Int) async throws -> Page
+        fetchPage: @escaping @Sendable (_ pageParam: Int) async throws -> Page,
+        onReload: (@MainActor @Sendable () -> Void)? = nil
     ) {
         self.key = key
         self.options = options
         self.initialPageParam = initialPageParam
         self.nextPageParam = nextPageParam
         self.fetchPage = fetchPage
+        self.onReload = onReload
     }
 }
 
@@ -153,7 +157,8 @@ public final class QueryCache {
         let fetch = definition.fetch
         register(definition.key, options: definition.options, runner: Runner(
             run: { _, _ in try await fetch() },
-            hasNextPage: { _ in false }
+            hasNextPage: { _ in false },
+            onReload: nil
         ))
     }
 
@@ -166,7 +171,8 @@ public final class QueryCache {
             hasNextPage: { value in
                 guard let data = value as? InfiniteData<Page>, let last = data.pages.last else { return false }
                 return definition.nextPageParam(last, data.pages) != nil
-            }
+            },
+            onReload: definition.onReload
         ))
     }
 
@@ -226,18 +232,21 @@ public final class QueryCache {
     // MARK: Writing
 
     /// `setQueryData`. A `nil` result leaves the entry unchanged.
-    public func setData<Value: Sendable>(_ key: QueryKey, as type: Value.Type = Value.self, _ update: (Value?) -> Value?) {
+    /// `updatedAt` is when the server gave the data, for data that was saved.
+    public func setData<Value: Sendable>(
+        _ key: QueryKey, as type: Value.Type = Value.self, updatedAt: Date? = nil, _ update: (Value?) -> Value?
+    ) {
         let current = entries[key]?.value as? Value
         guard let next = update(current) else { return }
         #if DEBUG
         StreamPerfSpans.count("query.setData")
         #endif
-        let updatedAt = now()
+        let timestamp = updatedAt ?? now()
         write(key) { entry in
             entry.setValue(next)
             entry.status = .success
             entry.error = nil
-            entry.updatedAt = updatedAt
+            entry.updatedAt = timestamp
             entry.isInvalidated = false
         }
     }
@@ -261,6 +270,14 @@ public final class QueryCache {
             guard let entry = entries[key], entry.observers > 0 else { continue }
             if entry.value == nil, entry.fetchStatus != .idle { continue }
             startFetch(key, mode: entry.value == nil ? .initial : .refetch)
+        }
+    }
+
+    /// Loads again what failed, for when the server can be reached again.
+    public func retryFailed() {
+        let failedKeys = entries.filter { $0.value.error != nil }.map { $0.key }
+        for key in failedKeys {
+            invalidate(.key(key))
         }
     }
 
@@ -359,6 +376,7 @@ public final class QueryCache {
     private struct Runner {
         let run: @Sendable (FetchMode, (any Sendable)?) async throws -> any Sendable
         let hasNextPage: (any Sendable) -> Bool
+        let onReload: (@MainActor @Sendable () -> Void)?
     }
 
     private struct Entry {
@@ -542,6 +560,7 @@ public final class QueryCache {
         let updatedAt = now()
         let replays = entry.replays
         let refetchQueued = entry.refetchQueued
+        let fetchMode = entry.fetchMode
         write(key) { entry in
             entry.task = nil
             entry.fetchMode = nil
@@ -559,6 +578,9 @@ public final class QueryCache {
                 entry.status = .error
                 entry.error = error
             }
+        }
+        if case .success = result, fetchMode != .nextPage {
+            entry.runner?.onReload?()
         }
         if case .success = result { for replay in replays { replay() } }
         if refetchQueued, let entry = entries[key], entry.observers > 0 { startFetch(key, mode: .refetch) }

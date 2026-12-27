@@ -19,6 +19,8 @@ public final class ChatActionsModel {
     @ObservationIgnored let service: ChatActionsService
     /// The project pins, for the move toast's "Pin project".
     @ObservationIgnored public let pins: ProjectPins?
+    /// Set by the app: the server cannot be reached (DECISIONS.md P82).
+    @ObservationIgnored public var isOffline: @MainActor () -> Bool = { false }
     /// The newest move of each chat: only its success offers the pin.
     @ObservationIgnored private var latestMoves: [String: UUID] = [:]
 
@@ -63,7 +65,8 @@ public final class ChatActionsModel {
             isUpdatingReadState: mutations.isUpdatingReadState(chat.id),
             canShare: shareAuthorization[chat.organizationID] ?? false,
             liveStatus: liveStatus,
-            children: children
+            children: children,
+            isOffline: isOffline()
         )
     }
 

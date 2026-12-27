@@ -41,8 +41,9 @@ enum ShareSuggestions {
     @MainActor
     static func publish(_ app: AppModel) {
         // A sign-out removes the list first and keeps the session until the end.
+        // Rows from the encrypted copies stay in the app (DECISIONS.md P82).
         guard let session = app.accountSession, !session.isDemo, !app.requireBiometry, !app.isSigningOut,
-              session.agentsList.chats != nil else { return }
+              !session.agentsList.showsSavedRows, session.agentsList.chats != nil else { return }
         let entries = entries(session.agentsList.loadedChats, userID: session.account.userID, accountID: session.notificationID)
         // A filter that matches nothing does not mean that there are no chats.
         if !entries.isEmpty || session.agentsList.params == AgentsListModel.defaultParams { recentChats?.save(entries) }

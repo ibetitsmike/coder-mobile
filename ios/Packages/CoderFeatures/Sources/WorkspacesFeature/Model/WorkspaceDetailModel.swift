@@ -99,6 +99,15 @@ public final class WorkspaceDetailModel {
     public var key: QueryKey { .workspaceByOwnerAndName(owner: ownerName, name: workspaceName) }
     public var workspace: Workspace? { cache.data(key, as: Workspace.self) }
     public var state: QueryState { cache.state(key) }
+    public var isOffline: Bool { actions.isOffline }
+    /// When the server last confirmed what is on screen.
+    public var shownConfirmedAt: Date? { state.dataUpdatedAt }
+
+    /// Shows the list's row while the server cannot be reached and the page has nothing.
+    public func showListed() {
+        guard isOffline, workspace == nil, let row = actions.listed(ownerName, workspaceName) else { return }
+        cache.setData(key, as: Workspace.self, updatedAt: row.confirmedAt) { _ in row.workspace }
+    }
 
     /// The chat bound to this workspace, from the shared lookup.
     public var chat: Chat? {
@@ -211,6 +220,7 @@ public final class WorkspaceDetailModel {
         cache.observe(QueryDefinition(key: key) {
             try await fetch(owner, name)
         })
+        showListed()
         tasks.append(Task { [weak self] in
             await waitUntil { [weak self] in self.map { $0.workspace != nil } ?? true }
             guard let self, !Task.isCancelled, let workspace = self.workspace else { return }

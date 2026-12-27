@@ -2,6 +2,13 @@ import CoderModels
 import SwiftUI
 import UIKit
 
+extension EnvironmentValues {
+    /// The server has not confirmed the statuses on screen, so none may look live (DECISIONS.md P82).
+    @Entry public var isStatusStale = false
+    /// The server cannot be reached, so nothing can be sent (DECISIONS.md P82).
+    @Entry public var isOffline = false
+}
+
 /// Display treatment of a `ChatStatus` (docs/09 Chat status, docs/06 section 3.2,
 /// `site/src/pages/AgentsPage/components/ChatsSidebar/tree/statusConfig.ts:20-55`).
 public struct ChatStatusAppearance: Equatable, Sendable {
@@ -45,6 +52,7 @@ public struct ChatStatusAppearance: Equatable, Sendable {
 public struct ChatStatusGlyph: View {
     private let appearance: ChatStatusAppearance
     private let size: CGFloat
+    @Environment(\.isStatusStale) private var isStatusStale
 
     public init(_ status: ChatStatus, size: CGFloat = 20) {
         appearance = ChatStatusAppearance(status)
@@ -52,23 +60,25 @@ public struct ChatStatusGlyph: View {
     }
 
     public var body: some View {
-        Group {
-            switch appearance.glyph {
-            case .spinner: WorkingSpinner(color: appearance.color, size: size)
-            case .checkmark: symbol("checkmark")
-            case .pause: symbol("pause")
-            case .triangle: symbol("exclamationmark.triangle")
+        let staleSpinner = isStatusStale && appearance.glyph == .spinner
+        let displayedAppearance = staleSpinner ? ChatStatusAppearance(.waiting) : appearance
+        return Group {
+            switch displayedAppearance.glyph {
+            case .spinner: WorkingSpinner(color: displayedAppearance.color, size: size)
+            case .checkmark: symbol("checkmark", color: displayedAppearance.color)
+            case .pause: symbol("pause", color: displayedAppearance.color)
+            case .triangle: symbol("exclamationmark.triangle", color: displayedAppearance.color)
             }
         }
         .frame(width: size, height: size)
         .accessibilityElement()
-        .accessibilityLabel(appearance.label)
+        .accessibilityLabel(staleSpinner ? DK.string("chat.status.wasWorking") : displayedAppearance.label)
     }
 
-    private func symbol(_ name: String) -> some View {
+    private func symbol(_ name: String, color: Color) -> some View {
         Image(systemName: name)
             .font(.system(size: size * 0.8, weight: .regular))
-            .foregroundStyle(appearance.color)
+            .foregroundStyle(color)
     }
 }
 
