@@ -3,6 +3,8 @@ package com.coder.agents.chats
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.coder.agents.auth.deploymentUnreachable
+import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.withTimeoutOrNull
@@ -11,12 +13,22 @@ private const val watchWait = 2_000L
 
 private typealias ChatPatch = (List<ChatSummary>) -> List<ChatSummary>
 
-internal class ChatFeed(val query: ChatQuery, private val fetch: suspend (Int) -> ChatPage) {
+internal class ChatFeed(
+    val query: ChatQuery,
+    private val saved: suspend () -> SavedChatList? = { null },
+    private val fetch: suspend (Int) -> ChatPage,
+) {
     var rows by mutableStateOf<List<ChatSummary>?>(null)
         private set
     var nextOffset by mutableStateOf<Int?>(null)
         private set
     var failure by mutableStateOf<Exception?>(null)
+        private set
+    /** The chats that can open without a connection. Null once the server has answered. */
+    var kept by mutableStateOf<Set<String>?>(null)
+        private set
+    /** When the server last confirmed the rows. */
+    var confirmedAt by mutableStateOf<Instant?>(null)
         private set
     val failed get() = failure != null
     var refreshing by mutableStateOf(false)
@@ -45,10 +57,20 @@ internal class ChatFeed(val query: ChatQuery, private val fetch: suspend (Int) -
         if (nextOffset != null && inFlight == null && !failed) requests.trySend(Unit)
     }
 
+    private suspend fun showSaved() {
+        val list = saved() ?: return
+        // Older chats with a copy are not among the loaded pages.
+        val current = rows
+        rows = current?.let { it + list.rows.filter { row -> it.chat(row.id) == null } } ?: list.rows
+        if (current == null) confirmedAt = list.confirmedAt
+        kept = list.kept
+    }
+
     suspend fun run() {
+        if (rows == null) showSaved()
         // The watch asks for a load when it opens, because it missed what changed before. With rows
         // to show, that load is enough. Without a watch the list still loads.
-        if (rows != null) withTimeoutOrNull(watchWait) { requests.receive() }
+        if (rows != null && kept == null) withTimeoutOrNull(watchWait) { requests.receive() }
         refresh()
         for (request in requests) {
             val append = !reload
@@ -77,12 +99,15 @@ internal class ChatFeed(val query: ChatQuery, private val fetch: suspend (Int) -
             // A watch frame can arrive after the server took its snapshot but before the response.
             val updated = edits.fold(loaded.distinctBy { it.id }) { data, edit -> edit(data) }
             rows = read(updated, activeChat)
+            kept = null
+            confirmedAt = Instant.now()
             pageCount = pages
             nextOffset = if (more) offset else null
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             failure = e
+            if (e.deploymentUnreachable && kept == null) showSaved()
         } finally {
             inFlight = null
             refreshing = false

@@ -32,31 +32,42 @@ internal class SavedChats(
         lock.withLock {
             val old = read(openedName)?.array ?: JSONArray()
             val copied = kept(ids(old))
-            val current = JSONObject(chat.toString()); current.remove("children")
-            val array = JSONArray().put(current); val id = chat.getString("id")
+            val current = JSONObject(chat.toString())
+            current.remove("children")
+            val array = JSONArray().put(current)
+            val id = chat.getString("id")
             for (index in 0 until old.length()) {
-                val entry = old.getJSONObject(index); val oldId = entry.getString("id")
+                val entry = old.getJSONObject(index)
+                val oldId = entry.getString("id")
                 if (oldId != id && oldId in copied) array.put(entry)
             }
             copies.write(openedName, array.toString().toByteArray(Charsets.UTF_8))
-        } }
+        }
+    }
 
     suspend fun load(): SavedChatList? = lock.withLock {
-        val page = read(pageName); val opened = read(openedName)
+        val page = read(pageName)
+        val opened = read(openedName)
         if (page == null && opened == null) return@withLock null
         val pageIds = page?.let { ids(it.array) } ?: emptySet()
         val openedIds = opened?.let { ids(it.array) } ?: emptySet()
         val available = kept(pageIds + openedIds)
-        val combined = page?.array ?: JSONArray(); val added = mutableListOf<JSONObject>()
+        val combined = page?.array ?: JSONArray()
+        val added = mutableListOf<JSONObject>()
         opened?.array?.let { array ->
             for (index in 0 until array.length()) {
-                val chat = array.getJSONObject(index); val id = chat.getString("id")
+                val chat = array.getJSONObject(index)
+                val id = chat.getString("id")
                 if (!chat.optBoolean("archived") && id in available && id !in pageIds) {
-                    combined.put(chat); added += chat
+                    combined.put(chat)
+                    added += chat
                 }
             }
         }
-        val combinedIds = ids(combined)
+        val combinedIds = (0 until combined.length()).mapNotNull { index ->
+            val chat = combined.getJSONObject(index)
+            chat.getString("id").takeIf { chat.optional("parent_chat_id").isNullOrEmpty() }
+        }.toSet()
         added.forEach { chat ->
             val parent = chat.optional("parent_chat_id")?.ifEmpty { null }
             if (parent != null && parent !in combinedIds) chat.put("parent_chat_id", JSONObject.NULL)
@@ -74,19 +85,23 @@ internal class SavedChats(
         val copy = copies.read(name) ?: return null
         return try {
             val array = JSONArray(copy.bytes.decodeToString())
-            decodeChatPage(array.toString()); ids(array)
+            decodeChatPage(array.toString())
+            ids(array)
             ReadArray(array, copy.confirmedAt)
         } catch (_: JSONException) {
-            copies.delete(name); null
+            copies.delete(name)
+            null
         } catch (_: DateTimeParseException) {
-            copies.delete(name); null
+            copies.delete(name)
+            null
         }
     }
 
     private fun ids(array: JSONArray, result: MutableSet<String> = mutableSetOf()): Set<String> {
         for (index in 0 until array.length()) {
             val chat = array.getJSONObject(index)
-            result += chat.getString("id"); chat.optJSONArray("children")?.let { ids(it, result) }
+            result += chat.getString("id")
+            chat.optJSONArray("children")?.let { ids(it, result) }
         }
         return result
     }
@@ -94,6 +109,7 @@ internal class SavedChats(
     private data class ReadArray(val array: JSONArray, val confirmedAt: Long)
 
     private companion object {
-        const val pageName = "chats"; const val openedName = "opened"
+        const val pageName = "chats"
+        const val openedName = "opened"
     }
 }

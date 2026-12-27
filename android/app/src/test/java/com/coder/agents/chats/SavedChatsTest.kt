@@ -128,6 +128,19 @@ class SavedChatsTest {
         assertEquals("parent", rows.first().children.single().parentId)
     }
 
+    @Test fun `an opened subagent of a nested child stays a row`() = runBlocking {
+        val child = chat("child", parent = "root")
+        val root = chat("root", children = JSONArray().put(child))
+        saved.savePage(page(root))
+        val deep = chat("deep", parent = "child")
+        copy(deep)
+        saved.opened(deep)
+
+        val rows = saved.load()!!.rows
+        assertEquals(listOf("root", "deep"), rows.map { it.id })
+        assertNull(rows.last().parentId)
+    }
+
     @Test fun `kept contains only copied rows and children`() = runBlocking {
         val child = chat("child", parent = "root")
         val rootChat = chat("root", children = JSONArray().put(child))

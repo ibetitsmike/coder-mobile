@@ -51,6 +51,8 @@ internal data class ChatQuery(
     val narrowsPins: Boolean
         get() = search.isNotBlank() || projectId != null || filters.prStatuses.isNotEmpty() ||
             filters.unread || filters.statuses.isNotEmpty() || filters.sources != ChatFilters.default.sources
+    /** The one list the phone keeps. */
+    val saved get() = !narrowsPins && !filters.archived
 
     fun hasMore(rawCount: Int): Boolean = search.isBlank() && rawCount >= pageLimit
 
