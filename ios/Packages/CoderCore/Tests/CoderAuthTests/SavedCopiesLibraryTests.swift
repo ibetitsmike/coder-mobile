@@ -106,4 +106,18 @@ import Testing
         #expect(first == same)
         #expect(first != other)
     }
+
+    @Test func cleanUpSaysWhetherItRan() async throws {
+        let locked = try SavedCopiesFixture()
+        locked.setLocked(true)
+        #expect(await locked.library().cleanUp(keeping: []) == false)
+
+        let unlistable = try SavedCopiesFixture()
+        try FileManager.default.removeItem(at: unlistable.root)
+        try Data("not a directory".utf8).write(to: unlistable.root)
+        #expect(await unlistable.library().cleanUp(keeping: []) == false)
+
+        let fixture = try SavedCopiesFixture()
+        #expect(await fixture.library().cleanUp(keeping: []) == true)
+    }
 }

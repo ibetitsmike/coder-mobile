@@ -350,4 +350,96 @@ struct CopyAccessTests {
         #expect(h.access.openFolder == nil)
         #expect(!(await store.write("chat", Data("again".utf8))))
     }
+
+    @Test func aMissedNotificationIsMadeUpForInFront() async throws {
+        let fixture = try CopyFixture()
+        defer { fixture.cleanUp() }
+        let readable = Mutex(false)
+        let data = ProtectedData(read: { readable.withLock { $0 } })
+        #expect(data.refresh() == false)
+        #expect(data.isAvailable == false)
+        let folder = "account"
+        let access = CopyAccess(library: fixture.library, isDataAvailable: { data.refresh() }, isInFront: true,
+            keeping: { [folder] })
+        access.isAppLocked = false
+        access.setAccount(folder)
+        await Task.yield()
+        #expect(access.openFolder == nil)
+
+        access.isInFront = false
+        readable.withLock { $0 = true }
+        access.isInFront = true
+        await waitFor { access.openFolder == folder }
+        #expect(data.isAvailable == true)
+    }
+
+    @Test func aCleanupThatCouldNotRunIsTriedAgain() async throws {
+        let fixture = try CopyFixture()
+        defer { fixture.cleanUp() }
+        let locked = Mutex(true)
+        let library = SavedCopiesLibrary(root: fixture.root, keyStore: EnclaveCopyKeyStore(items: fixture.items),
+            build: "1", isLocked: { locked.withLock { $0 } })
+        let leftover = "leftover"
+        let account = "account"
+        let store = fixture.library.store(leftover)
+        store.open()
+        #expect(await store.write("chat", Data(leftover.utf8)))
+        await store.close().value
+
+        let access = CopyAccess(library: library, isDataAvailable: { true }, isInFront: true,
+            keeping: { [account] })
+        access.isAppLocked = false
+        access.setAccount(account)
+        await waitFor { access.openFolder == account }
+        #expect(FileManager.default.fileExists(atPath: fixture.root.appendingPathComponent(leftover).path))
+
+        access.isInFront = false
+        locked.withLock { $0 = false }
+        access.isInFront = true
+        await waitFor {
+            !FileManager.default.fileExists(atPath: fixture.root.appendingPathComponent(leftover).path)
+                && access.openFolder == account
+        }
+    }
+
+    @Test func aGivenUpNewSignInDeletesTheCopies() async throws {
+        let fixture = try CopyFixture()
+        defer { fixture.cleanUp() }
+        let folder = "account"
+        let access = CopyAccess(library: fixture.library, isDataAvailable: { true }, isInFront: false,
+            keeping: { [folder] })
+        access.isAppLocked = false
+        let store = fixture.library.store(folder)
+        store.open()
+        #expect(await store.write("chat", Data("old".utf8)))
+
+        access.end(folder)
+        await waitFor {
+            !FileManager.default.fileExists(atPath: fixture.root.appendingPathComponent(folder).path)
+        }
+        access.isInFront = false
+        access.isInFront = true
+        #expect(access.openFolder == nil)
+    }
+
+    @Test func aNewSignInOfTheSameUserGetsAnEmptyStore() async throws {
+        let fixture = try CopyFixture()
+        defer { fixture.cleanUp() }
+        let folder = "account"
+        let access = CopyAccess(library: fixture.library, isDataAvailable: { true }, isInFront: true,
+            keeping: { [folder] })
+        access.isAppLocked = false
+        let oldStore = fixture.library.store(folder)
+        oldStore.open()
+        #expect(await oldStore.write("chat", Data("old".utf8)))
+
+        access.end(folder)
+        access.setAccount(folder)
+        await waitFor { access.openFolder == folder }
+        let newStore = fixture.library.store(folder)
+        #expect(await newStore.read("chat") == nil)
+        #expect(await newStore.write("chat", Data("new".utf8)))
+        #expect((await newStore.read("chat"))?.data == Data("new".utf8))
+        #expect(!(await oldStore.write("chat", Data("again".utf8))))
+    }
 }

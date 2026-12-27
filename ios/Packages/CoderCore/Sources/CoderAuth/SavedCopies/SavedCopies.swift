@@ -9,8 +9,6 @@ public struct SavedCopy: Equatable, Sendable {
     public let build: String
 }
 
-private typealias State = (isOpen: Bool, isFinal: Bool, opens: Int, isUnavailable: Bool)
-
 /// The encrypted copies belonging to one account.
 public actor SavedCopies {
     static let maxFiles = 100
