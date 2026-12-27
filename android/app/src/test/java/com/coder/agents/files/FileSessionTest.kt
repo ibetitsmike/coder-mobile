@@ -18,12 +18,6 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
-import okhttp3.Protocol
-import okhttp3.Request
-import okhttp3.Response
-import okhttp3.WebSocket
-import okhttp3.WebSocketListener
-import okio.ByteString
 import okio.ByteString.Companion.decodeBase64
 import okio.ByteString.Companion.encodeUtf8
 import okio.ByteString.Companion.toByteString
@@ -41,49 +35,8 @@ class FileSessionTest {
     private val fixture = JSONObject(javaClass.getResourceAsStream("/contracts/workspace-files.json")!!
         .bufferedReader().use { it.readText() })
 
-    private class FakeSocket : WebSocket.Factory {
-        val requests = mutableListOf<Request>()
-        val sent = mutableListOf<JSONObject>()
-        var listener: WebSocketListener? = null
-        var socket: WebSocket? = null
-        var cancellations = 0
-        var acceptInput = true
-
-        override fun newWebSocket(request: Request, listener: WebSocketListener): WebSocket {
-            requests += request
-            this.listener = listener
-            val created = object : WebSocket {
-                override fun request() = request
-                override fun queueSize() = 0L
-                override fun send(text: String) = error("Input goes out as binary frames")
-                override fun send(bytes: ByteString): Boolean {
-                    if (!acceptInput) return false
-                    sent += JSONObject(bytes.utf8())
-                    return true
-                }
-                override fun close(code: Int, reason: String?) = true
-                override fun cancel() {
-                    cancellations++
-                }
-            }
-            socket = created
-            return created
-        }
-
-        fun open() {
-            listener!!.onOpen(socket!!, Response.Builder().request(requests.last()).protocol(Protocol.HTTP_1_1)
-                .code(101).message("").build())
-        }
-
-        fun bytes(value: String) = listener!!.onMessage(socket!!, value.encodeUtf8())
-        fun bytes(value: ByteString) = listener!!.onMessage(socket!!, value)
-        fun close(code: Int) = listener!!.onClosing(socket!!, code, "")
-        fun lose() = listener!!.onFailure(socket!!, IOException("lost"), null)
-        fun data() = sent.map { it.getString("data") }
-    }
-
     private fun session(
-        socket: FakeSocket,
+        socket: FakeFileSocket,
         scope: CoroutineScope,
         script: String = "script",
         sharedRoute: PtyRoute? = null,
@@ -95,7 +48,7 @@ class FileSessionTest {
         return FileSession(route, target, bytes, nonce, scope)
     }
 
-    private suspend fun TestScope.startReady(session: FileSession, socket: FakeSocket): FileHost {
+    private suspend fun TestScope.startReady(session: FileSession, socket: FakeFileSocket): FileHost {
         val starting = async { session.start() }
         runCurrent()
         assertEquals(1, socket.requests.size)
@@ -119,7 +72,7 @@ class FileSessionTest {
         assertEquals(command, fileCommand(nonce, script.size))
         assertTrue(newFileNonce().matches(Regex("[0-9a-f]{16}")))
 
-        val socket = FakeSocket()
+        val socket = FakeFileSocket()
         val files = session(socket, this)
         val starting = async { files.start() }
         runCurrent()
@@ -136,7 +89,7 @@ class FileSessionTest {
     }
 
     @Test fun `every fixture case uses one session and preserves the answer`() = runTest {
-        val socket = FakeSocket()
+        val socket = FakeFileSocket()
         val files = session(socket, this)
         val host = startReady(files, socket)
         assertEquals("/root", host.home.utf8())
@@ -175,7 +128,7 @@ class FileSessionTest {
 
     @Test fun `script waits for load and is sent in bounded frames`() = runTest {
         val script = "x".repeat(5000)
-        val socket = FakeSocket()
+        val socket = FakeFileSocket()
         val files = session(socket, this, script)
         val starting = async { files.start() }
         runCurrent()
@@ -198,7 +151,7 @@ class FileSessionTest {
             Triple(null, 4000, true),
             Triple(null, 1000, false),
         )) {
-            val socket = FakeSocket()
+            val socket = FakeFileSocket()
             val files = session(socket, this)
             val starting = async {
                 try {
@@ -225,7 +178,7 @@ class FileSessionTest {
     }
 
     @Test fun `thirty seconds without ready closes the session`() = runTest {
-        val socket = FakeSocket()
+        val socket = FakeFileSocket()
         val files = session(socket, this)
         val starting = async {
             try {
@@ -246,7 +199,7 @@ class FileSessionTest {
     }
 
     @Test fun `close quits idle sessions once and cancels only a stuck connection`() = runTest {
-        val firstSocket = FakeSocket()
+        val firstSocket = FakeFileSocket()
         val first = session(firstSocket, this)
         startReady(first, firstSocket)
         firstSocket.sent.clear()
@@ -261,7 +214,7 @@ class FileSessionTest {
         runCurrent()
         assertEquals(1, firstSocket.cancellations)
 
-        val secondSocket = FakeSocket()
+        val secondSocket = FakeFileSocket()
         val second = session(secondSocket, this)
         startReady(second, secondSocket)
         secondSocket.sent.clear()
@@ -280,7 +233,7 @@ class FileSessionTest {
     }
 
     @Test fun `close during an open request cancels at once without quitting`() = runTest {
-        val socket = FakeSocket()
+        val socket = FakeFileSocket()
         val files = session(socket, this)
         startReady(files, socket)
         socket.sent.clear()
@@ -303,7 +256,7 @@ class FileSessionTest {
     }
 
     @Test fun `a rejected input closes the session`() = runTest {
-        val socket = FakeSocket()
+        val socket = FakeFileSocket()
         val files = session(socket, this)
         startReady(files, socket)
         socket.acceptInput = false
@@ -321,7 +274,7 @@ class FileSessionTest {
     }
 
     @Test fun `a caller timeout remains a timeout cancellation`() = runTest {
-        val socket = FakeSocket()
+        val socket = FakeFileSocket()
         val files = session(socket, this)
         val starting = async {
             try {
@@ -339,7 +292,7 @@ class FileSessionTest {
     }
 
     @Test fun `a long answer line survives many frames`() = runTest {
-        val socket = FakeSocket()
+        val socket = FakeFileSocket()
         val files = session(socket, this)
         startReady(files, socket)
         socket.sent.clear()
@@ -361,7 +314,7 @@ class FileSessionTest {
     }
 
     @Test fun `a second caller waits for the first end`() = runTest {
-        val socket = FakeSocket()
+        val socket = FakeFileSocket()
         val files = session(socket, this)
         startReady(files, socket)
         socket.sent.clear()
@@ -382,7 +335,7 @@ class FileSessionTest {
 
     @Test fun `cancellation and connection loss close later requests`() = runTest {
         for (cancel in listOf(true, false)) {
-            val socket = FakeSocket()
+            val socket = FakeFileSocket()
             val files = session(socket, this)
             startReady(files, socket)
             val asking = async {
@@ -431,7 +384,7 @@ class FileSessionTest {
         val saved = """{"id":"t","auto":false}"""
         val proxies = WorkspaceProxies(deployment, { saved }, clock = TestTimeSource()) { 1.0 }
         proxies.refetchIfStale()
-        val socket = FakeSocket()
+        val socket = FakeFileSocket()
         val route = PtyRoute(deployment, "visit", socket, proxies)
 
         val first = session(socket, this, sharedRoute = route)
@@ -478,7 +431,7 @@ class FileSessionTest {
         thirdStarting.join()
     }
 
-    private fun TestScope.sendLine(socket: FakeSocket, line: String) {
+    private fun TestScope.sendLine(socket: FakeFileSocket, line: String) {
         val middle = line.length / 2
         socket.bytes(line.take(middle))
         runCurrent()
