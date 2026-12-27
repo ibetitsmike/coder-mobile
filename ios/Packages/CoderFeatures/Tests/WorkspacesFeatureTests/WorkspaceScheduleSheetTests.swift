@@ -32,4 +32,11 @@ struct WorkspaceScheduleSheetTests {
             #expect(WorkspaceScheduleSheet.clockTime(from: date) == time)
         }
     }
+
+    @Test func zonesAreSearched() {
+        #expect(WorkspaceScheduleSheet.zones(matching: "") == WorkspaceScheduleModel.timeZones)
+        #expect(WorkspaceScheduleSheet.zones(matching: "new york").contains("America/New_York"))
+        #expect(WorkspaceScheduleSheet.zones(matching: " berlin ") == ["Europe/Berlin"])
+        #expect(WorkspaceScheduleSheet.zones(matching: "nowhere").isEmpty)
+    }
 }

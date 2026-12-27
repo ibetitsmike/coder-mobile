@@ -24,6 +24,11 @@ struct WorkspaceScheduleSheet: View {
         return ClockTime(hour: components.hour!, minute: components.minute!)
     }
 
+    static func zones(matching query: String) -> [String] {
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: " ", with: "_")
+        return term.isEmpty ? WorkspaceScheduleModel.timeZones : WorkspaceScheduleModel.timeZones.filter { $0.range(of: term, options: .caseInsensitive) != nil }
+    }
+
     private static func duration(_ ms: Int64) -> String { Duration.milliseconds(ms).formatted(.units(allowed: [.days, .hours, .minutes], width: .wide)) }
 
     private static func problemText(_ problem: ScheduleProblem) -> String {
@@ -105,7 +110,7 @@ struct WorkspaceScheduleSheet: View {
                 } else {
                     Button(action: { model.autostart.time = ClockTime(hour: 9, minute: 30) }) {
                         LabeledContent(L10n.string("schedule.form.time")) {
-                            Text(L10n.string("schedule.form.notSet")).foregroundStyle(CoderColor.contentSecondary)
+                            Text(L10n.string("schedule.form.notSet")).foregroundStyle(CoderColor.contentPrimary)
                         }
                     }
                 }
@@ -137,6 +142,7 @@ struct WorkspaceScheduleSheet: View {
                         model.autostart.days = days
                     }) {
                         Text(dynamicTypeSize.isAccessibilitySize ? Calendar.current.weekdaySymbols[day.cronNumber] : Calendar.current.shortWeekdaySymbols[day.cronNumber])
+                            .lineLimit(1).minimumScaleFactor(0.7)
                             .foregroundStyle(picked ? CoderColor.contentPrimary : CoderColor.contentSecondary).frame(maxWidth: .infinity, minHeight: 44)
                             .background(RoundedRectangle(cornerRadius: 8).fill(picked ? CoderColor.surfaceTertiary : CoderColor.surfaceSecondary))
                             .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(picked ? CoderColor.contentLink : .clear))
@@ -162,6 +168,7 @@ struct WorkspaceScheduleSheet: View {
             if model.autostop.isOn {
                 LabeledContent(L10n.string("schedule.form.hours")) {
                     TextField("", text: $model.autostop.hours).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
+                    .accessibilityLabel(L10n.string("schedule.form.hours"))
                 }
                 if model.stopProblem == nil, let ttl = model.autostop.ttl {
                     Text(L10n.format("schedule.form.stopAfter", Self.duration(ttl))).coderTextStyle(.caption).foregroundStyle(CoderColor.contentSecondary)
@@ -182,10 +189,7 @@ private struct ScheduleTimeZonePicker: View {
     let zone: String
     @State private var query = ""
     @Environment(\.dismiss) private var dismiss
-    private var shown: [String] {
-        let term = query.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: " ", with: "_")
-        return WorkspaceScheduleModel.timeZones.filter { $0.range(of: term, options: .caseInsensitive) != nil }
-    }
+    private var shown: [String] { WorkspaceScheduleSheet.zones(matching: query) }
     var body: some View {
         List {
             if shown.isEmpty { Text(L10n.string("schedule.form.zoneNone")) }
@@ -195,9 +199,9 @@ private struct ScheduleTimeZonePicker: View {
                     dismiss()
                 }) {
                     HStack {
-                        Text(zone)
+                        Text(zone).foregroundStyle(CoderColor.contentPrimary)
                         Spacer()
-                        if zone == self.zone { Image(systemName: "checkmark") }
+                        if zone == self.zone { Image(systemName: "checkmark").foregroundStyle(CoderColor.contentLink) }
                     }
                 }
                 .accessibilityAddTraits(zone == self.zone ? .isSelected : [])
