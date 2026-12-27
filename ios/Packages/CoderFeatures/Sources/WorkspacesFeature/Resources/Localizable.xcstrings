@@ -2509,6 +2509,72 @@
         }
       }
     },
+    "create.blocker.form": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the message at the top"
+          }
+        }
+      }
+    },
+    "create.blocker.invalidName": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the workspace name"
+          }
+        }
+      }
+    },
+    "create.blocker.invalidParameter": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check %@"
+          }
+        }
+      }
+    },
+    "create.blocker.missingParameter": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fill in %@"
+          }
+        }
+      }
+    },
+    "create.blocker.name": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a workspace name"
+          }
+        }
+      }
+    },
+    "create.blocker.signIn": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in to %@ first"
+          }
+        }
+      }
+    },
     "create.classicParameters": {
       "extractionState": "manual",
       "localizations": {
@@ -4727,6 +4793,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Couldn't check the parameters."
+          }
+        }
+      }
+    },
+    "parameters.evaluating": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking the parameters…"
           }
         }
       }

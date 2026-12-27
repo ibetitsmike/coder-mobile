@@ -544,6 +544,8 @@ error shows.
 
 ### P11 Selects open in a popover beside their trigger (2026-11-23)
 
+Changed on 2026-12-27 (#315, the product owner): the app uses the system's menus. They cover the field while they are open, which is accepted. The create workspace form is done, the other selects follow, and until then the text below describes them.
+
 iOS 26 menus morph out of the control that opens them and cover it, so the
 current value disappears while the user picks. The web's selects are
 popovers below their trigger with the current option checked
@@ -2048,6 +2050,9 @@ administrator.
 - The parameters use the form of P33 and P36. Unlike there, an immutable
   parameter takes a value, and only the values that the user or a preset set are
   sent for evaluation. The template still derives the others from them.
+- While Create workspace is grey, a line under it names the first thing that is
+  missing and goes there; after a second of checking the parameters it says that
+  instead.
 - The default preset is chosen. A preset's parameters are locked, and hidden
   unless "Show preset parameters" is on or one has a problem. "None" keeps the
   last values and unlocks them.
