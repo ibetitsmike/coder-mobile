@@ -44,10 +44,10 @@ above() {
 # Refuses what holds the home folder, the agent's folder or a mounted file system.
 removable() {
   exists || { r=gone; return 1; }
-  if printf '%s\n' "$HOME" "$(cd -P "$HOME" 2>/dev/null && echo "$PWD")" "$first" "$start" | holds "$target"; then
-    r=home
-    return 1
-  fi
+  home=$(cd -P "$HOME" 2>/dev/null && printf %sx "$PWD")
+  for path in "$HOME" "${home%x}" "$first" "$start"; do
+    case $path/ in "$target"/*) r=home; return 1 ;; esac
+  done
   # Only the link goes, so nothing in its target matters.
   [ -L "./$name" ] && return 0
   if above "$HOME" || above "$start"; then r=home; return 1; fi

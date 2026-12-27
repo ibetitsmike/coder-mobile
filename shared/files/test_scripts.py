@@ -5,6 +5,7 @@ import os
 import pty
 import select
 import secrets
+import shlex
 import shutil
 import signal
 import subprocess
@@ -516,6 +517,38 @@ chmod 640 real/keep
         if self.machine.image:
             session = self.open_session("change", folder=self.folder)
             self.assert_home(session, self.folder)
+
+    def test_newlines_in_start_folder(self):
+        up = self.folder + "/up\nper"
+        start = up + "/start\n"
+        self.machine.shell(f"mkdir -p {shlex.quote(start)}")
+        browse = self.open_session("browse", folder=start)
+        self.assertEqual(browse.start, start)
+        self.assert_end(browse, "ls", start, "ok", 5001)
+
+        change = self.open_session("change", folder=start)
+        self.assertEqual(change.start, start)
+        self.assert_end(change, "rm", up, "home", encode("start\n"))
+        self.assert_end(change, "rm", self.folder, "home", encode("up\nper"))
+        self.assertEqual(
+            self.machine.shell(f"test -d {shlex.quote(start)} && echo yes"), "yes",
+        )
+
+    def test_newline_above_home(self):
+        if not self.machine.image:
+            self.skipTest("custom HOME requires a container")
+        home = self.folder + "/up\nper/me"
+        link = self.folder + "/link"
+        self.machine.shell(
+            f"mkdir -p {shlex.quote(home)} && "
+            f"ln -s {shlex.quote(home)} {shlex.quote(link)}"
+        )
+        change = self.open_session("change", env=[f"HOME={link}"])
+        self.assertEqual(change.home, link)
+        self.assert_end(change, "rm", self.folder, "home", encode("up\nper"))
+        self.assertEqual(
+            self.machine.shell(f"test -d {shlex.quote(home)} && echo yes"), "yes",
+        )
 
     def test_two_slashes(self):
         paths = ["/" + self.folder, "//"]
