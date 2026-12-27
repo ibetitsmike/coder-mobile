@@ -2762,6 +2762,17 @@
         }
       }
     },
+    "create.offline": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Creating a workspace needs a connection."
+          }
+        }
+      }
+    },
     "create.name": {
       "extractionState": "manual",
       "localizations": {
