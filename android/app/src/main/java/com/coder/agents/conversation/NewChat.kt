@@ -65,7 +65,7 @@ internal data class NewChatState(
     val canDraft get() = !denied && !loading && !submitting && created == null &&
         organization != null && options?.organization == organization
     /** Text can be written after a failed load too. Everything else needs what the load brings. */
-    val canWrite get() = canDraft || failed && options == null && !denied && !loading && !submitting && created == null
+    val canWrite get() = enabled || failed && options == null && !denied && !loading && !submitting && created == null
     val enabled get() = canDraft && model != null
     val connectedWorkspace get() = availableWorkspaces.find { it.id == workspace && it.connected }?.id
     val selectedWorkspace get() = availableWorkspaces.find { it.id == workspace }

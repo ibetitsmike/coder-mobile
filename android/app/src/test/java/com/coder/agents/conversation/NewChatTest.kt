@@ -165,6 +165,15 @@ class NewChatTest {
         assertEquals(files, form.state.draft.files)
     }
 
+    @Test fun `a form without a usable model cannot be written in`() = runBlocking {
+        noModels = true
+        val form = form()
+        form.load()
+        assertTrue(form.state.canDraft)
+        assertFalse(form.state.enabled)
+        assertFalse(form.state.canWrite)
+    }
+
     @Test fun `a draft written after a failed load survives a successful load`() = runBlocking {
         offline = true
         val form = form()
