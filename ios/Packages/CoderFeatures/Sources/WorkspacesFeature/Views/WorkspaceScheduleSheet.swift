@@ -35,7 +35,7 @@ struct WorkspaceScheduleSheet: View {
         return ListFormatter.localizedString(byJoining: names)
     }
 
-    private static func duration(_ ms: Int64) -> String { Duration.milliseconds(ms).formatted(.units(allowed: [.days, .hours, .minutes], width: .wide)) }
+    static func duration(_ ms: Int64) -> String { Duration.milliseconds(ms).formatted(.units(allowed: [.days, .hours, .minutes], width: .wide)) }
 
     private static func problemText(_ problem: ScheduleProblem) -> String {
         switch problem {

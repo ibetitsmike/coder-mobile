@@ -5259,6 +5259,28 @@
         }
       }
     },
+    "schedule.default.dayRange": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ to %2$@"
+          }
+        }
+      }
+    },
+    "schedule.default.everyDay": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "every day"
+          }
+        }
+      }
+    },
     "schedule.default.failed": {
       "extractionState": "manual",
       "localizations": {
@@ -5270,6 +5292,61 @@
         }
       }
     },
+    "schedule.default.none": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No schedule set. Each workspace uses its template's default."
+          }
+        }
+      }
+    },
+    "schedule.default.row.none": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No schedule"
+          }
+        }
+      }
+    },
+    "schedule.default.row.start": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starts %1$@, %2$@"
+          }
+        }
+      }
+    },
+    "schedule.default.row.startStop": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starts %1$@, %2$@, stops after %3$@"
+          }
+        }
+      }
+    },
+    "schedule.default.row.stop": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stops after %1$@"
+          }
+        }
+      }
+    },
     "schedule.default.saved": {
       "extractionState": "manual",
       "localizations": {
@@ -5277,6 +5354,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "Workspace schedule saved."
+          }
+        }
+      }
+    },
+    "schedule.default.severalTimes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "several times"
+          }
+        }
+      }
+    },
+    "schedule.default.start": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starts at %1$@ %2$@. Stops after the template default."
+          }
+        }
+      }
+    },
+    "schedule.default.startStop": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starts at %1$@ %2$@ and stops after %3$@."
+          }
+        }
+      }
+    },
+    "schedule.default.stop": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No autostart defined. Stops %1$@ after you start a workspace."
           }
         }
       }
