@@ -52,6 +52,29 @@ struct SettingsRequestTests {
         )
     }
 
+    @Test("getUserDefaultWorkspaceSchedule reads the account schedule")
+    func getDefaultWorkspaceSchedule() {
+        expectGolden(
+            API.getUserDefaultWorkspaceSchedule(),
+            method: "GET",
+            url: "\(base)/api/v2/users/me/workspace-schedule"
+        )
+    }
+
+    @Test("updateUserDefaultWorkspaceSchedule sends the raw schedule body")
+    func updateDefaultWorkspaceSchedule() {
+        expectGolden(
+            API.updateUserDefaultWorkspaceSchedule([
+                "autostart_schedule": .string("CRON_TZ=UTC 30 9 * * 1-5"),
+                "ttl_ms": .number(28_800_000),
+                "later": .bool(true)
+            ]),
+            method: "PUT",
+            url: "\(base)/api/v2/users/me/workspace-schedule",
+            body: #"{"autostart_schedule":"CRON_TZ=UTC 30 9 * * 1-5","ttl_ms":28800000,"later":true}"#
+        )
+    }
+
     // Personal instructions
 
     @Test("getUserChatCustomPrompt reads personal instructions")

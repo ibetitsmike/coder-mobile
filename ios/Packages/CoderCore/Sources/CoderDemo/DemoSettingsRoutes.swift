@@ -8,6 +8,8 @@ extension DemoServer {
     func settingsRoutes(_ request: DemoRequest) -> DemoResponse? {
         if request.match("GET", "/api/v2/users/me/preferences") != nil { return .json(state.value.preferences) }
         if request.match("PUT", "/api/v2/users/me/preferences") != nil { return updatePreferences(request) }
+        if request.match("GET", "/api/v2/users/me/workspace-schedule") != nil { return .json(state.value.defaultSchedule) }
+        if request.match("PUT", "/api/v2/users/me/workspace-schedule") != nil { return updateDefaultSchedule(request) }
         if request.match("GET", "/api/v2/chats/config/user-prompt") != nil { return .json(state.value.customPrompt) }
         if request.match("PUT", "/api/v2/chats/config/user-prompt") != nil {
             guard let prompt = request.decoded(UserChatCustomPrompt.self) else { return .invalidBody }
@@ -68,6 +70,22 @@ extension DemoServer {
             if let order = update.chatOverviewSectionOrder { state.preferences.chatOverviewSectionOrder = order }
             if let ids = update.favoriteModelIDs { state.preferences.favoriteModelIDs = ids }
             return .json(state.preferences)
+        }
+    }
+
+    private func updateDefaultSchedule(_ request: DemoRequest) -> DemoResponse {
+        guard let body = request.json?.objectValue, let schedule = body["autostart_schedule"]?.stringValue else { return .invalidBody }
+        return state.withLock { state in
+            state.defaultSchedule = body
+            if body["apply_to_existing_workspaces"] == .bool(true) {
+                let excluded = Set(body["excluded_workspace_ids"]?.arrayValue?.compactMap { $0.stringValue } ?? [])
+                for index in state.workspaces.indices where !excluded.contains(state.workspaces[index]["id"]?.stringValue ?? "") {
+                    state.workspaces[index].set("autostart_schedule", schedule.isEmpty ? .null : .string(schedule))
+                    state.workspaces[index].set("ttl_ms", body["ttl_ms"] ?? .null)
+                    state.publishWorkspace(index)
+                }
+            }
+            return .json(body)
         }
     }
 

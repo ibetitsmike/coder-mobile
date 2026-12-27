@@ -2513,6 +2513,17 @@
         }
       }
     },
+    "settings.workspace_schedule": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Workspace schedule"
+          }
+        }
+      }
+    },
     "skills.org.description": {
       "extractionState": "manual",
       "localizations": {

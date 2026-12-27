@@ -74,6 +74,7 @@ final class SignedInSession: Identifiable {
     let projectsList: ProjectsListModel
     let agentSettings: AgentSettingsModel
     let agentPreferences: AgentPreferencesModel
+    let defaultSchedule: DefaultScheduleModel
     let panelPreferences: PanelPreferences
     let notificationID: String
     let notifier: Notifier
@@ -182,6 +183,9 @@ final class SignedInSession: Identifiable {
         let settingsService = AgentSettingsService.live(client: client)
         agentSettings = AgentSettingsModel(cache: cache, service: settingsService, deploymentURL: account.deployment.baseURL)
         agentPreferences = AgentPreferencesModel(cache: cache, service: settingsService, userID: account.userID, isDemo: demo != nil)
+        defaultSchedule = DefaultScheduleModel(
+            service: DefaultScheduleService.live(client: client), timeZone: WorkspaceScheduleModel.deviceTimeZone
+        )
         let chatActions = ChatActionsModel(
             cache: cache,
             service: .live(client: client),

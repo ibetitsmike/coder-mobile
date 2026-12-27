@@ -105,6 +105,40 @@ import Testing
         #expect(try await client.send(API.getUserChatCustomPrompt()) == prompt)
     }
 
+    @Test func aDefaultScheduleIsKept() async throws {
+        #expect(try await client.send(API.getUserDefaultWorkspaceSchedule()) == ["autostart_schedule": .string("")])
+        let before = try await client.send(API.getWorkspaces(q: "", limit: 0, offset: 0))
+        let body: [String: JSONValue] = [
+            "autostart_schedule": .string("CRON_TZ=UTC 30 9 * * 1-5"),
+            "ttl_ms": .number(28_800_000),
+            "later": .bool(true)
+        ]
+        #expect(try await client.send(API.updateUserDefaultWorkspaceSchedule(body)) == body)
+        #expect(try await client.send(API.getUserDefaultWorkspaceSchedule()) == body)
+        let after = try await client.send(API.getWorkspaces(q: "", limit: 0, offset: 0))
+        #expect(after.workspaces == before.workspaces)
+    }
+
+    @Test func aDefaultScheduleAppliesToTheWorkspaces() async throws {
+        let before = try await client.send(API.getWorkspaces(q: "", limit: 0, offset: 0))
+        let first = before.workspaces[0]
+        let schedule = "CRON_TZ=UTC 30 9 * * 1-5"
+        let body: [String: JSONValue] = [
+            "autostart_schedule": .string(schedule),
+            "ttl_ms": .number(28_800_000),
+            "apply_to_existing_workspaces": .bool(true),
+            "excluded_workspace_ids": .array([.string(first.id)])
+        ]
+        _ = try await client.send(API.updateUserDefaultWorkspaceSchedule(body))
+        let after = try await client.send(API.getWorkspaces(q: "", limit: 0, offset: 0))
+        #expect(after.workspaces.count > 1)
+        #expect(after.workspaces[0] == first)
+        for workspace in after.workspaces.dropFirst() {
+            #expect(workspace.autostartSchedule == schedule)
+            #expect(workspace.ttlMs == 28_800_000)
+        }
+    }
+
     @Test func compactionThresholdsAndOverridesRoundTrip() async throws {
         let organization = try await organizationID()
         let model = try await client.send(API.getChatModels(organizationID: organization)).models[1].id

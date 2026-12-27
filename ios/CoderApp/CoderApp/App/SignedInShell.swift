@@ -285,16 +285,28 @@ struct SignedInShell: View {
                 Task { await session.refreshNotifications() }
                 Task { await session.syncActivities() }
                 Task { await session.inbox.refresh() }
+                session.defaultSchedule.refresh()
             }
             if new == .background {
                 recordForBackground()
+                let end = SignedInSession.beginBackgroundTask("Workspace schedule")
+                Task {
+                    await session.defaultSchedule.finishSaving()
+                    end()
+                }
                 AgentActivities.shared.watchFromBackground(in: app)
                 QuickActions.shared.refresh(app)
                 ShareSuggestions.publish(app)
             }
         }
+        .overlay(alignment: .top) {
+            // Below the bars, so the back button stays free.
+            CoderToastOverlay(toast: Binding(get: { session.defaultSchedule.toast }, set: { session.defaultSchedule.toast = $0 }))
+                .padding(.top, layout == .regular ? 108 : 54)
+        }
         .onAppear {
             app.bootstrapIfNeeded()
+            session.defaultSchedule.refresh()
             LocalNotifications.shared.scheduleRefresh()
             session.syncInboxWatch()
             session.push?.sync()
@@ -783,6 +795,9 @@ struct SignedInShell: View {
             usage: session.usageIndicator,
             proxies: session.proxies,
             inbox: session.inbox,
+            workspaceSchedule: session.defaultSchedule.isOffered ?? (session.defaultSchedule.loadError != nil)
+                ? { AnyView(DefaultScheduleView(model: session.defaultSchedule)) }
+                : nil,
             onOpenInboxLink: openInboxLink,
             onOpenNotificationSettings: openNotificationSettings,
             isConnected: session.agentsList.isWatchConnected,

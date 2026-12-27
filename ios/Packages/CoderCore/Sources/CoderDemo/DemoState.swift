@@ -90,6 +90,7 @@ struct DemoState: Sendable {
     var projectACLs: [String: ChatProjectACL]
     var projectSkills: [String: [Skill]] = [:]
     var preferences: UserPreferenceSettings
+    var defaultSchedule: [String: JSONValue] = ["autostart_schedule": .string("")]
     var customPrompt = UserChatCustomPrompt(customPrompt: "")
     var compactionThresholds: [UserChatCompactionThreshold] = []
     var personalOverrides: UserChatPersonalModelOverridesResponse

@@ -2022,6 +2022,9 @@ pinned commit. Android leads. The shared cases are in
 - **Not saved:** nothing is saved while autostart has no day or while all
   workspaces are excluded.
 - **Hours:** hours are picked from the web's list.
+- **iOS:** the fields of a part show only while it is on, as in the workspace's
+  own schedule sheet. Excluded workspaces are picked in one searchable list with
+  checkmarks.
 
 ### P81 Creating a workspace (2026-12-26)
 
