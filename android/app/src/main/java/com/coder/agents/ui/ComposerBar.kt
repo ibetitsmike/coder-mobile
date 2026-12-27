@@ -56,14 +56,14 @@ internal fun ComposerBar(view: ConversationView, feed: ConversationFeed, pick: A
     // Each visit loads the models, so only later writes matter.
     LaunchedEffect(feed) { snapshotFlow { feed.writes.version }.drop(1).collect { feed.reloadCatalog() } }
     val model = view.selectedModel
-    val disabled = !view.owned || model == null
+    val disabled = !view.owned || state.catalog != null && model == null
     val ready = !disabled && state.pending == null
     val sending = state.sendingDraft != null
     val draft = state.sendingDraft ?: state.draft
     val planning = record.settings?.planning == true
-    val voice = rememberVoiceInput(draft, ready && !view.working && state.editing == null, feed::edit)
+    val voice = rememberVoiceInput(draft, ready && model != null && !view.working && state.editing == null, feed::edit)
     val typing = ready && voice.preview == null
-    val configure = typing && state.connected
+    val configure = typing && model != null && state.connected
     val voiceMode = openVoice?.takeIf { configure && state.editing == null }
     val usage = rememberComposerContext(view, feed) { dashboard(feed.mcpConnections) }
     val mcp = rememberMcpPicker(state.mcp, view.mcpIds, feed.mcpConnections, record.settings?.organization,

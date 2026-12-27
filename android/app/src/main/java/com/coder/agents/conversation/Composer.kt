@@ -110,9 +110,9 @@ internal val ConversationView.interrupting get() = status == ChatStatus.Interrup
 internal val ConversationView.selectedModel get() = composer.catalog?.selected(composer.draft.model, record?.settings?.model)
 internal val ConversationView.effort get() = selectedModel?.effort(composer.draft.effort ?: record?.settings?.effort)
 internal val ConversationView.owned get() = record?.let { it.owned && !it.archived } == true
-internal val ConversationView.canDraft get() = owned && composer.catalog != null &&
+internal val ConversationView.canDraft get() = owned &&
     composer.pending != Submission.Plan && composer.pending !is WorkspaceChange
-internal val ConversationView.canAttach get() = canDraft && composer.pending == null
+internal val ConversationView.canAttach get() = canDraft && composer.catalog != null && composer.pending == null
 internal val ConversationView.editable get() = canDraft && selectedModel != null
 internal val ConversationView.busy get() = active || history?.live?.blocks?.isNotEmpty() == true
 internal val ConversationView.canSpeak get() = editable && composer.connected && composer.pending == null && !interrupting

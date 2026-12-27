@@ -310,6 +310,28 @@ class ConversationCopyTest {
         }
     }
 
+    @Test fun `an offline saved copy saves a draft written before models load`() = runBlocking {
+        saveCopy(copyPage())
+        offline = true
+        var disk: JSONObject? = null
+        val savedDrafts = ChatDraftStore({ disk }, { disk = it?.let { row -> JSONObject(row.toString()) } })
+        savedDrafts.save("c", ComposerDraft(text = "Saved draft"), organization = "o")
+        val feed = feed(savedDrafts = savedDrafts) { 404 to "" }
+        withTimeout(6000) {
+            val job = launch { feed.run() }
+            try {
+                val saved = feed.view.first { it.copiedAt != null }
+                assertEquals("Saved draft", saved.composer.draft.text)
+                feed.edit { it.copy(text = "later") }
+                assertEquals("later", feed.view.value.composer.draft.text)
+            } finally {
+                job.cancelAndJoin()
+            }
+            feed.visitEnded()
+            assertEquals("later", savedDrafts.load("c")?.text)
+        }
+    }
+
     @Test fun `a turn end writes before the chat is read again`() = runBlocking {
         val reads = AtomicInteger()
         val refreshStarted = CountDownLatch(1)
