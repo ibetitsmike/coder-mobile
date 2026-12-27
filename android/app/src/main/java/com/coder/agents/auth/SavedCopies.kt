@@ -39,6 +39,8 @@ internal class SavedCopies(
     private var nameKey: ByteArray? = null
     @Volatile private var unlocked = false
     private var tried = false
+    // Names that were deleted while no key was there. File names need the key.
+    private val undeleted = mutableSetOf<String>()
     private val failed = MutableStateFlow(false)
     /** No key could be made or opened since the last unlock. */
     val unavailable: StateFlow<Boolean> get() = failed
@@ -77,7 +79,7 @@ internal class SavedCopies(
     } }
 
     suspend fun delete(name: String) = withContext(Dispatchers.IO) { lock.withLock {
-        if (!ready()) return@withLock
+        if (!ready()) { undeleted += name; return@withLock }
         attempt { fileFor(name, nameKey!!).delete() }
     } }
 
@@ -95,6 +97,10 @@ internal class SavedCopies(
         if (dataKey == null && !tried) {
             tried = true
             openLocked()
+        }
+        if (dataKey != null) {
+            undeleted.forEach { attempt { fileFor(it, nameKey!!).delete() } }
+            undeleted.clear()
         }
         return dataKey != null
     }
@@ -207,6 +213,7 @@ internal class SavedCopies(
     } catch (_: IOException) { null }
 
     private fun deleteAllLocked() {
+        undeleted.clear()
         clearKey()
         attempt { keyStore.delete(alias) }
         attempt { File(directory, KEY_FILE).delete() }
