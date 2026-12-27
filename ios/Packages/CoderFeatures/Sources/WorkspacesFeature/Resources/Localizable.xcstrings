@@ -2894,6 +2894,171 @@
         }
       }
     },
+    "deadline.activity": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ extended %2$@ %3$@."
+          }
+        }
+      }
+    },
+    "deadline.activityUnnamed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activity"
+          }
+        }
+      }
+    },
+    "deadline.autostop": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "the autostop deadline"
+          }
+        }
+      }
+    },
+    "deadline.autostopOff": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ turned off autostop %2$@."
+          }
+        }
+      }
+    },
+    "deadline.build": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ started this build %2$@."
+          }
+        }
+      }
+    },
+    "deadline.list": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, and %2$@"
+          }
+        }
+      }
+    },
+    "deadline.more": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ more"
+          }
+        }
+      }
+    },
+    "deadline.someone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A user"
+          }
+        }
+      }
+    },
+    "deadline.template": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The schedule for %1$@ changed %2$@."
+          }
+        }
+      }
+    },
+    "deadline.templateBy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ changed the schedule for %2$@ %3$@."
+          }
+        }
+      }
+    },
+    "deadline.this": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "this deadline"
+          }
+        }
+      }
+    },
+    "deadline.two": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ and %2$@"
+          }
+        }
+      }
+    },
+    "deadline.unknown": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This deadline last changed %@."
+          }
+        }
+      }
+    },
+    "deadline.unknownAutostop": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The autostop deadline last changed %@."
+          }
+        }
+      }
+    },
+    "deadline.user": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ changed %2$@ %3$@."
+          }
+        }
+      }
+    },
     "delete.confirm": {
       "extractionState": "manual",
       "localizations": {

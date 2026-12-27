@@ -153,11 +153,21 @@ extension DemoServer {
         }
     }
 
+    private func deadlineChange(_ reason: String, _ workspace: JSONValue) -> JSONValue {
+        .object([
+            "reason": .string(reason),
+            "changed_at": .string(Timestamp(date: now()).rawValue),
+            "changed_by": .object(["username": workspace["owner_name"]!]),
+            "sources": .array([]),
+        ])
+    }
+
     private func extend(_ id: String, _ request: DemoRequest) -> DemoResponse {
         guard let deadline = request.json?["deadline"]?.stringValue else { return .invalidBody }
         return withWorkspace(id) { state, index in
             guard var build = state.workspaces[index]["latest_build"] else { return .resourceNotFound }
             build.set("deadline", .string(deadline))
+            build.set("deadline_change", deadlineChange("user_changed", state.workspaces[index]))
             state.setLatestBuild(index, build)
             // `codersdk.Response`, as `putExtendWorkspace` writes it.
             return .error(200, "Deadline updated to \(deadline).")
@@ -177,7 +187,15 @@ extension DemoServer {
         guard let ttl = request.json?["ttl_ms"], ttl == .null || ttl.doubleValue != nil else { return .invalidBody }
         return withWorkspace(id) { state, index in
             state.workspaces[index].set("ttl_ms", ttl)
-            state.publishWorkspace(index)
+            if ttl == .null, var build = state.workspaces[index]["latest_build"],
+               build["transition"]?.stringValue == "start"
+            {
+                build.set("deadline", build["max_deadline"] ?? .null)
+                build.set("deadline_change", deadlineChange("autostop_disabled", state.workspaces[index]))
+                state.setLatestBuild(index, build)
+            } else {
+                state.publishWorkspace(index)
+            }
             return .noContent
         }
     }

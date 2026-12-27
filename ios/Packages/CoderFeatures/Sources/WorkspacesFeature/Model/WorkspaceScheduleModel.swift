@@ -90,7 +90,10 @@ public final class WorkspaceScheduleModel: Identifiable {
                 savedStop = stop
                 update { workspace in
                     workspace.ttlMs = ttl
-                    if ttl == nil { workspace.latestBuild.deadline = workspace.latestBuild.maxDeadline }
+                    if ttl == nil {
+                        workspace.latestBuild.deadline = workspace.latestBuild.maxDeadline
+                        workspace.latestBuild.deadlineChange = nil
+                    }
                 }
             }
             return Saved(needsRestart: needsRestart)

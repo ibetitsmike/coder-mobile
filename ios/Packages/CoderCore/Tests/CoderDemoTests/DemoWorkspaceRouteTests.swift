@@ -411,6 +411,19 @@ import Testing
         #expect(try await client.send(API.getWorkspace(workspaceID: workspace.id)).latestBuild.deadline?.date == deadline)
     }
 
+    @Test func aMovedStopTimeSaysWhy() async throws {
+        let workspace = try #require(try await workspaces().first { $0.latestBuild.transition == .start })
+        let deadline = Date(timeIntervalSince1970: 1_900_000_000)
+        _ = try await client.send(API.putWorkspaceExtension(workspaceID: workspace.id, deadline: deadline))
+        var updated = try await client.send(API.getWorkspace(workspaceID: workspace.id))
+        #expect(updated.latestBuild.deadlineChange?.reason == "user_changed")
+
+        _ = try await client.send(API.putWorkspaceAutostop(workspaceID: workspace.id, ttlMs: nil))
+        updated = try await client.send(API.getWorkspace(workspaceID: workspace.id))
+        #expect(updated.latestBuild.deadlineChange?.reason == "autostop_disabled")
+        #expect(updated.latestBuild.deadline == updated.latestBuild.maxDeadline)
+    }
+
     @Test func aSchedulesWritesRoundTrip() async throws {
         let workspace = try #require(try await workspaces().first)
         let schedule = "CRON_TZ=UTC 30 09 * * 1-5"

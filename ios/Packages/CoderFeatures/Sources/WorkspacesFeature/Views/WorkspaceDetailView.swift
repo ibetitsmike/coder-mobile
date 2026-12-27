@@ -586,9 +586,11 @@ public struct WorkspaceDetailView: View {
         // At accessibility sizes the buttons go under the text: beside it
         // they leave the title a column too narrow for one word.
         let stacked = dynamicTypeSize.isAccessibilitySize
-        return AnyLayout(stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: CoderMetrics.space12)) : AnyLayout(HStackLayout(spacing: CoderMetrics.space12))) {
+        let hasReason = reason(workspace, now: Date()) != nil
+        let layout = AnyLayout(stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: CoderMetrics.space12)) : AnyLayout(HStackLayout(spacing: CoderMetrics.space12))) {
             if stacked {
                 scheduleText(workspace, deadline: deadline)
+                if hasReason { scheduleReason(workspace) }
             } else {
                 Image(systemName: "clock")
                     .foregroundStyle(CoderColor.contentSecondary)
@@ -616,6 +618,10 @@ public struct WorkspaceDetailView: View {
                 .fixedSize()
             }
         }
+        return VStack(alignment: .leading, spacing: CoderMetrics.space8) {
+            layout
+            if hasReason, !stacked { scheduleReason(workspace) }
+        }
         .surfaceListRow()
     }
 
@@ -635,6 +641,20 @@ public struct WorkspaceDetailView: View {
                     .foregroundStyle(autostop.danger ? CoderColor.destructive : CoderColor.contentSecondary)
             }
         }
+    }
+
+    private func reason(_ workspace: Workspace, now: Date) -> String? {
+        let autostop = WorkspaceSchedule.autostop(workspace, activity: WorkspaceActivityStatus(workspace, now: now), now: now)
+        guard autostop.kind != .shuttingDown, let change = workspace.latestBuild.deadlineChange else { return nil }
+        return WorkspaceSchedule.deadlineReason(change, template: templateDisplayName(workspace), isRequiredStop: autostop.kind == .requiredStopSoon, now: now)
+    }
+
+    private func scheduleReason(_ workspace: Workspace) -> some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            if let reason = reason(workspace, now: context.date) {
+                Text(verbatim: reason).coderTextStyle(.caption).foregroundStyle(CoderColor.contentSecondary)
+            }
+        }.fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // MARK: Agents
