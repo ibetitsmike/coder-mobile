@@ -227,11 +227,11 @@ internal fun WorkspaceFileActions(
     Row {
         IconButton({ actions.share(file, preview) }, enabled = enabled, modifier = Modifier.size(48.dp)) {
             Icon(painterResource(R.drawable.ic_action_share), share, Modifier.size(20.dp),
-                tint = CoderTheme.colors.contentSecondary)
+                tint = CoderTheme.colors.contentSecondary.copy(alpha = if (enabled) 1f else 0.38f))
         }
         IconButton({ actions.download(file) }, enabled = enabled, modifier = Modifier.size(48.dp)) {
             Icon(painterResource(R.drawable.ic_download), download, Modifier.size(20.dp),
-                tint = CoderTheme.colors.contentSecondary)
+                tint = CoderTheme.colors.contentSecondary.copy(alpha = if (enabled) 1f else 0.38f))
         }
     }
 }
