@@ -317,6 +317,16 @@ struct CopyAccessTests {
         #expect(h.access.openFolder == nil)
     }
 
+    @Test func signOutForgetsThatTheAccountCreatesWorkspaces() async throws {
+        let h = try await CopyAppHarness()
+        defer { h.fixture.cleanUp() }
+        await h.settleBootstrap()
+        let key = SignedInSession.createsWorkspacesKey(h.account)
+        h.defaults.set(true, forKey: key)
+        await h.app.signOut()
+        #expect(h.defaults.object(forKey: key) == nil)
+    }
+
     @Test func forgettingASavedDeploymentDeletesItsCopies() async throws {
         let h = try await CopyAppHarness()
         defer { h.fixture.cleanUp() }

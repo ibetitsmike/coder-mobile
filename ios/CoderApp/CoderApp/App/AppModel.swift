@@ -208,8 +208,14 @@ final class SignedInSession: Identifiable {
             store: demo == nil ? .userDefaults(deployment: account.deployment.rawValue) : .inMemory()
         )
         self.proxies = proxies
+        let createsWorkspacesKey = Self.createsWorkspacesKey(account)
+        let shouldRememberCreate = demo == nil
         workspaceTemplates = WorkspaceTemplatesModel(
-            service: workspacesService, userID: account.userID, deploymentURL: account.deployment.baseURL, cache: cache
+            service: workspacesService, userID: account.userID, deploymentURL: account.deployment.baseURL, cache: cache,
+            remembersCreate: shouldRememberCreate && defaults.bool(forKey: createsWorkspacesKey),
+            onAnswer: { answer in
+                if shouldRememberCreate { defaults.set(answer, forKey: createsWorkspacesKey) }
+            }
         )
         workspacesList = WorkspacesListModel(cache: cache, service: workspacesService, canUseAgents: false)
         workspaceActions = WorkspaceActionsModel(
@@ -275,6 +281,12 @@ final class SignedInSession: Identifiable {
             }
         }
         workspaceActions.resumePendingSequences()
+        // The New workspace button needs the answer before the first visit of its tab.
+        await workspaceTemplates.refresh()
+    }
+
+    static func createsWorkspacesKey(_ account: SavedAccount) -> String {
+        "workspaces.canCreate.\(account.notificationScope)"
     }
 
     /// Asks for background time so a restart or update can send its start
@@ -867,6 +879,7 @@ final class AppModel {
         AttachmentCache.purge(deployment: account.deployment.rawValue, userID: account.userID)
         AppPreviewDataStore.purge(deployment: account.deployment.rawValue, userID: account.userID)
         ProxyChoiceStore.purge(deployment: account.deployment.rawValue)
+        defaults.removeObject(forKey: SignedInSession.createsWorkspacesKey(account))
     }
 
     private func reloadAccounts() {

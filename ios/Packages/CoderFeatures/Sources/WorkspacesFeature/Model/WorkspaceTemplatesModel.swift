@@ -20,17 +20,28 @@ public final class WorkspaceTemplatesModel {
     @ObservationIgnored private let userID: String
     @ObservationIgnored private let deploymentURL: URL
     @ObservationIgnored private let cache: QueryCache
+    @ObservationIgnored private let remembersCreate: Bool
+    @ObservationIgnored private let onAnswer: @MainActor (Bool) -> Void
     @ObservationIgnored private var task: Task<Void, Never>?
 
-    public init(service: WorkspacesService, userID: String, deploymentURL: URL, cache: QueryCache) {
+    public init(
+        service: WorkspacesService, userID: String, deploymentURL: URL, cache: QueryCache,
+        remembersCreate: Bool = false, onAnswer: @escaping @MainActor (Bool) -> Void = { _ in }
+    ) {
         self.service = service
         self.userID = userID
         self.deploymentURL = deploymentURL
         self.cache = cache
+        self.remembersCreate = remembersCreate
+        self.onAnswer = onAnswer
     }
 
     /// The entry points show only once it is known that creating works.
-    public var canCreate: Bool { canCreate(in: nil) }
+    /// Until the first load ends, the answer of the last start counts.
+    public var canCreate: Bool {
+        guard templates != nil else { return remembersCreate }
+        return canCreate(in: nil)
+    }
 
     /// The templates in an organization, or all of them when the organization
     /// is nil. Nil while the first load has not ended.
@@ -55,6 +66,7 @@ public final class WorkspaceTemplatesModel {
                 templates = Self.sorted(all.filter { allowed.contains($0.organizationID) })
                 isDenied = !all.isEmpty && allowed.isEmpty
                 error = nil
+                onAnswer(canCreate)
             } catch is CancellationError {
             } catch {
                 self.error = error
