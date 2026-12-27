@@ -718,6 +718,23 @@ public struct PutExtendWorkspaceRequest: Codable, Hashable, Sendable {
     }
 }
 
+/// `UpdateWorkspaceAutostartRequest`: an empty schedule turns autostart off.
+public struct UpdateWorkspaceAutostartRequest: Codable, Hashable, Sendable {
+    public var schedule: String
+    public init(schedule: String) { self.schedule = schedule }
+}
+
+/// `UpdateWorkspaceTTLRequest`: null turns autostop off.
+public struct UpdateWorkspaceTTLRequest: Encodable, Hashable, Sendable {
+    public var ttlMs: Int64?
+    public init(ttlMs: Int64?) { self.ttlMs = ttlMs }
+    enum CodingKeys: String, CodingKey { case ttlMs = "ttl_ms" }
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(ttlMs, forKey: .ttlMs)
+    }
+}
+
 /// `CreateWorkspaceBuildRequest`: options to update the latest workspace build.
 public struct CreateWorkspaceBuildRequest: Codable, Hashable, Sendable {
     public var templateVersionID: String?

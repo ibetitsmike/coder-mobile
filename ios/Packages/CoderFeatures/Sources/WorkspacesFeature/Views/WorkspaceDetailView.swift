@@ -158,6 +158,15 @@ public struct WorkspaceDetailView: View {
         .sheet(item: $model.sharing) { sharing in
             WorkspaceSharingSheet(model: sharing)
         }
+        .sheet(item: $model.schedule, onDismiss: model.scheduleClosed) { schedule in
+            WorkspaceScheduleSheet(model: schedule, canEdit: model.canUpdateSchedule, onSaved: model.scheduleSaved)
+        }
+        .alert(L10n.string("schedule.restart.title"), isPresented: $model.asksScheduleRestart) {
+            Button(L10n.string("schedule.restart.now")) { model.restartForSchedule() }
+            Button(L10n.string("schedule.restart.later"), role: .cancel) {}
+        } message: {
+            Text(L10n.string("schedule.restart.detail"))
+        }
         .sheet(item: $model.portsSheet) { ports in
             PortsSheet(model: ports)
         }
@@ -266,6 +275,9 @@ public struct WorkspaceDetailView: View {
             }
             Button { model.showParameters() } label: {
                 Label(L10n.string("parameters.screenTitle"), systemImage: "slider.horizontal.3")
+            }
+            Button { model.showSchedule() } label: {
+                Label(L10n.string("schedule.form.title"), systemImage: "calendar.badge.clock")
             }
         }
     }
@@ -383,6 +395,7 @@ public struct WorkspaceDetailView: View {
                         Section {
                             buildHistoryRow
                             parametersRow
+                            scheduleFormRow
                         }
                     }
                 }
@@ -802,6 +815,10 @@ public struct WorkspaceDetailView: View {
 
     private var parametersRow: some View {
         navigationRow(L10n.string("parameters.screenTitle"), systemImage: "slider.horizontal.3") { model.showParameters() }
+    }
+
+    private var scheduleFormRow: some View {
+        navigationRow(L10n.string("schedule.form.title"), systemImage: "calendar.badge.clock") { model.showSchedule() }
     }
 
     private func navigationRow(_ title: String, systemImage: String, action: @escaping () -> Void) -> some View {

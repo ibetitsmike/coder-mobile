@@ -411,6 +411,22 @@ import Testing
         #expect(try await client.send(API.getWorkspace(workspaceID: workspace.id)).latestBuild.deadline?.date == deadline)
     }
 
+    @Test func aSchedulesWritesRoundTrip() async throws {
+        let workspace = try #require(try await workspaces().first)
+        let schedule = "CRON_TZ=UTC 30 09 * * 1-5"
+        _ = try await client.send(API.putWorkspaceAutostart(workspaceID: workspace.id, schedule: schedule))
+        _ = try await client.send(API.putWorkspaceAutostop(workspaceID: workspace.id, ttlMs: 7_200_000))
+        var updated = try await client.send(API.getWorkspace(workspaceID: workspace.id))
+        #expect(updated.autostartSchedule == schedule)
+        #expect(updated.ttlMs == 7_200_000)
+
+        _ = try await client.send(API.putWorkspaceAutostart(workspaceID: workspace.id, schedule: ""))
+        _ = try await client.send(API.putWorkspaceAutostop(workspaceID: workspace.id, ttlMs: nil))
+        updated = try await client.send(API.getWorkspace(workspaceID: workspace.id))
+        #expect(updated.autostartSchedule == nil)
+        #expect(updated.ttlMs == nil)
+    }
+
     @Test func aDeletedWorkspaceLeavesTheListAndStaysReadableByName() async throws {
         let workspace = try #require(try await workspaces().first)
         let frames = try await watch(workspace.id, until: .deleted) {

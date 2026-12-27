@@ -28,6 +28,10 @@ public final class WorkspaceDetailModel {
     public var startupLogs: AgentLogsModel?
     /// The open "Workspace sharing" sheet.
     public var sharing: WorkspaceSharingModel?
+    /// The open schedule form.
+    public var schedule: WorkspaceScheduleModel?
+    public var asksScheduleRestart = false
+    private var scheduleNeedsRestart = false
     /// The open Ports sheet of one agent (DECISIONS P24).
     public var portsSheet: PortsModel?
     /// The open build history, pushed on a phone and in a sheet on a wide
@@ -544,6 +548,34 @@ public final class WorkspaceDetailModel {
     }
 
     // MARK: Schedule (docs/08 section 5.2)
+
+    public func showSchedule() {
+        guard let workspace else { return }
+        let cache = cache, key = key
+        schedule = WorkspaceScheduleModel(workspace: workspace, service: service, update: { change in
+            cache.setData(key, as: Workspace.self) { current in
+                guard var current else { return nil }
+                change(&current)
+                return current
+            }
+        })
+    }
+
+    public func scheduleSaved(_ saved: WorkspaceScheduleModel.Saved) {
+        scheduleNeedsRestart = saved.needsRestart && workspace?.latestBuild.status == .running
+        actions.show(.success, L10n.format("schedule.saved", workspaceName))
+        schedule = nil
+    }
+
+    public func scheduleClosed() {
+        asksScheduleRestart = scheduleNeedsRestart
+        scheduleNeedsRestart = false
+    }
+
+    public func restartForSchedule() {
+        guard let workspace else { return }
+        actions.restartNow(workspace)
+    }
 
     public var deadline: Date? { workspace.flatMap(WorkspaceSchedule.deadline) }
 

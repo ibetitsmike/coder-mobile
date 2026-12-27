@@ -422,6 +422,12 @@ public final class WorkspaceActionsModel {
         run(confirmation.command, on: confirmation.workspace, surface: confirmation.surface)
     }
 
+    /// A restart the page asked about itself, as the web's schedule page does, so no other question follows.
+    public func restartNow(_ workspace: Workspace) {
+        guard sequences[workspace.id] == nil else { return }
+        run(.restart, on: workspace, surface: .detail)
+    }
+
     private func confirmation(for command: WorkspaceCommand, workspace: Workspace, surface: WorkspaceActionSurface) -> WorkspaceConfirmation? {
         let list = surface == .list
         func make(_ prefix: String, formatName: Bool, destructive: Bool) -> WorkspaceConfirmation {
