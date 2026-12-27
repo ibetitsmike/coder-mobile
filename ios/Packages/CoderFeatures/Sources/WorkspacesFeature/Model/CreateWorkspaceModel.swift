@@ -25,6 +25,15 @@ public final class CreateWorkspaceModel: Hashable {
         case abandoned
     }
 
+    public enum Blocker: Equatable, Sendable {
+        case name
+        case invalidName
+        case signIn(id: String, name: String)
+        case missingParameter(name: String, title: String)
+        case invalidParameter(name: String, title: String)
+        case form
+    }
+
     public private(set) var template: Template
     public private(set) var phase: Phase = .loading
     public private(set) var error: (any Error)?
@@ -67,7 +76,7 @@ public final class CreateWorkspaceModel: Hashable {
         self.cache = cache
         self.sleep = sleep
         form = ParameterForm(
-            templateVersionID: template.activeVersionID, ownerID: userID, service: service, creates: true, sleep: sleep
+            templateVersionID: template.activeVersionID, ownerID: userID, service: service, creates: true, sleep: sleep, slowSleep: sleep
         )
         form.isForm = { true }
         form.canEdit = { [weak self] in self?.canEdit == true }
@@ -120,6 +129,45 @@ public final class CreateWorkspaceModel: Hashable {
     /// `CreateWorkspacePageView.tsx:463-475`.
     public var canSubmit: Bool {
         canEdit && !name.isEmpty && nameError == nil && hasRequiredSignIns && !form.hasUnevaluatedValues && form.isValid
+    }
+
+    /// The first thing on the page that keeps the workspace from being created, from top to bottom.
+    /// Nil when submission is possible, the form is not editable, or values are
+    /// awaiting an evaluation with no evaluation error.
+    public var blocker: Blocker? {
+        if canSubmit || !canEdit || (form.hasUnevaluatedValues && form.evaluationError == nil) { return nil }
+        if form.evaluationError != nil { return .form }
+        if name.isEmpty { return .name }
+        if nameError != nil { return .invalidName }
+        if let auth = externalAuth.first(where: { $0.optional != true && !$0.authenticated }) {
+            return .signIn(id: auth.id, name: auth.displayName)
+        }
+        if form.diagnostics.contains(where: { $0.severity == .error }) { return .form }
+        if let row = form.rows.first(where: { row in
+            row.missingRequired && form.parameters.contains { parameter in
+                parameter.name == row.name && parameter.diagnostics.contains {
+                    $0.code == "required" && $0.severity == .error
+                }
+            }
+        }) {
+            return .missingParameter(name: row.name, title: row.title)
+        }
+        if let row = form.rows.first(where: { form.isInvalid($0.name) }) {
+            return .invalidParameter(name: row.name, title: row.title)
+        }
+        return nil
+    }
+
+    public var blockerText: String? {
+        guard let blocker else { return nil }
+        return switch blocker {
+        case .name: L10n.string("create.blocker.name")
+        case .invalidName: L10n.string("create.blocker.invalidName")
+        case .signIn(_, let name): L10n.format("create.blocker.signIn", name)
+        case .missingParameter(_, let title): L10n.format("create.blocker.missingParameter", title)
+        case .invalidParameter(_, let title): L10n.format("create.blocker.invalidParameter", title)
+        case .form: L10n.string("create.blocker.form")
+        }
     }
 
     public var errorText: (title: String, detail: String?)? {

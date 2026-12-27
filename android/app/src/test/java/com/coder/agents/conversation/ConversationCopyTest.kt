@@ -34,6 +34,7 @@ import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -94,6 +95,21 @@ class ConversationCopyTest {
             delay(10)
         }
         error("unreachable")
+    }
+
+    private suspend fun leaveAfterOlderPage(feed: ConversationFeed, beforeOlder: () -> Unit = {}): ConversationView {
+        return withTimeout(6000) {
+            val job = launch { feed.run() }
+            try {
+                opened.receive()
+                feed.view.first { it.copiedAt == null && it.record?.title == "Current" }
+                beforeOlder()
+                feed.older()
+                feed.view.first { it.failure != null || it.paging == Paging.Failed }
+            } finally {
+                job.cancelAndJoin()
+            }
+        }
     }
 
     private fun JSONObject.ids(): List<Long> {
@@ -527,6 +543,42 @@ class ConversationCopyTest {
             assertEquals(LoadFailure.Missing, feed.view.value.failure)
             assertNull(copies.read("chat:c"))
         }
+    }
+
+    @Test fun `a 403 for older messages deletes a saved copy`() = runBlocking {
+        saveCopy(copyPage())
+        val feed = feed { url ->
+            if (url.queryParameter("before_id") != null) 403 to "" else 404 to ""
+        }
+        leaveAfterOlderPage(feed)
+        assertEquals(LoadFailure.Missing, feed.view.value.failure)
+        assertNull(copies.read("chat:c"))
+    }
+
+    @Test fun `a 404 for older messages deletes a saved copy`() = runBlocking {
+        saveCopy(copyPage())
+        val feed = feed { 404 to "" }
+        leaveAfterOlderPage(feed)
+        assertEquals(LoadFailure.Missing, feed.view.value.failure)
+        assertNull(copies.read("chat:c"))
+    }
+
+    @Test fun `a failed older page keeps a saved copy`() = runBlocking {
+        saveCopy(copyPage())
+        val feed = feed { url ->
+            if (url.queryParameter("before_id") != null) 500 to "" else 404 to ""
+        }
+        val failed = leaveAfterOlderPage(feed)
+        assertEquals(Paging.Failed, failed.paging)
+        assertNotNull(copies.read("chat:c"))
+    }
+
+    @Test fun `an offline older page keeps a saved copy`() = runBlocking {
+        saveCopy(copyPage())
+        val feed = feed { 404 to "" }
+        val failed = leaveAfterOlderPage(feed, beforeOlder = { offline = true })
+        assertEquals(Paging.Failed, failed.paging)
+        assertNotNull(copies.read("chat:c"))
     }
 
     @Test fun `an oversized newest message deletes the older copy`() = runBlocking {

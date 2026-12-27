@@ -53,18 +53,22 @@ public struct UsageSettingsView: View {
 
     private func organizationPicker(_ selection: UsageMenuSpend.OrganizationSelection) -> some View {
         let entries = Dictionary(selection.organizations.map { ($0.organization.id, $0) }, uniquingKeysWith: { first, _ in first })
-        return SelectPicker(
-            selection: Binding(get: { selection.shown.organization.id }, set: { model.selectedOrganizationID = $0 }),
-            options: selection.organizations.map(\.organization.id),
-            title: { id in
-                guard let entry = entries[id] else { return id }
-                return (entry.viewedSpend?.severity ?? .normal).organizationLabel(entry.organization.title)
-            }
+        let optionTitle = { (id: String) -> String in
+            guard let entry = entries[id] else { return id }
+            return (entry.viewedSpend?.severity ?? .normal).organizationLabel(entry.organization.title)
+        }
+        return Picker(
+            selection: Binding(get: { selection.shown.organization.id }, set: { model.selectedOrganizationID = $0 })
         ) {
+            ForEach(selection.organizations.map(\.organization.id), id: \.self) { id in
+                Text(verbatim: optionTitle(id)).tag(id)
+            }
+        } label: {
             Text(L10n.string("usage.organization"))
                 .coderTextStyle(.rowTitle, size: 15)
                 .foregroundStyle(CoderColor.contentPrimary)
         }
+        .pickerStyle(.menu)
     }
 
     private func spendRow(_ menu: UsageMenuSpend) -> some View {

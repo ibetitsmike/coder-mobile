@@ -148,6 +148,16 @@ struct WorkspaceParametersScreen: View {
             } message: {
                 Text(L10n.string("parameters.confirmRestart.message"))
             }
+        } footer: {
+            if model.form.isSlow && model.submission == nil && !model.isEvaluatingSubmit {
+                HStack(spacing: CoderMetrics.space8) {
+                    ProgressView().controlSize(.small)
+                    Text(L10n.string("parameters.evaluating"))
+                        .coderTextStyle(.caption)
+                        .foregroundStyle(CoderColor.contentSecondary)
+                }
+                .accessibilityElement(children: .combine)
+            }
         }
         .listRowInsets(EdgeInsets())
         .listRowBackground(Color.clear)

@@ -431,11 +431,24 @@ struct GitViewSwitcher: View {
             let activeIndicator = active?.state.pullRequestIndicator
             let activeStateLabel = activeIndicator == nil ? nil : active?.state.label
             let activeTitle = active.map(model.segmentTitle) ?? ""
-            SelectPopover(
-                sections: [SelectSection(id: "views", options: Self.options(items))],
-                selectedID: active?.id,
-                onSelect: { selection.wrappedValue = $0 }
-            ) {
+            Menu {
+                ForEach(items) { item in
+                    Toggle(isOn: Binding(
+                        get: { selection.wrappedValue == item.id },
+                        set: { _ in selection.wrappedValue = item.id }
+                    )) {
+                        Text(verbatim: item.itemPrimary)
+                        if let detail = Self.menuDetail(item) {
+                            Text(verbatim: detail)
+                        }
+                        if let indicator = item.state.pullRequestIndicator,
+                           let image = UIImage(systemName: indicator.symbolName)?
+                               .withTintColor(UIColor(indicator.color), renderingMode: .alwaysOriginal) {
+                            Image(uiImage: image)
+                        }
+                    }
+                }
+            } label: {
                 HStack(spacing: 6) {
                     // The web's trigger pill: the state's glyph and label (`GitPanel.tsx:586-605`).
                     if let activeIndicator, let activeStateLabel {
@@ -462,6 +475,8 @@ struct GitViewSwitcher: View {
                 .frame(minHeight: 36)
                 .background(pill(filled: false))
             }
+            .buttonStyle(.plain)
+            .menuOrder(.fixed)
             .hoverEffect(.highlight)
             .accessibilityLabel(L10n.string("git.switchView"))
             .accessibilityValue([activeStateLabel, activeTitle].compactMap { $0 }.joined(separator: " "))
@@ -497,12 +512,14 @@ struct GitViewSwitcher: View {
         return text + AttributedString(" " + title)
     }
 
-    /// The menu's entries; a pull request entry leads with its state's
-    /// glyph (`PrStateIcon`, `GitPanel.tsx:653`, `:842-858`).
-    nonisolated static func options(_ items: [GitViewItem]) -> [SelectOption] {
-        items.map {
-            SelectOption(id: $0.id, title: $0.itemPrimary, detail: $0.itemSecondary, pullRequest: $0.state.pullRequestIndicator)
+    /// A menu's icon is not read by VoiceOver, so a pull request's state is
+    /// repeated in the second line.
+    nonisolated static func menuDetail(_ item: GitViewItem) -> String? {
+        guard let secondary = item.itemSecondary, !secondary.isEmpty else {
+            return item.state.pullRequestIndicator == nil ? nil : item.state.label
         }
+        guard item.state.pullRequestIndicator != nil else { return secondary }
+        return item.state.label + " · " + secondary
     }
 
     private var selection: Binding<String> {
