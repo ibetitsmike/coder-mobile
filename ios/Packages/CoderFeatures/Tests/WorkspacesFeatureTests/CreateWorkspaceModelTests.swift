@@ -563,14 +563,20 @@ struct CreateWorkspaceModelTests {
 
 @MainActor
 struct WorkspaceTemplatesModelTests {
-    private func model(_ templates: [Template], allowed: Set<String>) -> WorkspaceTemplatesModel {
+    private func model(
+        _ templates: [Template], allowed: Set<String>, remembersCreate: Bool = false,
+        onAnswer: @escaping @MainActor (Bool) -> Void = { _ in }
+    ) -> WorkspaceTemplatesModel {
         var service = CreateServer().service
         service.templates = { templates }
         service.creatableOrganizations = { ids, user in
             #expect(user == "me")
             return ids.intersection(allowed)
         }
-        return WorkspaceTemplatesModel(service: service, userID: "me", deploymentURL: URL(string: "https://x")!, cache: QueryCache())
+        return WorkspaceTemplatesModel(
+            service: service, userID: "me", deploymentURL: URL(string: "https://x")!, cache: QueryCache(),
+            remembersCreate: remembersCreate, onAnswer: onAnswer
+        )
     }
 
     private func template(_ name: String, _ organization: String, users: Int, title: String = "") -> Template {
@@ -632,5 +638,52 @@ struct WorkspaceTemplatesModelTests {
         #expect(WorkspaceTemplatesModel.developers(go) == "No developers")
         #expect(WorkspaceTemplatesModel.developers(template("x", "one", users: 1)) == "1 developer")
         #expect(WorkspaceTemplatesModel.developers(template("x", "one", users: 3)) == "3 developers")
+    }
+
+    @Test func rememberedYes() async {
+        var service = CreateServer().service
+        service.templates = {
+            try await Task.sleep(for: .seconds(1000))
+            return []
+        }
+        let model = WorkspaceTemplatesModel(
+            service: service, userID: "me", deploymentURL: URL(string: "https://x")!, cache: QueryCache(),
+            remembersCreate: true
+        )
+        #expect(model.canCreate)
+        let task = Task { await model.refresh() }
+        await Task.yield()
+        #expect(model.canCreate)
+        #expect(!model.canCreate(in: "one"))
+        task.cancel()
+    }
+
+    @Test func aNoReplacesARememberedYes() async {
+        var answers: [Bool] = []
+        let model = model([template("a", "one", users: 1)], allowed: [], remembersCreate: true,
+            onAnswer: { answers.append($0) })
+        await model.refresh()
+        #expect(!model.canCreate)
+        #expect(answers == [false])
+    }
+
+    @Test func aYesIsRemembered() async {
+        var answers: [Bool] = []
+        let model = model([template("a", "one", users: 1)], allowed: ["one"], onAnswer: { answers.append($0) })
+        await model.refresh()
+        #expect(answers == [true])
+    }
+
+    @Test func aFailedLoadKeepsTheRememberedAnswer() async {
+        var service = CreateServer().service
+        service.templates = { throw URLError(.timedOut) }
+        var answers: [Bool] = []
+        let model = WorkspaceTemplatesModel(
+            service: service, userID: "me", deploymentURL: URL(string: "https://x")!, cache: QueryCache(),
+            remembersCreate: true, onAnswer: { answers.append($0) }
+        )
+        await model.refresh()
+        #expect(model.canCreate)
+        #expect(answers.isEmpty)
     }
 }

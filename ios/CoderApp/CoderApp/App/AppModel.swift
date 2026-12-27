@@ -117,7 +117,7 @@ final class SignedInSession: Identifiable {
         WorkspaceDetailModel.canDebugBuilds(experiments: experiments, canCreateChat: canUseAgents)
     }
 
-    init(account: SavedAccount, client: APIClient, sequences: WorkspaceSequenceRegistry, demo: DemoServer? = nil, defaults: UserDefaults = .standard) {
+    init(account: SavedAccount, client: APIClient, sequences: WorkspaceSequenceRegistry, demo: DemoServer? = nil, accounts: AccountDirectory? = nil, defaults: UserDefaults = .standard) {
         self.account = account
         id = account.deployment
         self.client = client
@@ -208,8 +208,15 @@ final class SignedInSession: Identifiable {
             store: demo == nil ? .userDefaults(deployment: account.deployment.rawValue) : .inMemory()
         )
         self.proxies = proxies
+        let createsWorkspacesKey = Self.createsWorkspacesKey(account)
         workspaceTemplates = WorkspaceTemplatesModel(
-            service: workspacesService, userID: account.userID, deploymentURL: account.deployment.baseURL, cache: cache
+            service: workspacesService, userID: account.userID, deploymentURL: account.deployment.baseURL, cache: cache,
+            remembersCreate: accounts != nil && defaults.bool(forKey: createsWorkspacesKey),
+            onAnswer: { answer in
+                if let accounts {
+                    Self.remember(createsWorkspaces: answer, account: account, accounts: accounts, defaults: defaults)
+                }
+            }
         )
         workspacesList = WorkspacesListModel(cache: cache, service: workspacesService, canUseAgents: false)
         workspaceActions = WorkspaceActionsModel(
@@ -275,6 +282,19 @@ final class SignedInSession: Identifiable {
             }
         }
         workspaceActions.resumePendingSequences()
+        // The New workspace button needs the answer before the first visit of its tab.
+        await workspaceTemplates.refresh()
+    }
+
+    static func createsWorkspacesKey(_ account: SavedAccount) -> String {
+        "workspaces.canCreate.\(account.notificationScope)"
+    }
+
+    /// An answer can arrive after the sign-out, which has forgotten the last one.
+    static func remember(createsWorkspaces answer: Bool, account: SavedAccount, accounts: AccountDirectory, defaults: UserDefaults) {
+        guard let saved = accounts.account(for: account.deployment),
+              saved.userID == account.userID, !saved.signedOut else { return }
+        defaults.set(answer, forKey: createsWorkspacesKey(account))
     }
 
     /// Asks for background time so a restart or update can send its start
@@ -757,7 +777,7 @@ final class AppModel {
         auth.accounts.setCurrent(account.deployment)
         enter(SignedInSession(
             account: account, client: auth.apiClient(for: credentials),
-            sequences: workspaceSequences(for: account.deployment), defaults: defaults
+            sequences: workspaceSequences(for: account.deployment), accounts: auth.accounts, defaults: defaults
         ))
         return true
     }
@@ -806,8 +826,12 @@ final class AppModel {
             onForget: { [weak self] in
                 self?.forgetNotifications($0)
                 self?.copies?.end(Self.copiesFolder($0))
+                self?.defaults.removeObject(forKey: SignedInSession.createsWorkspacesKey($0))
             },
-            onSessionEnded: { [weak self] in self?.copies?.end(Self.copiesFolder($0)) },
+            onSessionEnded: { [weak self] in
+                self?.copies?.end(Self.copiesFolder($0))
+                self?.defaults.removeObject(forKey: SignedInSession.createsWorkspacesKey($0))
+            },
             onOpenSaved: { [weak self] in self?.openSaved($0) ?? false },
             onSessionExpired: { [weak self] deployment in await self?.sessionExpired(deployment) },
             onFinish: { [weak self] result, requireBiometry in
@@ -822,7 +846,7 @@ final class AppModel {
         if !isLocked { self.requireBiometry = requireBiometry }
         enter(SignedInSession(
             account: result.account, client: result.client,
-            sequences: workspaceSequences(for: result.account.deployment), defaults: defaults
+            sequences: workspaceSequences(for: result.account.deployment), accounts: auth.accounts, defaults: defaults
         ))
     }
 
@@ -867,6 +891,7 @@ final class AppModel {
         AttachmentCache.purge(deployment: account.deployment.rawValue, userID: account.userID)
         AppPreviewDataStore.purge(deployment: account.deployment.rawValue, userID: account.userID)
         ProxyChoiceStore.purge(deployment: account.deployment.rawValue)
+        defaults.removeObject(forKey: SignedInSession.createsWorkspacesKey(account))
     }
 
     private func reloadAccounts() {
