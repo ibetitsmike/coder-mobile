@@ -48,15 +48,23 @@ internal class WorkspaceRequests(private val origin: HttpUrl) {
             .addQueryParameter("workspace_ids", ids.joinToString(",")).build()
     }
 
-    fun feed(query: WorkspaceQuery, send: suspend (Request) -> String) = WorkspaceFeed(
-        links = { ids -> links(ids, send) },
-        fetch = { offset -> load(query, offset, send) },
-    )
+    fun feed(query: WorkspaceQuery, saved: SavedWorkspaces? = null, send: suspend (Request) -> String): WorkspaceFeed {
+        val own = query == WorkspaceQuery()
+        return WorkspaceFeed(
+            saved = { if (own) saved?.load() else null },
+            links = { ids -> links(ids, send) },
+            fetch = { offset -> load(query, offset, send, onBody = {
+                if (own && offset == 0) saved?.save(it)
+            }) },
+        )
+    }
 
-    suspend fun load(query: WorkspaceQuery, offset: Int, send: suspend (Request) -> String): WorkspacePage =
-        withContext(Dispatchers.Default) {
-            decodeWorkspacePage(send(Request.Builder().url(page(query.value, offset)).build()))
-        }
+    suspend fun load(query: WorkspaceQuery, offset: Int, send: suspend (Request) -> String,
+        onBody: suspend (String) -> Unit = {}): WorkspacePage = withContext(Dispatchers.Default) {
+        val body = send(Request.Builder().url(page(query.value, offset)).build())
+        onBody(body)
+        decodeWorkspacePage(body)
+    }
 
     suspend fun links(ids: List<String>, send: suspend (Request) -> String): Map<String, String>? =
         withContext(Dispatchers.Default) {
