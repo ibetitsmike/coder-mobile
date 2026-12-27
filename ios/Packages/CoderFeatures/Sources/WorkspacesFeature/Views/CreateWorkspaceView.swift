@@ -324,13 +324,23 @@ struct CreateWorkspaceForm: View {
                     .coderTextStyle(.rowTitle)
                     .foregroundStyle(CoderColor.contentPrimary)
                     .accessibilityHidden(true)
-                SelectPopover(
-                    sections: [SelectSection(id: "presets", options: [SelectOption(id: "", title: L10n.string("create.preset.none"))]
-                        + model.presets.map { SelectOption(id: $0.id, title: Self.title($0)) })],
-                    selectedID: model.selectedPresetID ?? "",
-                    isDisabled: !model.canEdit,
-                    onSelect: { model.selectPreset($0.isEmpty ? nil : $0) }
-                ) {
+                Menu {
+                    Picker(L10n.string("create.preset"), selection: Binding(
+                        get: { model.selectedPresetID ?? "" },
+                        set: { model.selectPreset($0.isEmpty ? nil : $0) }
+                    )) {
+                        Section {
+                            Text(L10n.string("create.preset.none")).tag("")
+                        }
+                        Section {
+                            ForEach(model.presets, id: \.id) { preset in
+                                Text(verbatim: Self.title(preset)).tag(preset.id)
+                            }
+                        }
+                    }
+                    .pickerStyle(.inline)
+                    .labelsHidden()
+                } label: {
                     HStack(spacing: CoderMetrics.space8) {
                         Text(verbatim: selectedPresetTitle)
                             .foregroundStyle(CoderColor.contentPrimary)
@@ -343,6 +353,9 @@ struct CreateWorkspaceForm: View {
                     .modifier(ParameterFieldChrome(disabled: false))
                     .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .menuOrder(.fixed)
+                .disabled(!model.canEdit)
                 .accessibilityLabel(L10n.string("create.preset"))
                 .accessibilityValue(selectedPresetTitle)
                 if let description = selectedPreset?.description, !description.isEmpty {

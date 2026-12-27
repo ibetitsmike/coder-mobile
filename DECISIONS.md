@@ -544,6 +544,8 @@ error shows.
 
 ### P11 Selects open in a popover beside their trigger (2026-11-23)
 
+Changed on 2026-12-27 (#315, the product owner): the app uses the system's menus. They cover the field while they are open, which is accepted. The create workspace form is done, the other selects follow, and until then the text below describes them.
+
 iOS 26 menus morph out of the control that opens them and cover it, so the
 current value disappears while the user picks. The web's selects are
 popovers below their trigger with the current option checked
