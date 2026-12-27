@@ -112,6 +112,7 @@ public struct WorkspaceBuild: Codable, Hashable, Sendable, Identifiable {
     public var resources: [WorkspaceResource]
     public var deadline: Timestamp?
     public var maxDeadline: Timestamp?
+    public var deadlineChange: WorkspaceDeadlineChange?
     public var status: WorkspaceStatus
     public var dailyCost: Int
     public var matchedProvisioners: MatchedProvisioners?
@@ -135,11 +136,50 @@ public struct WorkspaceBuild: Codable, Hashable, Sendable, Identifiable {
         case initiatorName = "initiator_name"
         case job, reason, resources, deadline
         case maxDeadline = "max_deadline"
+        case deadlineChange = "deadline_change"
         case status
         case dailyCost = "daily_cost"
         case matchedProvisioners = "matched_provisioners"
         case templateVersionPresetID = "template_version_preset_id"
         case hasExternalAgent = "has_external_agent"
+    }
+}
+
+/// `WorkspaceDeadlineChange` (coder/coder#31279), why the stop time last
+/// changed; reason and type stay strings, because newer servers may send others.
+public struct WorkspaceDeadlineChange: Codable, Hashable, Sendable {
+    public var reason: String?
+    public var changedAt: Timestamp?
+    public var changedBy: Actor?
+    public var sources: [Source]?
+
+    public struct Actor: Codable, Hashable, Sendable {
+        public var username: String
+    }
+
+    public struct Source: Codable, Hashable, Sendable {
+        public var type: String
+        public var displayName: String?
+
+        enum CodingKeys: String, CodingKey {
+            case type
+            case displayName = "display_name"
+        }
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case reason, sources
+        case changedAt = "changed_at"
+        case changedBy = "changed_by"
+    }
+
+    public var activityNames: [String] {
+        let types: Set<String> = ["app", "connection", "chat_heartbeat", "chat_workspace_upload"]
+        var names: [String] = []
+        for source in sources ?? [] where types.contains(source.type) {
+            if let name = source.displayName, !name.isEmpty, !names.contains(name) { names.append(name) }
+        }
+        return names
     }
 }
 

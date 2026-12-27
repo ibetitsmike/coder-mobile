@@ -142,6 +142,25 @@ struct WorkspaceScheduleModelTests {
         #expect(server.workspace.latestBuild.deadline == scheduleLimit)
     }
 
+    @Test func turningAutostopOffDropsTheReason() async throws {
+        let object: [String: Any] = [
+            "reason": "user_changed",
+            "changed_at": scheduleStopAt.rawValue,
+            "changed_by": ["username": "ada"],
+            "sources": [],
+        ]
+        let change = try decodeJSON(WorkspaceDeadlineChange.self, object)
+        let server = try ScheduleServer { workspace in
+            workspace.latestBuild.deadlineChange = change
+        }
+        let model = makeModel(server)
+        await model.load()
+        model.setAutostop(on: false)
+        let saved = await model.save()
+        #expect(saved != nil)
+        #expect(server.workspace.latestBuild.deadlineChange == nil)
+    }
+
     @Test func aRetrySendsOnlyTheFailedPart() async throws {
         let server = try ScheduleServer()
         let model = makeModel(server)
