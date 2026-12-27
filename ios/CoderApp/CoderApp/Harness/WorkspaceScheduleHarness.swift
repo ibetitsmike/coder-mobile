@@ -43,6 +43,7 @@ import WorkspacesFeature
             return value
         }
         service.setAutostart = { _, _ in try await Task.sleep(for: .milliseconds(400)) }
+        service.extend = { _, _ in try await Task.sleep(for: .milliseconds(400)) }
         service.setAutostop = { _, _ in
             try await Task.sleep(for: .milliseconds(400))
             if fixture == .failing {

@@ -582,13 +582,16 @@ public struct WorkspaceDetailView: View {
 
     /// The relative stop time and whether an hour can come off change with
     /// the clock, so they redraw every second.
+    @ViewBuilder
     private func scheduleRow(_ workspace: Workspace, deadline: Date) -> some View {
         // At accessibility sizes the buttons go under the text: beside it
         // they leave the title a column too narrow for one word.
         let stacked = dynamicTypeSize.isAccessibilitySize
-        return AnyLayout(stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: CoderMetrics.space12)) : AnyLayout(HStackLayout(spacing: CoderMetrics.space12))) {
+        let hasReason = reason(workspace, now: Date()) != nil
+        let layout = AnyLayout(stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: CoderMetrics.space12)) : AnyLayout(HStackLayout(spacing: CoderMetrics.space12))) {
             if stacked {
                 scheduleText(workspace, deadline: deadline)
+                if hasReason { scheduleReason(workspace) }
             } else {
                 Image(systemName: "clock")
                     .foregroundStyle(CoderColor.contentSecondary)
@@ -616,7 +619,14 @@ public struct WorkspaceDetailView: View {
                 .fixedSize()
             }
         }
-        .surfaceListRow()
+        if workspace.latestBuild.deadlineChange == nil || !hasReason {
+            layout.surfaceListRow()
+        } else {
+            VStack(alignment: .leading, spacing: CoderMetrics.space8) {
+                layout
+                if !stacked { scheduleReason(workspace) }
+            }.surfaceListRow()
+        }
     }
 
     private func scheduleText(_ workspace: Workspace, deadline: Date) -> some View {
@@ -630,23 +640,25 @@ public struct WorkspaceDetailView: View {
 #endif
                 let now = context.date
                 let autostop = WorkspaceSchedule.autostop(workspace, activity: WorkspaceActivityStatus(workspace, now: now), now: now)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: autostop.message)
-                        .coderTextStyle(.caption)
-                        .foregroundStyle(autostop.danger ? CoderColor.destructive : CoderColor.contentSecondary)
-                    if autostop.kind != .shuttingDown,
-                       let change = workspace.latestBuild.deadlineChange,
-                       let reason = WorkspaceSchedule.deadlineReason(
-                           change, template: templateDisplayName(workspace),
-                           isRequiredStop: autostop.kind == .requiredStopSoon, now: now
-                       ) {
-                        Text(verbatim: reason)
-                            .coderTextStyle(.caption)
-                            .foregroundStyle(CoderColor.contentSecondary)
-                    }
-                }
+                Text(verbatim: autostop.message)
+                    .coderTextStyle(.caption)
+                    .foregroundStyle(autostop.danger ? CoderColor.destructive : CoderColor.contentSecondary)
             }
         }
+    }
+
+    private func reason(_ workspace: Workspace, now: Date) -> String? {
+        let autostop = WorkspaceSchedule.autostop(workspace, activity: WorkspaceActivityStatus(workspace, now: now), now: now)
+        guard autostop.kind != .shuttingDown, let change = workspace.latestBuild.deadlineChange else { return nil }
+        return WorkspaceSchedule.deadlineReason(change, template: templateDisplayName(workspace), isRequiredStop: autostop.kind == .requiredStopSoon, now: now)
+    }
+
+    private func scheduleReason(_ workspace: Workspace) -> some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            if let reason = reason(workspace, now: context.date) {
+                Text(verbatim: reason).coderTextStyle(.caption).foregroundStyle(CoderColor.contentSecondary)
+            }
+        }.fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // MARK: Agents
