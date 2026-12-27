@@ -2080,9 +2080,7 @@ deprecated, so its successor docker-go-v2 has the presets there.
 ### P82 Encrypted copies of chats and workspaces on the phone (2026-12-26)
 
 Both apps follow #244. Android leads. The shared cases are in
-`shared/fixtures/contracts/saved-chat.json`. Android has all of it. iOS has one
-chat saved and opened from its copy, and the setting; the chat list, the
-workspaces, the offline line and the drafts follow.
+`shared/fixtures/contracts/saved-chat.json`. Both apps have all of it.
 
 **What is saved**
 
@@ -2212,8 +2210,14 @@ workspaces, the offline line and the drafts follow.
   connection.
 - Only a stream that cannot connect counts as offline, not a slow or failed
   request. Any answer from the server ends it.
-- Android writes the chat list at most once a minute, because the app reads it
+- Both apps write the lists at most once a minute, because the app reads them
   again after every change.
+- iOS finds out about the connection from the chat list's socket, which the
+  Workspaces tab starts too. It is offline after a failed retry without an HTTP
+  answer, so a short drop changes nothing. The server closes that socket for a
+  user without Agents, so for them only a start without a connection is noticed.
+- When the server can be reached again, iOS loads everything again that failed.
+- New workspace stays offline and says that creating one needs a connection.
 
 **Setting**
 
