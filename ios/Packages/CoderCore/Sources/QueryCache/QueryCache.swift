@@ -264,6 +264,14 @@ public final class QueryCache {
         }
     }
 
+    /// Loads again what failed, for when the server can be reached again.
+    public func retryFailed() {
+        let failedKeys = entries.filter { $0.value.error != nil }.map { $0.key }
+        for key in failedKeys {
+            invalidate(.key(key))
+        }
+    }
+
     /// Refetches one key now and waits for it, for pull to refresh.
     public func refetch(_ key: QueryKey) async {
         guard let entry = entries[key], entry.runner != nil else { return }

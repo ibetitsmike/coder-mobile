@@ -589,7 +589,10 @@ public final class AgentsListModel {
                     isWatchConnected = true
                     isOffline = false
                     cache.applyChatWatchOpen(activeChatID: activeChatID)
-                    if isReconnect { onWatchReconnect?() }
+                    if isReconnect {
+                        cache.retryFailed()
+                        onWatchReconnect?()
+                    }
                 case .frame(let frame):
                     guard let watchEvent = await Self.decode(frame.data) else { continue }
                     #if DEBUG

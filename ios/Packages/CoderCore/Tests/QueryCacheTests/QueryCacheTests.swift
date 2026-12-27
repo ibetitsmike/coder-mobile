@@ -196,6 +196,33 @@ struct QueryCacheTests {
         #expect(cache.state(key).status == .error)
         #expect(cache.data(key, as: Int.self) == 1)
     }
+
+    @Test("retryFailed loads only what failed")
+    func retryFailedLoadsOnlyWhatFailed() async {
+        let cache = makeCache()
+        let failed = FetchLog()
+        failed.fail(times: 1)
+        let succeeded = FetchLog()
+        let otherKey = QueryKey.chatEntity(chatID: "other")
+        cache.observe(plain(failed))
+        cache.observe(QueryDefinition(key: otherKey, options: QueryOptions(retry: 0)) {
+            try await succeeded.record(0)
+            return succeeded.count
+        })
+        await settle(cache, key)
+        await settle(cache, otherKey)
+        #expect(cache.state(key).error != nil)
+        #expect(cache.data(otherKey, as: Int.self) == 1)
+
+        cache.retryFailed()
+        await settle(cache, key)
+        await settle(cache, otherKey)
+
+        #expect(cache.data(key, as: Int.self) == 2)
+        #expect(cache.state(key).error == nil)
+        #expect(failed.count == 2)
+        #expect(succeeded.count == 1)
+    }
 }
 
 @MainActor
