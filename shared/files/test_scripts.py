@@ -248,6 +248,7 @@ class Machine:
             "--tmpfs", "/m/tm",
             "-v", f"{self.host}:/m/bi nd",
             "-v", f"{self.host}:/m/back\\slash",
+            "-v", f"{self.host}:/m/new\nline\n",
             "-v", f"{self.host}:/m/a/b/c",
         ]
 
@@ -627,7 +628,9 @@ chmod 640 real/keep
         self.machine.shell("mkdir -p /m/bi", root=True)
         mounts = [
             ("/", "m"), ("/m", "tm"), ("/m", "bi nd"),
-            ("/m", "back\\slash"), ("/m", "a"),
+            ("/m", "back\\slash"),
+            ("/m", "new\nline\n"),
+            ("/m", "a"),
         ]
         for mount in mounts:
             path = mount[0]
@@ -638,8 +641,11 @@ chmod 640 real/keep
         self.assert_end(session, "rm", "//m", "failed", encode("tm"))
         self.assert_end(session, "rm", "tm", "failed", encode("tm"))
         self.assert_end(session, "rm", "/m", "ok", encode("bi"))
-        command = "cat '/m/bi nd/inner'\ncat '/m/back\\slash/inner'\ncat /m/a/b/c/inner\nls -d /m/tm"
-        self.assertEqual(self.machine.shell(command), "x\nx\nx\n/m/tm")
+        command = (
+            "cat '/m/bi nd/inner'\ncat '/m/back\\slash/inner'\n"
+            "cat /m/a/b/c/inner\ncat '/m/new\nline\n/inner'\nls -d /m/tm"
+        )
+        self.assertEqual(self.machine.shell(command), "x\nx\nx\nx\n/m/tm")
 
     def test_search(self):
         self.machine.shell(f"""mkdir -p {self.folder}/s/deep/er

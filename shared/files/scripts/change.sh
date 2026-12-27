@@ -53,8 +53,9 @@ removable() {
   if above "$HOME" || above "$start"; then r=home; return 1; fi
   if [ -r /proc/self/mountinfo ]; then
     # The kernel writes these characters as octal numbers.
-    escaped=$(printf %s "$target" | sed -e ':a' -e '$!{N;ba' -e '}' -e 's/\\/\\134/g;s/ /\\040/g;s/	/\\011/g;s/\n/\\012/g')
-    cut -d' ' -f5 /proc/self/mountinfo | holds "$escaped" && r=mount
+    # The slash keeps a trailing newline out of the command substitution.
+    escaped=$(printf %s/ "$target" | sed -e ':a' -e '$!{N;ba' -e '}' -e 's/\\/\\134/g;s/ /\\040/g;s/	/\\011/g;s/\n/\\012/g')
+    cut -d' ' -f5 /proc/self/mountinfo | holds "${escaped%/}" && r=mount
   else
     mount | sed 's/^.* on \(.*\) (.*$/\1/' | holds "$target" && r=mount
   fi
