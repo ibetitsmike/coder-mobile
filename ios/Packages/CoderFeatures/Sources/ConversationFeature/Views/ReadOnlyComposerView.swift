@@ -72,7 +72,8 @@ struct ReadOnlyComposerView: View {
             isDisabled: true,
             onSelect: { _ in },
             onSelectEffort: { _ in },
-            isReadOnly: true
+            isReadOnly: true,
+            isOffline: model.isOffline
         )
     }
 

@@ -94,7 +94,7 @@ struct ContextSheet: View {
                 Button(L10n.string("composer.context.refresh"), systemImage: "arrow.clockwise") {
                     Task { await model.refreshContext() }
                 }
-                .disabled(model.isRefreshingContext)
+                .disabled(model.isRefreshingContext || model.isOffline)
                 if let manageMCPs {
                     Button(L10n.string("composer.context.manageMCPs"), systemImage: "server.rack", action: manageMCPs)
                 }
@@ -307,7 +307,7 @@ private struct ContextOverview: View {
                 ActionLabel(title: L10n.string("composer.context.refresh"), isLoading: model.isRefreshingContext, spinnerTint: CoderColor.contentPrimary)
             }
             .outlineActionStyle()
-            .disabled(model.isRefreshingContext)
+            .disabled(model.isRefreshingContext || model.isOffline)
             .accessibilityLabel(L10n.string("composer.context.refresh"))
             .padding(.top, 2)
         }

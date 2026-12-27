@@ -282,6 +282,9 @@ public struct ConversationView: View {
         .task { composer?.showInterruptedUploads() }
         .task { await composer?.observeKeyboardQueries() }
         .task(id: [model.chat?.organizationID, model.chat?.projectID]) { await composer?.observeSlashQueries() }
+        .onChange(of: model.isOffline) {
+            if !model.isOffline { Task { await model.retryLoad() } }
+        }
         .onDisappear {
             if runsModel { composer?.endVisit() }
         }
@@ -449,7 +452,7 @@ public struct ConversationView: View {
             .frame(maxWidth: .infinity, minHeight: CoderMetrics.touchTarget)
         }
         .primaryActionStyle(controlSize: .regular)
-        .disabled(isUnarchiving)
+        .disabled(isUnarchiving || model.isOffline)
         .padding(.horizontal, 12)
         .padding(.top, CoderMetrics.space8)
         .padding(.bottom, 4)

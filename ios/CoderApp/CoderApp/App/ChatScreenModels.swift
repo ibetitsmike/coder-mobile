@@ -45,6 +45,9 @@ final class ChatScreenModels {
         conversation.onCopySaved = { [weak session] chat in
             await session?.savedChatList?.opened(chat)
         }
+        conversation.isServerUnreachable = { [weak agentsList = session.agentsList] in
+            agentsList?.isOffline ?? false
+        }
         composer = ComposerModel(
             conversation: conversation,
             service: .live(client: session.client, chatID: chatID),
