@@ -70,7 +70,10 @@ public actor SavedCopies {
             if isFinal { value.isFinal = true }
         }
         // Final deletion is permanent because an ended session is still on screen and would save its chat again.
-        return Task { await self.finishDelete() }
+        return Task {
+            await predecessor?.value
+            await self.finishDelete()
+        }
     }
 
     private func finishDelete() {

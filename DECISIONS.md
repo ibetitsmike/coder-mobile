@@ -2132,9 +2132,12 @@ Both apps follow #244. Android leads. The shared cases are in
   key and locks. If the system does not give enough time, it drops the write,
   never the lock. The older copy stays valid.
 - iOS: files are excluded from backups and have complete file protection.
-  Keychain items stay after the app is deleted and files do not, so the first
-  start after an install deletes old wrapping keys. Without a Secure Enclave
-  there are no copies.
+  Keychain items stay after the app is deleted and files do not. So at app start
+  a wrapping key without its folder is deleted, which also covers an app that was
+  killed halfway. Without a Secure Enclave there are no copies.
+- iOS wraps the data key with HPKE for a Secure Enclave key and binds it to the
+  account's folder. A SHA-256 beside the stored enclave key is checked before
+  use, because a changed one can stop the app inside CryptoKit.
 - File names are an HMAC of the ID with the data key, in the app's no-backup
   folder. Nothing about copies is logged.
 - A copy is bound to its account and ID (GCM additional data), so files cannot
@@ -2166,6 +2169,19 @@ Both apps follow #244. Android leads. The shared cases are in
 - At app start, copies of an account with the setting off are deleted too, in
   case the app was killed halfway.
 - An unreadable or older file format counts as no copy.
+- iOS counts a key as gone only with proof: its Keychain item is missing while
+  files exist or fails its checksum, the wrapped key or a file does not
+  authenticate, or the enclave refuses it while a new key works at that moment.
+  Any other error, and everything on a locked phone, keeps the files.
+- On iOS the deletion at the end of a session is final for that session, because
+  its chat can still be on screen. Only a new sign-in gets a working store. The
+  copies go before the first request of a sign-out.
+- iOS runs the checks of the app start when the app is first in front, never from
+  a background check.
+- iOS keeps the app's build number with a copy, because the app holds decoded
+  messages and an older build can have dropped fields. A copy of another build
+  still shows, also offline, but online the newest page is loaded and replaces
+  it, as after a 400. It keeps its old number until then.
 
 **Limits, for each account**
 
