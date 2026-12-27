@@ -13,13 +13,14 @@ struct ChatFilterSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    SelectPicker(
-                        selection: $model.groupBy,
-                        options: [ChatListGroupBy.date, .chatStatus],
-                        title: { $0 == .date ? L10n.string("filter.group.date") : L10n.string("filter.group.status") }
-                    ) {
+                    Picker(selection: $model.groupBy) {
+                        ForEach([ChatListGroupBy.date, .chatStatus], id: \.self) { option in
+                            Text(verbatim: option == .date ? L10n.string("filter.group.date") : L10n.string("filter.group.status")).tag(option)
+                        }
+                    } label: {
                         Text(L10n.string("filter.grouped_by"))
                     }
+                    .pickerStyle(.menu)
                 }
                 Section(L10n.string("filter.pr_status")) {
                     ForEach(ChatListPRStatusFilter.allCases, id: \.self) { status in
