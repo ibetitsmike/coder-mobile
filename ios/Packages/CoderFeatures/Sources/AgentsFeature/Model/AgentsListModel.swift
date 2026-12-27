@@ -238,6 +238,15 @@ public final class AgentsListModel {
     }
     public var listState: QueryState { cache.state(listKey) }
 
+    /// When the server last confirmed the rows on screen.
+    public var shownConfirmedAt: Date? {
+        if listKey == .chatList(Self.defaultParams) { return listConfirmedAt }
+        return listState.dataUpdatedAt ?? listConfirmedAt
+    }
+
+    /// The server cannot be reached and the chat has no copy.
+    public func isMissing(_ chat: Chat) -> Bool { isOffline && !keptChatIDs.contains(chat.id) }
+
     /// The loaded pages flattened in server order, after the read filter
     /// `select`. A scoped list starts from the project's chats the
     /// unscoped list has loaded, whose copies are the freshest, adds the

@@ -1321,6 +1321,28 @@
         }
       }
     },
+    "offline.list": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This list needs a connection."
+          }
+        }
+      }
+    },
+    "offline.more": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More chats need a connection."
+          }
+        }
+      }
+    },
     "quick.all": {
       "extractionState": "manual",
       "localizations": {

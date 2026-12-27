@@ -239,4 +239,47 @@ private final class Gate: Sendable {
         continuation.yield(disconnected(true))
         try await waitFor { model.isOffline && model.keptChatIDs.contains("a") }
     }
+
+    @Test func savedListTimeAndSearchStateFollowTheList() async throws {
+        let (copies, folder) = try makeCopies()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let a = chat("a"), b = chat("b")
+        let list = SavedChatList(copies: copies)
+        await list.savePage([a, b])
+        _ = await copies.write("chat:a", Data("x".utf8))
+        let confirmedAt = try #require(await copies.read("chats")).confirmedAt
+        let gate = Gate()
+        defer { gate.open() }
+        let (stream, continuation) = AsyncStream<RealtimeEvent>.makeStream()
+        let model = makeModel(chats: {
+            await gate.wait()
+            return [a, b]
+        }, savedList: list, watch: { stream })
+        model.start()
+        try await waitFor { model.isListSaved && model.chats != nil }
+        #expect(model.shownConfirmedAt == confirmedAt)
+        continuation.yield(disconnected(true))
+        try await waitFor { model.isOffline }
+        let search = ChatSearchModel(list: model)
+        #expect(search.isOffline == model.isOffline && model.isOffline)
+        #expect(search.isMissing(a) == model.isMissing(a) && !search.isMissing(a))
+        #expect(search.isMissing(b) == model.isMissing(b) && search.isMissing(b))
+    }
+
+    @Test func shownConfirmedAtUsesFilteredListTime() async throws {
+        let (copies, folder) = try makeCopies()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let a = chat("a"), z = chat("z")
+        let list = SavedChatList(copies: copies)
+        await list.savePage([a])
+        let saved = try #require(await copies.read("chats"))
+        let confirmedAt = Date.now.addingTimeInterval(-60)
+        _ = await copies.write("chats", saved.data, confirmedAt: confirmedAt)
+        let model = makeModel(chats: { [z] }, savedList: list)
+        model.setParams(ChatListParams(archived: true, sources: [.createdByMe]))
+        model.start()
+        try await waitFor { model.chats?.map(\.id) == ["z"] && model.listState.dataUpdatedAt != nil }
+        #expect(model.shownConfirmedAt != nil)
+        #expect(model.shownConfirmedAt != confirmedAt)
+    }
 }

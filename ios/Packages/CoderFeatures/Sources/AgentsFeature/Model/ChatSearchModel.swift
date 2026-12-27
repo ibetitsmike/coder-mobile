@@ -98,6 +98,9 @@ public final class ChatSearchModel {
     /// The list's clock, so rows show the same relative times.
     public func now() -> Date { list.clock() }
 
+    public var isOffline: Bool { list.isOffline }
+    public func isMissing(_ chat: Chat) -> Bool { list.isMissing(chat) }
+
     public var recentChats: [Chat] { Array((list.chats ?? []).prefix(Self.recentCount)) }
 
     /// The project the search is limited to, if any.
