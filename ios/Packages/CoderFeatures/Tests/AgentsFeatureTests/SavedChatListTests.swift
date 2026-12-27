@@ -5,31 +5,8 @@ import Synchronization
 import Testing
 @testable import AgentsFeature
 
-private struct PlainCopyKeyStore: CopyKeyStore {
-    func wrap(_ dataKey: Data, folder: String) throws -> Data { dataKey }
-    func unwrap(_ wrapped: Data, folder: String) throws -> Data { wrapped }
-    func delete(folder: String) throws {}
-    func folders() throws -> [String] { [] }
-}
-
-private func makeCopies() throws -> (SavedCopies, URL) {
-    let folder = FileManager.default.temporaryDirectory
-        .appendingPathComponent("saved-list-\(UUID().uuidString)")
-    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    let copies = SavedCopies(
-        directory: folder, keyStore: PlainCopyKeyStore(), build: "1", isLocked: { false }
-    )
-    copies.open()
-    return (copies, folder)
-}
-
 private func chat(_ id: String, extra: [String: Any] = [:]) -> Chat {
     makeChat(id: id, updatedAt: stamp(Date.now), extra: extra)
-}
-
-private func readChats(_ copies: SavedCopies, _ name: String) async throws -> [Chat]? {
-    guard let copy = await copies.read(name) else { return nil }
-    return try WireJSON.decoder.decode([Chat].self, from: copy.data)
 }
 
 @Suite struct SavedChatListTests {

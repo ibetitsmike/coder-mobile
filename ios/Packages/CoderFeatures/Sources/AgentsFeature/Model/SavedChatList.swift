@@ -53,6 +53,7 @@ public actor SavedChatList {
     }
 
     public func load() async -> Rows? {
+        await copies.opened()
         let page = await readList("chats")
         let opened = await readList("opened")
         guard let confirmedAt = page?.confirmedAt ?? opened?.confirmedAt else { return nil }

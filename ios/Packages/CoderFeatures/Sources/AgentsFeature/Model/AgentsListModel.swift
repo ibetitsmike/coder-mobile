@@ -95,12 +95,19 @@ public final class AgentsListModel {
     @ObservationIgnored var summariesRefreshInterval: Duration = .seconds(1)
     @ObservationIgnored private var isStarted = false
     @ObservationIgnored private let scopeStore: ProjectScopeStore?
+    @ObservationIgnored private let savedList: @MainActor () -> SavedChatList?
     private nonisolated static let log = Logger(subsystem: "com.coder.ios", category: "AgentsList")
 
     public static let defaultParams = ChatListParams(sources: [.createdByMe])
 
     /// The time rows and date sections are computed against.
     @ObservationIgnored public let clock: @MainActor () -> Date
+    /// The unfiltered rows come from the copy, and the server has not confirmed them since the app start.
+    public private(set) var isListSaved = false
+    /// When the server last confirmed the unfiltered list.
+    public private(set) var listConfirmedAt: Date?
+    /// The chats of the saved list that open without a connection.
+    public private(set) var keptChatIDs: Set<String> = []
 
     /// Moves the conversation on screen to `chatID`, or to none. Opening a
     /// chat clears its dot (`AgentsPageLayout.tsx:308-328`). Leaving it
@@ -174,7 +181,8 @@ public final class AgentsListModel {
         currentUserID: String,
         clock: @escaping @MainActor () -> Date = Date.init,
         scopeStore: ProjectScopeStore? = nil,
-        pins: ProjectPins? = nil
+        pins: ProjectPins? = nil,
+        savedList: @escaping @MainActor () -> SavedChatList? = { nil }
     ) {
         self.cache = cache
         self.pins = pins
@@ -182,6 +190,7 @@ public final class AgentsListModel {
         self.currentUserID = currentUserID
         self.clock = clock
         self.scopeStore = scopeStore
+        self.savedList = savedList
         params = Self.defaultParams
         if let scope = scopeStore?.scope {
             projectID = scope.projectID
@@ -199,6 +208,7 @@ public final class AgentsListModel {
         guard !isStarted else { return }
         isStarted = true
         observeList()
+        Task { [weak self] in await self?.showSavedList() }
         cache.observe(QueryDefinition(key: .organizations, fetch: service.organizations))
         syncOrganizationQueries()
     }
@@ -480,9 +490,35 @@ public final class AgentsListModel {
     private func observeList() {
         guard isStarted else { return }
         let params = params
+        let defaultParams = Self.defaultParams
         let chats = service.chats
-        observeList(key: .chatList(params)) { offset in try await chats(params, offset) }
+        observeList(key: .chatList(params)) { [weak self] offset in
+            let page = try await chats(params, offset)
+            if params == defaultParams, offset == 0 {
+                await self?.listConfirmed(page)
+            }
+            return page
+        }
         if let projectID { observeProjectList(projectID) }
+    }
+
+    private func showSavedList() async {
+        guard let rows = await savedList()?.load() else { return }
+        if listConfirmedAt != nil || cache.data(.chatList(Self.defaultParams), as: ChatPages.self) != nil {
+            return
+        }
+        cache.setData(.chatList(Self.defaultParams), as: ChatPages.self) { _ in
+            ChatPages(pages: [rows.chats], pageParams: [0])
+        }
+        isListSaved = true
+        listConfirmedAt = rows.confirmedAt
+        keptChatIDs = rows.kept
+    }
+
+    private func listConfirmed(_ page: [Chat]) {
+        isListSaved = false
+        listConfirmedAt = clock()
+        Task { await savedList()?.savePage(page) }
     }
 
     private func observeProjectList(_ projectID: String) {
