@@ -2,8 +2,10 @@ package com.coder.agents.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -12,11 +14,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
+import androidx.compose.runtime.retain.retain
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -40,6 +44,7 @@ internal fun AutomationsScreen(
     feed: AutomationFeed,
     session: Session,
     viewer: String,
+    onOpen: (Automation) -> Unit = {},
     onBack: () -> Unit,
 ) {
     val colors = CoderTheme.colors
@@ -56,8 +61,8 @@ internal fun AutomationsScreen(
     val loaded = feed.loaded
     val unavailable = feed.unavailable
     var search by remember(feed) { mutableStateOf(filter.search) }
+    val listState = retain(feed) { LazyListState() }
 
-    LaunchedEffect(filter.search) { search = filter.search }
     LaunchedEffect(search) {
         delay(300)
         feed.filter = feed.filter.copy(search = search)
@@ -94,44 +99,47 @@ internal fun AutomationsScreen(
                     feed.filter = filter.copy(mine = !filter.mine)
                 })
             }
-            if (organizations.size > 1) {
-                val options = buildList {
-                    add(AutomationOrganizationOption(null, stringResource(R.string.automations_all_organizations)))
-                    organizations.forEach { add(AutomationOrganizationOption(it.id, it.name)) }
-                }
-                val current = options.firstOrNull { it.id == selectedOrganization } ?: options.first()
-                ChoiceField(stringResource(R.string.automations_organization), options, current, text = { it.name },
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-                    onSelect = { feed.organization = it.id })
+        }
+        if (organizations.size > 1) {
+            val options = buildList {
+                add(AutomationOrganizationOption(null, stringResource(R.string.automations_all_organizations)))
+                organizations.forEach { add(AutomationOrganizationOption(it.id, it.name)) }
             }
+            val current = options.firstOrNull { it.id == selectedOrganization } ?: options.first()
+            ChoiceField(stringResource(R.string.automations_organization), options, current, text = { it.name },
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                onSelect = { feed.organization = it.id })
         }
 
         PullToRefreshBox(isRefreshing = false, onRefresh = { scope.launch { feed.refresh() } },
             modifier = Modifier.weight(1f)) {
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(
+            LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(
                 start = 16.dp, end = 16.dp, top = 4.dp, bottom = 32.dp)) {
                 if (unavailable) {
                     item {
-                        Text(stringResource(R.string.automations_unavailable), Modifier.padding(vertical = 48.dp),
+                        if (!online) AutomationError(stringResource(R.string.offline)) { scope.launch { feed.refresh() } }
+                        else Text(stringResource(R.string.automations_unavailable), Modifier.padding(vertical = 48.dp),
                             style = type.body, color = colors.contentSecondary)
                     }
                 } else {
                     if (!online) item {
                         AutomationError(stringResource(R.string.offline)) { scope.launch { feed.refresh() } }
                     }
-                    if (organizationsFailure != null) item(key = "organizations-failure") {
-                        val message = if (organizationsFailure.deploymentUnreachable) {
-                            stringResource(R.string.unreachable, session.account.host)
-                        } else stringResource(R.string.chat_load_failed)
-                        AutomationError(message) { scope.launch { feed.refresh() } }
-                    }
-                    for (organization in organizations) {
-                        if (organization.id !in failures) continue
-                        item(key = "failure-${organization.id}") {
-                            val message = if (organizations.size == 1) {
-                                stringResource(R.string.automations_load_failed)
-                            } else stringResource(R.string.automations_load_failed_for, organization.name)
-                            AutomationError(message) { scope.launch { feed.retry(organization.id) } }
+                    if (online) {
+                        if (organizationsFailure != null) item(key = "organizations-failure") {
+                            val message = if (organizationsFailure.deploymentUnreachable) {
+                                stringResource(R.string.unreachable, session.account.host)
+                            } else stringResource(R.string.chat_load_failed)
+                            AutomationError(message) { scope.launch { feed.refresh() } }
+                        }
+                        for (organization in organizations) {
+                            if (organization.id !in failures) continue
+                            item(key = "failure-${organization.id}") {
+                                val message = if (organizations.size == 1) {
+                                    stringResource(R.string.automations_load_failed)
+                                } else stringResource(R.string.automations_load_failed_for, organization.name)
+                                AutomationError(message) { scope.launch { feed.retry(organization.id) } }
+                            }
                         }
                     }
                     if (!loaded && rows.isEmpty() && organizationsFailure == null && failures.isEmpty()) {
@@ -161,7 +169,7 @@ internal fun AutomationsScreen(
                                 .semantics { heading() }, style = type.mono, color = colors.contentSecondary)
                         }
                         item(key = "group-${organization.id}") {
-                            AutomationGroup(organizationRows, viewer, Instant.now())
+                            AutomationGroup(organizationRows, viewer, Instant.now(), onOpen)
                         }
                     }
                 }
@@ -171,7 +179,7 @@ internal fun AutomationsScreen(
 }
 
 @Composable
-private fun AutomationError(message: String, onRetry: () -> Unit) {
+internal fun AutomationError(message: String, onRetry: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Text(message, Modifier.weight(1f), style = CoderTheme.type.bodySmall,
@@ -181,23 +189,23 @@ private fun AutomationError(message: String, onRetry: () -> Unit) {
 }
 
 @Composable
-private fun AutomationGroup(rows: List<Automation>, viewer: String, now: Instant) {
+private fun AutomationGroup(rows: List<Automation>, viewer: String, now: Instant, onOpen: (Automation) -> Unit) {
     Column(Modifier.clip(RoundedCornerShape(14.dp))
         .background(CoderTheme.colors.surfaceSecondary)) {
         rows.forEachIndexed { index, row ->
             if (index > 0) HorizontalDivider(Modifier.padding(start = 16.dp, end = 16.dp),
                 thickness = Dp.Hairline, color = CoderTheme.colors.borderDefault)
-            AutomationRow(row, viewer, now)
+            AutomationRow(row, viewer, now, onOpen)
         }
     }
 }
 
 @Composable
-private fun AutomationRow(automation: Automation, viewer: String, now: Instant) {
+private fun AutomationRow(automation: Automation, viewer: String, now: Instant, onOpen: (Automation) -> Unit) {
     val colors = CoderTheme.colors
     val type = CoderTheme.type
     val schedule = AutomationScheduleLine(automation)
-    val detail = if (automation.detail() == null) null else AutomationDetailText(automation, now)
+    val detail = AutomationDetailText(automation, now)
     val run = automation.lastRun
     val outcome = AutomationOutcomeText(run)
     val runTime = run?.at?.let { AutomationDateText(automation, it, now) }
@@ -214,21 +222,28 @@ private fun AutomationRow(automation: Automation, viewer: String, now: Instant) 
         RunOutcome.Skipped -> colors.contentWarning
         else -> colors.contentSecondary
     }
-    val icon = automationRunIcon(run?.outcome.orEmpty())
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)
+    val icon = automationRunIcon(run?.runOutcome)
+    Column(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = { onOpen(automation) })
+        .padding(horizontal = 16.dp, vertical = 12.dp)
         .semantics(mergeDescendants = true) { contentDescription = description }) {
-        Text(automation.name, style = type.listTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(schedule, Modifier.padding(top = 2.dp), style = type.bodySmall, color = colors.contentSecondary)
-        if (detail != null) Text(detail, Modifier.padding(top = 2.dp), style = type.bodySmall,
-            color = if (warning) colors.contentWarning else colors.contentSecondary)
-        Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.Top,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (icon != null) Icon(painterResource(icon), null, Modifier.size(16.dp), tint = runColor)
-            Text(runLine, Modifier.weight(1f), style = type.bodySmall, color = runColor)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(automation.name, style = type.listTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(schedule, Modifier.padding(top = 2.dp), style = type.bodySmall, color = colors.contentSecondary)
+                if (detail != null) Text(detail, Modifier.padding(top = 2.dp), style = type.bodySmall,
+                    color = if (warning) colors.contentWarning else colors.contentSecondary)
+                Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.Top,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (icon != null) Icon(painterResource(icon), null, Modifier.size(16.dp), tint = runColor)
+                    Text(runLine, Modifier.weight(1f), style = type.bodySmall, color = runColor)
+                }
+                if (reason != null) Text(reason, Modifier.padding(top = 4.dp), style = type.bodySmall,
+                    color = colors.contentSecondary)
+                if (owner != null) Text(owner, Modifier.padding(top = 4.dp), style = type.caption,
+                    color = colors.contentSecondary)
+            }
+            Icon(painterResource(R.drawable.ic_conversation_chevron), null,
+                Modifier.padding(start = 8.dp).size(16.dp), tint = colors.contentSecondary)
         }
-        if (reason != null) Text(reason, Modifier.padding(top = 4.dp), style = type.bodySmall,
-            color = colors.contentSecondary)
-        if (owner != null) Text(owner, Modifier.padding(top = 4.dp), style = type.caption,
-            color = colors.contentSecondary)
     }
 }

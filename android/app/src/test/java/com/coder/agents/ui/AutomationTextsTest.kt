@@ -1,5 +1,7 @@
 package com.coder.agents.ui
 
+import com.coder.agents.R
+import com.coder.agents.automations.Automation
 import com.coder.agents.automations.AutomationKind
 import com.coder.agents.automations.decodeAutomations
 import java.time.Instant
@@ -26,7 +28,7 @@ class AutomationTextsTest {
     private fun automation(response: JSONObject) =
         decodeAutomations(JSONArray().put(response).toString()).single()
 
-    private fun zone(automation: com.coder.agents.automations.Automation): String =
+    private fun zone(automation: Automation): String =
         if (automation.kind == AutomationKind.Event) contract.getString("device_timezone")
         else automation.zone ?: contract.getString("device_timezone")
 
@@ -70,15 +72,21 @@ class AutomationTextsTest {
             val expected = case.optJSONObject("expected") ?: continue
             val automation = automation(case.getJSONObject("response"))
             val run = automation.lastRun
-            val actual = automationOutcomeLabel(run?.outcome, "Accepted", "Skipped", "Failed", "No runs yet")
+            val actual = automationOutcomeLabel(run?.runOutcome, "Accepted", "Skipped", "Failed", "No runs yet",
+                run?.outcome.orEmpty())
             assertEquals("outcome at $index", expected.getString("last_run"), actual)
-            val icon = when (run?.outcome) {
-                "accepted" -> com.coder.agents.R.drawable.ic_check
-                "refused" -> com.coder.agents.R.drawable.ic_cross
-                "skipped" -> com.coder.agents.R.drawable.ic_minus
+            val icon = when (expected.getString("last_run")) {
+                "Accepted" -> R.drawable.ic_check
+                "Failed" -> R.drawable.ic_cross
+                "Skipped" -> R.drawable.ic_minus
                 else -> null
             }
-            assertEquals("icon at $index", icon, automationRunIcon(run?.outcome.orEmpty()))
+            assertEquals("icon at $index", icon, automationRunIcon(run?.runOutcome))
         }
+    }
+
+    @Test fun `next run labels include the weekday in the schedule zone`() {
+        val at = Instant.parse("2026-12-28T08:00:00Z")
+        assertEquals("Monday, Dec 28, 09:00", automationNextRunLabel(at, now, "Europe/Berlin", Locale.US, true, pattern))
     }
 }

@@ -39,6 +39,24 @@
     <string name="automations_failed">Failed</string>
     <string name="automations_run_time">%1$s · %2$s</string>
     <string name="automations_owner">Owner: %1$s</string>
+    <string name="automations_schedule">Schedule</string>
+    <string name="automations_event">Event</string>
+    <string name="automations_next_runs">Next runs</string>
+    <string name="automations_last_run">Last run</string>
+    <string name="automations_target">Target</string>
+    <string name="automations_prompt">Prompt</string>
+    <string name="automations_owner_label">Owner</string>
+    <string name="automations_organization_label">Organization</string>
+    <string name="automations_deleted">This automation was deleted.</string>
+    <string name="automations_new_chat">New chat for each run</string>
+    <string name="automations_model">Model</string>
+    <string name="automations_project">Project</string>
+    <string name="automations_not_available">Not available</string>
+    <string name="automations_none">None</string>
+    <string name="automations_unknown_target">Unknown target</string>
+    <string name="automations_cannot_see_chat">You cannot see this chat</string>
+    <string name="automations_open_chat">Open chat</string>
+    <string name="automations_archived">Archived</string>
 
     <string name="automations_reason_chat_busy">The chat was busy</string>
     <string name="automations_reason_missed">The time of the run was missed</string>

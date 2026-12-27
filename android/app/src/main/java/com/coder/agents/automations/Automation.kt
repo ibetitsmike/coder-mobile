@@ -11,6 +11,8 @@ internal enum class AutomationKind { Schedule, Event, Unknown }
 
 internal enum class RunOutcome { Accepted, Skipped, Failed, Other }
 
+internal data class AutomationRef(val organization: String, val id: String)
+
 internal data class AutomationRun(
     val at: Instant?,
     val outcome: String,

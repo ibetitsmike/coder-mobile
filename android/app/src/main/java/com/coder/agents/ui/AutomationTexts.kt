@@ -11,6 +11,7 @@ import com.coder.agents.automations.Automation
 import com.coder.agents.automations.AutomationDetail
 import com.coder.agents.automations.AutomationKind
 import com.coder.agents.automations.AutomationRun
+import com.coder.agents.automations.RunOutcome
 import com.coder.agents.automations.detail
 import com.coder.agents.automations.ScheduleText
 import com.coder.agents.automations.scheduleText
@@ -53,18 +54,37 @@ internal fun automationDateLabel(
     return formatter.format(at)
 }
 
+internal fun automationNextRunLabel(
+    at: Instant,
+    now: Instant,
+    zone: String?,
+    locale: Locale,
+    clock24: Boolean,
+    pattern: (String) -> String,
+): String? {
+    val zoneId = try {
+        if (zone.isNullOrBlank()) ZoneId.systemDefault() else ZoneId.of(zone)
+    } catch (_: DateTimeException) {
+        return null
+    }
+    val weekday = DateTimeFormatter.ofPattern("EEEE", locale).withZone(zoneId).format(at)
+    val date = automationDateLabel(at, now, zone, locale, clock24, pattern) ?: return null
+    return "$weekday, $date"
+}
+
 internal fun automationOutcomeLabel(
-    outcome: String?,
+    outcome: RunOutcome?,
     accepted: String,
     skipped: String,
     failed: String,
     noRuns: String,
+    other: String = "",
 ): String = when (outcome) {
     null -> noRuns
-    "accepted" -> accepted
-    "skipped" -> skipped
-    "refused" -> failed
-    else -> outcome.replace('_', ' ')
+    RunOutcome.Accepted -> accepted
+    RunOutcome.Skipped -> skipped
+    RunOutcome.Failed -> failed
+    RunOutcome.Other -> other.replace('_', ' ')
 }
 
 internal fun automationReasonResource(reason: String): Int? = when (reason) {
@@ -90,10 +110,10 @@ internal fun automationReasonResource(reason: String): Int? = when (reason) {
 
 internal fun automationReasonFallback(reason: String): String = reason.replace('_', ' ')
 
-internal fun automationRunIcon(outcome: String): Int? = when (outcome) {
-    "accepted" -> R.drawable.ic_check
-    "refused" -> R.drawable.ic_cross
-    "skipped" -> R.drawable.ic_minus
+internal fun automationRunIcon(outcome: RunOutcome?): Int? = when (outcome) {
+    RunOutcome.Accepted -> R.drawable.ic_check
+    RunOutcome.Failed -> R.drawable.ic_cross
+    RunOutcome.Skipped -> R.drawable.ic_minus
     else -> null
 }
 
@@ -157,12 +177,20 @@ internal fun AutomationDateText(automation: Automation, at: Instant, now: Instan
 }
 
 @Composable
+internal fun AutomationNextRunText(automation: Automation, at: Instant, now: Instant): String {
+    val context = LocalContext.current
+    val locale = LocalConfiguration.current.locales[0]
+    val clock24 = DateFormat.is24HourFormat(context)
+    val pattern: (String) -> String = { DateFormat.getBestDateTimePattern(locale, it) }
+    return automationNextRunLabel(at, now, automation.zone, locale, clock24, pattern)
+        ?: stringResource(R.string.automations_date_unavailable)
+}
+
+@Composable
 internal fun AutomationDetailText(automation: Automation, now: Instant): String? {
     val detail = automation.detail()
     return when (detail) {
-        null -> if (automation.kind == AutomationKind.Event) {
-            automation.eventName?.takeIf { it.isNotBlank() } ?: stringResource(R.string.automations_mcp_event)
-        } else null
+        null -> null
         is AutomationDetail.NextRun -> stringResource(R.string.automations_next_run,
             AutomationDateText(automation, detail.at, now))
         is AutomationDetail.FirstRun -> stringResource(R.string.automations_first_run,
@@ -175,11 +203,12 @@ internal fun AutomationDetailText(automation: Automation, now: Instant): String?
 
 @Composable
 internal fun AutomationOutcomeText(run: AutomationRun?): String = automationOutcomeLabel(
-    run?.outcome,
+    run?.runOutcome,
     stringResource(R.string.automations_accepted),
     stringResource(R.string.automations_skipped),
     stringResource(R.string.automations_failed),
     stringResource(R.string.automations_no_runs),
+    run?.outcome.orEmpty(),
 )
 
 @Composable

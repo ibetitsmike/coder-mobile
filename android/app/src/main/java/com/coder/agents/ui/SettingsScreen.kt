@@ -46,7 +46,11 @@ import com.coder.agents.alerts.NotificationChoices
 import com.coder.agents.alerts.NotificationKind
 import com.coder.agents.alerts.backgroundMinutesKey
 import com.coder.agents.alerts.completionSoundKey
+import com.coder.agents.automations.AutomationPage
+import com.coder.agents.automations.AutomationRef
+import com.coder.agents.conversation.ModelCatalog
 import com.coder.agents.conversation.VoiceSettings
+import com.coder.agents.conversation.models
 import com.coder.agents.ui.theme.CoderTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -59,13 +63,28 @@ private enum class SettingsRoute { General, Agents, Skills, Compaction, Mcp, Sec
 
 @Composable
 internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollState,
-    selection: ChatSelection, onSwitch: () -> Unit, onSignOut: () -> Unit) {
+    selection: ChatSelection, onSwitch: () -> Unit, onSignOut: () -> Unit, onChat: (String) -> Unit = {}) {
     var route by rememberSaveable { mutableStateOf<SettingsRoute?>(null) }
     if (selection.automations) {
         val feed = account.automations
         if (feed != null) {
-            AutomationsScreen(feed, account.session, account.session.account.id) {
-                selection.automations = false
+            val ref = selection.automation
+            if (ref != null) {
+                val page = remember(ref, feed, account) {
+                    AutomationPage(ref, feed, models = { organization ->
+                        val origin = account.session.account.origin
+                        ModelCatalog.decode(account.session.get(origin.models(organization)), organization,
+                            includeUnavailable = true)
+                    }, projects = account.chats::projects)
+                }
+                AutomationScreen(page, account.session, account.session.account.id,
+                    onBack = { selection.automation = null }, onChat = onChat)
+            } else {
+                AutomationsScreen(feed, account.session, account.session.account.id, onOpen = {
+                    selection.automation = AutomationRef(it.organizationId, it.id)
+                }) {
+                    selection.automations = false
+                }
             }
             return
         }
