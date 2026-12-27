@@ -355,7 +355,7 @@ public struct ConversationView: View {
     private var pageStateView: some View {
         switch model.pageState {
         case .loading:
-            if model.isOffline {
+            if model.isOffline && model.hasLookedForCopy {
                 offlineMissingView
             } else {
                 ConversationSkeletonView()

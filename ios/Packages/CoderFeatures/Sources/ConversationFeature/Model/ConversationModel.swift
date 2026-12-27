@@ -261,6 +261,8 @@ public final class ConversationModel {
     }
     public private(set) var store: ChatStore?
     public private(set) var loadState: LoadState = .loading
+    /// The saved copy was looked for. Until then the page cannot say that there is none.
+    public private(set) var hasLookedForCopy = false
     public private(set) var isFetchingOlderMessages = false
     public private(set) var hasFetchOlderError = false
     /// The visit's Markdown images and the reader's consent to load them
@@ -701,7 +703,9 @@ public final class ConversationModel {
             return
         }
         loadState = .loading
-        if await openCopy() { return }
+        let foundCopy = await openCopy()
+        hasLookedForCopy = true
+        if foundCopy { return }
         do {
             let page = try await fetchMessagesPage(beforeID: nil, fetch: fetchMessages)
             // Another visit of the chat may have loaded it during the fetch.

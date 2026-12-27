@@ -109,4 +109,29 @@ private func staleDisconnect() -> RealtimeEvent {
         }
         #expect(error.message == "Saved failure")
     }
+
+    @Test func aMissingCopyIsKnownOnlyAfterTheLook() async throws {
+        let (copies, folder) = try open.makeCopies()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let chat = try open.chat()
+        let page = open.makePage(chatID: chat.id, messageIDs: [10, 11], version: 7)
+        let script = SavedChatScript()
+        let gate = SavedChatGate()
+        defer { gate.release() }
+        let model = open.makeModel(
+            chat: chat, copies: copies, script: script,
+            getChat: { _ in chat },
+            fetchMessages: { _, _, _, _ in
+                await gate.wait()
+                return page
+            },
+            events: { _ in [] }
+        )
+        model.isServerUnreachable = { true }
+        #expect(!model.hasLookedForCopy)
+        let run = Task { await model.run() }
+        defer { run.cancel() }
+        try await open.until { model.hasLookedForCopy }
+        #expect(model.pageState == .loading)
+    }
 }
