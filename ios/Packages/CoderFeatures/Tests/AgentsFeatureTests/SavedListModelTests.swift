@@ -1,5 +1,6 @@
 import AgentsFeature
 import CoderModels
+import CoderRealtime
 import Foundation
 import QueryCache
 import Testing
@@ -37,7 +38,8 @@ private final class Gate: Sendable {
 
     private func makeModel(
         chats: @escaping @Sendable () async throws -> [Chat],
-        savedList: SavedChatList?
+        savedList: SavedChatList?,
+        watch: @escaping @Sendable () -> AsyncStream<RealtimeEvent> = { AsyncStream { _ in } }
     ) -> AgentsListModel {
         let models = decodeFixture(OrganizationChatModelsResponse.self, [
             "models": [], "providers": [], "unsupported_providers": [],
@@ -47,7 +49,7 @@ private final class Gate: Sendable {
             projects: { [] },
             organizations: { [] },
             models: { _ in models },
-            watch: { AsyncStream { _ in } }
+            watch: watch
         )
         return AgentsListModel(
             cache: QueryCache(sleep: { _ in }),
@@ -56,6 +58,10 @@ private final class Gate: Sendable {
             clock: { parseStamp("2026-06-15T12:00:00Z") },
             savedList: { savedList }
         )
+    }
+
+    private func disconnected(_ isUnreachable: Bool = false) -> RealtimeEvent {
+        .disconnected(ReconnectSchedule(attempt: 1, delayMilliseconds: 0, retryingAt: .now, isUnreachable: isUnreachable))
     }
 
     private func waitFor(_ condition: @escaping () async -> Bool) async throws {
@@ -136,11 +142,10 @@ private final class Gate: Sendable {
         let list = SavedChatList(copies: copies)
         let model = makeModel(chats: { [c] }, savedList: list)
         model.start()
+        try await waitFor { model.chats?.map(\.id) == ["c"] }
         copies.open()
-        try await waitFor {
-            let stored = try? await readChats(copies, "chats")
-            return stored?.map(\.id) == ["c"]
-        }
+        _ = await list.load()
+        try await Task.sleep(for: .milliseconds(200))
         #expect(model.chats?.map(\.id) == ["c"])
         #expect(!model.isListSaved)
     }
@@ -164,5 +169,74 @@ private final class Gate: Sendable {
         model.start()
         try await waitFor { model.chats?.map(\.id) == ["a"] }
         #expect(!model.isListSaved)
+    }
+
+    @Test func unreachableGivesOfflineAndOpenEndsIt() async throws {
+        let (stream, continuation) = AsyncStream<RealtimeEvent>.makeStream()
+        let model = makeModel(chats: { [] }, savedList: nil, watch: { stream })
+        model.start()
+        try await waitFor { model.chats != nil }
+        continuation.yield(disconnected(true))
+        try await waitFor { model.isOffline }
+        continuation.yield(.open)
+        try await waitFor { !model.isOffline && model.isWatchConnected == true }
+    }
+
+    @Test func aDroppedOpenSocketIsNotOffline() async throws {
+        let (stream, continuation) = AsyncStream<RealtimeEvent>.makeStream()
+        let model = makeModel(chats: { [] }, savedList: nil, watch: { stream })
+        model.start()
+        continuation.yield(.open)
+        continuation.yield(disconnected())
+        try await waitFor { model.isWatchConnected == false }
+        #expect(!model.isOffline)
+    }
+
+    @Test func anHTTPAnswerEndsOffline() async throws {
+        let (stream, continuation) = AsyncStream<RealtimeEvent>.makeStream()
+        let model = makeModel(chats: { [] }, savedList: nil, watch: { stream })
+        model.start()
+        try await waitFor { model.chats != nil }
+        continuation.yield(disconnected(true))
+        try await waitFor { model.isOffline }
+        continuation.yield(disconnected())
+        try await waitFor { !model.isOffline }
+    }
+
+    @Test func aListAnswerEndsOffline() async throws {
+        let gate = Gate()
+        defer { gate.open() }
+        let (stream, continuation) = AsyncStream<RealtimeEvent>.makeStream()
+        let model = makeModel(chats: {
+            await gate.wait()
+            return []
+        }, savedList: nil, watch: { stream })
+        model.start()
+        continuation.yield(disconnected(true))
+        try await waitFor { model.isOffline }
+        gate.open()
+        try await waitFor { model.chats != nil && !model.isOffline }
+    }
+
+    @Test func offlineRefreshesKeptChatIDs() async throws {
+        let (copies, folder) = try makeCopies()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let a = chat("a")
+        let list = SavedChatList(copies: copies)
+        await list.savePage([a])
+        let gate = Gate()
+        defer { gate.open() }
+        let (stream, continuation) = AsyncStream<RealtimeEvent>.makeStream()
+        let model = makeModel(chats: {
+            await gate.wait()
+            return [a]
+        }, savedList: list, watch: { stream })
+        model.start()
+        try await waitFor { model.isListSaved && model.chats?.map(\.id) == ["a"] }
+        _ = await copies.write("chat:a", Data("x".utf8))
+        gate.open()
+        try await waitFor { !model.isListSaved }
+        continuation.yield(disconnected(true))
+        try await waitFor { model.isOffline && model.keptChatIDs.contains("a") }
     }
 }

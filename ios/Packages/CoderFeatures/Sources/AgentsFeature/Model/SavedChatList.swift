@@ -43,13 +43,19 @@ public actor SavedChatList {
         let old = oldCopy.flatMap {
             try? WireJSON.decoder.decode([Chat].self, from: $0.data)
         } ?? []
-        let names = Set(old.map { "chat:\($0.id)" })
-        let kept = await copies.kept(names)
+        let ids = Set(old.map(\.id))
+        let keptIDs = await kept(ids)
         var chat = chat
         chat.children = []
-        let retained = old.filter { $0.id != chat.id && kept.contains("chat:\($0.id)") }
+        let retained = old.filter { $0.id != chat.id && keptIDs.contains($0.id) }
         guard let data = try? WireJSON.encoder.encode([chat] + retained) else { return }
         await copies.write("opened", data)
+    }
+
+    public func kept(_ ids: Set<String>) async -> Set<String> {
+        let names = Set(ids.map { "chat:\($0)" })
+        let files = await copies.kept(names)
+        return Set(ids.filter { files.contains("chat:\($0)") })
     }
 
     public func load() async -> Rows? {
@@ -61,10 +67,10 @@ public actor SavedChatList {
         let openedChats = opened?.chats ?? []
         let pageIDs = Set(pageChats.flatMap { [$0.id] + $0.children.map(\.id) })
         let all = pageChats + openedChats
-        let names = Set(all.flatMap { [$0.id] + $0.children.map(\.id) }.map { "chat:\($0)" })
-        let files = await copies.kept(names)
+        let ids = Set(all.flatMap { [$0.id] + $0.children.map(\.id) })
+        let keptIDs = await kept(ids)
         let added = openedChats.filter {
-            !$0.archived && !pageIDs.contains($0.id) && files.contains("chat:\($0.id)")
+            !$0.archived && !pageIDs.contains($0.id) && keptIDs.contains($0.id)
         }
         let rowIDs = Set((pageChats + added).map(\.id))
         let addedRows = added.map { chat -> Chat in
@@ -76,7 +82,7 @@ public actor SavedChatList {
         }
         let chats = pageChats + addedRows
         let kept = Set(chats.flatMap { [$0.id] + $0.children.map(\.id) }
-            .filter { files.contains("chat:\($0)") })
+            .filter { keptIDs.contains($0) })
         return Rows(chats: chats, kept: kept, confirmedAt: confirmedAt)
     }
 

@@ -32,10 +32,13 @@ public struct ReconnectSchedule: Sendable, Hashable {
     public var attempt: Int
     public var delayMilliseconds: Int
     public var retryingAt: Date
+    /// The attempt got no answer at all: the socket never opened and there was no HTTP status.
+    public var isUnreachable: Bool
 
-    public init(attempt: Int, delayMilliseconds: Int, retryingAt: Date) {
+    public init(attempt: Int, delayMilliseconds: Int, retryingAt: Date, isUnreachable: Bool = false) {
         self.attempt = attempt
         self.delayMilliseconds = delayMilliseconds
         self.retryingAt = retryingAt
+        self.isUnreachable = isUnreachable
     }
 }

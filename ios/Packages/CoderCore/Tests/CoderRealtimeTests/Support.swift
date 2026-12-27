@@ -8,7 +8,7 @@ import Foundation
 final class ScriptedConnector: WebSocketConnecting, @unchecked Sendable {
     enum Outcome {
         case openThenFrames([String], thenClose: SocketClosed)
-        case reject(status: Int)
+        case reject(status: Int?)
     }
 
     private let lock = NSLock()

@@ -102,6 +102,8 @@ public final class AgentsListModel {
 
     /// The time rows and date sections are computed against.
     @ObservationIgnored public let clock: @MainActor () -> Date
+    /// The server cannot be reached (DECISIONS.md P82). Not for a connection that dropped and comes back.
+    public private(set) var isOffline = false
     /// The unfiltered rows come from the copy, and the server has not confirmed them since the app start.
     public private(set) var isListSaved = false
     /// When the server last confirmed the unfiltered list.
@@ -516,6 +518,7 @@ public final class AgentsListModel {
     }
 
     private func listConfirmed(_ page: [Chat]) {
+        isOffline = false
         isListSaved = false
         listConfirmedAt = clock()
         Task { await savedList()?.savePage(page) }
@@ -575,6 +578,7 @@ public final class AgentsListModel {
                 case .open:
                     let isReconnect = isWatchConnected == false
                     isWatchConnected = true
+                    isOffline = false
                     cache.applyChatWatchOpen(activeChatID: activeChatID)
                     if isReconnect { onWatchReconnect?() }
                 case .frame(let frame):
@@ -590,10 +594,26 @@ public final class AgentsListModel {
                     #endif
                     if Self.changesProjectSummaries(watchEvent) { invalidateProjectSummariesSoon() }
                     onWatchEvent?(watchEvent)
-                case .disconnected:
+                case .disconnected(let schedule):
+                    if isWatchConnected == true, listConfirmedAt != nil {
+                        listConfirmedAt = clock()
+                    }
+                    let wasOffline = isOffline
                     isWatchConnected = false
+                    isOffline = schedule.isUnreachable
+                    if !wasOffline && isOffline, !isListSaved, listConfirmedAt != nil {
+                        let rows = (cache.data(.chatList(Self.defaultParams), as: ChatPages.self)?.pages ?? []).joined()
+                        let ids = Set(rows.flatMap { [$0.id] + $0.children.map(\.id) })
+                        Task { [weak self] in
+                            guard let self else { return }
+                            if let list = self.savedList() {
+                                self.keptChatIDs = await list.kept(ids)
+                            }
+                        }
+                    }
                 case .unauthorized, .closed:
                     isWatchConnected = false
+                    isOffline = false
                     return
                 }
             }

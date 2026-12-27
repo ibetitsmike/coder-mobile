@@ -158,6 +158,26 @@ struct ReconnectingSocketTests {
         #expect(connector.requests.count == 2)
     }
 
+    @Test("Unreachable only when a connect gets no answer")
+    func unreachableOnlyWithoutAnAnswer() async {
+        let credentials = StubCredentials(token: "token-1")
+        let connector = ScriptedConnector([
+            .reject(status: nil),
+            .reject(status: 502),
+            .openThenFrames([], thenClose: SocketClosed(closeCode: 1000)),
+        ])
+        let (socket, sleeps) = makeHarness(credentials: credentials, connector: connector)
+
+        let events = await collect(socket.events(), limit: 4, requiredSleeps: 3, recorder: sleeps)
+
+        #expect(events == [
+            .disconnected(ReconnectSchedule(attempt: 1, delayMilliseconds: 1000, retryingAt: fixedNow.addingTimeInterval(1), isUnreachable: true)),
+            .disconnected(ReconnectSchedule(attempt: 2, delayMilliseconds: 2000, retryingAt: fixedNow.addingTimeInterval(2), isUnreachable: false)),
+            .open,
+            .disconnected(ReconnectSchedule(attempt: 1, delayMilliseconds: 1000, retryingAt: fixedNow.addingTimeInterval(1), isUnreachable: false)),
+        ])
+    }
+
     @Test("A 401 with a failing refresh yields unauthorized and the stream finishes")
     func unauthorizedWhenRefreshFails() async {
         let credentials = StubCredentials(token: "token-1", refreshShouldFail: true)
