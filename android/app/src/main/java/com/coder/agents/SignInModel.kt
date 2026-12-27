@@ -76,6 +76,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
+import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.mapNotNull
@@ -193,6 +194,7 @@ internal class SignedIn(
     val pins = ProjectPins(session)
     private val drafts = ConcurrentHashMap<String, Composer>()
     private val copies = if (session.demo != null) null else SavedCopies.of(application, session.account)
+    val copiesUnavailable: StateFlow<Boolean> = copies?.unavailable ?: MutableStateFlow(false)
     // The chats used last, which is the order of the map.
     private val feeds = LinkedHashMap<String, ConversationFeed>(16, 0.75f, true)
 

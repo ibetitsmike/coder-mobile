@@ -128,6 +128,7 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
         waited = true
     }
     val proxies by account.proxies.state.collectAsState()
+    val copiesUnavailable by account.copiesUnavailable.collectAsState()
     Crossfade(waited || rows.known && account.usage.answered && proxies.loaded && account.defaultSchedule.answered, animationSpec = tween(150)) { ready ->
         if (!ready) return@Crossfade SettingsLoading()
         // Fixed while the page is open. A later answer counts the next time it opens.
@@ -188,7 +189,8 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
                 Text(stringResource(R.string.lock_group), style = type.label, color = colors.contentSecondary)
                 SwitchGroup(listOf(SwitchRowSpec(R.string.lock_title, R.string.lock_sub,
                     secure && account.lockEnabled, secure, account::lock),
-                    SwitchRowSpec(R.string.keep_chats_title, R.string.keep_chats_sub,
+                    SwitchRowSpec(R.string.keep_chats_title,
+                        if (copiesUnavailable && account.keepsChats) R.string.keep_chats_failed else R.string.keep_chats_sub,
                         account.keepsChats, true, account::keepChats)))
             }
             ChoiceField(stringResource(R.string.settings_theme), Appearance.entries, account.appearance, text = { option ->
