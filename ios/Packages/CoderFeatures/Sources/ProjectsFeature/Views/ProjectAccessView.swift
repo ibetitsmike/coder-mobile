@@ -108,15 +108,28 @@ struct ProjectAccessView: View {
                 AccessBadge(text: L10n.string("access.owner"))
             } else if model.isEditable(entry), let role = entry.role {
                 let roles = ProjectAccessModel.assignableRoles
-                SelectPopover(
-                    sections: [SelectSection(id: "roles", options: roles.map { SelectOption(id: $0.rawValue, title: ProjectAccessModel.roleLabel($0)) })],
-                    selectedID: role.rawValue,
-                    isDisabled: model.isChangePending,
-                    onSelect: { id in
-                        guard let newRole = roles.first(where: { $0.rawValue == id }), newRole != role else { return }
-                        Task { await model.setRole(newRole, for: entry) }
+                Menu {
+                    Picker(
+                        L10n.string("access.column.role"),
+                        selection: Binding(
+                            get: { role },
+                            set: { newRole in
+                                guard newRole != role else { return }
+                                Task { await model.setRole(newRole, for: entry) }
+                            }
+                        )
+                    ) {
+                        ForEach(roles, id: \.self) { option in
+                            Text(verbatim: ProjectAccessModel.roleLabel(option)).tag(option)
+                        }
                     }
-                ) {
+                    .pickerStyle(.inline)
+                    .labelsHidden()
+                    Divider()
+                    Button(L10n.string("access.remove"), role: .destructive) {
+                        Task { await model.remove(entry) }
+                    }
+                } label: {
                     HStack(spacing: 4) {
                         Text(ProjectAccessModel.roleLabel(role))
                         Image(systemName: "chevron.up.chevron.down").font(.caption2)
@@ -124,36 +137,15 @@ struct ProjectAccessView: View {
                     .foregroundStyle(CoderColor.contentPrimary)
                     .frame(minHeight: 32)
                     .contentShape(.rect)
-                } footer: {
-                    AccessRemoveButton { Task { await model.remove(entry) } }
                 }
+                .buttonStyle(.plain)
+                .menuOrder(.fixed)
+                .disabled(model.isChangePending)
                 .accessibilityLabel(L10n.format("access.openMenu", entry.name))
             } else if let role = entry.role {
                 AccessBadge(text: ProjectAccessModel.roleLabel(role))
             }
         }
-    }
-}
-
-/// The role popover's destructive action, below the roles.
-private struct AccessRemoveButton: View {
-    let action: () -> Void
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        Button(role: .destructive) {
-            dismiss()
-            action()
-        } label: {
-            Text(L10n.string("access.remove"))
-                .coderTextStyle(.callout)
-                .frame(maxWidth: .infinity, minHeight: CoderMetrics.touchTarget, alignment: .leading)
-                .padding(.horizontal, CoderMetrics.space12)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(CoderColor.destructive)
-        .overlay(alignment: .top) { Divider().overlay(CoderColor.border) }
     }
 }
 
