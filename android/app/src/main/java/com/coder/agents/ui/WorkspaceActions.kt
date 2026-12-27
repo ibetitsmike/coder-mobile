@@ -80,8 +80,7 @@ internal fun WorkspaceActions(
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val online by remember(detail) { detail?.online ?: flowOf(true) }.collectAsState(initial = true)
     val offline = !online || controller.feed.failure?.deploymentUnreachable == true
-    LaunchedEffect(online) { if (online) attempt++ }
-    LaunchedEffect(lifecycle, attempt, row.build) {
+    LaunchedEffect(lifecycle, attempt, row.build, online) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             error = null
             access = null
