@@ -36,7 +36,7 @@ internal fun List<ChatMessage>.turnEnds(active: Boolean, compacting: Boolean): T
             val last = row.content.blocks.lastOrNull { it is MessageBlock.Text || it is MessageBlock.Tool }
             if (last !is MessageBlock.Text || last.reasoning || last.narration || last.beforeTool) return
         }
-        if (sources.isNotEmpty() || attachments.isNotEmpty()) byMessage[row.id] = TurnPills(sources.values.toList(), attachments.toList())
+        if (sources.isNotEmpty() || attachments.isNotEmpty()) byMessage[row.id] = TurnPills(sources.values.toList(), attachments.asReversed().toList())
         newest = row
         prompt?.let { start -> row.createdAt?.let { finished[start.id] = it } }
     }

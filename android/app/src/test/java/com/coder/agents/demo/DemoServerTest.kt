@@ -400,7 +400,7 @@ class DemoServerTest {
                 val requests = ConversationRequests(origin, "3065dcac-e866-5873-882d-8d2f71d476f0")
                 val earlier = EarlierAttachments { session.get(requests.attachments(it)) }
                 earlier.load(41034)
-                assertEquals(listOf("pipeline-notes.txt"), earlier.files?.map { it.name })
+                assertEquals(listOf("pipeline-notes.txt"), earlier.files?.map { it.file.name })
                 earlier.load(41033)
                 assertEquals(emptyList<ChatAttachment>(), earlier.files)
             }

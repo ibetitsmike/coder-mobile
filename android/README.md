@@ -348,6 +348,13 @@ or hold and drag across lines to comment. **Add to chat** puts the selection
 and note in your draft. **Commit** adds a request for the agent to commit and
 push. Neither action sends a message. Review the draft before tapping Send.
 
+The overview puts current work first (`DECISIONS.md` P74): subagents that
+need you or still work, and the open pull request of the chat's own branch.
+While the workspace's agent is away, repositories stay as "Last known
+repository", without a branch or changes. Pictures show as a gallery above the
+other files. When the files come from more than one source, each one says who
+added it.
+
 When Coder cannot read a diff because the chat owner's Git sign-in is missing or
 was revoked, the **Git** tab says so. The owner can choose **Log in with** the
 provider, which opens the deployment's page in the browser. The diff loads again

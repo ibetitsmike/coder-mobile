@@ -6,9 +6,11 @@ import com.coder.agents.chats.ChatStatus
 import com.coder.agents.chats.ChatSummary
 import com.coder.agents.chats.pullNumber
 import com.coder.agents.chats.pullRepository
+import com.coder.agents.conversation.AddedFile
 import com.coder.agents.conversation.BoundAgent
 import com.coder.agents.conversation.BoundWorkspace
 import com.coder.agents.conversation.OverviewSection
+import com.coder.agents.git.LocalRepository
 import com.coder.agents.git.WorkingTree
 import com.coder.agents.git.repoLabel
 import com.coder.agents.workspaces.BuildStatus
@@ -20,16 +22,27 @@ import java.time.Instant
 
 internal data class OverviewRepo(val host: String, val path: String)
 
-internal enum class OverviewBranchState(val label: Int, val priority: Int = 2) {
-    NoPr(R.string.overview_branch_no_pr),
-    Detached(R.string.overview_branch_detached),
-    Merged(R.string.overview_branch_merged),
-    Closed(R.string.overview_branch_closed),
-    Draft(R.string.overview_branch_draft),
+internal enum class FileSource { You, Team, Agent }
+
+// A message without an author is from before the server saved them, when only the owner could write.
+internal fun AddedFile.source(owner: String?, viewer: String) = when {
+    role != "user" -> FileSource.Agent
+    (createdBy ?: owner) == viewer -> FileSource.You
+    else -> FileSource.Team
+}
+
+internal enum class OverviewBranchState(val label: Int, val priority: Int) {
+    NoPr(R.string.overview_branch_no_pr, 4),
+    Detached(R.string.overview_branch_detached, 4),
+    Merged(R.string.overview_branch_merged, 6),
+    Closed(R.string.overview_branch_closed, 7),
+    Draft(R.string.overview_branch_draft, 3),
     Changes(R.string.overview_branch_changes, 1),
     Approved(R.string.overview_branch_approved, 0),
-    Review(R.string.overview_branch_review),
-    Unknown(R.string.overview_branch_unknown),
+    Review(R.string.overview_branch_review, 2),
+    Unknown(R.string.overview_branch_unknown, 5);
+
+    val open get() = priority <= 3
 }
 
 internal data class OverviewBranch(val diff: ChatDiff, val selectable: Boolean) {
@@ -39,11 +52,11 @@ internal data class OverviewBranch(val diff: ChatDiff, val selectable: Boolean) 
         number == null -> if (name == null) OverviewBranchState.Detached else OverviewBranchState.NoPr
         diff.state == "merged" -> OverviewBranchState.Merged
         diff.state == "closed" -> OverviewBranchState.Closed
+        diff.state != "open" -> OverviewBranchState.Unknown
         diff.draft -> OverviewBranchState.Draft
         diff.changesRequested -> OverviewBranchState.Changes
         diff.approved == true -> OverviewBranchState.Approved
-        diff.state == "open" -> OverviewBranchState.Review
-        else -> OverviewBranchState.Unknown
+        else -> OverviewBranchState.Review
     }
     val repo = diff.ref.origin.ifEmpty { null }?.let { OverviewRepo(host(it), repoLabel(it) ?: it) }
         ?: diff.pullRepository?.let { OverviewRepo(host(diff.url.orEmpty()), it) }
@@ -63,27 +76,39 @@ private fun host(origin: String): String {
 // What the chat panel's Overview lists (iOS ChatOverview.swift and
 // OverviewBranches.swift, web ChatOverviewCard.tsx).
 internal class ChatOverview(chat: ChatSummary, working: WorkingTree, liveStatus: Map<String, ChatStatus> = emptyMap()) {
-    val repositories = working.repositories.values.sortedWith(compareBy(Collator.getInstance()) { it.root })
+    /** Only the names are certain while the workspace's agent or its Git connection is away. */
+    val lastKnownRepositories = working.lastKnownRoots.isNotEmpty()
+    val repositories = (if (lastKnownRepositories) working.lastKnownRoots.map { LocalRepository(it, "", null, "") }
+        else working.repositories.values).sortedWith(compareBy(Collator.getInstance()) { it.root })
 
-    // Newest first within a priority, after the chat's own branch.
-    val branches = chat.diffs.asReversed().map {
-        val ref = it.ref
-        OverviewBranch(it, selectable = ref == chat.primary?.ref || ref.origin.isNotEmpty() || ref.branch.isNotEmpty())
-    }.sortedWith(compareBy({ it.state.priority }, { it.diff.ref != chat.primary?.ref }))
+    // The chat's own open pull request leads, or else the newest open one.
+    // The others follow by review state, newest first within one.
+    val branches: List<OverviewBranch>
+    init {
+        val newest = chat.diffs.asReversed().map {
+            val ref = it.ref
+            OverviewBranch(it, selectable = ref == chat.primary?.ref || ref.origin.isNotEmpty() || ref.branch.isNotEmpty())
+        }
+        val open = newest.filter { it.state.open }
+        val current = open.find { it.diff.ref == chat.primary?.ref } ?: open.firstOrNull()
+        branches = newest.sortedWith(compareBy({ it !== current }, { it.state.priority }))
+    }
     private val repos = branches.mapNotNull { it.repo }.toSet()
     val repoCount = repos.size
     val namesRepos = branches.filter { it.number != null }.mapNotNull { it.repo }.distinct().size > 1
 
     private val children = chat.children.map { it.copy(status = liveStatus[it.id] ?: it.status) }
     val subagentCount = children.size
-    val activeSubagents = children.count { it.status != ChatStatus.Waiting }
+    val activeSubagents = children.count { it.status.ongoing }
+    val idleSubagents = children.none { it.status.ongoing || it.status == ChatStatus.Error }
 
     // The chat list shows every subagent, so Overview has no "Show more" for them.
+    // Children come newest first, so old errors go with the idle ones.
     val subagents = children.sortedBy {
-        when (it.status) {
-            ChatStatus.Error, ChatStatus.RequiresAction -> 0
-            ChatStatus.Waiting -> 2
-            ChatStatus.Running, ChatStatus.Interrupting, ChatStatus.Paused, is ChatStatus.Unknown -> 1
+        when {
+            it.status == ChatStatus.RequiresAction -> 0
+            it.status.ongoing -> 1
+            else -> 2
         }
     }.take(5)
 
@@ -100,6 +125,8 @@ internal class ChatOverview(chat: ChatSummary, working: WorkingTree, liveStatus:
     fun label(repo: OverviewRepo) =
         if (repos.any { it.path == repo.path && it.host != repo.host }) "${repo.host}/${repo.path}" else repo.path
 }
+
+private val ChatStatus.ongoing get() = this != ChatStatus.Waiting && this != ChatStatus.Error
 
 internal data class OverviewStatus(val label: Int, val arg: String? = null, val warning: Boolean = false)
 
