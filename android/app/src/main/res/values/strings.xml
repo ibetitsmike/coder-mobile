@@ -1,4 +1,4 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">Coder Agents</string>
     <string name="assistant_description">Check your agents, open a chat or prepare a new one</string>
     <string name="sign_in_again">Sign in again to continue</string>
@@ -61,4 +61,29 @@
     <string name="files_transfer_changed">The file changed while it was read. Try again.</string>
     <string name="files_transfer_not_saved">The file could not be saved.</string>
     <string name="files_transfer_stopped">The download stopped. Try again.</string>
+    <string name="files_add">Add</string>
+    <string name="files_new_folder">New folder</string>
+    <string name="files_folder_name">Name</string>
+    <string name="files_create">Create</string>
+    <string name="files_delete">Delete</string>
+    <string name="files_more_options">More options for %1$s</string>
+    <string name="files_delete_title">Delete %1$s?</string>
+    <string name="files_delete_workspace">Workspace: %1$s</string>
+    <string name="files_delete_irreversible">This cannot be undone.</string>
+    <string name="files_delete_link">Only the link is deleted, not what it leads to.</string>
+    <string name="files_delete_counting">Counting what is in it…</string>
+    <string name="files_delete_empty">This folder is empty.</string>
+    <string name="files_delete_one">1 entry in it is deleted too. This cannot be undone.</string>
+    <string name="files_delete_many" tools:ignore="PluralsCandidate">%1$d entries in it are deleted too. This cannot be undone.</string>
+    <string name="files_delete_more">More than 1,000 entries in it are deleted too. This cannot be undone.</string>
+    <string name="files_delete_home">This holds the home folder or the agent\'s folder and cannot be deleted.</string>
+    <string name="files_delete_mount">This holds a mounted file system and cannot be deleted.</string>
+    <string name="files_delete_moved">This folder has moved. The list is up to date now.</string>
+    <string name="files_delete_gone">%1$s is gone.</string>
+    <string name="files_delete_denied">You have no permission to do this here.</string>
+    <string name="files_delete_exists">%1$s exists already.</string>
+    <string name="files_delete_name">This name cannot be used.</string>
+    <string name="files_delete_failed">This did not work.</string>
+    <string name="files_delete_unknown">The connection was lost, so this may have happened. The list shows what is there now.</string>
+    <string name="files_dismiss">Dismiss</string>
 </resources>

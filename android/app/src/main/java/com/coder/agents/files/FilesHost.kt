@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.coder.agents.terminal.idleDetach
+import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -26,6 +27,8 @@ internal class FilesHost(
     private val policy: suspend (FileHost) -> TransferBlock?,
     private val scope: CoroutineScope,
     val fileTransfers: FileTransfers,
+    changes: FileChanges? = null,
+    val otherWorkspaceName: String? = null,
 ) {
     var listing by mutableStateOf<Listing?>(null)
         private set
@@ -57,6 +60,13 @@ internal class FilesHost(
     private var detaching: Job? = null
     private var retryLoad: (() -> Unit)? = null
     private var screens = 0
+    private var closed = false
+
+    val editing = FileEditing(
+        changes ?: FileChanges { throw IOException("File changes are unavailable") },
+        scope,
+        { if (!closed) refresh() },
+    )
 
     suspend fun read(path: ByteString, limit: Int): ByteArray = files.read(path, limit)
 
@@ -94,6 +104,7 @@ internal class FilesHost(
     }
 
     fun refresh() {
+        if (closed) return
         requestPolicy()
         if (searched != null) {
             search()
@@ -225,6 +236,7 @@ internal class FilesHost(
 
     // The windows that show it. One can attach before the other lets go.
     fun attach() {
+        editing.attach()
         screens++
         detaching?.cancel()
         detaching = null
@@ -239,14 +251,17 @@ internal class FilesHost(
             cancelJobs()
             stopSearch(clearQuery = false)
             files.close()
+            editing.close()
         }
     }
 
     fun close() {
+        closed = true
         fileTransfers.cancelShare(this)
         detaching?.cancel()
         detaching = null
         cancelJobs()
         files.close()
+        editing.close()
     }
 }
