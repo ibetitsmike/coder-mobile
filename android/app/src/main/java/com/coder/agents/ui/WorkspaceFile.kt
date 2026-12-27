@@ -64,9 +64,16 @@ internal class WorkspaceFile(
             return failure()
         }
         if (!media.rasterImage) {
-            return if (bytes.take(8_000).none { it == 0.toByte() }) {
-                FilePreview(bytes, text = bytes.decodeToString())
-            } else FilePreview(bytes)
+            return withContext(Dispatchers.Default) {
+                var binary = false
+                for (index in 0 until bytes.size.coerceAtMost(8_000)) {
+                    if (bytes[index] == 0.toByte()) {
+                        binary = true
+                        break
+                    }
+                }
+                if (binary) FilePreview(bytes) else FilePreview(bytes, text = bytes.decodeToString())
+            }
         }
         return try {
             withContext(Dispatchers.IO) {

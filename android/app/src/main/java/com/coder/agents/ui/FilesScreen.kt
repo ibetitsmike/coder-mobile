@@ -13,6 +13,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -37,6 +38,7 @@ import com.coder.agents.files.Listing
 import com.coder.agents.files.child
 import com.coder.agents.files.parent
 import com.coder.agents.ui.theme.CoderTheme
+import java.io.IOException
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -63,7 +65,11 @@ internal fun filesMessage(failure: Exception): FilesMessage = when (failure) {
         FileEnd.Denied -> FilesMessage(R.string.files_folder_denied)
         else -> FilesMessage(text = failure.detail.takeIf { it.isNotEmpty() })
     }
-    is HttpFailure -> FilesMessage(text = failure.apiMessage?.takeIf { it.isNotEmpty() })
+    is HttpFailure -> FilesMessage(
+        resource = if (failure.apiMessage.isNullOrEmpty()) R.string.files_unreachable else R.string.chat_load_failed,
+        text = failure.apiMessage?.takeIf { it.isNotEmpty() },
+    )
+    is IOException -> FilesMessage(R.string.files_unreachable)
     else -> FilesMessage()
 }
 
@@ -152,7 +158,7 @@ private fun FilesBrowser(host: FilesHost, listing: Listing, modifier: Modifier) 
         DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT, FormatStyle.SHORT)
             .withLocale(Locale.getDefault()).withZone(ZoneId.systemDefault())
     }
-    val listState = remember(listing.folder, host.searched) { LazyListState() }
+    val listState = rememberSaveable(listing.folder, host.searched, saver = LazyListState.Saver) { LazyListState() }
     val folder = listing.folder
     val focusManager = LocalFocusManager.current
     Column(modifier) {

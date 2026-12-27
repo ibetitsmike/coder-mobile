@@ -55,7 +55,7 @@ import androidx.lifecycle.compose.currentStateAsState
 import com.coder.agents.R
 import com.coder.agents.conversation.pdf
 import com.coder.agents.conversation.rasterImage
-import com.coder.agents.conversation.textParts
+import com.coder.agents.conversation.textRanges
 import com.coder.agents.conversation.video
 import com.coder.agents.ui.theme.CoderDarkPalette
 import com.coder.agents.ui.theme.CoderTheme
@@ -172,8 +172,11 @@ private fun TextFile(file: ViewerFile, text: String) {
         }
         content
     }
-    val parts = remember(text) { textParts(text) }
-    val shown = remember(styled, parts) { cutAnnotatedString(styled, parts) }
+    val ranges = remember(text) { textRanges(text) }
+    val parts = remember(text, ranges) { ranges.map { text.substring(it) } }
+    val shown = remember(styled, parts, ranges) {
+        if (styled.spanStyles.isEmpty()) parts.map(::AnnotatedString) else cutAnnotatedString(styled, ranges)
+    }
     SelectionContainer(Modifier.fillMaxSize()) {
         LazyColumn(contentPadding = padding) {
             items(shown) { Text(it, style = CoderTheme.type.code) }
@@ -181,18 +184,8 @@ private fun TextFile(file: ViewerFile, text: String) {
     }
 }
 
-internal fun cutAnnotatedString(source: AnnotatedString, parts: List<String>): List<AnnotatedString> {
-    val result = mutableListOf<AnnotatedString>()
-    var offset = 0
-    for (part in parts) {
-        val start = source.text.indexOf(part, offset)
-        check(start >= 0)
-        val end = start + part.length
-        result += source.subSequence(start, end)
-        offset = end
-    }
-    return result
-}
+internal fun cutAnnotatedString(source: AnnotatedString, ranges: List<IntRange>): List<AnnotatedString> =
+    ranges.map { source.subSequence(it.first, it.last + 1) }
 
 // The part of a view that zoomed content covers: its size, and how far its left and top edges lie outside, in pixels.
 internal data class Zoom(val scale: Float = 1f, val x: Float = 0f, val y: Float = 0f) {

@@ -41,8 +41,9 @@ class FilesScreenTest {
 
     @Test fun `files message uses HTTP detail and the general failure`() {
         assertEquals("API detail", filesMessage(HttpFailure(500, apiMessage = "API detail")).text)
-        assertEquals(R.string.chat_load_failed, filesMessage(HttpFailure(500)).resource)
-        assertEquals(R.string.chat_load_failed, filesMessage(IOException("failed")).resource)
+        assertEquals(R.string.files_unreachable, filesMessage(HttpFailure(500)).resource)
+        assertEquals(R.string.files_unreachable, filesMessage(IOException("failed")).resource)
+        assertEquals(R.string.chat_load_failed, filesMessage(FileFailure(FileEnd.Failed, "")).resource)
     }
 
     @Test fun `file names replace control characters`() {

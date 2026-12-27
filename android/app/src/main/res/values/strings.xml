@@ -48,4 +48,5 @@
     <string name="files_file_too_large">This file is too large to show here.</string>
     <string name="files_file_gone">This file is gone.</string>
     <string name="files_file_denied">You have no permission to read this file.</string>
+    <string name="files_unreachable">Could not reach the workspace.</string>
 </resources>
