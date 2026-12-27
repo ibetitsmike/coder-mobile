@@ -327,6 +327,21 @@ struct CopyAccessTests {
         #expect(h.defaults.object(forKey: key) == nil)
     }
 
+    @Test func aLateAnswerAfterTheSignOutIsNotRemembered() async throws {
+        let h = try await CopyAppHarness()
+        defer { h.fixture.cleanUp() }
+        await h.settleBootstrap()
+        let key = SignedInSession.createsWorkspacesKey(h.account)
+        SignedInSession.remember(createsWorkspaces: true, account: h.account, accounts: h.auth.accounts, defaults: h.defaults)
+        #expect(h.defaults.object(forKey: key) != nil)
+        await h.app.signOut()
+        SignedInSession.remember(createsWorkspaces: true, account: h.account, accounts: h.auth.accounts, defaults: h.defaults)
+        #expect(h.defaults.object(forKey: key) == nil)
+        h.auth.accounts.remove(h.account.deployment)
+        SignedInSession.remember(createsWorkspaces: true, account: h.account, accounts: h.auth.accounts, defaults: h.defaults)
+        #expect(h.defaults.object(forKey: key) == nil)
+    }
+
     @Test func forgettingASavedDeploymentDeletesItsCopies() async throws {
         let h = try await CopyAppHarness()
         defer { h.fixture.cleanUp() }
