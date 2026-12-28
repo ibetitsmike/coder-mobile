@@ -29,8 +29,6 @@ private data class OrganizationResult(
     val missing: Boolean = false,
 )
 
-private data class LocalChange(val version: Long, val automation: Automation?)
-
 private val organizationOrder = Comparator<Organization> { left, right ->
     if (left.default != right.default) right.default.compareTo(left.default)
     else String.CASE_INSENSITIVE_ORDER.compare(left.name, right.name)
@@ -62,7 +60,6 @@ internal class AutomationFeed(
 
     private var pass = Pass()
     private val revisions = mutableMapOf<String, Long>()
-    private val localChanges = mutableMapOf<AutomationRef, LocalChange>()
     private val filterState = mutableStateOf(AutomationFilter())
     var filter: AutomationFilter
         get() = filterState.value
@@ -120,16 +117,14 @@ internal class AutomationFeed(
             }
         }
 
-    private fun pair(automation: Automation) = "${automation.ownerId}:${automation.organizationId}"
+    internal fun pair(automation: Automation) = "${automation.ownerId}:${automation.organizationId}"
 
     private fun ref(automation: Automation) = AutomationRef(automation.organizationId, automation.id)
 
-    private fun revision(organization: String): Long = revisions[organization] ?: 0L
+    internal fun revision(organization: String): Long = revisions[organization] ?: 0L
 
-    private fun changed(ref: AutomationRef, automation: Automation?) {
-        val version = revision(ref.organization) + 1
-        revisions[ref.organization] = version
-        localChanges[ref] = LocalChange(version, automation)
+    private fun changed(ref: AutomationRef) {
+        revisions[ref.organization] = revision(ref.organization) + 1
     }
 
     private fun fits(automation: Automation, filter: AutomationFilter): Boolean =
@@ -137,7 +132,7 @@ internal class AutomationFeed(
 
     fun replace(automation: Automation) {
         val ref = ref(automation)
-        changed(ref, automation)
+        changed(ref)
         results = results.mapValues { (organization, result) ->
             if (organization != ref.organization) result else result.copy(rows = result.rows?.mapNotNull { row ->
                 if (row.organizationId != ref.organization || row.id != ref.id) row
@@ -147,38 +142,12 @@ internal class AutomationFeed(
     }
 
     fun remove(ref: AutomationRef) {
-        changed(ref, null)
+        changed(ref)
         results = results.mapValues { (organization, result) ->
             if (organization != ref.organization) result else result.copy(rows = result.rows?.filterNot { row ->
                 row.organizationId == ref.organization && row.id == ref.id
             })
         }
-    }
-
-    private fun mergeRows(
-        organization: String,
-        result: OrganizationResult,
-        previous: OrganizationResult?,
-        snapshot: Long,
-    ): List<Automation> {
-        val rows = result.rows ?: return emptyList()
-        val changes = localChanges.filter { (ref, change) ->
-            ref.organization == organization && change.version > snapshot
-        }
-        if (changes.isEmpty()) return rows
-        val previousRows = previous?.rows.orEmpty()
-        val merged = rows.mapNotNull { row ->
-            val change = changes[AutomationRef(row.organizationId, row.id)] ?: return@mapNotNull row
-            val replacement = change.automation
-            if (replacement != null && fits(replacement, result.filter)) replacement else null
-        }.toMutableList()
-        for ((ref, change) in changes) {
-            val replacement = change.automation ?: continue
-            if (!fits(replacement, result.filter) || merged.any { ref(it) == ref }) continue
-            val oldIndex = previousRows.indexOfFirst { ref(it) == ref }
-            if (oldIndex >= 0) merged.add(oldIndex.coerceAtMost(merged.size), replacement)
-        }
-        return merged
     }
 
     private suspend fun organizationsFor(mine: Pass): List<Organization>? {
@@ -241,36 +210,27 @@ internal class AutomationFeed(
         }
     }
 
-    private fun publishResult(
-        mine: Pass,
-        organizationId: String,
-        result: OrganizationResult,
-        snapshot: Long? = null,
-    ) {
+    private fun publishResult(mine: Pass, organizationId: String, result: OrganizationResult) {
         if (pass !== mine) return
         val previous = results[organizationId]
         val current = hasResultsFor(result.filter)
         val retained = if (result.failure != null && previous?.filter == result.filter) {
             result.copy(rows = previous.rows, missing = false)
         } else result
-        val merged = if (snapshot != null && result.failure == null) {
-            retained.copy(rows = mergeRows(organizationId, retained, previous, snapshot))
-        } else retained
         results = if (current) {
-            results + (organizationId to merged)
+            results + (organizationId to retained)
         } else {
-            mapOf(organizationId to merged)
+            mapOf(organizationId to retained)
         }
     }
 
     private suspend fun loadOrganization(mine: Pass, organization: Organization, filter: AutomationFilter) {
-        var snapshot = revision(organization.id)
         while (pass === mine) {
+            val snapshot = revision(organization.id)
             val result = readOrganization(organization, filter)
-            publishResult(mine, organization.id, result, snapshot)
-            val current = revision(organization.id)
-            if (current == snapshot) return
-            snapshot = current
+            if (pass !== mine || revision(organization.id) != snapshot) continue
+            publishResult(mine, organization.id, result)
+            return
         }
     }
 
@@ -318,6 +278,22 @@ internal class AutomationFeed(
         mine.lock.withLock {
             if (mine.done != done || pass !== mine) return
             loadAccess(mine, rows)
+        }
+    }
+
+    suspend fun checkAccess(automation: Automation) {
+        if (pair(automation) in access) return
+        val unknown = listOf(automation)
+        try {
+            val request = automationPermissions(origin, unknown)
+            val values = decodeAutomationPermissions(send(request), unknown)
+            access = access + values
+            accessFailure = null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            access = access - pair(automation)
+            accessFailure = e
         }
     }
 

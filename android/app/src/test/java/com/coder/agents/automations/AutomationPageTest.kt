@@ -43,6 +43,9 @@ class AutomationPageTest {
     private class Server(var row: JSONObject?) {
         private val listPath = "/api/experimental/organizations/org/chats/automations"
         private val getPath = "$listPath/auto"
+        val requests = mutableListOf<Request>()
+        var getCalls = 0
+        var accessAnswer = "{}"
         var getFailure: Exception? = null
         var listFailure: Exception? = null
         var getMissing = false
@@ -50,9 +53,11 @@ class AutomationPageTest {
         var getGate: CompletableDeferred<Unit>? = null
 
         suspend fun send(request: Request): String {
+            requests += request
             val path = request.url.encodedPath
-            if (path == "/api/v2/authcheck") return "{}"
+            if (path == "/api/v2/authcheck") return accessAnswer
             if (path == getPath) {
+                getCalls++
                 getFailure?.let { throw it }
                 getGate?.await()
                 if (getMissing) throw HttpFailure(404)
@@ -219,4 +224,74 @@ class AutomationPageTest {
         assertEquals(before, page.automation)
         assertNull(page.failure)
     }
+
+    @Test fun `page asks access after a restart without a list`() = runTest {
+        val server = Server(row())
+        server.accessAnswer = JSONObject()
+            .put("owner:org:run", true)
+            .put("owner:org:update", true)
+            .put("owner:org:delete", true)
+            .toString()
+        val feed = AutomationFeed(origin, send = server::send, organizations = { emptyList() })
+        val page = AutomationPage(ref, feed, models = { catalog() }, projects = { emptyList() })
+        page.retry()
+        assertEquals(AutomationAccess(true, true, true), page.access)
+        assertEquals(
+            listOf("/api/experimental/organizations/org/chats/automations/auto", "/api/v2/authcheck"),
+            server.requests.map { it.url.encodedPath },
+        )
+        page.retry()
+        assertEquals(1, server.requests.count { it.url.encodedPath == "/api/v2/authcheck" })
+    }
+
+    @Test fun `page retries a find when an action changes its organization`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val requests = mutableListOf<Request>()
+        var getCalls = 0
+        val getPath = "/api/experimental/organizations/org/chats/automations/auto"
+        val send: suspend (Request) -> String = { request ->
+            requests += request
+            when (request.url.encodedPath) {
+                "/api/v2/authcheck" -> "{}"
+                getPath -> {
+                    getCalls++
+                    if (getCalls == 1) {
+                        val stale = row().put("name", "stale").toString()
+                        gate.await()
+                        stale
+                    } else row().put("name", "fresh").toString()
+                }
+                else -> error(request.url.toString())
+            }
+        }
+        val feed = AutomationFeed(origin, send = send, organizations = { emptyList() })
+        val page = AutomationPage(ref, feed, models = { catalog() }, projects = { emptyList() })
+        val retry = backgroundScope.launch { page.retry() }
+        runCurrent()
+        feed.replace(requireNotNull(decodeAutomation(row().put("name", "stale"))))
+        gate.complete(Unit)
+        retry.join()
+        assertEquals(2, getCalls)
+        assertEquals("fresh", page.automation?.name)
+        assertEquals(listOf(getPath, getPath, "/api/v2/authcheck"), requests.map { it.url.encodedPath })
+    }
+
+    @Test fun `retry waits for a running round and asks once more`() = runTest {
+        val server = Server(row())
+        val page = loadedPage(server)
+        val gate = CompletableDeferred<Unit>()
+        server.getGate = gate
+        val first = backgroundScope.launch { page.retry() }
+        runCurrent()
+        val second = backgroundScope.launch { page.retry() }
+        runCurrent()
+        assertEquals(1, server.getCalls)
+        server.getGate = null
+        gate.complete(Unit)
+        first.join()
+        second.join()
+        runCurrent()
+        assertEquals(2, server.getCalls)
+    }
+
 }

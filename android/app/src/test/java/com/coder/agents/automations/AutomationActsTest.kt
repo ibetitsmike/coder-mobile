@@ -62,7 +62,8 @@ class AutomationActsTest {
 
     private fun ref(automation: Automation) = AutomationRef(automation.organizationId, automation.id)
 
-    private fun result(acts: AutomationActs, automation: Automation): ActResult? = acts.results[ref(automation)]
+    private fun report(acts: AutomationActs, automation: Automation): ActReport? = acts.results[ref(automation)]
+    private fun result(acts: AutomationActs, automation: Automation): ActResult? = report(acts, automation)?.result
 
     @Test fun `action requests have exact methods paths and bodies`() {
         val api = AutomationRequests(origin, organization.id)
@@ -98,7 +99,7 @@ class AutomationActsTest {
         }
     }
 
-    @Test fun `pause and resume publish the returned state`() = runTest {
+    @Test fun `pause and resume leave no report for the returned state`() = runTest {
         val requests = mutableListOf<Request>()
         val send: suspend (Request) -> String = { request ->
             requests += request
@@ -112,8 +113,9 @@ class AutomationActsTest {
         acts.start(pause, Act.Pause)
         acts.start(resume, Act.Resume)
         runCurrent()
-        assertEquals(ActResult.Did(Act.Pause), result(acts, pause))
-        assertEquals(ActResult.Did(Act.Resume), result(acts, resume))
+        assertNull(result(acts, pause))
+        assertNull(result(acts, resume))
+        assertTrue(acts.results.isEmpty())
         assertEquals(listOf("PATCH", "PATCH"), requests.map { it.method })
         assertTrue(acts.running.isEmpty())
     }
@@ -169,7 +171,10 @@ class AutomationActsTest {
         acts.start(original, Act.Delete)
         runCurrent()
         assertEquals(ActResult.Did(Act.Delete), result(acts, original))
+        assertEquals(original.name, report(acts, original)?.name)
         assertEquals(listOf("DELETE"), requests.map { it.method })
+        acts.dismiss(ref(original))
+        assertTrue(acts.results.isEmpty())
     }
 
     @Test fun `the same automation cannot start twice and dismiss clears its result`() = runTest {
@@ -191,7 +196,7 @@ class AutomationActsTest {
         assertEquals(mapOf(ref(original) to Act.Pause), acts.running)
         gate.complete(Unit)
         runCurrent()
-        assertEquals(ActResult.Did(Act.Pause), result(acts, original))
+        assertNull(result(acts, original))
         acts.dismiss(ref(original))
         assertTrue(acts.results.isEmpty())
     }
@@ -217,8 +222,10 @@ class AutomationActsTest {
         gates.getValue("one").complete(Unit)
         gates.getValue("two").complete(Unit)
         runCurrent()
-        assertEquals(ActResult.Did(Act.Pause), result(acts, one))
-        assertEquals(ActResult.Did(Act.Pause), result(acts, two))
+        assertNull(result(acts, one))
+        assertNull(result(acts, two))
+        assertTrue(acts.running.isEmpty())
+        assertTrue(acts.results.isEmpty())
     }
 
     @Test fun `cancellation cleans running without publishing a result`() = runTest {
@@ -345,7 +352,7 @@ class AutomationActsTest {
         val acts = AutomationActs(feed(send), send, backgroundScope)
         acts.start(original, Act.Run)
         runCurrent()
-        assertEquals(ActResult.Ran(AutomationRun(newAt, "accepted")), result(acts, original))
+        assertEquals(ActResult.SeenRun(AutomationRun(newAt, "accepted")), result(acts, original))
         mode = "old"
         acts.start(original, Act.Run)
         runCurrent()
@@ -369,7 +376,7 @@ class AutomationActsTest {
         val original = automation(lastRun = null)
         acts.start(original, Act.Run)
         runCurrent()
-        assertEquals(ActResult.Ran(AutomationRun(null, "accepted")), result(acts, original))
+        assertEquals(ActResult.SeenRun(AutomationRun(null, "accepted")), result(acts, original))
     }
 
     @Test fun `server failures reread pause resume and delete`() = runTest {
@@ -392,7 +399,7 @@ class AutomationActsTest {
         val original = automation()
         acts.start(original, Act.Pause)
         runCurrent()
-        assertEquals(ActResult.Did(Act.Pause), result(acts, original))
+        assertNull(result(acts, original))
         mode = "resume"
         acts.start(original, Act.Resume)
         runCurrent()
@@ -423,6 +430,65 @@ class AutomationActsTest {
         val original = automation()
         acts.start(original, Act.Pause)
         runCurrent()
-        assertEquals(ActResult.Did(Act.Pause), result(acts, original))
+        assertNull(result(acts, original))
     }
+
+    @Test fun `a lost pause or resume read of a deleted automation is gone`() = runTest {
+        val requests = mutableListOf<Request>()
+        val send: suspend (Request) -> String = { request ->
+            requests += request
+            when (request.method) {
+                "PATCH" -> throw IOException("offline")
+                "GET" -> {
+                    if (request.url.encodedPath == base) JSONArray().toString()
+                    else throw HttpFailure(404)
+                }
+                else -> error(request.url.toString())
+            }
+        }
+        val acts = AutomationActs(feed(send), send, backgroundScope)
+        val pause = automation("pause")
+        val resume = automation("resume")
+        acts.start(pause, Act.Pause)
+        runCurrent()
+        assertEquals(ActResult.Gone, result(acts, pause))
+        acts.start(resume, Act.Resume)
+        runCurrent()
+        assertEquals(ActResult.Gone, result(acts, resume))
+        assertEquals(listOf("PATCH", "GET", "GET", "PATCH", "GET", "GET"), requests.map { it.method })
+    }
+
+    @Test fun `an invalid action id is recovered without sending a request`() = runTest {
+        val requests = mutableListOf<Request>()
+        val send: suspend (Request) -> String = { request ->
+            requests += request
+            error("An invalid id must not be sent")
+        }
+        val acts = AutomationActs(feed(send), send, backgroundScope)
+        val original = automation().copy(id = "..")
+        acts.start(original, Act.Pause)
+        runCurrent()
+        assertEquals(ActResult.Lost(Act.Pause), result(acts, original))
+        assertTrue(requests.isEmpty())
+        assertTrue(acts.running.isEmpty())
+    }
+
+    @Test fun `an unexpected action exception is recovered by reading`() = runTest {
+        val requests = mutableListOf<Request>()
+        val send: suspend (Request) -> String = { request ->
+            requests += request
+            when (request.method) {
+                "DELETE" -> throw IllegalStateException("bad request")
+                "GET" -> row().toString()
+                else -> error(request.url.toString())
+            }
+        }
+        val acts = AutomationActs(feed(send), send, backgroundScope)
+        val original = automation()
+        acts.start(original, Act.Delete)
+        runCurrent()
+        assertEquals(ActResult.NotDone(Act.Delete), result(acts, original))
+        assertEquals(listOf("DELETE", "GET"), requests.map { it.method })
+    }
+
 }

@@ -40,6 +40,9 @@ internal class AutomationPage(
     internal val organizations: List<Organization>
         get() = feed.organizations
 
+    val access: AutomationAccess?
+        get() = automation?.let { feed.access[feed.pair(it)] }
+
     private val lock = Mutex()
     private var namesTarget: AutomationTarget? = null
 
@@ -74,10 +77,24 @@ internal class AutomationPage(
         }
     }
 
+    private suspend fun findStable(): AutomationFeed.Found {
+        while (true) {
+            val snapshot = feed.revision(ref.organization)
+            try {
+                val found = feed.find(ref.organization, ref.id)
+                if (feed.revision(ref.organization) == snapshot) return found
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (feed.revision(ref.organization) == snapshot) throw e
+            }
+        }
+    }
+
     private suspend fun round() {
         if (gone) return
         val found = try {
-            feed.find(ref.organization, ref.id)
+            findStable()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -91,6 +108,7 @@ internal class AutomationPage(
         when (found) {
             is AutomationFeed.Found.Row -> {
                 automation = found.automation
+                feed.checkAccess(found.automation)
                 resolveNames(found.automation.target)
             }
             AutomationFeed.Found.Deleted, AutomationFeed.Found.Unavailable -> Unit
