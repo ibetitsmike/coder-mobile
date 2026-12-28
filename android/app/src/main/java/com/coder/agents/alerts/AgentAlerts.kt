@@ -7,14 +7,18 @@ import android.content.SharedPreferences
 import androidx.compose.runtime.snapshotFlow
 import androidx.core.app.RemoteInput
 import com.coder.agents.R
+import com.coder.agents.auth.SavedSessions
 import com.coder.agents.auth.Session
+import com.coder.agents.auth.SessionExpired
 import com.coder.agents.auth.appLockKey
+import com.coder.agents.auth.preferences
 import com.coder.agents.chats.ChatStatus
 import com.coder.agents.chats.ChatSummary
 import com.coder.agents.conversation.ConversationFeed
 import com.coder.agents.conversation.ConversationRequests
 import com.coder.agents.conversation.ConversationState
 import com.coder.agents.startedWindows
+import com.coder.agents.windowKey
 import com.coder.agents.workspaces.BuildStatus
 import com.coder.agents.workspaces.Workspace
 import com.coder.agents.workspaces.WorkspaceAction
@@ -26,24 +30,107 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
 
 class AlertReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val alerts = active ?: return AlertNotifications(context, "").clear()
         val action = intent.action ?: return
+        val key = action.substringBefore(':')
+        val name = action.substringAfter(':')
         val reply = RemoteInput.getResultsFromIntent(intent)?.getCharSequence("reply")?.toString()
+        val alerts = active
+        if (alerts == null) {
+            if (name == "dismiss" || name == "retry" ||
+                name != "stop" && name != "reply" && name.toIntOrNull() == null
+            ) return
+            if (!runningKeys.add(key)) return
+            val result = goAsync()
+            scope.launch {
+                try {
+                    receiveDetached(context, intent, name, reply)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    showDetachedResult(context, intent, name, ActionResult.Failed)
+                } finally {
+                    runningKeys.remove(key)
+                    result.finish()
+                }
+            }
+            return
+        }
         val result = goAsync()
-        alerts.receive(action.substringBefore(':'), action.substringAfter(':'), reply).invokeOnCompletion { result.finish() }
+        alerts.receive(key, name, reply).invokeOnCompletion { result.finish() }
+    }
+
+    private suspend fun receiveDetached(context: Context, intent: Intent, name: String, reply: String?) {
+        val tag = intent.getStringExtra(alertTagExtra) ?: return
+        val notifications = AlertNotifications(context, "")
+        val result = try {
+            withTimeout(8_000) {
+                if (notifications.active(tag) == null) return@withTimeout null
+                val sessions = SavedSessions.get(context)
+                val saved = sessions.load()
+                val account = saved.accounts.singleOrNull {
+                    it.windowKey == intent.getStringExtra(alertAccountExtra)
+                } ?: return@withTimeout null
+                if (context.preferences(account).getBoolean(appLockKey, false)) {
+                    return@withTimeout ActionResult.Failed
+                }
+                val session = sessions.session(account)
+                val chat = intent.getStringExtra(alertChatExtra)
+                val question = intent.getStringExtra(alertQuestionExtra)
+                val action = when {
+                    name == "stop" && chat != null -> ChatAction.Stop(chat)
+                    name == "reply" && chat != null && question != null ->
+                        ChatAction.Answer(chat, question, reply.orEmpty())
+                    name.toIntOrNull() != null && chat != null && question != null ->
+                        ChatAction.Answer(chat, question, intent.getStringExtra(alertAnswerExtra).orEmpty())
+                    else -> return@withTimeout ActionResult.Failed
+                }
+                // The app may have started and cleared this notification while the account loaded.
+                if (notifications.active(tag) == null) return@withTimeout null
+                perform(action, account.id, account.origin, session::get) {
+                    session.request(it)
+                    Unit
+                }
+            }
+        } catch (_: TimeoutCancellationException) {
+            ActionResult.Failed
+        } catch (_: SessionExpired) {
+            ActionResult.Failed
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            ActionResult.Failed
+        }
+        showDetachedResult(context, intent, name, result)
+    }
+
+    private fun showDetachedResult(context: Context, intent: Intent, name: String, result: ActionResult?) {
+        val tag = intent.getStringExtra(alertTagExtra) ?: return
+        val notifications = AlertNotifications(context, "")
+        when {
+            result == null -> notifications.cancelActive(tag)
+            result == ActionResult.Sent || result == ActionResult.Outdated && name == "stop" ->
+                notifications.cancelActive(tag, replying = name == "reply")
+            result == ActionResult.Outdated ->
+                notifications.updateActive(tag, R.string.notify_question_closed, closed = true)
+            name == "stop" -> notifications.updateActive(tag, R.string.notify_stop_failed)
+            else -> notifications.updateActive(tag, R.string.notify_answer_failed)
+        }
     }
 
     internal companion object {
         var active: AgentAlerts? = null
+        private val runningKeys = mutableSetOf<String>()
+        private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     }
 }
 
@@ -56,7 +143,7 @@ internal class AgentAlerts(
 ) {
     private val scope = CoroutineScope(parent.coroutineContext + SupervisorJob(parent.coroutineContext[Job]))
     private val account = session.account
-    private val notifications = AlertNotifications(context, account.host)
+    private val notifications = AlertNotifications(context, account.host, account)
     val background = BackgroundChecks(context, account)
     private var saving: Job? = null
     private val turns = TurnAlerts(account.id)
@@ -269,38 +356,46 @@ internal class AgentAlerts(
         }
         if (alert !is ChatAlert) return@launch
         val action = when {
-            name == "stop" && alert.turn.status == ChatStatus.Running -> TurnAction.Stop
+            name == "stop" -> ChatAction.Stop(alert.id)
             alert.question != null -> {
                 val text = if (name == "reply") reply else name.toIntOrNull()?.let(alert.question.choices::getOrNull)
-                if (text.isNullOrBlank()) return@launch
-                TurnAction.Answer(alert.question, text)
+                if (name != "reply" && text == null) return@launch
+                ChatAction.Answer(alert.id, alert.question.id, text.orEmpty())
             }
             else -> return@launch
         }
         fun valid(): Boolean {
             val current = shown[alert.id] as? ChatAlert ?: return false
-            return !locked && current.key == key && current.turn.updated == alert.turn.updated && enabled(alert.kind)
+            val sameQuestion = action !is ChatAction.Answer || current.question?.id == action.question
+            return !locked && current.key == key && sameQuestion && enabled(current.kind)
         }
         if (!valid() || key in sending) return@launch
         sending[key] = name
         try {
-            val resolved = withTimeoutOrNull(8_000) {
-                val request = withContext(Dispatchers.Default) { alert.turn.request(action, account.id, account.origin, session::get) }
-                if (request != null && valid()) session.request(request)
-                Unit
+            val result = withContext(Dispatchers.Default) {
+                perform(action, account.id, account.origin, session::get) {
+                    session.request(it)
+                    Unit
+                }
             }
             if (!valid()) return@launch
-            if (resolved != null) remove(shown.getValue(alert.id)) else failure(alert)
+            val current = shown.getValue(alert.id) as ChatAlert
+            when (result) {
+                ActionResult.Sent -> remove(current)
+                ActionResult.Outdated -> if (action is ChatAction.Stop) remove(current) else
+                    display(current.copy(closed = true, error = R.string.notify_question_closed))
+                ActionResult.Failed -> failure(current, action is ChatAction.Answer)
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            if (valid()) failure(alert)
+            if (valid()) failure(shown.getValue(alert.id) as ChatAlert, action is ChatAction.Answer)
         } finally {
             sending.remove(key)
         }
     }
 
-    private fun failure(alert: ChatAlert) {
-        display(alert.copy(error = if (alert.question == null) R.string.composer_error else R.string.question_submit_failed))
+    private fun failure(alert: ChatAlert, answer: Boolean) {
+        display(alert.copy(error = if (answer) R.string.notify_answer_failed else R.string.notify_stop_failed))
     }
 }

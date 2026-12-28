@@ -32,6 +32,9 @@
     <string name="notify_failed_fallback">Hit an error</string>
     <string name="notify_finished_fallback">Finished latest turn</string>
     <string name="notify_plan_ready">The plan is ready for review.</string>
+    <string name="notify_question_closed">This question is no longer open.</string>
+    <string name="notify_answer_failed">Your answer was not sent.</string>
+    <string name="notify_stop_failed">The agent was not stopped.</string>
     <string name="completion_sound">Completion sound</string>
     <string name="completion_sound_sub">Plays when an agent finishes a turn in a chat you are not looking at.</string>
 </resources>
