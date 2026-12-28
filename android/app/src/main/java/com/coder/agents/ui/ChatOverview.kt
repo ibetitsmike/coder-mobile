@@ -27,6 +27,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -59,6 +60,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.coder.agents.R
+import com.coder.agents.automations.Automation
+import com.coder.agents.automations.AutomationKind
+import com.coder.agents.automations.AutomationRef
+import com.coder.agents.automations.LinkedAutomations
 import com.coder.agents.chats.ChatSummary
 import com.coder.agents.chats.pullRequest
 import com.coder.agents.conversation.AddedFile
@@ -86,6 +91,27 @@ import okhttp3.HttpUrl
 
 private const val collapsedRows = 3
 private const val collapsedPictures = 6
+private const val collapsedAutomations = 5
+
+internal data class OverviewAutomationRow(
+    val automation: Automation,
+    val created: Boolean,
+) {
+    val icon: Int get() = if (automation.kind == AutomationKind.Schedule)
+        R.drawable.ic_clock else R.drawable.ic_notice_bolt
+    val kindLabel: Int get() = if (automation.kind == AutomationKind.Schedule)
+        R.string.overview_automation_scheduled else R.string.automations_event
+    val subtitles: List<Int> get() = buildList {
+        if (created) add(R.string.overview_automation_created)
+        if (!automation.enabled) add(R.string.automations_paused)
+    }
+}
+
+internal fun overviewAutomationRow(automation: Automation, chat: ChatSummary) =
+    OverviewAutomationRow(automation, automation.id == chat.automationId)
+
+internal fun linkedAutomationsVisible(rows: List<Automation>?, failed: Boolean) =
+    !rows.isNullOrEmpty() || (rows == null && failed)
 
 internal class OverviewAttachments(
     val files: List<AddedFile>,
@@ -118,7 +144,14 @@ internal fun ChatOverviewTab(feed: ConversationFeed, view: ConversationView, cha
     val history = view.history
     val oldest = if (history?.hasMore == true) history.messages.firstOrNull()?.id else null
     var attempt by remember { mutableIntStateOf(0) }
+    var automationAttempt by remember { mutableIntStateOf(0) }
+    val online by feed.session.online.collectAsState()
+    val offered = feed.automationsOffered
+    val chatKey = chat.id to chat.organizationId to chat.automationId
     LaunchedEffect(lifecycle, oldest, attempt) { lifecycle.repeatOnStart { feed.earlierAttachments.load(oldest) } }
+    LaunchedEffect(lifecycle, chatKey, offered, online, automationAttempt) {
+        lifecycle.repeatOnStart { feed.linkedAutomations.load(chat) }
+    }
     val idleSince = chat.updatedAt.takeUnless { chat.status.working }
     LaunchedEffect(lifecycle, chat.costTreeId, idleSince) {
         lifecycle.repeatOnStart { feed.cost.load(chat.costTreeId, idleSince) }
@@ -126,6 +159,7 @@ internal fun ChatOverviewTab(feed: ConversationFeed, view: ConversationView, cha
     val loaded = remember(history?.messages) { loadedAttachments(history?.messages.orEmpty()) }
     val earlier = feed.earlierAttachments
     val openChat = LocalOpenChat.current
+    val openAutomation = LocalOpenAutomation.current
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     ChatOverviewView(
@@ -137,6 +171,12 @@ internal fun ChatOverviewTab(feed: ConversationFeed, view: ConversationView, cha
             chat.ownerId, view.record?.settings?.ownerLabel, feed.userId,
             complete = history != null && (oldest == null || earlier.files != null), earlier.failed, earlier.loading),
         onRetry = { attempt++ },
+        automations = feed.linkedAutomations,
+        onRetryAutomations = { automationAttempt++ },
+        onOpenAutomation = { ref ->
+            feed.git.panel.value = null
+            openAutomation?.invoke(ref)
+        },
         onOpenGit = onOpenGit,
         onOpenChat = {
             feed.git.panel.value = null
@@ -175,6 +215,9 @@ internal fun ChatOverviewView(
     order: List<OverviewSection>?,
     collapsed: CollapsedSections,
     onOrder: (List<OverviewSection>) -> Unit,
+    automations: LinkedAutomations? = null,
+    onRetryAutomations: () -> Unit = {},
+    onOpenAutomation: (AutomationRef) -> Unit = {},
 ) {
     var chosen by rememberSaveable { mutableStateOf<FileSource?>(null) }
     val source = attachments.active(chosen)
@@ -188,7 +231,10 @@ internal fun ChatOverviewView(
             OverviewRow(R.drawable.ic_receipt_monitor, stringResource(R.string.overview_workspace),
                 stringResource(R.string.overview_unavailable))
         }
-        val shown = overview.sections(order, attachments = attachments.files.isNotEmpty() || attachments.failed)
+        val shown = overview.sections(
+            order, attachments = attachments.files.isNotEmpty() || attachments.failed,
+            automations = linkedAutomationsVisible(automations?.rows, automations?.failed == true),
+        )
         for (section in shown) key(section) {
             Column(Modifier.fillMaxWidth()) {
                 val closed = section in collapsed
@@ -200,6 +246,11 @@ internal fun ChatOverviewView(
                     }
                 if (!closed) SettingsGroup {
                     when (section) {
+                        OverviewSection.Automations -> Automations(
+                            automations?.rows?.map { overviewAutomationRow(it, chat) },
+                            failed = automations?.failed == true, loading = automations?.loading == true,
+                            onRetry = onRetryAutomations, onOpen = onOpenAutomation,
+                        )
                         OverviewSection.Repositories -> Repositories(overview, onOpenGit)
                         OverviewSection.Branches -> Branches(overview, onOpenGit)
                         OverviewSection.Subagents -> Subagents(overview, onOpenChat)
@@ -212,6 +263,7 @@ internal fun ChatOverviewView(
 }
 
 private val OverviewSection.label get() = when (this) {
+    OverviewSection.Automations -> R.string.automations_title
     OverviewSection.Repositories -> R.string.overview_repositories
     OverviewSection.Branches -> R.string.overview_branches
     OverviewSection.Subagents -> R.string.overview_subagents_name
@@ -298,6 +350,7 @@ private fun SourceFilter(attachments: OverviewAttachments, current: FileSource?,
 
 @Composable
 private fun ChatOverview.title(section: OverviewSection, attachments: OverviewAttachments): String = when (section) {
+    OverviewSection.Automations -> stringResource(section.label)
     OverviewSection.Branches -> {
         val count = branches.size
         val counted = if (count == 1) stringResource(R.string.overview_branch_one) else stringResource(R.string.overview_branch_many, count)
@@ -480,6 +533,35 @@ private fun OverviewAttachments.caption(index: Int): String? = when (sources?.ge
 }
 
 @Composable
+private fun ColumnScope.Automations(
+    rows: List<OverviewAutomationRow>?,
+    failed: Boolean,
+    loading: Boolean,
+    onRetry: () -> Unit,
+    onOpen: (AutomationRef) -> Unit,
+) {
+    if (rows.isNullOrEmpty()) {
+        if (failed) Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.overview_automations_failed), Modifier.weight(1f),
+                style = CoderTheme.type.bodySmall, color = CoderTheme.colors.contentSecondary)
+            TextButton(onClick = onRetry, enabled = !loading) { Text(stringResource(R.string.chat_retry)) }
+        }
+        return
+    }
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val shown = if (expanded) rows else rows.take(collapsedAutomations)
+    DividedRows(shown) { row, _ ->
+        val created = if (row.created) stringResource(R.string.overview_automation_created) else null
+        val paused = if (!row.automation.enabled) stringResource(R.string.automations_paused) else null
+        val subtitle = listOfNotNull(created, paused).joinToString("\n").ifEmpty { null }
+        OverviewRow(row.icon, row.automation.name, subtitle = subtitle,
+            iconDescription = stringResource(row.kindLabel),
+            onClick = { onOpen(AutomationRef(row.automation.organizationId, row.automation.id)) })
+    }
+    ShowMore(expanded, rows.size - collapsedAutomations, all = rows.size) { expanded = !expanded }
+}
+
+@Composable
 private fun ColumnScope.Attachments(attachments: OverviewAttachments, source: FileSource?, onRetry: () -> Unit) {
     val files = rememberStoredFiles(attachments.files.map { it.file })
     val open = rememberFileOpener()
@@ -555,7 +637,7 @@ private fun <T> DividedRows(items: List<T>, row: @Composable (item: T, previous:
 }
 
 @Composable
-private fun ShowMore(expanded: Boolean, hidden: Int, onToggle: () -> Unit) {
+private fun ShowMore(expanded: Boolean, hidden: Int, all: Int? = null, onToggle: () -> Unit) {
     if (hidden <= 0) return
     HorizontalDivider(color = CoderTheme.colors.borderDefault)
     Box(
@@ -564,7 +646,8 @@ private fun ShowMore(expanded: Boolean, hidden: Int, onToggle: () -> Unit) {
     ) {
         Text(
             if (expanded) stringResource(R.string.overview_show_fewer)
-            else stringResource(R.string.overview_show_more, hidden),
+            else all?.let { stringResource(R.string.overview_show_all, it) }
+                ?: stringResource(R.string.overview_show_more, hidden),
             style = CoderTheme.type.bodySmall,
             color = CoderTheme.colors.contentLink
         )
@@ -581,8 +664,10 @@ private fun <T> ColumnScope.OverviewRows(items: List<T>, row: @Composable (item:
 
 @Composable
 private fun OverviewRow(icon: Int, label: String, subtitle: String? = null, tint: Color = CoderTheme.colors.contentSecondary,
-    detail: (@Composable () -> Unit)? = null, onClick: (() -> Unit)? = null, actions: List<RowAction> = emptyList()) =
-    OverviewRow({ Icon(painterResource(icon), null, Modifier.size(20.dp), tint = tint) }, label, subtitle, detail, onClick, actions)
+    detail: (@Composable () -> Unit)? = null, onClick: (() -> Unit)? = null, actions: List<RowAction> = emptyList(),
+    iconDescription: String? = null) =
+    OverviewRow({ Icon(painterResource(icon), iconDescription, Modifier.size(20.dp), tint = tint) },
+        label, subtitle, detail, onClick, actions)
 
 private class RowAction(val label: String, val icon: Int, val run: () -> Unit)
 

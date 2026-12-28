@@ -46,6 +46,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.coder.agents.R
+import com.coder.agents.automations.AutomationRef
 import com.coder.agents.chats.ChatStatus
 import com.coder.agents.conversation.*
 import com.coder.agents.git.GitPanel
@@ -59,13 +60,15 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 internal val LocalOpenChat = compositionLocalOf<((String) -> Unit)?> { null }
+internal val LocalOpenAutomation = compositionLocalOf<((AutomationRef) -> Unit)?> { null }
 internal val LocalOpenWorkspace = compositionLocalOf<((String) -> Unit)?> { null }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ConversationRoute(feed: ConversationFeed, onBack: () -> Unit, actions: ChatActionState,
     width: Dp, list: @Composable (Boolean) -> Unit, unread: Int, onChat: (String) -> Unit,
-    onOpenWorkspace: (String) -> Unit, speaking: Boolean = false, onSpeaking: () -> Unit = {}) {
+    onOpenWorkspace: (String) -> Unit, speaking: Boolean = false, onSpeaking: () -> Unit = {},
+    onOpenAutomation: (AutomationRef) -> Unit = {}) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var opensBeside by remember { mutableStateOf(false) }
     var typingInPanel by remember { mutableStateOf(false) }
@@ -130,8 +133,8 @@ internal fun ConversationRoute(feed: ConversationFeed, onBack: () -> Unit, actio
     val imageConsent = retain(feed) { mutableStateSetOf<MarkdownImageConsent>() }
     val renders = retain(feed) { RenderCache() }
     ChatAttachments(feed, evicted) {
-        CompositionLocalProvider(LocalOpenChat provides onChat, LocalOpenWorkspace provides onOpenWorkspace,
-            LocalImageConsent provides imageConsent, LocalRenderCache provides renders) {
+        CompositionLocalProvider(LocalOpenChat provides onChat, LocalOpenAutomation provides onOpenAutomation,
+            LocalOpenWorkspace provides onOpenWorkspace, LocalImageConsent provides imageConsent, LocalRenderCache provides renders) {
             AgentPanes(width, true, list, chat = { split ->
                 Box(Modifier.graphicsLayer { alpha = fade.value }) {
                     val showList = LocalShowList.current

@@ -60,6 +60,20 @@ class ChatSummaryTest {
         assertFalse(chats[0].unread)
     }
 
+    @Test fun `decodes the automation that created the chat`() {
+        val chats = decodeRows(
+            """{"id":"c1","title":"T","status":"waiting",
+                "updated_at":"2026-02-01T05:05:00.000305Z","automation_id":"a1"}""",
+            """{"id":"c2","title":"T","status":"waiting",
+                "updated_at":"2026-02-01T05:05:00.000305Z","automation_id":""}""",
+            """{"id":"c3","title":"T","status":"waiting",
+                "updated_at":"2026-02-01T05:05:00.000305Z"}""",
+        )
+        assertEquals("a1", chats[0].automationId)
+        assertNull(chats[1].automationId)
+        assertNull(chats[2].automationId)
+    }
+
     @Test fun `pull request badges follow the sole PR rule`() {
         val chats = decodeRows(
             """{"id":"p1","title":"One","status":"waiting",

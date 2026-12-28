@@ -66,11 +66,15 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
     selection: ChatSelection, onSwitch: () -> Unit, onSignOut: () -> Unit, onChat: (String) -> Unit,
     feedbackAddress: String) {
     var route by rememberSaveable { mutableStateOf<SettingsRoute?>(null) }
+    LaunchedEffect(selection.automations, selection.automation) {
+        if (selection.automations || selection.automation != null) route = null
+    }
     if (selection.feedback) {
         LaunchedEffect(Unit) {
             selection.feedback = false
             selection.automations = false
             selection.automation = null
+            selection.automationChatId = null
             if (feedbackAddress.isNotEmpty()) route = SettingsRoute.Feedback
         }
         return
@@ -89,11 +93,13 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
                     }, projects = account.chats::projects)
                 }
                 AutomationScreen(page, acts, account.session, account.session.account.id,
-                    onBack = { selection.automation = null }, onChat = onChat)
+                    onBack = selection::backFromAutomation, onChat = onChat)
             } else {
                 AutomationsScreen(feed, acts, account.session, account.session.account.id, selection.automationsList, onOpen = {
+                    selection.automationChatId = null
                     selection.automation = AutomationRef(it.organizationId, it.id)
                 }, onChat = onChat) {
+                    selection.automationChatId = null
                     selection.automations = false
                 }
             }
@@ -214,7 +220,11 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
             }
             Text(stringResource(R.string.settings_agents), Modifier.semantics { heading() }, style = type.label, color = colors.contentSecondary)
             SettingsGroup {
-                if (automationsShown) SettingsLink(R.string.automations_title) { selection.automations = true }
+                if (automationsShown) SettingsLink(R.string.automations_title) {
+                    selection.automation = null
+                    selection.automationChatId = null
+                    selection.automations = true
+                }
                 SettingsLink(R.string.personal_settings_title) { route = SettingsRoute.General }
                 if (agentsShown) SettingsLink(R.string.agents_title, value = rows.defaultModel) { route = SettingsRoute.Agents }
                 SettingsLink(R.string.settings_compaction) { route = SettingsRoute.Compaction }

@@ -1,6 +1,8 @@
 package com.coder.agents.ui
 
 import com.coder.agents.R
+import com.coder.agents.automations.Automation
+import com.coder.agents.automations.AutomationKind
 import com.coder.agents.chats.ChatDiff
 import com.coder.agents.chats.ChatStatus
 import com.coder.agents.chats.ChatSummary
@@ -131,6 +133,40 @@ class ChatOverviewTest {
         assertEquals(ChatStatus.Running, overview.subagents[1].status)
         assertEquals(7, overview.subagentCount)
         assertEquals(5, overview.activeSubagents)
+    }
+
+    private fun automation(id: String, kind: AutomationKind = AutomationKind.Schedule, enabled: Boolean = true) =
+        Automation(id, "org", "owner", null, null, id, "", kind, enabled)
+
+    @Test fun `linked automation rows describe their kind, creator and paused state`() {
+        val creatorChat = chat.copy(automationId = "creator")
+        val scheduled = overviewAutomationRow(automation("creator"), creatorChat)
+        assertEquals(R.drawable.ic_clock, scheduled.icon)
+        assertEquals(R.string.overview_automation_scheduled, scheduled.kindLabel)
+        assertEquals(listOf(R.string.overview_automation_created), scheduled.subtitles)
+
+        val event = overviewAutomationRow(automation("event", AutomationKind.Event, enabled = false), creatorChat)
+        assertEquals(R.drawable.ic_notice_bolt, event.icon)
+        assertEquals(R.string.automations_event, event.kindLabel)
+        assertEquals(listOf(R.string.automations_paused), event.subtitles)
+
+        val unknown = overviewAutomationRow(automation("unknown", AutomationKind.Unknown), creatorChat)
+        assertEquals(R.drawable.ic_notice_bolt, unknown.icon)
+        assertEquals(R.string.automations_event, unknown.kindLabel)
+        assertTrue(unknown.subtitles.isEmpty())
+
+        val pausedCreator = overviewAutomationRow(
+            automation("creator", enabled = false), creatorChat)
+        assertEquals(listOf(R.string.overview_automation_created, R.string.automations_paused),
+            pausedCreator.subtitles)
+    }
+
+    @Test fun `the linked automation section needs rows or a failure without rows`() {
+        assertFalse(linkedAutomationsVisible(null, failed = false))
+        assertFalse(linkedAutomationsVisible(emptyList(), failed = false))
+        assertTrue(linkedAutomationsVisible(null, failed = true))
+        assertTrue(linkedAutomationsVisible(listOf(automation("one")), failed = false))
+        assertTrue(linkedAutomationsVisible(listOf(automation("one")), failed = true))
     }
 
     private fun file(role: String, createdBy: String?) =

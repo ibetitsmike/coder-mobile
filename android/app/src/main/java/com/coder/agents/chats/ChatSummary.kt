@@ -29,6 +29,7 @@ internal data class ChatSummary(
     val summaryText: String? = null,
     val createdAt: Instant? = null,
     val rootChatId: String? = null,
+    val automationId: String? = null,
 ) {
     val headBranch get() = primary?.headBranch
     val summary = when (status) {
@@ -110,6 +111,7 @@ internal fun JSONObject.toChatSummary(includeChildren: Boolean = true): ChatSumm
         summaryText = optional("summary")?.ifBlank { null },
         createdAt = optional("created_at")?.let { OffsetDateTime.parse(it).toInstant() },
         rootChatId = optional("root_chat_id")?.ifEmpty { null },
+        automationId = optional("automation_id")?.ifEmpty { null },
         error = optJSONObject("last_error")?.optional("message"),
         titleUpdatedAt = optional("title_updated_at")?.let { OffsetDateTime.parse(it).toInstant() },
         diffs = if (diffs == null) emptyList() else List(diffs.length()) { diffs.getJSONObject(it).toDiff() },
