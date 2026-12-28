@@ -18,7 +18,6 @@ import com.coder.agents.auth.appLockKey
 import com.coder.agents.auth.configuredKey
 import com.coder.agents.auth.preferences
 import com.coder.agents.chats.ChatSummary
-import com.coder.agents.conversation.PendingQuestion
 import com.coder.agents.workspaces.Workspace
 import java.util.UUID
 import java.util.concurrent.TimeUnit
@@ -33,6 +32,13 @@ internal const val backgroundMinutesKey = "background_minutes"
 internal val checkIntervals = listOf(15, 30, 60, 120)
 private const val generationKey = "background_generation"
 private const val ledgerKey = "background_ledger"
+private const val maxPendingReads = 3
+
+private data class PendingRead(val pending: Pending?)
+
+internal fun deferredChatIds(candidates: List<ChatSummary>, failed: Set<String>): Set<String> =
+    candidates.filterIndexed { index, chat -> index >= maxPendingReads || chat.id in failed }
+        .mapTo(mutableSetOf()) { it.id }
 
 internal fun SharedPreferences.alertEnabled(kind: NotificationKind) = getBoolean(configuredKey, false) &&
     getBoolean(kind.key, kind.enabled(NotificationChoices()))
@@ -97,30 +103,43 @@ internal class BackgroundChecks(private val context: Context, val account: Accou
         val chats = read { reads.chats() }
         val builds = if (NotificationKind.Failures in kinds && valid()) read { reads.builds() } else null
         if (!valid()) return
-        // Resolve questions before publishing. Foreground events can arrive during these reads,
+        // Resolve pending questions and plans before publishing. Foreground events can arrive during these reads,
         // so apply the snapshot to the current ledger again only after the last suspension.
-        val questions = mutableMapOf<String, PendingQuestion>()
+        val pending = mutableMapOf<String, Pending>()
+        var deferred = emptySet<String>()
         if (chats != null && NotificationKind.NeedsYou in kinds) {
             val preview = AlertLedger(current().ledger?.encode() ?: return)
-            for ((chat, _) in preview.chats(chats).filter { it.second == NotificationKind.Finishes }.take(3)) {
+            val candidates = preview.chats(chats).filter { it.second == NotificationKind.Finishes }.map { it.first }
+            val failed = mutableSetOf<String>()
+            for (chat in candidates.take(maxPendingReads)) {
                 if (!valid()) return
-                read { reads.question(chat.id) }?.let { questions[chat.id] = it }
+                val result = read { PendingRead(reads.pending(chat.id)) }
+                if (result == null) failed += chat.id
+                else result.pending?.let { pending[chat.id] = it }
             }
+            deferred = deferredChatIds(candidates, failed)
         }
         currentCoroutineContext().ensureActive()
         if (!valid()) return
-        current().publish(chats, builds, questions, kinds)
+        current().publish(chats, builds, pending, deferred, kinds)
     }
 
     private fun current() = AlertReceiver.active?.background?.takeIf { it.account === account } ?: this
 
-    private fun publish(chats: List<ChatSummary>?, builds: List<Workspace>?, questions: Map<String, PendingQuestion>, kinds: Set<NotificationKind>) {
+    private fun publish(
+        chats: List<ChatSummary>?,
+        builds: List<Workspace>?,
+        pending: Map<String, Pending>,
+        deferred: Set<String>,
+        kinds: Set<NotificationKind>,
+    ) {
         val ledger = ledger ?: return
         val changes = buildList<Alert> {
-            if (chats != null) for ((chat, kind) in ledger.chats(chats)) {
+            if (chats != null) for ((chat, kind) in ledger.chats(chats, deferred)) {
                 val turn = Turn(chat.id, chat.title, chat.status, chat.updatedAt, chat.lastTurn, kind,
                     if (kind == NotificationKind.Failures) chat.error else chat.lastTurn.takeIf { kind == NotificationKind.Finishes })
-                add(ChatAlert(turn, questions[chat.id]))
+                val result = pending[chat.id]
+                add(ChatAlert(turn, result?.question, plan = result?.plan == true))
             }
             if (builds != null) ledger.builds(builds).forEach { add(BuildAlert(it, false)) }
         }
