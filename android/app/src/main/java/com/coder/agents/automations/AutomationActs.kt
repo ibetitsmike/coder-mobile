@@ -73,7 +73,7 @@ internal class AutomationActs(
     }
 
     private suspend fun read(automation: Automation): AutomationFeed.Found? =
-        readAutomationAgain(feed, automation)
+        readAutomationAgain(feed, ref(automation))
 
     private suspend fun rejected(
         automation: Automation,
@@ -146,7 +146,7 @@ internal class AutomationActs(
     }
 
     private suspend fun httpFailure(automation: Automation, act: Act, failure: HttpFailure): ActResult {
-        if (failure.status == 403) feed.forgetAccess(automation)
+        if (failure.status == 403) feed.forgetAccess(feed.pair(automation))
         return when {
             failure.status in 400..499 -> rejected(automation, act, failure)
             else -> uncertain(automation, act)

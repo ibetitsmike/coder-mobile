@@ -15,6 +15,7 @@ import androidx.lifecycle.viewModelScope
 import com.coder.agents.alerts.AgentAlerts
 import com.coder.agents.automations.AutomationActs
 import com.coder.agents.automations.AutomationFeed
+import com.coder.agents.automations.AutomationForms
 import com.coder.agents.auth.Account
 import com.coder.agents.auth.CredentialStore
 import com.coder.agents.auth.DeploymentDiscovery
@@ -196,6 +197,9 @@ internal class SignedIn(
     ) else null
     val automationActs: AutomationActs? = automations?.let {
         AutomationActs(it, send = session::request, scope = scope)
+    }
+    val automationForms: AutomationForms? = automations?.let {
+        AutomationForms(it, send = session::request, scope = scope)
     }
     val defaultSchedule = DefaultScheduleModel(session, writes) { Toast.makeText(application, it, Toast.LENGTH_SHORT).show() }
     val skills = SkillDirectory(session)

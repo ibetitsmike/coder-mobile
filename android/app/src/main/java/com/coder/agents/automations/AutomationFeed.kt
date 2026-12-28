@@ -118,11 +118,14 @@ internal class AutomationFeed(
             }
         }
 
-    internal fun pair(automation: Automation) = "${automation.ownerId}:${automation.organizationId}"
+    internal fun pair(automation: Automation) = pair(automation.ownerId, automation.organizationId)
+    internal fun pair(owner: String, organization: String) = "$owner:$organization"
 
-    internal fun forgetAccess(automation: Automation) {
-        access = access - pair(automation)
+    internal fun forgetAccess(automation: Automation) = forgetAccess(pair(automation))
+    internal fun forgetAccess(pair: String) {
+        access = access - pair
     }
+    internal fun forgetAccess(owner: String, organization: String) = forgetAccess(pair(owner, organization))
 
     private fun ref(automation: Automation) = AutomationRef(automation.organizationId, automation.id)
 

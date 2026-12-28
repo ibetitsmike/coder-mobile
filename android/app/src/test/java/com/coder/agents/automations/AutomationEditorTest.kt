@@ -6,6 +6,8 @@ import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -85,7 +87,7 @@ class AutomationEditorTest {
         val feed = feed(server)
         feed.refresh()
         server.requests.clear()
-        val editor = AutomationEditor(feed, server::send, scope)
+        val editor = AutomationEditor(feed, server::send, scope, AutomationForm.new(organization.id, "UTC"))
         editor.form = editor.form.copy(organization = organization.id, name = "Name", prompt = "Prompt",
             model = "model", project = null, zone = "UTC")
         return editor to feed
@@ -93,7 +95,13 @@ class AutomationEditorTest {
 
     private fun editEditor(server: Server, scope: CoroutineScope): AutomationEditor {
         val original = automation(requireNotNull(server.detailRow))
-        return AutomationEditor(feed(server), server::send, scope, original)
+        return AutomationEditor(
+            feed(server),
+            server::send,
+            scope,
+            AutomationForm.of(original),
+            Edited(AutomationRef(original.organizationId, original.id), original.kind, original.enabled, original.ownerId),
+        )
     }
 
     private fun body(request: Request): String = Buffer().also { request.body!!.writeTo(it) }.readUtf8()
@@ -176,7 +184,7 @@ class AutomationEditorTest {
         runCurrent()
         assertEquals(mapOf(FormField.Name to "bad name"), editor.fieldErrors)
         assertEquals(SaveResult.NotSaved("Bad", "other detail"), editor.result)
-        assertEquals(listOf("PATCH", "GET"), server.requests.map { it.method })
+        assertEquals(listOf("PATCH"), server.requests.map { it.method })
         editor.form = editor.form.copy(name = "Newer")
         assertTrue(editor.fieldErrors.isEmpty())
     }
@@ -274,7 +282,13 @@ class AutomationEditorTest {
         missing.form = missing.form.copy(name = "New")
         missing.save()
         runCurrent()
-        assertEquals(SaveResult.NotSaved(null, null), missing.result)
+        assertEquals(SaveResult.NotYet, missing.result)
+        assertTrue(missing.changed)
+        missingServer.write = { row(name = "New").toString() }
+        missing.save()
+        runCurrent()
+        assertEquals("{\"name\":\"New\"}", body(missingServer.requests.last { it.method == "PATCH" }))
+        assertFalse(missing.changed)
     }
 
     @Test fun `a malformed create answer may exist without a second post`() = runTest {
@@ -311,14 +325,19 @@ class AutomationEditorTest {
         server.detailRow = row(name = "Old")
         val original = automation(server.detailRow!!)
         val feed = feed(server)
-        val editor = AutomationEditor(feed, server::send, backgroundScope, original)
+        val editor = AutomationEditor(
+            feed,
+            server::send,
+            backgroundScope,
+            AutomationForm.of(original),
+            Edited(AutomationRef(original.organizationId, original.id), original.kind, original.enabled, original.ownerId),
+        )
         editor.form = editor.form.copy(name = "New")
         val text = editor.saved()
         assertTrue(JSONObject(text).has("form"))
         assertTrue(JSONObject(text).has("initial"))
 
-        val restored = AutomationEditor(feed, server::send, backgroundScope)
-        restored.restore(text)
+        val restored = requireNotNull(AutomationEditor.restore(text, feed, server::send, backgroundScope))
         assertEquals("New", restored.form.name)
         assertEquals("Old", JSONObject(text).getJSONObject("initial").getString("name"))
         assertTrue(restored.changed)
@@ -327,4 +346,254 @@ class AutomationEditorTest {
         runCurrent()
         assertEquals("{\"name\":\"New\"}", body(server.requests.last { it.method == "PATCH" }))
     }
+
+    @Test fun `the editor uses the supplied start without reading the feed`() = runTest {
+        val server = Server()
+        val editor = AutomationEditor(feed(server), server::send, backgroundScope,
+            AutomationForm.new("other", "Mars/Phobos"))
+        assertEquals("other", editor.form.organization)
+        assertEquals("Mars/Phobos", editor.form.zone)
+        assertTrue(server.requests.isEmpty())
+    }
+
+    @Test fun `a rename ignores an unreadable chat or an unknown target`() = runTest {
+        val unreadableRow = row(targetMode = "existing_chat", chat = null).apply { remove("target_chat") }
+        val unreadableServer = Server()
+        unreadableServer.detailRow = unreadableRow
+        unreadableServer.write = { row(name = "New", targetMode = "existing_chat", chat = null).toString() }
+        val unreadable = editEditor(unreadableServer, backgroundScope)
+        unreadable.form = unreadable.form.copy(name = "New")
+        assertTrue(unreadable.problems.isEmpty())
+        unreadable.save()
+        runCurrent()
+        assertEquals("{\"name\":\"New\"}", body(unreadableServer.requests.single()))
+        assertTrue(unreadable.result is SaveResult.Saved)
+
+        val unknownServer = Server()
+        unknownServer.detailRow = row(targetMode = "unknown", model = null, project = null)
+        unknownServer.write = { row(name = "New", targetMode = "unknown", model = null, project = null).toString() }
+        val unknown = editEditor(unknownServer, backgroundScope)
+        unknown.form = unknown.form.copy(name = "New")
+        assertTrue(unknown.problems.isEmpty())
+        unknown.save()
+        runCurrent()
+        assertEquals("{\"name\":\"New\"}", body(unknownServer.requests.single()))
+        assertTrue(unknown.result is SaveResult.Saved)
+    }
+
+    @Test fun `a missing setting stays changed and a second save sends only it`() = runTest {
+        val server = Server()
+        server.detailRow = row(name = "Old")
+        server.write = { row(name = "Old").toString() }
+        val editor = editEditor(server, backgroundScope)
+        editor.form = editor.form.copy(name = "New")
+        editor.save()
+        runCurrent()
+        assertTrue(editor.changed)
+        assertEquals(setOf(FormField.Name), (editor.result as SaveResult.Saved).missing)
+
+        server.write = { row(name = "New").toString() }
+        editor.save()
+        runCurrent()
+        val writes = server.requests.filter { it.method == "PATCH" }
+        assertEquals(2, writes.size)
+        assertEquals("{\"name\":\"New\"}", body(writes.last()))
+        assertFalse(editor.changed)
+    }
+
+    @Test fun `a malformed edit answer is not yet saved when settings remain`() = runTest {
+        val server = Server()
+        server.detailRow = row(name = "Old")
+        server.write = { "not json" }
+        val editor = editEditor(server, backgroundScope)
+        editor.form = editor.form.copy(name = "New")
+        editor.save()
+        runCurrent()
+        assertEquals(SaveResult.NotYet, editor.result)
+        assertTrue(editor.changed)
+        assertEquals(listOf("PATCH", "GET"), server.requests.map { it.method })
+    }
+
+    @Test fun `an organization validation is a field only for a new form`() = runTest {
+        val editServer = Server()
+        editServer.detailRow = row()
+        editServer.write = {
+            throw HttpFailure(400, "Bad", "Detail", validations = 1,
+                fields = mapOf("organization_id" to "bad organization"))
+        }
+        val edit = editEditor(editServer, backgroundScope)
+        edit.form = edit.form.copy(name = "New")
+        edit.save()
+        runCurrent()
+        assertTrue(edit.fieldErrors.isEmpty())
+        assertEquals(SaveResult.NotSaved("Bad", "bad organization"), edit.result)
+        assertEquals(listOf("PATCH"), editServer.requests.map { it.method })
+
+        val createServer = Server()
+        createServer.write = {
+            throw HttpFailure(400, "Bad", "Detail", validations = 1,
+                fields = mapOf("organization_id" to "bad organization"))
+        }
+        val (create, _) = newEditor(createServer, backgroundScope)
+        create.save()
+        runCurrent()
+        assertEquals("bad organization", create.fieldErrors[FormField.Organization])
+        assertEquals(listOf("POST"), createServer.requests.map { it.method })
+    }
+
+    @Test fun `a forbidden edit forgets access without an automation row`() = runTest {
+        val server = Server()
+        val original = automation(row())
+        server.detailRow = row()
+        val feed = feed(server)
+        feed.checkAccess(original)
+        server.requests.clear()
+        val editor = AutomationEditor(
+            feed,
+            server::send,
+            backgroundScope,
+            AutomationForm.of(original),
+            Edited(AutomationRef(original.organizationId, original.id), original.kind, original.enabled, original.ownerId),
+        )
+        editor.form = editor.form.copy(name = "New")
+        server.write = { throw HttpFailure(403, "Forbidden") }
+        editor.save()
+        runCurrent()
+        assertFalse(feed.access.containsKey("owner:org"))
+        assertEquals(listOf("PATCH", "GET"), server.requests.map { it.method })
+    }
+
+    @Test fun `a cancelled save clears saving`() = runTest {
+        val server = Server()
+        val scope = CoroutineScope(coroutineContext + Job())
+        val (editor, _) = newEditor(server, scope)
+        editor.save()
+        assertTrue(editor.saving)
+        scope.cancel()
+        runCurrent()
+        assertFalse(editor.saving)
+    }
+
+    @Test fun `restore is cached only and handles new edit deleted and broken text`() = runTest {
+        val server = Server()
+        val original = automation(row(name = "Old"))
+        val feed = feed(server)
+        val editor = AutomationEditor(
+            feed,
+            server::send,
+            backgroundScope,
+            AutomationForm.of(original),
+            Edited(AutomationRef(original.organizationId, original.id), original.kind, original.enabled, original.ownerId),
+        )
+        editor.form = editor.form.copy(name = "New")
+        val text = editor.saved()
+        val restored = requireNotNull(AutomationEditor.restore(text, feed, server::send, backgroundScope))
+        assertEquals("New", restored.form.name)
+        assertTrue(server.requests.isEmpty())
+
+        feed.show(original)
+        feed.remove(AutomationRef(original.organizationId, original.id))
+        val deleted = requireNotNull(AutomationEditor.restore(text, feed, server::send, backgroundScope))
+        assertEquals(SaveResult.Gone, deleted.result)
+        assertTrue(server.requests.isEmpty())
+
+        assertNull(AutomationEditor.restore("broken", feed, server::send, backgroundScope))
+        assertTrue(server.requests.isEmpty())
+
+        val (created, _) = newEditor(server, backgroundScope)
+        val newText = created.saved()
+        val newRestored = requireNotNull(AutomationEditor.restore(newText, feed, server::send, backgroundScope))
+        assertEquals(created.form, newRestored.form)
+        assertTrue(server.requests.isEmpty())
+    }
+
+    @Test fun `restore does not read legacy keys or day names`() = runTest {
+        val server = Server()
+        val (editor, _) = newEditor(server, backgroundScope)
+        val saved = JSONObject(editor.saved())
+        val form = saved.getJSONObject("form")
+        form.put("organization_id", "legacy")
+        form.put("target_mode", "existing_chat")
+        form.put("new_chat_model_config_id", "legacy-model")
+        form.remove("organization")
+        form.remove("mode")
+        form.remove("model")
+        form.getJSONObject("schedule").put("days", JSONArray().put("MONDAY"))
+        val restored = requireNotNull(AutomationEditor.restore(saved.toString(), feed(server), server::send, backgroundScope))
+        assertEquals("", restored.form.organization)
+        assertEquals(TargetMode.NewChat, restored.form.mode)
+        assertNull(restored.form.model)
+        assertTrue(restored.form.schedule.days.isEmpty())
+    }
+
+    @Test fun `forms create edit close and restore one open editor`() = runTest {
+        val server = Server()
+        val forms = AutomationForms(feed(server), server::send, backgroundScope)
+        forms.create("org", "UTC")
+        val created = requireNotNull(forms.open)
+        assertEquals("org", created.form.organization)
+        assertEquals("UTC", created.form.zone)
+        forms.close()
+        assertNull(forms.open)
+        assertNull(forms.saved())
+
+        val original = automation(row(name = "Original"))
+        forms.edit(original)
+        assertEquals("Original", forms.open!!.form.name)
+        val editText = forms.saved()!!
+        assertEquals(original.id, JSONObject(editText).getJSONObject("original").getString("id"))
+        forms.close()
+        forms.restore(editText)
+        assertEquals("Original", forms.open!!.form.name)
+        val opened = forms.open
+        forms.restore("broken")
+        assertSame(opened, forms.open)
+        forms.close()
+        forms.restore("broken")
+        assertNull(forms.open)
+    }
+
+    @Test fun `forms do not replace an open editor while it is saving`() = runTest {
+        val server = Server()
+        val gate = CompletableDeferred<Unit>()
+        server.write = {
+            gate.await()
+            row(id = "new", name = "Name", prompt = "Prompt", project = null).toString()
+        }
+        val forms = AutomationForms(feed(server), server::send, backgroundScope)
+        forms.create("org", "UTC")
+        val opened = requireNotNull(forms.open)
+        opened.form = opened.form.copy(name = "Name", prompt = "Prompt", model = "model", project = null)
+        opened.save()
+        runCurrent()
+        assertTrue(opened.saving)
+        forms.create("other", "UTC")
+        forms.edit(automation(row(id = "other")))
+        assertSame(opened, forms.open)
+        gate.complete(Unit)
+        runCurrent()
+        assertFalse(opened.saving)
+    }
+
+    @Test fun `a restored edit saves with only the patch request`() = runTest {
+        val server = Server()
+        val original = automation(row(name = "Old"))
+        val feed = feed(server)
+        val editor = AutomationEditor(
+            feed,
+            server::send,
+            backgroundScope,
+            AutomationForm.of(original),
+            Edited(AutomationRef(original.organizationId, original.id), original.kind, original.enabled, original.ownerId),
+        )
+        editor.form = editor.form.copy(name = "New")
+        val text = editor.saved()
+        val restored = requireNotNull(AutomationEditor.restore(text, feed, server::send, backgroundScope))
+        server.write = { row(name = "New").toString() }
+        restored.save()
+        runCurrent()
+        assertEquals(listOf("PATCH"), server.requests.map { it.method })
+        assertEquals("{\"name\":\"New\"}", body(server.requests.single()))
+    }
+
 }

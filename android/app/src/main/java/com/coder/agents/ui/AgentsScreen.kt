@@ -216,6 +216,7 @@ internal class ChatSelection {
     var automations by mutableStateOf(false)
     var feedback by mutableStateOf(false)
     var automation by mutableStateOf<AutomationRef?>(null)
+    var automationForm by mutableStateOf<String?>(null)
     val automationsList = LazyListState()
 
     val backToChats: Boolean
@@ -261,7 +262,7 @@ internal class ChatSelection {
                 it.section.name, it.from?.name.orEmpty(), it.managingProjects.toString(),
                 it.projectPage.orEmpty(), it.creatingProjectId.orEmpty(), it.workspaceId.orEmpty(),
                 it.debugBuild.orEmpty(), it.automations.toString(), it.automation?.organization.orEmpty(),
-                it.automation?.id.orEmpty(), it.feedback.toString(),
+                it.automation?.id.orEmpty(), it.feedback.toString(), it.automationForm.orEmpty(),
             ) },
             restore = { saved -> ChatSelection().apply {
                 filters = ChatFilters.restore(saved[0])
@@ -279,6 +280,7 @@ internal class ChatSelection {
                 automation = if (organization != null && id != null) AutomationRef(organization, id) else null
                 automations = saved.getOrNull(11).toBoolean() || automation != null
                 feedback = saved.getOrNull(14).toBoolean()
+                automationForm = saved.getOrNull(15)?.ifEmpty { null }
                 section = HomeSection.entries.firstOrNull { it.name == saved.getOrNull(4) } ?: HomeSection.Agents
             } },
         )
