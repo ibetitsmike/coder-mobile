@@ -82,14 +82,17 @@ internal class AlertNotifications(private val context: Context, private val host
         val tags = chats.filter { it.status != ChatStatus.Running && it.status != ChatStatus.Interrupting }
             .mapTo(mutableSetOf()) { chatAlertKey(it.id) }
         if (tags.isEmpty()) return
-        manager.activeNotifications.filter {
+        val active = manager.activeNotifications
+        val finished = active.filter {
             it.id == 1 && it.notification.channelId == NotificationKind.Working.key && it.tag in tags
-        }.forEach { manager.cancel(it.tag, it.id) }
+        }
+        if (finished.isEmpty()) return
+        finished.forEach { manager.cancel(it.tag, it.id) }
+        if (finished.size == active.count { it.id == 1 }) manager.cancel(2)
     }
 
     fun cancelBackground(key: String) = manager.cancel(key, 3)
-    fun postBackground(alert: Alert, locked: Boolean, watchedUntil: Instant? = null) =
-        post(alert, locked, background = true, watchedUntil = watchedUntil)
+    fun postBackground(alert: Alert, locked: Boolean) = post(alert, locked, background = true)
 
     fun cancel(alert: Alert, replying: Boolean) {
         if (replying && allowed(alert.kind)) {
@@ -142,13 +145,13 @@ internal class AlertNotifications(private val context: Context, private val host
                 .setContentTitle(context.getString(R.string.app_name))
                 .setContentText(workingText ?: context.getString(alert.kind.title))
         } else {
-            val text = workingText ?: ((alert as? ChatAlert)?.error?.let(context::getString) ?: alert.body
+            val text = (alert as? ChatAlert)?.error?.let(context::getString) ?: workingText ?: alert.body
                 ?: context.getString(if (alert is ChatAlert && alert.plan) R.string.notify_plan_ready else when (alert.kind) {
                     NotificationKind.NeedsYou -> R.string.chat_row_requires_action
                     NotificationKind.Working -> if (alert is ChatAlert && alert.turn.status == ChatStatus.Interrupting) R.string.composer_interrupting else R.string.working
                     NotificationKind.Failures -> R.string.notify_failed_fallback
                     NotificationKind.Finishes -> R.string.notify_finished_fallback
-                }))
+                })
             notification.setContentTitle(alert.title.ifBlank { context.getString(R.string.app_name) }).setSubText(host)
                 .setContentText(text).setStyle(NotificationCompat.BigTextStyle().bigText(text))
         }

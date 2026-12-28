@@ -9,8 +9,6 @@ internal class ChatWatchState {
     var stale = false
         private set
 
-    val watching get() = count > 0
-
     /** Returns true when this watch starts again after no watch was running. */
     fun start(): Boolean {
         val restarted = count == 0

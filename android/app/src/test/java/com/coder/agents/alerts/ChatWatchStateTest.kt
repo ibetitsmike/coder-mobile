@@ -16,10 +16,8 @@ class ChatWatchStateTest {
         assertTrue(state.start())
         assertFalse(state.start())
         assertNull(state.end(firstEnd))
-        assertTrue(state.watching)
         assertFalse(state.stale)
         assertEquals(lastEnd, state.end(lastEnd))
-        assertFalse(state.watching)
         assertFalse(state.stale)
         assertTrue(state.expire())
         assertTrue(state.stale)
@@ -45,7 +43,6 @@ class ChatWatchStateTest {
         assertTrue(state.start())
         assertFalse(state.stale)
         assertFalse(state.expire())
-        assertTrue(state.watching)
     }
 
     @Test fun `no watch and an unmatched end never become stale`() {

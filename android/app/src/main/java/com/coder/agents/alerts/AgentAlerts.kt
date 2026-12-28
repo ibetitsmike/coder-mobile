@@ -235,8 +235,6 @@ internal class AgentAlerts(
 
     private fun display(alert: Alert) {
         if (!enabled(alert.kind)) return
-        if (alert is ChatAlert && alert.kind == NotificationKind.Working && !watchState.watching &&
-            shown[alert.id]?.kind != NotificationKind.Working) return
         if (shown.size >= 20 && alert.id !in shown) remove(shown.values.first())
         shown[alert.id] = alert
         try {
