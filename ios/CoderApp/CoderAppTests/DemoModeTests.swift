@@ -151,7 +151,6 @@ struct DemoModeTests {
         // Where a deployment's host shows, the demo shows its name.
         #expect(session.account.deployment == .demo)
         #expect(session.account.deployment.displayHost == "Coder Demo")
-        #expect(session.push == nil)
         #expect(app.accountSession == nil)
 
         // Bootstrap: the user and the Agents permission.
@@ -211,8 +210,7 @@ struct DemoModeTests {
         await session.refreshNotifications()
         let refresh = NotificationRefresh(
             defaults: defaults, authorized: { true },
-            post: { _, _ in Issue.record("The demo posted an alert") },
-            confirmedPush: { _ in Issue.record("The demo was considered for refresh"); return false }
+            post: { _, _ in Issue.record("The demo was considered for refresh and posted an alert") }
         )
         #expect(await refresh.next(in: app) == nil)
         #expect(await refresh.run(in: app))
@@ -579,8 +577,7 @@ struct DemoModeTests {
         defer { app.exitDemo() }
         #expect(app.currentSession?.isDemo == true)
         #expect(throws: CoderIntentError.self) { try SignedInSession.forIntent() }
-        #expect(LocalNotifications.shared.routing.deployment() == nil)
-        LocalNotifications.shared.routing.open(.agents)
+        #expect(AppModel.shared.openNotification(.agents, accountID: "demo") == nil)
         #expect(app.currentSession?.externalRoute == nil)
     }
 }

@@ -23,9 +23,9 @@ final class NotificationRefresh {
         let chats: Bool
         let templates: [String]
 
-        @MainActor init?(_ settings: NotificationSettings, push: Bool, canUseAgents: Bool) {
+        @MainActor init?(_ settings: NotificationSettings, canUseAgents: Bool) {
             self.settings = settings
-            chats = canUseAgents && !push && settings.notifiesAboutChats
+            chats = canUseAgents && settings.notifiesAboutChats
             templates = Notifier.inboxTemplates(for: settings)
             if !chats && templates.isEmpty { return nil }
         }
@@ -34,19 +34,16 @@ final class NotificationRefresh {
     private let defaults: UserDefaults
     private let authorized: @MainActor () async -> Bool
     private let post: @MainActor (LocalAlert, String) -> Void
-    private let confirmedPush: @MainActor (SavedAccount) -> Bool
     private var running: [String: Task<Bool, Never>] = [:]
 
     init(
         defaults: UserDefaults = .standard,
         authorized: @escaping @MainActor () async -> Bool,
-        post: @escaping @MainActor (LocalAlert, String) -> Void,
-        confirmedPush: @escaping @MainActor (SavedAccount) -> Bool
+        post: @escaping @MainActor (LocalAlert, String) -> Void
     ) {
         self.defaults = defaults
         self.authorized = authorized
         self.post = post
-        self.confirmedPush = confirmedPush
     }
 
     private func visible(_ account: SavedAccount, in app: AppModel) -> SignedInSession? {
@@ -59,7 +56,7 @@ final class NotificationRefresh {
         let session = visible(account, in: app)
         return Plan(
             NotificationSettings.load(from: defaults, scope: account.notificationScope),
-            push: session?.push?.isActive ?? confirmedPush(account), canUseAgents: session?.canUseAgents != false
+            canUseAgents: session?.canUseAgents != false
         )
     }
 

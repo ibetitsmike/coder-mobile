@@ -285,7 +285,6 @@ struct SignedInShell: View {
                 session.chatStores.setInFront(true)
                 session.workspaceActions.resumePendingSequences()
                 Task { await session.proxies.refetchRegions() }
-                session.push?.sync()
                 LocalNotifications.shared.scheduleRefresh()
                 AgentActivities.shared.clearEnded()
                 Task { await session.refreshNotifications() }
@@ -317,7 +316,6 @@ struct SignedInShell: View {
             session.defaultSchedule.refresh()
             LocalNotifications.shared.scheduleRefresh()
             session.syncInboxWatch()
-            session.push?.sync()
             Task { await session.refreshNotifications() }
             Task { await session.syncActivities() }
             Task { await session.inbox.refresh() }

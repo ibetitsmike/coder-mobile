@@ -972,8 +972,8 @@ enum ScreenHarness {
         Route(ids: MermaidHarness.screenIDs) { id in
             MermaidHarness.screen(id)
         },
-        Route(ids: PushRoutingHarness.screenIDs) { id in
-            PushRoutingHarness.screen(id)
+        Route(ids: NotificationActionsHarness.screenIDs) { id in
+            NotificationActionsHarness.screen(id)
         },
         Route(ids: DisplayModesHarness.screenIDs) { id in
             DisplayModesHarness.screen(id)

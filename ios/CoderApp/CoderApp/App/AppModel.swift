@@ -81,8 +81,6 @@ final class SignedInSession: Identifiable {
     let notifier: Notifier
     let notificationSettings: NotificationSettingsModel
     let inbox: InboxModel
-    /// Nil in the demo.
-    let push: PushRegistration?
     let usageIndicator: UsageIndicatorModel
     let icons: RemoteIconStore
     /// The workspace proxy region the session's links and terminals use.
@@ -160,7 +158,6 @@ final class SignedInSession: Identifiable {
                 guard let session = AppModel.shared.accountSession, session.notificationID == notificationID else { return }
                 session.notifier.settingsChanged(from: old, to: new)
                 session.syncInboxWatch()
-                session.push?.sync()
                 if old.workingChats != new.workingChats {
                     if new.workingChats { Task { await session.syncActivities() } } else { AgentActivities.shared.end(accountID: notificationID) }
                 }
@@ -170,11 +167,9 @@ final class SignedInSession: Identifiable {
         )
         self.notificationSettings = notificationSettings
         inbox = InboxModel(service: .live(client: client))
-        let push = demo == nil ? Self.makePushRegistration(client: client, account: account, settings: notificationSettings) : nil
-        self.push = push
         notifier = Self.makeNotifier(
             notificationID: notificationID, defaults: defaults,
-            userID: account.userID, scope: scope, settings: notificationSettings, push: push, client: client, agentsList: agentsList
+            userID: account.userID, scope: scope, settings: notificationSettings, client: client, agentsList: agentsList
         )
         let activityAccount = AgentActivities.Account(account, id: notificationID)
         if demo == nil {
@@ -396,18 +391,11 @@ final class AppModel {
                     // switcher or a deployment added from inside it.
                     purgeDemo(demo, account: old.account)
                 }
-                // Only the current account is registered for push, and the
-                // next one registers this device after the old one let go.
-                if let push = old.push { lastHandoff = Task { await push.unregister() } }
             }
             // A launch keeps what the last run left, until the app is left again.
             if accountSession == nil || old != nil { QuickActions.shared.refresh(self) }
-            // Also from onboarding, which a sign-out or a switch whose DELETE
-            // is still on its way can lead to.
-            if let lastHandoff { currentSession?.push?.wait(for: lastHandoff) }
         }
     }
-    @ObservationIgnored private var lastHandoff: Task<Void, Never>?
     /// One per deployment for the app's lifetime: a session built again for
     /// the deployment sees the sequences the previous one still runs.
     @ObservationIgnored private var workspaceSequences: [DeploymentID: WorkspaceSequenceRegistry] = [:]
@@ -787,8 +775,6 @@ final class AppModel {
         }
         // Before the first request, which can take long or never end.
         await copies?.end(Self.copiesFolder(session.account)).value
-        // The device leaves the account while its token still works.
-        await session.push?.unregister()
         let result = await auth.signOut(session.account.deployment)
         if case .failure(let error) = result {
             Self.log.error("Revocation not confirmed: \(String(describing: error), privacy: .public)")
@@ -943,27 +929,12 @@ final class AppModel {
             forgetNotifications(account)
             purgeAccountData(account)
             copies?.end(Self.copiesFolder(account))
-            // Its credentials are dead, so the DELETE waits for the user to
-            // sign in to it again.
-            LocalNotifications.shared.pushDevice.owe(PushDevice.Account(account))
         }
         auth.accounts.markSignedOut(deployment)
         reloadAccounts()
         guard currentSession?.account.deployment == deployment else { return }
         currentSession?.fileTransfers.close()
         expiredAccount = accounts.first { $0.deployment == deployment }
-    }
-
-    /// Reaches a signed-in account for a push DELETE it still owes, through
-    /// its live session when one exists. Without one, the stored access
-    /// token is used as is: a refresh here would rotate the pair under the
-    /// session restored from it next.
-    func pushClient(for account: PushDevice.Account) -> APIClient? {
-        if let session = currentSession, PushDevice.Account(session.account) == account { return session.client }
-        guard let saved = auth.accounts.accounts.first(where: { PushDevice.Account($0) == account }), !saved.signedOut else { return nil }
-        if let live = auth.sessions.session(for: saved.deployment) { return auth.apiClient(for: live) }
-        guard let tokens = try? auth.vault.tokens(for: saved.deployment) else { return nil }
-        return APIClient(baseURL: saved.deployment.baseURL, credentials: FixedAccessToken(token: tokens.accessToken))
     }
 
     /// Downloaded attachments never outlive the session.
@@ -977,12 +948,4 @@ final class AppModel {
     private func reloadAccounts() {
         accounts = auth.accounts.accounts
     }
-}
-
-/// An access token used as is; a 401 ends the request.
-private struct FixedAccessToken: CredentialProvider {
-    let token: String
-
-    func accessToken() async throws -> String { token }
-    func refreshedToken(after failedToken: String) async throws -> String { throw APIError.unauthenticated }
 }
