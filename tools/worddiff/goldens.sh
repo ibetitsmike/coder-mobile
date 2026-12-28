@@ -7,6 +7,6 @@ cd "$(dirname "$0")"
 npm ci --no-audit --no-fund --silent
 node goldens.mjs
 if [ "${1:-}" = "--check" ]; then
-  git diff --exit-code -- ../../ios/Packages/CoderUI/Tests/DiffKitTests/WordDiffGoldens ../../ios/Packages/CoderUI/Sources/DiffKit/PierreFiletypes.swift ../../android/app/src/main/assets/filetypes.json
+  git diff --exit-code -- ../../ios/Packages/CoderUI/Tests/DiffKitTests/WordDiffGoldens ../../ios/Packages/CoderUI/Sources/DiffKit/PierreFiletypes.swift ../../shared/rendering/assets/filetypes.json
   echo "word diff goldens match the lockfile"
 fi

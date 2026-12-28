@@ -75,7 +75,7 @@ public final class PTYRouter: Sendable {
                 state.openedSinceAttempt = true
                 state.failedProxyHandshakes = 0
                 return false
-            case .disconnected:
+            case .disconnected, .closed:
                 guard state.lastAttemptViaProxy, !state.openedSinceAttempt else { return false }
                 state.failedProxyHandshakes += 1
                 return true

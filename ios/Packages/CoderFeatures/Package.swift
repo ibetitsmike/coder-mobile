@@ -28,6 +28,7 @@ let package = Package(
     dependencies: [
         .package(path: "../CoderCore"),
         .package(path: "../CoderUI"),
+        .package(path: "../../../shared"),
     ],
     targets: [
         .target(
@@ -96,6 +97,7 @@ let package = Package(
                 .product(name: "CoderRealtime", package: "CoderCore"),
                 .product(name: "MarkdownKit", package: "CoderUI"),
                 .product(name: "TerminalKit", package: "CoderUI"),
+                .product(name: "FileScripts", package: "shared"),
                 "PortsFeature",
             ],
             resources: [.process("Resources/Localizable.xcstrings")]
@@ -139,6 +141,7 @@ let package = Package(
             dependencies: [
                 "WorkspacesFeature",
                 "PortsFeature",
+                .product(name: "FileScripts", package: "shared"),
                 .product(name: "TerminalKit", package: "CoderUI"),
                 .product(name: "CoderModels", package: "CoderCore"),
                 .product(name: "CoderAuth", package: "CoderCore"),

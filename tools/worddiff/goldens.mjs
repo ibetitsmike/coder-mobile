@@ -13,7 +13,7 @@
 //   row order patches (WordDiffCorpus/rows/*.patch).
 // - Sources/DiffKit/PierreFiletypes.swift: the extensions
 //   getFiletypeFromFileName maps to a language other than "text".
-// - Android filetypes.json: the same extensions and their language IDs.
+// - shared/rendering/assets/filetypes.json: the same extensions and their language IDs.
 //
 // Usage: ./goldens.sh, which installs the pinned lockfile first.
 import { diffWordsWithSpace } from 'diff'
@@ -275,8 +275,8 @@ write('fuzz.json', { diff: diffVersion, pierre: pierreVersion, seed: 69, pairs: 
 write('patches.json', { diff: diffVersion, pierre: pierreVersion, options, patches: patchGoldens })
 write('rows.json', { pierre: pierreVersion, patches: rowGoldens })
 fs.writeFileSync(path.join(ui, 'Sources/DiffKit/PierreFiletypes.swift'), swift)
-const androidAssets = path.resolve(here, '../../android/app/src/main/assets')
+const renderingAssets = path.resolve(here, '../../shared/rendering/assets')
 const types = Object.fromEntries(nonText.map((key) => [key, EXTENSION_TO_FILE_FORMAT[key]]))
-fs.writeFileSync(path.join(androidAssets, 'filetypes.json'), `${JSON.stringify({ pierre: pierreVersion, types })}\n`)
+fs.writeFileSync(path.join(renderingAssets, 'filetypes.json'), `${JSON.stringify({ pierre: pierreVersion, types })}\n`)
 const spanCount = patchGoldens.reduce((sum, patch) => sum + patch.lines.reduce((lineSum, line) => lineSum + line.spans.length, 0), 0)
 console.log(`${pairs.length} pairs, ${fuzz.length} fuzz pairs, ${patchGoldens.length} patches with ${spanCount} spans, ${rowGoldens.length} row order patches, ${nonText.length} of ${total} extensions`)

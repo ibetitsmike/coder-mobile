@@ -60,6 +60,17 @@ struct CodeHighlight: Sendable {
     }
 }
 
+public func highlightedCode(
+    _ text: String,
+    fileName: String,
+    colorScheme: ColorScheme
+) async -> AttributedString? {
+    guard let code = await CodeHighlighter.shared.highlight(text, fileName: fileName, theme: CodeTheme(colorScheme)) else {
+        return nil
+    }
+    return await CodeHighlight.attributed(code).whole
+}
+
 /// A code block's text: whole for a finished block, and in runs of lines
 /// for one still growing.
 struct CodeText: Sendable {

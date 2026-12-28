@@ -24,6 +24,7 @@ public actor CodeHighlighter {
 
     private let resources: URL
     private var manifest: Manifest?
+    private var fileTypes: FileTypeTable?
     private var context: JSContext?
     private var loaded: Set<String> = []
     /// Languages whose grammar threw while loading; they stay plain.
@@ -46,6 +47,12 @@ public actor CodeHighlighter {
             }
         }
         #endif
+    }
+
+    /// The tokens of `code`, using the file type table shared with Android.
+    public func highlight(_ code: String, fileName: String, theme: CodeTheme) -> HighlightedCode? {
+        guard let language = fileLanguage(fileName) else { return nil }
+        return highlight(code, language: language, theme: theme)
     }
 
     /// The tokens of `code`, or nil when it stays plain: an empty block, a
@@ -80,6 +87,17 @@ public actor CodeHighlighter {
     }
 
     var hasContext: Bool { context != nil }
+
+    func fileLanguage(_ path: String) -> String? {
+        if fileTypes == nil, let data = try? Data(contentsOf: RenderingAssets.fileTypes) {
+            fileTypes = try? JSONDecoder().decode(FileTypeTable.self, from: data)
+        }
+        guard let types = fileTypes?.types else { return nil }
+        let name = path.split(whereSeparator: { $0 == "/" || $0 == "\\" }).last.map { String($0) } ?? path
+        let afterFirstDot = name.firstIndex(of: ".").map { String(name[name.index(after: $0)...]) } ?? ""
+        let afterLastDot = name.lastIndex(of: ".").map { String(name[name.index(after: $0)...]) } ?? ""
+        return types[path] ?? types[afterFirstDot] ?? types[afterLastDot]
+    }
 
     private func loadManifest() -> Manifest? {
         if manifest == nil, let data = try? Data(contentsOf: resources.appending(path: "languages.json")) {
@@ -132,6 +150,10 @@ public actor CodeHighlighter {
                 )
             }
         })
+    }
+
+    private struct FileTypeTable: Decodable {
+        var types: [String: String]
     }
 
     /// `languages.json`, written by `tools/shiki/build.mjs`: every name and

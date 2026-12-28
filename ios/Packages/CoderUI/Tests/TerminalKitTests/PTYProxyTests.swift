@@ -136,6 +136,18 @@ struct PTYProxyTests {
         #expect(try await handshake(router).url?.host() == "sydney.proxy.example.com")
     }
 
+    @Test func closedProxyHandshakesFallBackToPrimary() async throws {
+        let router = router()
+        let closed = RealtimeEvent.closed(SocketClosed(httpStatus: 502))
+
+        #expect(try await handshake(router).url?.host() == "sydney.proxy.example.com")
+        router.observe(closed)
+        #expect(try await handshake(router).url?.host() == "sydney.proxy.example.com")
+        router.observe(closed)
+        #expect(failures.withLock { $0 } == 2)
+        #expect(try await handshake(router).url?.host() == "coder.example.com")
+    }
+
     @Test func openSocketResetsTheFailureCount() async throws {
         let router = router()
         let dropped = RealtimeEvent.disconnected(ReconnectSchedule(attempt: 1, delayMilliseconds: 2000, retryingAt: .now))

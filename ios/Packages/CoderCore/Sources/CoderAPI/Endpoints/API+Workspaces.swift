@@ -340,6 +340,7 @@ extension API {
         width: Int,
         container: String? = nil,
         containerUser: String? = nil,
+        backendType: String? = nil,
         signedToken: String? = nil
     ) -> APIRequest<EmptyResponse> {
         var query = [
@@ -356,6 +357,9 @@ extension API {
             if let containerUser, !containerUser.isEmpty {
                 query.append(URLQueryItem(name: "container_user", value: containerUser))
             }
+        }
+        if let backendType {
+            query.append(URLQueryItem(name: "backend_type", value: backendType))
         }
         if let signedToken {
             query.append(URLQueryItem(name: signedAppTokenQueryParameter, value: signedToken))
