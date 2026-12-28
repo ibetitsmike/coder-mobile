@@ -2448,7 +2448,8 @@ commit. Android leads. The shared cases are in
 - After a lost answer to Create the app says to look at the list before another
   try, because it may exist, and it reads that list again. The next Create from
   the same form asks first and says that the last try may have created it
-  already. That stays until a create gets an answer.
+  already. That stays until a Create succeeds. A refusal of the next one says
+  nothing about the one whose answer was lost.
 - The app remembers that a Create was sent. When the process ends before the
   answer, the form comes back with the same warning and the same question. Two
   equal automations would both run on their schedule.
