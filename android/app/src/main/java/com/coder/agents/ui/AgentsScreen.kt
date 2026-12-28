@@ -264,16 +264,17 @@ internal class ChatSelection {
     }
 
     fun backFromSettings() {
-        if (automationChatId != null) backFromAutomation() else section = HomeSection.Agents
+        if (section == HomeSection.Settings && automationChatId != null) backFromAutomation()
+        else section = HomeSection.Agents
     }
 
     fun showSettings() {
         section = HomeSection.Settings
-        automation = null
-        automations = false
-        automationChatId = null
-        automationForm = null
-        feedback = false
+        if (automationChatId != null) {
+            automation = null
+            automations = false
+            automationChatId = null
+        }
     }
 
     // The list can stay beside an open chat, which would cover Projects.

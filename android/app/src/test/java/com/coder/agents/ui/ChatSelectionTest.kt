@@ -239,6 +239,8 @@ class ChatSelectionTest {
         val selection = ChatSelection().apply {
             open("chat-1")
             openAutomation(AutomationRef("org", "auto"))
+            automationForm = "saved-form"
+            feedback = true
         }
         selection.showSettings()
         assertEquals(HomeSection.Settings, selection.section)
@@ -246,6 +248,43 @@ class ChatSelectionTest {
         assertNull(selection.automation)
         assertNull(selection.automationChatId)
         assertEquals("chat-1", selection.chatId)
+        assertEquals("saved-form", selection.automationForm)
+        assertTrue(selection.feedback)
+    }
+
+    @Test fun `choosing Settings keeps a Settings automation list, page and saved form`() {
+        val ref = AutomationRef("org", "auto")
+        for (page in listOf(null, ref)) {
+            val selection = ChatSelection().apply {
+                section = HomeSection.Settings
+                automations = true
+                automation = page
+                automationForm = "saved-form"
+                feedback = true
+            }
+            selection.showSettings()
+            assertEquals(HomeSection.Settings, selection.section)
+            assertTrue(selection.automations)
+            assertEquals(page, selection.automation)
+            assertNull(selection.automationChatId)
+            assertEquals("saved-form", selection.automationForm)
+            assertTrue(selection.feedback)
+        }
+    }
+
+    @Test fun `back from Workspaces does not return to a chat automation`() {
+        val ref = AutomationRef("org", "auto")
+        val selection = ChatSelection().apply {
+            open("chat-1")
+            openAutomation(ref)
+            section = HomeSection.Workspaces
+        }
+        selection.backFromSettings()
+        assertEquals(HomeSection.Agents, selection.section)
+        assertEquals("chat-1", selection.chatId)
+        assertEquals(ref, selection.automation)
+        assertTrue(selection.automations)
+        assertEquals("chat-1", selection.automationChatId)
     }
 
 }

@@ -91,7 +91,6 @@ import okhttp3.HttpUrl
 
 private const val collapsedRows = 3
 private const val collapsedPictures = 6
-private const val collapsedAutomations = 5
 
 internal data class OverviewAutomationRow(
     val automation: Automation,
@@ -101,10 +100,7 @@ internal data class OverviewAutomationRow(
         R.drawable.ic_clock else R.drawable.ic_notice_bolt
     val kindLabel: Int get() = if (automation.kind == AutomationKind.Schedule)
         R.string.overview_automation_scheduled else R.string.automations_event
-    val subtitles: List<Int> get() = buildList {
-        if (created) add(R.string.overview_automation_created)
-        if (!automation.enabled) add(R.string.automations_paused)
-    }
+    val paused: Boolean get() = !automation.enabled
 }
 
 internal fun overviewAutomationRow(automation: Automation, chat: ChatSummary) =
@@ -548,17 +544,16 @@ private fun ColumnScope.Automations(
         }
         return
     }
-    var expanded by rememberSaveable { mutableStateOf(false) }
-    val shown = if (expanded) rows else rows.take(collapsedAutomations)
-    DividedRows(shown) { row, _ ->
-        val created = if (row.created) stringResource(R.string.overview_automation_created) else null
-        val paused = if (!row.automation.enabled) stringResource(R.string.automations_paused) else null
-        val subtitle = listOfNotNull(created, paused).joinToString("\n").ifEmpty { null }
-        OverviewRow(row.icon, row.automation.name, subtitle = subtitle,
+    OverviewRows(rows) { row, _ ->
+        OverviewRow(row.icon, row.automation.name,
+            subtitle = if (row.created) stringResource(R.string.overview_automation_created) else null,
+            detail = if (row.paused) ({
+                Text(stringResource(R.string.automations_paused), style = CoderTheme.type.caption,
+                    color = CoderTheme.colors.contentWarning)
+            }) else null,
             iconDescription = stringResource(row.kindLabel),
             onClick = { onOpen(AutomationRef(row.automation.organizationId, row.automation.id)) })
     }
-    ShowMore(expanded, rows.size - collapsedAutomations, all = rows.size) { expanded = !expanded }
 }
 
 @Composable
@@ -637,7 +632,7 @@ private fun <T> DividedRows(items: List<T>, row: @Composable (item: T, previous:
 }
 
 @Composable
-private fun ShowMore(expanded: Boolean, hidden: Int, all: Int? = null, onToggle: () -> Unit) {
+private fun ShowMore(expanded: Boolean, hidden: Int, onToggle: () -> Unit) {
     if (hidden <= 0) return
     HorizontalDivider(color = CoderTheme.colors.borderDefault)
     Box(
@@ -646,8 +641,7 @@ private fun ShowMore(expanded: Boolean, hidden: Int, all: Int? = null, onToggle:
     ) {
         Text(
             if (expanded) stringResource(R.string.overview_show_fewer)
-            else all?.let { stringResource(R.string.overview_show_all, it) }
-                ?: stringResource(R.string.overview_show_more, hidden),
+            else stringResource(R.string.overview_show_more, hidden),
             style = CoderTheme.type.bodySmall,
             color = CoderTheme.colors.contentLink
         )

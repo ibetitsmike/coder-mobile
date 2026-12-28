@@ -143,22 +143,25 @@ class ChatOverviewTest {
         val scheduled = overviewAutomationRow(automation("creator"), creatorChat)
         assertEquals(R.drawable.ic_clock, scheduled.icon)
         assertEquals(R.string.overview_automation_scheduled, scheduled.kindLabel)
-        assertEquals(listOf(R.string.overview_automation_created), scheduled.subtitles)
+        assertTrue(scheduled.created)
+        assertFalse(scheduled.paused)
 
         val event = overviewAutomationRow(automation("event", AutomationKind.Event, enabled = false), creatorChat)
         assertEquals(R.drawable.ic_notice_bolt, event.icon)
         assertEquals(R.string.automations_event, event.kindLabel)
-        assertEquals(listOf(R.string.automations_paused), event.subtitles)
+        assertFalse(event.created)
+        assertTrue(event.paused)
 
         val unknown = overviewAutomationRow(automation("unknown", AutomationKind.Unknown), creatorChat)
         assertEquals(R.drawable.ic_notice_bolt, unknown.icon)
         assertEquals(R.string.automations_event, unknown.kindLabel)
-        assertTrue(unknown.subtitles.isEmpty())
+        assertFalse(unknown.created)
+        assertFalse(unknown.paused)
 
         val pausedCreator = overviewAutomationRow(
             automation("creator", enabled = false), creatorChat)
-        assertEquals(listOf(R.string.overview_automation_created, R.string.automations_paused),
-            pausedCreator.subtitles)
+        assertTrue(pausedCreator.created)
+        assertTrue(pausedCreator.paused)
     }
 
     @Test fun `the linked automation section needs rows or a failure without rows`() {

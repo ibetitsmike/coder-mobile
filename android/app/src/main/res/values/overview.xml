@@ -54,7 +54,6 @@
     <string name="overview_automations_failed">Could not check automations</string>
     <string name="overview_automation_created">Created this chat</string>
     <string name="overview_automation_scheduled">Scheduled</string>
-    <string name="overview_show_all" tools:ignore="PluralsCandidate">Show all %1$d</string>
     <string name="overview_added_by_you">Added by you</string>
     <string name="overview_added_by">Added by %1$s</string>
     <string name="overview_added_by_team">Added by a teammate</string>

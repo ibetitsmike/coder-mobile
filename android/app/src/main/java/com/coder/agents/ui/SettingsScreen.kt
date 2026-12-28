@@ -66,9 +66,6 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
     selection: ChatSelection, onSwitch: () -> Unit, onSignOut: () -> Unit, onChat: (String) -> Unit,
     feedbackAddress: String) {
     var route by rememberSaveable { mutableStateOf<SettingsRoute?>(null) }
-    LaunchedEffect(selection.automations, selection.automation) {
-        if (selection.automations || selection.automation != null) route = null
-    }
     if (selection.feedback) {
         LaunchedEffect(Unit) {
             selection.feedback = false
