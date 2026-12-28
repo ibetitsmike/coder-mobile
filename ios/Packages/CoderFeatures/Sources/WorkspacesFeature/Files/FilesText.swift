@@ -42,6 +42,41 @@ func fileMessage(_ error: any Error) -> String {
     return L10n.string("files.unreachable")
 }
 
+func transferBlockMessage(_ block: TransferBlock) -> String {
+    switch block {
+    case .agent:
+        return L10n.string("files.transferBlockedAgent")
+    case .deployment:
+        return L10n.string("files.transferBlockedDeployment")
+    case .template:
+        return L10n.string("files.transferBlockedTemplate")
+    }
+}
+
+func transferFailureMessage(_ error: any Error) -> String {
+    if let workspaceError = error as? WorkspaceFilesError {
+        switch workspaceError {
+        case .changed:
+            return L10n.string("files.transferChanged")
+        case .notSaved:
+            return L10n.string("files.transferNotSaved")
+        default:
+            break
+        }
+    }
+    if let failure = error as? FileFailure {
+        switch failure.end {
+        case .gone:
+            return L10n.string("files.fileGone")
+        case .denied:
+            return L10n.string("files.fileDenied")
+        default:
+            break
+        }
+    }
+    return L10n.string("files.transferStopped")
+}
+
 func filesMessage(_ error: any Error) -> String {
     if let sessionError = error as? FileSessionError,
        case .unavailable(let tool) = sessionError {

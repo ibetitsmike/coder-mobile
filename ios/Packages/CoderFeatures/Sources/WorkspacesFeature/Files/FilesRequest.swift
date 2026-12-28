@@ -24,6 +24,7 @@ extension WorkspaceActionsModel {
         let model = FilesModel(
             title: workspace.name,
             files: workspaceFiles,
+            fileTransfers: fileTransfers,
             findBlock: { host in
                 try await TransferBlock.find(
                     host: host,

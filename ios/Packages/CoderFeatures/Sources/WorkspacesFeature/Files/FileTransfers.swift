@@ -88,7 +88,7 @@ public final class FileTransfers {
         drop()
     }
 
-    func close() {
+    public func close() {
         drop()
         try? FileManager.default.removeItem(at: folder)
     }

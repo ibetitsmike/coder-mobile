@@ -215,6 +215,7 @@ public final class WorkspaceActionsModel {
     @ObservationIgnored public let terminalService: TerminalService?
     /// Nil hides the files entry points.
     @ObservationIgnored public let fileConnector: (@Sendable () -> FileConnector)?
+    @ObservationIgnored let fileTransfers: FileTransfers?
     /// The region the session's links and terminals go through.
     public let proxies: WorkspaceProxyModel
 
@@ -229,11 +230,13 @@ public final class WorkspaceActionsModel {
         backgroundTask: @escaping @MainActor (String) -> @MainActor () -> Void = { _ in {} },
         terminalService: TerminalService? = nil,
         fileConnector: (@Sendable () -> FileConnector)? = nil,
+        fileTransfers: FileTransfers? = nil,
         proxies: WorkspaceProxyModel? = nil,
         ephemeralCheckTimeout: Duration = .seconds(5)
     ) {
         self.terminalService = terminalService
         self.fileConnector = fileConnector
+        self.fileTransfers = fileTransfers
         self.proxies = proxies ?? WorkspaceProxyModel(service: WorkspaceProxyService(regions: service.regions))
         self.ephemeralCheckTimeout = ephemeralCheckTimeout
         self.cache = cache

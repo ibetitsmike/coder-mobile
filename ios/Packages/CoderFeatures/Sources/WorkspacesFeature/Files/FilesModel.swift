@@ -26,16 +26,19 @@ final class FilesModel: Identifiable {
     }
 
     @ObservationIgnored private let files: WorkspaceFiles
+    @ObservationIgnored let fileTransfers: FileTransfers?
     @ObservationIgnored private let findBlock: @Sendable (FileHost) async throws -> TransferBlock?
     @ObservationIgnored private var transferTask: Task<Void, Never>?
 
     init(
         title: String,
         files: WorkspaceFiles,
+        fileTransfers: FileTransfers? = nil,
         findBlock: @escaping @Sendable (FileHost) async throws -> TransferBlock?
     ) {
         self.title = title
         self.files = files
+        self.fileTransfers = fileTransfers
         self.findBlock = findBlock
         root = FilesFolder(path: nil, files: files)
     }
@@ -116,6 +119,7 @@ final class FilesModel: Identifiable {
     }
 
     func close() async {
+        fileTransfers?.pageClosed(owner: self)
         await leave()
     }
 }
