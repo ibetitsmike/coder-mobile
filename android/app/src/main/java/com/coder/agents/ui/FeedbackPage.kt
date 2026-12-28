@@ -25,7 +25,6 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.retain.RetainedEffect
 import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -54,7 +53,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -74,10 +73,8 @@ internal class FeedbackPictureState(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var preparation: Job? = null
     private var revision = 0L
-    private var closed = false
 
     fun prepare(block: suspend () -> File) {
-        if (closed) return
         clear()
         val current = ++revision
         preparing = true
@@ -90,17 +87,15 @@ internal class FeedbackPictureState(
                 if (current == revision) {
                     path = file.absolutePath
                     givenAway = false
-                } else {
-                    deletePicture(file)
                 }
             } catch (error: CancellationException) {
-                prepared?.let { deletePicture(it) }
                 throw error
             } catch (_: Exception) {
-                prepared?.let { deletePicture(it) }
                 if (current == revision) failed = true
             } finally {
-                if (current != revision) prepared?.let { deletePicture(it) }
+                if (current != revision || !isActive) {
+                    prepared?.let { deletePicture(it) }
+                }
                 if (current == revision) {
                     preparing = false
                     preparation = null
@@ -128,13 +123,6 @@ internal class FeedbackPictureState(
         givenAway = false
         failed = false
         if (oldPath != null && !keep) deletePicture(File(oldPath))
-    }
-
-    fun close() {
-        if (closed) return
-        closed = true
-        clear()
-        scope.cancel()
     }
 
     private fun deletePicture(file: File) {
@@ -172,9 +160,6 @@ internal fun FeedbackPage(
         savedPath = pictureState.path
         savedGivenAway = pictureState.givenAway
     }
-    RetainedEffect(pictureState) {
-        onRetire { pictureState.close() }
-    }
     LaunchedEffect(pictureState) {
         val keep = pictureState.path?.let(::File)
         withContext(Dispatchers.IO) {
@@ -202,7 +187,7 @@ internal fun FeedbackPage(
     }
 
     fun back() {
-        pictureState.close()
+        pictureState.clear()
         onBack()
     }
 

@@ -49,7 +49,8 @@ internal fun feedbackMail(address: String, subject: String, body: String, pictur
         .putExtra(Intent.EXTRA_EMAIL, arrayOf(address))
         .putExtra(Intent.EXTRA_SUBJECT, subject)
         .putExtra(Intent.EXTRA_TEXT, body)
-    return Intent(Intent.ACTION_SEND).setType("image/jpeg")
+    // Android also applies the type to the selector, and no mail app declares mailto: with a type.
+    return Intent(Intent.ACTION_SEND)
         .putExtra(Intent.EXTRA_EMAIL, arrayOf(address))
         .putExtra(Intent.EXTRA_SUBJECT, subject)
         .putExtra(Intent.EXTRA_TEXT, body)
