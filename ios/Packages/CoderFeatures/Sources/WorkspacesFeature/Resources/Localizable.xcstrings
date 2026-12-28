@@ -3961,6 +3961,50 @@
         }
       }
     },
+    "files.fileTooLarge": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This file is too large to show here."
+          }
+        }
+      }
+    },
+    "files.fileGone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This file is gone."
+          }
+        }
+      }
+    },
+    "files.fileDenied": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You have no permission to read this file."
+          }
+        }
+      }
+    },
+    "files.noPreview": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No preview available"
+          }
+        }
+      }
+    },
     "files.unreachable": {
       "extractionState": "manual",
       "localizations": {

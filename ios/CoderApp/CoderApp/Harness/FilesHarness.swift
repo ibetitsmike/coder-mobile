@@ -118,7 +118,7 @@ private final class FakeFiles: Sendable {
             make("current", "D", may, size: 3, target: "src"),
             make("README.md", "f", jun, readme), make("main.go", "f", jul, main),
             make("Dockerfile", "f", aug, Data("FROM swift:6\nWORKDIR /project\nCOPY . .\nRUN swift build\n".utf8)),
-            make("data.bin", "f", sep, Data()), make("photo.png", "f", oct, photo),
+            make("data.bin", "f", sep, Data((0..<2048).map { $0 % 4 == 0 ? UInt8(0) : UInt8(1) })), make("photo.png", "f", oct, photo),
             make(longName, "f", nov, Data("long\n".utf8)),
             make("日本語 メモ.txt", "f", dec, Data("日本語\n".utf8)),
             make("big.log", "f", jan, size: 52 * 1024 * 1024), make("queue", "o", feb),

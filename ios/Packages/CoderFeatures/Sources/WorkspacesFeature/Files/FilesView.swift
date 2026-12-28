@@ -18,8 +18,13 @@ struct FilesView: View {
     var body: some View {
         NavigationStack(path: $model.path) {
             FilesFolderView(model: model, folder: model.root, isSupported: isSupported, onClose: onClose)
-                .navigationDestination(for: FilesFolder.self) { folder in
-                    FilesFolderView(model: model, folder: folder, isSupported: isSupported, onClose: onClose)
+                .navigationDestination(for: FilesPage.self) { page in
+                    switch page {
+                    case .folder(let folder):
+                        FilesFolderView(model: model, folder: folder, isSupported: isSupported, onClose: onClose)
+                    case .file(let file):
+                        FileView(file: file, onClose: onClose)
+                    }
                 }
         }
         .onChange(of: scenePhase) { _, new in
@@ -60,17 +65,10 @@ private struct FilesFolderView: View {
                 Button(role: .close, action: onClose)
             }
         }
-        .toolbarTitleMenu {
-            if isSupported, let path = folder.path, path != Data("/".utf8) {
-                ForEach(model.parents(of: path), id: \.self) { parent in
-                    Button {
-                        model.open(folder: parent)
-                    } label: {
-                        Text(verbatim: fileNameText(String(decoding: parent, as: UTF8.self)))
-                    }
-                }
-            }
-        }
+        .modifier(FilesTitleMenuModifier(
+            parents: isSupported ? (folder.path.map { model.parents(of: $0) } ?? []) : [],
+            open: { model.open(folder: $0) }
+        ))
     }
 
     private var title: String {
@@ -201,14 +199,17 @@ private struct FilesFolderView: View {
                     .foregroundStyle(CoderColor.contentSecondary)
                     .lineLimit(1)
             }
+            Spacer(minLength: 0)
             if entry.kind == .folder {
                 Image(systemName: "chevron.right")
+                    .imageScale(.small)
                     .foregroundStyle(CoderColor.contentSecondary)
                     .accessibilityHidden(true)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
-        if entry.kind == .folder {
+        if entry.kind == .folder || entry.kind == .file {
             Button {
                 model.open(entry, in: folder)
             } label: {
@@ -226,10 +227,31 @@ private struct FilesFolderView: View {
         case .folder:
             return date
         case .file:
-            let size = ByteCountFormatter.string(fromByteCount: entry.size, countStyle: .file)
+            let size = fileSizeText(entry.size)
             return String(format: "%1$@ · %2$@", size, date)
         case .other:
             return L10n.string("files.cannotOpen")
+        }
+    }
+}
+
+private struct FilesTitleMenuModifier: ViewModifier {
+    let parents: [Data]
+    let open: (Data) -> Void
+
+    func body(content: Content) -> some View {
+        if parents.isEmpty {
+            content
+        } else {
+            content.toolbarTitleMenu {
+                ForEach(parents, id: \.self) { parent in
+                    Button {
+                        open(parent)
+                    } label: {
+                        Text(verbatim: fileNameText(String(decoding: parent, as: UTF8.self)))
+                    }
+                }
+            }
         }
     }
 }

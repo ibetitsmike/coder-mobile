@@ -1,6 +1,11 @@
 import Foundation
 import Observation
 
+enum FilesPage: Hashable {
+    case folder(FilesFolder)
+    case file(FileViewModel)
+}
+
 @MainActor
 @Observable
 final class FilesModel: Identifiable {
@@ -10,10 +15,15 @@ final class FilesModel: Identifiable {
 
     let title: String
     let root: FilesFolder
-    var path: [FilesFolder] = []
+    var path: [FilesPage] = []
     private(set) var transfers = Transfers.unknown
 
-    var current: FilesFolder { path.last ?? root }
+    var current: FilesFolder {
+        for page in path.reversed() {
+            if case .folder(let folder) = page { return folder }
+        }
+        return root
+    }
 
     @ObservationIgnored private let files: WorkspaceFiles
     @ObservationIgnored private let findBlock: @Sendable (FileHost) async throws -> TransferBlock?
@@ -33,8 +43,15 @@ final class FilesModel: Identifiable {
     nonisolated var id: ObjectIdentifier { ObjectIdentifier(self) }
 
     func open(_ entry: FileEntry, in folder: Data) {
-        guard entry.kind == .folder else { return }
-        path.append(FilesFolder(path: folder.child(entry.name), files: files))
+        let destination = folder.child(entry.name)
+        switch entry.kind {
+        case .folder:
+            path.append(.folder(FilesFolder(path: destination, files: files)))
+        case .file:
+            path.append(.file(FileViewModel(path: destination, entry: entry, files: files)))
+        case .other:
+            return
+        }
     }
 
     func open(folder: Data) {
@@ -42,11 +59,14 @@ final class FilesModel: Identifiable {
             path.removeAll()
             return
         }
-        if let index = path.firstIndex(where: { $0.path == folder }) {
+        if let index = path.firstIndex(where: { page in
+            guard case .folder(let candidate) = page else { return false }
+            return candidate.path == folder
+        }) {
             path.removeSubrange((index + 1)...)
             return
         }
-        path.append(FilesFolder(path: folder, files: files))
+        path.append(.folder(FilesFolder(path: folder, files: files)))
     }
 
     func parents(of folder: Data) -> [Data] {
@@ -81,12 +101,18 @@ final class FilesModel: Identifiable {
 
     func leave() async {
         root.stop()
-        for folder in path { folder.stop() }
+        for page in path {
+            if case .folder(let folder) = page { folder.stop() }
+        }
         await files.close()
     }
 
     func comeBack() {
-        current.loadIfNeeded()
+        if case .file(let file)? = path.last, file.preview == nil {
+            Task { await file.load() }
+        } else {
+            current.loadIfNeeded()
+        }
     }
 
     func close() async {

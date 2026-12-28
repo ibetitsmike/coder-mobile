@@ -100,6 +100,13 @@ struct FilesModelTests {
         FilesModel(title: "Files", files: files, findBlock: findBlock)
     }
 
+    private func folderPaths(_ model: FilesModel) -> [Data] {
+        model.path.compactMap { page in
+            guard case .folder(let folder) = page else { return nil }
+            return folder.path
+        }
+    }
+
     @Test func firstFolderIsTheAgentsFolder() async throws {
         let server = FakeFileServer(nonce: filesTestNonce) { _, request in
             listingResponse(request, entries: [], folder: "/work/agent")
@@ -117,7 +124,8 @@ struct FilesModelTests {
 
     @Test func openFolderAndLinkedFolderUseTheirLoadedPaths() async throws {
         let rootEntries = [
-            entry("child", kind: .folder), entry("alias", kind: .folder, link: true), entry("plain"),
+            entry("child", kind: .folder), entry("alias", kind: .folder, link: true),
+            entry("plain", kind: .other), entry("file", kind: .file),
         ]
         let server = FakeFileServer(nonce: filesTestNonce) { _, request in
             let path = Data(base64Encoded: request[2]) ?? Data()
@@ -141,6 +149,7 @@ struct FilesModelTests {
         let child = try #require(model.root.listing?.entries.first { $0.text == "child" })
         let alias = try #require(model.root.listing?.entries.first { $0.text == "alias" })
         let plain = try #require(model.root.listing?.entries.first { $0.text == "plain" })
+        let file = try #require(model.root.listing?.entries.first { $0.text == "file" })
         model.open(child, in: rootFolder)
         model.open(plain, in: rootFolder)
         #expect(model.path.count == 1)
@@ -153,6 +162,13 @@ struct FilesModelTests {
         let aliasLoad = Task { await aliasFolder.reload() }
         await aliasLoad.value
         #expect(aliasFolder.path == Data("/real/alias".utf8))
+        let pageCount = model.path.count
+        model.open(file, in: rootFolder)
+        #expect(model.path.count == pageCount + 1)
+        guard let last = model.path.last, case .file = last else {
+            Issue.record("Expected a file page")
+            return
+        }
         await files.close()
     }
 
@@ -342,11 +358,11 @@ struct FilesModelTests {
         await initial.value
         model.open(folder: Data("/a".utf8))
         model.open(folder: Data("/a/b".utf8))
-        #expect(model.path.map(\.path) == [Data("/a".utf8), Data("/a/b".utf8)])
+        #expect(folderPaths(model) == [Data("/a".utf8), Data("/a/b".utf8)])
         model.open(folder: Data("/a".utf8))
-        #expect(model.path.map(\.path) == [Data("/a".utf8)])
+        #expect(folderPaths(model) == [Data("/a".utf8)])
         model.open(folder: Data("/a/c".utf8))
-        #expect(model.path.map(\.path) == [Data("/a".utf8), Data("/a/c".utf8)])
+        #expect(folderPaths(model) == [Data("/a".utf8), Data("/a/c".utf8)])
         model.open(folder: Data("/work/agent".utf8))
         #expect(model.path.isEmpty)
         #expect(model.parents(of: Data("/a/b".utf8)) == [Data("/a".utf8), Data("/".utf8)])

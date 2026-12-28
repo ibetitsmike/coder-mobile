@@ -18,6 +18,30 @@ func fileNameText(_ text: String) -> String {
     return result
 }
 
+func fileSizeText(_ bytes: Int64) -> String {
+    let formatter = ByteCountFormatter()
+    formatter.countStyle = .file
+    formatter.allowsNonnumericFormatting = false
+    return formatter.string(fromByteCount: bytes)
+}
+
+func fileMessage(_ error: any Error) -> String {
+    if let workspaceError = error as? WorkspaceFilesError, workspaceError == .tooLarge {
+        return L10n.string("files.fileTooLarge")
+    }
+    if let failure = error as? FileFailure {
+        switch failure.end {
+        case .gone:
+            return L10n.string("files.fileGone")
+        case .denied:
+            return L10n.string("files.fileDenied")
+        default:
+            break
+        }
+    }
+    return L10n.string("files.unreachable")
+}
+
 func filesMessage(_ error: any Error) -> String {
     if let sessionError = error as? FileSessionError,
        case .unavailable(let tool) = sessionError {
