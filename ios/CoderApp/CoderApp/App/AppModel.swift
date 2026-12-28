@@ -46,9 +46,9 @@ final class SignedInSession: Identifiable {
     private(set) var account: SavedAccount
     let client: APIClient
     /// Set for the built-in demo, whose client reaches this in-process
-    /// deployment only. A demo session is never saved or restored, registers
-    /// for no push, posts no notification, and nothing outside the app's own
-    /// screens can act on it (`AppModel.accountSession`).
+    /// deployment only. A demo session is never saved or restored, posts no
+    /// notification, and nothing outside the app's own screens can act on it
+    /// (`AppModel.accountSession`).
     let demo: DemoServer?
     /// `createChat` from the authcheck request; nil until it answers.
     private(set) var canUseAgents: Bool?
