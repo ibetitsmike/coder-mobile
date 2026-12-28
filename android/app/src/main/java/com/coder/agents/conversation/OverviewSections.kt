@@ -9,6 +9,7 @@ import org.json.JSONObject
 
 /** The chat overview's sections that the user can collapse and move (iOS OverviewSections.swift). */
 internal enum class OverviewSection(val id: String) {
+    Automations("automations"),
     Repositories("repositories"),
     Branches("pull_requests"),
     Subagents("subagents"),

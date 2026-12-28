@@ -265,6 +265,9 @@ class AutomationActionsTest {
             automationEditState(own, full, viewer, online = false, running = false, accessFailed = false))
         assertEquals(AutomationEditState(false, R.string.automations_action_running),
             automationEditState(own, full, viewer, online = true, running = true, accessFailed = false))
+        assertEquals(AutomationEditState(false, R.string.automations_action_saving),
+            automationEditState(own, full, viewer, online = true, running = false, accessFailed = false,
+                formSaving = true))
         assertEquals(AutomationEditState(false, R.string.automations_permissions_checking),
             automationEditState(own, null, viewer, online = true, running = false, accessFailed = false))
         assertEquals(AutomationEditState(false, R.string.automations_permissions_failed),
@@ -277,6 +280,14 @@ class AutomationActionsTest {
         assertEquals(AutomationEditState(false, R.string.automations_resume_unknown_kind),
             automationEditState(automation(kind = AutomationKind.Unknown), full, viewer,
                 online = true, running = false, accessFailed = false))
+    }
+
+    @Test fun `edit decision covers an open unchanged changed and saving form`() {
+        assertEquals(AutomationEditDecision.Open, automationEditDecision(false, false, false))
+        assertEquals(AutomationEditDecision.Open, automationEditDecision(true, false, false))
+        assertEquals(AutomationEditDecision.Discard, automationEditDecision(true, true, false))
+        assertEquals(AutomationEditDecision.Saving, automationEditDecision(true, false, true))
+        assertEquals(AutomationEditDecision.Saving, automationEditDecision(true, true, true))
     }
 
     @Test fun `saved without reports missing fields and a paused automation`() {

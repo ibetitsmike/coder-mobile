@@ -88,6 +88,7 @@
     <string name="automations_delete">Delete</string>
     <string name="automations_dismiss">Dismiss</string>
     <string name="automations_action_running">Another action is running</string>
+    <string name="automations_action_saving">Another automation is being saved</string>
     <string name="automations_permissions_checking">Checking your permissions</string>
     <string name="automations_permissions_failed">Could not check your permissions</string>
     <string name="automations_run_not_owner">Only the owner can run it</string>

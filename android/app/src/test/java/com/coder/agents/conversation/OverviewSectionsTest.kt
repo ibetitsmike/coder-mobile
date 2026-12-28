@@ -13,15 +13,20 @@ class OverviewSectionsTest {
 
     @Test fun `a stored order skips unknown and repeated ids and ends with the missing sections`() {
         assertEquals(OverviewSection.entries, OverviewSection.ordered(emptyList()))
-        assertEquals(listOf(Attachments, Branches, Repositories, Subagents),
+        assertEquals(listOf(Attachments, Branches, Automations, Repositories, Subagents),
             OverviewSection.ordered(listOf("attachments", "unknown", "pull_requests", "attachments")))
+    }
+
+    @Test fun `a stored order keeps automations in its middle`() {
+        assertEquals(listOf(Branches, Automations, Attachments, Repositories, Subagents),
+            OverviewSection.ordered(listOf("pull_requests", "automations", "attachments")))
     }
 
     @Test fun `a move passes the next section that shows and keeps the hidden ones in place`() {
         val shown = listOf(Repositories, Subagents, Attachments)
         val order = OverviewSection.entries
-        assertEquals(listOf(Repositories, Branches, Attachments, Subagents), order.moving(Attachments, -1, shown))
-        assertEquals(listOf(Subagents, Branches, Repositories, Attachments), order.moving(Repositories, 1, shown))
+        assertEquals(listOf(Automations, Repositories, Branches, Attachments, Subagents), order.moving(Attachments, -1, shown))
+        assertEquals(listOf(Automations, Subagents, Branches, Repositories, Attachments), order.moving(Repositories, 1, shown))
         assertNull(order.moving(Repositories, -1, shown))
         assertNull(order.moving(Attachments, 1, shown))
         assertNull(order.moving(Branches, 1, shown))

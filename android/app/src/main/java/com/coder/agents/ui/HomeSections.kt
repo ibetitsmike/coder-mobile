@@ -62,8 +62,9 @@ internal fun HomeSections(
         HomeSection.Settings.takeIf { settings != null })
     val current = selection.section.takeIf { it in sections } ?: HomeSection.Agents
     fun select(section: HomeSection) {
-        if (current != section) selection.section = section
-        else scope.launch {
+        if (section == HomeSection.Settings) selection.showSettings()
+        else if (current != section) selection.section = section
+        if (current == section) scope.launch {
             when (section) {
                 HomeSection.Agents -> chats.animateScrollToItem(0)
                 HomeSection.Workspaces -> workspaceList.animateScrollToItem(0)
@@ -93,7 +94,7 @@ internal fun HomeSections(
             }
         }
         val back: (() -> Unit)? = when {
-            current != HomeSection.Agents -> ({ selection.section = HomeSection.Agents })
+            current != HomeSection.Agents -> ({ selection.backFromSettings() })
             detail -> onDetailBack
             else -> null
         }

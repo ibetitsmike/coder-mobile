@@ -346,7 +346,9 @@ the keyboard temporarily hides the other pane if less than 360 dp would
 remain for the conversation.
 
 Use **Open panel** in a chat to see its overview: the summary, cost,
-workspace, repositories, branches, subagents and attachments. Each row opens
+workspace, repositories, branches, subagents, attachments and automations.
+The **Automations** section lists the automations that send prompts to the chat
+and the one that created it, and opens their Settings page. Each row opens
 what it names. Hold a pull request to open it in the browser or copy its link.
 Tap a section's heading to collapse it, which the app remembers
 for each chat. Branches start collapsed. The button beside a heading moves the

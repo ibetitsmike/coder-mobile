@@ -112,6 +112,7 @@ internal class AutomationEditor(
         if (existing == null && snapshot.sameSavedValues(before)) return
         if (existing != null && body.length() == 0) return
         if (problemsFor(snapshot, before, existing).isNotEmpty()) return
+        val unsureCreateBefore = unsureCreate
         if (existing == null) unsureCreate = true
         saving = true
         result = null
@@ -127,7 +128,7 @@ internal class AutomationEditor(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: HttpFailure) {
-                result = failed(existing, snapshot, body, e)
+                result = failed(existing, snapshot, body, e, unsureCreateBefore)
             } catch (_: Exception) {
                 result = uncertain(existing, snapshot, body)
             }
@@ -289,8 +290,9 @@ internal class AutomationEditor(
         snapshot: AutomationForm,
         sent: JSONObject,
         failure: HttpFailure,
+        unsureCreateBefore: Boolean,
     ): SaveResult? {
-        if (before == null && failure.status in 400..499) unsureCreate = false
+        if (before == null && failure.status in 400..499) unsureCreate = unsureCreateBefore
         if (failure.status == 403 && before != null) forgetAccess(before)
         if (failure.status == 400 && (failure.validations > 0 || failure.fields.isNotEmpty())) {
             return validationFailure(snapshot, before, failure)

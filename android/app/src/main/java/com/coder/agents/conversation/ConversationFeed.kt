@@ -1,6 +1,7 @@
 package com.coder.agents.conversation
 
 import androidx.compose.runtime.Immutable
+import com.coder.agents.automations.LinkedAutomations
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.auth.SavedCopies
 import com.coder.agents.auth.Session
@@ -181,6 +182,7 @@ internal class ConversationFeed(
     internal val writes: ProviderKeyWrites = ProviderKeyWrites(),
     costVisible: suspend () -> Boolean = { false },
     chatCost: suspend (String) -> ChatCost? = { null },
+    private val automationOffers: () -> Boolean = { false },
     // Null in the demo, which has no workspace to connect to.
     terminalFor: ((title: String, TerminalTarget) -> TerminalHost)? = null,
     previewSupport: PreviewSupport? = null,
@@ -201,6 +203,11 @@ internal class ConversationFeed(
     val git = GitFeed(session, requests, sockets)
     val earlierAttachments = EarlierAttachments { before -> session.get(requests.attachments(before)) }
     val cost = OverviewCost(costVisible, chatCost)
+    val automationsOffered: Boolean get() = automationOffers()
+    val linkedAutomations = LinkedAutomations(
+        session.account.origin, send = session::request, offered = automationOffers,
+        online = { session.online.value }, demo = session.demo != null,
+    )
     val collapsedSections = CollapsedSections(id, preference, save)
     // The panel tab this chat showed last (iOS ChatPanelModel).
     var panelTab: PanelTab

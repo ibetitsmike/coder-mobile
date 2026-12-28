@@ -17,7 +17,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -37,6 +41,7 @@ import com.coder.agents.automations.ActReport
 import com.coder.agents.automations.Automation
 import com.coder.agents.automations.AutomationAccess
 import com.coder.agents.automations.AutomationActs
+import com.coder.agents.automations.AutomationEditor
 import com.coder.agents.automations.AutomationKind
 import com.coder.agents.automations.AutomationRef
 import com.coder.agents.automations.AutomationTarget
@@ -65,6 +70,19 @@ internal data class AutomationEditState(
     val enabled: Boolean,
     val reason: Int?,
 )
+
+internal enum class AutomationEditDecision { Open, Discard, Saving }
+
+internal fun automationEditDecision(
+    formOpen: Boolean,
+    formChanged: Boolean,
+    formSaving: Boolean,
+): AutomationEditDecision = when {
+    !formOpen -> AutomationEditDecision.Open
+    formSaving -> AutomationEditDecision.Saving
+    formChanged -> AutomationEditDecision.Discard
+    else -> AutomationEditDecision.Open
+}
 
 internal data class AutomationSheetState(
     val ref: AutomationRef? = null,
@@ -135,9 +153,11 @@ internal fun automationEditState(
     online: Boolean,
     running: Boolean,
     accessFailed: Boolean,
+    formSaving: Boolean = false,
 ): AutomationEditState {
     val allowed = actions(automation, access, viewer).edit
     val reason = when {
+        formSaving -> R.string.automations_action_saving
         !online -> R.string.offline_action
         running -> R.string.automations_action_running
         access == null -> if (accessFailed) {
@@ -331,14 +351,30 @@ internal fun AutomationSheet(
     acts: AutomationActs,
     viewer: String,
     onEdit: (Automation) -> Unit = {},
+    form: AutomationEditor? = null,
 ) {
+    var editAfterDiscard by remember(state.ref) { mutableStateOf<Automation?>(null) }
+    val close = { onStateChange(AutomationSheetState()) }
+    editAfterDiscard?.let { automation ->
+        DiscardDialog(
+            onDiscard = {
+                onEdit(automation)
+                editAfterDiscard = null
+                close()
+            },
+            onKeep = {
+                editAfterDiscard = null
+                close()
+            },
+        )
+    }
     val ref = state.ref ?: automation?.let { AutomationRef(it.organizationId, it.id) } ?: return
     val current = automation ?: return
     val currentState = state.copy(ref = ref)
     val running = acts.running[ref]
     val rows = automationActionRows(current, access, viewer, online, running != null, accessFailure)
-    val edit = automationEditState(current, access, viewer, online, running != null, accessFailure)
-    val close = { onStateChange(AutomationSheetState()) }
+    val edit = automationEditState(current, access, viewer, online, running != null, accessFailure,
+        formSaving = form?.saving == true)
 
     fun choose(row: AutomationActionState) {
         if (!row.enabled) return
@@ -364,8 +400,18 @@ internal fun AutomationSheet(
                         enabled = edit.enabled,
                         onClick = {
                             if (edit.enabled) {
-                                onEdit(current)
-                                close()
+                                when (automationEditDecision(
+                                    formOpen = form != null,
+                                    formChanged = form?.changed == true,
+                                    formSaving = form?.saving == true,
+                                )) {
+                                    AutomationEditDecision.Open -> {
+                                        onEdit(current)
+                                        close()
+                                    }
+                                    AutomationEditDecision.Discard -> editAfterDiscard = current
+                                    AutomationEditDecision.Saving -> Unit
+                                }
                             }
                         },
                     )

@@ -2,6 +2,7 @@ package com.coder.agents.automations
 
 import androidx.compose.runtime.snapshots.Snapshot
 import com.coder.agents.auth.HttpFailure
+import com.coder.agents.ui.automationCreateConfirmation
 import com.coder.agents.wire.Organization
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
@@ -865,12 +866,94 @@ class AutomationEditorTest {
         runCurrent()
         assertFalse(editor.unsureCreate)
         assertTrue(editor.result is SaveResult.NotSaved)
+        assertEquals(listOf("POST"), server.requests.map { it.method })
 
         val restored = requireNotNull(AutomationEditor.restore(
             requireNotNull(editor.saved()), feed, server::send, backgroundScope,
         ))
         assertFalse(restored.unsureCreate)
         assertNull(restored.result)
+    }
+
+    @Test fun `a refusal after a lost create keeps uncertainty`() = runTest {
+        val server = Server()
+        server.write = { throw IOException("offline") }
+        val (editor, _) = newEditor(server, backgroundScope)
+        editor.save()
+        runCurrent()
+        assertEquals(SaveResult.MayExist, editor.result)
+        assertTrue(editor.unsureCreate)
+
+        server.write = { throw HttpFailure(409, "conflict") }
+        editor.save()
+        runCurrent()
+        assertTrue(editor.unsureCreate)
+        assertTrue(automationCreateConfirmation(editor.unsureCreate, editor.problems))
+        assertEquals(listOf("POST", "GET", "POST"), server.requests.map { it.method })
+    }
+
+    @Test fun `a field validation after a lost create keeps uncertainty`() = runTest {
+        val server = Server()
+        server.write = { throw IOException("offline") }
+        val (editor, _) = newEditor(server, backgroundScope)
+        editor.save()
+        runCurrent()
+        assertEquals(SaveResult.MayExist, editor.result)
+        assertTrue(editor.unsureCreate)
+
+        server.write = {
+            throw HttpFailure(400, "Bad", "Detail", validations = 1,
+                fields = mapOf("name" to "bad name"))
+        }
+        editor.save()
+        runCurrent()
+        assertTrue(editor.unsureCreate)
+        assertEquals("bad name", editor.fieldErrors[FormField.Name])
+        assertTrue(automationCreateConfirmation(editor.unsureCreate, editor.problems))
+        assertEquals(listOf("POST", "GET", "POST"), server.requests.map { it.method })
+    }
+
+    @Test fun `a refusal after a restored lost create keeps uncertainty`() = runTest {
+        val server = Server()
+        server.write = { throw IOException("offline") }
+        val (editor, feed) = newEditor(server, backgroundScope)
+        editor.save()
+        runCurrent()
+        assertEquals(SaveResult.MayExist, editor.result)
+        assertTrue(editor.unsureCreate)
+
+        val restored = requireNotNull(AutomationEditor.restore(
+            requireNotNull(editor.saved()), feed, server::send, backgroundScope,
+        ))
+        assertTrue(restored.unsureCreate)
+        server.write = { throw HttpFailure(409, "conflict") }
+        restored.save()
+        runCurrent()
+        assertTrue(restored.unsureCreate)
+        assertTrue(automationCreateConfirmation(restored.unsureCreate, restored.problems))
+        assertEquals(listOf("POST", "GET", "POST"), server.requests.map { it.method })
+    }
+
+    @Test fun `a successful create after a refusal clears uncertainty`() = runTest {
+        val server = Server()
+        server.write = { throw IOException("offline") }
+        val (editor, _) = newEditor(server, backgroundScope)
+        editor.save()
+        runCurrent()
+        assertEquals(SaveResult.MayExist, editor.result)
+        assertTrue(editor.unsureCreate)
+
+        server.write = { throw HttpFailure(409, "conflict") }
+        editor.save()
+        runCurrent()
+        assertTrue(editor.unsureCreate)
+
+        server.write = { row(id = "new", name = "Name", prompt = "Prompt", project = null).toString() }
+        editor.save()
+        runCurrent()
+        assertFalse(editor.unsureCreate)
+        assertTrue(editor.result is SaveResult.Saved)
+        assertEquals(listOf("POST", "GET", "POST", "POST", "GET"), server.requests.map { it.method })
     }
 
     @Test fun `a saved create has no draft to restore`() = runTest {

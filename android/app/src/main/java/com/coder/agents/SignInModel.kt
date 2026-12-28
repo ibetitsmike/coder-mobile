@@ -333,7 +333,7 @@ internal class SignedIn(
     fun conversation(id: String): ConversationFeed = feeds[id] ?: ConversationFeed(session, id, drafts = drafts, preference = read,
         save = save, proxies = proxies, skillDirectory = skills, savedDrafts = savedDrafts, copies = copies, writes = writes,
         onCopied = { savedChats?.opened(it) },
-        costVisible = chats::showsCost, chatCost = chats::chatCost,
+        costVisible = chats::showsCost, chatCost = chats::chatCost, automationOffers = { offersAutomations },
         terminalFor = terminalFor, portProtocol = portProtocol, diffStyle = diffStyle, recentModels = recentModels, favoriteModels = favoriteModels, previewSupport = previewSupport, uploadScope = scope).also {
         // A chat that a window shows stays, or that window and the next one to open it would each have their own.
         feeds.values.filter { feed -> feed.windows == 0 && !feed.uploading }.dropLast(keptFeeds - 1).forEach(::drop)

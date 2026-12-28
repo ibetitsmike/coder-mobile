@@ -1,5 +1,11 @@
 [
   {
+    "number": 10,
+    "date": "2026-12-28",
+    "text": "See which automations send prompts to a chat.",
+    "try": "Open a chat, then its overview."
+  },
+  {
     "number": 9,
     "date": "2026-12-28",
     "text": "Create automations and change them.",

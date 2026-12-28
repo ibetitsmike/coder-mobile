@@ -134,7 +134,7 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
             KeyShortcut.NewChat -> create()
             KeyShortcut.Agents -> selection.section = HomeSection.Agents
             KeyShortcut.Workspaces -> selection.section = HomeSection.Workspaces
-            KeyShortcut.Settings, KeyShortcut.OpenSettings -> selection.section = HomeSection.Settings
+            KeyShortcut.Settings, KeyShortcut.OpenSettings -> selection.showSettings()
             else -> return@KeyShortcuts false
         }
         true
@@ -228,6 +228,7 @@ internal class ChatSelection {
     var automations by mutableStateOf(false)
     var feedback by mutableStateOf(false)
     var automation by mutableStateOf<AutomationRef?>(null)
+    var automationChatId by mutableStateOf<String?>(null)
     var automationForm by mutableStateOf<String?>(null)
     val automationsList = LazyListState()
 
@@ -253,6 +254,41 @@ internal class ChatSelection {
         chatId = id
     }
 
+    fun openAutomation(ref: AutomationRef) {
+        automationChatId = chatId
+        automation = ref
+        automations = true
+        feedback = false
+        section = HomeSection.Settings
+    }
+
+    fun backFromAutomation() {
+        val returnChat = automationChatId
+        automation = null
+        automationChatId = null
+        if (returnChat == null) {
+            automations = true
+        } else {
+            automations = false
+            chatId = returnChat
+            section = HomeSection.Agents
+        }
+    }
+
+    fun backFromSettings() {
+        if (section == HomeSection.Settings && automationChatId != null) backFromAutomation()
+        else section = HomeSection.Agents
+    }
+
+    fun showSettings() {
+        section = HomeSection.Settings
+        if (automationChatId != null) {
+            automation = null
+            automations = false
+            automationChatId = null
+        }
+    }
+
     // The list can stay beside an open chat, which would cover Projects.
     fun manageProjects() {
         chatId = null
@@ -275,6 +311,7 @@ internal class ChatSelection {
                 it.projectPage.orEmpty(), it.creatingProjectId.orEmpty(), it.workspaceId.orEmpty(),
                 it.debugBuild.orEmpty(), it.automations.toString(), it.automation?.organization.orEmpty(),
                 it.automation?.id.orEmpty(), it.feedback.toString(), it.automationForm.orEmpty(),
+                it.automationChatId.orEmpty(),
             ) },
             restore = { saved -> ChatSelection().apply {
                 filters = ChatFilters.restore(saved[0])
@@ -293,6 +330,7 @@ internal class ChatSelection {
                 automations = saved.getOrNull(11).toBoolean() || automation != null
                 feedback = saved.getOrNull(14).toBoolean()
                 automationForm = saved.getOrNull(15)?.ifEmpty { null }
+                automationChatId = saved.getOrNull(16)?.takeIf(::validResourceId)
                 section = HomeSection.entries.firstOrNull { it.name == saved.getOrNull(4) } ?: HomeSection.Agents
             } },
         )
@@ -552,7 +590,8 @@ internal fun AgentsScreen(
                     val unread = remember(feed.rows) { feed.rows.orEmpty().count { it.unread } }
                     key(conversation.id) {
                         ConversationRoute(conversation, ::back, actions, width, list, unread, onChat,
-                            onOpenWorkspace = ::openWorkspace, speaking = selection.speakingChat == conversation.id, onSpeaking = { selection.speakingChat = null })
+                            onOpenWorkspace = ::openWorkspace, speaking = selection.speakingChat == conversation.id,
+                            onSpeaking = { selection.speakingChat = null }, onOpenAutomation = selection::openAutomation)
                     }
                 }
                 selection.projectPage != null -> key(selection.projectPage) {
