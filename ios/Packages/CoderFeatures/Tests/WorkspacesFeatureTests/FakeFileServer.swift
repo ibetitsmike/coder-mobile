@@ -30,11 +30,11 @@ final class FakeFileServer: Sendable {
 
     private let state: Mutex<State>
     private let nonce: String
-    private let responder: Responder
+    private let responder: Mutex<Responder>
 
     init(nonce: String, responder: @escaping Responder) {
         self.nonce = nonce
-        self.responder = responder
+        self.responder = Mutex(responder)
         state = Mutex(State())
     }
 
@@ -59,6 +59,10 @@ final class FakeFileServer: Sendable {
         state.withLock { state in
             state.frames.allSatisfy { if case .binary = $0 { true } else { false } }
         }
+    }
+
+    func setResponder(_ responder: @escaping Responder) {
+        self.responder.withLock { $0 = responder }
     }
 
     func clearSent() {
@@ -109,20 +113,21 @@ final class FakeFileServer: Sendable {
         finish(SocketClosed(httpStatus: httpStatus))
     }
 
-    func waitForConnection() async -> Bool {
-        for _ in 0..<1000 {
-            if connectionCount > 0 { return true }
-            await Task.yield()
+    func wait(for condition: () -> Bool) async -> Bool {
+        let deadline = ContinuousClock.now + .seconds(10)
+        while ContinuousClock.now < deadline {
+            if condition() { return true }
+            try? await Task.sleep(for: .milliseconds(1))
         }
-        return false
+        return condition()
+    }
+
+    func waitForConnection() async -> Bool {
+        await wait { connectionCount > 0 }
     }
 
     func waitForSent(_ count: Int) async -> Bool {
-        for _ in 0..<1000 {
-            if sent.count >= count { return true }
-            await Task.yield()
-        }
-        return false
+        await wait { sent.count >= count }
     }
 
     func settle() async {
@@ -138,6 +143,7 @@ final class FakeFileServer: Sendable {
         guard text.hasSuffix("\n") else { return }
         let fields = text.dropLast().split(separator: " ", omittingEmptySubsequences: false).map(String.init)
         guard fields.count >= 3, fields[0].hasPrefix("\(nonce)-") else { return }
+        let responder = self.responder.withLock { $0 }
         let lines = responder(fields[1], fields)
         let held = state.withLock { state -> Bool in
             if state.holdAnswers {
