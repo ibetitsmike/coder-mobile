@@ -20,6 +20,7 @@ import com.coder.agents.workspaces.Workspace
 import com.coder.agents.workspaces.WorkspaceAction
 import com.coder.agents.workspaces.WorkspaceController
 import com.coder.agents.workspaces.actions
+import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -63,6 +64,9 @@ internal class AgentAlerts(
     private val shown = linkedMapOf<String, Alert>()
     private val resolving = mutableMapOf<String, Job>()
     private val sending = mutableMapOf<String, String>()
+    private val watchState = ChatWatchState()
+    private var watchedUntil: Instant? = null
+    private var watchEnd: Job? = null
     // The chats on screen, once for each window.
     private val visible = mutableListOf<String>()
     private val locked get() = prefs.getBoolean(appLockKey, false)
@@ -96,6 +100,28 @@ internal class AgentAlerts(
                 background.save()
             }
             changed.forEach { buildChanged(it, announce = it.id !in duplicates) }
+        }
+    }
+
+    fun watch(watching: Boolean) {
+        if (watching) {
+            val restarted = watchState.start()
+            watchEnd?.cancel()
+            watchEnd = null
+            watchedUntil = null
+            if (restarted) shown.values.filter { it.kind == NotificationKind.Working }.forEach(::display)
+            return
+        }
+        val ended = watchState.end(Instant.now()) ?: return
+        watchedUntil = ended
+        watchEnd?.cancel()
+        watchEnd = scope.launch {
+            // A short disconnect or rotation can be followed by another watch.
+            delay(2_000)
+            if (watchState.expire()) {
+                watchEnd = null
+                shown.values.filter { it.kind == NotificationKind.Working }.forEach(::display)
+            }
         }
     }
 
@@ -212,7 +238,7 @@ internal class AgentAlerts(
         if (shown.size >= 20 && alert.id !in shown) remove(shown.values.first())
         shown[alert.id] = alert
         try {
-            notifications.update(shown.values, locked, alert)
+            notifications.update(shown.values, locked, alert, watchedUntil.takeIf { watchState.stale })
         } catch (_: SecurityException) {
             remove(alert)
         }
@@ -221,7 +247,9 @@ internal class AgentAlerts(
     private fun remove(alert: Alert) {
         if (shown.remove(alert.id, alert)) {
             notifications.cancel(alert, sending[alert.key] == "reply")
-            if (AlertReceiver.active === this) notifications.update(shown.values, locked)
+            if (AlertReceiver.active === this) {
+                notifications.update(shown.values, locked, watchedUntil = watchedUntil.takeIf { watchState.stale })
+            }
         }
     }
 

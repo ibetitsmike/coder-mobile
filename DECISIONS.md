@@ -2576,3 +2576,20 @@ service that somebody runs. The product owner decided against that. This ends
 - The systems decide when an app may run in the background. So a notification
   can be late or missing while the app is closed, and the settings say so.
 - The handoff's text about server pushes no longer applies.
+
+### P88 Android: what a working agent's notification says off the screen (2026-12-29)
+
+Android does what iOS does (P58), as nothing updates the notification once the
+app leaves the screen (O10).
+
+- Two seconds after the last window loses its connection to the chats, "Working"
+  changes to "Was working at 14:32", without the moving bar and no longer as a
+  Live Update. It can be swiped away. This is so off the screen and also on it
+  without a network. It is live again once the app is connected.
+- iOS waits two minutes, because the system changes the text there. Android
+  freezes an app soon after it leaves the screen, so a later change could stay
+  out.
+- Stop stays. When it fails, that text shows in place of the time.
+- When the app's process is gone, the next background check of the account
+  removes the notification once the agent no longer works, also when "An agent
+  is working" is the only kind that is on.
