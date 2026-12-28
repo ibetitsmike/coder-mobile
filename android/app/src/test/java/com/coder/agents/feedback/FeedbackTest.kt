@@ -1,6 +1,10 @@
 package com.coder.agents.feedback
 
+import java.io.File
+import java.nio.file.Files
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FeedbackTest {
@@ -23,6 +27,30 @@ class FeedbackTest {
             "Hello there.\n\n--\nVersion: 1.2.3 (4)\nAndroid: 16 (API 36)\nDevice: Example Phone",
             feedbackBody("Hello there.", facts.copy(commit = "")),
         )
+    }
+
+    @Test fun `old pictures are removed without touching newer or kept pictures`() {
+        val now = 1_700_000_000_000L
+        val directory = Files.createTempDirectory("feedback-test").toFile()
+        try {
+            fun pictureFolder(name: String, age: Long): File = File(directory, name).apply {
+                mkdirs()
+                File(this, "screenshot.jpg").writeText(name)
+                setLastModified(now - age)
+            }
+            val older = pictureFolder("older", 25 * 60 * 60 * 1000L)
+            val newer = pictureFolder("newer", 60 * 60 * 1000L)
+            val kept = pictureFolder("kept", 25 * 60 * 60 * 1000L)
+            val keptPicture = File(kept, "screenshot.jpg")
+
+            deleteOldPictures(directory, keptPicture, now)
+
+            assertFalse(older.exists())
+            assertTrue(newer.isDirectory)
+            assertTrue(keptPicture.isFile)
+        } finally {
+            directory.deleteRecursively()
+        }
     }
 
     @Test fun `manufacturer is not repeated when the model starts with it`() {

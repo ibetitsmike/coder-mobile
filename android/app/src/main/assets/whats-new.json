@@ -1,5 +1,11 @@
 [
   {
+    "number": 7,
+    "date": "2026-12-28",
+    "text": "See what is new after an update, and send feedback from the app.",
+    "try": "Open Settings, then Send feedback."
+  },
+  {
     "number": 6,
     "date": "2026-12-28",
     "text": "See your automations in Settings: when they run next and how the last run ended.",
@@ -26,7 +32,7 @@
     "number": 2,
     "date": "2026-12-27",
     "text": "The chat overview shows current work first: open pull requests and subagents that need you.",
-    "try": "Open a chat and tap its title."
+    "try": "Open a chat and tap the panel button at the top."
   },
   {
     "number": 1,

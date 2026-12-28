@@ -12,6 +12,7 @@ import com.coder.agents.BuildConfig
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.util.UUID
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -60,27 +61,57 @@ internal fun feedbackMail(address: String, subject: String, body: String, pictur
         }
 }
 
-internal suspend fun Context.feedbackPicture(source: Uri): File = withContext(Dispatchers.IO) {
+private const val feedbackPictureMaxAge = 24 * 60 * 60 * 1000L
+
+internal fun deleteOldPictures(directory: File, keep: File?, now: Long) {
+    val kept = keep?.canonicalFile
+    val keptFolder = kept?.parentFile?.canonicalFile
+    val oldest = now - feedbackPictureMaxAge
+    directory.listFiles().orEmpty()
+        .filter { it.isDirectory && it.lastModified() < oldest }
+        .forEach { folder ->
+            val path = folder.canonicalFile
+            if (path != kept && path != keptFolder) folder.deleteRecursively()
+        }
+}
+
+internal suspend fun Context.feedbackPicture(source: Uri): File {
     val directory = File(cacheDir, "feedback")
-    if (directory.exists() && !directory.deleteRecursively()) throw IOException("Could not clear feedback pictures")
-    if (!directory.mkdirs() && !directory.isDirectory) throw IOException("Could not create feedback pictures")
-    val bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(contentResolver, source)) { decoder, info, _ ->
-        decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-        val scale = minOf(1.0, 2048.0 / maxOf(info.size.width, info.size.height, 1))
-        decoder.setTargetSize(
-            (info.size.width * scale).roundToInt().coerceAtLeast(1),
-            (info.size.height * scale).roundToInt().coerceAtLeast(1),
-        )
-    }
+    var folder: File? = null
+    var completed = false
     try {
-        val file = File(directory, "screenshot.jpg")
-        FileOutputStream(file).use { output ->
-            if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 90, output)) {
-                throw IOException("Could not write feedback picture")
+        val file = withContext(Dispatchers.IO) {
+            if (!directory.isDirectory && !directory.mkdirs()) {
+                throw IOException("Could not create feedback pictures")
+            }
+            val created = File(directory, UUID.randomUUID().toString())
+            folder = created
+            if (!created.mkdirs() && !created.isDirectory) {
+                throw IOException("Could not create feedback picture folder")
+            }
+            val bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(contentResolver, source)) { decoder, info, _ ->
+                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                val scale = minOf(1.0, 2048.0 / maxOf(info.size.width, info.size.height, 1))
+                decoder.setTargetSize(
+                    (info.size.width * scale).roundToInt().coerceAtLeast(1),
+                    (info.size.height * scale).roundToInt().coerceAtLeast(1),
+                )
+            }
+            try {
+                val file = File(created, "screenshot.jpg")
+                FileOutputStream(file).use { output ->
+                    if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 90, output)) {
+                        throw IOException("Could not write feedback picture")
+                    }
+                }
+                file
+            } finally {
+                bitmap.recycle()
             }
         }
-        file
+        completed = true
+        return file
     } finally {
-        bitmap.recycle()
+        if (!completed) folder?.deleteRecursively()
     }
 }

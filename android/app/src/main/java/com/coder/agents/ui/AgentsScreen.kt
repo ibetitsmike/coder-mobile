@@ -68,7 +68,7 @@ import kotlinx.coroutines.launch
 
 @Composable
 internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selection: ChatSelection,
-    onSwitch: () -> Unit, onSignOut: () -> Unit, feedbackAddress: String = "") {
+    onSwitch: () -> Unit, onSignOut: () -> Unit, feedbackAddress: String) {
     val context = LocalContext.current
     val session = signedIn.session
     val account = session.account

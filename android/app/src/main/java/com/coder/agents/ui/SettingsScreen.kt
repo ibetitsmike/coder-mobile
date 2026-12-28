@@ -64,7 +64,7 @@ private enum class SettingsRoute { General, Agents, Skills, Compaction, Mcp, Sec
 @Composable
 internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollState,
     selection: ChatSelection, onSwitch: () -> Unit, onSignOut: () -> Unit, onChat: (String) -> Unit,
-    feedbackAddress: String = "") {
+    feedbackAddress: String) {
     var route by rememberSaveable { mutableStateOf<SettingsRoute?>(null) }
     if (selection.feedback) {
         LaunchedEffect(Unit) {
@@ -101,7 +101,7 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
     }
     route?.let { page ->
         val back = { route = null }
-        BackHandler(onBack = back)
+        if (page != SettingsRoute.Feedback) BackHandler(onBack = back)
         when (page) {
             SettingsRoute.General -> PersonalSettings(account.session, back)
             SettingsRoute.Agents -> ModelOverridesScreen(account.session, account.writes, back)

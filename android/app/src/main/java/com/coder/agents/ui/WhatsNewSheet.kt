@@ -32,7 +32,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 @Composable
-internal fun WhatsNewSheet(news: WhatsNew, feedbackAddress: String = "", onFeedback: () -> Unit = {}) {
+internal fun WhatsNewSheet(news: WhatsNew, feedbackAddress: String, onFeedback: () -> Unit) {
     val title = stringResource(R.string.whats_new_title)
     AgentSheet(onDismissRequest = news::close, modifier = Modifier.semantics { paneTitle = title }) {
         Text(title, Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp).semantics { heading() },
@@ -70,7 +70,7 @@ internal fun NewsEntryContent(entry: NewsEntry) {
 }
 
 @Composable
-internal fun NewsSettingsPage(feedbackAddress: String = "", onFeedback: () -> Unit = {}) {
+internal fun NewsSettingsPage(feedbackAddress: String, onFeedback: () -> Unit) {
     val context = LocalContext.current.applicationContext
     var entries by remember { mutableStateOf<List<NewsEntry>?>(null) }
     LaunchedEffect(context) {
@@ -84,8 +84,10 @@ internal fun NewsSettingsPage(feedbackAddress: String = "", onFeedback: () -> Un
         else -> {
             val groups = all.sortedWith(compareByDescending<NewsEntry> { it.date }.thenByDescending { it.number })
                 .groupBy { it.date }
-            groups.forEach { (date, rows) ->
-                Text(formatter.format(date), Modifier.semantics { heading() }, style = CoderTheme.type.label,
+            groups.entries.forEachIndexed { index, (date, rows) ->
+                Text(formatter.format(date),
+                    Modifier.padding(top = if (index == 0) 0.dp else 12.dp).semantics { heading() },
+                    style = CoderTheme.type.label,
                     color = CoderTheme.colors.contentSecondary)
                 rows.forEach { NewsEntryContent(it) }
             }

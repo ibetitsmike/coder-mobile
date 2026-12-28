@@ -8,8 +8,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.edit
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 
@@ -81,12 +83,12 @@ internal class WhatsNew(
 internal class WhatsNewViewModel : ViewModel() {
     var news by mutableStateOf<WhatsNew?>(null)
         private set
-    private var starting = false
+    private var started = false
 
-    suspend fun start(context: Context, hasAccount: Boolean) {
-        if (news != null || starting) return
-        starting = true
-        try {
+    fun start(context: Context, hasAccount: Boolean) {
+        if (started) return
+        started = true
+        viewModelScope.launch {
             val loaded = withContext(Dispatchers.IO) {
                 val entries = readNews(context)
                 val info = context.packageManager.getPackageInfo(context.packageName,
@@ -97,8 +99,6 @@ internal class WhatsNewViewModel : ViewModel() {
                 loaded.first, loaded.second, loaded.third)
             model.start(hasAccount)
             news = model
-        } finally {
-            starting = false
         }
     }
 }

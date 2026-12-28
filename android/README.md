@@ -98,7 +98,9 @@ show thinking, shell output and diffs, or change the hardware keyboard
 shortcut. These preferences sync with the deployment.
 Tap the information icons for details about each display option.
 **Settings > What's new** lists every entry by date, including in the demo.
-**Settings > Send feedback** lets you write to the app's feedback address, optionally attach a screenshot, and continue in your mail app; builds without an address hide it.
+**Settings > Send feedback** lets you write to the app's feedback address,
+optionally attach a screenshot, and continue in your mail app; builds without
+an address hide it.
 **Settings > Manage agents** opens the deployment's agent settings in the
 browser for people who may change them.
 
