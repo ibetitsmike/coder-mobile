@@ -681,6 +681,9 @@ public struct WorkspaceDetailView: View {
     private func agentSections(_ agent: WorkspaceAgent, workspace: Workspace) -> some View {
         let status = AgentStatusDisplay(agent)
         let items = model.metadata[agent.id] ?? []
+        let showFiles = actions.hasFiles && !model.isOffline
+            && workspace.latestBuild.status == .running
+            && agent.displayApps.contains(.webTerminal)
         Section {
             if !items.isEmpty {
                 MetadataTiles(items: items).surfaceListRow()
@@ -689,6 +692,9 @@ public struct WorkspaceDetailView: View {
                     .coderTextStyle(.callout)
                     .foregroundStyle(CoderColor.contentSecondary)
                     .surfaceListRow()
+            }
+            if showFiles {
+                filesRow(agent, workspace)
             }
             if !model.isOffline { startupLogsRow(agent) }
         } header: {
@@ -708,10 +714,7 @@ public struct WorkspaceDetailView: View {
         let apps = WorkspaceAppLink.visibleApps(agent)
         let showsPorts = model.showsPorts(agent)
         let ports = showsPorts ? model.ports[agent.id] ?? [] : []
-        let showFiles = actions.hasFiles && !model.isOffline
-            && workspace.latestBuild.status == .running
-            && agent.displayApps.contains(.webTerminal)
-        if !apps.isEmpty || (showsPorts && !model.isOffline) || showFiles {
+        if !apps.isEmpty || (showsPorts && !model.isOffline) {
             Section {
                 ForEach(apps, id: \.id) { app in
                     appRow(app, agent: agent, workspace: workspace)
@@ -721,9 +724,6 @@ public struct WorkspaceDetailView: View {
                 }
                 if showsPorts, !model.isOffline {
                     portsRow(agent)
-                }
-                if showFiles {
-                    filesRow(agent, workspace)
                 }
             } header: {
                 SectionLabel(L10n.string("detail.open")).padding(.horizontal, -16)
@@ -796,11 +796,15 @@ public struct WorkspaceDetailView: View {
                     .coderTextStyle(.rowTitle)
                     .foregroundStyle(CoderColor.contentPrimary)
                 Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .coderTextStyle(.caption)
+                    .foregroundStyle(CoderColor.contentSecondary)
+                    .accessibilityHidden(true)
             }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(L10n.string("files.title"))
+        .accessibilityElement(children: .combine)
         .surfaceListRow()
     }
 
