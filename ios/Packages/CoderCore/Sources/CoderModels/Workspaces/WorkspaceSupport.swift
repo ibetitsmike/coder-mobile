@@ -33,6 +33,7 @@ public struct Template: Codable, Hashable, Sendable, Identifiable {
     public var autostartRequirement: TemplateAutostartRequirement?
     public var defaultTTLMs: Int64?
     public var activityBumpMs: Int64?
+    public var browserOnly: Bool
 
     /// `display_name || name`.
     public var title: String { displayName.isEmpty ? name : displayName }
@@ -65,7 +66,8 @@ public struct Template: Codable, Hashable, Sendable, Identifiable {
         allowUserAutostop: Bool? = nil,
         autostartRequirement: TemplateAutostartRequirement? = nil,
         defaultTTLMs: Int64? = nil,
-        activityBumpMs: Int64? = nil
+        activityBumpMs: Int64? = nil,
+        browserOnly: Bool = false
     ) {
         self.id = id
         self.organizationID = organizationID
@@ -89,6 +91,36 @@ public struct Template: Codable, Hashable, Sendable, Identifiable {
         self.autostartRequirement = autostartRequirement
         self.defaultTTLMs = defaultTTLMs
         self.activityBumpMs = activityBumpMs
+        self.browserOnly = browserOnly
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            id: try container.decode(String.self, forKey: .id),
+            organizationID: try container.decode(String.self, forKey: .organizationID),
+            organizationName: try container.decode(String.self, forKey: .organizationName),
+            organizationDisplayName: try container.decode(String.self, forKey: .organizationDisplayName),
+            name: try container.decode(String.self, forKey: .name),
+            displayName: try container.decode(String.self, forKey: .displayName),
+            icon: try container.decode(String.self, forKey: .icon),
+            activeVersionID: try container.decode(String.self, forKey: .activeVersionID),
+            buildTimeStats: try container.decode([String: TransitionStats].self, forKey: .buildTimeStats),
+            deprecated: try container.decode(Bool.self, forKey: .deprecated),
+            deprecationMessage: try container.decode(String.self, forKey: .deprecationMessage),
+            requireActiveVersion: try container.decode(Bool.self, forKey: .requireActiveVersion),
+            allowUserCancelWorkspaceJobs: try container.decode(Bool.self, forKey: .allowUserCancelWorkspaceJobs),
+            maxPortShareLevel: try container.decodeIfPresent(WorkspaceAgentPortShareLevel.self, forKey: .maxPortShareLevel),
+            description: try container.decodeIfPresent(String.self, forKey: .description),
+            activeUserCount: try container.decodeIfPresent(Int.self, forKey: .activeUserCount),
+            useClassicParameterFlow: try container.decodeIfPresent(Bool.self, forKey: .useClassicParameterFlow),
+            allowUserAutostart: try container.decodeIfPresent(Bool.self, forKey: .allowUserAutostart),
+            allowUserAutostop: try container.decodeIfPresent(Bool.self, forKey: .allowUserAutostop),
+            autostartRequirement: try container.decodeIfPresent(TemplateAutostartRequirement.self, forKey: .autostartRequirement),
+            defaultTTLMs: try container.decodeIfPresent(Int64.self, forKey: .defaultTTLMs),
+            activityBumpMs: try container.decodeIfPresent(Int64.self, forKey: .activityBumpMs),
+            browserOnly: try container.decodeIfPresent(Bool.self, forKey: .browserOnly) ?? false
+        )
     }
 
     /// `build_time_stats[transition]` (`TemplateBuildTimeStats`).
@@ -119,6 +151,7 @@ public struct Template: Codable, Hashable, Sendable, Identifiable {
         case autostartRequirement = "autostart_requirement"
         case defaultTTLMs = "default_ttl_ms"
         case activityBumpMs = "activity_bump_ms"
+        case browserOnly = "browser_only"
     }
 }
 
