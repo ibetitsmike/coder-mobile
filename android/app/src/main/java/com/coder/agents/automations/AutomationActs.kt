@@ -72,13 +72,8 @@ internal class AutomationActs(
         job.start()
     }
 
-    private suspend fun read(automation: Automation): AutomationFeed.Found? = try {
-        feed.find(automation.organizationId, automation.id)
-    } catch (e: CancellationException) {
-        throw e
-    } catch (_: Exception) {
-        null
-    }
+    private suspend fun read(automation: Automation): AutomationFeed.Found? =
+        readAutomationAgain(feed, automation)
 
     private suspend fun rejected(
         automation: Automation,
