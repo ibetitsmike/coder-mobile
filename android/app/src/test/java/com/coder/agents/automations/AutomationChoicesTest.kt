@@ -240,4 +240,72 @@ class AutomationChoicesTest {
         assertSame(failure, (choices.chats as Choices.Failed).error)
         assertFalse(choices.moreChats)
     }
+
+    @Test fun `loaded and loading choices are not requested again`() = runTest {
+        val requests = mutableListOf<String>()
+        val modelAnswer = CompletableDeferred<ModelCatalog>()
+        val choices = choices(
+            canCreate = {
+                requests += "organizations"
+                emptyList()
+            },
+            models = { organization ->
+                requests += "models:$organization"
+                if (organization == "org") modelAnswer.await() else catalog()
+            },
+            projects = {
+                requests += "projects"
+                emptyList()
+            },
+        )
+        choices.loadOrganizations()
+        choices.loadOrganizations()
+        assertEquals(listOf("organizations"), requests)
+
+        val loading = backgroundScope.launch { choices.loadTarget("org") }
+        runCurrent()
+        val initialRequests = listOf("organizations", "models:org", "projects")
+        assertEquals(initialRequests, requests)
+        choices.loadTarget("org")
+        assertEquals(initialRequests, requests)
+
+        modelAnswer.complete(catalog("model"))
+        loading.join()
+        choices.loadTarget("org")
+        assertEquals(initialRequests, requests)
+        assertEquals(Choices.Loaded(catalog("model").options), choices.models)
+    }
+
+    @Test fun `retry methods request only their failed part`() = runTest {
+        val requests = mutableListOf<String>()
+        var modelsFail = true
+        var projectsFail = true
+        val project = ChatProject("project", "Project", "org")
+        val choices = choices(
+            models = {
+                requests += "models"
+                if (modelsFail) throw IOException("models offline") else catalog("model")
+            },
+            projects = {
+                requests += "projects"
+                if (projectsFail) throw IOException("projects offline") else listOf(project)
+            },
+        )
+        choices.loadTarget("org")
+        assertEquals(listOf("models", "projects"), requests)
+        assertTrue(choices.models is Choices.Failed)
+        assertTrue(choices.projects is Choices.Failed)
+
+        modelsFail = false
+        choices.retryModels()
+        assertEquals(listOf("models", "projects", "models"), requests)
+        assertEquals(Choices.Loaded(catalog("model").options), choices.models)
+        assertTrue(choices.projects is Choices.Failed)
+
+        projectsFail = false
+        choices.retryProjects()
+        assertEquals(listOf("models", "projects", "models", "projects"), requests)
+        assertEquals(Choices.Loaded(listOf(project)), choices.projects)
+    }
+
 }

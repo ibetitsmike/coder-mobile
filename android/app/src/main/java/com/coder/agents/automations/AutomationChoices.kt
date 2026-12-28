@@ -11,6 +11,7 @@ import com.coder.agents.conversation.ChatModel
 import com.coder.agents.conversation.ModelCatalog
 import com.coder.agents.wire.Organization
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 
@@ -48,11 +49,16 @@ internal class AutomationChoices(
     var moreFailed by mutableStateOf(false)
         private set
 
-    private var targetVersion = 0
     private var chatVersion = 0
     private var chatOrganization = ""
     private var chatSearch = ""
     private var nextChatOffset = 0
+    private var targetOrganization: String? = null
+    private var modelsVersion = 0
+    private var projectsVersion = 0
+    private var organizationsLoading = false
+    private var modelsLoading = false
+    private var projectsLoading = false
 
     private data class ChatBatch(
         val items: List<ChatSummary>,
@@ -69,26 +75,73 @@ internal class AutomationChoices(
     }
 
     suspend fun loadOrganizations() {
+        if (organizations is Choices.Loaded || organizationsLoading) return
+        organizationsLoading = true
         organizations = Choices.Loading
-        organizations = choice { organizationLoader() }
+        try {
+            organizations = choice { organizationLoader() }
+        } finally {
+            organizationsLoading = false
+        }
     }
 
     suspend fun loadTarget(organization: String) {
-        val mine = ++targetVersion
-        models = Choices.Loading
-        projects = Choices.Loading
+        if (targetOrganization != organization) {
+            targetOrganization = organization
+            modelsVersion++
+            projectsVersion++
+            modelsLoading = false
+            projectsLoading = false
+            models = Choices.Loading
+            projects = Choices.Loading
+        }
         coroutineScope {
-            val loadedModels = async {
-                // The source decodes the catalog with includeUnavailable = false.
-                val loaded = choice { modelLoader(organization).options }
-                if (mine == targetVersion) models = loaded
+            val requests = buildList {
+                if (!modelsLoading && models !is Choices.Loaded) {
+                    add(async(start = CoroutineStart.UNDISPATCHED) { loadModels(organization) })
+                }
+                if (!projectsLoading && projects !is Choices.Loaded) {
+                    add(async(start = CoroutineStart.UNDISPATCHED) { loadProjects(organization) })
+                }
             }
-            val loadedProjects = async {
-                val loaded = choice { projectLoader().filter { it.organization == organization } }
-                if (mine == targetVersion) projects = loaded
-            }
-            loadedModels.await()
-            loadedProjects.await()
+            requests.forEach { it.await() }
+        }
+    }
+
+    suspend fun retryModels() {
+        val organization = targetOrganization ?: return
+        if (modelsLoading || models is Choices.Loaded) return
+        loadModels(organization)
+    }
+
+    suspend fun retryProjects() {
+        val organization = targetOrganization ?: return
+        if (projectsLoading || projects is Choices.Loaded) return
+        loadProjects(organization)
+    }
+
+    private suspend fun loadModels(organization: String) {
+        val version = ++modelsVersion
+        modelsLoading = true
+        models = Choices.Loading
+        try {
+            // The source decodes the catalog with includeUnavailable = false.
+            val loaded = choice { modelLoader(organization).options }
+            if (version == modelsVersion && targetOrganization == organization) models = loaded
+        } finally {
+            if (version == modelsVersion) modelsLoading = false
+        }
+    }
+
+    private suspend fun loadProjects(organization: String) {
+        val version = ++projectsVersion
+        projectsLoading = true
+        projects = Choices.Loading
+        try {
+            val loaded = choice { projectLoader().filter { it.organization == organization } }
+            if (version == projectsVersion && targetOrganization == organization) projects = loaded
+        } finally {
+            if (version == projectsVersion) projectsLoading = false
         }
     }
 

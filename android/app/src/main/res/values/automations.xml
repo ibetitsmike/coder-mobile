@@ -161,6 +161,7 @@
     <string name="automations_form_more">More</string>
     <string name="automations_form_event_locked">The event and the chat cannot be changed.</string>
     <string name="automations_form_choice_name">%1$s</string>
+    <string name="automations_form_untitled_chat">Untitled chat</string>
     <string name="automations_form_name_required">Enter a name.</string>
     <string name="automations_form_name_too_long">Use at most 128 characters.</string>
     <string name="automations_form_prompt_required">Enter a prompt.</string>

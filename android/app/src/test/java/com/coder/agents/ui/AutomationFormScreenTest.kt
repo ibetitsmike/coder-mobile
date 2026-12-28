@@ -109,4 +109,64 @@ class AutomationFormScreenTest {
         val loaded = automationFormChoiceText("model", null, mapOf("model" to "Model label"), R.string.automations_form_choose_model)
         assertEquals(listOf("Model label"), loaded.args)
     }
+
+    @Test fun `loading choice does not invent a value`() {
+        val text = automationFormChoiceTextForState(
+            "model", null, emptyMap(), R.string.automations_form_choose_model, loaded = false,
+        )
+        assertNull(text)
+    }
+
+    @Test fun `failed choice has no value`() {
+        val text = automationFormChoiceTextForState(
+            "model", null, emptyMap(), R.string.automations_form_choose_model,
+            loaded = false, failed = true,
+        )
+        assertNull(text)
+        val empty = automationFormChoiceTextForState(
+            null, null, emptyMap(), R.string.automations_form_choose_model,
+            loaded = false, failed = true,
+        )
+        assertNull(empty)
+    }
+
+    @Test fun `loaded choice uses its loaded name`() {
+        val text = automationFormChoiceTextForState(
+            "model", null, mapOf("model" to "Model label"),
+            R.string.automations_form_choose_model, loaded = true,
+        )
+        assertEquals(R.string.automations_form_choice_name, text?.resource)
+        assertEquals(listOf("Model label"), text?.args)
+    }
+
+    @Test fun `loaded choice without the id is not available`() {
+        val text = automationFormChoiceTextForState(
+            "old-model", null, emptyMap(), R.string.automations_form_choose_model, loaded = true,
+        )
+        assertEquals(R.string.automations_not_available, text?.resource)
+    }
+
+    @Test fun `saved and blank chat titles remain available`() {
+        val saved = automationFormChoiceTextForState(
+            "chat", "Saved chat", emptyMap(), R.string.automations_form_choose_chat, loaded = false,
+        )
+        assertEquals(R.string.automations_form_choice_name, saved?.resource)
+        assertEquals(listOf("Saved chat"), saved?.args)
+        val blank = automationFormChoiceTextForState(
+            "chat", null, mapOf("chat" to ""), R.string.automations_form_choose_chat,
+            loaded = true, untitled = R.string.automations_form_untitled_chat,
+        )
+        assertEquals(R.string.automations_form_untitled_chat, blank?.resource)
+    }
+
+    @Test fun `form report icons distinguish uncertain saves`() {
+        assertEquals(R.drawable.ic_warning, automationFormReportIcon(SaveResult.NotYet))
+        assertEquals(R.drawable.ic_warning, automationFormReportIcon(SaveResult.MayExist))
+        assertEquals(R.drawable.ic_warning, automationFormReportIcon(SaveResult.Lost))
+        assertEquals(R.drawable.ic_cross, automationFormReportIcon(SaveResult.NotSaved()))
+        assertEquals(R.drawable.ic_cross, automationFormReportIcon(SaveResult.Gone))
+        assertEquals(R.drawable.ic_cross, automationFormReportIcon(SaveResult.Unavailable))
+        assertEquals(R.drawable.ic_cross, automationFormReportIcon(SaveResult.Saved(automation())))
+    }
+
 }

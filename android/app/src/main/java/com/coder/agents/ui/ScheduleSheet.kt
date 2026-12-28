@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -217,13 +218,30 @@ internal fun ScheduleSwitch(title: Int, blocked: Int?, checked: Boolean, enabled
 }
 
 @Composable
-private fun ValueRow(title: Int, value: String, enabled: Boolean, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(enabled = enabled, role = Role.Button, onClick = onClick).heightIn(min = 48.dp)
-        .alpha(if (enabled) 1f else 0.6f),
-        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+internal fun ValueRow(
+    title: Int,
+    value: String?,
+    enabled: Boolean,
+    selected: Boolean = false,
+    loading: Boolean = false,
+    showChevron: Boolean = false,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier.fillMaxWidth().clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .heightIn(min = 48.dp).alpha(if (enabled) 1f else 0.6f),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
         Text(stringResource(title), style = CoderTheme.type.body)
-        Text(value, Modifier.weight(1f), style = CoderTheme.type.body, color = CoderTheme.colors.contentSecondary,
+        Text(value.orEmpty(), Modifier.weight(1f), style = CoderTheme.type.body,
+            color = if (selected) CoderTheme.colors.contentPrimary else CoderTheme.colors.contentSecondary,
             textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
+        when {
+            loading -> CoderSpinner(size = 16.dp, label = null)
+            showChevron -> Icon(painterResource(R.drawable.ic_conversation_chevron), null, Modifier.size(16.dp),
+                tint = CoderTheme.colors.contentSecondary)
+        }
     }
 }
 

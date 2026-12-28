@@ -46,9 +46,21 @@ internal data class AutomationForm(
     val model: String? = null,
     val project: String? = null,
     val chat: String? = null,
+    val chatTitle: String? = null,
 ) {
     fun inOrganization(id: String): AutomationForm =
-        if (id == organization) this else copy(organization = id, model = null, project = null, chat = null)
+        if (id == organization) this else copy(
+            organization = id,
+            model = null,
+            project = null,
+            chat = null,
+            chatTitle = null,
+        )
+
+    fun withChat(id: String?, title: String? = null): AutomationForm = copy(
+        chat = id,
+        chatTitle = if (id.isNullOrBlank()) null else title,
+    )
 
     companion object {
         const val nameMax = 128
@@ -62,6 +74,7 @@ internal data class AutomationForm(
 
         fun of(automation: Automation): AutomationForm {
             val target = automation.target
+            val existingChat = target as? AutomationTarget.ExistingChat
             return AutomationForm(
                 organization = automation.organizationId,
                 name = automation.name,
@@ -74,7 +87,8 @@ internal data class AutomationForm(
                 },
                 model = (target as? AutomationTarget.NewChat)?.model,
                 project = (target as? AutomationTarget.NewChat)?.project,
-                chat = (target as? AutomationTarget.ExistingChat)?.id,
+                chat = existingChat?.id,
+                chatTitle = existingChat?.takeIf { it.readable && !it.id.isNullOrBlank() }?.title,
             )
         }
     }

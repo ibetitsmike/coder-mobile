@@ -80,7 +80,11 @@ internal class AutomationEditor(
     val changed: Boolean
         get() {
             val current = edited
-            return if (current == null) form != starting else form.changes(starting, current.kind).length() > 0
+            return if (current == null) {
+                !form.sameSavedValues(starting)
+            } else {
+                form.changes(starting, current.kind).length() > 0
+            }
         }
 
     fun save() {
@@ -95,7 +99,7 @@ internal class AutomationEditor(
         val body = if (existing == null) snapshot.createBody() else {
             snapshot.changes(before, existing.kind)
         }
-        if (existing == null && snapshot == before) return
+        if (existing == null && snapshot.sameSavedValues(before)) return
         if (existing != null && body.length() == 0) return
         if (problemsFor(snapshot, before, existing).isNotEmpty()) return
         saving = true
@@ -170,6 +174,11 @@ internal class AutomationEditor(
             chat = if (mode == TargetMode.ExistingChat) {
                 if (sent.has("target_chat_id")) snapshot.chat else server.chat
             } else snapshot.chat,
+            chatTitle = if (mode == TargetMode.ExistingChat) {
+                server.chatTitle ?: snapshot.chatTitle
+            } else {
+                null
+            },
         )
     }
 
@@ -394,6 +403,7 @@ private fun AutomationForm.toJson(): JSONObject = JSONObject()
         putValue("model", model)
         putValue("project", project)
         putValue("chat", chat)
+        putValue("chatTitle", chatTitle)
     }
 
 private fun JSONObject.stringOrNull(key: String): String? = when (val value = opt(key)) {
@@ -423,6 +433,7 @@ private fun automationForm(row: JSONObject): AutomationForm {
         "existing_chat" -> TargetMode.ExistingChat
         else -> TargetMode.NewChat
     }
+    val chat = row.stringOrNull("chat")
     return AutomationForm(
         organization = row.optString("organization", ""),
         name = row.optString("name", ""),
@@ -432,6 +443,10 @@ private fun automationForm(row: JSONObject): AutomationForm {
         mode = mode,
         model = row.stringOrNull("model"),
         project = row.stringOrNull("project"),
-        chat = row.stringOrNull("chat"),
+        chat = chat,
+        chatTitle = if (chat.isNullOrBlank()) null else row.stringOrNull("chatTitle"),
     )
 }
+
+private fun AutomationForm.sameSavedValues(other: AutomationForm): Boolean =
+    copy(chatTitle = null) == other.copy(chatTitle = null)

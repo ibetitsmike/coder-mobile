@@ -29,6 +29,7 @@ import com.coder.agents.automations.*
 import com.coder.agents.chats.ChatSummary
 import com.coder.agents.ui.theme.CoderTheme
 import com.coder.agents.wire.Organization
+import java.time.Instant
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -79,15 +80,33 @@ internal fun automationFormChoiceText(
     savedName: String?,
     loadedNames: Map<String, String>,
     empty: Int,
+    untitled: Int? = null,
 ): AutomationReportText {
-    val loaded = id?.let(loadedNames::get)
-    val saved = if (id.isNullOrBlank()) null else savedName?.takeIf { it.isNotBlank() }
-    val name = loaded?.takeIf { it.isNotBlank() } ?: saved
+    val selectedId = id?.takeIf { it.isNotBlank() } ?: return AutomationReportText(empty)
+    val loaded = if (loadedNames.containsKey(selectedId)) loadedNames.getValue(selectedId) else null
+    val name = loaded ?: savedName
     return when {
-        !name.isNullOrBlank() -> AutomationReportText(R.string.automations_form_choice_name, listOf(name))
-        id.isNullOrBlank() -> AutomationReportText(empty)
-        else -> AutomationReportText(R.string.automations_not_available)
+        name == null -> AutomationReportText(R.string.automations_not_available)
+        name.isBlank() && untitled != null -> AutomationReportText(untitled)
+        name.isBlank() -> AutomationReportText(R.string.automations_not_available)
+        else -> AutomationReportText(R.string.automations_form_choice_name, listOf(name))
     }
+}
+
+internal fun automationFormChoiceTextForState(
+    id: String?,
+    savedName: String?,
+    loadedNames: Map<String, String>,
+    empty: Int,
+    loaded: Boolean,
+    failed: Boolean = false,
+    untitled: Int? = null,
+): AutomationReportText? {
+    val selectedId = id?.takeIf { it.isNotBlank() }
+    val known = selectedId != null && (loadedNames.containsKey(selectedId) || savedName != null)
+    if (failed && !known) return null
+    if (selectedId != null && !loaded && !known) return null
+    return automationFormChoiceText(id, savedName, loadedNames, empty, untitled)
 }
 
 internal fun automationFormResultText(
@@ -122,7 +141,7 @@ internal fun AutomationFormScreen(
     val form = editor.form
     val kind = editor.edited?.kind ?: AutomationKind.Schedule
     val creating = editor.creating
-    val editable = online && !editor.saving
+    val editable = !editor.saving
     var showProblems by rememberSaveable(editor) { mutableStateOf(false) }
     var confirmDiscard by rememberSaveable(editor) { mutableStateOf(false) }
     var organizationAttempt by remember { mutableIntStateOf(0) }
@@ -139,7 +158,7 @@ internal fun AutomationFormScreen(
     }
 
     fun save() {
-        if (!editable || !editor.changed) return
+        if (!online || !editable || !editor.changed) return
         val problems = editor.problems
         if (problems.isNotEmpty()) {
             showProblems = true
@@ -170,7 +189,7 @@ internal fun AutomationFormScreen(
         }
     }
 
-    val canAttemptSave = editable && editor.changed && (!creating ||
+    val canAttemptSave = online && editable && editor.changed && (!creating ||
         organizationState is Choices.Loaded && allowedOrganizations.isNotEmpty())
     SettingsPage(
         title = if (creating) R.string.automations_form_new_title else R.string.automations_form_edit_title,
@@ -199,17 +218,17 @@ internal fun AutomationFormScreen(
         },
     ) {
         when {
-            creating && organizationState is Choices.Loading -> {
+            creating && online && organizationState is Choices.Loading -> {
                 Box(Modifier.fillMaxWidth().padding(vertical = 32.dp), contentAlignment = Alignment.Center) {
                     CoderSpinner()
                 }
             }
-            creating && organizationState is Choices.Failed -> {
+            creating && online && organizationState is Choices.Failed -> {
                 AutomationError(stringResource(R.string.automations_form_load_failed)) {
                     organizationAttempt++
                 }
             }
-            creating && allowedOrganizations.isEmpty() -> {
+            creating && online && allowedOrganizations.isEmpty() -> {
                 Text(stringResource(R.string.automations_form_no_permission), style = CoderTheme.type.body)
             }
             else -> {
@@ -288,52 +307,61 @@ private fun AutomationScheduleFields(
     val schedule = form.schedule
     var pickingTime by rememberSaveable(editor) { mutableStateOf(false) }
     var pickingZone by rememberSaveable(editor) { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth().then(fieldModifier(FormField.Schedule)),
-        verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        ChoiceField(
-            label = stringResource(R.string.automations_form_schedule),
-            options = listOf(ScheduleChoice.Days, ScheduleChoice.Custom),
-            current = if (schedule.custom) ScheduleChoice.Custom else ScheduleChoice.Days,
-            text = { stringResource(if (it == ScheduleChoice.Custom) R.string.automations_form_custom else R.string.automations_form_days_and_time) },
-            enabled = enabled,
-            modifier = Modifier.fillMaxWidth(),
-            onSelect = { choice ->
-                val next = if (choice == ScheduleChoice.Custom) automationScheduleCustom(schedule) else automationScheduleDays(schedule)
-                editor.form = form.copy(schedule = next)
-            },
-        )
-        if (schedule.custom) {
-            AutomationTextField(
-                value = schedule.text,
-                onValueChange = { editor.form = form.copy(schedule = schedule.copy(text = it)) },
-                label = R.string.automations_form_custom,
-                placeholder = R.string.automations_form_cron_placeholder,
-                enabled = enabled,
-                error = automationFormFieldError(editor, FormField.Schedule, showProblems),
-                supporting = R.string.automations_form_cron_help,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        } else {
-            ScheduleDayChips(schedule.days, enabled = enabled) { days ->
-                editor.form = form.copy(schedule = schedule.copy(days = days))
+    Column(Modifier.fillMaxWidth().then(fieldModifier(FormField.Schedule))) {
+        ScheduleSection(R.string.automations_form_schedule, null) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                ChoiceField(
+                    label = null,
+                    options = listOf(ScheduleChoice.Days, ScheduleChoice.Custom),
+                    current = if (schedule.custom) ScheduleChoice.Custom else ScheduleChoice.Days,
+                    text = { stringResource(if (it == ScheduleChoice.Custom) R.string.automations_form_custom else R.string.automations_form_days_and_time) },
+                    enabled = enabled,
+                    modifier = Modifier.fillMaxWidth(),
+                    onSelect = { choice ->
+                        val next = if (choice == ScheduleChoice.Custom) automationScheduleCustom(schedule) else automationScheduleDays(schedule)
+                        editor.form = form.copy(schedule = next)
+                    },
+                )
+                if (schedule.custom) {
+                    AutomationTextField(
+                        value = schedule.text,
+                        onValueChange = { editor.form = form.copy(schedule = schedule.copy(text = it)) },
+                        label = R.string.automations_form_custom,
+                        placeholder = R.string.automations_form_cron_placeholder,
+                        enabled = enabled,
+                        error = automationFormFieldError(editor, FormField.Schedule, showProblems),
+                        supporting = R.string.automations_form_cron_help,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                } else {
+                    ScheduleDayChips(schedule.days, enabled = enabled) { days ->
+                        editor.form = form.copy(schedule = schedule.copy(days = days))
+                    }
+                    AutomationFormError(automationFormFieldError(editor, FormField.Schedule, showProblems))
+                }
+                SettingsGroup {
+                    if (!schedule.custom) {
+                        ValueRow(
+                            title = R.string.automations_form_time,
+                            value = timeText(schedule.time),
+                            enabled = enabled,
+                            selected = true,
+                            showChevron = true,
+                        ) { pickingTime = true }
+                        HorizontalDivider(color = CoderTheme.colors.borderDefault)
+                    }
+                    ValueRow(
+                        title = R.string.schedule_zone,
+                        value = form.zone.ifBlank { stringResource(R.string.automations_form_choose_zone) },
+                        enabled = enabled,
+                        selected = form.zone.isNotBlank(),
+                        showChevron = true,
+                        modifier = Modifier.then(fieldModifier(FormField.Zone)),
+                    ) { pickingZone = true }
+                    AutomationFormError(automationFormFieldError(editor, FormField.Zone, showProblems))
+                }
             }
-            AutomationFormError(automationFormFieldError(editor, FormField.Schedule, showProblems))
-            AutomationFormValueRow(
-                title = R.string.automations_form_time,
-                value = timeText(schedule.time),
-                enabled = enabled,
-                onClick = { pickingTime = true },
-            )
         }
-        AutomationFormValueRow(
-            title = R.string.schedule_zone,
-            value = form.zone.ifBlank { stringResource(R.string.automations_form_choose_zone) },
-            enabled = enabled,
-            selected = form.zone.isNotBlank(),
-            onClick = { pickingZone = true },
-            modifier = Modifier.then(fieldModifier(FormField.Zone)),
-        )
-        AutomationFormError(automationFormFieldError(editor, FormField.Zone, showProblems))
     }
     if (pickingTime && enabled) {
         TimeDialog(schedule.time, { pickingTime = false }) { time ->
@@ -382,128 +410,186 @@ private fun AutomationTargetFields(
         }
     }
 
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        ChoiceField(
-            label = stringResource(R.string.automations_form_target),
-            options = TargetMode.entries.toList(),
-            current = form.mode,
-            text = { stringResource(if (it == TargetMode.NewChat) R.string.automations_form_new_chat else R.string.automations_form_existing_chat) },
-            enabled = enabled,
-            modifier = Modifier.fillMaxWidth(),
-            onSelect = { editor.form = form.copy(mode = it) },
-        )
-        when (form.mode) {
-            TargetMode.NewChat -> {
-                val modelState = choices.models
-                val models = (modelState as? Choices.Loaded)?.items.orEmpty()
-                val selectedModel = models.firstOrNull { it.id == form.model }
-                val modelNames = models.associate { it.id to it.label }
-                val modelText = automationFormChoiceText(form.model, null, modelNames, R.string.automations_form_choose_model)
-                AutomationFormValueRow(
-                    title = R.string.automations_model,
-                    value = automationFormText(modelText),
-                    enabled = enabled && modelState is Choices.Loaded,
-                    selected = form.model != null,
-                    onClick = { modelOpen = true },
-                    modifier = Modifier.fillMaxWidth().then(fieldModifier(FormField.Model)),
-                )
-                when (modelState) {
-                    Choices.Loading -> CoderSpinner(size = 16.dp)
-                    is Choices.Failed -> AutomationError(stringResource(R.string.automations_form_load_failed)) {
-                        scope.launch { choices.loadTarget(form.organization) }
-                    }
-                    is Choices.Loaded -> Unit
-                }
-                AutomationFormError(automationFormFieldError(editor, FormField.Model, showProblems))
-
-                val projectState = choices.projects
-                val projects = (projectState as? Choices.Loaded)?.items.orEmpty()
-                val projectNames = projects.associate { it.id to it.name }
-                val projectText = automationFormChoiceText(form.project, null, projectNames, R.string.automations_none)
-                AutomationFormValueRow(
-                    title = R.string.automations_project,
-                    value = automationFormText(projectText),
-                    enabled = enabled && projectState is Choices.Loaded,
-                    onClick = { projectOpen = true },
-                    modifier = Modifier.fillMaxWidth().then(fieldModifier(FormField.Project)),
-                )
-                when (projectState) {
-                    Choices.Loading -> CoderSpinner(size = 16.dp)
-                    is Choices.Failed -> AutomationError(stringResource(R.string.automations_form_load_failed)) {
-                        scope.launch { choices.loadTarget(form.organization) }
-                    }
-                    is Choices.Loaded -> Unit
-                }
-                AutomationFormError(automationFormFieldError(editor, FormField.Project, showProblems))
-
-                if (modelOpen && modelState is Choices.Loaded) {
-                    ModelPickerSheet(
-                        options = models,
-                        selected = selectedModel,
-                        onModel = { id ->
-                            editor.form = editor.form.copy(model = id)
-                            modelOpen = false
-                        },
-                        onDismiss = { modelOpen = false },
+    ScheduleSection(R.string.automations_form_target, null) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            ChoiceField(
+                label = null,
+                options = TargetMode.entries.toList(),
+                current = form.mode,
+                text = { stringResource(if (it == TargetMode.NewChat) R.string.automations_form_new_chat else R.string.automations_form_existing_chat) },
+                enabled = enabled,
+                modifier = Modifier.fillMaxWidth(),
+                onSelect = { editor.form = form.copy(mode = it) },
+            )
+            when (form.mode) {
+                TargetMode.NewChat -> {
+                    val modelState = choices.models
+                    val models = (modelState as? Choices.Loaded)?.items.orEmpty()
+                    val selectedModel = models.firstOrNull { it.id == form.model }
+                    val modelNames = models.associate { it.id to it.label }
+                    val modelText = automationFormChoiceTextForState(
+                        form.model, null, modelNames, R.string.automations_form_choose_model,
+                        loaded = modelState is Choices.Loaded,
+                        failed = modelState is Choices.Failed,
                     )
+                    val projectState = choices.projects
+                    val projects = (projectState as? Choices.Loaded)?.items.orEmpty()
+                    val projectNames = projects.associate { it.id to it.name }
+                    val projectText = automationFormChoiceTextForState(
+                        form.project, null, projectNames, R.string.automations_none,
+                        loaded = projectState is Choices.Loaded,
+                        failed = projectState is Choices.Failed,
+                    )
+                    SettingsGroup {
+                        ValueRow(
+                            title = R.string.automations_model,
+                            value = modelText?.let { automationFormText(it) },
+                            enabled = enabled,
+                            selected = form.model != null,
+                            loading = online && modelState is Choices.Loading,
+                            showChevron = true,
+                            onClick = { modelOpen = true },
+                            modifier = Modifier.fillMaxWidth().then(fieldModifier(FormField.Model)),
+                        )
+                        when (modelState) {
+                            Choices.Loading -> Unit
+                            is Choices.Failed -> AutomationError(stringResource(R.string.automations_form_load_failed)) {
+                                scope.launch { choices.retryModels() }
+                            }
+                            is Choices.Loaded -> Unit
+                        }
+                        AutomationFormError(automationFormFieldError(editor, FormField.Model, showProblems))
+                        HorizontalDivider(color = CoderTheme.colors.borderDefault)
+                        ValueRow(
+                            title = R.string.automations_project,
+                            value = projectText?.let { automationFormText(it) },
+                            enabled = enabled,
+                            selected = true,
+                            loading = online && projectState is Choices.Loading,
+                            showChevron = true,
+                            onClick = { projectOpen = true },
+                            modifier = Modifier.fillMaxWidth().then(fieldModifier(FormField.Project)),
+                        )
+                        when (projectState) {
+                            Choices.Loading -> Unit
+                            is Choices.Failed -> AutomationError(stringResource(R.string.automations_form_load_failed)) {
+                                scope.launch { choices.retryProjects() }
+                            }
+                            is Choices.Loaded -> Unit
+                        }
+                        AutomationFormError(automationFormFieldError(editor, FormField.Project, showProblems))
+                    }
+
+                    if (modelOpen) {
+                        if (modelState is Choices.Loaded) {
+                            ModelPickerSheet(
+                                options = models,
+                                selected = selectedModel,
+                                onModel = { id ->
+                                    editor.form = editor.form.copy(model = id)
+                                    modelOpen = false
+                                },
+                                onDismiss = { modelOpen = false },
+                            )
+                        } else {
+                            val title = stringResource(R.string.picker_title)
+                            AgentSheet(onDismissRequest = { modelOpen = false }, modifier = Modifier.semantics { paneTitle = title }) {
+                                Text(title, Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)
+                                    .semantics { heading() }, style = CoderTheme.type.heading)
+                                AutomationChoiceState(modelState, online) { scope.launch { choices.retryModels() } }
+                            }
+                        }
+                    }
+                    if (projectOpen) {
+                        val title = stringResource(R.string.automations_project)
+                        AgentSheet(onDismissRequest = { projectOpen = false }, modifier = Modifier.semantics { paneTitle = title }) {
+                            Text(title, Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)
+                                .semantics { heading() }, style = CoderTheme.type.heading)
+                            if (projectState is Choices.Loaded) {
+                                ChoiceList(
+                                    items = listOf("" to stringResource(R.string.automations_none)) + projects.map { it.id to it.name },
+                                    selected = form.project.orEmpty(),
+                                    prompt = R.string.new_chat_project_search,
+                                    empty = R.string.new_chat_project_empty,
+                                    onPick = { id ->
+                                        editor.form = editor.form.copy(project = id.ifEmpty { null })
+                                        projectOpen = false
+                                    },
+                                )
+                            } else {
+                                AutomationChoiceState(projectState, online) { scope.launch { choices.retryProjects() } }
+                            }
+                        }
+                    }
                 }
-                if (projectOpen && projectState is Choices.Loaded) {
-                    val title = stringResource(R.string.automations_project)
-                    AgentSheet(onDismissRequest = { projectOpen = false }, modifier = Modifier.semantics { paneTitle = title }) {
-                        ChoiceList(
-                            items = listOf("" to stringResource(R.string.automations_none)) + projects.map { it.id to it.name },
-                            selected = form.project.orEmpty(),
-                            prompt = R.string.new_chat_project_search,
-                            empty = R.string.new_chat_project_empty,
+                TargetMode.ExistingChat -> {
+                    val chatState = choices.chats
+                    val chats = (chatState as? Choices.Loaded)?.items.orEmpty()
+                    val chatNames = chats.associate { it.id to it.title }
+                    val savedChat = form.chatTitle ?: (automation?.target as? AutomationTarget.ExistingChat)
+                        ?.takeIf { it.id == form.chat && it.readable }?.title
+                    val chatText = automationFormChoiceTextForState(
+                        form.chat, savedChat, chatNames, R.string.automations_form_choose_chat,
+                        loaded = chatState is Choices.Loaded,
+                        failed = chatState is Choices.Failed,
+                        untitled = R.string.automations_form_untitled_chat,
+                    )
+                    SettingsGroup {
+                        ValueRow(
+                            title = R.string.automations_form_existing_chat,
+                            value = chatText?.let { automationFormText(it) },
+                            enabled = enabled,
+                            selected = form.chat != null,
+                            loading = online && chatState is Choices.Loading,
+                            showChevron = true,
+                            onClick = { chatOpen = true },
+                            modifier = Modifier.fillMaxWidth().then(fieldModifier(FormField.Chat)),
+                        )
+                        AutomationFormError(automationFormFieldError(editor, FormField.Chat, showProblems))
+                        if (chatState is Choices.Failed && !chatOpen) {
+                            AutomationError(stringResource(R.string.automations_form_load_failed)) {
+                                scope.launch { choices.loadChats(form.organization, chatSearch) }
+                            }
+                        }
+                    }
+                    Text(stringResource(R.string.automations_form_keeps_target), style = CoderTheme.type.bodySmall,
+                        color = CoderTheme.colors.contentSecondary)
+                    if (chatOpen) {
+                        AutomationChatSheet(
+                            choices = choices,
+                            search = chatSearch,
+                            onSearch = { chatSearch = it },
+                            selected = form.chat,
+                            online = online,
+                            enabled = enabled,
                             onPick = { id ->
-                                editor.form = editor.form.copy(project = id.ifEmpty { null })
-                                projectOpen = false
+                                editor.form = editor.form.withChat(id, chats.firstOrNull { it.id == id }?.title)
+                                chatOpen = false
                             },
+                            onDismiss = { chatOpen = false },
+                            onRetry = { scope.launch { choices.loadChats(form.organization, chatSearch) } },
+                            onMore = { scope.launch { choices.loadMoreChats() } },
                         )
                     }
                 }
             }
-            TargetMode.ExistingChat -> {
-                val chatState = choices.chats
-                val chats = (chatState as? Choices.Loaded)?.items.orEmpty()
-                val chatNames = chats.associate { it.id to it.title }
-                val savedChat = (automation?.target as? AutomationTarget.ExistingChat)
-                    ?.takeIf { it.id == form.chat }?.title?.ifBlank { null }
-                val chatText = automationFormChoiceText(form.chat, savedChat, chatNames, R.string.automations_form_choose_chat)
-                AutomationFormValueRow(
-                    title = R.string.automations_form_existing_chat,
-                    value = automationFormText(chatText),
-                    enabled = enabled,
-                    selected = form.chat != null,
-                    onClick = { chatOpen = true },
-                    modifier = Modifier.fillMaxWidth().then(fieldModifier(FormField.Chat)),
-                )
-                AutomationFormError(automationFormFieldError(editor, FormField.Chat, showProblems))
-                Text(stringResource(R.string.automations_form_keeps_target), style = CoderTheme.type.bodySmall,
-                    color = CoderTheme.colors.contentSecondary)
-                if (chatState is Choices.Failed && !chatOpen) {
-                    AutomationError(stringResource(R.string.automations_form_load_failed)) {
-                        scope.launch { choices.loadChats(form.organization, chatSearch) }
-                    }
-                }
-                if (chatOpen) {
-                    AutomationChatSheet(
-                        choices = choices,
-                        search = chatSearch,
-                        onSearch = { chatSearch = it },
-                        selected = form.chat,
-                        enabled = enabled,
-                        onPick = { id ->
-                            editor.form = editor.form.copy(chat = id)
-                            chatOpen = false
-                        },
-                        onDismiss = { chatOpen = false },
-                        onRetry = { scope.launch { choices.loadChats(form.organization, chatSearch) } },
-                        onMore = { scope.launch { choices.loadMoreChats() } },
-                    )
-                }
-            }
         }
+    }
+}
+
+@Composable
+private fun AutomationChoiceState(state: Choices<*>, online: Boolean = true, onRetry: () -> Unit) {
+    when (state) {
+        Choices.Loading -> if (online) {
+            Box(Modifier.fillMaxWidth().heightIn(min = 96.dp), contentAlignment = Alignment.Center) {
+                CoderSpinner()
+            }
+        } else {
+            Text(stringResource(R.string.offline_action), style = CoderTheme.type.bodySmall,
+                color = CoderTheme.colors.contentSecondary)
+        }
+        is Choices.Failed -> AutomationError(stringResource(R.string.automations_form_load_failed), onRetry)
+        is Choices.Loaded -> Unit
     }
 }
 
@@ -513,6 +599,7 @@ private fun AutomationChatSheet(
     search: String,
     onSearch: (String) -> Unit,
     selected: String?,
+    online: Boolean,
     enabled: Boolean,
     onPick: (String) -> Unit,
     onDismiss: () -> Unit,
@@ -526,8 +613,13 @@ private fun AutomationChatSheet(
         SearchField(search, onSearch, stringResource(R.string.automations_form_search_chats),
             Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         when (val state = choices.chats) {
-            Choices.Loading -> Box(Modifier.fillMaxWidth().heightIn(min = 96.dp), contentAlignment = Alignment.Center) {
-                CoderSpinner()
+            Choices.Loading -> if (online) {
+                Box(Modifier.fillMaxWidth().heightIn(min = 96.dp), contentAlignment = Alignment.Center) {
+                    CoderSpinner()
+                }
+            } else {
+                Text(stringResource(R.string.offline_action), style = CoderTheme.type.bodySmall,
+                    color = CoderTheme.colors.contentSecondary)
             }
             is Choices.Failed -> AutomationError(stringResource(R.string.automations_form_load_failed), onRetry)
             is Choices.Loaded -> {
@@ -549,7 +641,7 @@ private fun AutomationChatSheet(
                     if (choices.moreChats) item {
                         TextButton(onClick = onMore, enabled = enabled && !choices.loadingMore,
                             modifier = Modifier.fillMaxWidth()) {
-                            if (choices.loadingMore) CoderSpinner(size = 16.dp, label = null)
+                            if (choices.loadingMore && online) CoderSpinner(size = 16.dp, label = null)
                             else Text(stringResource(R.string.automations_form_more))
                         }
                     }
@@ -567,8 +659,10 @@ private fun AutomationChatRow(chat: ChatSummary, selected: Boolean, enabled: Boo
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(chat.title, style = CoderTheme.type.listTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(chat.id, style = CoderTheme.type.caption, color = CoderTheme.colors.contentSecondary)
+            Text(chat.title.ifBlank { stringResource(R.string.automations_form_untitled_chat) },
+                style = CoderTheme.type.listTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(relativeTime(chat.updatedAt, Instant.now()), style = CoderTheme.type.caption,
+                color = CoderTheme.colors.contentSecondary)
         }
         if (selected) Icon(painterResource(R.drawable.ic_check), null)
     }
@@ -578,19 +672,21 @@ private fun AutomationChatRow(chat: ChatSummary, selected: Boolean, enabled: Boo
 private fun AutomationEventDetails(automation: Automation?) {
     if (automation == null) return
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(stringResource(R.string.automations_event), style = CoderTheme.type.listTitle)
+        Text(stringResource(R.string.automations_event), Modifier.semantics { heading() },
+            style = CoderTheme.type.listTitle)
         Text(automationScheduleLine(automation), style = CoderTheme.type.body)
-        Text(stringResource(R.string.automations_target), style = CoderTheme.type.listTitle)
-        when (val target = automation.target) {
-            is AutomationTarget.NewChat -> Text(stringResource(R.string.automations_new_chat), style = CoderTheme.type.body)
-            is AutomationTarget.ExistingChat -> Text(
-                if (target.readable) target.title else stringResource(R.string.automations_cannot_see_chat),
-                style = CoderTheme.type.body,
-            )
-            AutomationTarget.Unknown -> Text(stringResource(R.string.automations_unknown_target), style = CoderTheme.type.body)
+        ScheduleSection(R.string.automations_target, null) {
+            when (val target = automation.target) {
+                is AutomationTarget.NewChat -> Text(stringResource(R.string.automations_new_chat), style = CoderTheme.type.body)
+                is AutomationTarget.ExistingChat -> Text(
+                    if (target.readable) target.title else stringResource(R.string.automations_cannot_see_chat),
+                    style = CoderTheme.type.body,
+                )
+                AutomationTarget.Unknown -> Text(stringResource(R.string.automations_unknown_target), style = CoderTheme.type.body)
+            }
+            Text(stringResource(R.string.automations_form_event_locked), style = CoderTheme.type.bodySmall,
+                color = CoderTheme.colors.contentSecondary)
         }
-        Text(stringResource(R.string.automations_form_event_locked), style = CoderTheme.type.bodySmall,
-            color = CoderTheme.colors.contentSecondary)
     }
 }
 
@@ -656,33 +752,13 @@ private fun AutomationFormError(message: String?) {
 }
 
 @Composable
-private fun AutomationFormValueRow(
-    title: Int,
-    value: String,
-    enabled: Boolean,
-    selected: Boolean = true,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier.fillMaxWidth().selectable(selected, enabled = enabled, role = Role.Button, onClick = onClick)
-            .heightIn(min = 56.dp).padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text(stringResource(title), style = CoderTheme.type.body)
-        Text(value, Modifier.weight(1f), style = CoderTheme.type.body,
-            color = if (selected) CoderTheme.colors.contentPrimary else CoderTheme.colors.contentSecondary,
-            textAlign = androidx.compose.ui.text.style.TextAlign.End,
-            maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
-        Icon(painterResource(R.drawable.ic_conversation_chevron), null, Modifier.size(16.dp),
-            tint = CoderTheme.colors.contentSecondary)
-    }
-}
-
-@Composable
 private fun automationFormText(message: AutomationReportText): String =
     stringResource(message.resource, *message.args.toTypedArray())
+
+internal fun automationFormReportIcon(result: SaveResult): Int = when (result) {
+    SaveResult.NotYet, SaveResult.MayExist, SaveResult.Lost -> R.drawable.ic_warning
+    else -> R.drawable.ic_cross
+}
 
 @Composable
 private fun AutomationFormReport(result: SaveResult, message: AutomationReportText) {
@@ -694,7 +770,7 @@ private fun AutomationFormReport(result: SaveResult, message: AutomationReportTe
     Row(Modifier.fillMaxWidth().background(CoderTheme.colors.surfaceSecondary, RoundedCornerShape(12.dp))
         .padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Icon(painterResource(R.drawable.ic_cross), null, Modifier.size(18.dp), tint = tone)
+        Icon(painterResource(automationFormReportIcon(result)), null, Modifier.size(18.dp), tint = tone)
         Text(automationFormText(message), Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
             style = CoderTheme.type.bodySmall, color = tone)
     }

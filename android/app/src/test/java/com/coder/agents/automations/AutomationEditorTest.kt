@@ -630,4 +630,66 @@ class AutomationEditorTest {
         assertEquals("{\"name\":\"New\"}", body(server.requests.single()))
     }
 
+
+    @Test fun `chat title is saved and restored`() = runTest {
+        val server = Server()
+        val start = AutomationForm.new("org", "UTC").copy(
+            name = "Name", prompt = "Prompt", mode = TargetMode.ExistingChat,
+            chat = "chat", chatTitle = "Chosen chat",
+        )
+        val editor = AutomationEditor(feed(server), server::send, backgroundScope, start)
+        val text = editor.saved()
+        val restored = requireNotNull(AutomationEditor.restore(text, feed(server), server::send, backgroundScope))
+        assertEquals(start, restored.form)
+        assertEquals("Chosen chat", JSONObject(text).getJSONObject("form").getString("chatTitle"))
+        assertTrue(server.requests.isEmpty())
+    }
+
+    @Test fun `chat title alone does not change a new form`() = runTest {
+        val server = Server()
+        val start = AutomationForm.new("org", "UTC").copy(
+            name = "Name", prompt = "Prompt", mode = TargetMode.ExistingChat,
+            chat = "chat", chatTitle = "Chosen chat",
+        )
+        val editor = AutomationEditor(feed(server), server::send, backgroundScope, start)
+        editor.form = editor.form.copy(chatTitle = "Another title")
+        assertFalse(editor.changed)
+        editor.save()
+        runCurrent()
+        assertTrue(server.requests.isEmpty())
+    }
+
+    @Test fun `chat title alone does not change an edited form`() = runTest {
+        val server = Server()
+        val original = automation(row(targetMode = "existing_chat", chat = "chat"))
+        val start = AutomationForm.of(original)
+        val editor = AutomationEditor(
+            feed(server), server::send, backgroundScope, start,
+            Edited(AutomationRef(original.organizationId, original.id), original.kind, original.enabled, original.ownerId),
+        )
+        editor.form = editor.form.copy(chatTitle = "Another title")
+        assertFalse(editor.changed)
+        editor.save()
+        runCurrent()
+        assertTrue(server.requests.isEmpty())
+    }
+
+    @Test fun `chat title is not sent and is cleared with the chat`() {
+        val original = AutomationForm.new("org", "UTC").copy(
+            name = "Name", prompt = "Prompt", mode = TargetMode.ExistingChat,
+            chat = "chat", chatTitle = "Old title",
+        )
+        val chosen = original.withChat("chat", "Chosen chat")
+        assertFalse(chosen.createBody().has("chatTitle"))
+        assertFalse(chosen.copy(name = "New").changes(original, AutomationKind.Schedule).has("chatTitle"))
+        assertNull(chosen.withChat(null).chatTitle)
+        assertNull(chosen.inOrganization("other").chatTitle)
+
+        val blankRow = row(targetMode = "existing_chat", chat = "chat")
+        blankRow.getJSONObject("target_chat").put("title", "")
+        assertEquals("", AutomationForm.of(automation(blankRow)).chatTitle)
+        val unreadableRow = row(targetMode = "existing_chat", chat = null).apply { remove("target_chat") }
+        assertNull(AutomationForm.of(automation(unreadableRow)).chatTitle)
+    }
+
 }
