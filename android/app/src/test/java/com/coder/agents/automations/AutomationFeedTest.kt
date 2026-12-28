@@ -892,4 +892,82 @@ class AutomationFeedTest {
         check.join()
     }
 
+
+    @Test fun `reload reads again after a pass read the organization`() = runTest {
+        val secondGate = CompletableDeferred<Unit>()
+        val listRequests = mutableListOf<Request>()
+        var blockSecond = false
+        var firstCalls = 0
+        val send: suspend (Request) -> String = { request ->
+            when (request.url.encodedPath) {
+                "/api/v2/authcheck" -> accessAnswer(request)
+                path(first.id) -> {
+                    listRequests += request
+                    firstCalls++
+                    rows(row("first-$firstCalls", first.id))
+                }
+                path(second.id) -> {
+                    listRequests += request
+                    if (blockSecond) secondGate.await()
+                    rows(row("second", second.id))
+                }
+                else -> error(request.url.toString())
+            }
+        }
+        val feed = feed(listOf(first, second), send)
+        feed.refresh()
+        assertEquals(1, firstCalls)
+
+        blockSecond = true
+        val refresh = backgroundScope.launch { feed.refresh() }
+        runCurrent()
+        assertEquals(2, firstCalls)
+        val reloading = backgroundScope.launch { feed.reload(first.id) }
+        runCurrent()
+        assertEquals(2, firstCalls)
+        secondGate.complete(Unit)
+        refresh.join()
+        reloading.join()
+        runCurrent()
+
+        assertEquals(3, firstCalls)
+        assertEquals(3, listRequests.count { it.url.encodedPath == path(first.id) })
+        assertEquals("first-3", feed.rows.single { it.organizationId == first.id }.id)
+    }
+
+    @Test fun `reload follows a replacement pass`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val listRequests = mutableListOf<Request>()
+        var block = false
+        val send: suspend (Request) -> String = { request ->
+            when (request.url.encodedPath) {
+                "/api/v2/authcheck" -> accessAnswer(request)
+                path(first.id) -> {
+                    listRequests += request
+                    if (block && request.url.queryParameter("q") == null) gate.await()
+                    if (request.url.queryParameter("q") == "new") rows(row("new", first.id))
+                    else rows(row("old", first.id))
+                }
+                else -> error(request.url.toString())
+            }
+        }
+        val feed = feed(listOf(first), send)
+        feed.refresh()
+
+        block = true
+        val oldRefresh = backgroundScope.launch { feed.refresh() }
+        runCurrent()
+        feed.filter = AutomationFilter(search = "new")
+        val reloading = backgroundScope.launch { feed.reload(first.id) }
+        runCurrent()
+        gate.complete(Unit)
+        oldRefresh.join()
+        reloading.join()
+        runCurrent()
+
+        assertEquals("new", listRequests.last().url.queryParameter("q"))
+        assertEquals(listOf("new"), feed.rows.map { it.id })
+    }
+
+
 }

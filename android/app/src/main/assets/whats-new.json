@@ -6,6 +6,12 @@
     "try": "Open a chat, then its overview."
   },
   {
+    "number": 9,
+    "date": "2026-12-28",
+    "text": "Create automations and change them.",
+    "try": "Open Settings, then Automations, and tap the plus."
+  },
+  {
     "number": 8,
     "date": "2026-12-28",
     "text": "Run an automation now, pause it or delete it.",

@@ -19,6 +19,7 @@ internal sealed interface ActResult {
     data class SeenRun(val run: AutomationRun) : ActResult
     data object MayHaveRun : ActResult
     data class Did(val act: Act) : ActResult
+    data class SavedWithout(val missing: Set<FormField>, val paused: Boolean) : ActResult
     data class NotDone(
         val act: Act,
         val message: String? = null,

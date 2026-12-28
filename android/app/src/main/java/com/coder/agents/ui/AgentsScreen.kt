@@ -63,6 +63,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -76,6 +77,17 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
     val host = if (demo) stringResource(R.string.demo_deployment) else account.host
     val origin = account.origin.takeUnless { demo }
     val conversation = selection.chatId?.let(signedIn::conversation)
+    LaunchedEffect(signedIn.automationForms) {
+        val forms = signedIn.automationForms ?: return@LaunchedEffect
+        val saved = selection.automationForm
+        if (saved != null && forms.open == null) {
+            forms.restore(saved)
+            if (forms.open == null) selection.automationForm = null
+        }
+        snapshotFlow { forms.open?.saved() }.collect { value ->
+            selection.automationForm = value
+        }
+    }
     DisposableEffect(conversation) {
         conversation?.let { it.windows++ }
         onDispose { conversation?.let { it.windows-- } }

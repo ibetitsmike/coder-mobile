@@ -21,7 +21,8 @@ internal data class Edited(
     val kind: AutomationKind,
     val enabled: Boolean,
     // Needed for access invalidation when a restored edit has no Automation row.
-    val owner: String? = null,
+    val owner: String,
+    val targetKnown: Boolean = true,
 )
 
 internal sealed interface SaveResult {
@@ -50,11 +51,19 @@ internal class AutomationEditor(
     start: AutomationForm,
     edited: Edited? = null,
 ) {
-    private var edited by mutableStateOf(edited)
-    private var starting by mutableStateOf(start)
+    private val initialEdited = edited?.let { current ->
+        current.copy(targetKnown = current.targetKnown && start.targetKnown)
+    }
+    private val initialForm = start.copy(
+        targetKnown = start.targetKnown && (initialEdited?.targetKnown ?: true),
+    )
+    var edited by mutableStateOf(initialEdited)
+        private set
+    val creating: Boolean = initialEdited == null
+    private var starting by mutableStateOf(initialForm)
     private val errorsState = mutableStateOf<Map<FormField, String>>(emptyMap())
 
-    private val formState = mutableStateOf(start)
+    private val formState = mutableStateOf(initialForm)
     var form: AutomationForm
         get() = formState.value
         set(value) {
@@ -72,13 +81,20 @@ internal class AutomationEditor(
     var saving by mutableStateOf(false)
         private set
 
+    var unsureCreate by mutableStateOf(false)
+        private set
+
     var result by mutableStateOf<SaveResult?>(null)
         private set
 
     val changed: Boolean
         get() {
             val current = edited
-            return if (current == null) form != starting else form.changes(starting, current.kind).length() > 0
+            return if (current == null) {
+                !form.sameSavedValues(starting)
+            } else {
+                form.changes(starting, current.kind).length() > 0
+            }
         }
 
     fun save() {
@@ -93,9 +109,10 @@ internal class AutomationEditor(
         val body = if (existing == null) snapshot.createBody() else {
             snapshot.changes(before, existing.kind)
         }
-        if (existing == null && snapshot == before) return
+        if (existing == null && snapshot.sameSavedValues(before)) return
         if (existing != null && body.length() == 0) return
         if (problemsFor(snapshot, before, existing).isNotEmpty()) return
+        if (existing == null) unsureCreate = true
         saving = true
         result = null
         errorsState.value = emptyMap()
@@ -106,13 +123,13 @@ internal class AutomationEditor(
                 val request = if (existing == null) requests.create(body) else requests.edit(existing.ref.id, body)
                 val answer = send(request)
                 val updated = decodeAutomation(JSONObject(answer)) ?: throw JSONException("Invalid automation")
-                saved(existing, body, updated)
+                saved(existing, snapshot, body, updated)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: HttpFailure) {
                 result = failed(existing, snapshot, body, e)
             } catch (_: Exception) {
-                result = uncertain(existing, body)
+                result = uncertain(existing, snapshot, body)
             }
         }
         job.invokeOnCompletion { saving = false }
@@ -121,12 +138,14 @@ internal class AutomationEditor(
 
     private fun saved(
         before: Edited?,
+        snapshot: AutomationForm,
         sent: JSONObject,
         updated: Automation,
     ) {
         if (before == null) {
-            // A create answer is not a list row until the feed's next refresh.
-            refreshLater()
+            // A create answer is not a list row until the feed has read it again.
+            unsureCreate = false
+            refreshLater(snapshot.organization)
         } else {
             feed.replace(updated)
         }
@@ -136,15 +155,51 @@ internal class AutomationEditor(
             updated.kind,
             updated.enabled,
             updated.ownerId,
+            updated.target !is AutomationTarget.Unknown,
         )
         starting = AutomationForm.of(updated)
+        formState.value = reconcileForm(snapshot, sent, updated)
         result = SaveResult.Saved(updated, missing, before?.enabled == true && !updated.enabled)
     }
 
-    private fun refreshLater() {
+    // Keep local values only for fields included in the request. Other fields
+    // may have changed on the server while the answer was lost.
+    private fun reconcileForm(
+        snapshot: AutomationForm,
+        sent: JSONObject,
+        updated: Automation,
+    ): AutomationForm {
+        val server = AutomationForm.of(updated)
+        val mode = if (sent.has("target_mode")) snapshot.mode else server.mode
+        return snapshot.copy(
+            organization = if (sent.has("organization_id")) snapshot.organization else server.organization,
+            name = if (sent.has("name")) snapshot.name else server.name,
+            prompt = if (sent.has("prompt")) snapshot.prompt else server.prompt,
+            schedule = if (sent.has("schedule_cron")) snapshot.schedule else server.schedule,
+            zone = if (sent.has("schedule_time_zone")) snapshot.zone else server.zone,
+            mode = mode,
+            model = if (mode == TargetMode.NewChat) {
+                if (sent.has("new_chat_model_config_id")) snapshot.model else server.model
+            } else snapshot.model,
+            project = if (mode == TargetMode.NewChat) {
+                if (sent.has("project_id")) snapshot.project else server.project
+            } else snapshot.project,
+            chat = if (mode == TargetMode.ExistingChat) {
+                if (sent.has("target_chat_id")) snapshot.chat else server.chat
+            } else snapshot.chat,
+            chatTitle = if (mode == TargetMode.ExistingChat) {
+                server.chatTitle ?: snapshot.chatTitle
+            } else {
+                null
+            },
+            targetKnown = updated.target !is AutomationTarget.Unknown,
+        )
+    }
+
+    private fun refreshLater(organization: String) {
         scope.launch {
             try {
-                feed.refresh()
+                feed.reload(organization)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -163,12 +218,14 @@ internal class AutomationEditor(
             add(FormField.Prompt)
             add(FormField.Schedule)
             add(FormField.Zone)
-            when (snapshot.mode) {
-                TargetMode.NewChat -> {
-                    add(FormField.Model)
-                    add(FormField.Project)
+            if (snapshot.targetKnown && current?.targetKnown != false) {
+                when (snapshot.mode) {
+                    TargetMode.NewChat -> {
+                        add(FormField.Model)
+                        add(FormField.Project)
+                    }
+                    TargetMode.ExistingChat -> add(FormField.Chat)
                 }
-                TargetMode.ExistingChat -> add(FormField.Chat)
             }
         }
         AutomationKind.Event, AutomationKind.Unknown -> setOf(FormField.Name, FormField.Prompt)
@@ -224,10 +281,7 @@ internal class AutomationEditor(
     }
 
     private fun forgetAccess(edited: Edited) {
-        val owner = edited.owner ?: feed.version(edited.ref)?.ownerId ?: feed.rows.firstOrNull {
-            it.organizationId == edited.ref.organization && it.id == edited.ref.id
-        }?.ownerId
-        if (owner != null) feed.forgetAccess(owner, edited.ref.organization)
+        feed.forgetAccess(feed.pair(edited.owner, edited.ref.organization))
     }
 
     private suspend fun failed(
@@ -236,11 +290,12 @@ internal class AutomationEditor(
         sent: JSONObject,
         failure: HttpFailure,
     ): SaveResult? {
+        if (before == null && failure.status in 400..499) unsureCreate = false
         if (failure.status == 403 && before != null) forgetAccess(before)
         if (failure.status == 400 && (failure.validations > 0 || failure.fields.isNotEmpty())) {
             return validationFailure(snapshot, before, failure)
         }
-        if (failure.status !in 400..499) return uncertain(before, sent)
+        if (failure.status !in 400..499) return uncertain(before, snapshot, sent)
         if (before == null && failure.status == 404) return SaveResult.Unavailable
         if (before != null) {
             val found = readAutomationAgain(feed, before.ref)
@@ -259,10 +314,11 @@ internal class AutomationEditor(
 
     private suspend fun uncertain(
         before: Edited?,
+        snapshot: AutomationForm,
         sent: JSONObject,
     ): SaveResult {
         if (before == null) {
-            refreshLater()
+            refreshLater(snapshot.organization)
             return SaveResult.MayExist
         }
         val found = readAutomationAgain(feed, before.ref) ?: return SaveResult.Lost
@@ -279,8 +335,10 @@ internal class AutomationEditor(
             updated.kind,
             updated.enabled,
             updated.ownerId,
+            updated.target !is AutomationTarget.Unknown,
         )
         starting = AutomationForm.of(updated)
+        formState.value = reconcileForm(snapshot, sent, updated)
         if (missing.isNotEmpty()) return SaveResult.NotYet
         return SaveResult.Saved(updated, missing, before.enabled && !updated.enabled)
     }
@@ -298,19 +356,22 @@ internal class AutomationEditor(
         if (before.chat != after.chat || before.mode != after.mode) add(FormField.Chat)
     }
 
-    fun saved(): String {
+    fun saved(): String? {
+        if (result is SaveResult.Saved) return null
         val originalRow = edited?.let { current ->
             JSONObject()
                 .put("organization", current.ref.organization)
                 .put("id", current.ref.id)
                 .put("kind", current.kind.name)
                 .put("enabled", current.enabled)
-                .apply { current.owner?.let { put("owner", it) } }
+                .put("owner", current.owner)
+                .put("targetKnown", current.targetKnown)
         } ?: JSONObject.NULL
         return JSONObject()
             .put("form", form.toJson())
             .put("initial", starting.toJson())
             .put("original", originalRow)
+            .put("unsureCreate", unsureCreate)
             .toString()
     }
 
@@ -329,11 +390,18 @@ internal class AutomationEditor(
                 val ref = AutomationRef(row.getString("organization"), row.getString("id"))
                 val kind = AutomationKind.entries.firstOrNull { it.name == row.getString("kind") }
                     ?: throw JSONException("Invalid automation kind")
-                val owner = row.stringOrNull("owner") ?: feed.version(ref)?.ownerId
-                Edited(ref, kind, row.getBoolean("enabled"), owner)
+                val owner = row.getString("owner")
+                Edited(ref, kind, row.getBoolean("enabled"), owner, row.optBoolean("targetKnown", true))
             }
-            val editor = AutomationEditor(feed, send, scope, restored, current)
-            editor.starting = initial
+            val targetKnown = restored.targetKnown && initial.targetKnown && (current?.targetKnown ?: true)
+            val editor = AutomationEditor(
+                feed, send, scope, restored.copy(targetKnown = targetKnown), current,
+            )
+            editor.starting = initial.copy(targetKnown = initial.targetKnown && targetKnown)
+            if (editor.creating && saved.optBoolean("unsureCreate", false)) {
+                editor.unsureCreate = true
+                editor.result = SaveResult.MayExist
+            }
             if (current != null && feed.removed(current.ref)) editor.result = SaveResult.Gone
             editor
         } catch (_: Exception) {
@@ -359,10 +427,12 @@ private fun AutomationForm.toJson(): JSONObject = JSONObject()
     .put("schedule", schedule.toJson())
     .put("zone", zone)
     .put("mode", mode.wire)
+    .put("targetKnown", targetKnown)
     .apply {
         putValue("model", model)
         putValue("project", project)
         putValue("chat", chat)
+        putValue("chatTitle", chatTitle)
     }
 
 private fun JSONObject.stringOrNull(key: String): String? = when (val value = opt(key)) {
@@ -392,6 +462,7 @@ private fun automationForm(row: JSONObject): AutomationForm {
         "existing_chat" -> TargetMode.ExistingChat
         else -> TargetMode.NewChat
     }
+    val chat = row.stringOrNull("chat")
     return AutomationForm(
         organization = row.optString("organization", ""),
         name = row.optString("name", ""),
@@ -401,6 +472,11 @@ private fun automationForm(row: JSONObject): AutomationForm {
         mode = mode,
         model = row.stringOrNull("model"),
         project = row.stringOrNull("project"),
-        chat = row.stringOrNull("chat"),
+        chat = chat,
+        chatTitle = if (chat.isNullOrBlank()) null else row.stringOrNull("chatTitle"),
+        targetKnown = row.optBoolean("targetKnown", true),
     )
 }
+
+private fun AutomationForm.sameSavedValues(other: AutomationForm): Boolean =
+    copy(chatTitle = null) == other.copy(chatTitle = null)

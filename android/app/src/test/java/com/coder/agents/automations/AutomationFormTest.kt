@@ -176,4 +176,30 @@ class AutomationFormTest {
             assertEquals(organization, check.getJSONObject("object").getString("organization_id"))
         }
     }
+
+    @Test fun `an unknown target never sends target fields`() {
+        val original = validForm().copy(targetKnown = false, model = null, project = null)
+        assertTrue(original.problems(AutomationKind.Schedule).isEmpty())
+        val changed = original.copy(
+            name = "New",
+            prompt = "Changed",
+            schedule = ScheduleEntry.of("0 10 * * 1-5"),
+            zone = "Europe/London",
+        )
+        val changes = changed.changes(original, AutomationKind.Schedule)
+        assertEquals(
+            setOf("name", "prompt", "schedule_cron", "schedule_time_zone"),
+            changes.keys().asSequence().toSet(),
+        )
+        assertFalse(changes.has("target_mode"))
+
+        val create = original.createBody()
+        assertEquals(
+            setOf("name", "prompt", "schedule_cron", "schedule_time_zone"),
+            create.keys().asSequence().toSet(),
+        )
+        assertFalse(create.has("target_mode"))
+    }
+
+
 }
