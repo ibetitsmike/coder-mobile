@@ -75,6 +75,7 @@ import com.coder.agents.terminal.TerminalHost
 import com.coder.agents.terminal.TerminalTarget
 import com.coder.agents.terminal.newSessionId
 import com.coder.agents.ui.PreviewProfiles
+import com.coder.agents.wire.Organization
 import com.coder.agents.wire.decodeOrganizations
 import com.coder.agents.workspaces.DefaultScheduleModel
 import com.coder.agents.workspaces.Workspace
@@ -133,6 +134,23 @@ internal class Home(
 
 internal fun automationsOffered(experiments: Set<Any>?, hasFeed: Boolean): Boolean =
     experiments?.contains("chat-automations") == true && hasFeed
+
+internal suspend fun automationOrganizations(session: Session): List<Organization> =
+    decodeOrganizations(session.get(NewChatRequests(session.account.origin).organizations))
+
+internal suspend fun automationCreateOrganizations(
+    session: Session,
+    feed: AutomationFeed,
+    viewer: String,
+): List<Organization> {
+    val organizations = feed.organizations
+    val available = if (organizations.isEmpty()) automationOrganizations(session) else organizations
+    if (available.isEmpty()) return emptyList()
+    val answer = JSONObject(session.request(
+        automationCanCreate(session.account.origin, viewer, available.map { it.id }),
+    ))
+    return available.filter { answer.optBoolean("$viewer:${it.id}:create") }
+}
 
 internal class SignedIn(
     val session: Session,
@@ -196,9 +214,7 @@ internal class SignedIn(
     val automations: AutomationFeed? = if (session.demo == null) AutomationFeed(
         session.account.origin,
         send = session::request,
-        organizations = {
-            decodeOrganizations(session.get(NewChatRequests(session.account.origin).organizations))
-        },
+        organizations = { automationOrganizations(session) },
     ) else null
     val automationActs: AutomationActs? = automations?.let {
         AutomationActs(it, send = session::request, scope = scope)
@@ -264,13 +280,7 @@ internal class SignedIn(
             send = session::request,
             scope = scope,
             viewer = viewer,
-            canCreate = {
-                val organizations = feed.organizations
-                val answer = JSONObject(session.request(
-                    automationCanCreate(origin, viewer, organizations.map { it.id }),
-                ))
-                organizations.filter { answer.optBoolean("$viewer:${it.id}:create") }
-            },
+            canCreate = { automationCreateOrganizations(session, feed, viewer) },
             models = { organization ->
                 ModelCatalog.decode(session.get(origin.models(organization)), organization,
                     includeUnavailable = false)

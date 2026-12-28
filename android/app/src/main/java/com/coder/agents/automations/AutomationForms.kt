@@ -78,15 +78,14 @@ internal class AutomationForms(
     }
 
     suspend fun loadCreateOrganizations(online: Boolean = true) {
-        createOrganizations = null
         if (!online) return
-        if (feed.organizations.isEmpty() && feed.organizationsFailure == null) feed.refresh()
-        createOrganizations = try {
+        val answer = try {
             canCreate()
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            emptyList()
+            null
         }
+        if (answer != null) createOrganizations = answer
     }
 }

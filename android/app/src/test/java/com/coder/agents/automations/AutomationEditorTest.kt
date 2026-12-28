@@ -597,7 +597,7 @@ class AutomationEditorTest {
         assertNull(forms.choices)
     }
 
-    @Test fun `create permission is cleared before it is loaded again`() = runTest {
+    @Test fun `create permission is kept while it is loaded again`() = runTest {
         val server = Server()
         val feed = feed(server)
         feed.refresh()
@@ -616,14 +616,14 @@ class AutomationEditorTest {
 
         val reloading = backgroundScope.launch { forms.loadCreateOrganizations() }
         runCurrent()
-        assertNull(forms.createOrganizations)
+        assertEquals(listOf(organization), forms.createOrganizations)
         gate.complete(Unit)
         reloading.join()
         assertEquals(listOf(organization), forms.createOrganizations)
         assertEquals(2, calls)
     }
 
-    @Test fun `create permission is cleared when reloading fails`() = runTest {
+    @Test fun `create permission is kept when reloading fails`() = runTest {
         val server = Server()
         var calls = 0
         val forms = AutomationForms(feed(server), server::send, backgroundScope, canCreate = {
@@ -633,11 +633,11 @@ class AutomationEditorTest {
         forms.loadCreateOrganizations()
         assertEquals(listOf(organization), forms.createOrganizations)
         forms.loadCreateOrganizations()
-        assertEquals(emptyList<Organization>(), forms.createOrganizations)
+        assertEquals(listOf(organization), forms.createOrganizations)
         assertEquals(2, calls)
     }
 
-    @Test fun `offline create permission load clears without requesting`() = runTest {
+    @Test fun `offline create permission load keeps without requesting`() = runTest {
         val server = Server()
         var calls = 0
         val forms = AutomationForms(feed(server), server::send, backgroundScope, canCreate = {
@@ -647,8 +647,22 @@ class AutomationEditorTest {
         forms.loadCreateOrganizations()
         assertEquals(listOf(organization), forms.createOrganizations)
         forms.loadCreateOrganizations(online = false)
-        assertNull(forms.createOrganizations)
+        assertEquals(listOf(organization), forms.createOrganizations)
         assertEquals(1, calls)
+    }
+
+    @Test fun `create permission load does not refresh an empty feed`() = runTest {
+        val server = Server()
+        val feed = AutomationFeed(origin, send = server::send, organizations = { emptyList() })
+        var calls = 0
+        val forms = AutomationForms(feed, server::send, backgroundScope, canCreate = {
+            calls++
+            listOf(organization)
+        })
+        forms.loadCreateOrganizations()
+        assertEquals(listOf(organization), forms.createOrganizations)
+        assertEquals(1, calls)
+        assertTrue(server.requests.isEmpty())
     }
 
     @Test fun `saved form stops at the saved state limit`() = runTest {

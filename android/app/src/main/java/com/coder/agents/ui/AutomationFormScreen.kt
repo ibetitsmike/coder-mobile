@@ -337,7 +337,7 @@ private fun AutomationScheduleFields(
                     AutomationTextField(
                         value = schedule.text,
                         onValueChange = { editor.form = form.copy(schedule = schedule.copy(text = it)) },
-                        label = R.string.automations_form_custom,
+                        label = R.string.automations_form_expression,
                         placeholder = R.string.automations_form_cron_placeholder,
                         enabled = enabled,
                         error = automationFormFieldError(editor, FormField.Schedule, showProblems),
