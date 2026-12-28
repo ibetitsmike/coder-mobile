@@ -3,25 +3,41 @@ package com.coder.agents
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import com.coder.agents.auth.Account
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.auth.OAuth
 import com.coder.agents.auth.Session
 import com.coder.agents.auth.Tokens
+import com.coder.agents.automations.Act
+import com.coder.agents.automations.ActResult
+import com.coder.agents.automations.Automation
+import com.coder.agents.automations.AutomationAccess
+import com.coder.agents.automations.AutomationActs
 import com.coder.agents.automations.AutomationFeed
 import com.coder.agents.automations.AutomationPage
 import com.coder.agents.automations.AutomationRef
+import com.coder.agents.automations.AutomationRun
+import com.coder.agents.automations.decodeAutomations
 import com.coder.agents.chats.ChatProject
 import com.coder.agents.conversation.ChatModel
 import com.coder.agents.conversation.ModelCatalog
 import com.coder.agents.ui.AutomationScreen
 import com.coder.agents.ui.AutomationsScreen
+import com.coder.agents.ui.AutomationSheet
+import com.coder.agents.ui.AutomationSheetState
+import com.coder.agents.ui.automationSheetStateSaver
 import com.coder.agents.wire.Organization
 import java.io.IOException
 import java.time.Instant
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
+import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -94,12 +110,22 @@ private fun sampleRows(): List<JSONObject> {
     )
 }
 
-private val automationPageScreens = setOf("automation", "automation-chat", "automation-event", "automation-gone")
+private val automationActionScreens = setOf(
+    "automation-sheet", "automation-sheet-off", "automation-run", "automation-delete",
+)
+
+private val automationPageScreens = setOf(
+    "automation", "automation-chat", "automation-event", "automation-gone",
+) + automationActionScreens
 
 private fun sampleAutomationRef(screen: String) = AutomationRef("org-one", when (screen) {
     "automation" -> "automation-page"
     "automation-chat" -> "automation-chat"
     "automation-event" -> "automation-event"
+    "automation-sheet" -> "automation-sheet"
+    "automation-sheet-off" -> "automation-sheet-off"
+    "automation-run" -> "automation-run"
+    "automation-delete" -> "automation-delete"
     else -> "automation-gone"
 })
 
@@ -125,6 +151,18 @@ private fun samplePageRow(screen: String): JSONObject {
                 targetMode = "existing_chat", chatId = "chat-1", targetChat = chat, event = event,
                 last = sampleRun("accepted", "", last, "chat-1"))
         }
+        "automation-sheet" -> sampleRow("automation-sheet", "Morning summary", "org-one", next = next,
+            targetMode = "new_chat", model = "model-1")
+        "automation-sheet-off" -> sampleRow("automation-sheet-off", "Paused by hand", "org-one", enabled = false,
+            owner = "sam", ownerName = "Sam", next = null)
+        "automation-run" -> {
+            val chat = JSONObject().put("id", "chat-1").put("title", "Release notes").put("archived", false)
+            sampleRow("automation-run", "Morning summary", "org-one", next = next,
+                targetMode = "existing_chat", chatId = "chat-1", targetChat = chat,
+                last = sampleRun("accepted", "", last, "chat-1"))
+        }
+        "automation-delete" -> sampleRow("automation-delete", "Team summary", "org-one", next = next,
+            owner = "sam", ownerName = "Sam")
         else -> sampleRow("automation-gone", "Deleted automation", "org-one", next = next)
     }
 }
@@ -136,7 +174,14 @@ private fun sampleCatalog() = ModelCatalog(
 
 private fun sampleProjects() = listOf(ChatProject("project-1", "Platform API"))
 
-internal fun sampleAutomations(screen: String): Pair<AutomationFeed, Session> {
+internal data class SampleAutomationData(
+    val feed: AutomationFeed,
+    val session: Session,
+    val send: suspend (Request) -> String,
+    val automations: List<Automation>,
+)
+
+internal fun sampleAutomations(screen: String): SampleAutomationData {
     val origin = "https://coder.example.com/".toHttpUrl()
     val session = Session(Account(origin, "client", origin, origin, "user", "lena", Tokens("sample", "sample")),
         OAuth(OkHttpClient())) {}
@@ -147,10 +192,16 @@ internal fun sampleAutomations(screen: String): Pair<AutomationFeed, Session> {
     val rows = if (screen in automationPageScreens) listOf(samplePageRow(screen)) else sampleRows()
     val pageId = sampleAutomationRef(screen).id
     val pageBase = "/api/experimental/organizations/org-one/chats/automations"
-    val feed = AutomationFeed(origin, send = { request ->
+    val send: suspend (Request) -> String = { request ->
         val path = request.url.encodedPath
         when {
             path == "/api/v2/authcheck" -> "{}"
+            request.method == "POST" && path.endsWith("/runs") ->
+                sampleRun("accepted", "", Instant.now(), "chat-1").toString()
+            request.method == "DELETE" -> ""
+            request.method == "PATCH" -> rows.firstOrNull { row ->
+                row.getString("id") == request.url.pathSegments.last()
+            }?.toString() ?: rows.first().toString()
             screen == "automations-unavailable" -> throw HttpFailure(404)
             screen == "automations-empty" -> "[]"
             screen == "automations-failed" && path.contains("/org-one/") -> throw IOException("sample failure")
@@ -164,24 +215,99 @@ internal fun sampleAutomations(screen: String): Pair<AutomationFeed, Session> {
                 row.getString("organization_id").let { id -> path.contains("/$id/") }
             }).toString()
         }
-    }, organizations = { organizations })
-    return feed to session
+    }
+    val feed = AutomationFeed(origin, send = send, organizations = { organizations })
+    return SampleAutomationData(feed, session, send, decodeAutomations(JSONArray(rows).toString()))
+}
+
+@Composable
+private fun sampleActs(data: SampleAutomationData): AutomationActs {
+    val scope = rememberCoroutineScope()
+    return remember(data.feed, scope) { AutomationActs(data.feed, data.send, scope) }
+}
+
+private fun sampleReportResults(rows: List<Automation>): List<Pair<Automation, ActResult>> {
+    val base = rows.firstOrNull() ?: return emptyList()
+    val now = Instant.now()
+    val cases = listOf(
+        "Accepted run" to ActResult.Ran(AutomationRun(now, "accepted", chatId = "chat-1")),
+        "Skipped run" to ActResult.Ran(AutomationRun(now, "skipped", reason = "chat_busy")),
+        "Refused run" to ActResult.Ran(AutomationRun(now, "refused", reason = "model_unavailable")),
+        "New outcome" to ActResult.Ran(AutomationRun(now, "partly_done")),
+        "Seen run" to ActResult.SeenRun(AutomationRun(now, "accepted", chatId = "chat-1")),
+        "Uncertain run" to ActResult.MayHaveRun,
+        "Server refusal" to ActResult.NotDone(Act.Run, "Conflict", "Changed meanwhile"),
+        "Fallback refusal" to ActResult.NotDone(Act.Pause),
+        "Lost pause" to ActResult.Lost(Act.Pause),
+        "Deleted" to ActResult.Did(Act.Delete),
+        "Deleted elsewhere" to ActResult.Gone,
+        "Unavailable" to ActResult.Unavailable,
+    )
+    return cases.mapIndexed { index, (name, result) ->
+        base.copy(id = "report-$index", name = name) to result
+    }
 }
 
 @Composable
 internal fun SampleAutomations(screen: String, onBack: () -> Unit) {
-    val (feed, session) = remember(screen) { sampleAutomations(screen) }
-    AutomationsScreen(feed, session, viewer = "user", listState = remember { LazyListState() },
-        onOpen = {}, onBack = onBack)
+    val data = remember(screen) { sampleAutomations(screen) }
+    val acts = sampleActs(data)
+    if (screen == "automations-reports") {
+        LaunchedEffect(acts) {
+            sampleReportResults(data.automations).forEach { (automation, result) -> acts.publish(automation, result) }
+        }
+    }
+    AutomationsScreen(data.feed, acts, data.session, viewer = "user", listState = remember { LazyListState() },
+        onOpen = {}, onChat = {}, onBack = onBack)
 }
 
 @Composable
 internal fun SampleAutomation(screen: String, onBack: () -> Unit) {
-    val (feed, session) = remember(screen) { sampleAutomations(screen) }
+    val data = remember(screen) { sampleAutomations(screen) }
+    val acts = sampleActs(data)
     val ref = remember(screen) { sampleAutomationRef(screen) }
-    val page = remember(ref, feed) {
-        AutomationPage(ref, feed, models = { sampleCatalog() }, projects = { sampleProjects() })
+    val page = remember(ref, data.feed) {
+        AutomationPage(ref, data.feed, models = { sampleCatalog() }, projects = { sampleProjects() })
     }
-    LaunchedEffect(feed) { feed.refresh() }
-    AutomationScreen(page, session, viewer = "user", onBack = onBack, onChat = {})
+    LaunchedEffect(data.feed) { data.feed.refresh() }
+    AutomationScreen(page, acts, data.session, viewer = "user", onBack = onBack, onChat = {})
+}
+
+@Composable
+internal fun SampleAutomationActions(screen: String, onBack: () -> Unit) {
+    val data = remember(screen) { sampleAutomations(screen) }
+    val acts = sampleActs(data)
+    val automation = data.automations.single()
+    val ref = remember(screen) { sampleAutomationRef(screen) }
+    val page = remember(ref, data.feed) {
+        AutomationPage(ref, data.feed, models = { sampleCatalog() }, projects = { sampleProjects() })
+    }
+    LaunchedEffect(data.feed) { data.feed.refresh() }
+    val initialQuestion = when (screen) {
+        "automation-run" -> Act.Run
+        "automation-delete" -> Act.Delete
+        else -> null
+    }
+    var state by rememberSaveable(stateSaver = automationSheetStateSaver) {
+        mutableStateOf(AutomationSheetState(ref, initialQuestion))
+    }
+    val access = when (screen) {
+        "automation-sheet-off" -> AutomationAccess(false, false, false)
+        "automation-delete" -> AutomationAccess(false, true, true)
+        else -> AutomationAccess(true, true, true)
+    }
+    if (screen == "automation-run") {
+        LaunchedEffect(acts, automation) { acts.publish(automation, ActResult.MayHaveRun) }
+    }
+    AutomationScreen(page, acts, data.session, viewer = "user", onBack = onBack, onChat = {})
+    AutomationSheet(
+        state = state,
+        onStateChange = { state = it },
+        automation = automation,
+        access = access,
+        accessFailure = false,
+        online = true,
+        acts = acts,
+        viewer = "user",
+    )
 }

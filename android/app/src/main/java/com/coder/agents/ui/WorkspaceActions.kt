@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -262,14 +263,28 @@ internal fun PageAction(icon: Int, label: String, filled: Boolean, onClick: () -
 }
 
 @Composable
-internal fun ActionRow(icon: Int, label: Int, detail: Int? = null, destructive: Boolean = false, onClick: () -> Unit) {
+internal fun ActionRow(
+    icon: Int,
+    label: Int,
+    detail: Int? = null,
+    destructive: Boolean = false,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
     val colors = CoderTheme.colors
+    val tone = when {
+        !enabled -> colors.contentSecondary
+        destructive -> colors.contentDestructive
+        else -> colors.contentSecondary
+    }
     Row(Modifier.fillMaxWidth().heightIn(min = if (detail == null) 52.dp else 64.dp)
-        .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 24.dp, vertical = 8.dp),
+        .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+        .semantics { if (!enabled) disabled() }
+        .padding(horizontal = 24.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Icon(painterResource(icon), null, tint = if (destructive) colors.contentDestructive else colors.contentSecondary)
+        Icon(painterResource(icon), null, tint = tone)
         Column {
-            Text(stringResource(label), color = if (destructive) colors.contentDestructive else Color.Unspecified,
+            Text(stringResource(label), color = if (enabled && !destructive) Color.Unspecified else tone,
                 style = CoderTheme.type.listTitle)
             if (detail != null) Text(stringResource(detail), color = colors.contentSecondary, style = CoderTheme.type.listSupporting)
         }

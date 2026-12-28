@@ -43,6 +43,9 @@ internal class AutomationPage(
     val access: AutomationAccess?
         get() = automation?.let { feed.access[feed.pair(it)] }
 
+    val accessFailure: Boolean
+        get() = feed.accessFailure != null
+
     private val lock = Mutex()
     private var namesTarget: AutomationTarget? = null
 

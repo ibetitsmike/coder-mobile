@@ -77,7 +77,8 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
     }
     if (selection.automations) {
         val feed = account.automations
-        if (feed != null) {
+        val acts = account.automationActs
+        if (feed != null && acts != null) {
             val ref = selection.automation
             if (ref != null) {
                 val page = remember(ref, feed, account) {
@@ -87,12 +88,12 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
                             includeUnavailable = true)
                     }, projects = account.chats::projects)
                 }
-                AutomationScreen(page, account.session, account.session.account.id,
+                AutomationScreen(page, acts, account.session, account.session.account.id,
                     onBack = { selection.automation = null }, onChat = onChat)
             } else {
-                AutomationsScreen(feed, account.session, account.session.account.id, selection.automationsList, onOpen = {
+                AutomationsScreen(feed, acts, account.session, account.session.account.id, selection.automationsList, onOpen = {
                     selection.automation = AutomationRef(it.organizationId, it.id)
-                }) {
+                }, onChat = onChat) {
                     selection.automations = false
                 }
             }

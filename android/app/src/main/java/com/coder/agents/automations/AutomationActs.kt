@@ -43,7 +43,7 @@ internal class AutomationActs(
 
     private fun ref(automation: Automation) = AutomationRef(automation.organizationId, automation.id)
 
-    private fun publish(automation: Automation, result: ActResult) {
+    internal fun publish(automation: Automation, result: ActResult) {
         val ref = ref(automation)
         val omitted = result is ActResult.Did &&
             (result.act == Act.Pause || result.act == Act.Resume)

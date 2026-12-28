@@ -1,0 +1,183 @@
+package com.coder.agents.ui
+
+import com.coder.agents.R
+import com.coder.agents.automations.Act
+import com.coder.agents.automations.ActResult
+import com.coder.agents.automations.Automation
+import com.coder.agents.automations.AutomationAccess
+import com.coder.agents.automations.AutomationKind
+import com.coder.agents.automations.AutomationRun
+import java.time.Instant
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Test
+
+class AutomationActionsTest {
+    private val viewer = "viewer"
+    private val now = Instant.parse("2026-12-28T08:00:00Z")
+
+    private fun automation(
+        kind: AutomationKind = AutomationKind.Schedule,
+        enabled: Boolean = true,
+        ownerId: String = viewer,
+    ) = Automation(
+        id = "row",
+        organizationId = "org",
+        ownerId = ownerId,
+        ownerName = "Owner",
+        ownerAvatar = null,
+        name = "Morning summary",
+        prompt = "Summarize",
+        kind = kind,
+        enabled = enabled,
+    )
+
+    private fun assertText(expected: Int, actual: AutomationReportText, vararg args: Any) {
+        assertEquals(expected, actual.resource)
+        assertEquals(args.toList(), actual.args)
+    }
+
+    @Test fun `action rows match every permission fixture case`() {
+        val contract = JSONObject(requireNotNull(javaClass.getResourceAsStream("/contracts/automations.json"))
+            .bufferedReader().use { it.readText() })
+        val cases = contract.getJSONArray("actions")
+        for (index in 0 until cases.length()) {
+            val case = cases.getJSONObject(index)
+            val kind = when (case.getString("kind")) {
+                "schedule" -> AutomationKind.Schedule
+                "mcp_event" -> AutomationKind.Event
+                else -> AutomationKind.Unknown
+            }
+            val row = automation(
+                kind = kind,
+                enabled = case.getBoolean("enabled"),
+                ownerId = if (case.getBoolean("mine")) viewer else "somebody-else",
+            )
+            val allowed = case.optJSONObject("allowed")
+            val access = allowed?.let {
+                AutomationAccess(it.getBoolean("run"), it.getBoolean("update"), it.getBoolean("delete"))
+            }
+            val rows = automationActionRows(row, access, viewer, online = true, running = false, accessFailed = false)
+            assertEquals("row count at $index", 3, rows.size)
+            val expectedRun = when (case.opt("run") as? String) {
+                null -> if (access == null) R.string.automations_permissions_checking else null
+                "not_owner" -> R.string.automations_run_not_owner
+                "event" -> R.string.automations_run_event
+                "paused" -> R.string.automations_run_paused
+                "unknown" -> R.string.automations_permissions_checking
+                else -> error(case.getString("name"))
+            }
+            assertEquals("run reason at $index", expectedRun, rows[0].reason)
+            assertEquals("run enabled at $index", expectedRun == null, rows[0].enabled)
+            assertEquals("toggle at $index", case.getBoolean("toggle"), rows[1].enabled)
+            assertEquals("delete at $index", case.getBoolean("delete"), rows[2].enabled)
+            if (!case.getBoolean("toggle")) {
+                assertEquals("toggle reason at $index", if (access == null) {
+                    R.string.automations_permissions_checking
+                } else R.string.automations_action_no_permission, rows[1].reason)
+            }
+            if (!case.getBoolean("delete")) {
+                assertEquals("delete reason at $index", if (access == null) {
+                    R.string.automations_permissions_checking
+                } else R.string.automations_action_no_permission, rows[2].reason)
+            }
+        }
+    }
+
+    @Test fun `offline running and failed permission checks disable every row`() {
+        val row = automation()
+        val access = AutomationAccess(true, true, true)
+        for (state in listOf(
+            automationActionRows(row, access, viewer, online = false, running = false, accessFailed = false),
+            automationActionRows(row, access, viewer, online = true, running = true, accessFailed = false),
+        )) {
+            assertTrue(state.all { !it.enabled })
+        }
+        assertTrue(automationActionRows(row, access, viewer, online = false, running = false, accessFailed = false)
+            .all { it.reason == R.string.offline_action })
+        assertTrue(automationActionRows(row, access, viewer, online = true, running = true, accessFailed = false)
+            .all { it.reason == R.string.automations_action_running })
+        val checking = automationActionRows(row, null, viewer, online = true, running = false, accessFailed = false)
+        val failed = automationActionRows(row, null, viewer, online = true, running = false, accessFailed = true)
+        assertTrue(checking.all { it.reason == R.string.automations_permissions_checking })
+        assertTrue(failed.all { it.reason == R.string.automations_permissions_failed })
+    }
+
+    @Test fun `report text covers every result and action`() {
+        val accepted = ActResult.Ran(AutomationRun(now, "accepted", chatId = "chat"))
+        assertText(R.string.automations_report_run_accepted, automationReportText(accepted, "Morning"))
+        val skipped = ActResult.Ran(AutomationRun(now, "skipped", reason = "chat_busy"))
+        assertText(R.string.automations_report_run_skipped_reason,
+            automationReportText(skipped, "Morning", reason = "The chat was busy"), "The chat was busy")
+        val refused = ActResult.Ran(AutomationRun(now, "refused", reason = "model_unavailable"))
+        assertText(R.string.automations_report_run_failed_reason,
+            automationReportText(refused, "Morning", reason = "The model is not available"), "The model is not available")
+        val other = ActResult.Ran(AutomationRun(now, "partly_done"))
+        assertText(R.string.automations_report_run_other,
+            automationReportText(other, "Morning", outcome = "partly done"), "partly done")
+        val seen = ActResult.SeenRun(AutomationRun(now, "accepted", chatId = "chat"))
+        assertText(R.string.automations_report_seen_run,
+            automationReportText(seen, "Morning", outcome = "Accepted", time = "Dec 28, 09:00"),
+            "Accepted", "Dec 28, 09:00")
+        assertText(R.string.automations_report_seen_run_without_time,
+            automationReportText(seen, "Morning", outcome = "Accepted"), "Accepted")
+        assertText(R.string.automations_report_may_have_run, automationReportText(ActResult.MayHaveRun, "Morning"))
+
+        for (act in Act.entries) {
+            val notDone = ActResult.NotDone(act)
+            val fallback = when (act) {
+                Act.Run -> R.string.automations_report_not_done_run
+                Act.Pause -> R.string.automations_report_not_done_pause
+                Act.Resume -> R.string.automations_report_not_done_resume
+                Act.Delete -> R.string.automations_report_not_done_delete
+            }
+            assertText(fallback, automationReportText(notDone, "Morning"), "Morning")
+            val lost = ActResult.Lost(act)
+            val lostResource = when (act) {
+                Act.Run -> R.string.automations_report_lost_run
+                Act.Pause -> R.string.automations_report_lost_pause
+                Act.Resume -> R.string.automations_report_lost_resume
+                Act.Delete -> R.string.automations_report_lost_delete
+            }
+            assertText(lostResource, automationReportText(lost, "Morning"), "Morning")
+            val did = ActResult.Did(act)
+            val didResource = when (act) {
+                Act.Run -> R.string.automations_report_did_run
+                Act.Pause -> R.string.automations_report_did_pause
+                Act.Resume -> R.string.automations_report_did_resume
+                Act.Delete -> R.string.automations_report_did_delete
+            }
+            assertText(didResource, automationReportText(did, "Morning"), "Morning")
+        }
+        assertText(R.string.automations_report_server_message,
+            automationReportText(ActResult.NotDone(Act.Delete, "Conflict", "Changed"), "Morning"),
+            "Conflict Changed")
+        assertText(R.string.automations_report_gone, automationReportText(ActResult.Gone, "Morning"), "Morning")
+        assertText(R.string.automations_unavailable, automationReportText(ActResult.Unavailable, "Morning"))
+    }
+
+    @Test fun `report tone and icon distinguish every outcome without color alone`() {
+        val results = listOf(
+            ActResult.Ran(AutomationRun(now, "accepted")),
+            ActResult.Ran(AutomationRun(now, "skipped")),
+            ActResult.Ran(AutomationRun(now, "refused")),
+            ActResult.Ran(AutomationRun(now, "other")),
+            ActResult.SeenRun(AutomationRun(now, "accepted")),
+            ActResult.MayHaveRun,
+            ActResult.NotDone(Act.Run),
+            ActResult.Lost(Act.Pause),
+            ActResult.Did(Act.Delete),
+            ActResult.Gone,
+            ActResult.Unavailable,
+        )
+        results.forEach { assertNotNull(automationReportIcon(it)) }
+        assertEquals(AutomationReportTone.Secondary, automationReportTone(results[0]))
+        assertEquals(AutomationReportTone.Warning, automationReportTone(results[1]))
+        assertEquals(AutomationReportTone.Destructive, automationReportTone(results[2]))
+        assertEquals(AutomationReportTone.Destructive, automationReportTone(results[6]))
+        assertEquals(AutomationReportTone.Secondary, automationReportTone(results[8]))
+        assertEquals(R.drawable.ic_check, automationReportIcon(results[0]))
+        assertEquals(R.drawable.ic_minus, automationReportIcon(results[1]))
+        assertEquals(R.drawable.ic_cross, automationReportIcon(results[2]))
+    }
+}
