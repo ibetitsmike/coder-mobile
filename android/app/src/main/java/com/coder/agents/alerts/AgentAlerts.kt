@@ -116,7 +116,7 @@ internal class AgentAlerts(
         watchedUntil = ended
         watchEnd?.cancel()
         watchEnd = scope.launch {
-            // A rotation can end and restart a watch before this runs.
+            // A short disconnect or rotation can be followed by another watch.
             delay(2_000)
             if (watchState.expire()) {
                 watchEnd = null

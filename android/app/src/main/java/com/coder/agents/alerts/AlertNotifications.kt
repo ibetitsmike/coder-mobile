@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.service.notification.StatusBarNotification
 import android.text.format.DateFormat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.RemoteInput
@@ -78,13 +79,18 @@ internal class AlertNotifications(private val context: Context, private val host
         manager.activeNotifications.filter { it.id == 1 || it.id == 2 }.forEach { manager.cancel(it.tag, it.id) }
     }
 
+    private fun isWorking(notification: StatusBarNotification) =
+        notification.id == 1 && notification.notification.channelId == NotificationKind.Working.key
+
+    fun hasWorking() = manager.activeNotifications.any(::isWorking)
+
     fun clearFinishedWorking(chats: List<ChatSummary>) {
         val tags = chats.filter { it.status != ChatStatus.Running && it.status != ChatStatus.Interrupting }
             .mapTo(mutableSetOf()) { chatAlertKey(it.id) }
         if (tags.isEmpty()) return
         val active = manager.activeNotifications
         val finished = active.filter {
-            it.id == 1 && it.notification.channelId == NotificationKind.Working.key && it.tag in tags
+            isWorking(it) && it.tag in tags
         }
         if (finished.isEmpty()) return
         finished.forEach { manager.cancel(it.tag, it.id) }

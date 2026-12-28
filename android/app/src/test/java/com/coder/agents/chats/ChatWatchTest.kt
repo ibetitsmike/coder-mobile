@@ -1,14 +1,17 @@
 package com.coder.agents.chats
 
+import com.coder.agents.TestSocket
 import com.coder.agents.answer
-import com.coder.agents.openSocket
-import com.coder.agents.socketFactory
 import com.coder.agents.testSession
+import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import okhttp3.Request
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -26,16 +29,67 @@ class ChatWatchTest {
 
     @Test fun `watch reports its lifetime when cancelled`() = runBlocking {
         val states = mutableListOf<Boolean>()
-        val opened = CompletableDeferred<Unit>()
-        val sockets = socketFactory(mapOf("/api/v2/chats/watch" to { listener -> openSocket(listener) }))
+        val firstConnection = CompletableDeferred<Unit>()
+        val secondConnection = CompletableDeferred<Unit>()
+        val firstOpened = CompletableDeferred<Unit>()
+        val secondOpened = CompletableDeferred<Unit>()
+        val connections = mutableListOf<Pair<WebSocketListener, TestSocket>>()
+        val sockets = object : WebSocket.Factory {
+            override fun newWebSocket(request: Request, listener: WebSocketListener): WebSocket {
+                val socket = TestSocket(request)
+                connections += listener to socket
+                if (connections.size == 1) firstConnection.complete(Unit)
+                if (connections.size == 2) secondConnection.complete(Unit)
+                return socket
+            }
+        }
         val chats = DeploymentChats(testSession { answer(it, 200, "{}") }, { _, _ -> }, sockets,
             onWatch = { states += it })
+        var opens = 0
         val job = launch {
-            chats.watch(onOpen = { opened.complete(Unit) }, onUpdate = {})
+            chats.watch(onOpen = {
+                if (opens++ == 0) firstOpened.complete(Unit) else secondOpened.complete(Unit)
+            }, onUpdate = {})
         }
-        withTimeout(3_000) { opened.await() }
-        job.cancelAndJoin()
+        withTimeout(3_000) { firstConnection.await() }
+        assertTrue(states.isEmpty())
+        fun open(index: Int) {
+            val (listener, socket) = connections[index]
+            listener.onOpen(socket, answer(socket.request(), 101, ""))
+        }
+        open(0)
+        withTimeout(3_000) { firstOpened.await() }
+        assertEquals(listOf(true), states)
+        val (firstListener, firstSocket) = connections[0]
+        firstListener.onFailure(firstSocket, IOException(), null)
+        withTimeout(3_000) { secondConnection.await() }
         assertEquals(listOf(true, false), states)
+        open(1)
+        withTimeout(3_000) { secondOpened.await() }
+        assertEquals(listOf(true, false, true), states)
+        job.cancelAndJoin()
+        assertEquals(listOf(true, false, true, false), states)
+    }
+
+    @Test fun `watch ignores a drop before the first open`() = runBlocking {
+        val states = mutableListOf<Boolean>()
+        val retrying = CompletableDeferred<Unit>()
+        var connections = 0
+        val sockets = object : WebSocket.Factory {
+            override fun newWebSocket(request: Request, listener: WebSocketListener): WebSocket {
+                val socket = TestSocket(request)
+                if (connections++ == 0) listener.onFailure(socket, IOException(), null)
+                else retrying.complete(Unit)
+                return socket
+            }
+        }
+        val chats = DeploymentChats(testSession { answer(it, 200, "{}") }, { _, _ -> }, sockets,
+            onWatch = { states += it })
+        val job = launch { chats.watch(onOpen = {}, onUpdate = {}) }
+        withTimeout(3_000) { retrying.await() }
+        assertTrue(states.isEmpty())
+        job.cancelAndJoin()
+        assertTrue(states.isEmpty())
     }
 
     @Test fun `watch replay orders titles separately and status sets unread only outside the active chat`() {

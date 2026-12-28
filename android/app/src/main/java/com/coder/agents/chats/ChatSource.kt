@@ -179,11 +179,20 @@ internal class DeploymentChats(
     }
 
     override suspend fun watch(onOpen: () -> Unit, onUpdate: (ChatWatch) -> Unit) {
-        onWatch(true)
+        var live = false
         try {
             session.watch({ origin.resolve("/api/v2/chats/watch")!! }, sockets, onOpen = {
+                if (!live) {
+                    live = true
+                    onWatch(true)
+                }
                 attentionChanges.trySend(Unit)
                 onOpen()
+            }, onDisconnect = {
+                if (live) {
+                    live = false
+                    onWatch(false)
+                }
             }) { text ->
                 val event = withContext(Dispatchers.Default) { decodeWatch(text) } ?: return@watch
                 if (event.parentId == null) when (event.kind) {
@@ -195,7 +204,10 @@ internal class DeploymentChats(
                 if (event.kind == "deleted") onArchived(event.chat.id)
             }
         } finally {
-            onWatch(false)
+            if (live) {
+                live = false
+                onWatch(false)
+            }
         }
     }
 }

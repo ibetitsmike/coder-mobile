@@ -95,6 +95,14 @@ internal class BackgroundChecks(private val context: Context, val account: Accou
             current().history = null
             prefs.edit { remove(ledgerKey) }
             clear()
+            if (AlertReceiver.active == null && notifications.hasWorking()) {
+                val session = saved.session(account)
+                if (!valid()) return
+                val reads = AlertReads(account, session::get)
+                val chats = read { reads.chats() }
+                if (!valid()) return
+                if (chats != null) notifications.clearFinishedWorking(chats)
+            }
             return
         }
         val session = saved.session(account)
