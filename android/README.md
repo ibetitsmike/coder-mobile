@@ -97,6 +97,10 @@ Open **Settings > General** to edit personal instructions, choose how to
 show thinking, shell output and diffs, or change the hardware keyboard
 shortcut. These preferences sync with the deployment.
 Tap the information icons for details about each display option.
+**Settings > What's new** lists every entry by date, including in the demo.
+**Settings > Send feedback** lets you write to the app's feedback address,
+optionally attach a screenshot, and continue in your mail app; builds without
+an address hide it.
 **Settings > Manage agents** opens the deployment's agent settings in the
 browser for people who may change them.
 
@@ -680,6 +684,28 @@ The installed app ID is `com.coder.mobile`. The Kotlin namespace remains
 `com.coder.agents`. Installations with the previous app ID are separate apps
 and do not share sessions or drafts. The OAuth redirect URI is
 `com.coder.mobile://oauth2/callback`.
+
+## What's new
+
+A pull request that changes something for users adds an entry with the next
+number at the top of `app/src/main/assets/whats-new.json`. "New" means a number
+higher than the highest number the user has seen, not the version code. To
+print the entries added since an older commit for Google Play, run:
+
+```sh
+python3 tools/release_notes.py OLD_COMMIT [NEW_COMMIT]
+```
+
+The second commit defaults to HEAD. The script omits tips and keeps the notes
+within Google Play's 500-character limit.
+
+## Send feedback
+
+A build gets its feedback address from the `CODER_FEEDBACK_ADDRESS` environment
+variable, or from `address` in `~/.config/coder-play/feedback.properties`. The
+value is trimmed and validated at build time. It is never committed to this
+repository; `feedback@example.com` is only a sample. A build without an address
+hides **Send feedback** in Settings and What's new.
 
 ## Release builds
 

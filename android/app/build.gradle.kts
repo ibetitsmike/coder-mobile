@@ -17,6 +17,18 @@ val signingProperties = Properties().apply {
 fun signingValue(environment: String, property: String): String? =
     providers.environmentVariable(environment).orNull ?: signingProperties.getProperty(property)
 
+val feedbackProperties = Properties().apply {
+    val propertiesFile = file("${System.getProperty("user.home")}/.config/coder-play/feedback.properties")
+    if (propertiesFile.isFile) {
+        propertiesFile.inputStream().use { load(it) }
+    }
+}
+val feedbackAddress = (providers.environmentVariable("CODER_FEEDBACK_ADDRESS").orNull
+    ?: feedbackProperties.getProperty("address").orEmpty()).trim()
+require(feedbackAddress.isEmpty() || feedbackAddress.matches(Regex("""[^@\s"\\]+@[^@\s"\\]+"""))) {
+    "Feedback address must be a valid email address"
+}
+
 val releaseStoreFile = signingValue("ANDROID_KEYSTORE_PATH", "storeFile")
 val releaseStorePassword = signingValue("ANDROID_KEYSTORE_PASSWORD", "storePassword")
 val releaseKeyAlias = signingValue("ANDROID_KEY_ALIAS", "keyAlias")
@@ -53,6 +65,7 @@ android {
         val commit = providers.gradleProperty("coderCommit").orNull.orEmpty()
         require(commit.matches(Regex("([0-9a-f]{7,40}(-dirty)?)?"))) { "coderCommit must be a Git commit" }
         buildConfigField("String", "COMMIT", "\"$commit\"")
+        buildConfigField("String", "FEEDBACK_ADDRESS", "\"$feedbackAddress\"")
     }
 
     buildTypes.getByName("release") {

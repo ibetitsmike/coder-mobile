@@ -1,0 +1,42 @@
+[
+  {
+    "number": 7,
+    "date": "2026-12-28",
+    "text": "See what is new after an update, and send feedback from the app.",
+    "try": "Open Settings, then Send feedback."
+  },
+  {
+    "number": 6,
+    "date": "2026-12-28",
+    "text": "See your automations in Settings: when they run next and how the last run ended.",
+    "try": "Open Settings, then Automations. The row shows when your deployment has automations."
+  },
+  {
+    "number": 5,
+    "date": "2026-12-27",
+    "text": "Browse, open and download the files of a workspace. You can also upload files, make folders and delete.",
+    "try": "Open a running workspace and tap Files."
+  },
+  {
+    "number": 4,
+    "date": "2026-12-27",
+    "text": "New workspace says what is still missing before it can be created.",
+    "try": "Leave the name empty and tap the line below Create workspace."
+  },
+  {
+    "number": 3,
+    "date": "2026-12-27",
+    "text": "The New workspace button is there at once when you open Workspaces."
+  },
+  {
+    "number": 2,
+    "date": "2026-12-27",
+    "text": "The chat overview shows current work first: open pull requests and subagents that need you.",
+    "try": "Open a chat and tap the panel button at the top."
+  },
+  {
+    "number": 1,
+    "date": "2026-12-27",
+    "text": "Filter the attachments in the chat overview by who added them."
+  }
+]

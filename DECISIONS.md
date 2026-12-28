@@ -2446,3 +2446,60 @@ commit. Android leads. The shared cases are in
   answer with what it sent, says which settings were not saved, and says when
   the automation is paused now. It compares in the form of the server, which
   trims the name and keeps one space between the fields of the expression.
+
+### P86 What's new and feedback on Android (2026-12-28)
+
+Issue #329. TestFlight does both on iOS, so this is for Android only.
+
+**The entries**
+
+- `android/app/src/main/assets/whats-new.json` has one entry for each change that
+  a user notices, the newest first: a number that only grows, the date, a text
+  that says what is new, and optionally what to try. A pull request that changes
+  something for users adds its entry. A unit test checks the order and the
+  lengths.
+- "New" means a higher number than the newest one the user has seen. The version
+  code does not work for this, because directly installed builds all have 1.
+- The number that was seen is kept for the app and not for an account. Signing
+  out or switching does not show old news again.
+
+**When it shows**
+
+- Once after an update, as a sheet over the first page, when an account is signed
+  in and the app is unlocked. All entries that are new, with **Done** and **Send
+  feedback**. They count as seen when the sheet is closed.
+- Never in the demo, and never in a window that a link, a share, a shortcut or a
+  notification opened. Then it waits for the next normal start.
+- An app without the number is either new or older than this feature. It is older
+  when an account is signed in at the start and Android's update time is later
+  than the install time: then everything shows. Otherwise the newest number is
+  stored and nothing shows.
+- **What's new** in Settings, above the version, shows all entries by date at any
+  time, in the demo too.
+
+**Send feedback**
+
+- In Settings and at the end of What's new. A page with a text, one optional
+  picture, and the list of what the app adds: its version and commit, the Android
+  version and the device model. Nothing else goes along: no deployment, name,
+  chat or log.
+- The picture comes from the system's picker and is written again without its
+  metadata, because a photo can have the place where it was taken.
+- The app cannot know when the mail app has read the picture. One that was handed
+  over stays in the app's cache and is deleted when the page opens a day or more
+  later. Any other goes with **Remove**, another picture or Back.
+- **Continue in mail app** opens the user's mail app with everything filled in.
+  The user sends it there. Without a mail app the page says so and offers to copy
+  the address and the text.
+- The app cannot know whether the mail was sent, so it says nothing about that
+  and keeps the text while the page is open.
+- The address is a value of the build and is not in this repository. A build
+  without it has no entry for feedback anywhere. It comes from the environment
+  variable `CODER_FEEDBACK_ADDRESS`, or from `address` in
+  `~/.config/coder-play/feedback.properties`, next to the signing file.
+
+**Google Play**
+
+- `android/tools/release_notes.py` prints the texts of the entries that an older
+  commit did not have, at most 500 characters. What to try is left out, because
+  Google does not allow release notes to ask users to do something.

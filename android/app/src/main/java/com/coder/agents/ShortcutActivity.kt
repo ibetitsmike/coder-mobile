@@ -62,13 +62,18 @@ class ShortcutActivity : Activity() {
 internal class AppEntries : ViewModel() {
     var pending by mutableStateOf<AppEntry?>(null)
         private set
+    var normalStart by mutableStateOf(true)
+        private set
 
     fun receive(action: String?) {
         receive(Shortcut.from(action) ?: ChatRoute.from(action) ?: AlertRoute.from(action))
     }
 
     fun receive(entry: AppEntry?) {
-        if (entry != null) pending = entry
+        if (entry != null) {
+            normalStart = false
+            pending = entry
+        }
     }
 
     fun dispatch(intent: Intent) {
