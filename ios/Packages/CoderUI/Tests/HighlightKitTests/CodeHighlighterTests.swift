@@ -101,6 +101,29 @@ import UIKit
         #expect(await CodeHighlighter.shared.highlight("", language: "go", theme: .dark) == nil)
     }
 
+    @Test(arguments: [
+        ("main.go", "go"),
+        ("a.swift", "swift"),
+        ("Dockerfile", "dockerfile"),
+        ("a.component.ts", "angular-ts"),
+        ("home.test.ts", "typescript"),
+        ("src/main.go", "go"),
+        ("notes.unknownending", nil),
+        ("README", nil),
+        (".gitignore", nil),
+    ] as [(String, String?)])
+    func fileNamesChooseLanguages(name: String, language: String?) async {
+        let actual = await CodeHighlighter.shared.fileLanguage(name)
+        #expect(actual == language)
+    }
+
+    @Test func fileNameHighlightingMatchesLanguage() async {
+        let expected = await CodeHighlighter.shared.highlight("package main", language: "go", theme: .dark)
+        let actual = await CodeHighlighter.shared.highlight("package main", fileName: "main.go", theme: .dark)
+        #expect(actual != nil)
+        #expect(actual == expected)
+    }
+
     @Test func droppedContextIsRebuiltOnNextUse() async throws {
         let fresh = CodeHighlighter(resources: CodeHighlighter.bundledResources)
         let code = try Self.sample("rust")

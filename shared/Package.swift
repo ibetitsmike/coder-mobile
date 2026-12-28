@@ -13,7 +13,7 @@ let package = Package(
         .target(
             name: "RenderingAssets",
             path: "rendering",
-            resources: [.copy("assets/shiki"), .copy("assets/mermaid"), .copy("assets/remend")]
+            resources: [.copy("assets/shiki"), .copy("assets/mermaid"), .copy("assets/remend"), .copy("assets/filetypes.json")]
         ),
         .target(
             name: "FileScripts",
