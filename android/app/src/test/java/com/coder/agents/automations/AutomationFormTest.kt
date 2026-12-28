@@ -137,6 +137,22 @@ class AutomationFormTest {
         assertEquals(setOf("name"), event.keys().asSequence().toSet())
     }
 
+    @Test fun `organization changes clear the target choices only`() {
+        val original = validForm().copy(mode = TargetMode.ExistingChat, model = "model",
+            project = "project", chat = "chat")
+        assertSame(original, original.inOrganization("org"))
+        val changed = original.inOrganization("other")
+        assertEquals("other", changed.organization)
+        assertNull(changed.model)
+        assertNull(changed.project)
+        assertNull(changed.chat)
+        assertEquals(original.name, changed.name)
+        assertEquals(original.prompt, changed.prompt)
+        assertEquals(original.mode, changed.mode)
+        assertEquals(original.schedule, changed.schedule)
+        assertEquals(original.zone, changed.zone)
+    }
+
     @Test fun `create edit and create permission requests have exact shapes`() {
         val api = AutomationRequests(origin, "org")
         val create = api.create(validForm().createBody())

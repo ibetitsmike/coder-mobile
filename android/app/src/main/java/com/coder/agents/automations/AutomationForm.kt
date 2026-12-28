@@ -47,6 +47,9 @@ internal data class AutomationForm(
     val project: String? = null,
     val chat: String? = null,
 ) {
+    fun inOrganization(id: String): AutomationForm =
+        if (id == organization) this else copy(organization = id, model = null, project = null, chat = null)
+
     companion object {
         const val nameMax = 128
         const val promptMax = 131_072

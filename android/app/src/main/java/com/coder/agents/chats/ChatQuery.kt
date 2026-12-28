@@ -13,6 +13,18 @@ internal fun HttpUrl.chats(offset: Int, q: String): HttpUrl.Builder = resolve("/
     .addQueryParameter("offset", offset.coerceAtLeast(0).toString())
     .addQueryParameter("q", q)
 
+internal fun HttpUrl.ownRootChats(offset: Int, search: String): HttpUrl {
+    val terms = buildList {
+        add("archived:false")
+        add("source:created_by_me")
+        if (search.isNotBlank()) {
+            val text = search.replace("\"", "").trim().ifEmpty { " " }
+            add("search:\"$text\"")
+        }
+    }
+    return chats(offset, terms.joinToString(" ")).build()
+}
+
 internal fun HttpUrl.ownedChats(offset: Int, term: String?): HttpUrl.Builder {
     val terms = ChatFilters.default.qTerms
     val q = if (term == null) terms else listOf(terms.first(), term) + terms.drop(1)
