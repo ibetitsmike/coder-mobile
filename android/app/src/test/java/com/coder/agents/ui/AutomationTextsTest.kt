@@ -115,5 +115,9 @@ class AutomationTextsTest {
             strings.getValue("automations_report_still_as_resume").format("Morning"))
         assertEquals("The connection was lost. Morning still exists.",
             strings.getValue("automations_report_still_as_delete").format("Morning"))
+        assertEquals("Not saved: Name, Prompt.",
+            strings.getValue("automations_report_not_saved").format("Name, Prompt"))
+        assertEquals("Morning is paused now.",
+            strings.getValue("automations_report_paused_now").format("Morning"))
     }
 }

@@ -174,4 +174,15 @@ class ChatSelectionTest {
         val restored = ChatSelection.saver.restore(saved)!!
         assertNull(restored.automation)
     }
+
+    @Test fun `the open automation form is the last saver entry and is optional`() {
+        val selection = ChatSelection().apply { automationForm = "saved-form" }
+        val scope = object : SaverScope { override fun canBeSaved(value: Any): Boolean = true }
+        val saved = with(scope) { with(ChatSelection.saver) { save(selection) } }!! as List<*>
+        val strings = saved.map { it as String }
+        assertEquals("saved-form", strings.last())
+        assertEquals("saved-form", ChatSelection.saver.restore(strings)!!.automationForm)
+        assertNull(ChatSelection.saver.restore(strings.dropLast(1))!!.automationForm)
+    }
+
 }

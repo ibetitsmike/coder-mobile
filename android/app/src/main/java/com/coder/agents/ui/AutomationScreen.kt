@@ -38,6 +38,7 @@ internal fun AutomationScreen(
     viewer: String,
     onBack: () -> Unit,
     onChat: (String) -> Unit,
+    onEdit: (Automation) -> Unit = {},
 ) {
     val colors = CoderTheme.colors
     val type = CoderTheme.type
@@ -160,6 +161,7 @@ internal fun AutomationScreen(
         online = online,
         acts = acts,
         viewer = viewer,
+        onEdit = onEdit,
     )
 }
 

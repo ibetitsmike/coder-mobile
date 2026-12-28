@@ -118,10 +118,11 @@ internal class AutomationFeed(
             }
         }
 
-    internal fun pair(automation: Automation) = "${automation.ownerId}:${automation.organizationId}"
+    internal fun pair(automation: Automation) = pair(automation.ownerId, automation.organizationId)
+    internal fun pair(owner: String, organization: String) = "$owner:$organization"
 
-    internal fun forgetAccess(automation: Automation) {
-        access = access - pair(automation)
+    internal fun forgetAccess(pair: String) {
+        access = access - pair
     }
 
     private fun ref(automation: Automation) = AutomationRef(automation.organizationId, automation.id)
@@ -249,20 +250,29 @@ internal class AutomationFeed(
         }
     }
 
-    private suspend fun load(mine: Pass, onlyOrganization: String? = null) {
+    private suspend fun load(
+        mine: Pass,
+        onlyOrganization: String? = null,
+        forceOrganization: Boolean = false,
+    ) {
         val filter = this.filter
         val selected = this.organization
         val all = organizationsFor(mine) ?: return
         if (pass !== mine) return
         val shown = all.filter { selected == null || it.id == selected }
-        val targets = onlyOrganization?.let { id -> shown.filter { it.id == id } } ?: shown
+        val targets = when {
+            forceOrganization -> all.filter { it.id == onlyOrganization }
+            onlyOrganization != null -> shown.filter { it.id == onlyOrganization }
+            else -> shown
+        }
         coroutineScope {
             targets.map { organization ->
                 async { loadOrganization(mine, organization, filter) }
             }.awaitAll()
         }
         if (pass !== mine) return
-        val currentRows = shown.flatMap { organization ->
+        val accessRows = if (forceOrganization) targets else shown
+        val currentRows = accessRows.flatMap { organization ->
             results[organization.id]?.takeIf { it.filter == filter }?.rows.orEmpty()
         }
         loadAccess(mine, currentRows)
@@ -275,6 +285,22 @@ internal class AutomationFeed(
             if (mine.done != done || pass !== mine) return
             load(mine)
             mine.done++
+        }
+    }
+
+    suspend fun reload(organization: String) {
+        while (true) {
+            val mine = pass
+            revisions = revisions + (organization to (revision(organization) + 1))
+            val reloaded = mine.lock.withLock {
+                if (pass !== mine) {
+                    false
+                } else {
+                    load(mine, organization, forceOrganization = true)
+                    pass === mine
+                }
+            }
+            if (reloaded) return
         }
     }
 

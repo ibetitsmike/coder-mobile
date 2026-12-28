@@ -6,6 +6,7 @@ import com.coder.agents.automations.ActResult
 import com.coder.agents.automations.Automation
 import com.coder.agents.automations.AutomationAccess
 import com.coder.agents.automations.AutomationKind
+import com.coder.agents.automations.FormField
 import com.coder.agents.automations.AutomationRun
 import com.coder.agents.automations.RunBlock
 import com.coder.agents.automations.actions
@@ -252,5 +253,77 @@ class AutomationActionsTest {
         val result = ActResult.StillAs(Act.Pause)
         assertEquals(AutomationReportTone.Warning, automationReportTone(result))
         assertEquals(R.drawable.ic_warning, automationReportIcon(result))
+    }
+
+    @Test fun `edit reasons cover every blocked state`() {
+        val own = automation()
+        val other = automation(ownerId = "somebody-else")
+        val full = AutomationAccess(true, true, true)
+        assertEquals(AutomationEditState(true, null),
+            automationEditState(own, full, viewer, online = true, running = false, accessFailed = false))
+        assertEquals(AutomationEditState(false, R.string.offline_action),
+            automationEditState(own, full, viewer, online = false, running = false, accessFailed = false))
+        assertEquals(AutomationEditState(false, R.string.automations_action_running),
+            automationEditState(own, full, viewer, online = true, running = true, accessFailed = false))
+        assertEquals(AutomationEditState(false, R.string.automations_permissions_checking),
+            automationEditState(own, null, viewer, online = true, running = false, accessFailed = false))
+        assertEquals(AutomationEditState(false, R.string.automations_permissions_failed),
+            automationEditState(own, null, viewer, online = true, running = false, accessFailed = true))
+        assertEquals(AutomationEditState(false, R.string.automations_edit_not_owner),
+            automationEditState(other, full, viewer, online = true, running = false, accessFailed = false))
+        assertEquals(AutomationEditState(false, R.string.automations_action_no_permission),
+            automationEditState(own, AutomationAccess(true, false, true), viewer,
+                online = true, running = false, accessFailed = false))
+        assertEquals(AutomationEditState(false, R.string.automations_resume_unknown_kind),
+            automationEditState(automation(kind = AutomationKind.Unknown), full, viewer,
+                online = true, running = false, accessFailed = false))
+    }
+
+    @Test fun `saved without reports missing fields and a paused automation`() {
+        val missing = ActResult.SavedWithout(setOf(FormField.Prompt, FormField.Name), paused = false)
+        val labels = mapOf(FormField.Name to "Name", FormField.Prompt to "Prompt")
+        assertText(R.string.automations_report_not_saved,
+            automationReportText(missing, "Morning", fieldLabels = labels),
+            "Name, Prompt")
+        assertEquals(AutomationReportTone.Warning, automationReportTone(missing))
+        assertEquals(R.drawable.ic_warning, automationReportIcon(missing))
+
+        val paused = ActResult.SavedWithout(emptySet(), paused = true)
+        assertText(R.string.automations_report_paused_now, automationReportText(paused, "Morning"),
+            "Morning")
+
+        val both = ActResult.SavedWithout(setOf(FormField.Name), paused = true)
+        val bothText = automationReportText(both, "Morning", fieldLabels = labels)
+        assertText(R.string.automations_report_not_saved, bothText, "Name")
+        assertEquals("Morning", bothText.secondary?.args?.single())
+    }
+
+    @Test fun `saved without uses the form label for every field`() {
+        val resources = mapOf(
+            FormField.Name to R.string.automations_form_name,
+            FormField.Prompt to R.string.automations_form_prompt,
+            FormField.Organization to R.string.automations_form_organization,
+            FormField.Schedule to R.string.automations_form_schedule,
+            FormField.Zone to R.string.schedule_zone,
+            FormField.Model to R.string.automations_model,
+            FormField.Project to R.string.automations_project,
+            FormField.Chat to R.string.automations_form_existing_chat,
+        )
+        assertEquals(FormField.entries.toSet(), resources.keys)
+        resources.forEach { (field, resource) -> assertEquals(resource, automationFormFieldLabel(field)) }
+        val labels = mapOf(
+            FormField.Name to "Name",
+            FormField.Prompt to "Prompt",
+            FormField.Organization to "Organization",
+            FormField.Schedule to "Schedule",
+            FormField.Zone to "Timezone",
+            FormField.Model to "Model",
+            FormField.Project to "Project",
+            FormField.Chat to "Existing chat",
+        )
+        val result = ActResult.SavedWithout(labels.keys, paused = false)
+        val text = automationReportText(result, "Morning", fieldLabels = labels)
+        assertText(R.string.automations_report_not_saved, text,
+            "Name, Prompt, Organization, Schedule, Timezone, Model, Project, Existing chat")
     }
 }

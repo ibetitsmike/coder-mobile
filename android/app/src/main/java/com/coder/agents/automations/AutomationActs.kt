@@ -19,6 +19,7 @@ internal sealed interface ActResult {
     data class SeenRun(val run: AutomationRun) : ActResult
     data object MayHaveRun : ActResult
     data class Did(val act: Act) : ActResult
+    data class SavedWithout(val missing: Set<FormField>, val paused: Boolean) : ActResult
     data class NotDone(
         val act: Act,
         val message: String? = null,
@@ -72,13 +73,8 @@ internal class AutomationActs(
         job.start()
     }
 
-    private suspend fun read(automation: Automation): AutomationFeed.Found? = try {
-        feed.find(automation.organizationId, automation.id)
-    } catch (e: CancellationException) {
-        throw e
-    } catch (_: Exception) {
-        null
-    }
+    private suspend fun read(automation: Automation): AutomationFeed.Found? =
+        readAutomationAgain(feed, ref(automation))
 
     private suspend fun rejected(
         automation: Automation,
@@ -151,7 +147,7 @@ internal class AutomationActs(
     }
 
     private suspend fun httpFailure(automation: Automation, act: Act, failure: HttpFailure): ActResult {
-        if (failure.status == 403) feed.forgetAccess(automation)
+        if (failure.status == 403) feed.forgetAccess(feed.pair(automation))
         return when {
             failure.status in 400..499 -> rejected(automation, act, failure)
             else -> uncertain(automation, act)
