@@ -2463,6 +2463,17 @@ commit. Android leads. The shared cases are in
   kept in a file.
 - After saving, the page and the list say which settings the server did not take.
 
+**In the chat overview**
+
+- The section Automations lists those that send to the chat and the one that
+  created it, which says so. It is the first section, and a stored order without
+  it puts it last. It shows only when there are some, or when they could not be
+  read. Reading them needs only the list of the chat's organization.
+- A row opens the page of the automation in Settings, and Back returns to the
+  chat. A form that is open in Settings for something else stays open behind the
+  page and is there again later. Edit on the page asks before it replaces that
+  form.
+
 **Older and newer servers**
 
 - Missing fields count as empty and unknown ones are ignored. A row without an ID,
