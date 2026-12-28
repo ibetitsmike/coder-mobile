@@ -51,6 +51,9 @@
     <string name="overview_attachment_one">1 attachment</string>
     <string name="overview_attachment_many" tools:ignore="PluralsCandidate">%1$d attachments</string>
     <string name="overview_attachments_failed">Failed to get attachments</string>
+    <string name="overview_automations_failed">Could not check automations</string>
+    <string name="overview_automation_created">Created this chat</string>
+    <string name="overview_automation_scheduled">Scheduled</string>
     <string name="overview_added_by_you">Added by you</string>
     <string name="overview_added_by">Added by %1$s</string>
     <string name="overview_added_by_team">Added by a teammate</string>

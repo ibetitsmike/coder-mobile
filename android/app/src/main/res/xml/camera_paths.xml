@@ -2,4 +2,5 @@
     <cache-path name="camera" path="camera/" />
     <cache-path name="logs" path="logs/" />
     <cache-path name="files" path="files/" />
+    <cache-path name="feedback" path="feedback/" />
 </paths>

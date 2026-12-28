@@ -45,6 +45,7 @@ import com.coder.agents.WindowTarget
 import com.coder.agents.auth.deploymentUnreachable
 import com.coder.agents.chats.*
 import com.coder.agents.auth.HttpFailure
+import com.coder.agents.automations.AutomationRef
 import com.coder.agents.chats.ChatStatus
 import com.coder.agents.conversation.ConversationFeed
 import com.coder.agents.conversation.NewChat
@@ -62,12 +63,13 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 @Composable
 internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selection: ChatSelection,
-    onSwitch: () -> Unit, onSignOut: () -> Unit) {
+    onSwitch: () -> Unit, onSignOut: () -> Unit, feedbackAddress: String) {
     val context = LocalContext.current
     val session = signedIn.session
     val account = session.account
@@ -75,6 +77,17 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
     val host = if (demo) stringResource(R.string.demo_deployment) else account.host
     val origin = account.origin.takeUnless { demo }
     val conversation = selection.chatId?.let(signedIn::conversation)
+    LaunchedEffect(signedIn.automationForms) {
+        val forms = signedIn.automationForms ?: return@LaunchedEffect
+        val saved = selection.automationForm
+        if (saved != null && forms.open == null) {
+            forms.restore(saved)
+            if (forms.open == null) selection.automationForm = null
+        }
+        forms.savedText.collect { value ->
+            selection.automationForm = value
+        }
+    }
     DisposableEffect(conversation) {
         conversation?.let { it.windows++ }
         onDispose { conversation?.let { it.windows-- } }
@@ -121,7 +134,7 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
             KeyShortcut.NewChat -> create()
             KeyShortcut.Agents -> selection.section = HomeSection.Agents
             KeyShortcut.Workspaces -> selection.section = HomeSection.Workspaces
-            KeyShortcut.Settings, KeyShortcut.OpenSettings -> selection.section = HomeSection.Settings
+            KeyShortcut.Settings, KeyShortcut.OpenSettings -> selection.showSettings()
             else -> return@KeyShortcuts false
         }
         true
@@ -167,7 +180,7 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
                     }))
             },
             workspacesHideTabs = home.workspaces.terminal != null || home.workspaces.batch.selecting,
-            settings = { SettingsScreen(signedIn, savedCount, it, onSwitch, onSignOut) })
+            settings = { SettingsScreen(signedIn, savedCount, it, selection, onSwitch, onSignOut, ::open, feedbackAddress) })
         if (searching) JumpSearchSheet(home.search, onOpen = { result ->
             searching = false
             when (result) {
@@ -196,7 +209,7 @@ internal class ChatSelection {
     /** A chat to open in voice mode once it shows. */
     var speakingChat by mutableStateOf<String?>(null)
     var chatId by mutableStateOf<String?>(null)
-    private var fromWorkspace = false
+    private var from: HomeSection? = null
     var filters by mutableStateOf(ChatFilters.default)
     var projectId by mutableStateOf<String?>(null)
 
@@ -212,6 +225,12 @@ internal class ChatSelection {
     var requestedSearch by mutableStateOf<String?>(null)
     // The workspace the chat overview opens.
     var workspaceId by mutableStateOf<String?>(null)
+    var automations by mutableStateOf(false)
+    var feedback by mutableStateOf(false)
+    var automation by mutableStateOf<AutomationRef?>(null)
+    var automationChatId by mutableStateOf<String?>(null)
+    var automationForm by mutableStateOf<String?>(null)
+    val automationsList = LazyListState()
 
     val backToChats: Boolean
         get() = when {
@@ -219,7 +238,7 @@ internal class ChatSelection {
             managingProjects -> projectPage == null && chatId == null && !creating
             projectPage != null -> false
             creating -> chatId == null
-            else -> chatId != null && !fromWorkspace
+            else -> chatId != null && from == null
         }
 
     // A chat opened from a project page covers that page, which stays set for Back.
@@ -228,46 +247,90 @@ internal class ChatSelection {
     fun visible(feed: ConversationFeed?) = feed?.takeIf { showsChat }
 
     fun open(id: String) {
-        fromWorkspace = section == HomeSection.Workspaces
+        from = section.takeIf { it == HomeSection.Workspaces || it == HomeSection.Settings }
         section = HomeSection.Agents
         creating = false
         debugBuild = null
         chatId = id
     }
 
+    fun openAutomation(ref: AutomationRef) {
+        automationChatId = chatId
+        automation = ref
+        automations = true
+        feedback = false
+        section = HomeSection.Settings
+    }
+
+    fun backFromAutomation() {
+        val returnChat = automationChatId
+        automation = null
+        automationChatId = null
+        if (returnChat == null) {
+            automations = true
+        } else {
+            automations = false
+            chatId = returnChat
+            section = HomeSection.Agents
+        }
+    }
+
+    fun backFromSettings() {
+        if (section == HomeSection.Settings && automationChatId != null) backFromAutomation()
+        else section = HomeSection.Agents
+    }
+
+    fun showSettings() {
+        section = HomeSection.Settings
+        if (automationChatId != null) {
+            automation = null
+            automations = false
+            automationChatId = null
+        }
+    }
+
     // The list can stay beside an open chat, which would cover Projects.
     fun manageProjects() {
         chatId = null
-        fromWorkspace = false
+        from = null
         projectPage = null
         managingProjects = true
     }
 
     fun close() {
         chatId = null
-        if (fromWorkspace) section = HomeSection.Workspaces
-        fromWorkspace = false
+        from?.let { section = it }
+        from = null
     }
 
     companion object {
         val saver = listSaver<ChatSelection, String>(
             save = { listOf(
                 it.filters.saved(), it.projectId.orEmpty(), it.chatId.orEmpty(), it.creating.toString(),
-                it.section.name, it.fromWorkspace.toString(), it.managingProjects.toString(),
+                it.section.name, it.from?.name.orEmpty(), it.managingProjects.toString(),
                 it.projectPage.orEmpty(), it.creatingProjectId.orEmpty(), it.workspaceId.orEmpty(),
-                it.debugBuild.orEmpty(),
+                it.debugBuild.orEmpty(), it.automations.toString(), it.automation?.organization.orEmpty(),
+                it.automation?.id.orEmpty(), it.feedback.toString(), it.automationForm.orEmpty(),
+                it.automationChatId.orEmpty(),
             ) },
             restore = { saved -> ChatSelection().apply {
                 filters = ChatFilters.restore(saved[0])
                 projectId = saved[1].ifEmpty { null }
                 chatId = saved.getOrNull(2)?.takeIf(::validResourceId)
                 creating = saved.getOrNull(3).toBoolean()
-                fromWorkspace = saved.getOrNull(5).toBoolean()
+                from = HomeSection.entries.firstOrNull { it.name == saved.getOrNull(5) }
                 managingProjects = saved.getOrNull(6).toBoolean()
                 projectPage = saved.getOrNull(7)?.takeIf(::validResourceId)
                 creatingProjectId = saved.getOrNull(8)?.takeIf(::validResourceId)
                 workspaceId = saved.getOrNull(9)?.takeIf(::validResourceId)
                 debugBuild = saved.getOrNull(10)?.takeIf(::validResourceId)
+                val organization = saved.getOrNull(12)?.takeIf(::validResourceId)
+                val id = saved.getOrNull(13)?.takeIf(::validResourceId)
+                automation = if (organization != null && id != null) AutomationRef(organization, id) else null
+                automations = saved.getOrNull(11).toBoolean() || automation != null
+                feedback = saved.getOrNull(14).toBoolean()
+                automationForm = saved.getOrNull(15)?.ifEmpty { null }
+                automationChatId = saved.getOrNull(16)?.takeIf(::validResourceId)
                 section = HomeSection.entries.firstOrNull { it.name == saved.getOrNull(4) } ?: HomeSection.Agents
             } },
         )
@@ -527,7 +590,8 @@ internal fun AgentsScreen(
                     val unread = remember(feed.rows) { feed.rows.orEmpty().count { it.unread } }
                     key(conversation.id) {
                         ConversationRoute(conversation, ::back, actions, width, list, unread, onChat,
-                            onOpenWorkspace = ::openWorkspace, speaking = selection.speakingChat == conversation.id, onSpeaking = { selection.speakingChat = null })
+                            onOpenWorkspace = ::openWorkspace, speaking = selection.speakingChat == conversation.id,
+                            onSpeaking = { selection.speakingChat = null }, onOpenAutomation = selection::openAutomation)
                     }
                 }
                 selection.projectPage != null -> key(selection.projectPage) {

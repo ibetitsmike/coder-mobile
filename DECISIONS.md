@@ -2326,3 +2326,220 @@ know it yet. The row above the list is gone; the empty list keeps its button
 and the regular layout keeps its plus.
 New chat stays reachable from the Workspaces tab by the quick action, search
 and the keyboard shortcut. Android's floating button does the same.
+
+### P85 Automations (2026-12-27)
+
+Both apps follow #245: coder/coder#31770, #32596, #33810, #33811 and #33987, read
+at coder/coder `26f01bac`. The routes are experimental and newer than the pinned
+commit. Android leads. The shared cases are in
+`shared/fixtures/contracts/automations.json`.
+
+**When they show**
+
+- Only with `chat-automations` in `GET /api/v2/experiments`. Without it, while
+  the app does not know it, and in the demo, nothing about automations shows. A
+  404 from the list means the same: the server is older or has turned the
+  experiment off meanwhile. The page then says that automations are not available.
+- **Place:** an **Automations** row at the top of the Agents group in Settings.
+  The web has it in the sidebar beside its settings. The chat overview links to
+  the automations of the chat.
+- They are not part of the copies of P82. Offline the page says so, and as in P82
+  every action is off.
+
+**The list**
+
+- One request for each organization. One that fails shows its own error with
+  Retry, and the others stay usable. It is read again every 30 seconds while it is
+  on the screen, as on the web.
+- A row has the name, the schedule or event, the next run, how the last run ended
+  and, when it is not the user's own, the owner. The organization shows when
+  there are several.
+- The organizations follow each other with the default one first and then by name,
+  each with its automations in the order of the server.
+- A paused automation says only that it is paused. The web says since when, but
+  every edit moves that date too.
+- An event automation whose subscription is `terminated` gets no more events,
+  although it is enabled. The row and the page say so.
+- The server searches names, prompts, owners and events. Filters: enabled or
+  paused, mine or everyone's, and the organization. The web also picks one owner
+  from all users; the search finds an owner's name.
+- **Accepted** means that the chat took the prompt, not that the work is done.
+  `refused` shows as **Failed**, as on the web. The reason shows in words, and an
+  unknown one with spaces for its underscores.
+- A row opens the automation's page with the prompt, the target, the model and
+  project, the last run and up to five next runs.
+
+**Who may do what**
+
+- The app asks `authcheck` for `run`, `update` and `delete` on `chat_automation`
+  with the owner and the organization of each automation. Until it knows, and
+  when the check fails, the actions are off with a reason.
+- **Run now:** only the owner, and only an enabled schedule. An administrator
+  cannot send a prompt as somebody else.
+- **Pause and resume:** whoever may update, so also an administrator.
+- **Edit:** only the owner, and only with permission to update. Others see the
+  settings.
+- **Delete:** whoever may delete. The question names the automation, and its owner
+  when that is somebody else. It says that chats are kept.
+- An event automation can be paused, renamed, given another prompt and deleted.
+  It keeps its event and its chat. One of an unknown kind can only be paused and
+  deleted.
+
+**Run now, pause and delete**
+
+- Run now asks first, because it starts real work at once and the row sits in a
+  menu. The web does not ask.
+- One action at a time for each automation. Neither the app nor its HTTP client
+  sends Run now, Create, an edit or Delete again by itself, also not after a
+  connection that broke.
+- After a lost answer or a 5xx to Run now the app says that the run may have
+  started and that another try could run it twice. It reads the automation again.
+  A last run that is newer than the one before the tap shows as the last run and
+  not as accepted, because the schedule can have started it at the same moment.
+  In both cases the next question before Run now says that the last try may have
+  started a run already.
+- The server does a whole run inside the request and stops when the app gives up.
+  So Run now waits up to a minute for its answer, like creating a workspace, and
+  not the usual 15 seconds.
+- After a lost answer to the others it reads the automation again and shows what
+  the server has. When that is still the old state, the app says so and that the
+  connection was lost, not that the action failed: it can still be under way.
+- A 404 does not prove that the automation is gone. The server also sends it when
+  the experiment was turned off or the organization cannot be read any more.
+  After a 404 the app reads the list, and says "deleted" only when the list
+  answers without the automation.
+- A 409 means that nothing was done: the automation is paused or was changed
+  meanwhile, or the target of an edit is gone. The app shows the server's message
+  and detail and reads again. The same goes for a 400 without field errors, for
+  example at the limit of 50 automations.
+- The answer of Run now is shown as it is: accepted, with a link to its chat when
+  it names one, or skipped or refused with the reason.
+
+**Schedule and time zone**
+
+- The server keeps a cron expression with five fields and the name of a time
+  zone. A schedule at one time on some days shows as days and time. So do every
+  few minutes, every hour, and one day of the month. Everything else shows the
+  expression itself, because a wrong sentence is worse than none.
+- The zone's name always shows with the schedule. The next and the last run are in
+  the zone of the schedule, as on the web. Events use the phone's zone.
+- The form has days and a time, like P78, and **Custom** with the expression. A
+  schedule that days and a time cannot hold opens in Custom, and nothing changes
+  until the user edits it.
+- A new schedule starts with weekdays at 9:00 in the phone's time zone. The web
+  starts with UTC.
+- The app checks that there are five fields and a zone. The server checks the
+  rest, also that runs are five minutes apart, and its message shows at the field.
+
+**Create and edit**
+
+- Creating needs `create` on `chat_automation` in the organization.
+- Name up to 128 characters, prompt up to 131,072 bytes, both without a zero
+  character. The target is a new chat with a model and maybe a project, or one
+  of the user's own active root chats.
+- Saving sends only what changed. Another target is always sent whole, because
+  the server clears what is missing.
+- A new automation starts without a model, as on the web. The app does not choose
+  one, because every run costs what that model costs.
+- The search for a chat asks the server, so that it finds old ones too. The web
+  searches only the chats it has loaded.
+- For an edit only a setting that changes has to be complete. An automation whose
+  model or chat is gone can still get another name.
+- After a lost answer to Create the app says to look at the list before another
+  try, because it may exist, and it reads that list again. The next Create from
+  the same form asks first and says that the last try may have created it
+  already. That stays until a Create succeeds. A refusal of the next one says
+  nothing about the one whose answer was lost.
+- The app remembers that a Create was sent. When the process ends before the
+  answer, the form comes back with the same warning and the same question. Two
+  equal automations would both run on their schedule.
+- After a lost answer to an edit the app reads the automation again. When that
+  still has the old settings, it says that they are not saved so far, and not
+  that saving failed.
+- A target of a kind that the app does not know cannot be changed, so that it is
+  not replaced by accident. The other settings can.
+- The open form stays through a rotation, another tab and a restart of the
+  process. One with a very long prompt does not survive the restart, because
+  Android limits what an app may keep. It ends with signing out. No draft is
+  kept in a file.
+- After saving, the page and the list say which settings the server did not take.
+
+**In the chat overview**
+
+- The section Automations lists those that send to the chat and the one that
+  created it, which says so. It is the first section, and a stored order without
+  it puts it last. It shows only when there are some, or when they could not be
+  read, also when an earlier answer had none. Reading them needs only the list
+  of the chat's organization.
+- A row opens the page of the automation in Settings, and Back returns to the
+  chat. A form that is open in Settings for something else stays open behind the
+  page and is there again later. Edit on the page asks before it replaces that
+  form.
+
+**Older and newer servers**
+
+- Missing fields count as empty and unknown ones are ignored. A row without an ID,
+  an organization or an owner is left out. An unknown outcome shows its word.
+- A server from before coder/coder#33811 knows only the enabled state. It drops
+  other settings and reads a request without that state as a pause. It was on
+  coder's main for one day, so the app does not work around it. It compares the
+  answer with what it sent, says which settings were not saved, and says when
+  the automation is paused now. It compares in the form of the server, which
+  trims the name and keeps one space between the fields of the expression.
+
+### P86 What's new and feedback on Android (2026-12-28)
+
+Issue #329. TestFlight does both on iOS, so this is for Android only.
+
+**The entries**
+
+- `android/app/src/main/assets/whats-new.json` has one entry for each change that
+  a user notices, the newest first: a number that only grows, the date, a text
+  that says what is new, and optionally what to try. A pull request that changes
+  something for users adds its entry. A unit test checks the order and the
+  lengths.
+- "New" means a higher number than the newest one the user has seen. The version
+  code does not work for this, because directly installed builds all have 1.
+- The number that was seen is kept for the app and not for an account. Signing
+  out or switching does not show old news again.
+
+**When it shows**
+
+- Once after an update, as a sheet over the first page, when an account is signed
+  in and the app is unlocked. All entries that are new, with **Done** and **Send
+  feedback**. They count as seen when the sheet is closed.
+- Never in the demo, and never in a window that a link, a share, a shortcut or a
+  notification opened. Then it waits for the next normal start.
+- An app without the number is either new or older than this feature. It is older
+  when an account is signed in at the start and Android's update time is later
+  than the install time: then everything shows. Otherwise the newest number is
+  stored and nothing shows.
+- **What's new** in Settings, above the version, shows all entries by date at any
+  time, in the demo too.
+
+**Send feedback**
+
+- In Settings and at the end of What's new. A page with a text, one optional
+  picture, and the list of what the app adds: its version and commit, the Android
+  version and the device model. Nothing else goes along: no deployment, name,
+  chat or log.
+- The picture comes from the system's picker and is written again without its
+  metadata, because a photo can have the place where it was taken.
+- The app cannot know when the mail app has read the picture. One that was handed
+  over stays in the app's cache and is deleted when the page opens a day or more
+  later. Any other goes with **Remove**, another picture or Back.
+- **Continue in mail app** opens the user's mail app with everything filled in.
+  The user sends it there. Without a mail app the page says so and offers to copy
+  the address and the text.
+- The app cannot know whether the mail was sent, so it says nothing about that
+  and keeps the text while the page is open.
+- The address is a value of the build and is not in this repository. A build
+  without it has no entry for feedback anywhere. It comes from the environment
+  variable `CODER_FEEDBACK_ADDRESS`, or from `address` in
+  `~/.config/coder-play/feedback.properties`, next to the signing file.
+
+**Google Play**
+
+- `android/tools/release_notes.py` prints the texts of the entries that an older
+  commit did not have, at most 500 characters. What to try is left out, because
+  Google does not allow release notes to ask users to do something.

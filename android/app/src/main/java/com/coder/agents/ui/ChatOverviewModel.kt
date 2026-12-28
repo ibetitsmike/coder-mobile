@@ -112,8 +112,10 @@ internal class ChatOverview(chat: ChatSummary, working: WorkingTree, liveStatus:
         }
     }.take(5)
 
-    fun sections(order: List<OverviewSection>?, attachments: Boolean) = (order ?: OverviewSection.entries).filter {
+    fun sections(order: List<OverviewSection>?, attachments: Boolean, automations: Boolean = false) =
+        (order ?: OverviewSection.entries).filter {
         when (it) {
+            OverviewSection.Automations -> automations
             OverviewSection.Repositories -> repositories.isNotEmpty()
             OverviewSection.Branches -> branches.isNotEmpty()
             OverviewSection.Subagents -> subagentCount > 0

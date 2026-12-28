@@ -19,6 +19,15 @@ private val timeZonePrefix = Regex("""^CRON_TZ=(\S+)\s+""")
 internal val weekdays = DayOfWeek.entries.toSet() - DayOfWeek.SATURDAY - DayOfWeek.SUNDAY
 private val dayNames = listOf("SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT")
 
+internal fun cronDayExpression(days: Set<DayOfWeek>): String {
+    val cronDays = days.map { it.value % 7 }.sorted()
+    return when (cronDays) {
+        (0..6).toList() -> "*"
+        (1..5).toList() -> "1-5"
+        else -> cronDays.joinToString(",")
+    }
+}
+
 // What the schedule form needs of a template.
 internal data class TemplateSchedule(
     val autostart: Boolean,
@@ -54,13 +63,8 @@ internal data class AutostartForm(
     val schedule: String
         get() {
             if (!on || time == null) return ""
-            val cronDays = days.map { it.value % 7 }.sorted()
-            val picked = when (cronDays) {
-                (0..6).toList() -> "*"
-                (1..5).toList() -> "1-5"
-                else -> cronDays.joinToString(",")
-            }
-            return String.format(Locale.ROOT, "CRON_TZ=%s %02d %02d * * %s", zone, time.minute, time.hour, picked)
+            return String.format(Locale.ROOT, "CRON_TZ=%s %02d %02d * * %s",
+                zone, time.minute, time.hour, cronDayExpression(days))
         }
 
     companion object {
@@ -84,7 +88,7 @@ internal fun parseAutostart(schedule: String?): AutostartForm {
         if (minute == null || hour == null) null else LocalTime.of(hour, minute), zone?.groupValues?.get(1) ?: "UTC")
 }
 
-private fun cronDays(field: String): Set<DayOfWeek> = buildSet {
+internal fun cronDays(field: String): Set<DayOfWeek> = buildSet {
     for (part in field.split(',')) {
         val (range, step) = part.split('/').let { it[0] to (it.getOrElse(1) { "1" }.toIntOrNull() ?: return emptySet()) }
         val ends = if (range == "*" || range == "?") listOf(0, 6) else range.split('-').map { cronDay(it) ?: return emptySet() }
@@ -95,7 +99,7 @@ private fun cronDays(field: String): Set<DayOfWeek> = buildSet {
     }
 }
 
-private fun cronDay(text: String): Int? =
+internal fun cronDay(text: String): Int? =
     text.toIntOrNull()?.takeIf { it in 0..6 } ?: dayNames.indexOf(text.uppercase(Locale.ROOT)).takeIf { it >= 0 }
 
 // The hours stay as typed. The web rounds them to whole hours, which would

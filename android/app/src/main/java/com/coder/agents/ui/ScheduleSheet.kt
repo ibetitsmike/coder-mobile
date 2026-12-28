@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -110,6 +111,26 @@ internal fun ScheduleSheet(model: ScheduleModel, row: Workspace, canEdit: Boolea
     }
 }
 
+@Composable
+internal fun ScheduleDayChips(
+    selected: Set<DayOfWeek>,
+    modifier: Modifier = Modifier,
+    available: Set<DayOfWeek> = DayOfWeek.entries.toSet(),
+    enabled: Boolean = true,
+    onChange: (Set<DayOfWeek>) -> Unit,
+) {
+    FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        val locale = LocalConfiguration.current.locales[0]
+        for (day in DayOfWeek.entries) {
+            val picked = day in selected
+            val name = day.getDisplayName(TextStyle.FULL_STANDALONE, locale)
+            AgentChip(day.getDisplayName(TextStyle.SHORT_STANDALONE, locale), picked,
+                { onChange(if (picked) selected - day else selected + day) },
+                Modifier.semantics { contentDescription = name }, enabled = enabled && day in available)
+        }
+    }
+}
+
 // The account's default shows the fields of a part that is off too
 // (keepsFields). Editing one of them turns the part on.
 @Composable
@@ -130,15 +151,8 @@ internal fun AutostartSection(form: AutostartForm, detail: Int, problem: Schedul
                 ValueRow(R.string.schedule_zone, form.zone, editable) { pickingZone = true }
             }
         }
-        if (shown) FlowRow(fade, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            val locale = LocalConfiguration.current.locales[0]
-            for (day in DayOfWeek.entries) {
-                val picked = day in form.days
-                val name = day.getDisplayName(TextStyle.FULL_STANDALONE, locale)
-                AgentChip(day.getDisplayName(TextStyle.SHORT_STANDALONE, locale), picked,
-                    { onEdit(form.copy(days = if (picked) form.days - day else form.days + day)) },
-                    Modifier.semantics { contentDescription = name }, enabled = editable && day in days)
-            }
+        if (shown) ScheduleDayChips(form.days, modifier = fade, available = days, enabled = editable) {
+            onEdit(form.copy(days = it))
         }
         problem?.let { ProblemText(it) }
     }
@@ -204,19 +218,36 @@ internal fun ScheduleSwitch(title: Int, blocked: Int?, checked: Boolean, enabled
 }
 
 @Composable
-private fun ValueRow(title: Int, value: String, enabled: Boolean, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(enabled = enabled, role = Role.Button, onClick = onClick).heightIn(min = 48.dp)
-        .alpha(if (enabled) 1f else 0.6f),
-        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+internal fun ValueRow(
+    title: Int,
+    value: String?,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+    selected: Boolean = false,
+    loading: Boolean = false,
+    showChevron: Boolean = false,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier.fillMaxWidth().clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .heightIn(min = 48.dp).alpha(if (enabled) 1f else 0.6f),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
         Text(stringResource(title), style = CoderTheme.type.body)
-        Text(value, Modifier.weight(1f), style = CoderTheme.type.body, color = CoderTheme.colors.contentSecondary,
+        Text(value.orEmpty(), Modifier.weight(1f), style = CoderTheme.type.body,
+            color = if (selected) CoderTheme.colors.contentPrimary else CoderTheme.colors.contentSecondary,
             textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
+        when {
+            loading -> CoderSpinner(size = 16.dp, label = null)
+            showChevron -> Icon(painterResource(R.drawable.ic_conversation_chevron), null, Modifier.size(16.dp),
+                tint = CoderTheme.colors.contentSecondary)
+        }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TimeDialog(time: LocalTime, onDismiss: () -> Unit, onPick: (LocalTime) -> Unit) {
+internal fun TimeDialog(time: LocalTime, onDismiss: () -> Unit, onPick: (LocalTime) -> Unit) {
     val state = rememberTimePickerState(time.hour, time.minute, DateFormat.is24HourFormat(LocalContext.current))
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -245,7 +276,7 @@ private fun timePickerColors(): TimePickerColors {
 }
 
 @Composable
-private fun ZonePicker(current: String, onDismiss: () -> Unit, onPick: (String) -> Unit) {
+internal fun ZonePicker(current: String, onDismiss: () -> Unit, onPick: (String) -> Unit) {
     val title = stringResource(R.string.schedule_zone)
     val zones = remember { scheduleZones() }
     var search by remember { mutableStateOf("") }

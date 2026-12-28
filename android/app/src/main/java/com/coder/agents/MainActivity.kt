@@ -45,11 +45,13 @@ import com.coder.agents.ui.SessionEndedScreen
 import com.coder.agents.ui.SharedFile
 import com.coder.agents.ui.WelcomeScreen
 import com.coder.agents.ui.theme.CoderTheme
+import com.coder.agents.news.WhatsNewViewModel
 import kotlinx.coroutines.CancellationException
 import net.openid.appauth.AuthorizationService
 
 class MainActivity : AppWindow() {
     private val entries by viewModels<AppEntries>()
+    private val news by viewModels<WhatsNewViewModel>()
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -64,6 +66,11 @@ class MainActivity : AppWindow() {
     @Composable
     override fun Content() {
         val signedIn = model.signedIn
+        val context = LocalContext.current.applicationContext
+        LaunchedEffect(model.loading) {
+            if (model.loading) return@LaunchedEffect
+            news.start(context, model.choices.accounts.isNotEmpty() || model.endedHost != null)
+        }
         model.demo?.let { demo ->
             val selection = rememberSaveable(demo, saver = ChatSelection.saver) { ChatSelection() }
             return AccountHome(model, demo, demo.home, selection, onLeave = {})
@@ -98,7 +105,8 @@ class MainActivity : AppWindow() {
                     ChatSelection().apply { projectId = signedIn.projectScope.id }
                 }
                 AccountHome(model, signedIn, signedIn.home, selection, onLeave = entries::clear,
-                    entry = entries.pending?.let { { OpenEntry(it, entries, signedIn, selection) } })
+                    entry = entries.pending?.let { { OpenEntry(it, entries, signedIn, selection) } },
+                    news = news.news?.takeIf { entries.normalStart })
             }
         }
         model.error?.let { message ->

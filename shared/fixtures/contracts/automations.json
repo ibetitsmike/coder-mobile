@@ -1,0 +1,803 @@
+{
+  "about": "Automations (DECISIONS.md P85): codersdk/chatautomations.go, chatAutomations.ts and AgentAutomationsPageView.tsx of coder/coder at 26f01bac. Times in texts use English and the 12-hour clock, in the zone of the schedule. The events' zone is device_timezone. A null text of a schedule means that the expression itself shows.",
+  "now": "2026-12-27T19:10:00Z",
+  "device_timezone": "Europe/Berlin",
+  "user_id": "0b000000-0000-4000-8000-000000000001",
+  "list": [
+    {
+      "response": {
+        "id": "0f000000-0000-4000-8000-000000000001",
+        "organization_id": "0a000000-0000-4000-8000-000000000001",
+        "owner_id": "0b000000-0000-4000-8000-000000000001",
+        "owner": {
+          "id": "0b000000-0000-4000-8000-000000000001",
+          "username": "lena",
+          "name": "Lena Meyer",
+          "avatar_url": ""
+        },
+        "name": "Morning summary",
+        "kind": "schedule",
+        "enabled": true,
+        "target_mode": "new_chat",
+        "target_chat_id": null,
+        "target_chat": null,
+        "created_by_chat_id": null,
+        "created_by_chat": null,
+        "new_chat_model_config_id": "0d000000-0000-4000-8000-000000000001",
+        "project_id": "0e000000-0000-4000-8000-000000000001",
+        "prompt": "Summarize what changed.",
+        "schedule_cron": "0 9 * * 1-5",
+        "schedule_time_zone": "Europe/Berlin",
+        "event": null,
+        "schedule_next_run_at": "2026-12-28T08:00:00Z",
+        "next_run_times": [
+          "2026-12-28T08:00:00Z",
+          "2026-12-29T08:00:00Z"
+        ],
+        "last_run": {
+          "at": "2026-12-27T08:00:00Z",
+          "outcome": "accepted",
+          "reason": "",
+          "chat_id": "0c000000-0000-4000-8000-000000000001",
+          "unaccepted_count": 0
+        },
+        "created_at": "2026-12-20T10:00:00Z",
+        "updated_at": "2026-12-20T10:00:00Z"
+      },
+      "expected": {
+        "id": "0f000000-0000-4000-8000-000000000001",
+        "kind": "schedule",
+        "schedule": {
+          "text": "Weekdays at 9:00 AM",
+          "time_zone": "Europe/Berlin"
+        },
+        "detail": "Next run Dec 28, 9:00 AM",
+        "last_run": "Accepted",
+        "reason": null,
+        "last_run_at": "Dec 27, 9:00 AM",
+        "owner": null,
+        "view_chat": null,
+        "enabled": true
+      }
+    },
+    {
+      "response": {
+        "id": "0f000000-0000-4000-8000-000000000002",
+        "organization_id": "0a000000-0000-4000-8000-000000000001",
+        "owner_id": "0b000000-0000-4000-8000-000000000001",
+        "owner": {
+          "id": "0b000000-0000-4000-8000-000000000001",
+          "username": "lena",
+          "name": "Lena Meyer",
+          "avatar_url": ""
+        },
+        "name": "First one",
+        "kind": "schedule",
+        "enabled": true,
+        "target_mode": "new_chat",
+        "target_chat_id": null,
+        "target_chat": null,
+        "created_by_chat_id": null,
+        "created_by_chat": null,
+        "new_chat_model_config_id": "0d000000-0000-4000-8000-000000000001",
+        "project_id": null,
+        "prompt": "Summarize what changed.",
+        "schedule_cron": "0 9 * * 1-5",
+        "schedule_time_zone": "America/New_York",
+        "event": null,
+        "schedule_next_run_at": "2026-12-28T14:00:00Z",
+        "next_run_times": [
+          "2026-12-28T14:00:00Z"
+        ],
+        "last_run": null,
+        "created_at": "2026-12-20T10:00:00Z",
+        "updated_at": "2026-12-20T10:00:00Z"
+      },
+      "expected": {
+        "id": "0f000000-0000-4000-8000-000000000002",
+        "kind": "schedule",
+        "schedule": {
+          "text": "Weekdays at 9:00 AM",
+          "time_zone": "America/New_York"
+        },
+        "detail": "First run Dec 28, 9:00 AM",
+        "last_run": "No runs yet",
+        "reason": null,
+        "last_run_at": null,
+        "owner": null,
+        "view_chat": null,
+        "enabled": true
+      }
+    },
+    {
+      "response": {
+        "id": "0f000000-0000-4000-8000-000000000003",
+        "organization_id": "0a000000-0000-4000-8000-000000000001",
+        "owner_id": "0b000000-0000-4000-8000-000000000001",
+        "owner": {
+          "id": "0b000000-0000-4000-8000-000000000001",
+          "username": "lena",
+          "name": "Lena Meyer",
+          "avatar_url": ""
+        },
+        "name": "Busy chat",
+        "kind": "schedule",
+        "enabled": true,
+        "target_mode": "existing_chat",
+        "target_chat_id": "0c000000-0000-4000-8000-000000000001",
+        "target_chat": {
+          "id": "0c000000-0000-4000-8000-000000000001",
+          "title": "Release notes",
+          "archived": false
+        },
+        "created_by_chat_id": null,
+        "created_by_chat": null,
+        "new_chat_model_config_id": null,
+        "project_id": null,
+        "prompt": "Summarize what changed.",
+        "schedule_cron": "*/30 * * * *",
+        "schedule_time_zone": "UTC",
+        "event": null,
+        "schedule_next_run_at": "2026-12-27T19:30:00Z",
+        "next_run_times": [
+          "2026-12-27T19:30:00Z"
+        ],
+        "last_run": {
+          "at": "2026-12-27T19:00:00Z",
+          "outcome": "skipped",
+          "reason": "chat_busy",
+          "chat_id": "0c000000-0000-4000-8000-000000000001",
+          "unaccepted_count": 2
+        },
+        "created_at": "2026-12-20T10:00:00Z",
+        "updated_at": "2026-12-20T10:00:00Z"
+      },
+      "expected": {
+        "id": "0f000000-0000-4000-8000-000000000003",
+        "kind": "schedule",
+        "schedule": {
+          "text": "Every 30 minutes",
+          "time_zone": "UTC"
+        },
+        "detail": "Next run Dec 27, 7:30 PM",
+        "last_run": "Skipped",
+        "reason": "The chat was busy",
+        "last_run_at": "Dec 27, 7:00 PM",
+        "owner": null,
+        "view_chat": "0c000000-0000-4000-8000-000000000001",
+        "enabled": true
+      }
+    },
+    {
+      "response": {
+        "id": "0f000000-0000-4000-8000-000000000004",
+        "organization_id": "0a000000-0000-4000-8000-000000000001",
+        "owner_id": "0b000000-0000-4000-8000-000000000002",
+        "owner": {
+          "id": "0b000000-0000-4000-8000-000000000002",
+          "username": "sam",
+          "name": "",
+          "avatar_url": ""
+        },
+        "name": "Paused by hand",
+        "kind": "schedule",
+        "enabled": false,
+        "target_mode": "new_chat",
+        "target_chat_id": null,
+        "target_chat": null,
+        "created_by_chat_id": null,
+        "created_by_chat": null,
+        "new_chat_model_config_id": "0d000000-0000-4000-8000-000000000001",
+        "project_id": null,
+        "prompt": "Summarize what changed.",
+        "schedule_cron": "0 9 * * 1-5",
+        "schedule_time_zone": "Europe/Berlin",
+        "event": null,
+        "schedule_next_run_at": null,
+        "next_run_times": [],
+        "last_run": {
+          "at": "2026-12-27T08:00:00Z",
+          "outcome": "refused",
+          "reason": "model_unavailable",
+          "chat_id": null,
+          "unaccepted_count": 1
+        },
+        "created_at": "2026-12-20T10:00:00Z",
+        "updated_at": "2026-12-24T12:00:00Z"
+      },
+      "expected": {
+        "id": "0f000000-0000-4000-8000-000000000004",
+        "kind": "schedule",
+        "schedule": {
+          "text": "Weekdays at 9:00 AM",
+          "time_zone": "Europe/Berlin"
+        },
+        "detail": "Paused",
+        "last_run": "Failed",
+        "reason": "The model is not available",
+        "last_run_at": "Dec 27, 9:00 AM",
+        "owner": "sam",
+        "view_chat": null,
+        "enabled": false
+      }
+    },
+    {
+      "response": {
+        "id": "0f000000-0000-4000-8000-000000000005",
+        "organization_id": "0a000000-0000-4000-8000-000000000001",
+        "owner_id": "0b000000-0000-4000-8000-000000000001",
+        "owner": {
+          "id": "0b000000-0000-4000-8000-000000000001",
+          "username": "lena",
+          "name": "Lena Meyer",
+          "avatar_url": ""
+        },
+        "name": "New issues",
+        "kind": "mcp_event",
+        "enabled": true,
+        "target_mode": "existing_chat",
+        "target_chat_id": "0c000000-0000-4000-8000-000000000001",
+        "target_chat": null,
+        "created_by_chat_id": null,
+        "created_by_chat": null,
+        "new_chat_model_config_id": null,
+        "project_id": null,
+        "prompt": "Summarize what changed.",
+        "schedule_cron": null,
+        "schedule_time_zone": null,
+        "event": {
+          "mcp_server_config_id": null,
+          "event_name": "issue.created",
+          "arguments": {
+            "team": "mobile"
+          },
+          "delivery": "webhook",
+          "state": "active"
+        },
+        "schedule_next_run_at": null,
+        "next_run_times": [],
+        "last_run": null,
+        "created_at": "2026-12-20T10:00:00Z",
+        "updated_at": "2026-12-20T10:00:00Z"
+      },
+      "expected": {
+        "id": "0f000000-0000-4000-8000-000000000005",
+        "kind": "mcp_event",
+        "schedule": null,
+        "detail": "issue.created",
+        "last_run": "No runs yet",
+        "reason": null,
+        "last_run_at": null,
+        "owner": null,
+        "view_chat": null,
+        "enabled": true
+      }
+    },
+    {
+      "response": {
+        "id": "0f000000-0000-4000-8000-000000000010",
+        "organization_id": "0a000000-0000-4000-8000-000000000001",
+        "owner_id": "0b000000-0000-4000-8000-000000000001",
+        "owner": {
+          "id": "0b000000-0000-4000-8000-000000000001",
+          "username": "lena",
+          "name": "Lena Meyer",
+          "avatar_url": ""
+        },
+        "name": "Subscription over",
+        "kind": "mcp_event",
+        "enabled": true,
+        "target_mode": "existing_chat",
+        "target_chat_id": "0c000000-0000-4000-8000-000000000001",
+        "target_chat": null,
+        "created_by_chat_id": null,
+        "created_by_chat": null,
+        "new_chat_model_config_id": null,
+        "project_id": null,
+        "prompt": "Summarize what changed.",
+        "schedule_cron": null,
+        "schedule_time_zone": null,
+        "event": {
+          "mcp_server_config_id": null,
+          "event_name": "issue.created",
+          "arguments": {
+            "team": "mobile"
+          },
+          "delivery": "webhook",
+          "state": "terminated"
+        },
+        "schedule_next_run_at": null,
+        "next_run_times": [],
+        "last_run": null,
+        "created_at": "2026-12-20T10:00:00Z",
+        "updated_at": "2026-12-20T10:00:00Z"
+      },
+      "expected": {
+        "id": "0f000000-0000-4000-8000-000000000010",
+        "kind": "mcp_event",
+        "schedule": null,
+        "detail": "Gets no more events",
+        "last_run": "No runs yet",
+        "reason": null,
+        "last_run_at": null,
+        "owner": null,
+        "view_chat": null,
+        "enabled": true
+      }
+    },
+    {
+      "response": {
+        "id": "0f000000-0000-4000-8000-000000000006",
+        "organization_id": "0a000000-0000-4000-8000-000000000001",
+        "owner_id": "0b000000-0000-4000-8000-000000000001",
+        "owner": {
+          "id": "0b000000-0000-4000-8000-000000000001",
+          "username": "lena",
+          "name": "Lena Meyer",
+          "avatar_url": ""
+        },
+        "name": "From a newer server",
+        "kind": "webhook",
+        "enabled": true,
+        "target_mode": "somewhere",
+        "target_chat_id": null,
+        "target_chat": null,
+        "created_by_chat_id": null,
+        "created_by_chat": null,
+        "new_chat_model_config_id": "0d000000-0000-4000-8000-000000000001",
+        "project_id": null,
+        "prompt": "Summarize what changed.",
+        "schedule_cron": null,
+        "schedule_time_zone": null,
+        "event": null,
+        "schedule_next_run_at": null,
+        "next_run_times": [],
+        "last_run": {
+          "at": "2026-12-27T08:00:00Z",
+          "outcome": "partly_done",
+          "reason": "brand_new_reason",
+          "chat_id": null,
+          "unaccepted_count": 0
+        },
+        "created_at": "2026-12-20T10:00:00Z",
+        "updated_at": "2026-12-20T10:00:00Z",
+        "shiny": {
+          "new": true
+        }
+      },
+      "expected": {
+        "id": "0f000000-0000-4000-8000-000000000006",
+        "kind": "unknown",
+        "schedule": null,
+        "detail": null,
+        "last_run": "partly done",
+        "reason": "brand new reason",
+        "last_run_at": "Dec 27, 9:00 AM",
+        "owner": null,
+        "view_chat": null,
+        "enabled": true
+      }
+    },
+    {
+      "response": {
+        "id": "0f000000-0000-4000-8000-000000000007",
+        "organization_id": "0a000000-0000-4000-8000-000000000002",
+        "owner_id": "0b000000-0000-4000-8000-000000000001",
+        "name": "Almost empty",
+        "kind": "schedule"
+      },
+      "expected": {
+        "id": "0f000000-0000-4000-8000-000000000007",
+        "kind": "schedule",
+        "schedule": null,
+        "detail": "Paused",
+        "last_run": "No runs yet",
+        "reason": null,
+        "last_run_at": null,
+        "owner": null,
+        "view_chat": null,
+        "enabled": false
+      }
+    },
+    {
+      "response": {
+        "organization_id": "0a000000-0000-4000-8000-000000000001",
+        "owner_id": "0b000000-0000-4000-8000-000000000001",
+        "name": "No ID"
+      },
+      "expected": null
+    },
+    {
+      "response": {
+        "id": "0f000000-0000-4000-8000-000000000008",
+        "owner_id": "0b000000-0000-4000-8000-000000000001",
+        "name": "No organization"
+      },
+      "expected": null
+    },
+    {
+      "response": {
+        "id": "0f000000-0000-4000-8000-000000000009",
+        "organization_id": "0a000000-0000-4000-8000-000000000001",
+        "name": "No owner"
+      },
+      "expected": null
+    }
+  ],
+  "list_requests": [
+    {
+      "filter": {},
+      "query": ""
+    },
+    {
+      "filter": {
+        "search": " nightly build ",
+        "enabled": true,
+        "mine": true
+      },
+      "query": "owner=me&enabled=true&q=nightly%20build"
+    },
+    {
+      "filter": {
+        "enabled": false
+      },
+      "query": "enabled=false"
+    }
+  ],
+  "reasons": {
+    "chat_busy": "The chat was busy",
+    "missed": "The time of the run was missed",
+    "overlap": "An earlier chat of this automation is still running",
+    "owner_inactive": "The owner's account is not active",
+    "experiment_disabled": "Automations are turned off",
+    "target_unavailable": "The chat or project is not available",
+    "target_forbidden": "The owner cannot use this chat or project",
+    "model_unavailable": "The model is not available",
+    "prompt_hook_denied": "A rule of the deployment refused the prompt",
+    "prompt_hook_failed": "A rule of the deployment could not check the prompt",
+    "mcp_auth_required": "The MCP server needs a sign-in",
+    "mcp_forbidden": "The owner cannot use this MCP server",
+    "mcp_event_not_found": "The MCP server does not have this event",
+    "mcp_event_unsupported": "The MCP server cannot send this event",
+    "mcp_invalid_arguments": "The MCP server refused the event's arguments",
+    "mcp_server_unavailable": "The MCP server is not available",
+    "mcp_terminated": "The MCP server ended the subscription"
+  },
+  "permissions": {
+    "owner_id": "0b000000-0000-4000-8000-000000000002",
+    "organization_id": "0a000000-0000-4000-8000-000000000001",
+    "checks": {
+      "0b000000-0000-4000-8000-000000000002:0a000000-0000-4000-8000-000000000001:run": {
+        "action": "run",
+        "object": {
+          "resource_type": "chat_automation",
+          "owner_id": "0b000000-0000-4000-8000-000000000002",
+          "organization_id": "0a000000-0000-4000-8000-000000000001"
+        }
+      },
+      "0b000000-0000-4000-8000-000000000002:0a000000-0000-4000-8000-000000000001:update": {
+        "action": "update",
+        "object": {
+          "resource_type": "chat_automation",
+          "owner_id": "0b000000-0000-4000-8000-000000000002",
+          "organization_id": "0a000000-0000-4000-8000-000000000001"
+        }
+      },
+      "0b000000-0000-4000-8000-000000000002:0a000000-0000-4000-8000-000000000001:delete": {
+        "action": "delete",
+        "object": {
+          "resource_type": "chat_automation",
+          "owner_id": "0b000000-0000-4000-8000-000000000002",
+          "organization_id": "0a000000-0000-4000-8000-000000000001"
+        }
+      }
+    }
+  },
+  "actions": [
+    {
+      "name": "the owner of an enabled schedule",
+      "kind": "schedule",
+      "enabled": true,
+      "mine": true,
+      "allowed": {
+        "run": true,
+        "update": true,
+        "delete": true
+      },
+      "run": null,
+      "toggle": true,
+      "edit": true,
+      "delete": true
+    },
+    {
+      "name": "paused",
+      "kind": "schedule",
+      "enabled": false,
+      "mine": true,
+      "allowed": {
+        "run": true,
+        "update": true,
+        "delete": true
+      },
+      "run": "paused",
+      "toggle": true,
+      "edit": true,
+      "delete": true
+    },
+    {
+      "name": "an administrator",
+      "kind": "schedule",
+      "enabled": true,
+      "mine": false,
+      "allowed": {
+        "run": false,
+        "update": true,
+        "delete": true
+      },
+      "run": "not_owner",
+      "toggle": true,
+      "edit": false,
+      "delete": true
+    },
+    {
+      "name": "only reading",
+      "kind": "schedule",
+      "enabled": true,
+      "mine": false,
+      "allowed": {
+        "run": false,
+        "update": false,
+        "delete": false
+      },
+      "run": "not_owner",
+      "toggle": false,
+      "edit": false,
+      "delete": false
+    },
+    {
+      "name": "an event",
+      "kind": "mcp_event",
+      "enabled": true,
+      "mine": true,
+      "allowed": {
+        "run": true,
+        "update": true,
+        "delete": true
+      },
+      "run": "event",
+      "toggle": true,
+      "edit": true,
+      "delete": true
+    },
+    {
+      "name": "an unknown kind",
+      "kind": "unknown",
+      "enabled": true,
+      "mine": true,
+      "allowed": {
+        "run": true,
+        "update": true,
+        "delete": true
+      },
+      "run": "event",
+      "toggle": true,
+      "edit": false,
+      "delete": true
+    },
+    {
+      "name": "not checked yet",
+      "kind": "schedule",
+      "enabled": true,
+      "mine": true,
+      "allowed": null,
+      "run": "unknown",
+      "toggle": false,
+      "edit": false,
+      "delete": false
+    }
+  ],
+  "schedules": [
+    {
+      "cron": "0 9 * * 1-5",
+      "text": "Weekdays at 9:00 AM",
+      "form": {
+        "days": [
+          "monday",
+          "tuesday",
+          "wednesday",
+          "thursday",
+          "friday"
+        ],
+        "time": "09:00"
+      }
+    },
+    {
+      "cron": "30 18 * * *",
+      "text": "Every day at 6:30 PM",
+      "form": {
+        "days": [
+          "monday",
+          "tuesday",
+          "wednesday",
+          "thursday",
+          "friday",
+          "saturday",
+          "sunday"
+        ],
+        "time": "18:30"
+      }
+    },
+    {
+      "cron": "0 0 * * 0,6",
+      "text": "Sat, Sun at 12:00 AM",
+      "form": {
+        "days": [
+          "saturday",
+          "sunday"
+        ],
+        "time": "00:00"
+      }
+    },
+    {
+      "cron": "5 7 * * MON,wed",
+      "text": "Mon, Wed at 7:05 AM",
+      "form": {
+        "days": [
+          "monday",
+          "wednesday"
+        ],
+        "time": "07:05"
+      }
+    },
+    {
+      "cron": "00 08 * * 1",
+      "text": "Mon at 8:00 AM",
+      "form": {
+        "days": [
+          "monday"
+        ],
+        "time": "08:00"
+      }
+    },
+    {
+      "cron": "0 * * * *",
+      "text": "Every hour",
+      "form": null
+    },
+    {
+      "cron": "15 * * * *",
+      "text": "Every hour at :15",
+      "form": null
+    },
+    {
+      "cron": "*/5 * * * *",
+      "text": "Every 5 minutes",
+      "form": null
+    },
+    {
+      "cron": "0 9 1 * *",
+      "text": "Day 1 of the month at 9:00 AM",
+      "form": null
+    },
+    {
+      "cron": "*/7 * * * *",
+      "text": null,
+      "form": null
+    },
+    {
+      "cron": "0 */2 * * *",
+      "text": null,
+      "form": null
+    },
+    {
+      "cron": "0 9,17 * * 1-5",
+      "text": null,
+      "form": null
+    },
+    {
+      "cron": "0 9 1 * 1",
+      "text": null,
+      "form": null
+    },
+    {
+      "cron": "0 9 * 1 *",
+      "text": null,
+      "form": null
+    },
+    {
+      "cron": "0 9 * * 1#2",
+      "text": null,
+      "form": null
+    },
+    {
+      "cron": "@daily",
+      "text": null,
+      "form": null
+    },
+    {
+      "cron": "0 9 * *",
+      "text": null,
+      "form": null
+    },
+    {
+      "cron": "",
+      "text": null,
+      "form": null
+    }
+  ],
+  "runs": [
+    {
+      "response": {
+        "outcome": "accepted",
+        "reason": "",
+        "chat_id": "0c000000-0000-4000-8000-000000000001"
+      },
+      "outcome": "accepted",
+      "reason": null,
+      "chat_id": "0c000000-0000-4000-8000-000000000001"
+    },
+    {
+      "response": {
+        "outcome": "skipped",
+        "reason": "chat_busy",
+        "chat_id": "0c000000-0000-4000-8000-000000000001"
+      },
+      "outcome": "skipped",
+      "reason": "The chat was busy",
+      "chat_id": "0c000000-0000-4000-8000-000000000001"
+    },
+    {
+      "response": {
+        "outcome": "refused",
+        "reason": "",
+        "chat_id": null
+      },
+      "outcome": "refused",
+      "reason": null,
+      "chat_id": null
+    }
+  ],
+  "saved": [
+    {
+      "name": "the server trims the name",
+      "sent": {
+        "name": "  Morning summary "
+      },
+      "answer": {
+        "name": "Morning summary",
+        "enabled": true
+      },
+      "missing": [],
+      "paused": false
+    },
+    {
+      "name": "one space between the fields",
+      "sent": {
+        "schedule_cron": " 0  9 * *   1-5 "
+      },
+      "answer": {
+        "schedule_cron": "0 9 * * 1-5",
+        "enabled": true
+      },
+      "missing": [],
+      "paused": false
+    },
+    {
+      "name": "a server that knows only the enabled state",
+      "sent": {
+        "name": "New name",
+        "prompt": "New prompt"
+      },
+      "answer": {
+        "name": "Old name",
+        "prompt": "Old prompt",
+        "enabled": false
+      },
+      "missing": [
+        "name",
+        "prompt"
+      ],
+      "paused": true
+    }
+  ]
+}

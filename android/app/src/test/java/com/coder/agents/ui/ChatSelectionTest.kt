@@ -1,6 +1,7 @@
 package com.coder.agents.ui
 
 import androidx.compose.runtime.saveable.SaverScope
+import com.coder.agents.automations.AutomationRef
 import com.coder.agents.chats.ChatFilters
 import com.coder.agents.chats.saved
 import org.junit.Assert.*
@@ -109,6 +110,8 @@ class ChatSelectionTest {
             managingProjects = true
             projectPage = "page"
             creatingProjectId = "page"
+            automations = true
+            feedback = true
         }
         val scope = object : SaverScope { override fun canBeSaved(value: Any): Boolean = true }
         val saved = with(scope) { with(ChatSelection.saver) { save(selection) } }
@@ -120,6 +123,8 @@ class ChatSelectionTest {
         assertTrue(restored.managingProjects)
         assertEquals("page", restored.projectPage)
         assertEquals("page", restored.creatingProjectId)
+        assertTrue(restored.automations)
+        assertTrue(restored.feedback)
         assertFalse(restored.creating)
     }
 
@@ -132,4 +137,173 @@ class ChatSelectionTest {
         assertEquals(HomeSection.Workspaces, restored.section)
         assertTrue(restored.backToChats)
     }
+
+    @Test fun `a chat opened from Settings returns there with the automation still open`() {
+        val ref = AutomationRef("org", "auto")
+        val selection = ChatSelection().apply {
+            section = HomeSection.Settings
+            automations = true
+            automation = ref
+        }
+        selection.open("chat-1")
+        assertEquals(HomeSection.Agents, selection.section)
+        selection.close()
+        assertEquals(HomeSection.Settings, selection.section)
+        assertEquals(ref, selection.automation)
+        assertTrue(selection.automations)
+    }
+
+    @Test fun `automation selection saves and restores valid ids`() {
+        val ref = AutomationRef("org", "auto")
+        val selection = ChatSelection().apply {
+            section = HomeSection.Settings
+            automations = true
+            automation = ref
+            open("chat-1")
+        }
+        val saved = with(ChatSelection.saver) { SaverScope { true }.save(selection) }
+        val restored = ChatSelection.saver.restore(requireNotNull(saved))!!
+        assertEquals(ref, restored.automation)
+        assertTrue(restored.automations)
+        restored.close()
+        assertEquals(HomeSection.Settings, restored.section)
+    }
+
+    @Test fun `invalid saved automation ids are not restored`() {
+        val saved = listOf(ChatFilters.default.saved(), "", "", "false", "Settings", "Settings", "false", "", "", "", "", "true", "bad/org", "auto")
+        val restored = ChatSelection.saver.restore(saved)!!
+        assertNull(restored.automation)
+    }
+
+    @Test fun `the chat return is the last saver entry and older lists still restore`() {
+        val selection = ChatSelection().apply {
+            automationForm = "saved-form"
+            automationChatId = "chat-1"
+        }
+        val scope = object : SaverScope { override fun canBeSaved(value: Any): Boolean = true }
+        val saved = with(scope) { with(ChatSelection.saver) { save(selection) } }!! as List<*>
+        val strings = saved.map { it as String }
+        assertEquals("chat-1", strings.last())
+        val restored = ChatSelection.saver.restore(strings)!!
+        assertEquals("saved-form", restored.automationForm)
+        assertEquals("chat-1", restored.automationChatId)
+        val older = ChatSelection.saver.restore(strings.dropLast(1))!!
+        assertEquals("saved-form", older.automationForm)
+        assertNull(older.automationChatId)
+        assertNull(ChatSelection.saver.restore(strings.dropLast(2))!!.automationForm)
+    }
+
+    @Test fun `opening an automation from a chat backs back to that chat`() {
+        val ref = AutomationRef("org", "auto")
+        val selection = ChatSelection().apply { open("chat-1") }
+        selection.openAutomation(ref)
+        assertEquals(HomeSection.Settings, selection.section)
+        assertEquals(ref, selection.automation)
+        assertEquals("chat-1", selection.automationChatId)
+        selection.backFromAutomation()
+        assertEquals(HomeSection.Agents, selection.section)
+        assertEquals("chat-1", selection.chatId)
+        assertNull(selection.automation)
+        assertFalse(selection.automations)
+    }
+
+    @Test fun `a restored chat automation backs back to the restored chat`() {
+        val ref = AutomationRef("org", "auto")
+        val selection = ChatSelection().apply {
+            open("chat-1")
+            openAutomation(ref)
+        }
+        val saved = with(ChatSelection.saver) { SaverScope { true }.save(selection) }
+        val restored = ChatSelection.saver.restore(requireNotNull(saved))!!
+        assertEquals(ref, restored.automation)
+        assertEquals("chat-1", restored.automationChatId)
+        restored.backFromAutomation()
+        assertEquals(HomeSection.Agents, restored.section)
+        assertEquals("chat-1", restored.chatId)
+        assertNull(restored.automationChatId)
+    }
+
+    @Test fun `a linked page and its open form restore together`() {
+        val ref = AutomationRef("org", "auto")
+        val selection = ChatSelection().apply {
+            open("chat-1")
+            openAutomation(ref)
+            automationForm = "saved-form"
+        }
+        val saved = with(ChatSelection.saver) { SaverScope { true }.save(selection) }
+        val restored = ChatSelection.saver.restore(requireNotNull(saved))!!
+
+        assertEquals(ref, restored.automation)
+        assertEquals("chat-1", restored.automationChatId)
+        assertEquals("saved-form", restored.automationForm)
+        assertTrue(restored.automations)
+        restored.backFromAutomation()
+        assertEquals(HomeSection.Agents, restored.section)
+        assertEquals("chat-1", restored.chatId)
+    }
+
+    @Test fun `back from a Settings automation returns to the automations list`() {
+        val selection = ChatSelection().apply {
+            section = HomeSection.Settings
+            automations = true
+            automation = AutomationRef("org", "auto")
+        }
+        selection.backFromAutomation()
+        assertEquals(HomeSection.Settings, selection.section)
+        assertTrue(selection.automations)
+        assertNull(selection.automation)
+    }
+
+    @Test fun `choosing Settings by hand clears a chat automation route`() {
+        val selection = ChatSelection().apply {
+            open("chat-1")
+            openAutomation(AutomationRef("org", "auto"))
+            automationForm = "saved-form"
+            feedback = true
+        }
+        selection.showSettings()
+        assertEquals(HomeSection.Settings, selection.section)
+        assertFalse(selection.automations)
+        assertNull(selection.automation)
+        assertNull(selection.automationChatId)
+        assertEquals("chat-1", selection.chatId)
+        assertEquals("saved-form", selection.automationForm)
+        assertTrue(selection.feedback)
+    }
+
+    @Test fun `choosing Settings keeps a Settings automation list, page and saved form`() {
+        val ref = AutomationRef("org", "auto")
+        for (page in listOf(null, ref)) {
+            val selection = ChatSelection().apply {
+                section = HomeSection.Settings
+                automations = true
+                automation = page
+                automationForm = "saved-form"
+                feedback = true
+            }
+            selection.showSettings()
+            assertEquals(HomeSection.Settings, selection.section)
+            assertTrue(selection.automations)
+            assertEquals(page, selection.automation)
+            assertNull(selection.automationChatId)
+            assertEquals("saved-form", selection.automationForm)
+            assertTrue(selection.feedback)
+        }
+    }
+
+    @Test fun `back from Workspaces does not return to a chat automation`() {
+        val ref = AutomationRef("org", "auto")
+        val selection = ChatSelection().apply {
+            open("chat-1")
+            openAutomation(ref)
+            section = HomeSection.Workspaces
+        }
+        selection.backFromSettings()
+        assertEquals(HomeSection.Agents, selection.section)
+        assertEquals("chat-1", selection.chatId)
+        assertEquals(ref, selection.automation)
+        assertTrue(selection.automations)
+        assertEquals("chat-1", selection.automationChatId)
+    }
+
 }

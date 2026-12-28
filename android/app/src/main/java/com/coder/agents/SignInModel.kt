@@ -13,6 +13,10 @@ import androidx.core.net.toUri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.coder.agents.alerts.AgentAlerts
+import com.coder.agents.automations.AutomationActs
+import com.coder.agents.automations.AutomationFeed
+import com.coder.agents.automations.AutomationForms
+import com.coder.agents.automations.canCreate as automationCanCreate
 import com.coder.agents.auth.Account
 import com.coder.agents.auth.CredentialStore
 import com.coder.agents.auth.DeploymentDiscovery
@@ -32,11 +36,14 @@ import com.coder.agents.auth.optionalRequest
 import com.coder.agents.auth.preferences
 import com.coder.agents.auth.send
 import com.coder.agents.chats.ChatQuery
+import com.coder.agents.chats.decodeChatPage
+import com.coder.agents.chats.ownRootChats
 import com.coder.agents.chats.DeploymentChats
 import com.coder.agents.chats.ProjectPins
 import com.coder.agents.chats.ProjectScopeStore
 import com.coder.agents.chats.SavedChats
 import com.coder.agents.conversation.ChatDraftStore
+import com.coder.agents.conversation.ModelCatalog
 import com.coder.agents.conversation.Composer
 import com.coder.agents.conversation.ConversationFeed
 import com.coder.agents.conversation.FavoriteModels
@@ -49,6 +56,7 @@ import com.coder.agents.conversation.owned
 import com.coder.agents.conversation.WorkspaceToolLogs
 import com.coder.agents.conversation.NewChat
 import com.coder.agents.conversation.NewChatRequests
+import com.coder.agents.conversation.models
 import com.coder.agents.conversation.ProviderKeyWrites
 import com.coder.agents.conversation.RecentModels
 import com.coder.agents.conversation.RunningUploads
@@ -67,6 +75,8 @@ import com.coder.agents.terminal.TerminalHost
 import com.coder.agents.terminal.TerminalTarget
 import com.coder.agents.terminal.newSessionId
 import com.coder.agents.ui.PreviewProfiles
+import com.coder.agents.wire.Organization
+import com.coder.agents.wire.decodeOrganizations
 import com.coder.agents.workspaces.DefaultScheduleModel
 import com.coder.agents.workspaces.Workspace
 import com.coder.agents.workspaces.WorkspaceAgent
@@ -120,6 +130,26 @@ internal class Home(
     val newWorkspace: WorkspaceCreator, val chatWorkspace: WorkspaceCreator,
 ) {
     var alerts: Job? = null
+}
+
+internal fun automationsOffered(experiments: Set<Any>?, hasFeed: Boolean): Boolean =
+    experiments?.contains("chat-automations") == true && hasFeed
+
+internal suspend fun automationOrganizations(session: Session): List<Organization> =
+    decodeOrganizations(session.get(NewChatRequests(session.account.origin).organizations))
+
+internal suspend fun automationCreateOrganizations(
+    session: Session,
+    feed: AutomationFeed,
+    viewer: String,
+): List<Organization> {
+    val organizations = feed.organizations
+    val available = if (organizations.isEmpty()) automationOrganizations(session) else organizations
+    if (available.isEmpty()) return emptyList()
+    val answer = JSONObject(session.request(
+        automationCanCreate(session.account.origin, viewer, available.map { it.id }),
+    ))
+    return available.filter { answer.optBoolean("$viewer:${it.id}:create") }
 }
 
 internal class SignedIn(
@@ -181,6 +211,14 @@ internal class SignedIn(
     val usage = UsageFeed(session)
     val proxies = WorkspaceProxies(session, read, save)
     val settingsRows = SettingsRows(session)
+    val automations: AutomationFeed? = if (session.demo == null) AutomationFeed(
+        session.account.origin,
+        send = session::request,
+        organizations = { automationOrganizations(session) },
+    ) else null
+    val automationActs: AutomationActs? = automations?.let {
+        AutomationActs(it, send = session::request, scope = scope)
+    }
     val defaultSchedule = DefaultScheduleModel(session, writes) { Toast.makeText(application, it, Toast.LENGTH_SHORT).show() }
     val skills = SkillDirectory(session)
     val projectScope = ProjectScopeStore(read, save)
@@ -203,6 +241,10 @@ internal class SignedIn(
                     else "${workspace.ownerName}/${workspace.name}")
         }
     private var experiments by mutableStateOf<Set<Any>?>(null)
+    val experimentsKnown: Boolean
+        get() = experiments != null
+    val offersAutomations: Boolean
+        get() = automationsOffered(experiments, automations != null)
     private val previewSupport = if (session.demo != null) null else PreviewSupport(session.account.id,
         { experiments?.contains("open-preview") == true }, ::loadExperiments,
         watch = { target, refresh -> session.watchPreview(target, refresh) }) { target -> previewModel(session, scope, target) }
@@ -230,6 +272,26 @@ internal class SignedIn(
     val chats = DeploymentChats(session, { chat, kind -> alerts?.observe(chat, kind) },
         savedChats = savedChats,
         onArchived = { shares.forget(session.account.windowKey, it) })
+    val automationForms: AutomationForms? = automations?.let { feed ->
+        val origin = session.account.origin
+        val viewer = session.account.id
+        AutomationForms(
+            feed,
+            send = session::request,
+            scope = scope,
+            viewer = viewer,
+            canCreate = { automationCreateOrganizations(session, feed, viewer) },
+            models = { organization ->
+                ModelCatalog.decode(session.get(origin.models(organization)), organization,
+                    includeUnavailable = false)
+            },
+            projects = chats::projects,
+            chats = { _, offset, search ->
+                val body = session.get(origin.ownRootChats(offset, search))
+                decodeChatPage(body, search = search.isNotBlank(), archived = false)
+            },
+        )
+    }
     val pins = ProjectPins(session)
     private val drafts = ConcurrentHashMap<String, Composer>()
     val copiesUnavailable: StateFlow<Boolean> = copies?.unavailable ?: MutableStateFlow(false)
@@ -240,7 +302,7 @@ internal class SignedIn(
         home.workspaces.resume()
     }
 
-    private suspend fun loadExperiments() {
+    internal suspend fun loadExperiments() {
         if (experiments == null) experiments = optionalRequest {
             val enabled = JSONArray(session.get(session.account.origin.resolve("/api/v2/experiments")!!))
             List(enabled.length(), enabled::get).toSet()
@@ -271,7 +333,7 @@ internal class SignedIn(
     fun conversation(id: String): ConversationFeed = feeds[id] ?: ConversationFeed(session, id, drafts = drafts, preference = read,
         save = save, proxies = proxies, skillDirectory = skills, savedDrafts = savedDrafts, copies = copies, writes = writes,
         onCopied = { savedChats?.opened(it) },
-        costVisible = chats::showsCost, chatCost = chats::chatCost,
+        costVisible = chats::showsCost, chatCost = chats::chatCost, automationOffers = { offersAutomations },
         terminalFor = terminalFor, portProtocol = portProtocol, diffStyle = diffStyle, recentModels = recentModels, favoriteModels = favoriteModels, previewSupport = previewSupport, uploadScope = scope).also {
         // A chat that a window shows stays, or that window and the next one to open it would each have their own.
         feeds.values.filter { feed -> feed.windows == 0 && !feed.uploading }.dropLast(keptFeeds - 1).forEach(::drop)
@@ -323,6 +385,7 @@ internal class SignedIn(
 
     fun close() {
         fileTransfers.cancel()
+        automationForms?.close()
         alerts?.close()
         homes.toList().forEach { it.newWorkspace.close(); it.chatWorkspace.close(); it.workspaces.cancel() }
         writes.cancel()

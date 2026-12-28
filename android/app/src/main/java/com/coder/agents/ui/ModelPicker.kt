@@ -124,7 +124,7 @@ internal fun ModelPicker(
 @Composable
 internal fun ModelPickerSheet(
     options: List<ChatModel>,
-    selected: ChatModel,
+    selected: ChatModel?,
     onModel: (String) -> Unit,
     onDismiss: () -> Unit,
     recent: List<String> = emptyList(),
@@ -142,7 +142,7 @@ private fun PickerContent(
     options: List<ChatModel>,
     recent: List<String>,
     favorites: FavoriteModels?,
-    selected: ChatModel,
+    selected: ChatModel?,
     onModel: (String) -> Unit,
     footer: (@Composable () -> Unit)?,
 ) {
@@ -186,7 +186,7 @@ private fun PickerContent(
 }
 
 @Composable
-private fun ModelGroup(title: String, models: List<ChatModel>, selected: ChatModel, favorites: List<String>?,
+private fun ModelGroup(title: String, models: List<ChatModel>, selected: ChatModel?, favorites: List<String>?,
     onModel: (String) -> Unit, onStar: ((String) -> Unit)?, showsProvider: Boolean = false) {
     val colors = CoderTheme.colors
     Text(title, style = CoderTheme.type.listSupporting.copy(fontWeight = FontWeight.Medium),
@@ -196,7 +196,7 @@ private fun ModelGroup(title: String, models: List<ChatModel>, selected: ChatMod
     Column(Modifier.fillMaxWidth().clip(shape).border(1.dp, colors.borderDefault, shape)) {
         models.forEachIndexed { index, model ->
             if (index > 0) HorizontalDivider(color = colors.borderDefault)
-            ModelRow(model, if (showsProvider) model.provider else null, model.id == selected.id,
+            ModelRow(model, if (showsProvider) model.provider else null, selected?.id == model.id,
                 starred = model.id in favorites.orEmpty(), onStar = onStar?.let { { it(model.id) } }) { onModel(model.id) }
         }
     }

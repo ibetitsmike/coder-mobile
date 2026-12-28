@@ -21,9 +21,19 @@ import com.coder.agents.ui.theme.CoderTheme
 import com.coder.agents.wire.Organization
 
 @Composable
-internal fun SettingsPage(title: Int, onBack: () -> Unit, help: Int? = null, actions: @Composable RowScope.() -> Unit = {},
-    content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+internal fun SettingsPage(
+    title: Int,
+    onBack: () -> Unit,
+    help: Int? = null,
+    actions: @Composable RowScope.() -> Unit = {},
+    outsideContent: (@Composable ColumnScope.() -> Unit)? = null,
+    keyboardPadding: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val frame = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).then(
+        if (keyboardPadding) Modifier.imePadding() else Modifier,
+    )
+    Column(frame) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
                 Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back))
@@ -32,8 +42,18 @@ internal fun SettingsPage(title: Int, onBack: () -> Unit, help: Int? = null, act
             if (help != null) SettingsHelp(title, help)
             actions()
         }
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+        if (outsideContent != null) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                outsideContent.invoke(this)
+            }
+        }
+        val fields = if (outsideContent == null) {
+            Modifier.verticalScroll(rememberScrollState()).padding(16.dp)
+        } else {
+            Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(16.dp)
+        }
+        Column(fields, verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
     }
 }
 

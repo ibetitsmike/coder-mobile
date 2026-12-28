@@ -97,6 +97,10 @@ Open **Settings > General** to edit personal instructions, choose how to
 show thinking, shell output and diffs, or change the hardware keyboard
 shortcut. These preferences sync with the deployment.
 Tap the information icons for details about each display option.
+**Settings > What's new** lists every entry by date, including in the demo.
+**Settings > Send feedback** lets you write to the app's feedback address,
+optionally attach a screenshot, and continue in your mail app; builds without
+an address hide it.
 **Settings > Manage agents** opens the deployment's agent settings in the
 browser for people who may change them.
 
@@ -156,6 +160,15 @@ return to its threshold. Enter a whole percentage from 0 to 100.
 **Effective** reflects the organization override when it
 applies. Setting 100 disables the model's own trigger, not the organization's.
 Use **Reset to default** to remove a saved threshold.
+
+**Settings > Automations** appears when your deployment has the
+`chat-automations` experiment. It lists the scheduled and event automations you
+can see, with the next run and how the last one ended. Search, or filter by
+state, owner and organization. Tap an automation for its schedule, target and
+prompt, and to open the chat of its last run. Times are in the schedule's time
+zone. Tap the plus, or the button in an empty unfiltered list, to create an
+automation when you have permission. Open an automation and tap More actions to
+edit it, run it now, pause or resume it, or delete it. The demo has none.
 
 Use **Settings > MCP connections** to see the servers your organization
 provides. **Connect** opens the provider sign-in in a browser tab. Return to
@@ -333,7 +346,9 @@ the keyboard temporarily hides the other pane if less than 360 dp would
 remain for the conversation.
 
 Use **Open panel** in a chat to see its overview: the summary, cost,
-workspace, repositories, branches, subagents and attachments. Each row opens
+workspace, repositories, branches, subagents, attachments and automations.
+The **Automations** section lists the automations that send prompts to the chat
+and the one that created it, and opens their Settings page. Each row opens
 what it names. Hold a pull request to open it in the browser or copy its link.
 Tap a section's heading to collapse it, which the app remembers
 for each chat. Branches start collapsed. The button beside a heading moves the
@@ -672,6 +687,28 @@ The installed app ID is `com.coder.mobile`. The Kotlin namespace remains
 `com.coder.agents`. Installations with the previous app ID are separate apps
 and do not share sessions or drafts. The OAuth redirect URI is
 `com.coder.mobile://oauth2/callback`.
+
+## What's new
+
+A pull request that changes something for users adds an entry with the next
+number at the top of `app/src/main/assets/whats-new.json`. "New" means a number
+higher than the highest number the user has seen, not the version code. To
+print the entries added since an older commit for Google Play, run:
+
+```sh
+python3 tools/release_notes.py OLD_COMMIT [NEW_COMMIT]
+```
+
+The second commit defaults to HEAD. The script omits tips and keeps the notes
+within Google Play's 500-character limit.
+
+## Send feedback
+
+A build gets its feedback address from the `CODER_FEEDBACK_ADDRESS` environment
+variable, or from `address` in `~/.config/coder-play/feedback.properties`. The
+value is trimmed and validated at build time. It is never committed to this
+repository; `feedback@example.com` is only a sample. A build without an address
+hides **Send feedback** in Settings and What's new.
 
 ## Release builds
 

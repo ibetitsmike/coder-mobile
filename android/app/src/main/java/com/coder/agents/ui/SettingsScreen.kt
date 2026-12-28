@@ -46,8 +46,16 @@ import com.coder.agents.alerts.NotificationChoices
 import com.coder.agents.alerts.NotificationKind
 import com.coder.agents.alerts.backgroundMinutesKey
 import com.coder.agents.alerts.completionSoundKey
+import com.coder.agents.automations.ActResult
+import com.coder.agents.automations.AutomationEditor
+import com.coder.agents.automations.AutomationPage
+import com.coder.agents.automations.SaveResult
+import com.coder.agents.automations.AutomationRef
+import com.coder.agents.conversation.ModelCatalog
 import com.coder.agents.conversation.VoiceSettings
+import com.coder.agents.conversation.models
 import com.coder.agents.ui.theme.CoderTheme
+import java.time.ZoneId
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import okhttp3.HttpUrl
@@ -55,15 +63,135 @@ import okhttp3.HttpUrl
 // Sign out must stay in reach on a slow network.
 private const val settingsWait = 3_000L
 
-private enum class SettingsRoute { General, Agents, Skills, Compaction, Mcp, Secrets, Notifications, Usage, Proxy, Voice, Schedule }
+internal data class AutomationSaveNavigation(
+    val ref: AutomationRef,
+    val openPage: Boolean,
+    val report: ActResult.SavedWithout?,
+    val keepPage: Boolean = false,
+)
+
+internal fun automationSaveNavigation(
+    creating: Boolean,
+    openedFromPage: Boolean,
+    saved: SaveResult.Saved,
+    formVisible: Boolean = true,
+): AutomationSaveNavigation {
+    val report = if (saved.missing.isNotEmpty() || saved.paused) {
+        ActResult.SavedWithout(saved.missing, saved.paused)
+    } else null
+    val keepPage = !formVisible
+    return AutomationSaveNavigation(
+        ref = AutomationRef(saved.automation.organizationId, saved.automation.id),
+        openPage = !keepPage && (creating || openedFromPage),
+        report = report,
+        keepPage = keepPage,
+    )
+}
+
+internal fun automationFormVisible(
+    editor: AutomationEditor?,
+    automationChatId: String?,
+    automation: AutomationRef?,
+): Boolean = editor != null && (
+    automationChatId == null || editor.edited?.ref == automation
+)
+
+private enum class SettingsRoute { General, Agents, Skills, Compaction, Mcp, Secrets, Notifications, Usage, Proxy, Voice, Schedule, News, Feedback }
 
 @Composable
 internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollState,
-    onSwitch: () -> Unit, onSignOut: () -> Unit) {
+    selection: ChatSelection, onSwitch: () -> Unit, onSignOut: () -> Unit, onChat: (String) -> Unit,
+    feedbackAddress: String) {
+    val online by account.session.online.collectAsState()
     var route by rememberSaveable { mutableStateOf<SettingsRoute?>(null) }
+    if (selection.feedback) {
+        LaunchedEffect(Unit) {
+            selection.feedback = false
+            selection.automations = false
+            selection.automation = null
+            selection.automationChatId = null
+            if (feedbackAddress.isNotEmpty()) route = SettingsRoute.Feedback
+        }
+        return
+    }
+    if (selection.automations) {
+        val feed = account.automations
+        val acts = account.automationActs
+        val forms = account.automationForms
+        if (feed != null && acts != null && forms != null) {
+            val editor = forms.open
+            val choices = forms.choices
+            val formVisible = automationFormVisible(
+                editor, selection.automationChatId, selection.automation,
+            )
+            if (editor != null) {
+                LaunchedEffect(editor, editor.result, formVisible, selection.automation,
+                    selection.automationChatId) {
+                    val saved = editor.result as? SaveResult.Saved ?: return@LaunchedEffect
+                    val navigation = automationSaveNavigation(
+                        creating = editor.creating,
+                        openedFromPage = selection.automation != null,
+                        saved = saved,
+                        formVisible = formVisible,
+                    )
+                    if (navigation.report == null) {
+                        if (acts.results[navigation.ref]?.result is ActResult.SavedWithout) {
+                            acts.dismiss(navigation.ref)
+                        }
+                    } else {
+                        acts.publish(saved.automation, navigation.report)
+                    }
+                    forms.close()
+                    selection.automationForm = null
+                    if (!navigation.keepPage) {
+                        selection.automations = true
+                        selection.automation = if (navigation.openPage) navigation.ref else null
+                    }
+                }
+            }
+            if (formVisible && editor != null && choices != null) {
+                val automation = editor.edited?.let { feed.version(it.ref) }
+                AutomationFormScreen(editor, choices, feed.organizations, automation, online,
+                    onClose = {
+                        forms.close()
+                        selection.automationForm = null
+                    })
+                return
+            }
+            val ref = selection.automation
+            if (ref != null) {
+                val page = remember(ref, feed, account) {
+                    AutomationPage(ref, feed, models = { organization ->
+                        val origin = account.session.account.origin
+                        ModelCatalog.decode(account.session.get(origin.models(organization)), organization,
+                            includeUnavailable = true)
+                    }, projects = account.chats::projects)
+                }
+                AutomationScreen(page, acts, account.session, account.session.account.id,
+                    onBack = selection::backFromAutomation, onChat = onChat, onEdit = forms::edit,
+                    form = editor)
+            } else {
+                AutomationsScreen(feed, acts, account.session, account.session.account.id, selection.automationsList,
+                    onOpen = {
+                        selection.automationChatId = null
+                        selection.automation = AutomationRef(it.organizationId, it.id)
+                    }, onChat = onChat, onBack = {
+                        selection.automationChatId = null
+                        selection.automations = false
+                    }, forms = forms, onCreate = {
+                        val allowed = forms.createOrganizations.orEmpty()
+                        val organization = automationCreateOrganization(
+                            feed.organization, feed.organizations, allowed,
+                        )
+                        if (organization != null) forms.create(organization.id, ZoneId.systemDefault().id)
+                    }, onEdit = forms::edit)
+            }
+            return
+        }
+    }
     route?.let { page ->
         val back = { route = null }
-        BackHandler(onBack = back)
+        if (page != SettingsRoute.Feedback) BackHandler(onBack = back)
         when (page) {
             SettingsRoute.General -> PersonalSettings(account.session, back)
             SettingsRoute.Agents -> ModelOverridesScreen(account.session, account.writes, back)
@@ -81,6 +209,14 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
             SettingsRoute.Proxy -> WorkspaceProxySettings(account.proxies, back)
             SettingsRoute.Voice -> VoiceSettingsPage(back)
             SettingsRoute.Schedule -> DefaultSchedulePage(account.defaultSchedule, back)
+            SettingsRoute.News -> SettingsPage(R.string.whats_new_title, back) {
+                NewsSettingsPage(feedbackAddress, onFeedback = { route = SettingsRoute.Feedback })
+            }
+            SettingsRoute.Feedback -> if (feedbackAddress.isNotEmpty()) {
+                FeedbackPage(feedbackAddress, back)
+            } else {
+                LaunchedEffect(Unit) { route = null }
+            }
         }
         return
     }
@@ -119,6 +255,9 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
             rows.loadValues()
         }
         launch {
+            if (!demo) account.loadExperiments()
+        }
+        launch {
             account.proxies.refetchIfStale()
         }
         launch {
@@ -129,11 +268,13 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
     }
     val proxies by account.proxies.state.collectAsState()
     val copiesUnavailable by account.copiesUnavailable.collectAsState()
-    Crossfade(waited || rows.known && account.usage.answered && proxies.loaded && account.defaultSchedule.answered, animationSpec = tween(150)) { ready ->
+    Crossfade(waited || rows.known && account.usage.answered && proxies.loaded && account.defaultSchedule.answered &&
+        (demo || account.experimentsKnown), animationSpec = tween(150)) { ready ->
         if (!ready) return@Crossfade SettingsLoading()
         // Fixed while the page is open. A later answer counts the next time it opens.
         val secretsShown = remember { rows.secrets == true }
         val agentsShown = remember { rows.agents == true }
+        val automationsShown = remember { account.offersAutomations }
         val manageShown = remember { rows.managesAgents && !demo }
         val usageShown = remember { account.usage.hasUsage }
         val proxyShown = remember { proxies.offersChoice }
@@ -162,6 +303,11 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
             }
             Text(stringResource(R.string.settings_agents), Modifier.semantics { heading() }, style = type.label, color = colors.contentSecondary)
             SettingsGroup {
+                if (automationsShown) SettingsLink(R.string.automations_title) {
+                    selection.automation = null
+                    selection.automationChatId = null
+                    selection.automations = true
+                }
                 SettingsLink(R.string.personal_settings_title) { route = SettingsRoute.General }
                 if (agentsShown) SettingsLink(R.string.agents_title, value = rows.defaultModel) { route = SettingsRoute.Agents }
                 SettingsLink(R.string.settings_compaction) { route = SettingsRoute.Compaction }
@@ -200,7 +346,13 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
                     Appearance.Dark -> R.string.settings_dark
                 })
             }, onSelect = account::choose)
-            SettingsGroup { VersionRow() }
+            SettingsGroup {
+                SettingsLink(R.string.whats_new_title) { route = SettingsRoute.News }
+                if (feedbackAddress.isNotEmpty()) {
+                    SettingsLink(R.string.feedback_title) { route = SettingsRoute.Feedback }
+                }
+                VersionRow()
+            }
             SettingsLink(exit, destructive = true) { confirm = true }
         }
     }
