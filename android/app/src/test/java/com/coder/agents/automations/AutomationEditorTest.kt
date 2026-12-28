@@ -8,6 +8,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -567,24 +568,59 @@ class AutomationEditorTest {
         val created = requireNotNull(forms.open)
         assertEquals("org", created.form.organization)
         assertEquals("UTC", created.form.zone)
+        assertNotNull(forms.choices)
         forms.close()
         assertNull(forms.open)
+        assertNull(forms.choices)
         assertNull(forms.saved())
 
         val original = automation(row(name = "Original"))
         forms.edit(original)
         assertEquals("Original", forms.open!!.form.name)
+        assertNotNull(forms.choices)
         val editText = forms.saved()!!
         assertEquals(original.id, JSONObject(editText).getJSONObject("original").getString("id"))
         forms.close()
+        assertNull(forms.choices)
         forms.restore(editText)
         assertEquals("Original", forms.open!!.form.name)
+        assertNotNull(forms.choices)
         val opened = forms.open
+        forms.restore(editText)
+        assertSame(opened, forms.open)
         forms.restore("broken")
         assertSame(opened, forms.open)
         forms.close()
+        assertNull(forms.choices)
         forms.restore("broken")
         assertNull(forms.open)
+        assertNull(forms.choices)
+    }
+
+    @Test fun `create permission is cleared before it is loaded again`() = runTest {
+        val server = Server()
+        val feed = feed(server)
+        feed.refresh()
+        server.requests.clear()
+        val gate = CompletableDeferred<Unit>()
+        var calls = 0
+        val forms = AutomationForms(feed, server::send, backgroundScope, canCreate = {
+            calls++
+            if (calls == 1) listOf(organization) else {
+                gate.await()
+                listOf(organization)
+            }
+        })
+        forms.loadCreateOrganizations()
+        assertEquals(listOf(organization), forms.createOrganizations)
+
+        val reloading = backgroundScope.launch { forms.loadCreateOrganizations() }
+        runCurrent()
+        assertNull(forms.createOrganizations)
+        gate.complete(Unit)
+        reloading.join()
+        assertEquals(listOf(organization), forms.createOrganizations)
+        assertEquals(2, calls)
     }
 
     @Test fun `forms do not replace an open editor while it is saving`() = runTest {

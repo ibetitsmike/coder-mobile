@@ -38,11 +38,27 @@ import com.coder.agents.automations.*
 import com.coder.agents.auth.Session
 import com.coder.agents.auth.deploymentUnreachable
 import com.coder.agents.ui.theme.CoderTheme
+import com.coder.agents.wire.Organization
 import java.time.Instant
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private data class AutomationOrganizationOption(val id: String?, val name: String)
+
+internal fun automationCreateAllowed(organizations: List<Organization>?): Boolean =
+    !organizations.isNullOrEmpty()
+
+internal fun automationCreateOrganization(
+    selectedOrganization: String?,
+    organizations: List<Organization>,
+    allowedOrganizations: List<Organization>,
+): Organization? {
+    val selected = selectedOrganization?.let { id -> allowedOrganizations.firstOrNull { it.id == id } }
+    val default = organizations.firstOrNull { it.default }?.let { organization ->
+        allowedOrganizations.firstOrNull { it.id == organization.id }
+    }
+    return selected ?: default ?: allowedOrganizations.firstOrNull()
+}
 
 @Composable
 internal fun AutomationsScreen(
@@ -54,6 +70,9 @@ internal fun AutomationsScreen(
     onOpen: (Automation) -> Unit,
     onChat: (String) -> Unit,
     onBack: () -> Unit,
+    forms: AutomationForms? = null,
+    onCreate: () -> Unit = {},
+    onEdit: (Automation) -> Unit = {},
 ) {
     val colors = CoderTheme.colors
     val type = CoderTheme.type
@@ -68,6 +87,10 @@ internal fun AutomationsScreen(
     val organizationsFailure = feed.organizationsFailure
     val loaded = feed.loaded
     val unavailable = feed.unavailable
+    val canCreate = automationCreateAllowed(forms?.createOrganizations)
+    LaunchedEffect(feed, forms) {
+        forms?.loadCreateOrganizations()
+    }
     var search by remember(feed) { mutableStateOf(filter.search) }
     var sheetState by rememberSaveable(stateSaver = automationSheetStateSaver) {
         mutableStateOf(AutomationSheetState())
@@ -106,6 +129,9 @@ internal fun AutomationsScreen(
             }
             Text(stringResource(R.string.automations_title), Modifier.weight(1f).semantics { heading() },
                 style = type.heading)
+            if (canCreate) IconButton(onClick = onCreate) {
+                Icon(painterResource(R.drawable.ic_plus), stringResource(R.string.automations_new))
+            }
         }
         if (acts.results.isNotEmpty()) {
             val reportHeight = with(LocalDensity.current) {
@@ -198,7 +224,7 @@ internal fun AutomationsScreen(
                         }
                     } else if (loaded && rows.isEmpty() && organizationsFailure == null && failures.isEmpty()) {
                         item {
-                            val filtered = filter != AutomationFilter()
+                            val filtered = filter != AutomationFilter() || selectedOrganization != null
                             Column(Modifier.fillParentMaxWidth().padding(vertical = 48.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(stringResource(if (filtered) R.string.automations_no_matches
@@ -206,6 +232,12 @@ internal fun AutomationsScreen(
                                 Text(stringResource(if (filtered) R.string.automations_no_matches_description
                                     else R.string.automations_empty_description), style = type.bodySmall,
                                     color = colors.contentSecondary)
+                                if (!filtered && canCreate) {
+                                    TextButton(onClick = onCreate, Modifier.padding(top = 8.dp)) {
+                                        Icon(painterResource(R.drawable.ic_plus), null, Modifier.size(18.dp))
+                                        Text(stringResource(R.string.automations_new), Modifier.padding(start = 8.dp))
+                                    }
+                                }
                             }
                         }
                     }
@@ -242,6 +274,7 @@ internal fun AutomationsScreen(
         online = online,
         acts = acts,
         viewer = viewer,
+        onEdit = onEdit,
     )
 }
 

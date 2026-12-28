@@ -16,6 +16,7 @@ import com.coder.agents.alerts.AgentAlerts
 import com.coder.agents.automations.AutomationActs
 import com.coder.agents.automations.AutomationFeed
 import com.coder.agents.automations.AutomationForms
+import com.coder.agents.automations.canCreate as automationCanCreate
 import com.coder.agents.auth.Account
 import com.coder.agents.auth.CredentialStore
 import com.coder.agents.auth.DeploymentDiscovery
@@ -35,11 +36,14 @@ import com.coder.agents.auth.optionalRequest
 import com.coder.agents.auth.preferences
 import com.coder.agents.auth.send
 import com.coder.agents.chats.ChatQuery
+import com.coder.agents.chats.decodeChatPage
+import com.coder.agents.chats.ownRootChats
 import com.coder.agents.chats.DeploymentChats
 import com.coder.agents.chats.ProjectPins
 import com.coder.agents.chats.ProjectScopeStore
 import com.coder.agents.chats.SavedChats
 import com.coder.agents.conversation.ChatDraftStore
+import com.coder.agents.conversation.ModelCatalog
 import com.coder.agents.conversation.Composer
 import com.coder.agents.conversation.ConversationFeed
 import com.coder.agents.conversation.FavoriteModels
@@ -52,6 +56,7 @@ import com.coder.agents.conversation.owned
 import com.coder.agents.conversation.WorkspaceToolLogs
 import com.coder.agents.conversation.NewChat
 import com.coder.agents.conversation.NewChatRequests
+import com.coder.agents.conversation.models
 import com.coder.agents.conversation.ProviderKeyWrites
 import com.coder.agents.conversation.RecentModels
 import com.coder.agents.conversation.RunningUploads
@@ -198,9 +203,6 @@ internal class SignedIn(
     val automationActs: AutomationActs? = automations?.let {
         AutomationActs(it, send = session::request, scope = scope)
     }
-    val automationForms: AutomationForms? = automations?.let {
-        AutomationForms(it, send = session::request, scope = scope)
-    }
     val defaultSchedule = DefaultScheduleModel(session, writes) { Toast.makeText(application, it, Toast.LENGTH_SHORT).show() }
     val skills = SkillDirectory(session)
     val projectScope = ProjectScopeStore(read, save)
@@ -254,6 +256,32 @@ internal class SignedIn(
     val chats = DeploymentChats(session, { chat, kind -> alerts?.observe(chat, kind) },
         savedChats = savedChats,
         onArchived = { shares.forget(session.account.windowKey, it) })
+    val automationForms: AutomationForms? = automations?.let { feed ->
+        val origin = session.account.origin
+        val viewer = session.account.id
+        AutomationForms(
+            feed,
+            send = session::request,
+            scope = scope,
+            viewer = viewer,
+            canCreate = {
+                val organizations = feed.organizations
+                val answer = JSONObject(session.request(
+                    automationCanCreate(origin, viewer, organizations.map { it.id }),
+                ))
+                organizations.filter { answer.optBoolean("$viewer:${it.id}:create") }
+            },
+            models = { organization ->
+                ModelCatalog.decode(session.get(origin.models(organization)), organization,
+                    includeUnavailable = false)
+            },
+            projects = chats::projects,
+            chats = { _, offset, search ->
+                val body = session.get(origin.ownRootChats(offset, search))
+                decodeChatPage(body, search = search.isNotBlank(), archived = false)
+            },
+        )
+    }
     val pins = ProjectPins(session)
     private val drafts = ConcurrentHashMap<String, Composer>()
     val copiesUnavailable: StateFlow<Boolean> = copies?.unavailable ?: MutableStateFlow(false)
@@ -347,6 +375,7 @@ internal class SignedIn(
 
     fun close() {
         fileTransfers.cancel()
+        automationForms?.close()
         alerts?.close()
         homes.toList().forEach { it.newWorkspace.close(); it.chatWorkspace.close(); it.workspaces.cancel() }
         writes.cancel()

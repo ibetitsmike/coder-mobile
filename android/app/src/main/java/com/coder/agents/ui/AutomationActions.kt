@@ -51,10 +51,16 @@ internal data class AutomationReportText(
     val resource: Int,
     val args: List<Any> = emptyList(),
     val prefix: String? = null,
+    val secondary: AutomationReportText? = null,
 )
 
 internal data class AutomationActionState(
     val act: Act,
+    val enabled: Boolean,
+    val reason: Int?,
+)
+
+internal data class AutomationEditState(
     val enabled: Boolean,
     val reason: Int?,
 )
@@ -119,6 +125,30 @@ internal fun automationActionState(
         else -> null
     }
     return AutomationActionState(act, allowed && reason == null, reason)
+}
+
+internal fun automationEditState(
+    automation: Automation,
+    access: AutomationAccess?,
+    viewer: String,
+    online: Boolean,
+    running: Boolean,
+    accessFailed: Boolean,
+): AutomationEditState {
+    val allowed = actions(automation, access, viewer).edit
+    val reason = when {
+        !online -> R.string.offline_action
+        running -> R.string.automations_action_running
+        access == null -> if (accessFailed) {
+            R.string.automations_permissions_failed
+        } else R.string.automations_permissions_checking
+        !allowed && automation.ownerId != viewer -> R.string.automations_edit_not_owner
+        !allowed && automation.kind == AutomationKind.Unknown && access?.update == true ->
+            R.string.automations_resume_unknown_kind
+        !allowed -> R.string.automations_action_no_permission
+        else -> null
+    }
+    return AutomationEditState(allowed && reason == null, reason)
 }
 
 internal fun automationActionRows(
@@ -234,12 +264,30 @@ internal fun automationReportText(
             }
             AutomationReportText(resource, if (result.act == Act.Delete) listOf(name) else emptyList())
         }
+        is ActResult.SavedWithout -> {
+            val fields = automationFormFieldOrder.filter { it in result.missing } +
+                result.missing.filter { it !in automationFormFieldOrder }
+            val missing = if (fields.isEmpty()) null else AutomationReportText(
+                R.string.automations_report_not_saved,
+                listOf(fields.joinToString(", ") { it.name }),
+            )
+            val paused = if (result.paused) {
+                AutomationReportText(R.string.automations_report_paused_now, listOf(name))
+            } else null
+            when {
+                missing != null && paused != null -> missing.copy(secondary = paused)
+                missing != null -> missing
+                paused != null -> paused
+                else -> AutomationReportText(R.string.automations_report_unknown)
+            }
+        }
         ActResult.Gone -> AutomationReportText(R.string.automations_report_gone, listOf(name))
         ActResult.Unavailable -> AutomationReportText(R.string.automations_unavailable)
     }
     val addName = when (result) {
         is ActResult.Ran, is ActResult.SeenRun, ActResult.MayHaveRun, ActResult.Unavailable -> true
         is ActResult.NotDone -> message.resource == R.string.automations_report_server_message
+        is ActResult.SavedWithout -> result.missing.isNotEmpty() && !result.paused
         else -> false
     }
     return if (showName && addName) message.copy(prefix = name) else message
@@ -280,12 +328,14 @@ internal fun AutomationSheet(
     online: Boolean,
     acts: AutomationActs,
     viewer: String,
+    onEdit: (Automation) -> Unit = {},
 ) {
     val ref = state.ref ?: automation?.let { AutomationRef(it.organizationId, it.id) } ?: return
     val current = automation ?: return
     val currentState = state.copy(ref = ref)
     val running = acts.running[ref]
     val rows = automationActionRows(current, access, viewer, online, running != null, accessFailure)
+    val edit = automationEditState(current, access, viewer, online, running != null, accessFailure)
     val close = { onStateChange(AutomationSheetState()) }
 
     fun choose(row: AutomationActionState) {
@@ -303,7 +353,21 @@ internal fun AutomationSheet(
         Column(Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
             Text(current.name, Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
                 style = CoderTheme.type.heading, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            rows.forEach { row ->
+            rows.forEachIndexed { index, row ->
+                if (index == 1) {
+                    ActionRow(
+                        icon = R.drawable.ic_queue_edit,
+                        label = R.string.automations_edit,
+                        detail = edit.reason,
+                        enabled = edit.enabled,
+                        onClick = {
+                            if (edit.enabled) {
+                                onEdit(current)
+                                close()
+                            }
+                        },
+                    )
+                }
                 if (row.act == Act.Delete) {
                     HorizontalDivider(Modifier.padding(horizontal = 24.dp), color = CoderTheme.colors.borderDefault)
                 }
@@ -458,6 +522,12 @@ internal fun AutomationReport(
     val shownText = message.prefix?.let {
         stringResource(R.string.automations_report_named, it, text)
     } ?: text
+    val secondaryText = message.secondary?.let { secondary ->
+        val secondaryString = stringResource(secondary.resource, *secondary.args.toTypedArray())
+        secondary.prefix?.let {
+            stringResource(R.string.automations_report_named, it, secondaryString)
+        } ?: secondaryString
+    }
     val tone = when (automationReportTone(result)) {
         AutomationReportTone.Secondary -> colors.contentSecondary
         AutomationReportTone.Warning -> colors.contentWarning
@@ -479,6 +549,10 @@ internal fun AutomationReport(
         Column(Modifier.weight(1f)) {
             Text(shownText, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 style = type.bodySmall, color = tone)
+            secondaryText?.let {
+                Text(it, Modifier.padding(top = 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                    style = type.bodySmall, color = tone)
+            }
             chatId?.let { id ->
                 TextButton(onClick = { onChat(id) }, contentPadding = PaddingValues(horizontal = 0.dp)) {
                     Text(stringResource(R.string.automations_open_chat), style = type.button)

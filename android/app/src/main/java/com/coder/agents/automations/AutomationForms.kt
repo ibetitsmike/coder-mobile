@@ -3,6 +3,11 @@ package com.coder.agents.automations
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.coder.agents.chats.ChatPage
+import com.coder.agents.chats.ChatProject
+import com.coder.agents.conversation.ModelCatalog
+import com.coder.agents.wire.Organization
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import okhttp3.Request
 
@@ -10,18 +15,34 @@ internal class AutomationForms(
     private val feed: AutomationFeed,
     private val send: suspend (Request) -> String,
     private val scope: CoroutineScope,
+    private val viewer: String = "",
+    private val canCreate: suspend () -> List<Organization> = { emptyList() },
+    private val models: suspend (String) -> ModelCatalog = { ModelCatalog(emptyList(), null, false) },
+    private val projects: suspend () -> List<ChatProject> = { emptyList() },
+    private val chats: suspend (String, Int, String) -> ChatPage = { _, _, _ -> ChatPage(emptyList(), 0) },
 ) {
     var open by mutableStateOf<AutomationEditor?>(null)
         private set
 
+    var choices by mutableStateOf<AutomationChoices?>(null)
+        private set
+
+    var createOrganizations by mutableStateOf<List<Organization>?>(null)
+        private set
+
+    private fun show(editor: AutomationEditor) {
+        open = editor
+        choices = AutomationChoices(viewer, canCreate, models, projects, chats)
+    }
+
     fun create(organization: String, zone: String) {
         if (open?.saving == true) return
-        open = AutomationEditor(feed, send, scope, AutomationForm.new(organization, zone))
+        show(AutomationEditor(feed, send, scope, AutomationForm.new(organization, zone)))
     }
 
     fun edit(automation: Automation) {
         if (open?.saving == true) return
-        open = AutomationEditor(
+        show(AutomationEditor(
             feed,
             send,
             scope,
@@ -32,17 +53,35 @@ internal class AutomationForms(
                 automation.enabled,
                 automation.ownerId,
             ),
-        )
+        ))
     }
 
     fun close() {
         open = null
+        choices = null
     }
 
     fun saved(): String? = open?.saved()
 
     fun restore(text: String) {
         if (open != null) return
-        open = AutomationEditor.restore(text, feed, send, scope)
+        val restored = AutomationEditor.restore(text, feed, send, scope)
+        if (restored == null) {
+            choices = null
+            return
+        }
+        show(restored)
+    }
+
+    suspend fun loadCreateOrganizations() {
+        createOrganizations = null
+        if (feed.organizations.isEmpty() && feed.organizationsFailure == null) feed.refresh()
+        createOrganizations = try {
+            canCreate()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            emptyList()
+        }
     }
 }
