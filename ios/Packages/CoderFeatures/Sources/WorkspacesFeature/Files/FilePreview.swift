@@ -92,7 +92,7 @@ private func decodeFilePreview(_ data: Data, name: String) async -> FilePreview 
 private func makeFileText(_ text: String) -> FileText {
     let parts = fileTextRanges(text).map { range in
         var part = String(text[range])
-        if part.last == "\n" { part.removeLast() }
+        if part.last?.isNewline == true { part.removeLast() }
         return part
     }
     return FileText(parts: parts, source: text.count <= 16 * 1024 ? text : nil)
@@ -110,7 +110,7 @@ private func fileTextRanges(_ text: String) -> [Range<String.Index>] {
             let character = text[index]
             index = text.index(after: index)
             count += 1
-            if character == "\n" {
+            if character.isNewline {
                 lines += 1
                 if lines == 200 { break }
             }

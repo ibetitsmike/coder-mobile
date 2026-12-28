@@ -262,6 +262,24 @@ struct FileViewModelTests {
         await files.close()
     }
 
+    @Test func windowsLineEndsMakeThreeParts() async throws {
+        let content = (0..<450).map { "line \($0)\r\n" }.joined()
+        let server = makePreviewServer(data: Data(content.utf8))
+        let files = files(server)
+        let file = preview("lines.txt", files: files)
+        let load = Task { await file.load() }
+        try await startPreviewServer(server)
+        await load.value
+        switch file.preview {
+        case .text(let text)?:
+            #expect(text.parts.count == 3)
+            #expect(text.source == content)
+        default:
+            Issue.record("Expected Windows text parts")
+        }
+        await files.close()
+    }
+
     @Test func largeTextHasPartsWithoutSource() async throws {
         let content = String(repeating: "x", count: 17_000)
         let server = makePreviewServer(data: Data(content.utf8))
