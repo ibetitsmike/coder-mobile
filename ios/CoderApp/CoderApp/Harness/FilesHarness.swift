@@ -22,6 +22,10 @@ enum FilesHarness {
         "Debug-Files-Blocked": .blocked,
     ]
 
+    nonisolated static let sampleConnector: @Sendable () -> FileConnector = {
+        FakeFiles(fixture: .normal).connector
+    }
+
     static func screen(_ id: String) -> AnyView {
         AnyView(FilesHarnessView(fixture: fixtures[id]!))
     }

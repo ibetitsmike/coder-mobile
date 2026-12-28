@@ -149,6 +149,7 @@ struct HarnessWorkspaces: View {
             isOwner: false,
             currentUserID: AgentsHarness.userID,
             terminalService: terminal,
+            fileConnector: FilesHarness.sampleConnector,
             proxies: proxies
         )
         _actions = State(initialValue: actions)
