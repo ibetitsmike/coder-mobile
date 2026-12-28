@@ -60,25 +60,3 @@ extension API {
         APIRequest(method: .put, path: "/api/v2/notifications/inbox/mark-all-as-read", decoding: .empty)
     }
 }
-extension API {
-    /// Optional APNs support: `POST /api/v2/chats/fork/push/apns`: 204. A
-    /// deployment without the experiment answers 403, one without an APNs
-    /// key 404.
-    public static func registerChatAPNsDevice(_ request: RegisterChatAPNsDeviceRequest) -> APIRequest<EmptyResponse> {
-        APIRequest.json(.post, chatAPNsDevicesPath, body: request, decoding: .empty)
-    }
-
-    /// Optional APNs support: `DELETE /api/v2/chats/fork/push/apns`: 204, also when the
-    /// device is not registered.
-    public static func deleteChatAPNsDevice(_ request: ChatAPNsDeviceRequest) -> APIRequest<EmptyResponse> {
-        APIRequest.json(.delete, chatAPNsDevicesPath, body: request, decoding: .empty)
-    }
-
-    /// Optional APNs support: `POST /api/v2/chats/fork/push/apns/test`: 204 when APNs
-    /// took the push, 502 with APNs's answer when it did not.
-    public static func testChatAPNsDevice(_ request: ChatAPNsDeviceRequest) -> APIRequest<EmptyResponse> {
-        APIRequest.json(.post, chatAPNsDevicesPath + "/test", body: request, decoding: .empty)
-    }
-
-    private static let chatAPNsDevicesPath = "/api/v2/chats/fork/push/apns"
-}
