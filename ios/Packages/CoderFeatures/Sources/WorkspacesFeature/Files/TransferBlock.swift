@@ -25,7 +25,7 @@ enum TransferBlock: Equatable, Sendable {
         async let template: Bool = {
             do {
                 let value = try await template(templateID)
-                return value.browserOnly
+                return value.browserOnly == true
             } catch let error as APIError where error.status == 403 || error.status == 404 {
                 return false
             }

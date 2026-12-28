@@ -11,7 +11,7 @@ struct TransferBlockTests {
         entitlementStatus: Int = 200,
         entitlementEnabled: Bool = false,
         templateStatus: Int = 200,
-        templateEnabled: Bool = false,
+        templateEnabled: Bool? = nil,
         requests: CallLog = CallLog()
     ) async throws -> TransferBlock? {
         try await TransferBlock.find(
@@ -82,12 +82,12 @@ struct TransferBlockTests {
         }
     }
 
-    @Test func templateBrowserOnlyDecodesAndDefaultsToFalse() throws {
+    @Test func templateBrowserOnlyDecodesAndDefaultsToNil() throws {
         let json = #"{"id":"t","organization_id":"o","organization_name":"coder","organization_display_name":"Coder","name":"linux","display_name":"Linux","icon":"","active_version_id":"v","build_time_stats":{},"deprecated":false,"deprecation_message":"","require_active_version":false,"allow_user_cancel_workspace_jobs":false,"browser_only":true}"#
         let current = try JSONDecoder().decode(Template.self, from: Data(json.utf8))
-        #expect(current.browserOnly)
+        #expect(current.browserOnly == true)
         let olderJSON = json.replacingOccurrences(of: #","browser_only":true"#, with: "")
         let older = try JSONDecoder().decode(Template.self, from: Data(olderJSON.utf8))
-        #expect(!older.browserOnly)
+        #expect(older.browserOnly == nil)
     }
 }
