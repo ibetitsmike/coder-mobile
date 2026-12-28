@@ -1,5 +1,11 @@
 [
   {
+    "number": 13,
+    "date": "2026-12-29",
+    "text": "Answer, stop an agent or retry a build from its notification, also when the app is closed. If it fails, the notification says so.",
+    "try": "Answer a question from its notification."
+  },
+  {
     "number": 12,
     "date": "2026-12-29",
     "text": "The notification of a working agent says when the app last knew its status.",
