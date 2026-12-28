@@ -134,26 +134,49 @@ class AutomationActionsTest {
             assertText(fallback, automationReportText(notDone, "Morning"), "Morning")
             val lost = ActResult.Lost(act)
             val lostResource = when (act) {
-                Act.Run -> R.string.automations_report_lost_run
+                Act.Run -> R.string.automations_report_unknown
                 Act.Pause -> R.string.automations_report_lost_pause
                 Act.Resume -> R.string.automations_report_lost_resume
                 Act.Delete -> R.string.automations_report_lost_delete
             }
-            assertText(lostResource, automationReportText(lost, "Morning"), "Morning")
+            val lostArgs = if (act == Act.Run) emptyList() else listOf("Morning")
+            assertText(lostResource, automationReportText(lost, "Morning"), *lostArgs.toTypedArray())
             val did = ActResult.Did(act)
-            val didResource = when (act) {
-                Act.Run -> R.string.automations_report_did_run
-                Act.Pause -> R.string.automations_report_did_pause
-                Act.Resume -> R.string.automations_report_did_resume
-                Act.Delete -> R.string.automations_report_did_delete
+            val didResource = if (act == Act.Delete) {
+                R.string.automations_report_did_delete
+            } else {
+                R.string.automations_report_unknown
             }
-            assertText(didResource, automationReportText(did, "Morning"), "Morning")
+            val didArgs = if (act == Act.Delete) listOf("Morning") else emptyList()
+            assertText(didResource, automationReportText(did, "Morning"), *didArgs.toTypedArray())
         }
         assertText(R.string.automations_report_server_message,
             automationReportText(ActResult.NotDone(Act.Delete, "Conflict", "Changed"), "Morning"),
             "Conflict Changed")
         assertText(R.string.automations_report_gone, automationReportText(ActResult.Gone, "Morning"), "Morning")
         assertText(R.string.automations_unavailable, automationReportText(ActResult.Unavailable, "Morning"))
+    }
+
+    @Test fun `report name is pure and prefixes only texts without a name`() {
+        val run = AutomationRun(now, "accepted")
+        val cases = listOf(
+            ActResult.Ran(run) to true,
+            ActResult.SeenRun(run) to true,
+            ActResult.MayHaveRun to true,
+            ActResult.NotDone(Act.Delete, "Conflict") to true,
+            ActResult.NotDone(Act.Delete) to false,
+            ActResult.Lost(Act.Run) to false,
+            ActResult.Lost(Act.Pause) to false,
+            ActResult.Did(Act.Run) to false,
+            ActResult.Did(Act.Delete) to false,
+            ActResult.Gone to false,
+            ActResult.Unavailable to true,
+        )
+        for ((result, prefixed) in cases) {
+            assertEquals(if (prefixed) "Morning" else null,
+                automationReportText(result, "Morning", showName = true).prefix)
+            assertNull(automationReportText(result, "Morning").prefix)
+        }
     }
 
     @Test fun `report tone and icon distinguish every outcome without color alone`() {

@@ -48,17 +48,14 @@ internal fun AutomationScreen(
     val failure = page.failure
     val running = acts.running[page.ref]
     val report = acts.results[page.ref]
+    val revision = page.revision
+    val initialRevision = remember(page) { revision }
     var sheetState by rememberSaveable(stateSaver = automationSheetStateSaver) {
         mutableStateOf(AutomationSheetState())
     }
-    var actionWasRunning by rememberSaveable(page.ref.organization, page.ref.id) {
-        mutableStateOf(false)
-    }
     LaunchedEffect(page, online) { lifecycle.repeatOnStart { page.poll() } }
-    LaunchedEffect(running) {
-        val isRunning = running != null
-        if (actionWasRunning && !isRunning) page.retry()
-        actionWasRunning = isRunning
+    LaunchedEffect(page, revision) {
+        if (revision != initialRevision) page.retry()
     }
     LaunchedEffect(report) {
         if (report?.result == ActResult.Did(Act.Delete)) onBack()
@@ -71,13 +68,6 @@ internal fun AutomationScreen(
     }
     BackHandler(onBack = back)
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-        report?.let {
-            Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                AutomationReport(it, automation, Instant.now(), showName = false, onChat = onChat) {
-                    acts.dismiss(page.ref)
-                }
-            }
-        }
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = back) {
                 Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back))
@@ -92,6 +82,13 @@ internal fun AutomationScreen(
                     IconButton(onClick = { sheetState = AutomationSheetState(page.ref) }) {
                         Icon(painterResource(R.drawable.ic_more), stringResource(R.string.automations_more_actions))
                     }
+                }
+            }
+        }
+        report?.let {
+            Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                AutomationReport(it, automation, Instant.now(), showName = false, onChat = onChat) {
+                    acts.dismiss(page.ref)
                 }
             }
         }

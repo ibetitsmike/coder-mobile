@@ -90,6 +90,49 @@ class AutomationPageTest {
         return AutomationPage(ref, feed, models, projects)
     }
 
+    @Test fun `feed replacements and removals update the page without a request`() = runTest {
+        val server = Server(row())
+        val feed = AutomationFeed(origin, send = server::send,
+            organizations = { listOf(Organization("org", "Organization", true)) })
+        feed.refresh()
+        val page = AutomationPage(ref, feed, models = { catalog() }, projects = { emptyList() })
+        val before = server.requests.size
+        val changed = requireNotNull(page.automation).copy(name = "Changed", enabled = false)
+        feed.replace(changed)
+        assertEquals(changed, page.automation)
+        assertEquals(before, server.requests.size)
+        feed.remove(ref)
+        assertNull(page.automation)
+        assertTrue(page.gone)
+        assertEquals(before, server.requests.size)
+    }
+
+    @Test fun `pause and resume answers update the page without a confirmation read`() = runTest {
+        val original = requireNotNull(decodeAutomation(row().put("enabled", true)))
+        val answers = mutableListOf(
+            row().put("enabled", false).toString(),
+            row().put("enabled", true).toString(),
+        )
+        val requests = mutableListOf<Request>()
+        val send: suspend (Request) -> String = { request ->
+            requests += request
+            assertEquals("PATCH", request.method)
+            answers.removeAt(0)
+        }
+        val feed = AutomationFeed(origin, send = send, organizations = { emptyList() })
+        val page = AutomationPage(ref, feed, models = { catalog() }, projects = { emptyList() })
+        feed.replace(original)
+        val acts = AutomationActs(feed, send, backgroundScope)
+        acts.start(original, Act.Pause)
+        runCurrent()
+        assertFalse(requireNotNull(page.automation).enabled)
+        acts.start(requireNotNull(page.automation), Act.Resume)
+        runCurrent()
+        assertTrue(requireNotNull(page.automation).enabled)
+        assertEquals(listOf("PATCH", "PATCH"), requests.map { it.method })
+        assertTrue(answers.isEmpty())
+    }
+
     @Test fun `page starts with the feed row`() = runTest {
         val page = loadedPage(Server(row()))
         assertEquals("auto", page.automation?.id)

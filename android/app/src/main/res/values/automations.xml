@@ -113,17 +113,15 @@
     <string name="automations_report_seen_run_without_time">The connection was lost. Last run: %1$s.</string>
     <string name="automations_report_may_have_run">The connection was lost. The run may have started. Another try could run it twice.</string>
     <string name="automations_report_server_message">%1$s</string>
+    <string name="automations_report_named">%1$s: %2$s</string>
+    <string name="automations_report_unknown">The action could not be confirmed.</string>
     <string name="automations_report_not_done_run">Could not run %1$s.</string>
     <string name="automations_report_not_done_pause">Could not pause %1$s.</string>
     <string name="automations_report_not_done_resume">Could not resume %1$s.</string>
     <string name="automations_report_not_done_delete">Could not delete %1$s.</string>
-    <string name="automations_report_lost_run">The connection was lost. Check whether %1$s was run.</string>
     <string name="automations_report_lost_pause">The connection was lost. Check whether %1$s was paused.</string>
     <string name="automations_report_lost_resume">The connection was lost. Check whether %1$s was resumed.</string>
     <string name="automations_report_lost_delete">The connection was lost. Check whether %1$s was deleted.</string>
-    <string name="automations_report_did_run">%1$s was run.</string>
-    <string name="automations_report_did_pause">%1$s was paused.</string>
-    <string name="automations_report_did_resume">%1$s was resumed.</string>
     <string name="automations_report_did_delete">%1$s was deleted.</string>
     <string name="automations_report_gone">%1$s was deleted by someone else.</string>
 </resources>

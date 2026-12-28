@@ -49,6 +49,7 @@ import java.time.Instant
 internal data class AutomationReportText(
     val resource: Int,
     val args: List<Any> = emptyList(),
+    val prefix: String? = null,
 )
 
 internal data class AutomationActionState(
@@ -153,71 +154,79 @@ internal fun automationReportText(
     outcome: String = "",
     time: String? = null,
     reason: String? = null,
-): AutomationReportText = when (result) {
-    is ActResult.Ran -> {
-        val run = result.run
-        when (run.runOutcome) {
-            RunOutcome.Accepted -> AutomationReportText(R.string.automations_report_run_accepted)
-            RunOutcome.Skipped -> if (reason.isNullOrBlank()) {
-                AutomationReportText(R.string.automations_report_run_skipped)
-            } else {
-                AutomationReportText(R.string.automations_report_run_skipped_reason, listOf(reason.orEmpty()))
+    showName: Boolean = false,
+): AutomationReportText {
+    val message = when (result) {
+        is ActResult.Ran -> {
+            val run = result.run
+            when (run.runOutcome) {
+                RunOutcome.Accepted -> AutomationReportText(R.string.automations_report_run_accepted)
+                RunOutcome.Skipped -> if (reason.isNullOrBlank()) {
+                    AutomationReportText(R.string.automations_report_run_skipped)
+                } else {
+                    AutomationReportText(R.string.automations_report_run_skipped_reason, listOf(reason.orEmpty()))
+                }
+                RunOutcome.Failed -> if (reason.isNullOrBlank()) {
+                    AutomationReportText(R.string.automations_report_run_failed)
+                } else {
+                    AutomationReportText(R.string.automations_report_run_failed_reason, listOf(reason.orEmpty()))
+                }
+                RunOutcome.Other -> AutomationReportText(
+                    R.string.automations_report_run_other,
+                    listOf(outcome.ifBlank { run.outcome.replace('_', ' ') }),
+                )
             }
-            RunOutcome.Failed -> if (reason.isNullOrBlank()) {
-                AutomationReportText(R.string.automations_report_run_failed)
+        }
+        is ActResult.SeenRun -> {
+            val words = outcome.ifBlank { result.run.outcome.replace('_', ' ') }
+            if (time.isNullOrBlank()) {
+                AutomationReportText(R.string.automations_report_seen_run_without_time, listOf(words))
             } else {
-                AutomationReportText(R.string.automations_report_run_failed_reason, listOf(reason.orEmpty()))
+                AutomationReportText(R.string.automations_report_seen_run, listOf(words, time.orEmpty()))
             }
-            RunOutcome.Other -> AutomationReportText(
-                R.string.automations_report_run_other,
-                listOf(outcome.ifBlank { run.outcome.replace('_', ' ') }),
-            )
         }
-    }
-    is ActResult.SeenRun -> {
-        val words = outcome.ifBlank { result.run.outcome.replace('_', ' ') }
-        if (time.isNullOrBlank()) {
-            AutomationReportText(R.string.automations_report_seen_run_without_time, listOf(words))
-        } else {
-            AutomationReportText(R.string.automations_report_seen_run, listOf(words, time.orEmpty()))
+        ActResult.MayHaveRun -> AutomationReportText(R.string.automations_report_may_have_run)
+        is ActResult.NotDone -> {
+            val server = listOfNotNull(result.message?.ifBlank { null }, result.detail?.ifBlank { null })
+                .joinToString(" ")
+            if (server.isNotEmpty()) {
+                AutomationReportText(R.string.automations_report_server_message, listOf(server))
+            } else {
+                val resource = when (result.act) {
+                    Act.Run -> R.string.automations_report_not_done_run
+                    Act.Pause -> R.string.automations_report_not_done_pause
+                    Act.Resume -> R.string.automations_report_not_done_resume
+                    Act.Delete -> R.string.automations_report_not_done_delete
+                }
+                AutomationReportText(resource, listOf(name))
+            }
         }
-    }
-    ActResult.MayHaveRun -> AutomationReportText(R.string.automations_report_may_have_run)
-    is ActResult.NotDone -> {
-        val server = listOfNotNull(result.message?.ifBlank { null }, result.detail?.ifBlank { null })
-            .joinToString(" ")
-        if (server.isNotEmpty()) {
-            AutomationReportText(R.string.automations_report_server_message, listOf(server))
-        } else {
+        is ActResult.Lost -> {
             val resource = when (result.act) {
-                Act.Run -> R.string.automations_report_not_done_run
-                Act.Pause -> R.string.automations_report_not_done_pause
-                Act.Resume -> R.string.automations_report_not_done_resume
-                Act.Delete -> R.string.automations_report_not_done_delete
+                Act.Run -> R.string.automations_report_unknown
+                Act.Pause -> R.string.automations_report_lost_pause
+                Act.Resume -> R.string.automations_report_lost_resume
+                Act.Delete -> R.string.automations_report_lost_delete
             }
-            AutomationReportText(resource, listOf(name))
+            AutomationReportText(resource, if (result.act == Act.Run) emptyList() else listOf(name))
         }
-    }
-    is ActResult.Lost -> {
-        val resource = when (result.act) {
-            Act.Run -> R.string.automations_report_lost_run
-            Act.Pause -> R.string.automations_report_lost_pause
-            Act.Resume -> R.string.automations_report_lost_resume
-            Act.Delete -> R.string.automations_report_lost_delete
+        is ActResult.Did -> {
+            val resource = if (result.act == Act.Delete) {
+                R.string.automations_report_did_delete
+            } else {
+                R.string.automations_report_unknown
+            }
+            AutomationReportText(resource, if (result.act == Act.Delete) listOf(name) else emptyList())
         }
-        AutomationReportText(resource, listOf(name))
+        ActResult.Gone -> AutomationReportText(R.string.automations_report_gone, listOf(name))
+        ActResult.Unavailable -> AutomationReportText(R.string.automations_unavailable)
     }
-    is ActResult.Did -> {
-        val resource = when (result.act) {
-            Act.Run -> R.string.automations_report_did_run
-            Act.Pause -> R.string.automations_report_did_pause
-            Act.Resume -> R.string.automations_report_did_resume
-            Act.Delete -> R.string.automations_report_did_delete
-        }
-        AutomationReportText(resource, listOf(name))
+    val addName = when (result) {
+        is ActResult.Ran, is ActResult.SeenRun, ActResult.MayHaveRun, ActResult.Unavailable -> true
+        is ActResult.NotDone -> message.resource == R.string.automations_report_server_message
+        else -> false
     }
-    ActResult.Gone -> AutomationReportText(R.string.automations_report_gone, listOf(name))
-    ActResult.Unavailable -> AutomationReportText(R.string.automations_unavailable)
+    return if (showName && addName) message.copy(prefix = name) else message
 }
 
 internal enum class AutomationReportTone { Secondary, Warning, Destructive }
@@ -428,9 +437,11 @@ internal fun AutomationReport(
     }.orEmpty()
     val time = run?.at?.let { automationReportTime(automation, it, now) }
     val reason = (result as? ActResult.Ran)?.let { automationReasonText(it.run.reason) }
-    val message = automationReportText(result, report.name, outcome, time, reason)
+    val message = automationReportText(result, report.name, outcome, time, reason, showName)
     val text = stringResource(message.resource, *message.args.toTypedArray())
-    val shownText = if (showName) "${report.name}: $text" else text
+    val shownText = message.prefix?.let {
+        stringResource(R.string.automations_report_named, it, text)
+    } ?: text
     val tone = when (automationReportTone(result)) {
         AutomationReportTone.Secondary -> colors.contentSecondary
         AutomationReportTone.Warning -> colors.contentWarning
@@ -444,14 +455,14 @@ internal fun AutomationReport(
 
     Row(
         Modifier.fillMaxWidth().background(colors.surfaceSecondary, RoundedCornerShape(12.dp))
-            .padding(horizontal = 12.dp, vertical = 8.dp)
-            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Icon(painterResource(automationReportIcon(result)), null, Modifier.size(18.dp), tint = tone)
         Column(Modifier.weight(1f)) {
-            Text(shownText, style = type.bodySmall, color = tone)
+            Text(shownText, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                style = type.bodySmall, color = tone)
             chatId?.let { id ->
                 TextButton(onClick = { onChat(id) }, contentPadding = PaddingValues(horizontal = 0.dp)) {
                     Text(stringResource(R.string.automations_open_chat), style = type.button)

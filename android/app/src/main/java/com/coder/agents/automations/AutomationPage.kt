@@ -22,14 +22,12 @@ internal class AutomationPage(
     private val models: suspend (organization: String) -> ModelCatalog,
     private val projects: suspend () -> List<ChatProject>,
 ) {
-    var automation by mutableStateOf<Automation?>(feed.rows.firstOrNull {
-        it.organizationId == ref.organization && it.id == ref.id
-    })
-        private set
+    val automation: Automation?
+        get() = feed.version(ref)
     var failure by mutableStateOf<Exception?>(null)
         private set
-    var gone by mutableStateOf(false)
-        private set
+    val gone: Boolean
+        get() = feed.removed(ref)
     var unavailable by mutableStateOf(false)
         private set
     var model by mutableStateOf<Named?>(null)
@@ -39,6 +37,9 @@ internal class AutomationPage(
 
     internal val organizations: List<Organization>
         get() = feed.organizations
+
+    internal val revision: Long
+        get() = feed.revision(ref.organization)
 
     val access: AutomationAccess?
         get() = automation?.let { feed.access[feed.pair(it)] }
@@ -104,17 +105,18 @@ internal class AutomationPage(
             failure = e
             null
         }
-        gone = found is AutomationFeed.Found.Deleted
         unavailable = found is AutomationFeed.Found.Unavailable
         if (found == null) return
         failure = null
         when (found) {
             is AutomationFeed.Found.Row -> {
-                automation = found.automation
+                // A direct read must not advance the revision that schedules another read.
+                feed.show(found.automation)
                 feed.checkAccess(found.automation)
                 resolveNames(found.automation.target)
             }
-            AutomationFeed.Found.Deleted, AutomationFeed.Found.Unavailable -> Unit
+            AutomationFeed.Found.Deleted -> feed.remove(ref)
+            AutomationFeed.Found.Unavailable -> Unit
         }
     }
 

@@ -6,7 +6,9 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -19,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -84,7 +87,10 @@ internal fun AutomationsScreen(
     val back = {
         when {
             sheetState.ref != null -> sheetState = AutomationSheetState()
-            acts.results.isNotEmpty() -> acts.results.keys.toList().forEach(acts::dismiss)
+            acts.results.isNotEmpty() -> {
+                acts.results.keys.toList().forEach(acts::dismiss)
+                onBack()
+            }
             else -> onBack()
         }
     }
@@ -101,22 +107,28 @@ internal fun AutomationsScreen(
             Text(stringResource(R.string.automations_title), Modifier.weight(1f).semantics { heading() },
                 style = type.heading)
         }
+        if (acts.results.isNotEmpty()) {
+            val reportHeight = with(LocalDensity.current) {
+                LocalWindowInfo.current.containerSize.height.toDp()
+            } * 0.4f
+            Column(Modifier.fillMaxWidth().heightIn(max = reportHeight)
+                .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+                for ((ref, report) in acts.results) {
+                    val automation = rows.firstOrNull {
+                        it.organizationId == ref.organization && it.id == ref.id
+                    }
+                    Box(Modifier.padding(bottom = 8.dp)) {
+                        AutomationReport(report, automation, Instant.now(), showName = true, onChat) {
+                            acts.dismiss(ref)
+                        }
+                    }
+                }
+            }
+        }
         PullToRefreshBox(isRefreshing = false, onRefresh = { scope.launch { feed.refresh() } },
             modifier = Modifier.weight(1f)) {
             LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(
                 start = 16.dp, end = 16.dp, top = 4.dp, bottom = 32.dp)) {
-                for ((ref, report) in acts.results) {
-                    item(key = "report-${ref.organization}-${ref.id}") {
-                        val automation = rows.firstOrNull {
-                            it.organizationId == ref.organization && it.id == ref.id
-                        }
-                        Box(Modifier.padding(bottom = 8.dp)) {
-                            AutomationReport(report, automation, Instant.now(), acts.results.size > 1, onChat) {
-                                acts.dismiss(ref)
-                            }
-                        }
-                    }
-                }
                 item(key = "intro") {
                     Text(stringResource(R.string.automations_intro), Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
                         style = type.bodySmall, color = colors.contentSecondary)

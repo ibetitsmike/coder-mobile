@@ -57,9 +57,10 @@ internal class AutomationFeed(
 
     private var organizationsLoaded by mutableStateOf(false)
     private var results by mutableStateOf<Map<String, OrganizationResult>>(emptyMap())
+    private var versions by mutableStateOf<Map<AutomationRef, Automation?>>(emptyMap())
 
     private var pass = Pass()
-    private val revisions = mutableMapOf<String, Long>()
+    private var revisions by mutableStateOf<Map<String, Long>>(emptyMap())
     private val filterState = mutableStateOf(AutomationFilter())
     var filter: AutomationFilter
         get() = filterState.value
@@ -122,9 +123,15 @@ internal class AutomationFeed(
     private fun ref(automation: Automation) = AutomationRef(automation.organizationId, automation.id)
 
     internal fun revision(organization: String): Long = revisions[organization] ?: 0L
+    internal fun version(ref: AutomationRef): Automation? = versions[ref]
+    internal fun removed(ref: AutomationRef): Boolean = versions.containsKey(ref) && versions[ref] == null
+
+    internal fun show(automation: Automation) {
+        versions = versions + (ref(automation) to automation)
+    }
 
     private fun changed(ref: AutomationRef) {
-        revisions[ref.organization] = revision(ref.organization) + 1
+        revisions = revisions + (ref.organization to (revision(ref.organization) + 1))
     }
 
     private fun fits(automation: Automation, filter: AutomationFilter): Boolean =
@@ -132,6 +139,7 @@ internal class AutomationFeed(
 
     fun replace(automation: Automation) {
         val ref = ref(automation)
+        show(automation)
         changed(ref)
         results = results.mapValues { (organization, result) ->
             if (organization != ref.organization) result else result.copy(rows = result.rows?.mapNotNull { row ->
@@ -142,6 +150,7 @@ internal class AutomationFeed(
     }
 
     fun remove(ref: AutomationRef) {
+        versions = versions + (ref to null)
         changed(ref)
         results = results.mapValues { (organization, result) ->
             if (organization != ref.organization) result else result.copy(rows = result.rows?.filterNot { row ->
@@ -222,6 +231,8 @@ internal class AutomationFeed(
         } else {
             mapOf(organizationId to retained)
         }
+        val rows = retained.rows.orEmpty()
+        if (rows.isNotEmpty()) versions = versions + rows.associate { ref(it) to it }
     }
 
     private suspend fun loadOrganization(mine: Pass, organization: Organization, filter: AutomationFilter) {
