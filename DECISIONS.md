@@ -2485,6 +2485,9 @@ Issue #329. TestFlight does both on iOS, so this is for Android only.
   chat or log.
 - The picture comes from the system's picker and is written again without its
   metadata, because a photo can have the place where it was taken.
+- The app cannot know when the mail app has read the picture. One that was handed
+  over stays in the app's cache and is deleted when the page opens a day or more
+  later. Any other goes with **Remove**, another picture or Back.
 - **Continue in mail app** opens the user's mail app with everything filled in.
   The user sends it there. Without a mail app the page says so and offers to copy
   the address and the text.
