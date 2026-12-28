@@ -30,7 +30,7 @@ internal class AgentsDigest(
     // Unread or updated in the last day, so an old failure is not reported again and again.
     val failed: List<ChatSummary>,
     val working: List<ChatSummary>,
-    // Recent idle chats that may hold an open question.
+    // Recent idle chats that may hold an open question or plan.
     val unchecked: Int,
 )
 
@@ -41,7 +41,7 @@ internal suspend fun loadAgentsDigest(account: Account, now: Instant = Instant.n
         val active = async { loadAttention(account.origin, account.id, get) }
         val idle = decodeChatPage(get(account.origin.ownedChats(0, "status:waiting").build())).rows
             .filter { it.eligibleForAttention(account.id) && it.status == ChatStatus.Waiting }
-        // A chat that asked a question is idle for the server. Only its messages tell.
+        // A chat that asked a question or proposed a plan is idle for the server. Only its messages tell.
         val (recent, older) = idle.partition { it.recent(now) }
         val checked = (recent + older).take(checkedChats)
         val reads = AlertReads(account, get)

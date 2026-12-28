@@ -13,6 +13,7 @@ import com.coder.agents.conversation.PendingQuestion
 import com.coder.agents.conversation.TurnInput
 import com.coder.agents.conversation.interrupt
 import com.coder.agents.conversation.openQuestions
+import com.coder.agents.conversation.openPlan
 import com.coder.agents.conversation.send
 import java.time.Instant
 import okhttp3.HttpUrl
@@ -82,6 +83,17 @@ internal fun ConversationView.workingStep(): String? {
 
 internal fun ConversationState.question(): PendingQuestion? =
     openQuestions()?.takeIf { asked -> asked.questions.none { it.question.isBlank() } }
+
+internal data class Pending(val question: PendingQuestion?, val plan: Boolean)
+
+internal fun ConversationState.pending(): Pending? {
+    val question = question()
+    return when {
+        question != null -> Pending(question, false)
+        openPlan() -> Pending(null, true)
+        else -> null
+    }
+}
 
 internal sealed interface TurnAction {
     data object Stop : TurnAction

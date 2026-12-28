@@ -7,8 +7,6 @@ import com.coder.agents.chats.eligibleForAttention
 import com.coder.agents.chats.ownedChats
 import com.coder.agents.conversation.ConversationRequests
 import com.coder.agents.conversation.ConversationState
-import com.coder.agents.conversation.PendingQuestion
-import com.coder.agents.conversation.openPlan
 import com.coder.agents.workspaces.Workspace
 import com.coder.agents.workspaces.WorkspaceQuery
 import com.coder.agents.workspaces.WorkspaceRequests
@@ -25,11 +23,10 @@ internal class AlertReads(private val account: Account, private val get: suspend
         decodeWorkspacePage(get(WorkspaceRequests(account.origin).page(WorkspaceQuery().value, 0)))
             .rows.filter { it.ownerId == account.id }
 
-    suspend fun question(id: String): PendingQuestion? =
-        history(id).question()
+    suspend fun pending(id: String): Pending? = history(id).pending()
 
     /** Whether the chat waits for an answer to a question or a plan. */
-    suspend fun waits(id: String): Boolean = history(id).let { it.question() != null || it.openPlan() }
+    suspend fun waits(id: String): Boolean = pending(id) != null
 
     private suspend fun history(id: String) =
         ConversationState.seed(id, JSONObject(get(ConversationRequests(account.origin, id).messages(null, null, 50))))

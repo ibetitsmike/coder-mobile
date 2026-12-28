@@ -9,8 +9,10 @@ import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.json.JSONException
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AlertReadsTest {
@@ -81,12 +83,18 @@ class AlertReadsTest {
         {"id":3,"role":"assistant","content":[{"type":"tool-call","tool_name":"ask_user_question","tool_call_id":"q",
         "args":{"questions":[{"question":"Proceed?","options":[{"label":"Yes"},{"label":"No"},{"label":"Other"}]}]}}]}]}"""
 
-    @Test fun `question resolves the pending ask from one bounded page`() = runBlocking {
+    private val planPage = """{"messages":[
+        {"id":4,"role":"tool","content":[{"type":"tool-result","tool_call_id":"p","result":{}}]},
+        {"id":3,"role":"assistant","content":[{"type":"tool-call","tool_name":"propose_plan","tool_call_id":"p","args":{}}]}]}"""
+
+    @Test fun `pending resolves the pending ask from one bounded page`() = runBlocking {
         val (reads, requested) = reads { questionPage }
-        val question = reads.question("chat")!!
+        val pending = reads.pending("chat")!!
+        val question = pending.question!!
         assertEquals("q", question.id)
         assertEquals(listOf("Proceed?"), question.questions.map { it.question })
         assertEquals(listOf("Yes", "No"), question.choices)
+        assertFalse(pending.plan)
         val url = requested.single().toHttpUrl()
         assertEquals("/api/v2/chats/chat/messages", url.encodedPath)
         assertEquals("50", url.queryParameter("limit"))
@@ -94,10 +102,17 @@ class AlertReadsTest {
         assertNull(url.queryParameter("after_id"))
     }
 
-    @Test fun `question returns null without a pending ask and propagates failures`() {
+    @Test fun `pending resolves an open plan`() = runBlocking {
+        val (reads, _) = reads { planPage }
+        val pending = reads.pending("chat")!!
+        assertNull(pending.question)
+        assertTrue(pending.plan)
+    }
+
+    @Test fun `pending returns null without a pending tool and propagates failures`() {
         val (reads, _) = reads { "{\"messages\":[]}" }
-        assertNull(runBlocking { reads.question("chat") })
+        assertNull(runBlocking { reads.pending("chat") })
         val (failing, _) = reads { throw IOException("offline") }
-        assertThrows(IOException::class.java) { runBlocking { failing.question("chat") } }
+        assertThrows(IOException::class.java) { runBlocking { failing.pending("chat") } }
     }
 }

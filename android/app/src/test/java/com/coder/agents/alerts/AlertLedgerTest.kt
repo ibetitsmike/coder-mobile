@@ -71,6 +71,22 @@ class AlertLedgerTest {
         assertTrue(ledger.chats(listOf(chat(status = ChatStatus.RequiresAction, seconds = 12))).isEmpty())
     }
 
+    @Test fun `deferred chats keep their old mark and other rows still publish`() {
+        val ledger = AlertLedger()
+        ledger.chats(listOf(chat(id = "deferred", status = ChatStatus.Running, seconds = 0),
+            chat(id = "other", status = ChatStatus.Running, seconds = 0)))
+        val deferredFinished = chat(id = "deferred", status = ChatStatus.Waiting, seconds = 1)
+        val otherFinished = chat(id = "other", status = ChatStatus.Waiting, seconds = 1)
+        val rows = listOf(deferredFinished, otherFinished)
+        assertEquals(listOf(otherFinished to NotificationKind.Finishes), ledger.chats(rows, setOf("deferred")))
+
+        val restored = AlertLedger(ledger.encode())
+        assertEquals(listOf(deferredFinished to NotificationKind.Finishes), ledger.chats(rows))
+        assertTrue(ledger.chats(rows).isEmpty())
+        assertEquals(listOf(deferredFinished to NotificationKind.Finishes), restored.chats(rows))
+        assertTrue(restored.chats(rows).isEmpty())
+    }
+
     @Test fun `encoded state survives a restart without duplicate alerts`() {
         val ledger = AlertLedger()
         ledger.chats(listOf(chat(status = ChatStatus.Running, seconds = 0)))
