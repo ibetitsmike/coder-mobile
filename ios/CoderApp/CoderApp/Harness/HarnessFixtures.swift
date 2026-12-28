@@ -18,20 +18,6 @@ enum HarnessFixtures {
         return NotificationSettingsModel(scope: scope, defaults: defaults, requestAuthorization: { true })
     }()
 
-    /// Screen 17's notifications while the server pushes (M11.2). With
-    /// `test`, the test row shows that answer.
-    static func pushNotificationSettings(test: PushTestState?) -> NotificationSettingsModel {
-        let defaults = UserDefaults(suiteName: "harness.notifications.push")!
-        let scope = NotificationSettings.scope(deployment: "coder.example.com", userID: "harness")
-        NotificationSettings(questions: true, finishedTurns: true).save(to: defaults, scope: scope)
-        let model = NotificationSettingsModel(
-            scope: scope, defaults: defaults, requestAuthorization: { true }, sendTestPush: { test ?? .idle }
-        )
-        model.isPushActive = true
-        if test != nil { Task { await model.sendTest() } }
-        return model
-    }
-
     static func urlModel() -> DeploymentURLModel {
         DeploymentURLModel(
             input: "coder.example.com",

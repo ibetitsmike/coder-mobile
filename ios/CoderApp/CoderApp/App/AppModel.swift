@@ -166,8 +166,7 @@ final class SignedInSession: Identifiable {
                 }
                 LocalNotifications.shared.scheduleRefresh()
             },
-            onIntervalChange: { LocalNotifications.shared.scheduleRefresh() },
-            sendTestPush: { await AppModel.shared.accountSession?.sendTestPush() ?? .failed(detail: nil) }
+            onIntervalChange: { LocalNotifications.shared.scheduleRefresh() }
         )
         self.notificationSettings = notificationSettings
         inbox = InboxModel(service: .live(client: client))

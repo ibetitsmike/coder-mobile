@@ -218,7 +218,6 @@ struct DemoModeTests {
         #expect(await refresh.run(in: app))
         session.syncInboxWatch()
         #expect(session.inboxWatch == nil)
-        #expect(await session.sendTestPush() == .failed(detail: nil))
 
         // Exit: back to the first-run screen, with nothing saved.
         screens.retain(only: [])

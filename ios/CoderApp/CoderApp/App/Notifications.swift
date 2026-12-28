@@ -390,25 +390,12 @@ extension SignedInSession {
             dependencies: .init(
                 settings: { [weak settings] in settings?.settings ?? NotificationSettings() },
                 isAuthorized: { await LocalNotifications.shared.requestAuthorization() },
-                onActiveChange: { [weak settings] isActive in
-                    settings?.isPushActive = isActive
+                onActiveChange: { _ in
                     LocalNotifications.shared.scheduleRefresh()
                 }
             )
         )
-        // It starts from the last launch's registration, before any change.
-        settings.isPushActive = push.isActive
         return push
-    }
-
-    func sendTestPush() async -> PushTestState {
-        guard let push else { return .failed(detail: nil) }
-        do {
-            try await push.sendTest()
-            return .sent
-        } catch {
-            return .failed(detail: error.detail ?? error.message)
-        }
     }
 
     /// The foreground chat watch announces changes. A concurrent watch event

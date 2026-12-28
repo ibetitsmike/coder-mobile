@@ -811,18 +811,6 @@ enum ScreenHarness {
             })
         },
         Route(ids: LiveActivitiesHarness.screenIDs) { id in LiveActivitiesHarness.screen(id) },
-        Route(ids: ["Debug-Settings-NotificationsPush"]) { _ in
-            AnyView(HarnessSettings(route: .notifications, notifications: HarnessFixtures.pushNotificationSettings(test: nil)))
-        },
-        Route(ids: ["Debug-Settings-NotificationsPushSent"]) { _ in
-            AnyView(HarnessSettings(route: .notifications, notifications: HarnessFixtures.pushNotificationSettings(test: .sent)))
-        },
-        Route(ids: ["Debug-Settings-NotificationsPushFailed"]) { _ in
-            AnyView(HarnessSettings(
-                route: .notifications,
-                notifications: HarnessFixtures.pushNotificationSettings(test: .failed(detail: "400 BadDeviceToken"))
-            ))
-        },
         Route(ids: ["Settings-UsageRow", "Settings-Usage"]) { id in
             AnyView(HarnessSettings(
                 route: id == "Settings-Usage" ? .usage : nil,
