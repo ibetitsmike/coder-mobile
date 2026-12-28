@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.coder.agents.R
+import com.coder.agents.alerts.retryingWorkspaces
 import com.coder.agents.files.FilesHost
 import com.coder.agents.terminal.TerminalHost
 import com.coder.agents.terminal.TerminalTarget
@@ -193,7 +194,7 @@ internal class WorkspaceController(
     /** Goes on with the restarts, retries and updates that a closed app left between their stop and their start. */
     fun resume() {
         for (pending in builds.interrupted()) {
-            if (busy(pending.workspace)) continue
+            if (busy(pending.workspace) || pending.workspace in retryingWorkspaces) continue
             var row: Workspace? = null
             write(pending.workspace, pending.action, R.string.ws_action_failed, { row }) {
                 builds.resume(pending, found = { row = it }) { feed.refresh() }

@@ -1,7 +1,9 @@
 package com.coder.agents.alerts
 
 import com.coder.agents.auth.HttpFailure
+import com.coder.agents.workspaces.PendingStart
 import com.coder.agents.workspaces.PendingStarts
+import com.coder.agents.workspaces.WorkspaceAction
 import com.coder.agents.workspaces.WorkspaceBuilds
 import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -23,7 +25,8 @@ class RetryWorkerTest {
     private var evaluated = "{}"
     private var readError: Exception? = null
     private var sendError: Exception? = null
-    private val builds = WorkspaceBuilds(origin, starts = PendingStarts("u", saved::get) { key, value -> saved[key] = value }) { request ->
+    private val starts = PendingStarts("u", saved::get) { key, value -> saved[key] = value }
+    private val builds = WorkspaceBuilds(origin, starts = starts) { request ->
         requests += request
         when (request.url.encodedPath) {
             "/api/v2/workspaces/w" -> {
@@ -50,9 +53,14 @@ class RetryWorkerTest {
     }
 
     init {
-        latest.put("id", "b").put("build_number", 7).put("transition", "start").put("status", "failed")
+        latestBuild("b", 7, "start", "failed", "failed")
+    }
+
+    private fun latestBuild(id: String, number: Int, transition: String, status: String, job: String) {
+        latest.put("id", id).put("build_number", number).put("transition", transition).put("status", status)
             .put("workspace_id", "w").put("template_version_id", "v1")
-            .put("job", JSONObject().put("status", "failed"))
+            .put("initiator_id", "u").put("reason", "initiator")
+            .put("job", JSONObject().put("status", job))
     }
 
     private fun transition(request: Request) = JSONObject(
@@ -87,6 +95,33 @@ class RetryWorkerTest {
         assertEquals(ActionResult.Sent, retry())
         assertEquals(listOf("stop", "start"), buildRequests().map(::transition))
         assertTrue(saved.values.none { it != null })
+    }
+
+    @Test fun `a saved retry whose stop is latest sends only the start`() {
+        starts.put(PendingStart("w", WorkspaceAction.Retry, "v1", 7, "stop"))
+        latestBuild("stop", 8, "stop", "stopped", "succeeded")
+        assertEquals(ActionResult.Sent, retry())
+        assertEquals(listOf("start"), buildRequests().map(::transition))
+        assertTrue(starts.all().isEmpty())
+    }
+
+    @Test fun `a saved retry overtaken by another build sends no build`() {
+        starts.put(PendingStart("w", WorkspaceAction.Retry, "v1", 7, "stop"))
+        latestBuild("other", 9, "start", "running", "running")
+        assertEquals(ActionResult.Sent, retry())
+        assertTrue(buildRequests().isEmpty())
+    }
+
+    @Test fun `a saved retry for another workspace does not change this retry`() {
+        starts.put(PendingStart("other", WorkspaceAction.Retry, "v1", 7, "stop"))
+        assertEquals(ActionResult.Sent, retry())
+        assertEquals(listOf("stop", "start"), buildRequests().map(::transition))
+    }
+
+    @Test fun `a saved start of another action does not change this retry`() {
+        starts.put(PendingStart("w", WorkspaceAction.Restart, "v1", 7, "stop"))
+        assertEquals(ActionResult.Sent, retry())
+        assertEquals(listOf("stop", "start"), buildRequests().map(::transition))
     }
 
     @Test fun `ephemeral parameters are failed without a build`() {

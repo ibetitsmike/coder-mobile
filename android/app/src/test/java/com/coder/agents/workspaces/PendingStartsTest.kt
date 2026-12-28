@@ -1,5 +1,6 @@
 package com.coder.agents.workspaces
 
+import com.coder.agents.alerts.retryingWorkspaces
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.auth.SessionExpired
 import java.io.IOException
@@ -98,6 +99,23 @@ class PendingStartsTest {
             resume()
             assertEquals(2, sent.size)
             sent.clear()
+        }
+    }
+
+    @Test fun `a worker retry is left running when the app opens`() = runTest(dispatcher) {
+        build("b", 7, "start", "failed")
+        stopJob = "running"
+        closeDuring(WorkspaceAction.Retry)
+        retryingWorkspaces.add("w")
+        try {
+            val controller = open()
+            controller.resume()
+            testScheduler.advanceTimeBy(20_000)
+            assertEquals(listOf("stop"), sent)
+            assertEquals(1, entries().size)
+            assertFalse(controller.busy("w"))
+        } finally {
+            retryingWorkspaces.remove("w")
         }
     }
 

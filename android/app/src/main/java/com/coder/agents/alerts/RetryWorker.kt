@@ -10,6 +10,7 @@ import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
+import com.coder.agents.R
 import com.coder.agents.auth.SessionExpired
 import com.coder.agents.auth.preferences
 import com.coder.agents.workspaces.BuildStatus
@@ -17,7 +18,10 @@ import com.coder.agents.workspaces.PendingStarts
 import com.coder.agents.workspaces.WorkspaceAction
 import com.coder.agents.workspaces.WorkspaceBuilds
 import com.coder.agents.workspaces.actions
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
+
+internal val retryingWorkspaces = ConcurrentHashMap.newKeySet<String>()
 
 internal fun enqueueRetry(context: Context, intent: Intent, key: String) {
     val account = intent.getStringExtra(alertAccountExtra)
@@ -35,18 +39,27 @@ internal fun enqueueRetry(context: Context, intent: Intent, key: String) {
         ))
         .build()
     WorkManager.getInstance(context).enqueueUniqueWork(key, ExistingWorkPolicy.KEEP, request)
+    AlertNotifications(context, "").updateActive(tag, R.string.notify_retrying)
 }
 
 internal suspend fun retryBuild(builds: WorkspaceBuilds, workspace: String, build: String): ActionResult {
     return try {
-        val row = builds.workspace(workspace)
-        if (row.build.id != build || row.build.status != BuildStatus.Failed ||
-            WorkspaceAction.Retry !in row.actions(builds.access(row))
-        ) {
-            ActionResult.Outdated
-        } else {
-            builds.run(row, WorkspaceAction.Retry) {}
+        val pending = builds.interrupted().firstOrNull {
+            it.workspace == workspace && it.action == WorkspaceAction.Retry
+        }
+        if (pending != null) {
+            builds.resume(pending, found = {}, refresh = {})
             ActionResult.Sent
+        } else {
+            val row = builds.workspace(workspace)
+            if (row.build.id != build || row.build.status != BuildStatus.Failed ||
+                WorkspaceAction.Retry !in row.actions(builds.access(row))
+            ) {
+                ActionResult.Outdated
+            } else {
+                builds.run(row, WorkspaceAction.Retry) {}
+                ActionResult.Sent
+            }
         }
     } catch (e: CancellationException) {
         throw e
@@ -80,7 +93,12 @@ class RetryWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
                                 prefs.edit { putString(key, value) }
                             }
                             val builds = WorkspaceBuilds(detached.account.origin, starts = starts, send = detached.session::request)
-                            retryBuild(builds, workspace, build)
+                            retryingWorkspaces.add(workspace)
+                            try {
+                                retryBuild(builds, workspace, build)
+                            } finally {
+                                retryingWorkspaces.remove(workspace)
+                            }
                         }
                     }
                 }

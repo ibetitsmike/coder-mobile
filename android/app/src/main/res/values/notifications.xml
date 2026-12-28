@@ -36,6 +36,7 @@
     <string name="notify_answer_failed">Your answer was not sent.</string>
     <string name="notify_stop_failed">The agent was not stopped.</string>
     <string name="notify_retry_closed">This build can no longer be retried.</string>
+    <string name="notify_retrying">Retrying the build.</string>
     <string name="notify_retry_failed">The build was not retried.</string>
     <string name="completion_sound">Completion sound</string>
     <string name="completion_sound_sub">Plays when an agent finishes a turn in a chat you are not looking at.</string>

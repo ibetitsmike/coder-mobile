@@ -334,13 +334,15 @@ internal class AgentAlerts(
         if (name == "dismiss") return@launch remove(alert)
         if (alert is BuildAlert) {
             if (name == "retry" && alert.retry && !locked && enabled(alert.kind)) {
-                workspaces.submit(alert.row, WorkspaceAction.Retry, onResult = { succeeded ->
+                display(alert.copy(error = R.string.notify_retrying))
+                val submission = workspaces.submit(alert.row, WorkspaceAction.Retry, onResult = { succeeded ->
                     val current = shown[alert.id] as? BuildAlert
                     if (current != null && current.key == alert.key) {
                         if (succeeded) remove(current)
                         else display(current.copy(error = R.string.notify_retry_failed))
                     }
                 })
+                if (submission == null) display(alert)
             }
             return@launch
         }
