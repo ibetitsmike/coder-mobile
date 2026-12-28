@@ -77,7 +77,9 @@ internal fun AutomationScreen(
                 overflow = TextOverflow.Ellipsis)
             if (automation != null && !page.gone && !page.unavailable) {
                 if (running != null) {
-                    CoderSpinner(size = 18.dp, label = stringResource(automationActRunningLabel(running)))
+                    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                        CoderSpinner(size = 18.dp, label = stringResource(automationActRunningLabel(running)))
+                    }
                 } else {
                     IconButton(onClick = { sheetState = AutomationSheetState(page.ref) }) {
                         Icon(painterResource(R.drawable.ic_more), stringResource(R.string.automations_more_actions))

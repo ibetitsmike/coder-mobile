@@ -1,6 +1,7 @@
 package com.coder.agents.automations
 
 import com.coder.agents.auth.HttpFailure
+import com.coder.agents.auth.SlowAnswer
 import com.coder.agents.wire.Organization
 import java.io.IOException
 import java.time.Instant
@@ -76,6 +77,7 @@ class AutomationActsTest {
         assertEquals("POST", run.method)
         assertEquals("$base/row/runs", run.url.encodedPath)
         assertEquals(0L, run.body?.contentLength())
+        assertSame(SlowAnswer, run.tag(SlowAnswer::class.java))
         val delete = api.delete("row")
         assertEquals("DELETE", delete.method)
         assertEquals("$base/row", delete.url.encodedPath)
@@ -403,7 +405,7 @@ class AutomationActsTest {
         mode = "resume"
         acts.start(original, Act.Resume)
         runCurrent()
-        assertEquals(ActResult.NotDone(Act.Resume, null, null), result(acts, original))
+        assertEquals(ActResult.StillAs(Act.Resume), result(acts, original))
         mode = "delete-gone"
         acts.start(original, Act.Delete)
         runCurrent()
@@ -411,7 +413,7 @@ class AutomationActsTest {
         mode = "delete-row"
         acts.start(original, Act.Delete)
         runCurrent()
-        assertEquals(ActResult.NotDone(Act.Delete, null, null), result(acts, original))
+        assertEquals(ActResult.StillAs(Act.Delete), result(acts, original))
         mode = "failure"
         acts.start(original, Act.Pause)
         runCurrent()
@@ -487,8 +489,102 @@ class AutomationActsTest {
         val original = automation()
         acts.start(original, Act.Delete)
         runCurrent()
-        assertEquals(ActResult.NotDone(Act.Delete), result(acts, original))
+        assertEquals(ActResult.StillAs(Act.Delete), result(acts, original))
         assertEquals(listOf("DELETE", "GET"), requests.map { it.method })
     }
 
+    @Test fun `unsure run warning survives dismissal and pause and clears after a run`() = runTest {
+        var mode = "maybe"
+        val send: suspend (Request) -> String = { request ->
+            when (request.method) {
+                "POST" -> when (mode) {
+                    "maybe", "seen" -> throw IOException("offline")
+                    "ran" -> run().toString()
+                    else -> error(mode)
+                }
+                "PATCH" -> row(enabled = false).toString()
+                "GET" -> if (mode == "seen") row(lastRun = run(newAt)).toString() else row().toString()
+                else -> error(request.url.toString())
+            }
+        }
+        val acts = AutomationActs(feed(send), send, backgroundScope)
+        val original = automation()
+        acts.start(original, Act.Run)
+        runCurrent()
+        assertEquals(ActResult.MayHaveRun, result(acts, original))
+        assertEquals(setOf(ref(original)), acts.unsureRuns)
+        acts.dismiss(ref(original))
+        assertTrue(acts.results.isEmpty())
+        assertEquals(setOf(ref(original)), acts.unsureRuns)
+        mode = "seen"
+        acts.start(original, Act.Run)
+        runCurrent()
+        assertEquals(ActResult.SeenRun(AutomationRun(newAt, "accepted")), result(acts, original))
+        assertEquals(setOf(ref(original)), acts.unsureRuns)
+        acts.start(original, Act.Pause)
+        runCurrent()
+        assertEquals(setOf(ref(original)), acts.unsureRuns)
+        mode = "ran"
+        acts.start(original, Act.Run)
+        runCurrent()
+        assertTrue(result(acts, original) is ActResult.Ran)
+        assertTrue(acts.unsureRuns.isEmpty())
+    }
+
+    @Test fun `a lost pause with the old state still on the server is still as`() = runTest {
+        val send: suspend (Request) -> String = { request ->
+            when (request.method) {
+                "PATCH" -> throw IOException("offline")
+                "GET" -> row(enabled = true).toString()
+                else -> error(request.url.toString())
+            }
+        }
+        val acts = AutomationActs(feed(send), send, backgroundScope)
+        val original = automation()
+        acts.start(original, Act.Pause)
+        runCurrent()
+        assertEquals(ActResult.StillAs(Act.Pause), result(acts, original))
+    }
+
+    @Test fun `a returned old state remains not done`() = runTest {
+        val send: suspend (Request) -> String = { request ->
+            when (request.method) {
+                "PATCH" -> row(enabled = true).toString()
+                else -> error(request.url.toString())
+            }
+        }
+        val acts = AutomationActs(feed(send), send, backgroundScope)
+        val original = automation()
+        acts.start(original, Act.Pause)
+        runCurrent()
+        assertEquals(ActResult.NotDone(Act.Pause), result(acts, original))
+    }
+
+    @Test fun `a forbidden action forgets access for the next check`() = runTest {
+        var accessCalls = 0
+        val send: suspend (Request) -> String = { request ->
+            when (request.url.encodedPath) {
+                "/api/v2/authcheck" -> {
+                    accessCalls++
+                    JSONObject().put("owner:org:run", true).put("owner:org:update", true)
+                        .put("owner:org:delete", true).toString()
+                }
+                "$base/row/runs" -> throw HttpFailure(403)
+                "$base/row" -> row().toString()
+                else -> error(request.url.toString())
+            }
+        }
+        val feed = feed(send)
+        val original = automation()
+        feed.checkAccess(original)
+        assertEquals(setOf("owner:org"), feed.access.keys)
+        val acts = AutomationActs(feed, send, backgroundScope)
+        acts.start(original, Act.Run)
+        runCurrent()
+        assertEquals(ActResult.NotDone(Act.Run), result(acts, original))
+        assertTrue(feed.access.isEmpty())
+        feed.checkAccess(original)
+        assertEquals(2, accessCalls)
+        assertEquals(setOf("owner:org"), feed.access.keys)
+    }
 }

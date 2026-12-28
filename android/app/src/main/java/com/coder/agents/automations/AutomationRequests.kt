@@ -1,5 +1,6 @@
 package com.coder.agents.automations
 
+import com.coder.agents.auth.forSlowAnswer
 import com.coder.agents.wire.authCheck
 import com.coder.agents.wire.jsonBody
 import com.coder.agents.wire.validResourceId
@@ -40,7 +41,7 @@ internal class AutomationRequests(origin: HttpUrl, organization: String) {
 
     fun run(id: String): Request = Request.Builder()
         .url(detail(id).newBuilder().addPathSegment("runs").build())
-        .post(ByteArray(0).toRequestBody()).build()
+        .post(ByteArray(0).toRequestBody()).forSlowAnswer().build()
 
     fun delete(id: String): Request = Request.Builder().url(detail(id)).delete().build()
 }

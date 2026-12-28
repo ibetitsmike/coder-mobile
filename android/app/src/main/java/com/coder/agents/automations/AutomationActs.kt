@@ -24,6 +24,7 @@ internal sealed interface ActResult {
         val message: String? = null,
         val detail: String? = null,
     ) : ActResult
+    data class StillAs(val act: Act) : ActResult
     data class Lost(val act: Act) : ActResult
     data object Gone : ActResult
     data object Unavailable : ActResult
@@ -40,11 +41,18 @@ internal class AutomationActs(
         private set
     var results by mutableStateOf<Map<AutomationRef, ActReport>>(emptyMap())
         private set
+    var unsureRuns by mutableStateOf<Set<AutomationRef>>(emptySet())
+        private set
 
     private fun ref(automation: Automation) = AutomationRef(automation.organizationId, automation.id)
 
     internal fun publish(automation: Automation, result: ActResult) {
         val ref = ref(automation)
+        when (result) {
+            is ActResult.Ran -> unsureRuns = unsureRuns - ref
+            ActResult.MayHaveRun, is ActResult.SeenRun -> unsureRuns = unsureRuns + ref
+            else -> Unit
+        }
         val omitted = result is ActResult.Did &&
             (result.act == Act.Pause || result.act == Act.Resume)
         results = if (omitted) results - ref else results + (ref to ActReport(automation.name, result))
@@ -120,7 +128,7 @@ internal class AutomationActs(
                     feed.replace(found.automation)
                     val wanted = act == Act.Resume
                     if (found.automation.enabled == wanted) ActResult.Did(act)
-                    else ActResult.NotDone(act, null, null)
+                    else ActResult.StillAs(act)
                 }
                 AutomationFeed.Found.Deleted -> {
                     feed.remove(ref)
@@ -135,16 +143,19 @@ internal class AutomationActs(
                 }
                 is AutomationFeed.Found.Row -> {
                     feed.replace(found.automation)
-                    ActResult.NotDone(act, null, null)
+                    ActResult.StillAs(act)
                 }
                 null, AutomationFeed.Found.Unavailable -> ActResult.Lost(act)
             }
         }
     }
 
-    private suspend fun httpFailure(automation: Automation, act: Act, failure: HttpFailure): ActResult = when {
-        failure.status in 400..499 -> rejected(automation, act, failure)
-        else -> uncertain(automation, act)
+    private suspend fun httpFailure(automation: Automation, act: Act, failure: HttpFailure): ActResult {
+        if (failure.status == 403) feed.forgetAccess(automation)
+        return when {
+            failure.status in 400..499 -> rejected(automation, act, failure)
+            else -> uncertain(automation, act)
+        }
     }
 
     private suspend fun perform(automation: Automation, act: Act) {

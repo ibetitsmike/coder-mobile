@@ -91,12 +91,14 @@
     <string name="automations_run_event">Runs when its event arrives</string>
     <string name="automations_run_paused">Resume it first</string>
     <string name="automations_action_no_permission">You do not have permission</string>
+    <string name="automations_resume_unknown_kind">This version of the app does not know this kind of automation.</string>
     <string name="automations_pausing">Pausing</string>
     <string name="automations_resuming">Resuming</string>
     <string name="automations_running">Running</string>
     <string name="automations_deleting">Deleting</string>
     <string name="automations_run_confirm_title">Run %1$s now?</string>
     <string name="automations_run_new_chat">The prompt is sent at once and starts a new chat.</string>
+    <string name="automations_run_unknown_target">The prompt is sent at once.</string>
     <string name="automations_run_existing_chat">The prompt is sent at once to the chat %1$s.</string>
     <string name="automations_run_existing_chat_unknown">The prompt is sent at once to the chat.</string>
     <string name="automations_run_may_have_run">The last try may have started a run already.</string>
@@ -119,9 +121,12 @@
     <string name="automations_report_not_done_pause">Could not pause %1$s.</string>
     <string name="automations_report_not_done_resume">Could not resume %1$s.</string>
     <string name="automations_report_not_done_delete">Could not delete %1$s.</string>
+    <string name="automations_report_still_as_pause">The connection was lost. %1$s is not paused.</string>
+    <string name="automations_report_still_as_resume">The connection was lost. %1$s is still paused.</string>
+    <string name="automations_report_still_as_delete">The connection was lost. %1$s still exists.</string>
     <string name="automations_report_lost_pause">The connection was lost. Check whether %1$s was paused.</string>
     <string name="automations_report_lost_resume">The connection was lost. Check whether %1$s was resumed.</string>
     <string name="automations_report_lost_delete">The connection was lost. Check whether %1$s was deleted.</string>
     <string name="automations_report_did_delete">%1$s was deleted.</string>
-    <string name="automations_report_gone">%1$s was deleted by someone else.</string>
+    <string name="automations_report_gone">%1$s does not exist any more.</string>
 </resources>

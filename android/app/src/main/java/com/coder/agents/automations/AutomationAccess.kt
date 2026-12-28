@@ -22,7 +22,7 @@ internal fun actions(automation: Automation, access: AutomationAccess?, viewer: 
     }
     return AutomationActions(
         run = run,
-        toggle = access.update,
+        toggle = access.update && (automation.enabled || automation.kind != AutomationKind.Unknown),
         edit = owner && access.update && automation.kind != AutomationKind.Unknown,
         delete = access.delete,
     )

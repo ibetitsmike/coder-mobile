@@ -7,6 +7,8 @@ import com.coder.agents.automations.Automation
 import com.coder.agents.automations.AutomationAccess
 import com.coder.agents.automations.AutomationKind
 import com.coder.agents.automations.AutomationRun
+import com.coder.agents.automations.RunBlock
+import com.coder.agents.automations.actions
 import java.time.Instant
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -150,6 +152,16 @@ class AutomationActionsTest {
             val didArgs = if (act == Act.Delete) listOf("Morning") else emptyList()
             assertText(didResource, automationReportText(did, "Morning"), *didArgs.toTypedArray())
         }
+        for (act in listOf(Act.Pause, Act.Resume, Act.Delete)) {
+            val still = ActResult.StillAs(act)
+            val resource = when (act) {
+                Act.Pause -> R.string.automations_report_still_as_pause
+                Act.Resume -> R.string.automations_report_still_as_resume
+                Act.Delete -> R.string.automations_report_still_as_delete
+                Act.Run -> error("Run does not use StillAs")
+            }
+            assertText(resource, automationReportText(still, "Morning"), "Morning")
+        }
         assertText(R.string.automations_report_server_message,
             automationReportText(ActResult.NotDone(Act.Delete, "Conflict", "Changed"), "Morning"),
             "Conflict Changed")
@@ -165,6 +177,7 @@ class AutomationActionsTest {
             ActResult.MayHaveRun to true,
             ActResult.NotDone(Act.Delete, "Conflict") to true,
             ActResult.NotDone(Act.Delete) to false,
+            ActResult.StillAs(Act.Pause) to false,
             ActResult.Lost(Act.Run) to false,
             ActResult.Lost(Act.Pause) to false,
             ActResult.Did(Act.Run) to false,
@@ -202,5 +215,42 @@ class AutomationActionsTest {
         assertEquals(R.drawable.ic_check, automationReportIcon(results[0]))
         assertEquals(R.drawable.ic_minus, automationReportIcon(results[1]))
         assertEquals(R.drawable.ic_cross, automationReportIcon(results[2]))
+    }
+
+    @Test fun `run reason distinguishes an owner without permission from another owner`() {
+        val access = AutomationAccess(false, true, true)
+        val own = automation()
+        val other = automation(ownerId = "somebody-else")
+        assertEquals(RunBlock.NotOwner, actions(own, access, viewer).run)
+        assertEquals(R.string.automations_action_no_permission,
+            automationActionState(Act.Run, own, access, viewer, online = true, running = false,
+                accessFailed = false).reason)
+        assertEquals(R.string.automations_run_not_owner,
+            automationActionState(Act.Run, other, access, viewer, online = true, running = false,
+                accessFailed = false).reason)
+    }
+
+    @Test fun `unknown kinds pause when enabled and explain a grey resume`() {
+        val access = AutomationAccess(true, true, true)
+        val paused = automation(kind = AutomationKind.Unknown, enabled = false)
+        val enabled = automation(kind = AutomationKind.Unknown, enabled = true)
+        assertFalse(actions(paused, access, viewer).toggle)
+        assertTrue(actions(enabled, access, viewer).toggle)
+        val pausedResume = automationActionRows(paused, access, viewer, online = true, running = false,
+            accessFailed = false)[1]
+        assertEquals(Act.Resume, pausedResume.act)
+        assertFalse(pausedResume.enabled)
+        assertEquals(R.string.automations_resume_unknown_kind, pausedResume.reason)
+        val enabledPause = automationActionRows(enabled, access, viewer, online = true, running = false,
+            accessFailed = false)[1]
+        assertEquals(Act.Pause, enabledPause.act)
+        assertTrue(enabledPause.enabled)
+        assertNull(enabledPause.reason)
+    }
+
+    @Test fun `still as reports use the warning tone and icon`() {
+        val result = ActResult.StillAs(Act.Pause)
+        assertEquals(AutomationReportTone.Warning, automationReportTone(result))
+        assertEquals(R.drawable.ic_warning, automationReportIcon(result))
     }
 }

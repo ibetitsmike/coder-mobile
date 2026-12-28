@@ -37,6 +37,7 @@ import com.coder.agents.automations.ActReport
 import com.coder.agents.automations.Automation
 import com.coder.agents.automations.AutomationAccess
 import com.coder.agents.automations.AutomationActs
+import com.coder.agents.automations.AutomationKind
 import com.coder.agents.automations.AutomationRef
 import com.coder.agents.automations.AutomationTarget
 import com.coder.agents.automations.RunBlock
@@ -100,14 +101,20 @@ internal fun automationActionState(
         else R.string.automations_permissions_checking
         !allowed -> when (act) {
             Act.Run -> when (permissions.run) {
-                RunBlock.NotOwner -> R.string.automations_run_not_owner
+                RunBlock.NotOwner -> if (automation.ownerId == viewer && access?.run == false) {
+                    R.string.automations_action_no_permission
+                } else R.string.automations_run_not_owner
                 RunBlock.Event -> R.string.automations_run_event
                 RunBlock.Paused -> R.string.automations_run_paused
                 RunBlock.Unknown -> if (accessFailed) R.string.automations_permissions_failed
                 else R.string.automations_permissions_checking
                 null -> null
             }
-            Act.Pause, Act.Resume, Act.Delete -> R.string.automations_action_no_permission
+            Act.Pause, Act.Resume, Act.Delete -> when {
+                act == Act.Resume && automation.kind == AutomationKind.Unknown && access?.update == true ->
+                    R.string.automations_resume_unknown_kind
+                else -> R.string.automations_action_no_permission
+            }
         }
         else -> null
     }
@@ -200,6 +207,15 @@ internal fun automationReportText(
                 }
                 AutomationReportText(resource, listOf(name))
             }
+        }
+        is ActResult.StillAs -> {
+            val resource = when (result.act) {
+                Act.Pause -> R.string.automations_report_still_as_pause
+                Act.Resume -> R.string.automations_report_still_as_resume
+                Act.Delete -> R.string.automations_report_still_as_delete
+                Act.Run -> R.string.automations_report_unknown
+            }
+            AutomationReportText(resource, if (result.act == Act.Run) emptyList() else listOf(name))
         }
         is ActResult.Lost -> {
             val resource = when (result.act) {
@@ -358,10 +374,10 @@ private fun AutomationConfirmation(
                         } else {
                             stringResource(R.string.automations_run_existing_chat_unknown)
                         }
-                        AutomationTarget.Unknown -> stringResource(R.string.automations_run_new_chat)
+                        AutomationTarget.Unknown -> stringResource(R.string.automations_run_unknown_target)
                     }
                     Text(target, style = CoderTheme.type.body)
-                    if (acts.results[ref]?.result is ActResult.MayHaveRun) {
+                    if (ref in acts.unsureRuns) {
                         Text(stringResource(R.string.automations_run_may_have_run),
                             style = CoderTheme.type.bodySmall, color = colors.contentWarning)
                     }

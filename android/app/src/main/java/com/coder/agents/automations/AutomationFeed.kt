@@ -120,6 +120,10 @@ internal class AutomationFeed(
 
     internal fun pair(automation: Automation) = "${automation.ownerId}:${automation.organizationId}"
 
+    internal fun forgetAccess(automation: Automation) {
+        access = access - pair(automation)
+    }
+
     private fun ref(automation: Automation) = AutomationRef(automation.organizationId, automation.id)
 
     internal fun revision(organization: String): Long = revisions[organization] ?: 0L
