@@ -1,5 +1,11 @@
 [
   {
+    "number": 11,
+    "date": "2026-12-29",
+    "text": "Get a notification when a plan waits for your review.",
+    "try": "Ask an agent to plan first, then leave the app."
+  },
+  {
     "number": 10,
     "date": "2026-12-28",
     "text": "See which automations send prompts to a chat.",

@@ -171,17 +171,17 @@ internal class AgentAlerts(
         resolve(turn.id, load = {
             withContext(Dispatchers.Default) {
                 val page = ConversationRequests(account.origin, turn.id).page(fetch = session::get)
-                ConversationState.seed(turn.id, page).question()
+                ConversationState.seed(turn.id, page).pending()
             }
-        }) { question ->
-            turns[turn.id]?.let { tell(ChatAlert(it, question), chimes) }
+        }) { pending ->
+            turns[turn.id]?.let { tell(ChatAlert(it, pending?.question, plan = pending?.plan == true), chimes) }
             null
         }
     }
 
     private fun tell(alert: ChatAlert, chimes: Boolean) {
         display(alert)
-        // Looking for a question takes a request, and the user can leave the app or open the chat meanwhile.
+        // Looking for a pending question or plan takes a request, and the user can leave the app or open the chat meanwhile.
         if (!chimes || startedWindows == 0 || alert.id in visible || !prefs.getBoolean(completionSoundKey, false)) return
         if (!enabled(alert.kind) || !notifications.audible(alert.kind)) notifications.chime()
     }

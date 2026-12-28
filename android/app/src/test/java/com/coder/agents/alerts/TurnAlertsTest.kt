@@ -33,6 +33,11 @@ class TurnAlertsTest {
         "args":{"questions":[{"question":"Proceed?","options":[{"label":"Yes"},{"label":"No"},{"label":"Other"}]}]}}]}]}
     """)
 
+    private val planPage = JSONObject("""{"messages":[
+        {"id":2,"role":"tool","content":[{"type":"tool-result","tool_call_id":"p","result":{}}]},
+        {"id":1,"role":"assistant","content":[{"type":"tool-call","tool_name":"propose_plan","tool_call_id":"p","args":{}}]}]}
+    """)
+
     @Test fun `seed does not announce old failures or idle chats and filters non-owned rows`() {
         for (chat in listOf(working.copy(ownerId = "other"), working.copy(parentId = "parent"), working.copy(archived = true),
             working.copy(id = "../chat"))) assertNull(alerts.update(chat))
@@ -136,6 +141,20 @@ class TurnAlertsTest {
         assertEquals(line, step(text = " $line "))
         assertEquals("${line}b", step(text = " ${line}b"))
         assertEquals("${line}b", step(text = " ${line}bc"))
+    }
+
+    @Test fun `pending reports a plan until the user answers it`() {
+        val pending = ConversationState.seed("chat", planPage).pending()!!
+        assertNull(pending.question)
+        assertTrue(pending.plan)
+        planPage.getJSONArray("messages").put(JSONObject(
+            """{"id":3,"role":"user","content":[{"type":"text","text":"Implement"}]}"""))
+        assertNull(ConversationState.seed("chat", planPage).pending())
+
+        val turn = Turn("chat", "Build", ChatStatus.Waiting, Instant.EPOCH, "Done", NotificationKind.Finishes, "Done")
+        val alert = ChatAlert(turn, plan = true)
+        assertEquals(NotificationKind.NeedsYou, alert.kind)
+        assertNull(alert.body)
     }
 
     @Test fun `failed incomplete and already answered questions have no quick actions`() {

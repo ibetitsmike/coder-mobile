@@ -63,8 +63,9 @@ internal class AlertLedger(encoded: String? = null) {
         return !announced
     }
 
-    fun chats(rows: List<ChatSummary>): List<Pair<ChatSummary, NotificationKind>> {
+    fun chats(rows: List<ChatSummary>, deferred: Set<String> = emptySet()): List<Pair<ChatSummary, NotificationKind>> {
         val changes = rows.mapNotNull { row ->
+            if (row.id in deferred) return@mapNotNull null
             val key = row.key()
             val old = seen[key]
             if (old != null && old.time > row.updatedAt) return@mapNotNull null
