@@ -87,9 +87,9 @@ internal fun AutomationsScreen(
     val organizationsFailure = feed.organizationsFailure
     val loaded = feed.loaded
     val unavailable = feed.unavailable
-    val canCreate = automationCreateAllowed(forms?.createOrganizations)
-    LaunchedEffect(feed, forms) {
-        forms?.loadCreateOrganizations()
+    val canCreate = online && automationCreateAllowed(forms?.createOrganizations)
+    LaunchedEffect(feed, forms, online) {
+        forms?.loadCreateOrganizations(online)
     }
     var search by remember(feed) { mutableStateOf(filter.search) }
     var sheetState by rememberSaveable(stateSaver = automationSheetStateSaver) {

@@ -623,6 +623,47 @@ class AutomationEditorTest {
         assertEquals(2, calls)
     }
 
+    @Test fun `create permission is cleared when reloading fails`() = runTest {
+        val server = Server()
+        var calls = 0
+        val forms = AutomationForms(feed(server), server::send, backgroundScope, canCreate = {
+            calls++
+            if (calls == 1) listOf(organization) else throw IOException("offline")
+        })
+        forms.loadCreateOrganizations()
+        assertEquals(listOf(organization), forms.createOrganizations)
+        forms.loadCreateOrganizations()
+        assertEquals(emptyList<Organization>(), forms.createOrganizations)
+        assertEquals(2, calls)
+    }
+
+    @Test fun `offline create permission load clears without requesting`() = runTest {
+        val server = Server()
+        var calls = 0
+        val forms = AutomationForms(feed(server), server::send, backgroundScope, canCreate = {
+            calls++
+            listOf(organization)
+        })
+        forms.loadCreateOrganizations()
+        assertEquals(listOf(organization), forms.createOrganizations)
+        forms.loadCreateOrganizations(online = false)
+        assertNull(forms.createOrganizations)
+        assertEquals(1, calls)
+    }
+
+    @Test fun `saved form stops at the saved state limit`() = runTest {
+        val server = Server()
+        val forms = AutomationForms(feed(server), server::send, backgroundScope)
+        forms.create("org", "UTC")
+        val editor = requireNotNull(forms.open)
+        val initialLength = requireNotNull(forms.saved()).length
+        editor.form = editor.form.copy(prompt = "x".repeat(100_000 - initialLength))
+        assertEquals(100_000, forms.saved()?.length)
+        editor.form = editor.form.copy(prompt = editor.form.prompt + "x")
+        assertNull(forms.saved())
+        assertNotNull(forms.open)
+    }
+
     @Test fun `forms do not replace an open editor while it is saving`() = runTest {
         val server = Server()
         val gate = CompletableDeferred<Unit>()

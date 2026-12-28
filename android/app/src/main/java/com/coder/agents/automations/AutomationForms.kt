@@ -61,7 +61,11 @@ internal class AutomationForms(
         choices = null
     }
 
-    fun saved(): String? = open?.saved()
+    fun saved(): String? {
+        val text = open?.saved() ?: return null
+        // The prompt is stored in both form and initial; oversized saved state cannot survive a process restart.
+        return text.takeIf { it.length <= 100_000 }
+    }
 
     fun restore(text: String) {
         if (open != null) return
@@ -73,8 +77,9 @@ internal class AutomationForms(
         show(restored)
     }
 
-    suspend fun loadCreateOrganizations() {
+    suspend fun loadCreateOrganizations(online: Boolean = true) {
         createOrganizations = null
+        if (!online) return
         if (feed.organizations.isEmpty() && feed.organizationsFailure == null) feed.refresh()
         createOrganizations = try {
             canCreate()

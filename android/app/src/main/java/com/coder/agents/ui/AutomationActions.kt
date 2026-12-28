@@ -40,6 +40,7 @@ import com.coder.agents.automations.AutomationActs
 import com.coder.agents.automations.AutomationKind
 import com.coder.agents.automations.AutomationRef
 import com.coder.agents.automations.AutomationTarget
+import com.coder.agents.automations.FormField
 import com.coder.agents.automations.RunBlock
 import com.coder.agents.automations.RunOutcome
 import com.coder.agents.automations.actions
@@ -192,6 +193,7 @@ internal fun automationReportText(
     time: String? = null,
     reason: String? = null,
     showName: Boolean = false,
+    fieldLabels: Map<FormField, String> = emptyMap(),
 ): AutomationReportText {
     val message = when (result) {
         is ActResult.Ran -> {
@@ -269,7 +271,7 @@ internal fun automationReportText(
                 result.missing.filter { it !in automationFormFieldOrder }
             val missing = if (fields.isEmpty()) null else AutomationReportText(
                 R.string.automations_report_not_saved,
-                listOf(fields.joinToString(", ") { it.name }),
+                listOf(fields.joinToString(", ") { fieldLabels.getValue(it) }),
             )
             val paused = if (result.paused) {
                 AutomationReportText(R.string.automations_report_paused_now, listOf(name))
@@ -517,7 +519,10 @@ internal fun AutomationReport(
     }.orEmpty()
     val time = run?.at?.let { automationReportTime(automation, it, now) }
     val reason = (result as? ActResult.Ran)?.let { automationReasonText(it.run.reason) }
-    val message = automationReportText(result, report.name, outcome, time, reason, showName)
+    val fieldLabels = if (result is ActResult.SavedWithout) {
+        FormField.entries.associateWith { field -> stringResource(automationFormFieldLabel(field)) }
+    } else emptyMap()
+    val message = automationReportText(result, report.name, outcome, time, reason, showName, fieldLabels)
     val text = stringResource(message.resource, *message.args.toTypedArray())
     val shownText = message.prefix?.let {
         stringResource(R.string.automations_report_named, it, text)

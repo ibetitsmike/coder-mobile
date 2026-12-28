@@ -58,6 +58,17 @@ internal val automationFormFieldOrder = listOf(
     FormField.Chat,
 )
 
+internal fun automationFormFieldLabel(field: FormField): Int = when (field) {
+    FormField.Name -> R.string.automations_form_name
+    FormField.Prompt -> R.string.automations_form_prompt
+    FormField.Organization -> R.string.automations_form_organization
+    FormField.Schedule -> R.string.automations_form_schedule
+    FormField.Zone -> R.string.schedule_zone
+    FormField.Model -> R.string.automations_model
+    FormField.Project -> R.string.automations_project
+    FormField.Chat -> R.string.automations_form_existing_chat
+}
+
 internal fun firstAutomationFormProblem(
     problems: Map<FormField, FormProblem>,
     kind: AutomationKind = AutomationKind.Schedule,
