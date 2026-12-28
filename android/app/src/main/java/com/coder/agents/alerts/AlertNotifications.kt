@@ -24,6 +24,8 @@ import java.util.UUID
 
 internal const val alertAccountExtra = "alert_account"
 internal const val alertChatExtra = "alert_chat"
+internal const val alertWorkspaceExtra = "alert_workspace"
+internal const val alertBuildExtra = "alert_build"
 internal const val alertTagExtra = "alert_tag"
 internal const val alertQuestionExtra = "alert_question"
 internal const val alertAnswerExtra = "alert_answer"
@@ -35,13 +37,14 @@ internal sealed class Alert {
     abstract val kind: NotificationKind
     abstract val title: String
     abstract val body: String?
+    open val error: Int? = null
 }
 
 internal data class ChatAlert(
     val turn: Turn,
     val question: PendingQuestion? = null,
     val plan: Boolean = false,
-    val error: Int? = null,
+    override val error: Int? = null,
     val step: String? = null,
     override val key: String = UUID.randomUUID().toString(),
     val closed: Boolean = false,
@@ -62,10 +65,14 @@ internal data class ChatAlert(
     } else copy(turn = next)
 }
 
-internal class BuildAlert(val row: Workspace, val retry: Boolean) : Alert() {
+internal data class BuildAlert(
+    val row: Workspace,
+    val retry: Boolean,
+    override val error: Int? = null,
+    override val key: String = UUID.randomUUID().toString(),
+) : Alert() {
     override val id = row.alertId
     override val title = row.name
-    override val key = UUID.randomUUID().toString()
     override val kind = NotificationKind.Failures
     override val body = row.build.error?.trim()?.ifEmpty { null }
 }
@@ -153,15 +160,20 @@ internal class AlertNotifications(
 
     private fun broadcast(alert: Alert, action: String, mutable: Boolean = false): PendingIntent {
         val intent = Intent(context, AlertReceiver::class.java).setAction("${alert.key}:$action")
-        if (alert is ChatAlert && account != null) {
-            intent.putExtra(alertAccountExtra, account.windowKey)
-                .putExtra(alertChatExtra, alert.id)
-                .putExtra(alertTagExtra, alert.tag)
-            alert.question?.let { question ->
-                intent.putExtra(alertQuestionExtra, question.id)
-                if (action != "reply") action.toIntOrNull()?.let { index ->
-                    question.choices.getOrNull(index)?.let { text -> intent.putExtra(alertAnswerExtra, text) }
+        if (account != null) {
+            intent.putExtra(alertAccountExtra, account.windowKey).putExtra(alertTagExtra, alert.tag)
+            when (alert) {
+                is ChatAlert -> {
+                    intent.putExtra(alertChatExtra, alert.id)
+                    alert.question?.let { question ->
+                        intent.putExtra(alertQuestionExtra, question.id)
+                        if (action != "reply") action.toIntOrNull()?.let { index ->
+                            question.choices.getOrNull(index)?.let { text -> intent.putExtra(alertAnswerExtra, text) }
+                        }
+                    }
                 }
+                is BuildAlert -> intent.putExtra(alertWorkspaceExtra, alert.row.id)
+                    .putExtra(alertBuildExtra, alert.row.build.id)
             }
         }
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or
@@ -207,7 +219,7 @@ internal class AlertNotifications(
                 .setContentTitle(context.getString(R.string.app_name))
                 .setContentText(workingText ?: context.getString(alert.kind.title))
         } else {
-            val text = (alert as? ChatAlert)?.error?.let(context::getString) ?: workingText ?: alert.body
+            val text = alert.error?.let(context::getString) ?: workingText ?: alert.body
                 ?: context.getString(if (alert is ChatAlert && alert.plan) R.string.notify_plan_ready else when (alert.kind) {
                     NotificationKind.NeedsYou -> R.string.chat_row_requires_action
                     NotificationKind.Working -> if (alert is ChatAlert && alert.turn.status == ChatStatus.Interrupting) R.string.composer_interrupting else R.string.working

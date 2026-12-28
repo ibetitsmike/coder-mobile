@@ -7,18 +7,15 @@ import android.content.SharedPreferences
 import androidx.compose.runtime.snapshotFlow
 import androidx.core.app.RemoteInput
 import com.coder.agents.R
-import com.coder.agents.auth.SavedSessions
 import com.coder.agents.auth.Session
 import com.coder.agents.auth.SessionExpired
 import com.coder.agents.auth.appLockKey
-import com.coder.agents.auth.preferences
 import com.coder.agents.chats.ChatStatus
 import com.coder.agents.chats.ChatSummary
 import com.coder.agents.conversation.ConversationFeed
 import com.coder.agents.conversation.ConversationRequests
 import com.coder.agents.conversation.ConversationState
 import com.coder.agents.startedWindows
-import com.coder.agents.windowKey
 import com.coder.agents.workspaces.BuildStatus
 import com.coder.agents.workspaces.Workspace
 import com.coder.agents.workspaces.WorkspaceAction
@@ -46,7 +43,11 @@ class AlertReceiver : BroadcastReceiver() {
         val reply = RemoteInput.getResultsFromIntent(intent)?.getCharSequence("reply")?.toString()
         val alerts = active
         if (alerts == null) {
-            if (name == "dismiss" || name == "retry" ||
+            if (name == "retry") {
+                enqueueRetry(context, intent, key)
+                return
+            }
+            if (name == "dismiss" ||
                 name != "stop" && name != "reply" && name.toIntOrNull() == null
             ) return
             if (!runningKeys.add(key)) return
@@ -57,7 +58,7 @@ class AlertReceiver : BroadcastReceiver() {
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
-                    showDetachedResult(context, intent, name, ActionResult.Failed)
+                    showDetachedResult(context, intent.getStringExtra(alertTagExtra), name, ActionResult.Failed)
                 } finally {
                     runningKeys.remove(key)
                     result.finish()
@@ -75,15 +76,11 @@ class AlertReceiver : BroadcastReceiver() {
         val result = try {
             withTimeout(8_000) {
                 if (notifications.active(tag) == null) return@withTimeout null
-                val sessions = SavedSessions.get(context)
-                val saved = sessions.load()
-                val account = saved.accounts.singleOrNull {
-                    it.windowKey == intent.getStringExtra(alertAccountExtra)
-                } ?: return@withTimeout null
-                if (context.preferences(account).getBoolean(appLockKey, false)) {
-                    return@withTimeout ActionResult.Failed
-                }
-                val session = sessions.session(account)
+                val detached = detachedSession(context, intent.getStringExtra(alertAccountExtra).orEmpty())
+                val ready = detached as? DetachedSession.Ready
+                    ?: return@withTimeout if (detached is DetachedSession.Locked) ActionResult.Failed else null
+                val account = ready.account
+                val session = ready.session
                 val chat = intent.getStringExtra(alertChatExtra)
                 val question = intent.getStringExtra(alertQuestionExtra)
                 val action = when {
@@ -110,21 +107,7 @@ class AlertReceiver : BroadcastReceiver() {
         } catch (_: Exception) {
             ActionResult.Failed
         }
-        showDetachedResult(context, intent, name, result)
-    }
-
-    private fun showDetachedResult(context: Context, intent: Intent, name: String, result: ActionResult?) {
-        val tag = intent.getStringExtra(alertTagExtra) ?: return
-        val notifications = AlertNotifications(context, "")
-        when {
-            result == null -> notifications.cancelActive(tag)
-            result == ActionResult.Sent || result == ActionResult.Outdated && name == "stop" ->
-                notifications.cancelActive(tag, replying = name == "reply")
-            result == ActionResult.Outdated ->
-                notifications.updateActive(tag, R.string.notify_question_closed, closed = true)
-            name == "stop" -> notifications.updateActive(tag, R.string.notify_stop_failed)
-            else -> notifications.updateActive(tag, R.string.notify_answer_failed)
-        }
+        showDetachedResult(context, tag, name, result)
     }
 
     internal companion object {
@@ -350,8 +333,15 @@ internal class AgentAlerts(
         val alert = shown.values.find { it.key == key } ?: return@launch
         if (name == "dismiss") return@launch remove(alert)
         if (alert is BuildAlert) {
-            if (name == "retry" && alert.retry && !locked && enabled(alert.kind) &&
-                workspaces.submit(alert.row, WorkspaceAction.Retry) != null) remove(alert)
+            if (name == "retry" && alert.retry && !locked && enabled(alert.kind)) {
+                workspaces.submit(alert.row, WorkspaceAction.Retry, onResult = { succeeded ->
+                    val current = shown[alert.id] as? BuildAlert
+                    if (current != null && current.key == alert.key) {
+                        if (succeeded) remove(current)
+                        else display(current.copy(error = R.string.notify_retry_failed))
+                    }
+                })
+            }
             return@launch
         }
         if (alert !is ChatAlert) return@launch

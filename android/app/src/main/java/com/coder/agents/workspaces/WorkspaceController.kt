@@ -99,9 +99,19 @@ internal class WorkspaceController(
         it.id == id && (action != WorkspaceAction.Cancel || it.action == WorkspaceAction.Cancel)
     }
 
-    fun submit(row: Workspace, action: WorkspaceAction, asked: Boolean = false): Job? {
+    fun submit(row: Workspace, action: WorkspaceAction, asked: Boolean = false, onResult: (Boolean) -> Unit = {}): Job? {
         if (busy(row.id, action)) return null
-        return write(row, action, R.string.ws_action_failed) { builds.run(row, action, asked) { feed.refresh() } }
+        return write(row, action, R.string.ws_action_failed) {
+            try {
+                builds.run(row, action, asked) { feed.refresh() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                onResult(false)
+                throw e
+            }
+            onResult(true)
+        }
     }
 
     // Kept here, not in saved state, so rotation keeps the values and the disk
