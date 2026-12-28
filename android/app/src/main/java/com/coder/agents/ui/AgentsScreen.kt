@@ -68,7 +68,7 @@ import kotlinx.coroutines.launch
 
 @Composable
 internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selection: ChatSelection,
-    onSwitch: () -> Unit, onSignOut: () -> Unit) {
+    onSwitch: () -> Unit, onSignOut: () -> Unit, feedbackAddress: String = "") {
     val context = LocalContext.current
     val session = signedIn.session
     val account = session.account
@@ -168,7 +168,7 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
                     }))
             },
             workspacesHideTabs = home.workspaces.terminal != null || home.workspaces.batch.selecting,
-            settings = { SettingsScreen(signedIn, savedCount, it, selection, onSwitch, onSignOut, ::open) })
+            settings = { SettingsScreen(signedIn, savedCount, it, selection, onSwitch, onSignOut, ::open, feedbackAddress) })
         if (searching) JumpSearchSheet(home.search, onOpen = { result ->
             searching = false
             when (result) {
@@ -214,6 +214,7 @@ internal class ChatSelection {
     // The workspace the chat overview opens.
     var workspaceId by mutableStateOf<String?>(null)
     var automations by mutableStateOf(false)
+    var feedback by mutableStateOf(false)
     var automation by mutableStateOf<AutomationRef?>(null)
     val automationsList = LazyListState()
 
@@ -260,7 +261,7 @@ internal class ChatSelection {
                 it.section.name, it.from?.name.orEmpty(), it.managingProjects.toString(),
                 it.projectPage.orEmpty(), it.creatingProjectId.orEmpty(), it.workspaceId.orEmpty(),
                 it.debugBuild.orEmpty(), it.automations.toString(), it.automation?.organization.orEmpty(),
-                it.automation?.id.orEmpty(),
+                it.automation?.id.orEmpty(), it.feedback.toString(),
             ) },
             restore = { saved -> ChatSelection().apply {
                 filters = ChatFilters.restore(saved[0])
@@ -277,6 +278,7 @@ internal class ChatSelection {
                 val id = saved.getOrNull(13)?.takeIf(::validResourceId)
                 automation = if (organization != null && id != null) AutomationRef(organization, id) else null
                 automations = saved.getOrNull(11).toBoolean() || automation != null
+                feedback = saved.getOrNull(14).toBoolean()
                 section = HomeSection.entries.firstOrNull { it.name == saved.getOrNull(4) } ?: HomeSection.Agents
             } },
         )

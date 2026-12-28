@@ -11,6 +11,16 @@ LIMIT = 500
 MORE = "- And more"
 
 
+def known_commit(commit):
+    result = subprocess.run(
+        ["git", "rev-parse", "--verify", "--quiet", f"{commit}^{{commit}}"],
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode:
+        raise RuntimeError(f"Unknown commit: {commit}")
+
+
 def read_entries(commit, missing_ok=False):
     result = subprocess.run(
         ["git", "show", f"{commit}:{ASSET}"],
@@ -98,6 +108,8 @@ def main(argv=None):
     old_commit = args[0]
     new_commit = args[1] if len(args) == 2 else "HEAD"
     try:
+        known_commit(old_commit)
+        known_commit(new_commit)
         old_entries = read_entries(old_commit, missing_ok=True)
         new_entries = read_entries(new_commit)
         output = release_notes(old_entries, new_entries)

@@ -98,6 +98,7 @@ show thinking, shell output and diffs, or change the hardware keyboard
 shortcut. These preferences sync with the deployment.
 Tap the information icons for details about each display option.
 **Settings > What's new** lists every entry by date, including in the demo.
+**Settings > Send feedback** lets you write to the app's feedback address, optionally attach a screenshot, and continue in your mail app; builds without an address hide it.
 **Settings > Manage agents** opens the deployment's agent settings in the
 browser for people who may change them.
 
@@ -695,6 +696,14 @@ python3 tools/release_notes.py OLD_COMMIT [NEW_COMMIT]
 
 The second commit defaults to HEAD. The script omits tips and keeps the notes
 within Google Play's 500-character limit.
+
+## Send feedback
+
+A build gets its feedback address from the `CODER_FEEDBACK_ADDRESS` environment
+variable, or from `address` in `~/.config/coder-play/feedback.properties`. The
+value is trimmed and validated at build time. It is never committed to this
+repository; `feedback@example.com` is only a sample. A build without an address
+hides **Send feedback** in Settings and What's new.
 
 ## Release builds
 

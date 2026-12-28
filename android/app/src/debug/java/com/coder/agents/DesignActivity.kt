@@ -1,5 +1,7 @@
 package com.coder.agents
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.graphics.Paint
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -38,6 +40,7 @@ import com.coder.agents.ui.ChatSelection
 import com.coder.agents.ui.ChatSharingSheet
 import com.coder.agents.ui.ConversationScreen
 import com.coder.agents.ui.DeleteProjectDialog
+import com.coder.agents.ui.FeedbackPage
 import com.coder.agents.ui.DeploymentScreen
 import com.coder.agents.ui.EmojiPickerSheet
 import com.coder.agents.ui.HomeSection
@@ -62,7 +65,9 @@ import com.coder.agents.ui.VoiceSettingsPage
 import com.coder.agents.ui.WelcomeScreen
 import com.coder.agents.ui.WorkspaceProxySettings
 import com.coder.agents.ui.WorkspaceScreen
+import com.coder.agents.ui.WhatsNewSheet
 import com.coder.agents.ui.WorkspaceSelection
+import com.coder.agents.news.WhatsNew
 import com.coder.agents.ui.rememberChatActions
 import com.coder.agents.ui.theme.CoderTheme
 import kotlinx.coroutines.Dispatchers
@@ -110,6 +115,27 @@ class DesignActivity : ComponentActivity() {
                         "32-voice-listening", "32-voice-working", "32-voice-speaking", "32-voice-question",
                         "32-voice-failures" -> SampleVoice(screen.orEmpty(), ::finish)
                         "32-voice-settings" -> VoiceSettingsPage(::finish)
+                        "feedback", "feedback-no-mail" -> {
+                            val noMail = screen == "feedback-no-mail"
+                            FeedbackPage(
+                                address = "feedback@example.com",
+                                onBack = ::finish,
+                                facts = sampleFeedbackFacts,
+                                startMail = if (noMail) {
+                                    { _: Intent -> throw ActivityNotFoundException() }
+                                } else null,
+                                initialText = "The workspace list did not open.",
+                                mailUnavailable = noMail,
+                            )
+                        }
+                        "whats-new" -> {
+                            val news = remember(screen) {
+                                val prefs = getSharedPreferences("design-whats-new", MODE_PRIVATE)
+                                prefs.edit().clear().apply()
+                                WhatsNew(prefs, sampleNews(), 100, 200).apply { start(true) }
+                            }
+                            WhatsNewSheet(news, "feedback@example.com", onFeedback = { screen = "feedback" })
+                        }
                         "notification-settings" -> NotificationSettings(
                             getSharedPreferences("design-notifications", MODE_PRIVATE), "https://coder.example.com/".toHttpUrl(), ::finish,
                         )

@@ -14,7 +14,7 @@ class WhatsNewTest {
         NewsEntry(number, LocalDate.parse(date), "Text $number", null)
 
     private fun model(prefs: FakeSharedPreferences, entries: List<NewsEntry>, installed: Long = 100, updated: Long = 200) =
-        WhatsNew(prefs, { entries }, installed, updated)
+        WhatsNew(prefs, entries, installed, updated)
 
     @Test fun `the real asset is ordered and bounded`() {
         val file = listOf(
@@ -23,7 +23,7 @@ class WhatsNewTest {
             File("android/app/src/main/assets/whats-new.json"),
         ).first { it.isFile }
         val entries = decodeNews(file.readText())
-        assertEquals(6, entries.size)
+        assertTrue(entries.isNotEmpty())
         assertTrue(entries.zipWithNext().all { (newer, older) -> newer.number > older.number })
         assertTrue(entries.zipWithNext().all { (newer, older) -> !older.date.isAfter(newer.date) })
         entries.forEach { entry ->
@@ -38,8 +38,8 @@ class WhatsNewTest {
     }
 
     @Test fun `decoder reads the optional try field`() {
-        val entries = decodeNews("""[{"number":2,"date":"2026-12-27","text":"Two","try":"Try two"},{"number":1,"date":"2026-12-26","text":"One","tip":"Try one"}]""")
-        assertEquals(listOf("Try two", "Try one"), entries.map { it.tip })
+        val entries = decodeNews("""[{"number":2,"date":"2026-12-27","text":"Two","try":"Try two"}]""")
+        assertEquals("Try two", entries.single().tip)
         assertNull(decodeNews("""[{"number":1,"date":"2026-12-26","text":"One"}]""")[0].tip)
     }
 

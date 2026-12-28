@@ -2,6 +2,7 @@ package com.coder.agents.news
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.content.pm.PackageManager
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -12,22 +13,18 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 
-data class NewsEntry(
+internal data class NewsEntry(
     val number: Int,
     val date: LocalDate,
     val text: String,
     val tip: String?,
 )
 
-fun decodeNews(body: String): List<NewsEntry> {
+internal fun decodeNews(body: String): List<NewsEntry> {
     val array = JSONArray(body)
     return List(array.length()) { index ->
         val value = array.getJSONObject(index)
-        val tip = when {
-            value.has("try") && !value.isNull("try") -> value.getString("try")
-            value.has("tip") && !value.isNull("tip") -> value.getString("tip")
-            else -> null
-        }
+        val tip = if (value.has("try") && !value.isNull("try")) value.getString("try") else null
         NewsEntry(
             number = value.getInt("number"),
             date = LocalDate.parse(value.getString("date")),
@@ -44,9 +41,9 @@ internal suspend fun loadNews(context: Context): List<NewsEntry> = withContext(D
     readNews(context)
 }
 
-class WhatsNew(
+internal class WhatsNew(
     private val prefs: SharedPreferences,
-    private val entries: () -> List<NewsEntry>,
+    private val entries: List<NewsEntry>,
     private val installed: Long,
     private val updated: Long,
 ) {
@@ -58,13 +55,12 @@ class WhatsNew(
     fun start(hasAccount: Boolean) {
         if (started) return
         started = true
-        val all = entries()
         val stored = if (prefs.contains("seen")) prefs.getInt("seen", 0) else null
         unseen = when {
-            stored != null -> all.filter { it.number > stored }
-            hasAccount && updated > installed -> all
+            stored != null -> entries.filter { it.number > stored }
+            hasAccount && updated > installed -> entries
             else -> {
-                all.maxOfOrNull { it.number }?.let { highest ->
+                entries.maxOfOrNull { it.number }?.let { highest ->
                     prefs.edit { putInt("seen", highest) }
                 }
                 emptyList()
@@ -73,7 +69,7 @@ class WhatsNew(
     }
 
     fun close() {
-        entries().maxOfOrNull { it.number }?.let { highest ->
+        entries.maxOfOrNull { it.number }?.let { highest ->
             prefs.edit { putInt("seen", highest) }
         }
         unseen = emptyList()
@@ -85,12 +81,24 @@ class WhatsNew(
 internal class WhatsNewViewModel : ViewModel() {
     var news by mutableStateOf<WhatsNew?>(null)
         private set
-    var loaded by mutableStateOf(false)
-        private set
+    private var starting = false
 
-    fun initialize(prefs: SharedPreferences, entries: List<NewsEntry>, installed: Long, updated: Long) {
-        if (loaded) return
-        news = WhatsNew(prefs, { entries }, installed, updated)
-        loaded = true
+    suspend fun start(context: Context, hasAccount: Boolean) {
+        if (news != null || starting) return
+        starting = true
+        try {
+            val loaded = withContext(Dispatchers.IO) {
+                val entries = readNews(context)
+                val info = context.packageManager.getPackageInfo(context.packageName,
+                    PackageManager.PackageInfoFlags.of(0))
+                Triple(entries, info.firstInstallTime, info.lastUpdateTime)
+            }
+            val model = WhatsNew(context.getSharedPreferences("whats-new", Context.MODE_PRIVATE),
+                loaded.first, loaded.second, loaded.third)
+            model.start(hasAccount)
+            news = model
+        } finally {
+            starting = false
+        }
     }
 }

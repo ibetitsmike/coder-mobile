@@ -1,0 +1,16 @@
+<resources>
+    <string name="feedback_title">Send feedback</string>
+    <string name="feedback_placeholder">What happened, or what would you like?</string>
+    <string name="feedback_add_picture">Add a screenshot</string>
+    <string name="feedback_remove_picture">Remove</string>
+    <string name="feedback_picture_error">Could not read this picture.</string>
+    <string name="feedback_picture_preview">Screenshot preview</string>
+    <string name="feedback_adds">The app adds this:</string>
+    <string name="feedback_privacy">Nothing else is added: no deployment, names, chats or logs.</string>
+    <string name="feedback_continue">Continue in mail app</string>
+    <string name="feedback_no_mail">No mail app found.</string>
+    <string name="feedback_copy_address">Copy address</string>
+    <string name="feedback_copy_text">Copy text</string>
+    <string name="feedback_send_elsewhere">You send the mail there.</string>
+    <string name="feedback_subject">Coder Android feedback</string>
+</resources>

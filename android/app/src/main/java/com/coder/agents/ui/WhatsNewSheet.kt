@@ -1,7 +1,6 @@
 package com.coder.agents.ui
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,10 +30,9 @@ import com.coder.agents.news.loadNews
 import com.coder.agents.ui.theme.CoderTheme
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
-import kotlinx.coroutines.CancellationException
 
 @Composable
-internal fun WhatsNewSheet(news: WhatsNew) {
+internal fun WhatsNewSheet(news: WhatsNew, feedbackAddress: String = "", onFeedback: () -> Unit = {}) {
     val title = stringResource(R.string.whats_new_title)
     AgentSheet(onDismissRequest = news::close, modifier = Modifier.semantics { paneTitle = title }) {
         Text(title, Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp).semantics { heading() },
@@ -47,7 +45,14 @@ internal fun WhatsNewSheet(news: WhatsNew) {
             items(news.unseen) { NewsEntryContent(it) }
         }
         HorizontalDivider(color = CoderTheme.colors.borderDefault)
-        Box(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (feedbackAddress.isNotEmpty()) {
+                CoderButton(stringResource(R.string.feedback_title), {
+                    news.close()
+                    onFeedback()
+                }, outlined = true)
+            }
             CoderButton(stringResource(R.string.whats_new_done), news::close)
         }
     }
@@ -65,25 +70,16 @@ internal fun NewsEntryContent(entry: NewsEntry) {
 }
 
 @Composable
-internal fun NewsSettingsPage() {
+internal fun NewsSettingsPage(feedbackAddress: String = "", onFeedback: () -> Unit = {}) {
     val context = LocalContext.current.applicationContext
     var entries by remember { mutableStateOf<List<NewsEntry>?>(null) }
-    var failed by remember { mutableStateOf(false) }
     LaunchedEffect(context) {
-        try {
-            entries = loadNews(context)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            failed = true
-        }
+        entries = loadNews(context)
     }
     val locale = LocalConfiguration.current.locales[0]
     val formatter = remember(locale) { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale) }
     val all = entries
     when {
-        failed -> Text(stringResource(R.string.whats_new_load_failed), style = CoderTheme.type.body,
-            color = CoderTheme.colors.contentSecondary)
         all == null -> CoderSpinner()
         else -> {
             val groups = all.sortedWith(compareByDescending<NewsEntry> { it.date }.thenByDescending { it.number })
@@ -94,5 +90,8 @@ internal fun NewsSettingsPage() {
                 rows.forEach { NewsEntryContent(it) }
             }
         }
+    }
+    if (feedbackAddress.isNotEmpty()) {
+        CoderButton(stringResource(R.string.feedback_title), onFeedback, outlined = true)
     }
 }
