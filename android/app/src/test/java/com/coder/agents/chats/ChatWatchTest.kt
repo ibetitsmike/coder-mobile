@@ -1,5 +1,14 @@
 package com.coder.agents.chats
 
+import com.coder.agents.answer
+import com.coder.agents.openSocket
+import com.coder.agents.socketFactory
+import com.coder.agents.testSession
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -13,6 +22,20 @@ class ChatWatchTest {
             .bufferedReader().use { JSONObject(it.readText()) }
         edit(data)
         return requireNotNull(decodeWatch(data.toString()))
+    }
+
+    @Test fun `watch reports its lifetime when cancelled`() = runBlocking {
+        val states = mutableListOf<Boolean>()
+        val opened = CompletableDeferred<Unit>()
+        val sockets = socketFactory(mapOf("/api/v2/chats/watch" to { listener -> openSocket(listener) }))
+        val chats = DeploymentChats(testSession { answer(it, 200, "{}") }, { _, _ -> }, sockets,
+            onWatch = { states += it })
+        val job = launch {
+            chats.watch(onOpen = { opened.complete(Unit) }, onUpdate = {})
+        }
+        withTimeout(3_000) { opened.await() }
+        job.cancelAndJoin()
+        assertEquals(listOf(true, false), states)
     }
 
     @Test fun `watch replay orders titles separately and status sets unread only outside the active chat`() {

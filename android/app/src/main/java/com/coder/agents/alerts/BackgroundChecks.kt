@@ -133,6 +133,7 @@ internal class BackgroundChecks(private val context: Context, val account: Accou
         deferred: Set<String>,
         kinds: Set<NotificationKind>,
     ) {
+        if (AlertReceiver.active == null && chats != null) notifications.clearFinishedWorking(chats)
         val ledger = ledger ?: return
         val changes = buildList<Alert> {
             if (chats != null) for ((chat, kind) in ledger.chats(chats, deferred)) {

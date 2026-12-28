@@ -46,6 +46,7 @@ internal class DeploymentChats(
     private val observe: (ChatSummary, String?) -> Unit,
     private val sockets: WebSocket.Factory = coderHttp,
     private val savedChats: SavedChats? = null,
+    private val onWatch: (Boolean) -> Unit = {},
     private val onArchived: suspend (String) -> Unit = {},
 ) : ChatSource {
     override val origin = session.account.origin
@@ -178,18 +179,23 @@ internal class DeploymentChats(
     }
 
     override suspend fun watch(onOpen: () -> Unit, onUpdate: (ChatWatch) -> Unit) {
-        session.watch({ origin.resolve("/api/v2/chats/watch")!! }, sockets, onOpen = {
-            attentionChanges.trySend(Unit)
-            onOpen()
-        }) { text ->
-            val event = withContext(Dispatchers.Default) { decodeWatch(text) } ?: return@watch
-            if (event.parentId == null) when (event.kind) {
-                "created", "deleted", "status_change", "title_change", "action_required" -> attentionChanges.trySend(Unit)
+        onWatch(true)
+        try {
+            session.watch({ origin.resolve("/api/v2/chats/watch")!! }, sockets, onOpen = {
+                attentionChanges.trySend(Unit)
+                onOpen()
+            }) { text ->
+                val event = withContext(Dispatchers.Default) { decodeWatch(text) } ?: return@watch
+                if (event.parentId == null) when (event.kind) {
+                    "created", "deleted", "status_change", "title_change", "action_required" -> attentionChanges.trySend(Unit)
+                }
+                observe(event.chat, event.kind)
+                onUpdate(event)
+                // Archiving on another device sends this too.
+                if (event.kind == "deleted") onArchived(event.chat.id)
             }
-            observe(event.chat, event.kind)
-            onUpdate(event)
-            // Archiving on another device sends this too.
-            if (event.kind == "deleted") onArchived(event.chat.id)
+        } finally {
+            onWatch(false)
         }
     }
 }
