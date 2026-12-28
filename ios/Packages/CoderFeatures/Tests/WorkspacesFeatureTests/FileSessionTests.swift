@@ -176,6 +176,40 @@ struct FileSessionTests {
         )
     }
 
+    @Test func aPartOfAnUploadSendsDataOnceAfterGo() async throws {
+        let data = try Data(contentsOf: Fixture.root.appending(path: "contracts/workspace-files.json"))
+        let object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let item = try #require((object["cases"] as? [[String: Any]])?.first {
+            $0["case"] as? String == "a part of an upload"
+        })
+        let request = try #require(item["request"] as? String)
+        let fields = requestFields(request)
+        let path = try #require(Data(base64Encoded: fields[2]))
+        let upload = try #require(item["data"] as? String)
+        let server = makeServer()
+        let session = makeSession(server)
+        _ = try await startReady(session, server)
+        let sent = Mutex(false)
+        let asking = Task {
+            try await session.ask(
+                fields[1], path, Array(fields.dropFirst(3)), data: upload,
+                onSent: { sent.withLock { $0 = true } }
+            )
+        }
+        try #require(await server.wait { server.sent.count == 1 && sent.withLock { $0 } })
+        #expect(server.sent.count == 1)
+        let id = try #require(requestFields(server.sent[0]).first)
+
+        server.send("\(id) go\n")
+        try #require(await server.wait { server.sent.count == 2 })
+        #expect(server.sent[1] == upload)
+
+        server.send("\(id) go\n\(id) end ok \n")
+        #expect(try await asking.value.end == .ok)
+        #expect(server.sent.count == 2)
+        await session.close()
+    }
+
     @Test func aSecondRequestWaitsForTheFirstAnswer() async throws {
         let server = FakeFileServer(nonce: nonce) { _, fields in
             ["\(fields[0]) end ok "]
