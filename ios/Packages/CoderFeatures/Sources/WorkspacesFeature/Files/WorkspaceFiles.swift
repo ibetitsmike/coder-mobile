@@ -97,6 +97,7 @@ actor WorkspaceFiles {
             throw WorkspaceFilesError.notSaved
         }
         defer { try? handle.close() }
+        progress(0, before.size)
 
         var checksum = Cksum()
         var done: Int64 = 0

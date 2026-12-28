@@ -481,6 +481,7 @@ struct WorkspaceFilesTests {
         try await result.value
         #expect(try Data(contentsOf: url) == blocks.reduce(into: Data()) { $0.append($1) })
         #expect(progress.withLock { $0.map { [$0.0, $0.1] } } == [
+            [0, total],
             [262_144, total], [524_288, total], [total, total],
         ])
         #expect(requests(server).map { fields($0)[1] } == ["at", "read", "read", "read", "at", "sum"])
