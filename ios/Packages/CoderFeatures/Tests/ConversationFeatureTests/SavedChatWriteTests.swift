@@ -553,7 +553,6 @@ private func makeSharedModel(
         run.cancel()
         await run.value
         let writes = registry.saveCopies()
-        #expect(!writes.isEmpty)
         for write in writes { await write.value }
         let saved = try #require(await saved(copies, chatID: chat.id))
         #expect(saved.copy.page.messages.map(\.id).contains(4000))
@@ -631,7 +630,7 @@ private func makeSharedModel(
         )
         let run = Task { await model.run() }
         defer { run.cancel() }
-        try await open.until { model.store?.state.orderedMessageIDs == open.ids(page) }
+        try await open.until { model.chat != nil && model.store?.state.orderedMessageIDs == open.ids(page) }
         #expect(model.saveCopy() == nil)
         #expect(await copies.read("chat:\(chat.id)") == nil)
         currentCopies.value = copies

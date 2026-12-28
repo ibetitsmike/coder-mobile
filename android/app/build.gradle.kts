@@ -91,7 +91,7 @@ android {
         "../../shared/rendering/assets", "../../shared/demo/assets", "../../shared/files/scripts", emojiData,
     ))
     sourceSets.getByName("test").resources.directories.addAll(listOf(
-        "../../shared/fixtures", "../../shared/goldens", "../../shared/demo/assets", "../../shared/files/scripts", "src/main/assets", emojiData,
+        "../../shared/rendering/assets", "../../shared/fixtures", "../../shared/goldens", "../../shared/demo/assets", "../../shared/files/scripts", "src/main/assets", emojiData,
         "../../ios/Packages/CoderUI/Tests/DiffKitTests/WordDiffGoldens",
     ))
     buildFeatures {

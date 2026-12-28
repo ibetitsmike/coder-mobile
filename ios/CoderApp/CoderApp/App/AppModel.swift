@@ -68,6 +68,7 @@ final class SignedInSession: Identifiable {
     let workspacesService: WorkspacesService
     let workspacesList: WorkspacesListModel
     let workspaceActions: WorkspaceActionsModel
+    let fileTransfers: FileTransfers
     let workspaceBatch: WorkspaceBatchModel
     let workspaceTemplates: WorkspaceTemplatesModel
     let projectsService: ProjectsService
@@ -231,6 +232,22 @@ final class SignedInSession: Identifiable {
             }
         )
         workspacesList = WorkspacesListModel(cache: cache, service: workspacesService, canUseAgents: false)
+        let fileConnector: (@Sendable () -> FileConnector)?
+        if demo == nil {
+            fileConnector = {
+                FileConnector.live(
+                    client: client,
+                    proxyBase: { proxies.proxyBaseURL() },
+                    onProxyFailure: { proxies.proxyHandshakeFailed() }
+                )
+            }
+        } else {
+            fileConnector = nil
+        }
+        let fileTransfers = FileTransfers {
+            SignedInSession.beginBackgroundTask("Workspace files", onExpire: $0)
+        }
+        self.fileTransfers = fileTransfers
         workspaceActions = WorkspaceActionsModel(
             cache: cache,
             service: workspacesService,
@@ -243,6 +260,8 @@ final class SignedInSession: Identifiable {
             terminalService: demo == nil
                 ? .live(client: client, proxyBase: { proxies.proxyBaseURL() }, onProxyFailure: { proxies.proxyHandshakeFailed() })
                 : nil,
+            fileConnector: fileConnector,
+            fileTransfers: fileTransfers,
             proxies: proxies
         )
         attachments = .live(
@@ -368,6 +387,7 @@ final class AppModel {
             openCopies(accountSession)
             // The old deployment's watch stream must not outlive its session.
             if let old {
+                old.fileTransfers.close()
                 old.agentsList.stop()
                 old.workspacesList.stop()
                 old.stopNotifications()
@@ -931,6 +951,7 @@ final class AppModel {
         auth.accounts.markSignedOut(deployment)
         reloadAccounts()
         guard currentSession?.account.deployment == deployment else { return }
+        currentSession?.fileTransfers.close()
         expiredAccount = accounts.first { $0.deployment == deployment }
     }
 

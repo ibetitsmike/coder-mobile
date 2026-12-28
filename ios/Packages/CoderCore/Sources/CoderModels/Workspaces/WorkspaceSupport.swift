@@ -33,6 +33,7 @@ public struct Template: Codable, Hashable, Sendable, Identifiable {
     public var autostartRequirement: TemplateAutostartRequirement?
     public var defaultTTLMs: Int64?
     public var activityBumpMs: Int64?
+    public var browserOnly: Bool?
 
     /// `display_name || name`.
     public var title: String { displayName.isEmpty ? name : displayName }
@@ -65,7 +66,8 @@ public struct Template: Codable, Hashable, Sendable, Identifiable {
         allowUserAutostop: Bool? = nil,
         autostartRequirement: TemplateAutostartRequirement? = nil,
         defaultTTLMs: Int64? = nil,
-        activityBumpMs: Int64? = nil
+        activityBumpMs: Int64? = nil,
+        browserOnly: Bool? = nil
     ) {
         self.id = id
         self.organizationID = organizationID
@@ -89,6 +91,7 @@ public struct Template: Codable, Hashable, Sendable, Identifiable {
         self.autostartRequirement = autostartRequirement
         self.defaultTTLMs = defaultTTLMs
         self.activityBumpMs = activityBumpMs
+        self.browserOnly = browserOnly
     }
 
     /// `build_time_stats[transition]` (`TemplateBuildTimeStats`).
@@ -119,6 +122,7 @@ public struct Template: Codable, Hashable, Sendable, Identifiable {
         case autostartRequirement = "autostart_requirement"
         case defaultTTLMs = "default_ttl_ms"
         case activityBumpMs = "activity_bump_ms"
+        case browserOnly = "browser_only"
     }
 }
 

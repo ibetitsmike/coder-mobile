@@ -20,6 +20,7 @@ public struct WorkspacesService: Sendable {
     /// `getDynamicParameters` with no build parameters.
     public var dynamicParameters: @Sendable (_ templateVersionID: String, _ ownerID: String) async throws -> DynamicParametersResponse
     public var regions: @Sendable () async throws -> RegionsResponse
+    public var entitlements: @Sendable () async throws -> Entitlements
     /// `getWorkspaceResolveAutostart`, for the autostart notice.
     public var resolveAutostart: @Sendable (_ workspaceID: String) async throws -> ResolveAutostartResponse
     /// One build's parameter values.
@@ -89,6 +90,7 @@ public struct WorkspacesService: Sendable {
             DynamicParametersResponse(id: 1, parameters: [])
         },
         regions: @escaping @Sendable () async throws -> RegionsResponse = { RegionsResponse(regions: []) },
+        entitlements: @escaping @Sendable () async throws -> Entitlements = { .unlicensed },
         resolveAutostart: @escaping @Sendable (String) async throws -> ResolveAutostartResponse = { _ in
             ResolveAutostartResponse(parameterMismatch: false)
         },
@@ -143,6 +145,7 @@ public struct WorkspacesService: Sendable {
         self.templateVersion = templateVersion
         self.dynamicParameters = dynamicParameters
         self.regions = regions
+        self.entitlements = entitlements
         self.resolveAutostart = resolveAutostart
         self.buildParameters = buildParameters
         self.evaluateParameters = evaluateParameters
@@ -194,6 +197,7 @@ public struct WorkspacesService: Sendable {
                 try await client.send(API.evaluateDynamicParameters(templateVersionID: version, ownerID: owner))
             },
             regions: { try await client.send(API.getWorkspaceProxyRegions()) },
+            entitlements: { try await client.getEntitlements() },
             resolveAutostart: { try await client.send(API.getWorkspaceResolveAutostart(workspaceID: $0)) },
             buildParameters: { try await client.send(API.getWorkspaceBuildParameters(buildID: $0)) },
             evaluateParameters: { version, owner, values in

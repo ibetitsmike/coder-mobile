@@ -708,7 +708,10 @@ public struct WorkspaceDetailView: View {
         let apps = WorkspaceAppLink.visibleApps(agent)
         let showsPorts = model.showsPorts(agent)
         let ports = showsPorts ? model.ports[agent.id] ?? [] : []
-        if !apps.isEmpty || (showsPorts && !model.isOffline) {
+        let showFiles = actions.hasFiles && !model.isOffline
+            && workspace.latestBuild.status == .running
+            && agent.displayApps.contains(.webTerminal)
+        if !apps.isEmpty || (showsPorts && !model.isOffline) || showFiles {
             Section {
                 ForEach(apps, id: \.id) { app in
                     appRow(app, agent: agent, workspace: workspace)
@@ -718,6 +721,9 @@ public struct WorkspaceDetailView: View {
                 }
                 if showsPorts, !model.isOffline {
                     portsRow(agent)
+                }
+                if showFiles {
+                    filesRow(agent, workspace)
                 }
             } header: {
                 SectionLabel(L10n.string("detail.open")).padding(.horizontal, -16)
@@ -779,6 +785,22 @@ public struct WorkspaceDetailView: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(count.map { L10n.format("detail.ports.count", $0) } ?? L10n.string("detail.ports"))
+        .surfaceListRow()
+    }
+
+    private func filesRow(_ agent: WorkspaceAgent, _ workspace: Workspace) -> some View {
+        Button { actions.openFiles(workspace, agent: agent) } label: {
+            HStack(spacing: CoderMetrics.space12) {
+                DetailRowIcon(systemName: "folder")
+                Text(L10n.string("files.title"))
+                    .coderTextStyle(.rowTitle)
+                    .foregroundStyle(CoderColor.contentPrimary)
+                Spacer(minLength: 0)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(L10n.string("files.title"))
         .surfaceListRow()
     }
 
