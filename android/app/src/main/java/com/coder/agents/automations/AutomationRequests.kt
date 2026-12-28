@@ -1,9 +1,11 @@
 package com.coder.agents.automations
 
 import com.coder.agents.wire.authCheck
+import com.coder.agents.wire.jsonBody
 import com.coder.agents.wire.validResourceId
 import okhttp3.HttpUrl
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 
 internal data class AutomationFilter(
@@ -26,10 +28,21 @@ internal class AutomationRequests(origin: HttpUrl, organization: String) {
         return Request.Builder().url(url.build()).build()
     }
 
-    fun get(id: String): Request {
+    private fun detail(id: String): HttpUrl {
         require(validResourceId(id))
-        return Request.Builder().url(base.build().newBuilder().addPathSegment(id).build()).build()
+        return base.build().newBuilder().addPathSegment(id).build()
     }
+
+    fun get(id: String): Request = Request.Builder().url(detail(id)).build()
+
+    fun setEnabled(id: String, enabled: Boolean): Request = Request.Builder().url(detail(id))
+        .patch(JSONObject().put("enabled", enabled).jsonBody()).build()
+
+    fun run(id: String): Request = Request.Builder()
+        .url(detail(id).newBuilder().addPathSegment("runs").build())
+        .post(ByteArray(0).toRequestBody()).build()
+
+    fun delete(id: String): Request = Request.Builder().url(detail(id)).delete().build()
 }
 
 internal fun automationPermissions(origin: HttpUrl, automations: List<Automation>): Request {

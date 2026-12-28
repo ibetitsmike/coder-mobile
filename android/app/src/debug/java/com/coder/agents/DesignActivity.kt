@@ -18,6 +18,7 @@ import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.edit
 import com.coder.agents.alerts.NotificationChoices
 import com.coder.agents.auth.Discovery
 import com.coder.agents.auth.Endpoints
@@ -131,7 +132,7 @@ class DesignActivity : ComponentActivity() {
                         "whats-new" -> {
                             val news = remember(screen) {
                                 val prefs = getSharedPreferences("design-whats-new", MODE_PRIVATE)
-                                prefs.edit().clear().apply()
+                                prefs.edit { clear() }
                                 WhatsNew(prefs, sampleNews(), 100, 200).apply { start(true) }
                             }
                             WhatsNewSheet(news, "feedback@example.com", onFeedback = { screen = "feedback" })
