@@ -120,6 +120,11 @@ internal fun automationFormChoiceTextForState(
     return automationFormChoiceText(id, savedName, loadedNames, empty, untitled)
 }
 
+internal fun automationCreateConfirmation(
+    unsureCreate: Boolean,
+    problems: Map<FormField, FormProblem>,
+): Boolean = unsureCreate && problems.isEmpty()
+
 internal fun automationFormResultText(
     result: SaveResult?,
     creating: Boolean,
@@ -153,8 +158,10 @@ internal fun AutomationFormScreen(
     val kind = editor.edited?.kind ?: AutomationKind.Schedule
     val creating = editor.creating
     val editable = !editor.saving
+    val targetKnown = form.targetKnown && (editor.edited?.targetKnown != false)
     var showProblems by rememberSaveable(editor) { mutableStateOf(false) }
     var confirmDiscard by rememberSaveable(editor) { mutableStateOf(false) }
+    var confirmCreate by rememberSaveable(editor) { mutableStateOf(false) }
     var organizationAttempt by remember { mutableIntStateOf(0) }
     val fieldRequesters = remember(editor) {
         FormField.entries.associateWith { BringIntoViewRequester() }
@@ -168,14 +175,20 @@ internal fun AutomationFormScreen(
         if (editor.changed) confirmDiscard = true else onClose()
     }
 
-    fun save() {
+    fun save(confirmed: Boolean = false) {
         if (!online || !editable || !editor.changed) return
         val problems = editor.problems
         if (problems.isNotEmpty()) {
+            confirmCreate = false
             showProblems = true
             val first = firstAutomationFormProblem(problems, kind)
             if (first != null) scope.launch { fieldRequesters.getValue(first).bringIntoView() }
+        } else if (!confirmed && creating &&
+            automationCreateConfirmation(editor.unsureCreate, problems)
+        ) {
+            confirmCreate = true
         } else {
+            confirmCreate = false
             editor.save()
         }
     }
@@ -194,8 +207,8 @@ internal fun AutomationFormScreen(
             editor.form = editor.form.inOrganization(allowedOrganizations.first().id)
         }
     }
-    LaunchedEffect(editor, form.organization, kind, online) {
-        if (online && kind == AutomationKind.Schedule && form.organization.isNotBlank()) {
+    LaunchedEffect(editor, form.organization, kind, online, targetKnown) {
+        if (online && kind == AutomationKind.Schedule && targetKnown && form.organization.isNotBlank()) {
             choices.loadTarget(form.organization)
         }
     }
@@ -207,7 +220,7 @@ internal fun AutomationFormScreen(
         onBack = ::close,
         keyboardPadding = true,
         actions = {
-            Button(onClick = ::save, enabled = canAttemptSave, modifier = Modifier.padding(end = 8.dp)) {
+            Button(onClick = { save() }, enabled = canAttemptSave, modifier = Modifier.padding(end = 8.dp)) {
                 if (editor.saving) CoderSpinner(size = 16.dp, label = null)
                 else Text(stringResource(if (creating) R.string.automations_form_create else R.string.automations_form_save))
             }
@@ -246,7 +259,11 @@ internal fun AutomationFormScreen(
                 AutomationIdentityFields(editor, allowedOrganizations, creating, editable, showProblems, ::fieldModifier)
                 if (kind == AutomationKind.Schedule) {
                     AutomationScheduleFields(editor, editable, showProblems, ::fieldModifier)
-                    AutomationTargetFields(editor, choices, automation, online, editable, showProblems, ::fieldModifier)
+                    if (targetKnown) {
+                        AutomationTargetFields(editor, choices, automation, online, editable, showProblems, ::fieldModifier)
+                    } else {
+                        AutomationUnknownTargetFields()
+                    }
                 } else {
                     AutomationEventDetails(automation)
                 }
@@ -254,6 +271,33 @@ internal fun AutomationFormScreen(
         }
     }
     if (confirmDiscard) DiscardDialog(onDiscard = onClose) { confirmDiscard = false }
+    if (confirmCreate && creating && editor.unsureCreate) {
+        AlertDialog(
+            onDismissRequest = { confirmCreate = false },
+            title = {
+                Text(
+                    stringResource(R.string.automations_form_create_again, form.name.trim()),
+                    style = CoderTheme.type.heading,
+                )
+            },
+            text = {
+                Text(stringResource(R.string.automations_form_create_may_exist), style = CoderTheme.type.body)
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmCreate = false
+                    save(confirmed = true)
+                }) {
+                    Text(stringResource(R.string.automations_form_create))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmCreate = false }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            },
+        )
+    }
 }
 
 @Composable
@@ -389,6 +433,20 @@ private fun AutomationScheduleFields(
 }
 
 private enum class ScheduleChoice { Days, Custom }
+
+@Composable
+private fun AutomationUnknownTargetFields() {
+    ScheduleSection(R.string.automations_form_target, null) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(stringResource(R.string.automations_unknown_target), style = CoderTheme.type.body)
+            Text(
+                stringResource(R.string.automations_form_unknown_target_locked),
+                style = CoderTheme.type.bodySmall,
+                color = CoderTheme.colors.contentSecondary,
+            )
+        }
+    }
+}
 
 @Composable
 private fun AutomationTargetFields(

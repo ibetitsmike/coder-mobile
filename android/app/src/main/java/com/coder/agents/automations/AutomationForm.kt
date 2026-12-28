@@ -47,6 +47,7 @@ internal data class AutomationForm(
     val project: String? = null,
     val chat: String? = null,
     val chatTitle: String? = null,
+    val targetKnown: Boolean = true,
 ) {
     fun inOrganization(id: String): AutomationForm =
         if (id == organization) this else copy(
@@ -89,6 +90,7 @@ internal data class AutomationForm(
                 project = (target as? AutomationTarget.NewChat)?.project,
                 chat = existingChat?.id,
                 chatTitle = existingChat?.takeIf { it.readable && !it.id.isNullOrBlank() }?.title,
+                targetKnown = target !is AutomationTarget.Unknown,
             )
         }
     }
@@ -160,6 +162,7 @@ internal fun AutomationForm.problems(kind: AutomationKind): Map<FormField, FormP
         result[FormField.Schedule] = FormProblem.DaysMissing
     }
     if (zone.isBlank()) result[FormField.Zone] = FormProblem.ZoneMissing
+    if (!targetKnown) return result
     when (mode) {
         TargetMode.NewChat -> if (model.isNullOrBlank()) {
             result[FormField.Model] = FormProblem.ModelMissing
@@ -175,13 +178,15 @@ internal fun AutomationForm.createBody(): JSONObject {
     val body = JSONObject()
         .put("name", name.trim())
         .put("prompt", prompt)
-        .put("target_mode", mode.wire)
-    when (mode) {
-        TargetMode.NewChat -> {
-            body.putValue("new_chat_model_config_id", model)
-            body.putValue("project_id", project)
+    if (targetKnown) {
+        body.put("target_mode", mode.wire)
+        when (mode) {
+            TargetMode.NewChat -> {
+                body.putValue("new_chat_model_config_id", model)
+                body.putValue("project_id", project)
+            }
+            TargetMode.ExistingChat -> body.putValue("target_chat_id", chat)
         }
-        TargetMode.ExistingChat -> body.putValue("target_chat_id", chat)
     }
     return body
         .put("schedule_cron", schedule.cron)
@@ -197,18 +202,20 @@ internal fun AutomationForm.changes(original: AutomationForm, kind: AutomationKi
 
     if (schedule.cron != original.schedule.cron) body.put("schedule_cron", schedule.cron)
     if (zone != original.zone) body.put("schedule_time_zone", zone)
-    val targetChanged = mode != original.mode || when (mode) {
-        TargetMode.NewChat -> model != original.model || project != original.project
-        TargetMode.ExistingChat -> chat != original.chat
-    }
-    if (targetChanged) {
-        body.put("target_mode", mode.wire)
-        when (mode) {
-            TargetMode.NewChat -> {
-                body.putValue("new_chat_model_config_id", model)
-                body.putValue("project_id", project)
+    if (targetKnown && original.targetKnown) {
+        val targetChanged = mode != original.mode || when (mode) {
+            TargetMode.NewChat -> model != original.model || project != original.project
+            TargetMode.ExistingChat -> chat != original.chat
+        }
+        if (targetChanged) {
+            body.put("target_mode", mode.wire)
+            when (mode) {
+                TargetMode.NewChat -> {
+                    body.putValue("new_chat_model_config_id", model)
+                    body.putValue("project_id", project)
+                }
+                TargetMode.ExistingChat -> body.putValue("target_chat_id", chat)
             }
-            TargetMode.ExistingChat -> body.putValue("target_chat_id", chat)
         }
     }
     return body

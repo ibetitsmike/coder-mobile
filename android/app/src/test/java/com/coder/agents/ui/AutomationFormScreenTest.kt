@@ -169,4 +169,14 @@ class AutomationFormScreenTest {
         assertEquals(R.drawable.ic_cross, automationFormReportIcon(SaveResult.Saved(automation())))
     }
 
+
+    @Test fun `create confirmation needs uncertainty and valid fields`() {
+        assertFalse(automationCreateConfirmation(false, emptyMap()))
+        assertTrue(automationCreateConfirmation(true, emptyMap()))
+        assertFalse(automationCreateConfirmation(
+            true, mapOf(FormField.Name to FormProblem.NameMissing),
+        ))
+    }
+
+
 }
