@@ -5,10 +5,12 @@ import SwiftUI
 import UIKit
 
 struct FileView: View {
+    @Bindable var model: FilesModel
     @Bindable var file: FileViewModel
     let onClose: () -> Void
 
-    init(file: FileViewModel, onClose: @escaping () -> Void) {
+    init(model: FilesModel, file: FileViewModel, onClose: @escaping () -> Void) {
+        self.model = model
         self.file = file
         self.onClose = onClose
     }
@@ -25,6 +27,17 @@ struct FileView: View {
             }
         }
         .background(CoderColor.surfacePrimary.ignoresSafeArea())
+        .safeAreaInset(edge: .bottom) {
+            if case .blocked(let block) = model.transfers {
+                Text(verbatim: transferBlockMessage(block))
+                    .coderTextStyle(.caption)
+                    .foregroundStyle(CoderColor.contentSecondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, CoderMetrics.space16)
+                    .padding(.vertical, CoderMetrics.space8)
+                    .background(CoderColor.surfacePrimary)
+            }
+        }
         .navigationTitle(Text(verbatim: file.name))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -36,10 +49,41 @@ struct FileView: View {
             ToolbarItem(placement: .cancellationAction) {
                 Button(role: .close, action: onClose)
             }
+            if showsTransferActions {
+                ToolbarItemGroup(placement: .primaryAction) {
+                    Button(L10n.string("files.saveToFiles"), systemImage: "square.and.arrow.down") {
+                        model.fileTransfers?.start(
+                            file.path, name: file.name, purpose: .save,
+                            owner: model, files: model.files
+                        )
+                    }
+                    .disabled(transferActionsDisabled)
+                    Button(L10n.string("files.share"), systemImage: "square.and.arrow.up") {
+                        model.fileTransfers?.start(
+                            file.path, name: file.name, purpose: .share,
+                            owner: model, files: model.files
+                        )
+                    }
+                    .disabled(transferActionsDisabled)
+                }
+            }
         }
         .task {
             await file.load()
         }
+    }
+
+    private var showsTransferActions: Bool {
+        if model.fileTransfers == nil { return false }
+        if case .blocked = model.transfers { return false }
+        if let failure = file.failure as? FileFailure {
+            return failure.end != .gone && failure.end != .denied
+        }
+        return true
+    }
+
+    private var transferActionsDisabled: Bool {
+        model.transfers != .allowed || model.fileTransfers?.isBusy == true
     }
 
     @ViewBuilder

@@ -32,6 +32,7 @@ private struct FilesHarnessView: View {
     let workspace: Workspace
     let agent: WorkspaceAgent
     @State private var actions: WorkspaceActionsModel
+    @State private var fileTransfers: FileTransfers
 
     init(fixture: FilesFixture) {
         let now = Date()
@@ -44,13 +45,18 @@ private struct FilesHarnessView: View {
         self.agent = agent
         let fake = FakeFiles(fixture: fixture)
         let cache = QueryCache()
+        let fileTransfers = FileTransfers()
+        _fileTransfers = State(initialValue: fileTransfers)
+        var service = WorkspacesHarness.service(now: now)
+        service.entitlements = { .unlicensed }
         _actions = State(initialValue: WorkspaceActionsModel(
             cache: cache,
-            service: WorkspacesHarness.service(now: now),
+            service: service,
             deploymentURL: URL(string: "https://coder.example.com")!,
             isOwner: false,
             currentUserID: AgentsHarness.userID,
-            fileConnector: { fake.connector }
+            fileConnector: { fake.connector },
+            fileTransfers: fileTransfers
         ))
     }
 

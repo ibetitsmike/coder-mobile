@@ -25,7 +25,7 @@ final class FilesModel: Identifiable {
         return root
     }
 
-    @ObservationIgnored private let files: WorkspaceFiles
+    @ObservationIgnored let files: WorkspaceFiles
     @ObservationIgnored let fileTransfers: FileTransfers?
     @ObservationIgnored private let findBlock: @Sendable (FileHost) async throws -> TransferBlock?
     @ObservationIgnored private var transferTask: Task<Void, Never>?

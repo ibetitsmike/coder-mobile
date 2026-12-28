@@ -1,6 +1,7 @@
 import DesignKit
 import Foundation
 import SwiftUI
+import UIKit
 
 struct FilesView: View {
     @Bindable var model: FilesModel
@@ -8,6 +9,9 @@ struct FilesView: View {
     let onClose: () -> Void
     @Environment(\.scenePhase) private var scenePhase
     @State private var wasBackgrounded = false
+    @State private var isVisible = false
+    @State private var exportFile: ExportedFile?
+    @State private var exportIsShare = false
 
     init(model: FilesModel, isSupported: Bool, onClose: @escaping () -> Void) {
         self.model = model
@@ -18,16 +22,36 @@ struct FilesView: View {
     var body: some View {
         NavigationStack(path: $model.path) {
             FilesFolderView(model: model, folder: model.root, isSupported: isSupported, onClose: onClose)
+                .safeAreaInset(edge: .bottom) { transferBar }
                 .navigationDestination(for: FilesPage.self) { page in
                     switch page {
                     case .folder(let folder):
                         FilesFolderView(model: model, folder: folder, isSupported: isSupported, onClose: onClose)
+                            .safeAreaInset(edge: .bottom) { transferBar }
                     case .file(let file):
-                        FileView(file: file, onClose: onClose)
+                        FileView(model: model, file: file, onClose: onClose)
+                            .safeAreaInset(edge: .bottom) { transferBar }
                     }
                 }
         }
+        .sheet(item: $exportFile, onDismiss: { finish() }) { file in
+            if exportIsShare {
+                ActivitySheet(items: [file.url])
+                    .presentationDetents([.medium, .large])
+                    .ignoresSafeArea()
+            } else {
+                FileExportPicker(url: file.url) { finish() }
+            }
+        }
+        .onAppear {
+            isVisible = true
+            presentReady()
+        }
+        .onDisappear {
+            isVisible = false
+        }
         .onChange(of: scenePhase) { _, new in
+            if new == .active { presentReady() }
             if new == .background, isSupported {
                 wasBackgrounded = true
                 Task { await model.leave() }
@@ -35,6 +59,148 @@ struct FilesView: View {
                 wasBackgrounded = false
                 model.comeBack()
             }
+        }
+        .onChange(of: readyTransfer?.url, initial: true) { _, _ in
+            presentReady()
+        }
+    }
+
+    @ViewBuilder
+    private var transferBar: some View {
+        if let transfers = model.fileTransfers {
+            FilesTransferBar(transfers: transfers)
+        } else {
+            EmptyView()
+        }
+    }
+
+    private var readyTransfer: (url: URL, purpose: FileTransfers.Purpose)? {
+        guard isVisible, scenePhase == .active,
+              let transfer = model.fileTransfers?.current,
+              case .ready(let url) = transfer.state else { return nil }
+        if transfer.purpose == .share, transfer.owner != ObjectIdentifier(model) {
+            return nil
+        }
+        return (url, transfer.purpose)
+    }
+
+    private func presentReady() {
+        guard exportFile == nil, let transfer = readyTransfer else { return }
+        exportIsShare = transfer.purpose == .share
+        exportFile = ExportedFile(url: transfer.url)
+    }
+
+    private func finish() {
+        exportFile = nil
+        model.fileTransfers?.finish()
+    }
+}
+
+private struct FilesTransferBar: View {
+    @Bindable var transfers: FileTransfers
+
+    var body: some View {
+        Group {
+            if let transfer = transfers.current {
+                switch transfer.state {
+                case .running:
+                    runningBar(transfer)
+                case .failed(let error):
+                    failedBar(error)
+                case .ready:
+                    EmptyView()
+                }
+            }
+        }
+    }
+
+    private func runningBar(_ transfer: FileTransfers.Transfer) -> some View {
+        let title = transfer.purpose == .save
+            ? L10n.format("files.transferDownloading", transfer.name)
+            : L10n.format("files.transferPreparing", transfer.name)
+        let progress = transfer.total.map { total in
+            L10n.format("files.transferProgress", fileSizeText(transfer.done), fileSizeText(total))
+        }
+        let fraction: Double?
+        if let total = transfer.total {
+            fraction = total == 0 ? 0.0 : min(1, Double(transfer.done) / Double(total))
+        } else {
+            fraction = nil
+        }
+        return HStack(alignment: .center, spacing: CoderMetrics.space12) {
+            VStack(alignment: .leading, spacing: CoderMetrics.space4) {
+                Text(verbatim: title)
+                if let progress {
+                    Text(verbatim: progress)
+                        .coderTextStyle(.caption)
+                        .foregroundStyle(CoderColor.contentSecondary)
+                        .accessibilityHidden(true)
+                }
+                if let fraction {
+                    ProgressView(value: fraction)
+                        .accessibilityHidden(true)
+                } else {
+                    ProgressView()
+                        .accessibilityHidden(true)
+                }
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(title)
+            .accessibilityValue(progress ?? "")
+            Spacer(minLength: 0)
+            Button(L10n.string("files.cancel")) {
+                transfers.cancel()
+            }
+        }
+        .padding(.horizontal, CoderMetrics.space16)
+        .padding(.vertical, CoderMetrics.space8)
+        .background(CoderColor.surfacePrimary)
+    }
+
+    private func failedBar(_ error: any Error) -> some View {
+        HStack(spacing: CoderMetrics.space12) {
+            Text(verbatim: transferFailureMessage(error))
+                .foregroundStyle(CoderColor.destructive)
+            Spacer(minLength: 0)
+            Button(L10n.string("files.dismiss")) {
+                transfers.finish()
+            }
+        }
+        .padding(.horizontal, CoderMetrics.space16)
+        .padding(.vertical, CoderMetrics.space8)
+        .background(CoderColor.surfacePrimary)
+    }
+}
+
+private struct FileExportPicker: UIViewControllerRepresentable {
+    let url: URL
+    let onFinish: () -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(onFinish: onFinish)
+    }
+
+    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
+        let picker = UIDocumentPickerViewController(forExporting: [url], asCopy: true)
+        picker.delegate = context.coordinator
+        return picker
+    }
+
+    func updateUIViewController(_ picker: UIDocumentPickerViewController, context: Context) {}
+
+    final class Coordinator: NSObject, UIDocumentPickerDelegate {
+        let onFinish: () -> Void
+
+        init(onFinish: @escaping () -> Void) {
+            self.onFinish = onFinish
+        }
+
+        func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+            onFinish()
+        }
+
+        func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+            onFinish()
         }
     }
 }
