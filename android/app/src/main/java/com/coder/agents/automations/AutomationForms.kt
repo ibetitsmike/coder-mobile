@@ -2,6 +2,7 @@ package com.coder.agents.automations
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import com.coder.agents.chats.ChatPage
 import com.coder.agents.chats.ChatProject
@@ -9,6 +10,7 @@ import com.coder.agents.conversation.ModelCatalog
 import com.coder.agents.wire.Organization
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
 import okhttp3.Request
 
 internal class AutomationForms(
@@ -23,6 +25,8 @@ internal class AutomationForms(
 ) {
     var open by mutableStateOf<AutomationEditor?>(null)
         private set
+
+    val savedText: Flow<String?> = snapshotFlow { saved() }
 
     var choices by mutableStateOf<AutomationChoices?>(null)
         private set

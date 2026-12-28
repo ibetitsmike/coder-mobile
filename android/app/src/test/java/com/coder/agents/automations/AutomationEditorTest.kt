@@ -1,5 +1,6 @@
 package com.coder.agents.automations
 
+import androidx.compose.runtime.snapshots.Snapshot
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.wire.Organization
 import java.io.IOException
@@ -8,6 +9,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -676,6 +678,39 @@ class AutomationEditorTest {
         editor.form = editor.form.copy(prompt = editor.form.prompt + "x")
         assertNull(forms.saved())
         assertNotNull(forms.open)
+    }
+
+    @Test fun `saved text flow respects the limit and close`() = runTest {
+        val server = Server()
+        val forms = AutomationForms(feed(server), server::send, backgroundScope)
+        forms.create("org", "UTC")
+        val editor = requireNotNull(forms.open)
+        val emitted = mutableListOf<String?>()
+        backgroundScope.launch {
+            forms.savedText.collect { emitted += it }
+        }
+        runCurrent()
+        val short = requireNotNull(emitted.last())
+        assertTrue(short.length < 100_000)
+        assertSame(editor, forms.open)
+
+        editor.form = editor.form.copy(prompt = "x".repeat(100_001 - short.length))
+        Snapshot.sendApplyNotifications()
+        runCurrent()
+        assertNull(emitted.last())
+        assertSame(editor, forms.open)
+
+        editor.form = editor.form.copy(prompt = "")
+        Snapshot.sendApplyNotifications()
+        runCurrent()
+        assertEquals(short, emitted.last())
+        assertSame(editor, forms.open)
+
+        forms.close()
+        Snapshot.sendApplyNotifications()
+        runCurrent()
+        assertNull(emitted.last())
+        assertNull(forms.open)
     }
 
     @Test fun `forms do not replace an open editor while it is saving`() = runTest {

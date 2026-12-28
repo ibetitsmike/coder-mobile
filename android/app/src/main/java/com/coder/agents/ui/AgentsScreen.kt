@@ -84,7 +84,7 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
             forms.restore(saved)
             if (forms.open == null) selection.automationForm = null
         }
-        snapshotFlow { forms.open?.saved() }.collect { value ->
+        forms.savedText.collect { value ->
             selection.automationForm = value
         }
     }
