@@ -2439,8 +2439,19 @@ commit. Android leads. The shared cases are in
   of the user's own active root chats.
 - Saving sends only what changed. Another target is always sent whole, because
   the server clears what is missing.
+- A new automation starts without a model, as on the web. The app does not choose
+  one, because every run costs what that model costs.
+- The search for a chat asks the server, so that it finds old ones too. The web
+  searches only the chats it has loaded.
+- For an edit only a setting that changes has to be complete. An automation whose
+  model or chat is gone can still get another name.
 - After a lost answer to Create the app says to look at the list before another
-  try, because it may exist.
+  try, because it may exist. After a lost answer to an edit it reads the
+  automation again. When that still has the old settings, the app says that they
+  are not saved so far, and not that saving failed.
+- The open form stays through a rotation, another tab and a restart of the
+  process. It ends with signing out. No draft is kept in a file.
+- After saving, the page and the list say which settings the server did not take.
 
 **Older and newer servers**
 
