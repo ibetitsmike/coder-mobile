@@ -2446,11 +2446,20 @@ commit. Android leads. The shared cases are in
 - For an edit only a setting that changes has to be complete. An automation whose
   model or chat is gone can still get another name.
 - After a lost answer to Create the app says to look at the list before another
-  try, because it may exist. After a lost answer to an edit it reads the
-  automation again. When that still has the old settings, the app says that they
-  are not saved so far, and not that saving failed.
+  try, because it may exist, and it reads that list again. The next Create from
+  the same form asks first and says that the last try may have created it
+  already. That stays until a create gets an answer.
+- The app remembers that a Create was sent. When the process ends before the
+  answer, the form comes back with the same warning and the same question. Two
+  equal automations would both run on their schedule.
+- After a lost answer to an edit the app reads the automation again. When that
+  still has the old settings, it says that they are not saved so far, and not
+  that saving failed.
+- A target of a kind that the app does not know cannot be changed, so that it is
+  not replaced by accident. The other settings can.
 - The open form stays through a rotation, another tab and a restart of the
-  process. It ends with signing out. No draft is kept in a file.
+  process. One with a very long prompt does not survive the restart, because
+  Android limits what an app may keep. It ends with signing out. No draft is kept in a file.
 - After saving, the page and the list say which settings the server did not take.
 
 **Older and newer servers**
