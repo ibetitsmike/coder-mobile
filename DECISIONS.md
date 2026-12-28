@@ -2459,7 +2459,8 @@ commit. Android leads. The shared cases are in
   not replaced by accident. The other settings can.
 - The open form stays through a rotation, another tab and a restart of the
   process. One with a very long prompt does not survive the restart, because
-  Android limits what an app may keep. It ends with signing out. No draft is kept in a file.
+  Android limits what an app may keep. It ends with signing out. No draft is
+  kept in a file.
 - After saving, the page and the list say which settings the server did not take.
 
 **Older and newer servers**
