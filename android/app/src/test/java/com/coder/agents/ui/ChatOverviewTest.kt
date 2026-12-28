@@ -164,10 +164,11 @@ class ChatOverviewTest {
         assertTrue(pausedCreator.paused)
     }
 
-    @Test fun `the linked automation section needs rows or a failure without rows`() {
+    @Test fun `the linked automation section needs rows or a failure`() {
         assertFalse(linkedAutomationsVisible(null, failed = false))
         assertFalse(linkedAutomationsVisible(emptyList(), failed = false))
         assertTrue(linkedAutomationsVisible(null, failed = true))
+        assertTrue(linkedAutomationsVisible(emptyList(), failed = true))
         assertTrue(linkedAutomationsVisible(listOf(automation("one")), failed = false))
         assertTrue(linkedAutomationsVisible(listOf(automation("one")), failed = true))
     }

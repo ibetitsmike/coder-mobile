@@ -3,6 +3,7 @@ package com.coder.agents.automations
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.chats.ChatStatus
 import com.coder.agents.chats.ChatSummary
+import com.coder.agents.ui.linkedAutomationsVisible
 import com.coder.agents.wire.Organization
 import java.io.IOException
 import java.time.Instant
@@ -136,6 +137,30 @@ class LinkedAutomationsTest {
         assertEquals(emptyList<Automation>(), linked.rows)
         assertFalse(linked.failed)
         assertFalse(linked.loading)
+    }
+
+    @Test fun `a failed reload of empty linked automations shows the error`() = runTest {
+        var calls = 0
+        var failing = false
+        val linked = feed {
+            calls++
+            if (failing) throw IOException("offline")
+            if (calls == 1) rows() else rows(row("target", "chat"))
+        }
+
+        linked.load(chat())
+        assertFalse(linkedAutomationsVisible(linked.rows, linked.failed))
+
+        failing = true
+        linked.load(chat())
+        assertTrue(linkedAutomationsVisible(linked.rows, linked.failed))
+        assertTrue(linked.failed)
+
+        failing = false
+        linked.load(chat())
+        assertTrue(linkedAutomationsVisible(linked.rows, linked.failed))
+        assertFalse(linked.failed)
+        assertEquals(listOf("target"), linked.rows?.map { it.id })
     }
 
     @Test fun `loading is true only while the request is running`() = runTest {

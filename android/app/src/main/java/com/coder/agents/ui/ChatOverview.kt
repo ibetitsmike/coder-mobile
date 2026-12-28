@@ -107,7 +107,7 @@ internal fun overviewAutomationRow(automation: Automation, chat: ChatSummary) =
     OverviewAutomationRow(automation, automation.id == chat.automationId)
 
 internal fun linkedAutomationsVisible(rows: List<Automation>?, failed: Boolean) =
-    !rows.isNullOrEmpty() || (rows == null && failed)
+    !rows.isNullOrEmpty() || failed
 
 internal class OverviewAttachments(
     val files: List<AddedFile>,
