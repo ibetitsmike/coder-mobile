@@ -70,6 +70,7 @@ struct FileView: View {
         }
         .task {
             await file.load()
+            await model.checkTransfers()
         }
     }
 

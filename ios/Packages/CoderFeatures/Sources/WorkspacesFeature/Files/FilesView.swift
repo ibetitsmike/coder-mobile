@@ -49,6 +49,7 @@ struct FilesView: View {
         }
         .onDisappear {
             isVisible = false
+            Task { await model.close() }
         }
         .onChange(of: scenePhase) { _, new in
             if new == .active { presentReady() }
@@ -244,6 +245,11 @@ private struct FilesFolderView: View {
         return fileNameText(text.split(separator: "/").last.map(String.init) ?? text)
     }
 
+    private func reload() async {
+        await folder.reload()
+        await model.checkTransfers()
+    }
+
     private var supportedContent: some View {
         content
             .task {
@@ -257,7 +263,7 @@ private struct FilesFolderView: View {
                     folder.clearSearch()
                 }
             }
-            .refreshable { await folder.reload() }
+            .refreshable { await reload() }
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
     }
@@ -270,7 +276,7 @@ private struct FilesFolderView: View {
                     Text(verbatim: filesMessage(error))
                 } actions: {
                     Button(L10n.string("error.retry")) {
-                        Task { await folder.reload() }
+                        Task { await reload() }
                     }
                 }
             } else {
@@ -333,7 +339,7 @@ private struct FilesFolderView: View {
                 .foregroundStyle(CoderColor.destructive)
             Spacer(minLength: 0)
             Button(L10n.string("error.retry")) {
-                Task { await folder.reload() }
+                Task { await reload() }
             }
         }
         .listRowBackground(CoderColor.surfacePrimary)

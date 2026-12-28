@@ -370,6 +370,54 @@ struct FilesModelTests {
         await files.close()
     }
 
+    @Test func refusedFirstConnectionCanBeRetriedForTransfers() async throws {
+        let server = FakeFileServer(nonce: filesTestNonce) { _, request in
+            listingResponse(request, entries: [], folder: "/work/agent")
+        }
+        let files = makeFiles(server)
+        let model = model(files)
+        let first = Task { await model.checkTransfers() }
+        let connected = await server.waitForConnection()
+        try #require(connected)
+        server.close(httpStatus: 502)
+        await first.value
+        #expect(model.transfers == .unknown)
+
+        let reload = Task { await model.root.reload() }
+        try await startServer(server, connection: 2)
+        await reload.value
+        #expect(model.root.listing != nil)
+        await model.checkTransfers()
+        #expect(model.transfers == .allowed)
+        await files.close()
+    }
+
+    @Test func comeBackRetriesAFailedTransferCheck() async throws {
+        let server = FakeFileServer(nonce: filesTestNonce) { _, request in
+            listingResponse(request, entries: [], folder: "/work/agent")
+        }
+        let files = makeFiles(server)
+        let calls = Mutex(0)
+        let model = model(files) { _ in
+            let call = calls.withLock { value -> Int in
+                defer { value += 1 }
+                return value
+            }
+            if call == 0 { throw WorkspaceFilesError.damaged }
+            return nil
+        }
+        let first = Task { await model.checkTransfers() }
+        try await startServer(server)
+        await first.value
+        #expect(model.transfers == .unknown)
+
+        model.comeBack()
+        await until { model.transfers == .allowed }
+        #expect(calls.withLock { $0 } == 2)
+        await until { model.root.listing != nil }
+        await files.close()
+    }
+
     @Test func failedTransferCheckIsAskedAgainAndAnswerIsCached() async throws {
         let server = FakeFileServer(nonce: filesTestNonce) { _, _ in [] }
         let files = makeFiles(server)

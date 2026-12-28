@@ -116,6 +116,7 @@ final class FilesModel: Identifiable {
         } else {
             current.loadIfNeeded()
         }
+        Task { await checkTransfers() }
     }
 
     func close() async {
