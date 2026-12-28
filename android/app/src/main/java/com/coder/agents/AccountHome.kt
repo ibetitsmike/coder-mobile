@@ -11,11 +11,13 @@ import com.coder.agents.ui.AttachmentDownloads
 import com.coder.agents.ui.ChatSelection
 import com.coder.agents.ui.DeploymentPicker
 import com.coder.agents.ui.HomeSection
+import com.coder.agents.ui.WhatsNewSheet
+import com.coder.agents.news.WhatsNew
 
 /** An account's screens in one window. [entry] covers them while it opens what another app asked for. */
 @Composable
 internal fun AccountHome(model: SignInModel, signedIn: SignedIn, home: Home, selection: ChatSelection, onLeave: () -> Unit,
-    entry: (@Composable () -> Unit)? = null) {
+    entry: (@Composable () -> Unit)? = null, news: WhatsNew? = null, normalStart: Boolean = true) {
     val session = signedIn.session
     if (session.demo != null) return AttachmentDownloads(session) {
         AgentsHome(signedIn, home, 0, selection, onSwitch = { selection.section = HomeSection.Settings }, onSignOut = {
@@ -38,6 +40,9 @@ internal fun AccountHome(model: SignInModel, signedIn: SignedIn, home: Home, sel
             else AgentsHome(signedIn, home, model.choices.accounts.size, selection,
                 onSwitch = { switching = true }, onSignOut = ::signOut)
             if (switching) DeploymentSwitcher(model, onLeave, { switching = false })
+            news?.takeIf { entry == null && !switching && normalStart && it.unseen.isNotEmpty() }?.let {
+                WhatsNewSheet(it)
+            }
         }
     }
 }

@@ -1,7 +1,9 @@
 package com.coder.agents
 
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -45,11 +47,17 @@ import com.coder.agents.ui.SessionEndedScreen
 import com.coder.agents.ui.SharedFile
 import com.coder.agents.ui.WelcomeScreen
 import com.coder.agents.ui.theme.CoderTheme
+import com.coder.agents.news.NewsEntry
+import com.coder.agents.news.WhatsNewViewModel
+import com.coder.agents.news.readNews
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import net.openid.appauth.AuthorizationService
 
 class MainActivity : AppWindow() {
     private val entries by viewModels<AppEntries>()
+    private val news by viewModels<WhatsNewViewModel>()
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -64,6 +72,25 @@ class MainActivity : AppWindow() {
     @Composable
     override fun Content() {
         val signedIn = model.signedIn
+        val context = LocalContext.current.applicationContext
+        LaunchedEffect(model.loading, news.loaded) {
+            if (model.loading || news.loaded) return@LaunchedEffect
+            val loaded: Triple<List<NewsEntry>, Long, Long> = try {
+                withContext(Dispatchers.IO) {
+                    val entries = readNews(context)
+                    val info = context.packageManager.getPackageInfo(context.packageName,
+                        PackageManager.PackageInfoFlags.of(0))
+                    Triple(entries, info.firstInstallTime, info.lastUpdateTime)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                Triple(emptyList(), 0L, 0L)
+            }
+            news.initialize(context.getSharedPreferences("whats-new", Context.MODE_PRIVATE),
+                loaded.first, loaded.second, loaded.third)
+            news.news?.start(model.choices.accounts.isNotEmpty() || model.endedHost != null)
+        }
         model.demo?.let { demo ->
             val selection = rememberSaveable(demo, saver = ChatSelection.saver) { ChatSelection() }
             return AccountHome(model, demo, demo.home, selection, onLeave = {})
@@ -98,7 +125,8 @@ class MainActivity : AppWindow() {
                     ChatSelection().apply { projectId = signedIn.projectScope.id }
                 }
                 AccountHome(model, signedIn, signedIn.home, selection, onLeave = entries::clear,
-                    entry = entries.pending?.let { { OpenEntry(it, entries, signedIn, selection) } })
+                    entry = entries.pending?.let { { OpenEntry(it, entries, signedIn, selection) } },
+                    news = news.news, normalStart = entries.normalStart)
             }
         }
         model.error?.let { message ->

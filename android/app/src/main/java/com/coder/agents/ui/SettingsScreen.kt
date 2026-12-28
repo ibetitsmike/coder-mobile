@@ -59,7 +59,7 @@ import okhttp3.HttpUrl
 // Sign out must stay in reach on a slow network.
 private const val settingsWait = 3_000L
 
-private enum class SettingsRoute { General, Agents, Skills, Compaction, Mcp, Secrets, Notifications, Usage, Proxy, Voice, Schedule }
+private enum class SettingsRoute { General, Agents, Skills, Compaction, Mcp, Secrets, Notifications, Usage, Proxy, Voice, Schedule, News }
 
 @Composable
 internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollState,
@@ -109,6 +109,7 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
             SettingsRoute.Proxy -> WorkspaceProxySettings(account.proxies, back)
             SettingsRoute.Voice -> VoiceSettingsPage(back)
             SettingsRoute.Schedule -> DefaultSchedulePage(account.defaultSchedule, back)
+            SettingsRoute.News -> SettingsPage(R.string.whats_new_title, back) { NewsSettingsPage() }
         }
         return
     }
@@ -234,7 +235,10 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
                     Appearance.Dark -> R.string.settings_dark
                 })
             }, onSelect = account::choose)
-            SettingsGroup { VersionRow() }
+            SettingsGroup {
+                SettingsLink(R.string.whats_new_title) { route = SettingsRoute.News }
+                VersionRow()
+            }
             SettingsLink(exit, destructive = true) { confirm = true }
         }
     }
