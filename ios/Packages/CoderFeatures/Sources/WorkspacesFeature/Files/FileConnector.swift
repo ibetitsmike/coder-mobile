@@ -3,10 +3,10 @@ import CoderRealtime
 import Foundation
 import TerminalKit
 
-struct FileConnector: Sendable {
+public struct FileConnector: Sendable {
     var connect: @Sendable (_ agentID: String, _ command: String, _ outbox: SocketOutbox) -> AsyncStream<RealtimeEvent>
 
-    static func live(
+    public static func live(
         client: APIClient,
         proxyBase: @escaping @Sendable () -> URL?,
         onProxyFailure: @escaping @Sendable () -> Void

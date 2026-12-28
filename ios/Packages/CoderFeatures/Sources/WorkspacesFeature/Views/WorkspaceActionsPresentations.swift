@@ -72,6 +72,12 @@ struct WorkspaceActionsPresentations: ViewModifier {
                     }
                 }
             }
+            .fullScreenCover(item: $actions.files) { request in
+                FilesView(model: request.model, isSupported: request.isSupported) {
+                    actions.files = nil
+                    Task { await request.model.close() }
+                }
+            }
             .overlay(alignment: .top) {
                 CoderToastOverlay(toast: $actions.toast)
             }

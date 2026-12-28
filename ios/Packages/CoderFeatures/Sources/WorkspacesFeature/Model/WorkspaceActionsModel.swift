@@ -209,8 +209,12 @@ public final class WorkspaceActionsModel {
     public var logsArchive: WorkspaceLogsArchive?
     /// The full-screen terminal on screen.
     public var terminal: WorkspaceTerminalRequest?
+    /// The full-screen files page on screen.
+    public var files: FilesRequest?
     /// Nil hides the terminal entry points.
     @ObservationIgnored public let terminalService: TerminalService?
+    /// Nil hides the files entry points.
+    @ObservationIgnored public let fileConnector: (@Sendable () -> FileConnector)?
     /// The region the session's links and terminals go through.
     public let proxies: WorkspaceProxyModel
 
@@ -224,10 +228,12 @@ public final class WorkspaceActionsModel {
         sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
         backgroundTask: @escaping @MainActor (String) -> @MainActor () -> Void = { _ in {} },
         terminalService: TerminalService? = nil,
+        fileConnector: (@Sendable () -> FileConnector)? = nil,
         proxies: WorkspaceProxyModel? = nil,
         ephemeralCheckTimeout: Duration = .seconds(5)
     ) {
         self.terminalService = terminalService
+        self.fileConnector = fileConnector
         self.proxies = proxies ?? WorkspaceProxyModel(service: WorkspaceProxyService(regions: service.regions))
         self.ephemeralCheckTimeout = ephemeralCheckTimeout
         self.cache = cache

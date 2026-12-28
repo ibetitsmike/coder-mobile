@@ -231,6 +231,18 @@ final class SignedInSession: Identifiable {
             }
         )
         workspacesList = WorkspacesListModel(cache: cache, service: workspacesService, canUseAgents: false)
+        let fileConnector: (@Sendable () -> FileConnector)?
+        if demo == nil {
+            fileConnector = {
+                FileConnector.live(
+                    client: client,
+                    proxyBase: { proxies.proxyBaseURL() },
+                    onProxyFailure: { proxies.proxyHandshakeFailed() }
+                )
+            }
+        } else {
+            fileConnector = nil
+        }
         workspaceActions = WorkspaceActionsModel(
             cache: cache,
             service: workspacesService,
@@ -243,6 +255,7 @@ final class SignedInSession: Identifiable {
             terminalService: demo == nil
                 ? .live(client: client, proxyBase: { proxies.proxyBaseURL() }, onProxyFailure: { proxies.proxyHandshakeFailed() })
                 : nil,
+            fileConnector: fileConnector,
             proxies: proxies
         )
         attachments = .live(
