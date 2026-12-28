@@ -1,5 +1,11 @@
 [
   {
+    "number": 8,
+    "date": "2026-12-28",
+    "text": "Run an automation now, pause it or delete it.",
+    "try": "Open an automation and tap the three dots."
+  },
+  {
     "number": 7,
     "date": "2026-12-28",
     "text": "See what is new after an update, and send feedback from the app.",

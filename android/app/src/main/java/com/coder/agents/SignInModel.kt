@@ -13,6 +13,7 @@ import androidx.core.net.toUri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.coder.agents.alerts.AgentAlerts
+import com.coder.agents.automations.AutomationActs
 import com.coder.agents.automations.AutomationFeed
 import com.coder.agents.auth.Account
 import com.coder.agents.auth.CredentialStore
@@ -193,6 +194,9 @@ internal class SignedIn(
             decodeOrganizations(session.get(NewChatRequests(session.account.origin).organizations))
         },
     ) else null
+    val automationActs: AutomationActs? = automations?.let {
+        AutomationActs(it, send = session::request, scope = scope)
+    }
     val defaultSchedule = DefaultScheduleModel(session, writes) { Toast.makeText(application, it, Toast.LENGTH_SHORT).show() }
     val skills = SkillDirectory(session)
     val projectScope = ProjectScopeStore(read, save)

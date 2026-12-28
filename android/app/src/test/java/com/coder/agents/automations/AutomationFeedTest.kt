@@ -29,6 +29,9 @@ class AutomationFeedTest {
         .put("id", id).put("organization_id", organization).put("owner_id", owner)
         .put("name", id).put("kind", "schedule")
 
+    private fun enabledRow(id: String, organization: String, enabled: Boolean = true) =
+        row(id, organization).put("enabled", enabled)
+
     private fun rows(vararg rows: JSONObject) = JSONArray().apply { rows.forEach(::put) }.toString()
 
     private fun path(organization: String) = "/api/experimental/organizations/$organization/chats/automations"
@@ -542,4 +545,351 @@ class AutomationFeedTest {
         feed.refresh()
         assertNull(feed.accessFailure)
     }
+
+    @Test fun `replace and remove only change stored rows`() = runTest {
+        val requests = mutableListOf<Request>()
+        val send: suspend (Request) -> String = { request ->
+            requests += request
+            when (request.url.encodedPath) {
+                "/api/v2/authcheck" -> accessAnswer(request)
+                path(first.id) -> rows(row("one", first.id), row("two", first.id))
+                else -> error(request.url.toString())
+            }
+        }
+        val feed = feed(listOf(first), send)
+        feed.refresh()
+        val one = feed.rows.first { it.id == "one" }
+        val before = requests.size
+        feed.replace(one.copy(name = "changed"))
+        assertEquals(listOf("changed", "two"), feed.rows.map { it.name })
+        feed.remove(AutomationRef(one.organizationId, one.id))
+        assertEquals(listOf("two"), feed.rows.map { it.id })
+        assertEquals(before, requests.size)
+    }
+
+    @Test fun `replace removes a row that no longer fits the enabled filter`() = runTest {
+        val requests = mutableListOf<Request>()
+        val send: suspend (Request) -> String = { request ->
+            requests += request
+            when (request.url.encodedPath) {
+                "/api/v2/authcheck" -> accessAnswer(request)
+                path(first.id) -> rows(enabledRow("one", first.id))
+                else -> error(request.url.toString())
+            }
+        }
+        val feed = feed(listOf(first), send)
+        feed.filter = AutomationFilter(enabled = true)
+        feed.refresh()
+        val one = feed.rows.single()
+        val before = requests.size
+        feed.replace(one.copy(enabled = false))
+        assertTrue(feed.rows.isEmpty())
+        assertEquals(before, requests.size)
+    }
+
+    @Test fun `a stale list cannot restore a replaced row`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        var listCalls = 0
+        val send: suspend (Request) -> String = { request ->
+            when (request.url.encodedPath) {
+                "/api/v2/authcheck" -> accessAnswer(request)
+                path(first.id) -> {
+                    listCalls++
+                    when (listCalls) {
+                        1 -> rows(enabledRow("one", first.id), enabledRow("two", first.id))
+                        2 -> {
+                            gate.await()
+                            rows(enabledRow("one", first.id).put("name", "stale"), enabledRow("two", first.id))
+                        }
+                        else -> rows(enabledRow("one", first.id).put("name", "fresh"), enabledRow("two", first.id))
+                    }
+                }
+                else -> error(request.url.toString())
+            }
+        }
+        val feed = feed(listOf(first), send)
+        feed.refresh()
+        val refresh = backgroundScope.launch { feed.refresh() }
+        runCurrent()
+        assertEquals(2, listCalls)
+        feed.replace(feed.rows.first { it.id == "one" }.copy(name = "local"))
+        assertEquals("local", feed.rows.first { it.id == "one" }.name)
+        gate.complete(Unit)
+        refresh.join()
+        runCurrent()
+        assertEquals(3, listCalls)
+        assertEquals("fresh", feed.rows.first { it.id == "one" }.name)
+    }
+
+    @Test fun `a stale list cannot restore a removed row`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        var listCalls = 0
+        val send: suspend (Request) -> String = { request ->
+            when (request.url.encodedPath) {
+                "/api/v2/authcheck" -> accessAnswer(request)
+                path(first.id) -> {
+                    listCalls++
+                    when (listCalls) {
+                        1 -> rows(row("one", first.id), row("two", first.id))
+                        2 -> {
+                            gate.await()
+                            rows(row("one", first.id), row("two", first.id))
+                        }
+                        else -> rows(row("two", first.id))
+                    }
+                }
+                else -> error(request.url.toString())
+            }
+        }
+        val feed = feed(listOf(first), send)
+        feed.refresh()
+        val refresh = backgroundScope.launch { feed.refresh() }
+        runCurrent()
+        feed.remove(AutomationRef(first.id, "one"))
+        assertEquals(listOf("two"), feed.rows.map { it.id })
+        gate.complete(Unit)
+        refresh.join()
+        runCurrent()
+        assertEquals(3, listCalls)
+        assertEquals(listOf("two"), feed.rows.map { it.id })
+    }
+
+    @Test fun `a stale enabled list cannot restore a paused replacement`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        var listCalls = 0
+        val send: suspend (Request) -> String = { request ->
+            when (request.url.encodedPath) {
+                "/api/v2/authcheck" -> accessAnswer(request)
+                path(first.id) -> {
+                    listCalls++
+                    when (listCalls) {
+                        1, 2 -> {
+                            if (listCalls == 2) gate.await()
+                            rows(enabledRow("one", first.id))
+                        }
+                        else -> rows()
+                    }
+                }
+                else -> error(request.url.toString())
+            }
+        }
+        val feed = feed(listOf(first), send)
+        feed.filter = AutomationFilter(enabled = true)
+        feed.refresh()
+        val refresh = backgroundScope.launch { feed.refresh() }
+        runCurrent()
+        feed.replace(feed.rows.single().copy(enabled = false))
+        assertTrue(feed.rows.isEmpty())
+        gate.complete(Unit)
+        refresh.join()
+        runCurrent()
+        assertEquals(3, listCalls)
+        assertTrue(feed.rows.isEmpty())
+    }
+
+    @Test fun `replace and remove update an organization that is not shown`() = runTest {
+        val requests = mutableListOf<Request>()
+        val send: suspend (Request) -> String = { request ->
+            requests += request
+            when (request.url.encodedPath) {
+                "/api/v2/authcheck" -> accessAnswer(request)
+                path(first.id) -> rows(row("first", first.id))
+                path(second.id) -> rows(row("second", second.id))
+                else -> error(request.url.toString())
+            }
+        }
+        val feed = feed(listOf(first, second), send)
+        feed.refresh()
+        val secondRow = feed.rows.single { it.organizationId == second.id }
+        feed.organization = first.id
+        val before = requests.size
+        feed.replace(secondRow.copy(name = "hidden change"))
+        assertEquals(listOf("first"), feed.rows.map { it.id })
+        feed.organization = null
+        assertEquals("hidden change", feed.rows.single { it.id == "second" }.name)
+        feed.remove(AutomationRef(second.id, secondRow.id))
+        assertEquals(listOf("first"), feed.rows.map { it.id })
+        assertEquals(before, requests.size)
+    }
+
+    @Test fun `a stale list is dropped as a whole before it is retried`() = runTest {
+        val staleGate = CompletableDeferred<Unit>()
+        val freshGate = CompletableDeferred<Unit>()
+        var listCalls = 0
+        val send: suspend (Request) -> String = { request ->
+            when (request.url.encodedPath) {
+                "/api/v2/authcheck" -> accessAnswer(request)
+                path(first.id) -> {
+                    listCalls++
+                    when (listCalls) {
+                        1 -> rows(row("one", first.id), row("two", first.id))
+                        2 -> {
+                            staleGate.await()
+                            rows(
+                                row("one", first.id).put("name", "stale-one"),
+                                row("two", first.id).put("name", "stale-two"),
+                            )
+                        }
+                        else -> {
+                            freshGate.await()
+                            rows(
+                                row("one", first.id).put("name", "fresh-one"),
+                                row("two", first.id).put("name", "fresh-two"),
+                            )
+                        }
+                    }
+                }
+                else -> error(request.url.toString())
+            }
+        }
+        val feed = feed(listOf(first), send)
+        feed.refresh()
+        val refresh = backgroundScope.launch { feed.refresh() }
+        runCurrent()
+        feed.replace(feed.rows.first { it.id == "one" }.copy(name = "local"))
+        staleGate.complete(Unit)
+        runCurrent()
+        assertEquals(3, listCalls)
+        assertEquals(listOf("local", "two"), feed.rows.map { it.name })
+        assertTrue(feed.failures.isEmpty())
+        freshGate.complete(Unit)
+        refresh.join()
+        runCurrent()
+        assertEquals(listOf("fresh-one", "fresh-two"), feed.rows.map { it.name })
+    }
+
+    @Test fun `a stale failure is dropped before the organization is asked again`() = runTest {
+        val staleGate = CompletableDeferred<Unit>()
+        val freshGate = CompletableDeferred<Unit>()
+        var listCalls = 0
+        val send: suspend (Request) -> String = { request ->
+            when (request.url.encodedPath) {
+                "/api/v2/authcheck" -> accessAnswer(request)
+                path(first.id) -> {
+                    listCalls++
+                    when (listCalls) {
+                        1 -> rows(row("one", first.id))
+                        2 -> {
+                            staleGate.await()
+                            throw IOException("stale failure")
+                        }
+                        else -> {
+                            freshGate.await()
+                            rows(row("one", first.id).put("name", "fresh"))
+                        }
+                    }
+                }
+                else -> error(request.url.toString())
+            }
+        }
+        val feed = feed(listOf(first), send)
+        feed.refresh()
+        val refresh = backgroundScope.launch { feed.refresh() }
+        runCurrent()
+        feed.replace(feed.rows.single().copy(name = "local"))
+        staleGate.complete(Unit)
+        runCurrent()
+        assertEquals(3, listCalls)
+        assertEquals(listOf("local"), feed.rows.map { it.name })
+        assertTrue(feed.failures.isEmpty())
+        freshGate.complete(Unit)
+        refresh.join()
+        runCurrent()
+        assertEquals(listOf("fresh"), feed.rows.map { it.name })
+        assertTrue(feed.failures.isEmpty())
+    }
+
+    @Test fun `checkAccess asks once for an unknown pair without a list`() = runTest {
+        val requests = mutableListOf<Request>()
+        val automation = requireNotNull(decodeAutomation(row("row", first.id)))
+        val send: suspend (Request) -> String = { request ->
+            requests += request
+            when (request.url.encodedPath) {
+                "/api/v2/authcheck" -> accessAnswer(request)
+                else -> error(request.url.toString())
+            }
+        }
+        val feed = feed(listOf(first), send)
+        feed.checkAccess(automation)
+        feed.checkAccess(automation)
+        assertEquals(listOf("/api/v2/authcheck"), requests.map { it.url.encodedPath })
+        assertEquals(setOf("owner:o1"), feed.access.keys)
+    }
+
+    @Test fun `checkAccess stores a failure and retries the unknown pair`() = runTest {
+        var fail = true
+        var calls = 0
+        val automation = requireNotNull(decodeAutomation(row("row", first.id)))
+        val send: suspend (Request) -> String = { request ->
+            when (request.url.encodedPath) {
+                "/api/v2/authcheck" -> {
+                    calls++
+                    if (fail) throw IOException("access offline")
+                    accessAnswer(request)
+                }
+                else -> error(request.url.toString())
+            }
+        }
+        val feed = feed(listOf(first), send)
+        feed.checkAccess(automation)
+        assertTrue(feed.accessFailure is IOException)
+        assertTrue(feed.access.isEmpty())
+        fail = false
+        feed.checkAccess(automation)
+        assertNull(feed.accessFailure)
+        assertEquals(setOf("owner:o1"), feed.access.keys)
+        assertEquals(2, calls)
+    }
+
+    @Test fun `checkAccess keeps its answer when the filter changes`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val automation = requireNotNull(decodeAutomation(row("row", first.id)))
+        val send: suspend (Request) -> String = { request ->
+            when (request.url.encodedPath) {
+                "/api/v2/authcheck" -> {
+                    gate.await()
+                    accessAnswer(request)
+                }
+                else -> error(request.url.toString())
+            }
+        }
+        val feed = feed(listOf(first), send)
+        val check = backgroundScope.launch { feed.checkAccess(automation) }
+        runCurrent()
+        feed.filter = AutomationFilter(search = "new")
+        gate.complete(Unit)
+        check.join()
+        assertEquals(setOf("owner:o1"), feed.access.keys)
+        assertNull(feed.accessFailure)
+    }
+
+    @Test fun `checkAccess is independent of a running list pass`() = runTest {
+        val listGate = CompletableDeferred<Unit>()
+        var accessCalls = 0
+        val automation = requireNotNull(decodeAutomation(row("row", first.id)))
+        val send: suspend (Request) -> String = { request ->
+            when (request.url.encodedPath) {
+                "/api/v2/authcheck" -> {
+                    accessCalls++
+                    accessAnswer(request)
+                }
+                path(first.id) -> {
+                    listGate.await()
+                    rows(row("row", first.id))
+                }
+                else -> error(request.url.toString())
+            }
+        }
+        val feed = feed(listOf(first), send)
+        val refresh = backgroundScope.launch { feed.refresh() }
+        runCurrent()
+        val check = backgroundScope.launch { feed.checkAccess(automation) }
+        runCurrent()
+        assertEquals(1, accessCalls)
+        assertEquals(setOf("owner:o1"), feed.access.keys)
+        listGate.complete(Unit)
+        refresh.join()
+        check.join()
+    }
+
 }

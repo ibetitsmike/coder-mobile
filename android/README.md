@@ -166,8 +166,9 @@ Use **Reset to default** to remove a saved threshold.
 can see, with the next run and how the last one ended. Search, or filter by
 state, owner and organization. Tap an automation for its schedule, target and
 prompt, and to open the chat of its last run. Times are in the schedule's time
-zone. You cannot create, change, pause or run automations in the app yet. The
-demo has none.
+zone. You cannot create or edit automations in the app yet. Open an automation
+and tap More actions to run it now, pause or resume it, or delete it. The demo
+has none.
 
 Use **Settings > MCP connections** to see the servers your organization
 provides. **Connect** opens the provider sign-in in a browser tab. Return to

@@ -2,11 +2,13 @@ package com.coder.agents.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -14,10 +16,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -43,10 +47,12 @@ private data class AutomationOrganizationOption(val id: String?, val name: Strin
 @Composable
 internal fun AutomationsScreen(
     feed: AutomationFeed,
+    acts: AutomationActs,
     session: Session,
     viewer: String,
     listState: LazyListState,
     onOpen: (Automation) -> Unit,
+    onChat: (String) -> Unit,
     onBack: () -> Unit,
 ) {
     val colors = CoderTheme.colors
@@ -63,6 +69,13 @@ internal fun AutomationsScreen(
     val loaded = feed.loaded
     val unavailable = feed.unavailable
     var search by remember(feed) { mutableStateOf(filter.search) }
+    var sheetState by rememberSaveable(stateSaver = automationSheetStateSaver) {
+        mutableStateOf(AutomationSheetState())
+    }
+    val sheetRef = sheetState.ref
+    val sheetAutomation = sheetRef?.let { ref ->
+        rows.firstOrNull { it.organizationId == ref.organization && it.id == ref.id }
+    }
 
     LaunchedEffect(search) {
         delay(300)
@@ -71,15 +84,46 @@ internal fun AutomationsScreen(
     LaunchedEffect(feed, filter, selectedOrganization, online) {
         lifecycle.repeatOnStart { feed.poll() }
     }
-    BackHandler(onBack = onBack)
+    val back = {
+        when {
+            sheetState.ref != null -> sheetState = AutomationSheetState()
+            acts.results.isNotEmpty() -> {
+                acts.results.keys.toList().forEach(acts::dismiss)
+                onBack()
+            }
+            else -> onBack()
+        }
+    }
+    BackHandler(onBack = back)
+    LaunchedEffect(sheetRef, loaded, sheetAutomation) {
+        if (sheetRef != null && loaded && sheetAutomation == null) sheetState = AutomationSheetState()
+    }
 
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets(top = 44.dp)))) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) {
+            IconButton(onClick = back) {
                 Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back))
             }
             Text(stringResource(R.string.automations_title), Modifier.weight(1f).semantics { heading() },
                 style = type.heading)
+        }
+        if (acts.results.isNotEmpty()) {
+            val reportHeight = with(LocalDensity.current) {
+                LocalWindowInfo.current.containerSize.height.toDp()
+            } * 0.4f
+            Column(Modifier.fillMaxWidth().heightIn(max = reportHeight)
+                .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+                for ((ref, report) in acts.results) {
+                    val automation = rows.firstOrNull {
+                        it.organizationId == ref.organization && it.id == ref.id
+                    }
+                    Box(Modifier.padding(bottom = 8.dp)) {
+                        AutomationReport(report, automation, Instant.now(), showName = true, onChat) {
+                            acts.dismiss(ref)
+                        }
+                    }
+                }
+            }
         }
         PullToRefreshBox(isRefreshing = false, onRefresh = { scope.launch { feed.refresh() } },
             modifier = Modifier.weight(1f)) {
@@ -174,13 +218,31 @@ internal fun AutomationsScreen(
                                 .semantics { heading() }, style = type.label, color = colors.contentSecondary)
                         }
                         item(key = "group-${organization.id}") {
-                            AutomationGroup(organizationRows, viewer, Instant.now(), onOpen)
+                            AutomationGroup(
+                                organizationRows,
+                                acts,
+                                viewer,
+                                Instant.now(),
+                                onOpen,
+                            ) { automation ->
+                                sheetState = AutomationSheetState(AutomationRef(automation.organizationId, automation.id))
+                            }
                         }
                     }
                 }
             }
         }
     }
+    AutomationSheet(
+        state = sheetState,
+        onStateChange = { sheetState = it },
+        automation = sheetAutomation,
+        access = sheetAutomation?.let { feed.access[feed.pair(it)] },
+        accessFailure = feed.accessFailure != null,
+        online = online,
+        acts = acts,
+        viewer = viewer,
+    )
 }
 
 @Composable
@@ -194,19 +256,33 @@ internal fun AutomationError(message: String, onRetry: () -> Unit) {
 }
 
 @Composable
-private fun AutomationGroup(rows: List<Automation>, viewer: String, now: Instant, onOpen: (Automation) -> Unit) {
+private fun AutomationGroup(
+    rows: List<Automation>,
+    acts: AutomationActs,
+    viewer: String,
+    now: Instant,
+    onOpen: (Automation) -> Unit,
+    onActions: (Automation) -> Unit,
+) {
     Column(Modifier.clip(RoundedCornerShape(14.dp))
         .background(CoderTheme.colors.surfaceSecondary)) {
         rows.forEachIndexed { index, row ->
             if (index > 0) HorizontalDivider(Modifier.padding(start = 16.dp, end = 16.dp),
                 thickness = Dp.Hairline, color = CoderTheme.colors.borderDefault)
-            AutomationRow(row, viewer, now, onOpen)
+            AutomationRow(row, acts, viewer, now, onOpen, onActions)
         }
     }
 }
 
 @Composable
-private fun AutomationRow(automation: Automation, viewer: String, now: Instant, onOpen: (Automation) -> Unit) {
+private fun AutomationRow(
+    automation: Automation,
+    acts: AutomationActs,
+    viewer: String,
+    now: Instant,
+    onOpen: (Automation) -> Unit,
+    onActions: (Automation) -> Unit,
+) {
     val colors = CoderTheme.colors
     val type = CoderTheme.type
     val schedule = automationScheduleLine(automation)
@@ -219,7 +295,12 @@ private fun AutomationRow(automation: Automation, viewer: String, now: Instant, 
     }
     val description = listOfNotNull(automation.name, schedule, detail, runLine, reason, owner).joinToString("\n")
     val warning = automation.detail() == AutomationDetail.Paused || automation.detail() == AutomationDetail.Ended
-    Column(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = { onOpen(automation) })
+    val ref = AutomationRef(automation.organizationId, automation.id)
+    val running = acts.running[ref]
+    Column(Modifier.fillMaxWidth().combinedClickable(role = Role.Button,
+        onClick = { onOpen(automation) },
+        onLongClickLabel = stringResource(R.string.automations_more_actions),
+        onLongClick = { onActions(automation) })
         .padding(horizontal = 16.dp, vertical = 12.dp)
         .semantics(mergeDescendants = true) { contentDescription = description }) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -234,8 +315,12 @@ private fun AutomationRow(automation: Automation, viewer: String, now: Instant, 
                 if (owner != null) Text(owner, Modifier.padding(top = 4.dp), style = type.caption,
                     color = colors.contentSecondary)
             }
-            Icon(painterResource(R.drawable.ic_conversation_chevron), null,
-                Modifier.padding(start = 8.dp).size(16.dp), tint = colors.contentSecondary)
+            if (running != null) {
+                CoderSpinner(size = 16.dp, label = stringResource(automationActRunningLabel(running)))
+            } else {
+                Icon(painterResource(R.drawable.ic_conversation_chevron), null,
+                    Modifier.padding(start = 8.dp).size(16.dp), tint = colors.contentSecondary)
+            }
         }
     }
 }

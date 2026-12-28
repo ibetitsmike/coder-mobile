@@ -94,8 +94,7 @@ private fun time(value: Any?): Instant? {
     }
 }
 
-private fun decodeRun(row: JSONObject?): AutomationRun? {
-    if (row == null) return null
+internal fun decodeRun(row: JSONObject): AutomationRun {
     return AutomationRun(
         at = row.time("at"),
         outcome = row.stringOrEmpty("outcome"),
@@ -156,7 +155,7 @@ internal fun decodeAutomation(row: JSONObject): Automation? {
         eventEnded = event?.string("state") == "terminated",
         nextRun = row.time("schedule_next_run_at"),
         nextRuns = nextRuns,
-        lastRun = decodeRun(row.optJSONObject("last_run")),
+        lastRun = row.optJSONObject("last_run")?.let(::decodeRun),
         createdAt = row.time("created_at"),
         updatedAt = row.time("updated_at"),
     )

@@ -22,14 +22,12 @@ internal class AutomationPage(
     private val models: suspend (organization: String) -> ModelCatalog,
     private val projects: suspend () -> List<ChatProject>,
 ) {
-    var automation by mutableStateOf<Automation?>(feed.rows.firstOrNull {
-        it.organizationId == ref.organization && it.id == ref.id
-    })
-        private set
+    val automation: Automation?
+        get() = feed.version(ref)
     var failure by mutableStateOf<Exception?>(null)
         private set
-    var gone by mutableStateOf(false)
-        private set
+    val gone: Boolean
+        get() = feed.removed(ref)
     var unavailable by mutableStateOf(false)
         private set
     var model by mutableStateOf<Named?>(null)
@@ -39,6 +37,15 @@ internal class AutomationPage(
 
     internal val organizations: List<Organization>
         get() = feed.organizations
+
+    internal val revision: Long
+        get() = feed.revision(ref.organization)
+
+    val access: AutomationAccess?
+        get() = automation?.let { feed.access[feed.pair(it)] }
+
+    val accessFailure: Boolean
+        get() = feed.accessFailure != null
 
     private val lock = Mutex()
     private var namesTarget: AutomationTarget? = null
@@ -74,26 +81,42 @@ internal class AutomationPage(
         }
     }
 
+    private suspend fun findStable(): AutomationFeed.Found {
+        while (true) {
+            val snapshot = feed.revision(ref.organization)
+            try {
+                val found = feed.find(ref.organization, ref.id)
+                if (feed.revision(ref.organization) == snapshot) return found
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (feed.revision(ref.organization) == snapshot) throw e
+            }
+        }
+    }
+
     private suspend fun round() {
         if (gone) return
         val found = try {
-            feed.find(ref.organization, ref.id)
+            findStable()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             failure = e
             null
         }
-        gone = found is AutomationFeed.Found.Deleted
         unavailable = found is AutomationFeed.Found.Unavailable
         if (found == null) return
         failure = null
         when (found) {
             is AutomationFeed.Found.Row -> {
-                automation = found.automation
+                // A direct read must not advance the revision that schedules another read.
+                feed.show(found.automation)
+                feed.checkAccess(found.automation)
                 resolveNames(found.automation.target)
             }
-            AutomationFeed.Found.Deleted, AutomationFeed.Found.Unavailable -> Unit
+            AutomationFeed.Found.Deleted -> feed.remove(ref)
+            AutomationFeed.Found.Unavailable -> Unit
         }
     }
 

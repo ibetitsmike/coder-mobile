@@ -4,16 +4,26 @@ import com.coder.agents.R
 import com.coder.agents.automations.Automation
 import com.coder.agents.automations.AutomationKind
 import com.coder.agents.automations.decodeAutomations
+import java.io.File
 import java.time.Instant
 import java.util.Locale
 import org.json.JSONArray
 import org.json.JSONObject
+import org.w3c.dom.Element
 import org.junit.Assert.*
 import org.junit.Test
+import javax.xml.parsers.DocumentBuilderFactory
 
 class AutomationTextsTest {
     private val contract = JSONObject(requireNotNull(javaClass.getResourceAsStream("/contracts/automations.json"))
         .bufferedReader().use { it.readText() })
+    private val strings = run {
+        val found = DocumentBuilderFactory.newInstance().newDocumentBuilder()
+            .parse(File("src/main/res/values/automations.xml")).getElementsByTagName("string")
+        List(found.length) { (found.item(it) as Element).let { row ->
+            row.getAttribute("name") to row.textContent
+        } }
+    }.toMap()
     private val now = Instant.parse(contract.getString("now"))
     private val pattern: (String) -> String = { skeleton ->
         when (skeleton) {
@@ -90,5 +100,20 @@ class AutomationTextsTest {
         val at = Instant.parse("2026-12-28T08:00:00Z")
         assertEquals("Monday, Dec 28, 09:00", automationDateLabel(
             at, now, "Europe/Berlin", Locale.US, true, pattern, weekday = true))
+    }
+
+    @Test fun `action review strings have the requested wording`() {
+        assertEquals("The prompt is sent at once.", strings.getValue("automations_run_unknown_target"))
+        assertEquals("This version of the app does not know this kind of automation.",
+            strings.getValue("automations_resume_unknown_kind"))
+        assertEquals("You do not have permission", strings.getValue("automations_action_no_permission"))
+        assertEquals("Morning does not exist any more.",
+            strings.getValue("automations_report_gone").format("Morning"))
+        assertEquals("The connection was lost. Morning is not paused.",
+            strings.getValue("automations_report_still_as_pause").format("Morning"))
+        assertEquals("The connection was lost. Morning is still paused.",
+            strings.getValue("automations_report_still_as_resume").format("Morning"))
+        assertEquals("The connection was lost. Morning still exists.",
+            strings.getValue("automations_report_still_as_delete").format("Morning"))
     }
 }

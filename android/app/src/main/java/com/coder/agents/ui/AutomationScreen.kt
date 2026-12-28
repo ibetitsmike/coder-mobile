@@ -10,6 +10,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -32,6 +33,7 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun AutomationScreen(
     page: AutomationPage,
+    acts: AutomationActs,
     session: Session,
     viewer: String,
     onBack: () -> Unit,
@@ -44,16 +46,53 @@ internal fun AutomationScreen(
     val online by session.online.collectAsState()
     val automation = page.automation
     val failure = page.failure
+    val running = acts.running[page.ref]
+    val report = acts.results[page.ref]
+    val revision = page.revision
+    val initialRevision = remember(page) { revision }
+    var sheetState by rememberSaveable(stateSaver = automationSheetStateSaver) {
+        mutableStateOf(AutomationSheetState())
+    }
     LaunchedEffect(page, online) { lifecycle.repeatOnStart { page.poll() } }
-    BackHandler(onBack = onBack)
+    LaunchedEffect(page, revision) {
+        if (revision != initialRevision) page.retry()
+    }
+    LaunchedEffect(report) {
+        if (report?.result == ActResult.Did(Act.Delete)) onBack()
+    }
+    LaunchedEffect(page.gone, page.unavailable) {
+        if (page.gone || page.unavailable) sheetState = AutomationSheetState()
+    }
+    val back = {
+        if (sheetState.ref != null) sheetState = AutomationSheetState() else onBack()
+    }
+    BackHandler(onBack = back)
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) {
+            IconButton(onClick = back) {
                 Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back))
             }
             Text(automation?.name ?: stringResource(R.string.automations_title),
                 Modifier.weight(1f).semantics { heading() }, style = type.heading, maxLines = 2,
                 overflow = TextOverflow.Ellipsis)
+            if (automation != null && !page.gone && !page.unavailable) {
+                if (running != null) {
+                    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                        CoderSpinner(size = 18.dp, label = stringResource(automationActRunningLabel(running)))
+                    }
+                } else {
+                    IconButton(onClick = { sheetState = AutomationSheetState(page.ref) }) {
+                        Icon(painterResource(R.drawable.ic_more), stringResource(R.string.automations_more_actions))
+                    }
+                }
+            }
+        }
+        report?.let {
+            Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                AutomationReport(it, automation, Instant.now(), showName = false, onChat = onChat) {
+                    acts.dismiss(page.ref)
+                }
+            }
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -112,6 +151,16 @@ internal fun AutomationScreen(
             }
         }
     }
+    AutomationSheet(
+        state = sheetState,
+        onStateChange = { sheetState = it },
+        automation = if (sheetState.ref == page.ref) automation else null,
+        access = page.access,
+        accessFailure = page.accessFailure,
+        online = online,
+        acts = acts,
+        viewer = viewer,
+    )
 }
 
 @Composable

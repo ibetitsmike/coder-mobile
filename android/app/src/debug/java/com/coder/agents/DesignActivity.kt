@@ -18,6 +18,7 @@ import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.edit
 import com.coder.agents.alerts.NotificationChoices
 import com.coder.agents.auth.Discovery
 import com.coder.agents.auth.Endpoints
@@ -131,7 +132,7 @@ class DesignActivity : ComponentActivity() {
                         "whats-new" -> {
                             val news = remember(screen) {
                                 val prefs = getSharedPreferences("design-whats-new", MODE_PRIVATE)
-                                prefs.edit().clear().apply()
+                                prefs.edit { clear() }
                                 WhatsNew(prefs, sampleNews(), 100, 200).apply { start(true) }
                             }
                             WhatsNewSheet(news, "feedback@example.com", onFeedback = { screen = "feedback" })
@@ -316,10 +317,12 @@ class DesignActivity : ComponentActivity() {
                             }
                         }
                         "work-summary" -> ConversationScreen(remember { sampleSteps() }, onBack = ::finish, onRetry = {}, onOlder = {}) {}
-                        "automations", "automations-empty", "automations-failed", "automations-unavailable" ->
-                            SampleAutomations(screen.orEmpty(), ::finish)
+                        "automations", "automations-empty", "automations-failed", "automations-unavailable",
+                        "automations-reports" -> SampleAutomations(screen.orEmpty(), ::finish)
                         "automation", "automation-chat", "automation-event", "automation-gone" ->
                             SampleAutomation(screen.orEmpty(), ::finish)
+                        "automation-sheet", "automation-sheet-off", "automation-run", "automation-delete" ->
+                            SampleAutomationActions(screen.orEmpty(), ::finish)
                         "31-workspace-proxy", "31-workspace-proxy-refreshing" -> WorkspaceProxySettings(remember {
                             sampleProxies(refreshing = screen == "31-workspace-proxy-refreshing")
                         }, ::finish)

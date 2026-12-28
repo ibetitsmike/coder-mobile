@@ -43,6 +43,9 @@ class AutomationPageTest {
     private class Server(var row: JSONObject?) {
         private val listPath = "/api/experimental/organizations/org/chats/automations"
         private val getPath = "$listPath/auto"
+        val requests = mutableListOf<Request>()
+        var getCalls = 0
+        var accessAnswer = "{}"
         var getFailure: Exception? = null
         var listFailure: Exception? = null
         var getMissing = false
@@ -50,9 +53,11 @@ class AutomationPageTest {
         var getGate: CompletableDeferred<Unit>? = null
 
         suspend fun send(request: Request): String {
+            requests += request
             val path = request.url.encodedPath
-            if (path == "/api/v2/authcheck") return "{}"
+            if (path == "/api/v2/authcheck") return accessAnswer
             if (path == getPath) {
+                getCalls++
                 getFailure?.let { throw it }
                 getGate?.await()
                 if (getMissing) throw HttpFailure(404)
@@ -83,6 +88,49 @@ class AutomationPageTest {
             organizations = { listOf(Organization("org", "Organization", true)) })
         feed.refresh()
         return AutomationPage(ref, feed, models, projects)
+    }
+
+    @Test fun `feed replacements and removals update the page without a request`() = runTest {
+        val server = Server(row())
+        val feed = AutomationFeed(origin, send = server::send,
+            organizations = { listOf(Organization("org", "Organization", true)) })
+        feed.refresh()
+        val page = AutomationPage(ref, feed, models = { catalog() }, projects = { emptyList() })
+        val before = server.requests.size
+        val changed = requireNotNull(page.automation).copy(name = "Changed", enabled = false)
+        feed.replace(changed)
+        assertEquals(changed, page.automation)
+        assertEquals(before, server.requests.size)
+        feed.remove(ref)
+        assertNull(page.automation)
+        assertTrue(page.gone)
+        assertEquals(before, server.requests.size)
+    }
+
+    @Test fun `pause and resume answers update the page without a confirmation read`() = runTest {
+        val original = requireNotNull(decodeAutomation(row().put("enabled", true)))
+        val answers = mutableListOf(
+            row().put("enabled", false).toString(),
+            row().put("enabled", true).toString(),
+        )
+        val requests = mutableListOf<Request>()
+        val send: suspend (Request) -> String = { request ->
+            requests += request
+            assertEquals("PATCH", request.method)
+            answers.removeAt(0)
+        }
+        val feed = AutomationFeed(origin, send = send, organizations = { emptyList() })
+        val page = AutomationPage(ref, feed, models = { catalog() }, projects = { emptyList() })
+        feed.replace(original)
+        val acts = AutomationActs(feed, send, backgroundScope)
+        acts.start(original, Act.Pause)
+        runCurrent()
+        assertFalse(requireNotNull(page.automation).enabled)
+        acts.start(requireNotNull(page.automation), Act.Resume)
+        runCurrent()
+        assertTrue(requireNotNull(page.automation).enabled)
+        assertEquals(listOf("PATCH", "PATCH"), requests.map { it.method })
+        assertTrue(answers.isEmpty())
     }
 
     @Test fun `page starts with the feed row`() = runTest {
@@ -219,4 +267,74 @@ class AutomationPageTest {
         assertEquals(before, page.automation)
         assertNull(page.failure)
     }
+
+    @Test fun `page asks access after a restart without a list`() = runTest {
+        val server = Server(row())
+        server.accessAnswer = JSONObject()
+            .put("owner:org:run", true)
+            .put("owner:org:update", true)
+            .put("owner:org:delete", true)
+            .toString()
+        val feed = AutomationFeed(origin, send = server::send, organizations = { emptyList() })
+        val page = AutomationPage(ref, feed, models = { catalog() }, projects = { emptyList() })
+        page.retry()
+        assertEquals(AutomationAccess(true, true, true), page.access)
+        assertEquals(
+            listOf("/api/experimental/organizations/org/chats/automations/auto", "/api/v2/authcheck"),
+            server.requests.map { it.url.encodedPath },
+        )
+        page.retry()
+        assertEquals(1, server.requests.count { it.url.encodedPath == "/api/v2/authcheck" })
+    }
+
+    @Test fun `page retries a find when an action changes its organization`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val requests = mutableListOf<Request>()
+        var getCalls = 0
+        val getPath = "/api/experimental/organizations/org/chats/automations/auto"
+        val send: suspend (Request) -> String = { request ->
+            requests += request
+            when (request.url.encodedPath) {
+                "/api/v2/authcheck" -> "{}"
+                getPath -> {
+                    getCalls++
+                    if (getCalls == 1) {
+                        val stale = row().put("name", "stale").toString()
+                        gate.await()
+                        stale
+                    } else row().put("name", "fresh").toString()
+                }
+                else -> error(request.url.toString())
+            }
+        }
+        val feed = AutomationFeed(origin, send = send, organizations = { emptyList() })
+        val page = AutomationPage(ref, feed, models = { catalog() }, projects = { emptyList() })
+        val retry = backgroundScope.launch { page.retry() }
+        runCurrent()
+        feed.replace(requireNotNull(decodeAutomation(row().put("name", "stale"))))
+        gate.complete(Unit)
+        retry.join()
+        assertEquals(2, getCalls)
+        assertEquals("fresh", page.automation?.name)
+        assertEquals(listOf(getPath, getPath, "/api/v2/authcheck"), requests.map { it.url.encodedPath })
+    }
+
+    @Test fun `retry waits for a running round and asks once more`() = runTest {
+        val server = Server(row())
+        val page = loadedPage(server)
+        val gate = CompletableDeferred<Unit>()
+        server.getGate = gate
+        val first = backgroundScope.launch { page.retry() }
+        runCurrent()
+        val second = backgroundScope.launch { page.retry() }
+        runCurrent()
+        assertEquals(1, server.getCalls)
+        server.getGate = null
+        gate.complete(Unit)
+        first.join()
+        second.join()
+        runCurrent()
+        assertEquals(2, server.getCalls)
+    }
+
 }
