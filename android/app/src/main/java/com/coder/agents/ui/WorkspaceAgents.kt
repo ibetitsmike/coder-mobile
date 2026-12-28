@@ -86,13 +86,20 @@ internal fun AgentSections(feed: WorkspaceDetailFeed, workspace: Workspace, agen
             }
         }
         HorizontalDivider(color = colors.borderDefault)
+        if (filesRowVisible(onFiles != null, agent)) {
+            DetailLink(stringResource(R.string.files_title), onClick = onFiles,
+                icon = { DetailIcon(R.drawable.ic_folder) }) {
+                Chevron(false)
+            }
+            HorizontalDivider(color = colors.borderDefault)
+        }
         DetailLink(stringResource(R.string.agent_logs_title), onStartupLogs,
             icon = { DetailIcon(R.drawable.ic_receipt_list) }) {
             StartupLogsBadge(agent)
             Chevron(false)
         }
     }
-    AgentApps(feed, workspace, agent, onTerminal, onPorts, onFiles)
+    AgentApps(feed, workspace, agent, onTerminal, onPorts)
 }
 
 internal fun filesRowVisible(available: Boolean, agent: WorkspaceAgent): Boolean =
@@ -100,14 +107,13 @@ internal fun filesRowVisible(available: Boolean, agent: WorkspaceAgent): Boolean
 
 @Composable
 internal fun AgentApps(feed: WorkspaceDetailFeed, workspace: Workspace, agent: WorkspaceAgent,
-    onTerminal: ((AgentApp) -> Unit)?, onPorts: () -> Unit, onFiles: (() -> Unit)? = null) {
+    onTerminal: ((AgentApp) -> Unit)?, onPorts: () -> Unit) {
     val colors = CoderTheme.colors
     val type = CoderTheme.type
     val apps = agent.apps.filter(AgentApp::offered)
     val showsPorts = agent.showsPorts(feed.appHost)
     val listening = feed.ports[agent.id]
-    val showFiles = filesRowVisible(onFiles != null, agent)
-    if (apps.isNotEmpty() || showsPorts || showFiles) DetailSection(stringResource(R.string.ws_apps)) {
+    if (apps.isNotEmpty() || showsPorts) DetailSection(stringResource(R.string.ws_apps)) {
         val context = LocalContext.current
         apps.forEachIndexed { index, app ->
             if (index > 0) HorizontalDivider(color = colors.borderDefault)
@@ -140,13 +146,6 @@ internal fun AgentApps(feed: WorkspaceDetailFeed, workspace: Workspace, agent: W
                 listening?.let {
                     Text(it.size.toString(), style = type.bodySmall, color = colors.contentSecondary)
                 }
-            }
-        }
-        if (showFiles) {
-            if (apps.isNotEmpty() || showsPorts) HorizontalDivider(color = colors.borderDefault)
-            DetailLink(stringResource(R.string.files_title), onClick = onFiles,
-                icon = { DetailIcon(R.drawable.ic_folder) }) {
-                Chevron(false)
             }
         }
     }
