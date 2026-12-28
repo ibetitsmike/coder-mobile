@@ -2393,11 +2393,17 @@ commit. Android leads. The shared cases are in
   sends Run now, Create, an edit or Delete again by itself, also not after a
   connection that broke.
 - After a lost answer or a 5xx to Run now the app says that the run may have
-  started and that another try could run it twice. It reads the automation again:
-  a last run that is newer than the one before the tap shows that it did run.
-  Without one the warning stays, because the run can still be under way.
+  started and that another try could run it twice. It reads the automation again.
+  A last run that is newer than the one before the tap shows as the last run and
+  not as accepted, because the schedule can have started it at the same moment.
+  In both cases the next question before Run now says that the last try may have
+  started a run already.
+- The server does a whole run inside the request and stops when the app gives up.
+  So Run now waits up to a minute for its answer, like creating a workspace, and
+  not the usual 15 seconds.
 - After a lost answer to the others it reads the automation again and shows what
-  the server has.
+  the server has. When that is still the old state, the app says so and that the
+  connection was lost, not that the action failed: it can still be under way.
 - A 404 does not prove that the automation is gone. The server also sends it when
   the experiment was turned off or the organization cannot be read any more.
   After a 404 the app reads the list, and says "deleted" only when the list
