@@ -80,16 +80,15 @@ internal class AutomationChoices(
         coroutineScope {
             val loadedModels = async {
                 // The source decodes the catalog with includeUnavailable = false.
-                choice { modelLoader(organization).options }
+                val loaded = choice { modelLoader(organization).options }
+                if (mine == targetVersion) models = loaded
             }
             val loadedProjects = async {
-                choice { projectLoader().filter { it.organization == organization } }
+                val loaded = choice { projectLoader().filter { it.organization == organization } }
+                if (mine == targetVersion) projects = loaded
             }
-            val modelChoice = loadedModels.await()
-            val projectChoice = loadedProjects.await()
-            if (mine != targetVersion) return@coroutineScope
-            models = modelChoice
-            projects = projectChoice
+            loadedModels.await()
+            loadedProjects.await()
         }
     }
 
@@ -109,7 +108,7 @@ internal class AutomationChoices(
         var more = false
         var pages = 0
         while (pages < 5) {
-            if (version != chatVersion) return ChatBatch(rows.values.toList(), offset, more)
+            if (version != chatVersion) return ChatBatch(rows.values.sortedByDescending { it.updatedAt }, offset, more)
             val page = chatLoader(organization, offset, search)
             pages++
             offset += page.rawCount
@@ -120,7 +119,7 @@ internal class AutomationChoices(
             }
             if (fitting.isNotEmpty() || !more) break
         }
-        return ChatBatch(rows.values.toList(), offset, more)
+        return ChatBatch(rows.values.sortedByDescending { it.updatedAt }, offset, more)
     }
 
     suspend fun loadChats(organization: String, search: String) {

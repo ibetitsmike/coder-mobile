@@ -125,6 +125,24 @@ class AutomationChoicesTest {
         assertEquals(Choices.Loaded(listOf(project)), choices.projects)
     }
 
+    @Test fun `target choices publish models and projects independently`() = runTest {
+        val modelAnswer = CompletableDeferred<ModelCatalog>()
+        val projectAnswer = CompletableDeferred<List<ChatProject>>()
+        val choices = choices(models = { modelAnswer.await() }, projects = { projectAnswer.await() })
+        val loading = backgroundScope.launch { choices.loadTarget("org") }
+        runCurrent()
+        val project = ChatProject("project", "Project", "org")
+        projectAnswer.complete(listOf(project))
+        runCurrent()
+        assertEquals(Choices.Loaded(listOf(project)), choices.projects)
+        assertTrue(choices.models is Choices.Loading)
+
+        modelAnswer.complete(catalog("model"))
+        loading.join()
+        assertEquals(Choices.Loaded(catalog("model").options), choices.models)
+        assertEquals(Choices.Loaded(listOf(project)), choices.projects)
+    }
+
     @Test fun `chat choices keep only own active roots and remove duplicates`() = runTest {
         val first = chat("first")
         val second = chat("second")

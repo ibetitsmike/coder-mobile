@@ -110,6 +110,26 @@ internal fun ScheduleSheet(model: ScheduleModel, row: Workspace, canEdit: Boolea
     }
 }
 
+@Composable
+internal fun ScheduleDayChips(
+    selected: Set<DayOfWeek>,
+    available: Set<DayOfWeek> = DayOfWeek.entries.toSet(),
+    enabled: Boolean = true,
+    modifier: Modifier = Modifier,
+    onChange: (Set<DayOfWeek>) -> Unit,
+) {
+    FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        val locale = LocalConfiguration.current.locales[0]
+        for (day in DayOfWeek.entries) {
+            val picked = day in selected
+            val name = day.getDisplayName(TextStyle.FULL_STANDALONE, locale)
+            AgentChip(day.getDisplayName(TextStyle.SHORT_STANDALONE, locale), picked,
+                { onChange(if (picked) selected - day else selected + day) },
+                Modifier.semantics { contentDescription = name }, enabled = enabled && day in available)
+        }
+    }
+}
+
 // The account's default shows the fields of a part that is off too
 // (keepsFields). Editing one of them turns the part on.
 @Composable
@@ -130,15 +150,8 @@ internal fun AutostartSection(form: AutostartForm, detail: Int, problem: Schedul
                 ValueRow(R.string.schedule_zone, form.zone, editable) { pickingZone = true }
             }
         }
-        if (shown) FlowRow(fade, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            val locale = LocalConfiguration.current.locales[0]
-            for (day in DayOfWeek.entries) {
-                val picked = day in form.days
-                val name = day.getDisplayName(TextStyle.FULL_STANDALONE, locale)
-                AgentChip(day.getDisplayName(TextStyle.SHORT_STANDALONE, locale), picked,
-                    { onEdit(form.copy(days = if (picked) form.days - day else form.days + day)) },
-                    Modifier.semantics { contentDescription = name }, enabled = editable && day in days)
-            }
+        if (shown) ScheduleDayChips(form.days, days, editable, fade) {
+            onEdit(form.copy(days = it))
         }
         problem?.let { ProblemText(it) }
     }
@@ -216,7 +229,7 @@ private fun ValueRow(title: Int, value: String, enabled: Boolean, onClick: () ->
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TimeDialog(time: LocalTime, onDismiss: () -> Unit, onPick: (LocalTime) -> Unit) {
+internal fun TimeDialog(time: LocalTime, onDismiss: () -> Unit, onPick: (LocalTime) -> Unit) {
     val state = rememberTimePickerState(time.hour, time.minute, DateFormat.is24HourFormat(LocalContext.current))
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -245,7 +258,7 @@ private fun timePickerColors(): TimePickerColors {
 }
 
 @Composable
-private fun ZonePicker(current: String, onDismiss: () -> Unit, onPick: (String) -> Unit) {
+internal fun ZonePicker(current: String, onDismiss: () -> Unit, onPick: (String) -> Unit) {
     val title = stringResource(R.string.schedule_zone)
     val zones = remember { scheduleZones() }
     var search by remember { mutableStateOf("") }
