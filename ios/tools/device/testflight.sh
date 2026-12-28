@@ -11,7 +11,7 @@
 # without uploading it. CODER_BUNDLE_ID (default com.coder.agents) picks the
 # app's bundle id; the extensions are <id>.controls, <id>.share and
 # <id>.action. All four use the app group group.<id>. TestFlight.xcconfig signs the
-# app without push (TestFlight.entitlements).
+# app with the app group (CoderApp.entitlements).
 #
 # Authentication: ~/.config/coder-ios/asc.env when present (ASC_KEY_ID,
 # ASC_ISSUER_ID, ASC_KEY_PATH of an Admin or App Manager API key, so

@@ -14,7 +14,6 @@ import UserNotifications
 
 /// Local notifications: posts the
 /// notifier's alerts, opens a tapped one, and runs the background refresh.
-/// It also presents and opens the server's pushes (M11.2).
 @MainActor
 final class LocalNotifications: NSObject, UNUserNotificationCenterDelegate {
     static let shared = LocalNotifications()
@@ -28,38 +27,25 @@ final class LocalNotifications: NSObject, UNUserNotificationCenterDelegate {
             default: false
             }
         },
-        post: { [weak self] in self?.post($0, accountID: $1) },
-        confirmedPush: { [weak self] in self?.pushDevice.hasConfirmedPush(for: .init($0)) == true }
+        post: { [weak self] in self?.post($0, accountID: $1) }
     )
     nonisolated private static let linkKey = "link"
-    /// The access URL a server push names.
-    nonisolated private static let deploymentKey = "deployment"
     nonisolated private static let log = Logger(subsystem: "com.coder.ios", category: "Notifications")
 
     /// What a notification's presentation and tap read and drive. The
     /// screen harness swaps in a stand-in, as it has no signed-in session.
     struct Routing {
-        var deployment: @MainActor () -> DeploymentID?
         var activeChatID: @MainActor () -> String?
-        var open: @MainActor (ExternalRoute) -> Void
         var perform: @MainActor (NotificationActions.Choice, UNNotificationContent) async -> NotificationActions.FailureNote? = {
             await NotificationActions.perform($0, content: $1, in: .shared)
         }
 
         static let session = Routing(
-            deployment: { AppModel.shared.accountSession?.account.deployment },
-            activeChatID: { AppModel.shared.accountSession?.agentsList.activeChatID },
-            open: { AppModel.shared.open($0) }
+            activeChatID: { AppModel.shared.accountSession?.agentsList.activeChatID }
         )
     }
 
     var routing = Routing.session
-
-    /// Server push's device state, shared by every account.
-    let pushDevice = PushDevice(
-        requestToken: { UIApplication.shared.registerForRemoteNotifications() },
-        client: { AppModel.shared.pushClient(for: $0) }
-    )
 
     private let center = UNUserNotificationCenter.current()
     private var chimePlayer: AVAudioPlayer?
@@ -239,13 +225,11 @@ final class LocalNotifications: NSObject, UNUserNotificationCenterDelegate {
         withCompletionHandler completionHandler: @escaping () -> Void
     ) {
         let userInfo = response.notification.request.content.userInfo
-        let local = !(response.notification.request.trigger is UNPushNotificationTrigger)
         let accountID = userInfo[Self.accountKey] as? String
         let choice = NotificationActions.Choice(response)
         // Immutable, and only read on the main actor from here on.
         nonisolated(unsafe) let request = response.notification.request
         let route = (userInfo[Self.linkKey] as? String).flatMap(URL.init(string:)).flatMap(ExternalRoute.init(url:))
-        let deployment = (userInfo[Self.deploymentKey] as? String).flatMap(URL.init(string:)).flatMap(DeploymentID.init(baseURL:))
         // Called once, on the main actor.
         nonisolated(unsafe) let completionHandler = completionHandler
         Task { @MainActor in
@@ -254,18 +238,7 @@ final class LocalNotifications: NSObject, UNUserNotificationCenterDelegate {
                 await LocalNotifications.shared.perform(choice, on: request)
                 return
             }
-            if local {
-                if let accountID { AppModel.shared.openNotification(route ?? .agents, accountID: accountID) }
-                return
-            }
-            let routing = LocalNotifications.shared.routing
-            // A push from another signed-in deployment's server cannot open
-            // its chat here.
-            if let route, deployment == nil || deployment == routing.deployment() {
-                routing.open(route)
-            } else {
-                routing.open(.agents)
-            }
+            if let accountID { AppModel.shared.openNotification(route ?? .agents, accountID: accountID) }
         }
     }
 }
@@ -290,9 +263,6 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         LocalNotifications.shared.activate()
         UploadTask.activate()
-        // At every launch: even a launch that never registers may have to
-        // remove the row an earlier one left.
-        LocalNotifications.shared.pushDevice.start()
         return true
     }
 
@@ -302,20 +272,6 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         let configuration = UISceneConfiguration(name: nil, sessionRole: connectingSceneSession.role)
         configuration.delegateClass = SceneDelegate.self
         return configuration
-    }
-
-    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
-        MainActor.assumeIsolated { LocalNotifications.shared.pushDevice.receive(deviceToken: deviceToken) }
-    }
-
-    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: any Error) {
-        MainActor.assumeIsolated { LocalNotifications.shared.pushDevice.registrationFailed(error) }
-    }
-}
-
-extension PushDevice.Account {
-    init(_ account: SavedAccount) {
-        self.init(deployment: account.deployment.rawValue, userID: account.userID)
     }
 }
 
@@ -350,7 +306,6 @@ extension SignedInSession {
         userID: String,
         scope: String,
         settings: NotificationSettingsModel,
-        push: PushRegistration?,
         client: APIClient,
         agentsList: AgentsListModel
     ) -> Notifier {
@@ -364,51 +319,8 @@ extension SignedInSession {
                 return PendingAlert(try? await fetchPendingInput(fetch), chatID: chat.id)
             },
             post: { LocalNotifications.shared.post($0, accountID: notificationID) },
-            chime: { LocalNotifications.shared.chime() },
-            pushActive: { [weak push] date in push?.pushes(at: date) ?? false }
+            chime: { LocalNotifications.shared.chime() }
         ), defaults: defaults)
-    }
-
-    /// Server push for this account.
-    /// Debug builds get sandbox tokens; the server moves a token it finds
-    /// in the other environment.
-    static func makePushRegistration(
-        client: APIClient,
-        account: SavedAccount,
-        settings: NotificationSettingsModel
-    ) -> PushRegistration {
-        #if DEBUG
-        let environment = ChatAPNsEnvironment.sandbox
-        #else
-        let environment = ChatAPNsEnvironment.production
-        #endif
-        let push = PushRegistration(
-            client: client,
-            environment: environment,
-            account: PushDevice.Account(account),
-            device: LocalNotifications.shared.pushDevice,
-            dependencies: .init(
-                settings: { [weak settings] in settings?.settings ?? NotificationSettings() },
-                isAuthorized: { await LocalNotifications.shared.requestAuthorization() },
-                onActiveChange: { [weak settings] isActive in
-                    settings?.isPushActive = isActive
-                    LocalNotifications.shared.scheduleRefresh()
-                }
-            )
-        )
-        // It starts from the last launch's registration, before any change.
-        settings.isPushActive = push.isActive
-        return push
-    }
-
-    func sendTestPush() async -> PushTestState {
-        guard let push else { return .failed(detail: nil) }
-        do {
-            try await push.sendTest()
-            return .sent
-        } catch {
-            return .failed(detail: error.detail ?? error.message)
-        }
     }
 
     /// The foreground chat watch announces changes. A concurrent watch event

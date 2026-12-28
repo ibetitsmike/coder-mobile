@@ -118,10 +118,9 @@ final class RefreshHarness {
     let start = Date()
     var permitted = true
     var alerts: [(LocalAlert, String)] = []
-    var push = false
     lazy var worker = NotificationRefresh(
         defaults: defaults, authorized: { [unowned self] in permitted },
-        post: { [unowned self] in alerts.append(($0, $1)) }, confirmedPush: { [unowned self] _ in push }
+        post: { [unowned self] in alerts.append(($0, $1)) }
     )
 
     init() async throws {
@@ -183,9 +182,6 @@ struct NotificationRefreshTests {
         #expect(await h.next() == nil)
         let a = try h.add("one.test", .init(finishedTurns: true))
         let b = try h.add("two.test", .init(finishedTurns: true, interval: .thirtyMinutes))
-        h.push = true
-        #expect(await h.next() == nil)
-        h.push = false
         h.permitted = false
         #expect(await h.next() == nil)
         h.permitted = true
@@ -226,16 +222,16 @@ struct NotificationRefreshTests {
         #expect(h.app.accountSession?.externalRoute == .agents)
     }
 
-    @Test func confirmedPushChecksOnlyTheOptedInInbox() async throws {
+    @Test func questionsOnlyStillAsksTheInbox() async throws {
         let h = try await RefreshHarness()
         try h.add("one.test", .init(questions: true))
         let signedOut = try h.add("two.test", .init(buildFailures: true))
         h.app.auth.accounts.markSignedOut(signedOut.deployment)
-        h.push = true
         _ = await h.next()
         #expect(await h.run(900))
         let requests = await h.server.requests
         #expect(requests.map { $0.url?.absoluteString } == [
+            "https://one.test/api/v2/chats?limit=50&offset=0&q=archived%3Afalse+source%3Acreated_by_me",
             "https://one.test/api/v2/notifications/inbox?templates=\(Notifier.agentMessageTemplate)&read_status=unread"
         ])
     }

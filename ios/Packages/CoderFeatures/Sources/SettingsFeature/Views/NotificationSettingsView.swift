@@ -26,9 +26,8 @@ public struct NotificationSettingsView: View {
             } header: {
                 SectionLabel(L10n.string("notifications.notify_me_when")).padding(.horizontal, -16)
             } footer: {
-                footer(L10n.string(model.isPushActive ? "notifications.delivery.server" : "notifications.delivery"))
+                footer(L10n.string("notifications.delivery"))
             }
-            if model.isPushActive { testSection }
             Section {
                 toggle(\.workingChats, icon: Image(systemName: "platter.filled.top.iphone").font(.system(size: 20)).foregroundStyle(CoderColor.contentSecondary).frame(width: 24), title: "notifications.working", caption: nil)
             } footer: {
@@ -85,33 +84,6 @@ public struct NotificationSettingsView: View {
         }
     }
 
-    private var testSection: some View {
-        Section {
-            Button {
-                Task { await model.sendTest() }
-            } label: {
-                HStack {
-                    Text(L10n.string("notifications.test"))
-                        .coderTextStyle(.rowTitle)
-                        .foregroundStyle(CoderColor.contentPrimary)
-                    Spacer()
-                    if model.pushTest == .sending { ProgressView() }
-                }
-            }
-            .disabled(model.pushTest == .sending)
-            .surfaceListRow(minHeight: 50)
-        } footer: {
-            switch model.pushTest {
-            case .sent:
-                footer(L10n.string("notifications.test.sent"))
-            case .failed(let detail):
-                footer([L10n.string("notifications.test.failed"), detail].compactMap { $0 }.joined(separator: "\n"), color: CoderColor.destructive)
-            case .idle, .sending:
-                EmptyView()
-            }
-        }
-    }
-
     private func toggle(
         _ keyPath: WritableKeyPath<NotificationSettings, Bool>,
         icon: some View,
@@ -144,9 +116,9 @@ public struct NotificationSettingsView: View {
         .surfaceListRow(minHeight: 50)
     }
 
-    private func footer(_ text: String, color: Color = CoderColor.contentSecondary) -> some View {
+    private func footer(_ text: String) -> some View {
         Text(text)
             .coderTextStyle(.caption)
-            .foregroundStyle(color)
+            .foregroundStyle(CoderColor.contentSecondary)
     }
 }

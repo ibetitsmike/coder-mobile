@@ -3,7 +3,7 @@ import Testing
 @testable import CoderAPI
 import CoderModels
 
-@Suite("Inbox notification and APNs device request builders")
+@Suite("Inbox notification request builders")
 struct NotificationsRequestTests {
     let base = "https://coder.example.com"
     let templateA = "11111111-1111-4111-8111-111111111111"
@@ -66,28 +66,5 @@ struct NotificationsRequestTests {
         expectGolden(request, method: "PUT", url: "\(base)/api/v2/notifications/inbox/mark-all-as-read")
         #expect(request.decoding == .empty)
         #expect(request.body == nil)
-    }
-
-    @Test("The server's APNs device routes send codersdk's fields and expect no body")
-    func apnsDevices() {
-        let token = String(repeating: "a1b2c3d4e5f60718293a4b5c6d7e8f90", count: 2)
-        let register = API.registerChatAPNsDevice(RegisterChatAPNsDeviceRequest(
-            deviceToken: token, environment: .sandbox, finishedTurns: true, questions: false, agentErrors: true, sound: false
-        ))
-        expectGolden(
-            register,
-            method: "POST",
-            url: "\(base)/api/v2/chats/fork/push/apns",
-            body: """
-            {"device_token":"\(token)","environment":"sandbox","finished_turns":true,"questions":false,"agent_errors":true,"sound":false}
-            """
-        )
-        #expect(register.decoding == .empty)
-        let delete = API.deleteChatAPNsDevice(ChatAPNsDeviceRequest(deviceToken: token))
-        expectGolden(delete, method: "DELETE", url: "\(base)/api/v2/chats/fork/push/apns", body: #"{"device_token":"\#(token)"}"#)
-        #expect(delete.decoding == .empty)
-        let test = API.testChatAPNsDevice(ChatAPNsDeviceRequest(deviceToken: token))
-        expectGolden(test, method: "POST", url: "\(base)/api/v2/chats/fork/push/apns/test", body: #"{"device_token":"\#(token)"}"#)
-        #expect(test.decoding == .empty)
     }
 }
