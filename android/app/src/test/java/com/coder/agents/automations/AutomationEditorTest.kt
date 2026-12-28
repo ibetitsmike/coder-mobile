@@ -414,6 +414,40 @@ class AutomationEditorTest {
         assertEquals(listOf("PATCH", "GET"), server.requests.map { it.method })
     }
 
+    @Test fun `a lost answer adopts an unchanged prompt before the next save`() = runTest {
+        val server = Server()
+        server.detailRow = row(name = "Old", prompt = "Original")
+        server.write = {
+            server.detailRow = row(name = "Old", prompt = "Changed elsewhere")
+            throw IOException("offline")
+        }
+        val editor = editEditor(server, backgroundScope)
+        editor.form = editor.form.copy(name = "New")
+        editor.save()
+        runCurrent()
+        assertEquals(SaveResult.NotYet, editor.result)
+
+        server.write = { row(name = "New", prompt = "Changed elsewhere").toString() }
+        editor.save()
+        runCurrent()
+        val writes = server.requests.filter { it.method == "PATCH" }
+        assertEquals(2, writes.size)
+        assertEquals("{\"name\":\"New\"}", body(writes.last()))
+    }
+
+    @Test fun `a saved edit without an owner cannot be restored`() = runTest {
+        val server = Server()
+        val original = automation(row())
+        val editor = AutomationEditor(
+            feed(server), server::send, backgroundScope, AutomationForm.of(original),
+            Edited(AutomationRef(original.organizationId, original.id), original.kind, original.enabled, original.ownerId),
+        )
+        val saved = JSONObject(editor.saved())
+        assertEquals(original.ownerId, saved.getJSONObject("original").getString("owner"))
+        saved.getJSONObject("original").remove("owner")
+        assertNull(AutomationEditor.restore(saved.toString(), feed(server), server::send, backgroundScope))
+    }
+
     @Test fun `an organization validation is a field only for a new form`() = runTest {
         val editServer = Server()
         editServer.detailRow = row()

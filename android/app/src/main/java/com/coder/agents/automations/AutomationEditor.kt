@@ -21,7 +21,7 @@ internal data class Edited(
     val kind: AutomationKind,
     val enabled: Boolean,
     // Needed for access invalidation when a restored edit has no Automation row.
-    val owner: String? = null,
+    val owner: String,
 )
 
 internal sealed interface SaveResult {
@@ -50,7 +50,9 @@ internal class AutomationEditor(
     start: AutomationForm,
     edited: Edited? = null,
 ) {
-    private var edited by mutableStateOf(edited)
+    var edited by mutableStateOf(edited)
+        private set
+    val creating: Boolean = edited == null
     private var starting by mutableStateOf(start)
     private val errorsState = mutableStateOf<Map<FormField, String>>(emptyMap())
 
@@ -106,13 +108,13 @@ internal class AutomationEditor(
                 val request = if (existing == null) requests.create(body) else requests.edit(existing.ref.id, body)
                 val answer = send(request)
                 val updated = decodeAutomation(JSONObject(answer)) ?: throw JSONException("Invalid automation")
-                saved(existing, body, updated)
+                saved(existing, snapshot, body, updated)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: HttpFailure) {
                 result = failed(existing, snapshot, body, e)
             } catch (_: Exception) {
-                result = uncertain(existing, body)
+                result = uncertain(existing, snapshot, body)
             }
         }
         job.invokeOnCompletion { saving = false }
@@ -121,6 +123,7 @@ internal class AutomationEditor(
 
     private fun saved(
         before: Edited?,
+        snapshot: AutomationForm,
         sent: JSONObject,
         updated: Automation,
     ) {
@@ -138,7 +141,36 @@ internal class AutomationEditor(
             updated.ownerId,
         )
         starting = AutomationForm.of(updated)
+        formState.value = reconcileForm(snapshot, sent, updated)
         result = SaveResult.Saved(updated, missing, before?.enabled == true && !updated.enabled)
+    }
+
+    // Keep local values only for fields included in the request. Other fields
+    // may have changed on the server while the answer was lost.
+    private fun reconcileForm(
+        snapshot: AutomationForm,
+        sent: JSONObject,
+        updated: Automation,
+    ): AutomationForm {
+        val server = AutomationForm.of(updated)
+        val mode = if (sent.has("target_mode")) snapshot.mode else server.mode
+        return snapshot.copy(
+            organization = if (sent.has("organization_id")) snapshot.organization else server.organization,
+            name = if (sent.has("name")) snapshot.name else server.name,
+            prompt = if (sent.has("prompt")) snapshot.prompt else server.prompt,
+            schedule = if (sent.has("schedule_cron")) snapshot.schedule else server.schedule,
+            zone = if (sent.has("schedule_time_zone")) snapshot.zone else server.zone,
+            mode = mode,
+            model = if (mode == TargetMode.NewChat) {
+                if (sent.has("new_chat_model_config_id")) snapshot.model else server.model
+            } else snapshot.model,
+            project = if (mode == TargetMode.NewChat) {
+                if (sent.has("project_id")) snapshot.project else server.project
+            } else snapshot.project,
+            chat = if (mode == TargetMode.ExistingChat) {
+                if (sent.has("target_chat_id")) snapshot.chat else server.chat
+            } else snapshot.chat,
+        )
     }
 
     private fun refreshLater() {
@@ -224,10 +256,7 @@ internal class AutomationEditor(
     }
 
     private fun forgetAccess(edited: Edited) {
-        val owner = edited.owner ?: feed.version(edited.ref)?.ownerId ?: feed.rows.firstOrNull {
-            it.organizationId == edited.ref.organization && it.id == edited.ref.id
-        }?.ownerId
-        if (owner != null) feed.forgetAccess(owner, edited.ref.organization)
+        feed.forgetAccess(feed.pair(edited.owner, edited.ref.organization))
     }
 
     private suspend fun failed(
@@ -240,7 +269,7 @@ internal class AutomationEditor(
         if (failure.status == 400 && (failure.validations > 0 || failure.fields.isNotEmpty())) {
             return validationFailure(snapshot, before, failure)
         }
-        if (failure.status !in 400..499) return uncertain(before, sent)
+        if (failure.status !in 400..499) return uncertain(before, snapshot, sent)
         if (before == null && failure.status == 404) return SaveResult.Unavailable
         if (before != null) {
             val found = readAutomationAgain(feed, before.ref)
@@ -259,6 +288,7 @@ internal class AutomationEditor(
 
     private suspend fun uncertain(
         before: Edited?,
+        snapshot: AutomationForm,
         sent: JSONObject,
     ): SaveResult {
         if (before == null) {
@@ -281,6 +311,7 @@ internal class AutomationEditor(
             updated.ownerId,
         )
         starting = AutomationForm.of(updated)
+        formState.value = reconcileForm(snapshot, sent, updated)
         if (missing.isNotEmpty()) return SaveResult.NotYet
         return SaveResult.Saved(updated, missing, before.enabled && !updated.enabled)
     }
@@ -305,7 +336,7 @@ internal class AutomationEditor(
                 .put("id", current.ref.id)
                 .put("kind", current.kind.name)
                 .put("enabled", current.enabled)
-                .apply { current.owner?.let { put("owner", it) } }
+                .put("owner", current.owner)
         } ?: JSONObject.NULL
         return JSONObject()
             .put("form", form.toJson())
@@ -329,7 +360,7 @@ internal class AutomationEditor(
                 val ref = AutomationRef(row.getString("organization"), row.getString("id"))
                 val kind = AutomationKind.entries.firstOrNull { it.name == row.getString("kind") }
                     ?: throw JSONException("Invalid automation kind")
-                val owner = row.stringOrNull("owner") ?: feed.version(ref)?.ownerId
+                val owner = row.getString("owner")
                 Edited(ref, kind, row.getBoolean("enabled"), owner)
             }
             val editor = AutomationEditor(feed, send, scope, restored, current)
