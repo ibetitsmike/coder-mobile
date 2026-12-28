@@ -107,6 +107,7 @@ class AutomationTextsTest {
         assertEquals("This version of the app does not know this kind of automation.",
             strings.getValue("automations_resume_unknown_kind"))
         assertEquals("You do not have permission", strings.getValue("automations_action_no_permission"))
+        assertEquals("Another automation is being saved", strings.getValue("automations_action_saving"))
         assertEquals("Morning does not exist any more.",
             strings.getValue("automations_report_gone").format("Morning"))
         assertEquals("The connection was lost. Morning is not paused.",

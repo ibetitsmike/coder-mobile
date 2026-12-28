@@ -47,6 +47,7 @@ import com.coder.agents.alerts.NotificationKind
 import com.coder.agents.alerts.backgroundMinutesKey
 import com.coder.agents.alerts.completionSoundKey
 import com.coder.agents.automations.ActResult
+import com.coder.agents.automations.AutomationEditor
 import com.coder.agents.automations.AutomationPage
 import com.coder.agents.automations.SaveResult
 import com.coder.agents.automations.AutomationRef
@@ -66,22 +67,34 @@ internal data class AutomationSaveNavigation(
     val ref: AutomationRef,
     val openPage: Boolean,
     val report: ActResult.SavedWithout?,
+    val keepPage: Boolean = false,
 )
 
 internal fun automationSaveNavigation(
     creating: Boolean,
     openedFromPage: Boolean,
     saved: SaveResult.Saved,
+    formVisible: Boolean = true,
 ): AutomationSaveNavigation {
     val report = if (saved.missing.isNotEmpty() || saved.paused) {
         ActResult.SavedWithout(saved.missing, saved.paused)
     } else null
+    val keepPage = !formVisible
     return AutomationSaveNavigation(
         ref = AutomationRef(saved.automation.organizationId, saved.automation.id),
-        openPage = creating || openedFromPage,
+        openPage = !keepPage && (creating || openedFromPage),
         report = report,
+        keepPage = keepPage,
     )
 }
+
+internal fun automationFormVisible(
+    editor: AutomationEditor?,
+    automationChatId: String?,
+    automation: AutomationRef?,
+): Boolean = editor != null && (
+    automationChatId == null || editor.edited?.ref == automation
+)
 
 private enum class SettingsRoute { General, Agents, Skills, Compaction, Mcp, Secrets, Notifications, Usage, Proxy, Voice, Schedule, News, Feedback }
 
@@ -108,19 +121,18 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
         if (feed != null && acts != null && forms != null) {
             val editor = forms.open
             val choices = forms.choices
-            if (editor != null && choices != null) {
-                val automation = editor.edited?.let { feed.version(it.ref) }
-                AutomationFormScreen(editor, choices, feed.organizations, automation, online,
-                    onClose = {
-                        forms.close()
-                        selection.automationForm = null
-                    })
-                LaunchedEffect(editor, editor.result) {
+            val formVisible = automationFormVisible(
+                editor, selection.automationChatId, selection.automation,
+            )
+            if (editor != null) {
+                LaunchedEffect(editor, editor.result, formVisible, selection.automation,
+                    selection.automationChatId) {
                     val saved = editor.result as? SaveResult.Saved ?: return@LaunchedEffect
                     val navigation = automationSaveNavigation(
                         creating = editor.creating,
                         openedFromPage = selection.automation != null,
                         saved = saved,
+                        formVisible = formVisible,
                     )
                     if (navigation.report == null) {
                         if (acts.results[navigation.ref]?.result is ActResult.SavedWithout) {
@@ -131,9 +143,19 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
                     }
                     forms.close()
                     selection.automationForm = null
-                    selection.automations = true
-                    selection.automation = if (navigation.openPage) navigation.ref else null
+                    if (!navigation.keepPage) {
+                        selection.automations = true
+                        selection.automation = if (navigation.openPage) navigation.ref else null
+                    }
                 }
+            }
+            if (formVisible && editor != null && choices != null) {
+                val automation = editor.edited?.let { feed.version(it.ref) }
+                AutomationFormScreen(editor, choices, feed.organizations, automation, online,
+                    onClose = {
+                        forms.close()
+                        selection.automationForm = null
+                    })
                 return
             }
             val ref = selection.automation
@@ -146,7 +168,8 @@ internal fun SettingsScreen(account: SignedIn, savedCount: Int, scroll: ScrollSt
                     }, projects = account.chats::projects)
                 }
                 AutomationScreen(page, acts, account.session, account.session.account.id,
-                    onBack = selection::backFromAutomation, onChat = onChat, onEdit = forms::edit)
+                    onBack = selection::backFromAutomation, onChat = onChat, onEdit = forms::edit,
+                    form = editor)
             } else {
                 AutomationsScreen(feed, acts, account.session, account.session.account.id, selection.automationsList,
                     onOpen = {

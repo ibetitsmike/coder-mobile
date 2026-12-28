@@ -223,6 +223,25 @@ class ChatSelectionTest {
         assertNull(restored.automationChatId)
     }
 
+    @Test fun `a linked page and its open form restore together`() {
+        val ref = AutomationRef("org", "auto")
+        val selection = ChatSelection().apply {
+            open("chat-1")
+            openAutomation(ref)
+            automationForm = "saved-form"
+        }
+        val saved = with(ChatSelection.saver) { SaverScope { true }.save(selection) }
+        val restored = ChatSelection.saver.restore(requireNotNull(saved))!!
+
+        assertEquals(ref, restored.automation)
+        assertEquals("chat-1", restored.automationChatId)
+        assertEquals("saved-form", restored.automationForm)
+        assertTrue(restored.automations)
+        restored.backFromAutomation()
+        assertEquals(HomeSection.Agents, restored.section)
+        assertEquals("chat-1", restored.chatId)
+    }
+
     @Test fun `back from a Settings automation returns to the automations list`() {
         val selection = ChatSelection().apply {
             section = HomeSection.Settings

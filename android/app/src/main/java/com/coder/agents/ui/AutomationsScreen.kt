@@ -275,6 +275,7 @@ internal fun AutomationsScreen(
         acts = acts,
         viewer = viewer,
         onEdit = onEdit,
+        form = forms?.open,
     )
 }
 
