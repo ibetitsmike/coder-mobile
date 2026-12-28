@@ -114,9 +114,9 @@ internal fun ScheduleSheet(model: ScheduleModel, row: Workspace, canEdit: Boolea
 @Composable
 internal fun ScheduleDayChips(
     selected: Set<DayOfWeek>,
+    modifier: Modifier = Modifier,
     available: Set<DayOfWeek> = DayOfWeek.entries.toSet(),
     enabled: Boolean = true,
-    modifier: Modifier = Modifier,
     onChange: (Set<DayOfWeek>) -> Unit,
 ) {
     FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -151,7 +151,7 @@ internal fun AutostartSection(form: AutostartForm, detail: Int, problem: Schedul
                 ValueRow(R.string.schedule_zone, form.zone, editable) { pickingZone = true }
             }
         }
-        if (shown) ScheduleDayChips(form.days, days, editable, fade) {
+        if (shown) ScheduleDayChips(form.days, modifier = fade, available = days, enabled = editable) {
             onEdit(form.copy(days = it))
         }
         problem?.let { ProblemText(it) }
@@ -222,10 +222,10 @@ internal fun ValueRow(
     title: Int,
     value: String?,
     enabled: Boolean,
+    modifier: Modifier = Modifier,
     selected: Boolean = false,
     loading: Boolean = false,
     showChevron: Boolean = false,
-    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     Row(

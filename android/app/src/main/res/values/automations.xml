@@ -155,7 +155,7 @@
     <string name="automations_form_days_and_time">Days and time</string>
     <string name="automations_form_custom">Custom</string>
     <string name="automations_form_expression">Expression</string>
-    <string name="automations_form_cron_placeholder">0 9 * * 1-5</string>
+    <string name="automations_form_cron_placeholder" tools:ignore="TypographyDashes">0 9 * * 1-5</string>
     <string name="automations_form_cron_help">Minute, hour, day of month, month and day of week. Runs must be at least five minutes apart.</string>
     <string name="automations_form_time">Time</string>
     <string name="automations_form_choose_zone">Choose a time zone</string>
