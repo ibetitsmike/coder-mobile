@@ -2312,6 +2312,25 @@ are in `shared/files/README.md`, the shared cases in
 - The hidden file goes away when the session ends. After a lost connection the
   agent keeps the session for some minutes first.
 
+**iOS**
+
+iOS has the read only page. Upload, new folder and delete follow. It differs in
+these points:
+
+- Each folder is a screen of its own, so the back swipe works. The title's menu
+  has the parent folders.
+- The session ends as soon as the app goes to the background, because iOS stops
+  the app before 30 seconds are over. An unfinished list starts again on return.
+- Text and pictures open in a viewer of the page and not in Quick Look. Its share
+  button would pass the block of an administrator, and it does not show unknown
+  endings or colors. Markdown is formatted up to 100,000 characters.
+- A download goes into a temporary file first. Then the system asks where to save
+  it. When the page was closed meanwhile, it asks on the next Files page of this
+  account. The file is deleted after that, when the account ends, and at the next
+  start of the app.
+- In the background a download has only the time that iOS gives, often about 30
+  seconds. After that it stops, and the page says so.
+
 **Left out:** editing, renaming, moving, permissions, search in files, deleting
 several entries, and devcontainers.
 

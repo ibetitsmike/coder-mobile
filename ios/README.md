@@ -128,6 +128,10 @@ where expected, and a new demo session starts from the fixtures. Run
 | `../handoff/` | The product and design specification |
 | `tools/` | Build scripts for bundled assets and device builds |
 
+The Files page of a workspace is in `WorkspacesFeature/Files`. It talks to the
+scripts in `../shared/files`, whose README describes the protocol. The debug
+screens `Debug-Files*` show it with sample data.
+
 Saved chats use `CoderAuth/SavedCopies`, `App/CopyAccess.swift`, and `ConversationFeature/Model/ChatCopy.swift`.
 
 The specification starts at `../handoff/README.md`; the behavior and design
