@@ -94,26 +94,19 @@ public final class Notifier {
         public var post: @MainActor (LocalAlert) -> Void
         /// Plays the completion sound in the app.
         public var chime: @MainActor () -> Void
-        /// True when this account's server pushed the chat alerts at that
-        /// time (`PushRegistration.pushes(at:)`). The notifier asks with the
-        /// time the turn ended, as push can turn on or off while an alert
-        /// waits for its label.
-        public var pushActive: @MainActor (Date) -> Bool
 
         public init(
             settings: @escaping @MainActor () -> NotificationSettings,
             isOnScreen: @escaping @MainActor (String) -> Bool,
             pendingInput: @escaping @Sendable (Chat) async -> PendingAlert?,
             post: @escaping @MainActor (LocalAlert) -> Void,
-            chime: @escaping @MainActor () -> Void = {},
-            pushActive: @escaping @MainActor (Date) -> Bool = { _ in false }
+            chime: @escaping @MainActor () -> Void = {}
         ) {
             self.settings = settings
             self.isOnScreen = isOnScreen
             self.pendingInput = pendingInput
             self.post = post
             self.chime = chime
-            self.pushActive = pushActive
         }
     }
 
@@ -135,7 +128,6 @@ public final class Notifier {
     private let dependencies: Dependencies
     private let defaults: UserDefaults
     private let memoryKey: String
-    private let schedule: NotificationSchedule
     /// How long an alert waits for the turn's generated label and title,
     /// which the server writes after the status change
     /// (`chatd.go:2196-2235`).
@@ -164,7 +156,6 @@ public final class Notifier {
         self.defaults = defaults
         self.labelWait = labelWait
         self.saveDelay = saveDelay
-        schedule = NotificationSchedule(scope: scope, defaults: defaults)
         memoryKey = "notifications.\(scope).memory"
         memory = defaults.data(forKey: memoryKey).flatMap { try? JSONDecoder().decode(AlertMemory.self, from: $0) } ?? AlertMemory()
     }
@@ -234,8 +225,7 @@ public final class Notifier {
     private func candidate(_ chat: Chat) -> TurnOutcome? {
         guard let since = memory.since,
               let outcome = ChatAlertRules.snapshotOutcome(previous: memory.chats[chat.id], chat: chat, userID: userID, since: since),
-              !dependencies.isOnScreen(chat.id), !dependencies.pushActive(chat.updatedAt.date),
-              !schedule.wasPushed(at: chat.updatedAt.date) else { return nil }
+              !dependencies.isOnScreen(chat.id) else { return nil }
         return outcome
     }
 
@@ -419,23 +409,13 @@ public final class Notifier {
     private func post(_ chat: Chat, _ outcome: TurnOutcome, previousSummary: String?, live: Bool) async {
         guard !stopped else { return }
         let settings = dependencies.settings()
-        if dependencies.pushActive(chat.updatedAt.date) {
-            // The server pushes every chat alert, and a finished turn when
-            // either toggle is on. Only the chime for a turn it does not
-            // push stays local.
-            let pushed = settings.finishedTurns || settings.questions
-            if live, outcome == .finished, settings.completionSound, !pushed, !dependencies.isOnScreen(chat.id) {
-                dependencies.chime()
-            }
-            return
-        }
         let question = outcome == .finished && settings.questions ? await dependencies.pendingInput(chat) : nil
         guard !Task.isCancelled else { return }
         present(chat, outcome, previousSummary: previousSummary, live: live, question: question)
     }
 
     private func present(_ chat: Chat, _ outcome: TurnOutcome, previousSummary: String?, live: Bool, question: PendingAlert?) {
-        guard !stopped, !dependencies.pushActive(chat.updatedAt.date) else { return }
+        guard !stopped else { return }
         let settings = dependencies.settings()
         var alert: LocalAlert?
         if settings.questions, let question {

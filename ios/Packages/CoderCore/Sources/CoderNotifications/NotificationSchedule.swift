@@ -45,18 +45,6 @@ public struct NotificationSchedule {
         return id
     }
 
-    /// After switching servers a new notifier has no live PushRegistration.
-    /// Preserve the last confirmed window so it cannot replay a pushed turn.
-    func endedPush(start: Date, end: Date) {
-        guard identifier != nil else { return }
-        defaults.set([start, end], forKey: prefix + "pushWindow")
-    }
-
-    func wasPushed(at date: Date) -> Bool {
-        guard let window = defaults.array(forKey: prefix + "pushWindow") as? [Date], window.count == 2 else { return false }
-        return window[0] <= date && date < window[1]
-    }
-
     public func remove() {
         for key in ["enabled", "attempt", "retry", "identifier", "pushWindow", "memory", "questions", "finishedTurns", "buildFailures", "completionSound", "interval"] {
             defaults.removeObject(forKey: prefix + key)
