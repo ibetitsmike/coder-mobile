@@ -437,7 +437,7 @@ private enum class ScheduleChoice { Days, Custom }
 @Composable
 private fun AutomationUnknownTargetFields() {
     ScheduleSection(R.string.automations_form_target, null) {
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.automations_unknown_target), style = CoderTheme.type.body)
             Text(
                 stringResource(R.string.automations_form_unknown_target_locked),
@@ -741,20 +741,22 @@ private fun AutomationChatRow(chat: ChatSummary, selected: Boolean, enabled: Boo
 private fun AutomationEventDetails(automation: Automation?) {
     if (automation == null) return
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(stringResource(R.string.automations_event), Modifier.semantics { heading() },
-            style = CoderTheme.type.listTitle)
-        Text(automationScheduleLine(automation), style = CoderTheme.type.body)
+        ScheduleSection(R.string.automations_event, null) {
+            Text(automationScheduleLine(automation), Modifier.padding(horizontal = 4.dp), style = CoderTheme.type.body)
+        }
         ScheduleSection(R.string.automations_target, null) {
-            when (val target = automation.target) {
-                is AutomationTarget.NewChat -> Text(stringResource(R.string.automations_new_chat), style = CoderTheme.type.body)
-                is AutomationTarget.ExistingChat -> Text(
-                    if (target.readable) target.title else stringResource(R.string.automations_cannot_see_chat),
-                    style = CoderTheme.type.body,
-                )
-                AutomationTarget.Unknown -> Text(stringResource(R.string.automations_unknown_target), style = CoderTheme.type.body)
+            Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                when (val target = automation.target) {
+                    is AutomationTarget.NewChat -> Text(stringResource(R.string.automations_new_chat), style = CoderTheme.type.body)
+                    is AutomationTarget.ExistingChat -> Text(
+                        if (target.readable) target.title else stringResource(R.string.automations_cannot_see_chat),
+                        style = CoderTheme.type.body,
+                    )
+                    AutomationTarget.Unknown -> Text(stringResource(R.string.automations_unknown_target), style = CoderTheme.type.body)
+                }
+                Text(stringResource(R.string.automations_form_event_locked), style = CoderTheme.type.bodySmall,
+                    color = CoderTheme.colors.contentSecondary)
             }
-            Text(stringResource(R.string.automations_form_event_locked), style = CoderTheme.type.bodySmall,
-                color = CoderTheme.colors.contentSecondary)
         }
     }
 }
