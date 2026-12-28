@@ -103,7 +103,8 @@ internal fun AgentSections(feed: WorkspaceDetailFeed, workspace: Workspace, agen
 }
 
 internal fun filesRowVisible(available: Boolean, agent: WorkspaceAgent): Boolean =
-    available && agent.status == "connected" && agent.parentId == null
+    available && agent.status == "connected" && agent.parentId == null &&
+        "web_terminal" in agent.displayApps
 
 @Composable
 internal fun AgentApps(feed: WorkspaceDetailFeed, workspace: Workspace, agent: WorkspaceAgent,
