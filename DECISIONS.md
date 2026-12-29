@@ -2769,3 +2769,12 @@ on (#355). This is the rule for both apps. Android already did it.
 - Turning the lock off changes only new notifications.
 - A notification that is just being shown as a banner when the lock is turned on
   can still be read until it goes.
+
+### P95 Android: the browser sign-in checks who answered (2026-12-29)
+
+- An OAuth server can name itself in its answer (`iss`, RFC 9207). When the
+  answer has a name, it must be the one that the deployment gave in its metadata,
+  or the address the user typed. Otherwise the app sends the code nowhere and says
+  that the sign-in was cancelled.
+- When the metadata says that the server always names itself, an answer without a
+  name is refused too.
