@@ -88,7 +88,14 @@ struct WorkspaceParameterFieldView: View {
             field(TextField(row.title, text: text, prompt: prompt).keyboardType(.numbersAndPunctuation))
         case .dropdown(let options):
             // The web's select trigger: a field showing the option's name.
-            Menu {
+            let selected = options.first { $0.value.value == row.rawValue }?.name
+            ParameterMenuField(
+                title: row.title,
+                text: selected ?? (row.placeholder.isEmpty ? L10n.string("parameters.selectOption") : row.placeholder),
+                isPlaceholder: selected == nil,
+                accessibilityValue: row.value,
+                disabled: row.disabled
+            ) {
                 Picker(row.title, selection: Binding(
                     get: { row.rawValue },
                     set: { form.setValue($0, for: row.name) }
@@ -99,26 +106,7 @@ struct WorkspaceParameterFieldView: View {
                 }
                 .pickerStyle(.inline)
                 .labelsHidden()
-            } label: {
-                HStack(spacing: CoderMetrics.space8) {
-                    let selected = options.first { $0.value.value == row.rawValue }?.name
-                    Text(verbatim: selected ?? (row.placeholder.isEmpty ? L10n.string("parameters.selectOption") : row.placeholder))
-                        .foregroundStyle(selected == nil ? CoderColor.contentSecondary : CoderColor.contentPrimary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    Image(systemName: "chevron.up.chevron.down")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(CoderColor.contentSecondary)
-                        .accessibilityHidden(true)
-                }
-                // The disabled button already dims its label.
-                .modifier(ParameterFieldChrome(disabled: false))
-                .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
-            .menuOrder(.fixed)
-            .disabled(row.disabled)
-            .accessibilityLabel(row.title)
-            .accessibilityValue(row.value)
         case .radio(let options):
             VStack(alignment: .leading, spacing: CoderMetrics.space4) {
                 ForEach(options, id: \.value.value) { option in
