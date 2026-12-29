@@ -9,6 +9,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import androidx.work.await
 import androidx.work.workDataOf
 import com.coder.agents.R
 import com.coder.agents.auth.SessionExpired
@@ -20,10 +21,12 @@ import com.coder.agents.workspaces.WorkspaceBuilds
 import com.coder.agents.workspaces.actions
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.withTimeout
 
 internal val retryingWorkspaces = ConcurrentHashMap.newKeySet<String>()
 
-internal fun enqueueRetry(context: Context, intent: Intent, key: String) {
+internal suspend fun enqueueRetry(context: Context, intent: Intent, key: String) {
     val account = intent.getStringExtra(alertAccountExtra)
     val workspace = intent.getStringExtra(alertWorkspaceExtra)
     val build = intent.getStringExtra(alertBuildExtra)
@@ -38,8 +41,18 @@ internal fun enqueueRetry(context: Context, intent: Intent, key: String) {
             alertTagExtra to tag,
         ))
         .build()
-    WorkManager.getInstance(context).enqueueUniqueWork(key, ExistingWorkPolicy.KEEP, request)
-    AlertNotifications(context, "").updateActive(tag, R.string.notify_retrying)
+    val stored = try {
+        val operation = WorkManager.getInstance(context).enqueueUniqueWork(key, ExistingWorkPolicy.KEEP, request)
+        withTimeout(8_000) { operation.await() }
+        true
+    } catch (_: TimeoutCancellationException) {
+        false
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        false
+    }
+    AlertNotifications(context, "").updateActive(tag, if (stored) R.string.notify_retrying else R.string.notify_retry_failed)
 }
 
 internal suspend fun retryBuild(builds: WorkspaceBuilds, workspace: String, build: String): ActionResult {
@@ -47,8 +60,7 @@ internal suspend fun retryBuild(builds: WorkspaceBuilds, workspace: String, buil
         val pending = builds.interrupted().firstOrNull {
             it.workspace == workspace && it.action == WorkspaceAction.Retry
         }
-        if (pending != null) {
-            builds.resume(pending, found = {}, refresh = {})
+        if (pending != null && builds.resume(pending, found = {}, refresh = {})) {
             ActionResult.Sent
         } else {
             val row = builds.workspace(workspace)

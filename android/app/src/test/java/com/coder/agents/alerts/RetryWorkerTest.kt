@@ -105,10 +105,17 @@ class RetryWorkerTest {
         assertTrue(starts.all().isEmpty())
     }
 
+    @Test fun `a stale saved retry retries the notification build`() {
+        starts.put(PendingStart("w", WorkspaceAction.Retry, "v1", 7, "stop"))
+        assertEquals(ActionResult.Sent, retry())
+        assertEquals(listOf("stop", "start"), buildRequests().map(::transition))
+        assertTrue(starts.all().isEmpty())
+    }
+
     @Test fun `a saved retry overtaken by another build sends no build`() {
         starts.put(PendingStart("w", WorkspaceAction.Retry, "v1", 7, "stop"))
         latestBuild("other", 9, "start", "running", "running")
-        assertEquals(ActionResult.Sent, retry())
+        assertEquals(ActionResult.Outdated, retry())
         assertTrue(buildRequests().isEmpty())
     }
 

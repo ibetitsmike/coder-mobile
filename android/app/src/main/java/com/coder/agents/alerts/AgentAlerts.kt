@@ -44,7 +44,18 @@ class AlertReceiver : BroadcastReceiver() {
         val alerts = active
         if (alerts == null) {
             if (name == "retry") {
-                enqueueRetry(context, intent, key)
+                val result = goAsync()
+                scope.launch {
+                    try {
+                        enqueueRetry(context, intent, key)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        showDetachedResult(context, intent.getStringExtra(alertTagExtra), "retry", ActionResult.Failed)
+                    } finally {
+                        result.finish()
+                    }
+                }
                 return
             }
             if (name == "dismiss" ||
