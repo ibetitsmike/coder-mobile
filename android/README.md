@@ -81,10 +81,11 @@ and stays quiet when a notification already makes a sound.
 for each saved account in **Settings > Notifications**. Changing the interval
 does not request notification permission. Android may delay or skip checks.
 With network access and notifications allowed, the app compares recent
-owned chats and workspace builds against a quiet first snapshot. Changes
-between checks can be missed, and alerts from a check have no buttons. Live
-progress is a foreground feature: two seconds after the app leaves the screen,
-the notification of a working agent changes to **Was working at 14:32**. The
+owned chats and workspace builds against a quiet first snapshot. A turn that
+began and ended since the last check alerts when its chat was read before and is
+unread now. Alerts from a check have no buttons. Live progress is a foreground
+feature: two seconds after the app leaves the screen, the notification of a
+working agent changes to **Was working at 14:32**. The
 app does not use a push relay or hold a background socket open.
 
 **Buttons on notifications** (Stop, the answers, Reply and Retry) also work when
