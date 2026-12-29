@@ -41,6 +41,8 @@ private final class PageServiceFake {
     var listCallCount = 0
     var modelNameIDs: [String] = []
     var projectNameIDs: [String] = []
+    private var holdsAutomations = false
+    private var heldAutomations: [CheckedContinuation<Automation, APIError>] = []
 
     func service() -> AutomationsService {
         AutomationsService(
@@ -55,8 +57,33 @@ private final class PageServiceFake {
 
     func automation(_: AutomationRef) async throws -> Automation {
         automationCallCount += 1
+        if holdsAutomations {
+            return try await withCheckedThrowingContinuation {
+                (continuation: CheckedContinuation<Automation, APIError>) in
+                heldAutomations.append(continuation)
+            }
+        }
         guard let automationResult else { throw URLError(.badServerResponse) }
         return try automationResult.get()
+    }
+
+    func holdAutomations() {
+        holdsAutomations = true
+    }
+
+    var heldAutomationCount: Int {
+        heldAutomations.count
+    }
+
+    func releaseAutomation(_ result: Result<Automation, APIError>, at index: Int) {
+        guard heldAutomations.indices.contains(index) else { return }
+        let continuation = heldAutomations.remove(at: index)
+        switch result {
+        case .success(let row):
+            continuation.resume(returning: row)
+        case .failure(let error):
+            continuation.resume(throwing: error)
+        }
     }
 
     func list(_: String, _: AutomationFilter) async throws -> [Automation] {
@@ -84,6 +111,18 @@ private func makePageModel(_ fake: PageServiceFake, known: Automation? = nil) ->
         ref: AutomationRef(organizationID: pageOrganizationID, id: pageAutomationID),
         known: known, service: fake.service()
     )
+}
+
+private struct PageWaitTimeout: Error {}
+
+@MainActor
+private func waitForPage(_ condition: @escaping () async -> Bool) async throws {
+    let deadline = ContinuousClock.now + .seconds(5)
+    while true {
+        if await condition() { return }
+        guard ContinuousClock.now < deadline else { throw PageWaitTimeout() }
+        await Task.yield()
+    }
 }
 
 @MainActor
@@ -179,5 +218,43 @@ struct AutomationPageModelTests {
         await model.refresh()
         #expect(model.modelName == .missing && model.projectName == nil)
         #expect(fake.modelNameIDs.count == 1 && fake.projectNameIDs.count == 1)
+    }
+
+    @Test("An older page answer cannot replace a newer one") func overlappingPages() async throws {
+        let old = try pageAutomation(name: "old")
+        let new = try pageAutomation(name: "new")
+        let fake = PageServiceFake()
+        fake.holdAutomations()
+        let model = makePageModel(fake)
+        let first = Task { await model.refresh() }
+        try await waitForPage { fake.heldAutomationCount == 1 }
+        let second = Task { await model.refresh() }
+        try await waitForPage { fake.heldAutomationCount == 2 }
+
+        fake.releaseAutomation(.success(new), at: 1)
+        await second.value
+        fake.releaseAutomation(.success(old), at: 0)
+        await first.value
+
+        #expect(model.automation == new)
+    }
+
+    @Test("An older page failure cannot replace a newer answer") func overlappingPageFailure() async throws {
+        let new = try pageAutomation(name: "new")
+        let fake = PageServiceFake()
+        fake.holdAutomations()
+        let model = makePageModel(fake)
+        let first = Task { await model.refresh() }
+        try await waitForPage { fake.heldAutomationCount == 1 }
+        let second = Task { await model.refresh() }
+        try await waitForPage { fake.heldAutomationCount == 2 }
+
+        fake.releaseAutomation(.success(new), at: 1)
+        await second.value
+        fake.releaseAutomation(.failure(pageError(500)), at: 0)
+        await first.value
+
+        #expect(model.automation == new)
+        #expect(!model.failed)
     }
 }

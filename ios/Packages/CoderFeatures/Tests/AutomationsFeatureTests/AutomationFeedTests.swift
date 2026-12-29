@@ -141,6 +141,22 @@ private actor FakeAutomations {
             continuation.resume(throwing: error)
         }
     }
+
+    func releaseList(_ id: String, _ result: ListResult, at index: Int) {
+        guard var continuations = heldLists[id], continuations.indices.contains(index) else { return }
+        let continuation = continuations.remove(at: index)
+        if continuations.isEmpty {
+            heldLists[id] = nil
+        } else {
+            heldLists[id] = continuations
+        }
+        switch result {
+        case .success(let rows):
+            continuation.resume(returning: rows)
+        case .failure(let error):
+            continuation.resume(throwing: error)
+        }
+    }
 }
 
 private struct WaitTimeout: Error {}
@@ -324,5 +340,69 @@ struct AutomationFeedTests {
         #expect(feed.organizations.map(\.id) == [organizationA])
         #expect(feed.rows.map(\.name) == ["newer"])
         #expect(!feed.organizationsFailed)
+    }
+
+    @Test("An older list answer cannot replace a newer one") func overlappingLists() async throws {
+        let firstOrganization = try organization(organizationA, name: "First")
+        let old = try automation(name: "old")
+        let new = try automation(name: "new")
+        let fake = FakeAutomations()
+        await fake.setOrganizations(.success([firstOrganization]))
+        await fake.holdLists()
+        let feed = await makeFeed(fake)
+        let first = Task { await feed.refresh() }
+        try await waitUntil { await fake.heldListCount[organizationA] == 1 }
+        let second = Task { await feed.refresh() }
+        try await waitUntil { await fake.heldListCount[organizationA] == 2 }
+
+        await fake.releaseList(organizationA, .success([new]), at: 1)
+        await second.value
+        await fake.releaseList(organizationA, .success([old]), at: 0)
+        await first.value
+
+        #expect(feed.rows.map(\.name) == ["new"])
+    }
+
+    @Test("An older list failure cannot replace a newer answer") func overlappingListFailure() async throws {
+        let firstOrganization = try organization(organizationA, name: "First")
+        let new = try automation(name: "new")
+        let fake = FakeAutomations()
+        await fake.setOrganizations(.success([firstOrganization]))
+        await fake.holdLists()
+        let feed = await makeFeed(fake)
+        let first = Task { await feed.refresh() }
+        try await waitUntil { await fake.heldListCount[organizationA] == 1 }
+        let second = Task { await feed.refresh() }
+        try await waitUntil { await fake.heldListCount[organizationA] == 2 }
+
+        await fake.releaseList(organizationA, .success([new]), at: 1)
+        await second.value
+        await fake.releaseList(organizationA, .failure(apiError(500)), at: 0)
+        await first.value
+
+        #expect(feed.rows.map(\.name) == ["new"])
+        #expect(feed.failedOrganizations.isEmpty)
+    }
+
+    @Test("A missing selected organization clears the selection") func missingSelectedOrganization() async throws {
+        let firstOrganization = try organization(organizationA, name: "First")
+        let secondOrganization = try organization(organizationB, name: "Second")
+        let firstRow = try automation(name: "first")
+        let secondRow = try automation(organizationB, name: "second")
+        let fake = FakeAutomations()
+        await fake.setOrganizations(.success([firstOrganization, secondOrganization]))
+        await fake.setList(.success([firstRow]), for: organizationA)
+        await fake.setList(.success([secondRow]), for: organizationB)
+        let feed = await makeFeed(fake)
+        feed.organizationID = organizationB
+        await feed.refresh()
+        #expect(feed.rows.map(\.name) == ["second"])
+
+        await fake.setOrganizations(.success([firstOrganization]))
+        await feed.refresh()
+
+        #expect(feed.organizationID == nil)
+        #expect(feed.rows.map(\.name) == ["first"])
+        #expect(feed.isLoaded)
     }
 }

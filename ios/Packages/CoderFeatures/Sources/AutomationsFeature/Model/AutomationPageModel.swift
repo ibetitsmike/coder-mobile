@@ -13,6 +13,8 @@ public final class AutomationPageModel {
     @ObservationIgnored private let ref: AutomationRef
     @ObservationIgnored private let service: AutomationsService
     @ObservationIgnored private var namesTarget: AutomationTarget?
+    @ObservationIgnored private var refreshCount = 0
+    @ObservationIgnored private var acceptedNumber = 0
 
     public private(set) var automation: Automation?
     public private(set) var failed = false
@@ -28,33 +30,38 @@ public final class AutomationPageModel {
     }
 
     public func refresh() async {
+        refreshCount += 1
+        let number = refreshCount
         guard !isGone else { return }
         do {
             let loaded = try await service.automation(ref)
             guard !Task.isCancelled else { return }
-            await adopt(loaded)
+            await adopt(loaded, number: number)
         } catch {
             guard !Task.isCancelled, !isAutomationCancellation(error) else { return }
             guard (error as? APIError)?.status == 404 else {
+                guard accept(number) else { return }
                 failed = true
                 return
             }
-            await loadMissing()
+            await loadMissing(number: number)
         }
     }
 
-    private func loadMissing() async {
+    private func loadMissing(number: Int) async {
         do {
             let rows = try await service.list(ref.organizationID, AutomationFilter())
             guard !Task.isCancelled else { return }
             if let row = rows.first(where: { $0.id == ref.id }) {
-                await adopt(row)
+                await adopt(row, number: number)
             } else {
+                guard accept(number) else { return }
                 isGone = true
                 failed = false
             }
         } catch {
             guard !Task.isCancelled, !isAutomationCancellation(error) else { return }
+            guard accept(number) else { return }
             if (error as? APIError)?.status == 404 {
                 isUnavailable = true
                 failed = false
@@ -64,7 +71,14 @@ public final class AutomationPageModel {
         }
     }
 
-    private func adopt(_ loaded: Automation) async {
+    private func accept(_ number: Int) -> Bool {
+        guard number > acceptedNumber else { return false }
+        acceptedNumber = number
+        return true
+    }
+
+    private func adopt(_ loaded: Automation, number: Int) async {
+        guard accept(number) else { return }
         if namesTarget != loaded.target {
             modelName = nil
             projectName = nil

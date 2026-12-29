@@ -14,6 +14,8 @@ func isAutomationCancellation(_ error: any Error) -> Bool {
 public final class AutomationFeed {
     @ObservationIgnored let service: AutomationsService
     @ObservationIgnored private var generation = 0
+    @ObservationIgnored private var refreshCount = 0
+    @ObservationIgnored private var organizationsNumber = 0
     private var hasReadOrganizations = false
 
     public private(set) var organizations: [Organization] = []
@@ -42,6 +44,7 @@ public final class AutomationFeed {
         var rows: [Automation]
         var failed: Bool
         var isMissing: Bool
+        var number: Int
     }
 
     public var shownOrganizations: [Organization] {
@@ -89,16 +92,26 @@ public final class AutomationFeed {
     }
 
     public func refresh() async {
-        let start = generation
+        refreshCount += 1
+        let number = refreshCount
+        var start = generation
         let requestedFilter = filter
         let service = service
 
         do {
             let loaded = try await service.organizations()
-            guard generation == start, !Task.isCancelled else { return }
-            organizations = Self.sortedOrganizations(loaded)
-            hasReadOrganizations = true
-            organizationsFailed = false
+            guard !Task.isCancelled else { return }
+            if organizationsNumber < number {
+                guard generation == start else { return }
+                organizations = Self.sortedOrganizations(loaded)
+                organizationsNumber = number
+                hasReadOrganizations = true
+                organizationsFailed = false
+                if let selectedOrganizationID = organizationID, !organizations.contains(where: { $0.id == selectedOrganizationID }) {
+                    organizationID = nil
+                    start = generation
+                }
+            }
         } catch {
             guard generation == start, !Task.isCancelled else { return }
             if isAutomationCancellation(error) { return }
@@ -124,17 +137,24 @@ public final class AutomationFeed {
             }
             for await (id, result) in group {
                 guard generation == start, !Task.isCancelled else { return }
+                if let current = results[id], current.number >= number { continue }
                 switch result {
                 case .success(let rows):
-                    results[id] = Result(filter: requestedFilter, rows: rows, failed: false, isMissing: false)
+                    results[id] = Result(
+                        filter: requestedFilter, rows: rows, failed: false, isMissing: false, number: number
+                    )
                 case .failure(let error):
                     if isAutomationCancellation(error) { continue }
                     if (error as? APIError)?.status == 404 {
-                        results[id] = Result(filter: requestedFilter, rows: [], failed: false, isMissing: true)
+                        results[id] = Result(
+                            filter: requestedFilter, rows: [], failed: false, isMissing: true, number: number
+                        )
                     } else {
                         let previous = results[id]
                         let rows = previous?.filter == requestedFilter ? previous?.rows ?? [] : []
-                        results[id] = Result(filter: requestedFilter, rows: rows, failed: true, isMissing: false)
+                        results[id] = Result(
+                            filter: requestedFilter, rows: rows, failed: true, isMissing: false, number: number
+                        )
                     }
                 }
             }
