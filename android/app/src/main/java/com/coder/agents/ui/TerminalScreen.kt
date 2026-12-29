@@ -200,7 +200,7 @@ private fun Context.copyTerminalText(text: String) {
     getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(null, text))
 }
 
-private fun Context.clipboardText(): String? {
+internal fun Context.clipboardText(): String? {
     val clip = getSystemService(ClipboardManager::class.java).primaryClip ?: return null
     if (clip.itemCount == 0) return null
     return clip.getItemAt(0).coerceToText(this)?.toString()?.takeIf { it.isNotEmpty() }

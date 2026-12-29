@@ -1,5 +1,11 @@
 [
   {
+    "number": 15,
+    "date": "2026-12-29",
+    "text": "Sign in with a session token when the browser sign-in does not work or your deployment has no OAuth.",
+    "try": "Add a deployment and tap Use a Session Token."
+  },
+  {
     "number": 14,
     "date": "2026-12-29",
     "text": "Answer, stop an agent or retry a build from its notification, also when the app is closed. If it fails, the notification says so.",

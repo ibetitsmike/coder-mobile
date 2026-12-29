@@ -132,6 +132,58 @@ class OAuthTest {
         }
     }
 
+    @Test fun `a pasted token loads its user and survives a restart without a client`() = runBlocking<Unit> {
+        val requests = mutableListOf<Request>()
+        val api = oauth { requests.add(it); 200 to """{"id":"abc","username":"tester"}""" }
+        val pasted = api.paste(origin, "id-secret")
+        assertEquals("GET /api/v2/users/me", requests.single().let { "${it.method} ${it.url.encodedPath}" })
+        assertEquals("Bearer id-secret", requests.single().header("Authorization"))
+        val restored = Account.decode(JSONObject(pasted.encode().toString()))
+        assertEquals("abc", restored.id)
+        assertEquals("id-secret", restored.tokens.access)
+        assertNull(restored.tokens.refresh)
+        assertEquals("${origin}api/v2/users/logout", restored.revokeUrl.toString())
+        // An OAuth account must keep its refresh token, or it would sign out at the first 401.
+        assertThrows(JSONException::class.java) { Account.decode(account.encode().apply { remove("refresh_token") }) }
+    }
+
+    @Test fun `a pasted token ends its session at the first 401 without a refresh`() = runBlocking {
+        val requests = mutableListOf<String>()
+        var saves = 0
+        val api = oauth { request ->
+            requests.add(request.url.encodedPath)
+            if (requests.size == 1) 200 to """{"id":"abc","username":"tester"}""" else 401 to "{}"
+        }
+        val session = Session(api.paste(origin, "id-secret"), api) { assertNull(it); saves++ }
+        assertThrows(SessionExpired::class.java) { runBlocking { session.get(origin.resolve("/api/v2/chats")!!) } }
+        assertEquals(listOf("/api/v2/users/me", "/api/v2/chats"), requests)
+        assertEquals(1, saves)
+    }
+
+    @Test fun `signing out of a pasted token logs it out and accepts that it was gone`() = runBlocking {
+        for (status in listOf(200, 401, 500)) {
+            val requests = mutableListOf<Request>()
+            val api = oauth { request ->
+                requests.add(request)
+                if (requests.size == 1) 200 to """{"id":"abc","username":"tester"}""" else status to "{}"
+            }
+            var removed = false
+            val session = Session(api.paste(origin, "id-secret"), api) { removed = it == null }
+            val result = runCatching { session.signOut() }
+            assertEquals(status != 500, result.isSuccess)
+            assertTrue(removed)
+            assertEquals("POST /api/v2/users/logout", requests.last().let { "${it.method} ${it.url.encodedPath}" })
+            assertEquals("Bearer id-secret", requests.last().header("Authorization"))
+            assertEquals(0, (requests.last().body as FormBody).size)
+        }
+    }
+
+    @Test fun `pasted text is trimmed and must fit in a header`() {
+        assertEquals("id-secret", sessionToken("  id-secret\n"))
+        for (text in listOf("", " \n", "two words", "tok\u00e9n", "a\nb")) assertNull(text, sessionToken(text))
+        assertEquals("${origin}cli-auth", tokenPage(origin).toString())
+    }
+
     @Test fun `two simultaneous rejections rotate once and sign-out revokes the replacement`() = runBlocking {
         val waiting = CountDownLatch(2)
         val rotations = AtomicInteger()

@@ -65,6 +65,18 @@ class DeploymentDiscoveryTest {
         assertEquals(Failed(Failure.Registration, host, version), discover(200 to build, 200 to noRegistration.toString()))
     }
 
+    @Test fun `a supported deployment takes a session token whatever its OAuth check says`() {
+        val origin = deploymentOrigin(host)
+        val disabled = JSONObject(build).put("oauth2_provider", false).toString()
+        assertEquals(origin, discover(200 to build, 200 to metadata).tokenOrigin)
+        assertEquals(origin, discover(200 to disabled).tokenOrigin)
+        assertEquals(origin, discover(200 to build, 429 to "{}").tokenOrigin)
+        assertEquals(origin, discover(200 to build).tokenOrigin)
+        assertNull(discover(200 to JSONObject(build).put("version", "v2.39.9").toString()).tokenOrigin)
+        assertNull(discover(200 to "{}").tokenOrigin)
+        assertNull(discover().tokenOrigin)
+    }
+
     @Test fun `a loopback issuer behind a tunnel keeps every endpoint on the entered HTTPS origin`() {
         val direct = discover(200 to build, 200 to metadata) as Discovery.Found
         for (issuer in listOf(loopback, "http://localhost:3000", "https://127.4.5.6", "http://[::1]:3000")) {
