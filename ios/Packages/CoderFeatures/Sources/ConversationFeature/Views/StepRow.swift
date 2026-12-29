@@ -96,6 +96,7 @@ struct StepRow<Icon: View, Label: View, Slot: View>: View {
         .foregroundStyle(CoderColor.contentSecondary)
         .padding(.vertical, StepRowMetrics.verticalPadding)
         .frame(minHeight: minHeight * scaledHeight / StepRowMetrics.minHeight)
+        .fixedSize(horizontal: false, vertical: true)
     }
 }
 

@@ -215,7 +215,7 @@ struct ReceiptSummary: Equatable {
             tally = Group.allCases.compactMap { group in counts[group].map { receiptCount($0.count, group.rawValue) } }
             failures = facts.count { $0.state == .failed }
             if failures > 0 { tally.append(L10n.format("receipt.failed", failures)) }
-            let positions = Dictionary(uniqueKeysWithValues: facts.enumerated().map { ($1.tool.id, $0) })
+            let positions = Dictionary(facts.enumerated().map { ($1.tool.id, $0) }, uniquingKeysWith: { first, _ in first })
             lines = Self.pick(facts, hasFailures: failures > 0, context: context)
                 .sorted { positions[$0.id]! < positions[$1.id]! }
         }

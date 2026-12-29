@@ -6,8 +6,8 @@ import UIKit
 @MainActor
 @Suite("Open steps card rows")
 struct StepRowHeightTests {
-    private func height(_ view: some View, insideReceipt: Bool) -> CGFloat {
-        UIHostingController(rootView: view.environment(\.insideReceipt, insideReceipt).environment(\.dynamicTypeSize, .large))
+    private func height(_ view: some View, insideReceipt: Bool, size: DynamicTypeSize = .large) -> CGFloat {
+        UIHostingController(rootView: view.environment(\.insideReceipt, insideReceipt).environment(\.dynamicTypeSize, size))
             .sizeThatFits(in: CGSize(width: 360, height: CGFloat.greatestFiniteMagnitude)).height
     }
 
@@ -49,10 +49,10 @@ struct StepRowHeightTests {
         let linked = ToolPresentation(
             icon: "wrench",
             label: "Linked call",
-            link: .chat(id: "chat"),
             errorMessage: "",
             status: .completed,
-            isError: false
+            isError: false,
+            link: .chat(id: "chat")
         )
         let linkedCard = ToolCardView(presentation: linked)
             .environment(\.openToolLink, OpenToolLinkAction { _ in })
@@ -61,5 +61,19 @@ struct StepRowHeightTests {
         #expect(height(ToolCardView(presentation: running), insideReceipt: true) == StepRowMetrics.minHeight)
         #expect(height(ToolCardView(presentation: diff), insideReceipt: true) == StepRowMetrics.minHeight)
         #expect(height(linkedCard, insideReceipt: true) == StepRowMetrics.minHeight)
+    }
+
+    @Test(arguments: [DynamicTypeSize.xSmall, .large, .xxLarge, .accessibility3])
+    func thoughtAndToolRowsHaveSameHeight(size: DynamicTypeSize) {
+        let call = ToolCardView(presentation: ToolPresentation(
+            icon: "wrench",
+            label: "Ran ls",
+            errorMessage: "",
+            status: .completed,
+            isError: false
+        ))
+        let thought = ThinkingDisclosure(text: "Ran ls", isStreaming: false, duration: nil, mode: .alwaysCollapsed)
+
+        #expect(height(call, insideReceipt: true, size: size) == height(thought, insideReceipt: true, size: size))
     }
 }

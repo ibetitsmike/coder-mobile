@@ -176,6 +176,15 @@ extension ReceiptSummaryTests {
         #expect(summary.lines.map(\.id) == ["command", "edit"])
     }
 
+    @Test func duplicateToolIDsDoNotCrashAndProduceLines() {
+        let command = MergedTool(id: "shared", name: "execute", args: .object(["command": .string("go test")]),
+                                 result: .object(["exit_code": .number(0)]), status: .completed)
+        let edit = MergedTool(id: "shared", name: "edit_files", args: .object(["files": .array([])]),
+                              result: .object([:]), status: .completed)
+        let summary = ReceiptSummary(tools: [command, edit], context: .init())
+        #expect(summary.lines.count == 2)
+    }
+
     @Test func computerActionsAndTimeouts() {
         let actions = (1...4).map { MergedTool(id: String($0), name: "computer", result: .object([:]), status: .completed) }
         let wait = MergedTool(id: "wait", name: "wait_agent", result: .object(["timed_out": .bool(true)]), status: .completed)

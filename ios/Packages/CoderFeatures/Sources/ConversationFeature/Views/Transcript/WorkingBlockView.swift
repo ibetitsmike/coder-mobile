@@ -190,6 +190,7 @@ private struct ReceiptLabel<Content: View>: View {
         .padding(.horizontal, StepRowMetrics.padding)
         .clipped()
         .padding(.horizontal, -StepRowMetrics.padding)
+        .padding(.horizontal, StepRowMetrics.padding)
         // Steps slide only once the card has its full height: the cell
         // takes a new height at once.
         .animation(

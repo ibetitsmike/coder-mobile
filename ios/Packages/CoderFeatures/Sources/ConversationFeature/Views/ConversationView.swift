@@ -1042,7 +1042,6 @@ struct LiveAssistantRow: View {
         }
         if insideReceipt {
             items
-                .frame(minHeight: 24, alignment: .top)
         } else {
             VStack(alignment: .leading, spacing: 12) {
                 items
