@@ -1,4 +1,5 @@
 import CoderAPI
+import CoderModels
 import Foundation
 
 /// The app-facing entry point for everything in docs/03: capability check,
@@ -32,20 +33,37 @@ public struct AuthService: Sendable {
         return try await startSession(tokens, deployment: capabilities.deployment, registration: capabilities.registration, onExpired: onExpired)
     }
 
+    /// The user a pasted token belongs to. Stores nothing, so a token the
+    /// server rejects leaves a live session to the deployment alone.
+    public func user(ofPastedToken token: String, on deployment: DeploymentID) async throws(APIError) -> User {
+        let client = APIClient(baseURL: deployment.baseURL, credentials: PastedToken(token: token), transport: transport)
+        return try await client.send(API.getAuthenticatedUser())
+    }
+
+    /// Stores a pasted token that `user(ofPastedToken:on:)` accepted and
+    /// starts its session (DECISIONS O18).
+    public func signIn(
+        pastedToken token: String,
+        on deployment: DeploymentID,
+        onExpired: @escaping @Sendable () async -> Void = {}
+    ) async throws(AuthFailure) -> SessionCredentials {
+        try await startSession(TokenSet(pasted: token), deployment: deployment, registration: nil, onExpired: onExpired)
+    }
+
     /// Stores a new sign-in's pair and makes its object the live one. "Add
     /// Deployment" or "Sign in again" over a live session retires the old
     /// object without revoking its grant.
     func startSession(
         _ tokens: TokenSet,
         deployment: DeploymentID,
-        registration: ClientRegistration,
+        registration: ClientRegistration?,
         onExpired: @escaping @Sendable () async -> Void
     ) async throws(AuthFailure) -> SessionCredentials {
         do { try vault.setTokens(tokens, for: deployment) } catch { throw .storage(String(describing: error)) }
         let session = SessionCredentials(
             deployment: deployment,
             tokens: tokens,
-            endpoint: TokenEndpoint(http: OAuth2HTTP(transport: transport), registration: registration),
+            endpoint: registration.map(tokenEndpoint),
             vault: vault,
             registry: sessions,
             onExpired: onExpired
@@ -61,13 +79,13 @@ public struct AuthService: Sendable {
         onExpired: @escaping @Sendable () async -> Void = {}
     ) -> SessionCredentials? {
         sessions.session(for: deployment) {
-            guard let registration = try? vault.registration(for: deployment),
-                  let tokens = try? vault.tokens(for: deployment)
-            else { return nil }
+            guard let tokens = try? vault.tokens(for: deployment) else { return nil }
+            let registration = tokens.isPasted ? nil : try? vault.registration(for: deployment)
+            guard tokens.isPasted || registration != nil else { return nil }
             return SessionCredentials(
                 deployment: deployment,
                 tokens: tokens,
-                endpoint: TokenEndpoint(http: OAuth2HTTP(transport: transport), registration: registration),
+                endpoint: registration.map(tokenEndpoint),
                 vault: vault,
                 registry: sessions,
                 onExpired: onExpired
@@ -94,9 +112,13 @@ public struct AuthService: Sendable {
         } else {
             tokens = try? vault.tokens(for: deployment)
         }
-        if let tokens, let registration = try? vault.registration(for: deployment) {
+        if let tokens {
             do {
-                try await TokenEndpoint(http: OAuth2HTTP(transport: transport), registration: registration).revoke(tokens)
+                if tokens.isPasted {
+                    try await logOut(tokens, deployment)
+                } else if let registration = try? vault.registration(for: deployment) {
+                    try await tokenEndpoint(registration).revoke(tokens)
+                }
             } catch {
                 result = .failure(error)
             }
@@ -107,4 +129,43 @@ public struct AuthService: Sendable {
         accounts.markSignedOut(deployment)
         return result
     }
+
+    private func tokenEndpoint(_ registration: ClientRegistration) -> TokenEndpoint {
+        TokenEndpoint(http: OAuth2HTTP(transport: transport), registration: registration)
+    }
+
+    /// Deletes a pasted token on the server, as `coder logout` does. A 401
+    /// means that it was already gone.
+    private func logOut(_ tokens: TokenSet, _ deployment: DeploymentID) async throws(AuthFailure) {
+        var request = URLRequest(url: deployment.baseURL.appending(path: "/api/v2/users/logout"))
+        request.httpMethod = "POST"
+        request.setValue("Bearer \(tokens.accessToken)", forHTTPHeaderField: "Authorization")
+        let (data, response) = try await OAuth2HTTP(transport: transport).send(request)
+        guard (200..<300).contains(response.statusCode) || response.statusCode == 401 else {
+            throw OAuth2HTTP.failure(status: response.statusCode, data: data)
+        }
+    }
+}
+
+/// Session tokens as the user pastes them.
+public enum SessionToken {
+    /// The page that creates and shows a token, the one `coder login` opens.
+    public static func pageURL(on deployment: DeploymentID) -> URL {
+        deployment.baseURL.appending(path: "/cli-auth")
+    }
+
+    /// The token without the space and line breaks a copy can bring along.
+    /// Nil for text that cannot be one and does not fit in a header.
+    public static func parse(_ text: String) -> String? {
+        let token = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !token.isEmpty, token.utf8.allSatisfy({ (0x21...0x7E).contains($0) }) else { return nil }
+        return token
+    }
+}
+
+private struct PastedToken: CredentialProvider {
+    let token: String
+
+    func accessToken() -> String { token }
+    func refreshedToken(after failedToken: String) throws -> String { throw AuthFailure.sessionExpired }
 }

@@ -28,6 +28,7 @@ public final class OnboardingFlowModel {
     public enum Route: Hashable, Sendable {
         case deploymentURL
         case found
+        case token
         case ready
     }
 
@@ -37,6 +38,12 @@ public final class OnboardingFlowModel {
     public private(set) var isSigningIn = false
     /// Shown inline on screen 03 after a failed sign-in.
     public private(set) var signInError: String?
+    /// The checked deployment that a session token can sign in to. Set as
+    /// soon as it is a supported Coder, also when its OAuth2 check then fails
+    /// (DECISIONS O18).
+    public private(set) var tokenAddress: DeploymentAddress?
+    /// Shown inline on the token screen.
+    public private(set) var tokenError: String?
     public private(set) var result: OnboardingResult?
     public var requireBiometry = false
     /// Screen 06's "Notify me when" toggles for the account just signed in.
@@ -118,6 +125,53 @@ public final class OnboardingFlowModel {
         path = urlPath
     }
 
+    public func showToken() {
+        guard tokenAddress != nil else { return }
+        tokenError = nil
+        path.append(.token)
+    }
+
+    /// The page on the deployment that creates and shows a session token.
+    public var tokenPageURL: URL? {
+        tokenAddress.flatMap { DeploymentID(baseURL: $0.baseURL) }.map(SessionToken.pageURL)
+    }
+
+    /// Signs in with a pasted session token. Nothing changes on the device
+    /// until the server accepted it.
+    public func signIn(token text: String) async {
+        guard let tokenAddress, let deployment = DeploymentID(baseURL: tokenAddress.baseURL), !isSigningIn else { return }
+        let host = tokenAddress.displayHost
+        guard let token = SessionToken.parse(text) else {
+            tokenError = L10n.string("token.error.invalid")
+            return
+        }
+        isSigningIn = true
+        tokenError = nil
+        defer { isSigningIn = false }
+
+        let user: User
+        do {
+            user = try await auth.user(ofPastedToken: token, on: deployment)
+        } catch {
+            tokenError = switch error {
+            case .unauthenticated, .http(status: 401, _, _): L10n.format("token.error.rejected", host)
+            default: Self.message(for: error, host: host)
+            }
+            return
+        }
+        let session: SessionCredentials
+        do {
+            session = try await auth.signIn(pastedToken: token, on: deployment, onExpired: { [onSessionExpired] in
+                await onSessionExpired(deployment)
+            })
+        } catch {
+            tokenError = SignInFailureMessage.message(for: error, host: host)
+            return
+        }
+        let previous = endPreviousSession(on: deployment)
+        complete(session, client: auth.apiClient(for: session), user: user, previous: previous)
+    }
+
     /// Opens the authentication sheet, exchanges the code, then loads the
     /// user (docs/03 sections 2.3 to 2.6 and 5).
     public func signIn(present: @escaping WebAuthenticationPresenter) async {
@@ -137,12 +191,7 @@ public final class OnboardingFlowModel {
             return
         }
 
-        // New credentials must never be used with the previous user's preferences.
-        let previous = auth.accounts.account(for: capabilities.deployment)
-        if let previous {
-            auth.accounts.markSignedOut(capabilities.deployment)
-            onSessionEnded(previous)
-        }
+        let previous = endPreviousSession(on: capabilities.deployment)
         let client = auth.apiClient(for: session)
         let user: User
         do {
@@ -151,9 +200,20 @@ public final class OnboardingFlowModel {
             signInError = Self.message(for: error, host: host)
             return
         }
+        complete(session, client: client, user: user, previous: previous)
+    }
 
+    /// New credentials must never be used with the previous user's preferences.
+    private func endPreviousSession(on deployment: DeploymentID) -> SavedAccount? {
+        guard let previous = auth.accounts.account(for: deployment) else { return nil }
+        auth.accounts.markSignedOut(deployment)
+        onSessionEnded(previous)
+        return previous
+    }
+
+    private func complete(_ session: SessionCredentials, client: APIClient, user: User, previous: SavedAccount?) {
         let account = SavedAccount(
-            deployment: capabilities.deployment,
+            deployment: session.deployment,
             userID: user.id,
             username: user.username,
             name: user.name ?? "",
@@ -199,8 +259,11 @@ public final class OnboardingFlowModel {
 
     func check(_ address: DeploymentAddress) async -> ConnectFailureReport? {
         let probe = auth.makeProbe()
+        tokenAddress = nil
         do {
-            let capabilities = try await probe.run(baseURL: address.baseURL)
+            let identified = try await probe.identify(baseURL: address.baseURL)
+            tokenAddress = address
+            let capabilities = try await probe.capabilities(of: identified)
             self.capabilities = capabilities
             report = DeploymentCheckReport(capabilities, address: address)
             signInError = nil

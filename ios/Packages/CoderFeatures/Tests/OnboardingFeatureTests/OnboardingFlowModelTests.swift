@@ -166,6 +166,76 @@ struct OnboardingFlowModelTests {
         #expect(current.signedOut == false)
     }
 
+    @Test(arguments: [true, false])
+    func aPastedTokenSignsInWithAndWithoutOAuth(oauth: Bool) async throws {
+        let server = StubTransport()
+        try scriptHappyDeployment(server)
+        if !oauth { server.on("GET", "/.well-known/oauth-authorization-server", status: 404, json: "{}") }
+        server.on("GET", "/api/v2/users/me", status: 200, try Fixture.data("users-me"))
+        let flow = makeFlow(server: server)
+        await runCheck(flow.model)
+
+        flow.model.showToken()
+        #expect(flow.model.path == (oauth ? [.found, .token] : [.token]))
+        #expect(flow.model.tokenPageURL?.absoluteString == "http://127.0.0.1:3000/cli-auth")
+        await flow.model.signIn(token: " id-secret\n")
+
+        let request = try #require(server.requests.last)
+        #expect(request.url?.path() == "/api/v2/users/me")
+        #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer id-secret")
+        #expect(server.count("POST", "/oauth2/tokens") == 0)
+        #expect(flow.model.path.last == .ready)
+        #expect(flow.model.identity?.username == "jordan")
+        #expect(flow.accounts.current?.deployment == localDeployment)
+    }
+
+    @Test func aRejectedTokenKeepsTheSessionThatIsSignedIn() async throws {
+        let server = StubTransport()
+        try scriptHappyDeployment(server)
+        _ = scriptTokenAndUser(server)
+        var ended = 0
+        let flow = makeFlow(server: server, onSessionEnded: { _ in ended += 1 })
+        await runCheck(flow.model)
+        await signInThroughBrowser(flow.model)
+        let session = try #require(flow.model.result?.session)
+
+        flow.model.showToken()
+        server.on("GET", "/api/v2/users/me", status: 401, json: #"{"message":"API key is invalid."}"#)
+        await flow.model.signIn(token: "id-wrong")
+
+        #expect(flow.model.tokenError?.contains("did not accept") == true)
+        #expect(flow.model.path.last == .token)
+        #expect(flow.model.isSigningIn == false)
+        #expect(ended == 0)
+        #expect(flow.accounts.current?.signedOut == false)
+        #expect(try await session.accessToken() == "coder_access")
+    }
+
+    @Test func textThatIsNoTokenIsNotSent() async throws {
+        let server = StubTransport()
+        try scriptHappyDeployment(server)
+        let flow = makeFlow(server: server)
+        await runCheck(flow.model)
+        flow.model.showToken()
+        await flow.model.signIn(token: "not a token")
+        #expect(flow.model.tokenError != nil)
+        #expect(server.count("GET", "/api/v2/users/me") == 0)
+    }
+
+    @Test func aDeploymentThatIsUnreachableOrTooOldTakesNoToken() async throws {
+        let server = StubTransport()
+        try scriptHappyDeployment(server)
+        let flow = makeFlow(server: server)
+        await runCheck(flow.model)
+        #expect(flow.model.tokenAddress != nil)
+        server.on("GET", "/api/v2/buildinfo", status: 200, json: #"{"version":"v2.1.0","oauth2_provider":true}"#)
+        await runCheck(flow.model)
+        #expect(flow.model.tokenAddress == nil)
+        let unreachable = makeFlow(server: StubTransport())
+        await runCheck(unreachable.model)
+        #expect(unreachable.model.tokenAddress == nil)
+    }
+
     @Test func cancellingTheBrowserKeepsTheUserOnTheFoundScreen() async throws {
         let server = StubTransport()
         try scriptHappyDeployment(server)
