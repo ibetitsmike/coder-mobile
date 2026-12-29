@@ -175,7 +175,7 @@ class BackgroundChecksTest {
         val notifications = AlertNotifications(context, account.host)
         val working = ChatAlert(Turn("chat", "Example", ChatStatus.Running, Instant.EPOCH, null,
             NotificationKind.Working))
-        notifications.update(listOf(working), locked = false)
+        notifications.update(listOf(working), locked = false, changed = working)
         awaitWorkingAlert(present = true)
         status = "waiting"
         run()
