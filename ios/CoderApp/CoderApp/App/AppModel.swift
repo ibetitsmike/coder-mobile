@@ -78,6 +78,7 @@ final class SignedInSession: Identifiable {
     let agentPreferences: AgentPreferencesModel
     let defaultSchedule: DefaultScheduleModel
     let automations: AutomationFeed
+    let automationActs: AutomationActs
     let panelPreferences: PanelPreferences
     let notificationID: String
     let notifier: Notifier
@@ -196,6 +197,7 @@ final class SignedInSession: Identifiable {
             service: DefaultScheduleService.live(client: client), timeZone: WorkspaceScheduleModel.deviceTimeZone
         )
         automations = AutomationFeed(service: AutomationsService.live(client: client))
+        automationActs = AutomationActs(feed: automations)
         let chatActions = ChatActionsModel(
             cache: cache,
             service: .live(client: client),

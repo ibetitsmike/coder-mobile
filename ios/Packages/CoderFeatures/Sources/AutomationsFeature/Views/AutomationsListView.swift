@@ -6,26 +6,47 @@ import SwiftUI
 
 public struct AutomationsListView<Page: View>: View {
     @Bindable var feed: AutomationFeed
+    let acts: AutomationActs
     let userID: String
     let isOffline: Bool
+    let onOpenChat: (String) -> Void
     let page: (AutomationRef, Automation?) -> Page
     @State private var query = ""
     @State private var opened: AutomationRef?
+    @State private var question: AutomationQuestionAlert.AsAsked?
+    private let texts = AutomationTexts()
 
     public init(
         feed: AutomationFeed,
+        acts: AutomationActs,
         userID: String,
         isOffline: Bool,
+        onOpenChat: @escaping (String) -> Void,
         @ViewBuilder page: @escaping (AutomationRef, Automation?) -> Page
     ) {
         self.feed = feed
+        self.acts = acts
         self.userID = userID
         self.isOffline = isOffline
+        self.onOpenChat = onOpenChat
         self.page = page
     }
 
     public var body: some View {
-        List {
+        let reports = Array(acts.reports).sorted {
+            $0.value.name.localizedCaseInsensitiveCompare($1.value.name) == .orderedAscending
+        }
+        return List {
+            ForEach(reports, id: \.key) { entry in
+                let ref = entry.key
+                AutomationReportRow(
+                    report: entry.value,
+                    automation: feed.rows.first { $0.ref == ref },
+                    showsName: true,
+                    onOpenChat: onOpenChat,
+                    onDismiss: { acts.dismiss(ref) }
+                )
+            }
             if feed.isUnavailable {
                 ContentUnavailableView(
                     L10n.string("list.unavailable"),
@@ -57,20 +78,7 @@ public struct AutomationsListView<Page: View>: View {
                     if !rows.isEmpty {
                         Section {
                             ForEach(rows) { automation in
-                                Button {
-                                    opened = automation.ref
-                                } label: {
-                                    HStack(alignment: .top, spacing: CoderMetrics.space8) {
-                                        AutomationRowView(automation: automation, userID: userID, now: .now)
-                                        Spacer(minLength: 0)
-                                        Image(systemName: "chevron.right")
-                                            .font(.footnote.weight(.semibold))
-                                            .foregroundStyle(CoderColor.contentSecondary)
-                                    }
-                                    .contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain)
-                                .surfaceListRow()
+                                automationRow(automation)
                             }
                         } header: {
                             if feed.organizations.count > 1 {
@@ -119,6 +127,12 @@ public struct AutomationsListView<Page: View>: View {
             await feed.poll()
         }
         .refreshable { await feed.refresh() }
+        .modifier(AutomationQuestionAlert(
+            question: $question,
+            acts: acts,
+            userID: userID,
+            isUnsure: question.map { acts.unsureRuns.contains($0.automation.ref) } ?? false
+        ))
         .toolbar {
             if !feed.isUnavailable {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -150,6 +164,63 @@ public struct AutomationsListView<Page: View>: View {
         }
         .navigationDestination(item: $opened) { ref in
             page(ref, feed.rows.first { $0.ref == ref })
+        }
+    }
+
+    @ViewBuilder
+    private func automationRow(_ automation: Automation) -> some View {
+        let rows = actionRows(automation)
+        Button {
+            opened = automation.ref
+        } label: {
+            HStack(alignment: .top, spacing: CoderMetrics.space8) {
+                AutomationRowView(automation: automation, userID: userID, now: .now)
+                Spacer(minLength: 0)
+                if let act = acts.running[automation.ref] {
+                    ProgressView()
+                        .accessibilityLabel(texts.progress(act))
+                } else {
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(CoderColor.contentSecondary)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .surfaceListRow()
+        .contextMenu {
+            AutomationActionButtons(rows: rows) { act in choose(act, automation) }
+        }
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            if rows.first(where: { $0.act == .delete })?.isEnabled == true {
+                Button(texts.label(.delete), systemImage: "trash") {
+                    choose(.delete, automation)
+                }
+                .tint(CoderColor.destructive)
+            }
+        }
+    }
+
+    private func actionRows(_ automation: Automation) -> [AutomationActionRow] {
+        AutomationActionRow.rows(
+            for: automation,
+            access: feed.access(for: automation),
+            accessFailed: feed.accessFailed,
+            userID: userID,
+            isOffline: isOffline,
+            running: acts.running[automation.ref]
+        )
+    }
+
+    private func choose(_ act: AutomationAct, _ automation: Automation) {
+        switch act {
+        case .run:
+            question = AutomationQuestionAlert.AsAsked(kind: .run, automation: automation)
+        case .delete:
+            question = AutomationQuestionAlert.AsAsked(kind: .delete, automation: automation)
+        case .pause, .resume:
+            acts.start(automation, act)
         }
     }
 

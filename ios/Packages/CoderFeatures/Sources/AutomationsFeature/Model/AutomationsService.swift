@@ -6,6 +6,9 @@ public struct AutomationsService: Sendable {
     public var list: @Sendable (_ organizationID: String, AutomationFilter) async throws -> [Automation]
     public var authorize: @Sendable (AuthorizationRequest) async throws -> AuthorizationResponse
     public var automation: @Sendable (AutomationRef) async throws -> Automation
+    public var setEnabled: @Sendable (AutomationRef, Bool) async throws -> Automation
+    public var run: @Sendable (AutomationRef) async throws -> AutomationRun
+    public var delete: @Sendable (AutomationRef) async throws -> Void
     public var modelName: @Sendable (_ organizationID: String, _ modelID: String) async throws -> String?
     public var projectName: @Sendable (_ projectID: String) async throws -> String?
 
@@ -14,6 +17,9 @@ public struct AutomationsService: Sendable {
         list: @escaping @Sendable (String, AutomationFilter) async throws -> [Automation],
         authorize: @escaping @Sendable (AuthorizationRequest) async throws -> AuthorizationResponse,
         automation: @escaping @Sendable (AutomationRef) async throws -> Automation,
+        setEnabled: @escaping @Sendable (AutomationRef, Bool) async throws -> Automation,
+        run: @escaping @Sendable (AutomationRef) async throws -> AutomationRun,
+        delete: @escaping @Sendable (AutomationRef) async throws -> Void,
         modelName: @escaping @Sendable (String, String) async throws -> String?,
         projectName: @escaping @Sendable (String) async throws -> String?
     ) {
@@ -21,6 +27,9 @@ public struct AutomationsService: Sendable {
         self.list = list
         self.authorize = authorize
         self.automation = automation
+        self.setEnabled = setEnabled
+        self.run = run
+        self.delete = delete
         self.modelName = modelName
         self.projectName = projectName
     }
@@ -35,6 +44,17 @@ public struct AutomationsService: Sendable {
             authorize: { try await client.send(API.checkAuthorization($0)) },
             automation: { ref in
                 try await client.send(API.getAutomation(organizationID: ref.organizationID, id: ref.id))
+            },
+            setEnabled: { ref, isEnabled in
+                try await client.send(API.setAutomationEnabled(
+                    organizationID: ref.organizationID, id: ref.id, isEnabled: isEnabled
+                ))
+            },
+            run: { ref in
+                try await client.send(API.runAutomation(organizationID: ref.organizationID, id: ref.id))
+            },
+            delete: { ref in
+                _ = try await client.send(API.deleteAutomation(organizationID: ref.organizationID, id: ref.id))
             },
             modelName: { organizationID, modelID in
                 let response = try await client.send(API.getChatModels(organizationID: organizationID))

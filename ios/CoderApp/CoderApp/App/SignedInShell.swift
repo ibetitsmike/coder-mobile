@@ -832,24 +832,30 @@ struct SignedInShell: View {
         )
     }
 
+    private func openAutomationChat(_ chatID: String) {
+        selection = .agents
+        agentsPath = [.chat(chatID)]
+    }
+
     private var automationsPage: (() -> AnyView)? {
         guard session.experiments.contains(.chatAutomations), !session.isDemo else { return nil }
         return {
             AnyView(AutomationsListView(
                 feed: session.automations,
+                acts: session.automationActs,
                 userID: session.account.userID,
-                isOffline: session.agentsList.isOffline
+                isOffline: session.agentsList.isOffline,
+                onOpenChat: openAutomationChat
             ) { ref, known in
                 AutomationPageView(
                     feed: session.automations,
+                    acts: session.automationActs,
                     ref: ref,
                     known: known,
                     userID: session.account.userID,
-                    isOffline: session.agentsList.isOffline
-                ) { chatID in
-                    selection = .agents
-                    agentsPath = [.chat(chatID)]
-                }
+                    isOffline: session.agentsList.isOffline,
+                    onOpenChat: openAutomationChat
+                )
             })
         }
     }

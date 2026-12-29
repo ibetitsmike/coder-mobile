@@ -70,6 +70,9 @@ private actor FakeAutomations {
             list: { id, filter in try await self.list(id, filter) },
             authorize: { try await self.authorize($0) },
             automation: { _ in throw URLError(.badServerResponse) },
+            setEnabled: { _, _ in throw URLError(.badServerResponse) },
+            run: { _ in throw URLError(.badServerResponse) },
+            delete: { _ in throw URLError(.badServerResponse) },
             modelName: { _, _ in throw URLError(.badServerResponse) },
             projectName: { _ in throw URLError(.badServerResponse) }
         )
