@@ -12,6 +12,8 @@ import androidx.core.app.RemoteInput
 import com.coder.agents.AlertRoute
 import com.coder.agents.MainActivity
 import com.coder.agents.R
+import com.coder.agents.auth.Account
+import com.coder.agents.windowKey
 import com.coder.agents.chats.ChatStatus
 import com.coder.agents.chats.ChatSummary
 import com.coder.agents.conversation.PendingQuestion
@@ -20,6 +22,14 @@ import java.time.Instant
 import java.util.Date
 import java.util.UUID
 
+internal const val alertAccountExtra = "alert_account"
+internal const val alertChatExtra = "alert_chat"
+internal const val alertWorkspaceExtra = "alert_workspace"
+internal const val alertBuildExtra = "alert_build"
+internal const val alertTagExtra = "alert_tag"
+internal const val alertQuestionExtra = "alert_question"
+internal const val alertAnswerExtra = "alert_answer"
+
 internal sealed class Alert {
     abstract val id: String
     abstract val key: String
@@ -27,15 +37,17 @@ internal sealed class Alert {
     abstract val kind: NotificationKind
     abstract val title: String
     abstract val body: String?
+    open val error: Int? = null
 }
 
 internal data class ChatAlert(
     val turn: Turn,
     val question: PendingQuestion? = null,
     val plan: Boolean = false,
-    val error: Int? = null,
+    override val error: Int? = null,
     val step: String? = null,
     override val key: String = UUID.randomUUID().toString(),
+    val closed: Boolean = false,
 ) : Alert() {
     override val id = turn.id
     override val title = turn.title
@@ -44,7 +56,7 @@ internal data class ChatAlert(
         plan -> null
         else -> step ?: turn.body
     }
-    override val kind = if (question != null || plan) NotificationKind.NeedsYou else requireNotNull(turn.kind)
+    override val kind = if (closed || question != null || plan) NotificationKind.NeedsYou else requireNotNull(turn.kind)
     override val tag: String
         get() = if (kind == NotificationKind.Working) chatAlertKey(id) else key
 
@@ -53,15 +65,23 @@ internal data class ChatAlert(
     } else copy(turn = next)
 }
 
-internal class BuildAlert(val row: Workspace, val retry: Boolean) : Alert() {
+internal data class BuildAlert(
+    val row: Workspace,
+    val retry: Boolean,
+    override val error: Int? = null,
+    override val key: String = UUID.randomUUID().toString(),
+) : Alert() {
     override val id = row.alertId
     override val title = row.name
-    override val key = UUID.randomUUID().toString()
     override val kind = NotificationKind.Failures
     override val body = row.build.error?.trim()?.ifEmpty { null }
 }
 
-internal class AlertNotifications(private val context: Context, private val host: String) {
+internal class AlertNotifications(
+    private val context: Context,
+    private val host: String,
+    private val account: Account? = null,
+) {
     private val manager = context.getSystemService(NotificationManager::class.java)
     private val group = UUID.randomUUID().toString()
     private var grouped = false
@@ -94,7 +114,11 @@ internal class AlertNotifications(private val context: Context, private val host
         }
         if (finished.isEmpty()) return
         finished.forEach { manager.cancel(it.tag, it.id) }
-        if (finished.size == active.count { it.id == 1 }) manager.cancel(2)
+        cancelSummaryIfLast(active.count { it.id == 1 } - finished.size)
+    }
+
+    private fun cancelSummaryIfLast(remaining: Int) {
+        if (remaining == 0) manager.cancel(2)
     }
 
     fun cancelBackground(key: String) = manager.cancel(key, 3)
@@ -107,10 +131,54 @@ internal class AlertNotifications(private val context: Context, private val host
         } else manager.cancel(alert.tag, 1)
     }
 
-    private fun broadcast(key: String, action: String, mutable: Boolean = false): PendingIntent {
-        val intent = Intent(context, AlertReceiver::class.java).setAction("$key:$action")
-        return PendingIntent.getBroadcast(context, 0, intent,
-            if (mutable) PendingIntent.FLAG_MUTABLE else PendingIntent.FLAG_IMMUTABLE)
+    fun active(tag: String) = manager.activeNotifications.firstOrNull { it.id == 1 && it.tag == tag }?.notification
+
+    fun cancelActive(tag: String, replying: Boolean = false) {
+        val active = manager.activeNotifications
+        val current = active.firstOrNull { it.id == 1 && it.tag == tag } ?: return
+        val remaining = active.count { it.id == 1 } - 1
+        if (replying) {
+            val kind = NotificationKind.entries.firstOrNull { it.key == current.notification.channelId }
+            if (kind != null && allowed(kind)) {
+                // A reply gets one last silent update before Android removes it.
+                manager.notify(tag, 1, NotificationCompat.Builder(context, current.notification)
+                    .clearActions().setContentTitle(context.getString(R.string.app_name))
+                    .setSilent(true).setTimeoutAfter(1_000).build())
+            } else manager.cancel(tag, 1)
+        } else manager.cancel(tag, 1)
+        cancelSummaryIfLast(remaining)
+    }
+
+    fun updateActive(tag: String, text: Int, closed: Boolean = false) {
+        val notification = active(tag) ?: return
+        val value = context.getString(text)
+        val builder = NotificationCompat.Builder(context, notification).setOnlyAlertOnce(true)
+            .setContentText(value).setStyle(NotificationCompat.BigTextStyle().bigText(value))
+        if (closed) builder.clearActions()
+        manager.notify(tag, 1, builder.build())
+    }
+
+    private fun broadcast(alert: Alert, action: String, mutable: Boolean = false): PendingIntent {
+        val intent = Intent(context, AlertReceiver::class.java).setAction("${alert.key}:$action")
+        if (account != null) {
+            intent.putExtra(alertAccountExtra, account.windowKey).putExtra(alertTagExtra, alert.tag)
+            when (alert) {
+                is ChatAlert -> {
+                    intent.putExtra(alertChatExtra, alert.id)
+                    alert.question?.let { question ->
+                        intent.putExtra(alertQuestionExtra, question.id)
+                        if (action != "reply") action.toIntOrNull()?.let { index ->
+                            question.choices.getOrNull(index)?.let { text -> intent.putExtra(alertAnswerExtra, text) }
+                        }
+                    }
+                }
+                is BuildAlert -> intent.putExtra(alertWorkspaceExtra, alert.row.id)
+                    .putExtra(alertBuildExtra, alert.row.build.id)
+            }
+        }
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or
+            if (mutable) PendingIntent.FLAG_MUTABLE else PendingIntent.FLAG_IMMUTABLE
+        return PendingIntent.getBroadcast(context, 0, intent, flags)
     }
 
     private fun builder(alert: Alert) = NotificationCompat.Builder(context, alert.kind.key)
@@ -151,7 +219,7 @@ internal class AlertNotifications(private val context: Context, private val host
                 .setContentTitle(context.getString(R.string.app_name))
                 .setContentText(workingText ?: context.getString(alert.kind.title))
         } else {
-            val text = (alert as? ChatAlert)?.error?.let(context::getString) ?: workingText ?: alert.body
+            val text = alert.error?.let(context::getString) ?: workingText ?: alert.body
                 ?: context.getString(if (alert is ChatAlert && alert.plan) R.string.notify_plan_ready else when (alert.kind) {
                     NotificationKind.NeedsYou -> R.string.chat_row_requires_action
                     NotificationKind.Working -> if (alert is ChatAlert && alert.turn.status == ChatStatus.Interrupting) R.string.composer_interrupting else R.string.working
@@ -165,7 +233,7 @@ internal class AlertNotifications(private val context: Context, private val host
             manager.notify(alert.key, 3, notification.setAutoCancel(true).build())
             return
         }
-        notification.setDeleteIntent(broadcast(alert.key, "dismiss"))
+        notification.setDeleteIntent(broadcast(alert, "dismiss"))
         if (alert is BuildAlert) {
             if (!locked && alert.retry) notification.addAction(action(alert, "retry", context.getString(R.string.chat_retry)).build())
             notification.addAction(0, context.getString(R.string.ws_build_log), open)
@@ -181,7 +249,7 @@ internal class AlertNotifications(private val context: Context, private val host
                 notification.addAction(action(alert, "stop", context.getString(R.string.composer_stop)).build())
             }
             notification.addAction(0, context.getString(R.string.notify_open), open)
-        } else if (!locked && alert is ChatAlert && alert.question?.questions?.size == 1) {
+        } else if (!locked && alert is ChatAlert && !alert.closed && alert.question?.questions?.size == 1) {
             val choices = alert.question.choices
             if (choices.size <= 2) choices.forEachIndexed { index, label ->
                 notification.addAction(action(alert, index.toString(), label).build())
@@ -197,6 +265,6 @@ internal class AlertNotifications(private val context: Context, private val host
     }
 
     private fun action(alert: Alert, name: String, label: String) =
-        NotificationCompat.Action.Builder(0, label, broadcast(alert.key, name, mutable = name == "reply"))
+        NotificationCompat.Action.Builder(0, label, broadcast(alert, name, mutable = name == "reply"))
             .setAuthenticationRequired(true).setAllowGeneratedReplies(false).setShowsUserInterface(false)
 }

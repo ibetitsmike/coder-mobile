@@ -2593,3 +2593,27 @@ app leaves the screen (O10).
 - When the app's process is gone, the next background check of the account
   removes the notification once the agent no longer works, also when "An agent
   is working" is the only kind that is on.
+
+### P89 Android: notification buttons without the running app (2026-12-29)
+
+Android ends the app's process when it needs the memory, but its notifications
+stay. Their buttons then did nothing. They follow P55 now:
+
+- The chat's buttons act at once and have eight seconds. The answer's text is
+  never written to disk for this.
+- Retry of a build stops the workspace, waits and starts it again (as on the
+  web), which can take minutes. A WorkManager job with IDs only does it, and the
+  notification says "Retrying the build." When the app opens meanwhile, the job
+  finishes the retry. When the process ends, the job or the app goes on.
+- A tap that was accepted goes on when the app opens and clears its old
+  notifications. Then the result shows only in the app.
+- Stop needs only that the agent still works. It no longer compares when the
+  chat last changed, because the app does not know that off the screen.
+- An answer goes out only to the same single question. When it is closed or
+  another one is open, the notification says "This question is no longer open."
+  and has no buttons.
+- When nothing went out, the notification stays with its buttons and says so.
+  After eight seconds without an answer from the server, it says so too, though
+  the message can still arrive. The next tap checks the question again.
+- With the app lock on, there are no buttons.
+- Alerts from a background check still have no buttons.

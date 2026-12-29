@@ -136,7 +136,7 @@ internal class WorkspaceBatch(private val controller: WorkspaceController, priva
 
     fun eligible(action: BatchAction): List<Workspace> = rows.filter { row ->
         row.can(action) && if (action == BatchAction.Favorite || action == BatchAction.Unfavorite) row.ownerId == controller.userId
-            else !controller.busy(row.id)
+            else !controller.busy(row.id, action.build)
     }
 
     fun choose(action: BatchAction) = choose(action, eligible(action))

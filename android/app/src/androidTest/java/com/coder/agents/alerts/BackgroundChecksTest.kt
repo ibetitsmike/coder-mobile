@@ -80,6 +80,12 @@ class BackgroundChecksTest {
         prefs.edit { clear() }
     }
 
+    private suspend fun awaitWorkingAlert(present: Boolean) = withTimeout(5_000) {
+        while (manager.activeNotifications.any { it.id == 1 && it.tag == chatAlertKey("chat") } != present) {
+            delay(50)
+        }
+    }
+
     @Test fun updatesOneConnectedPeriodicJobAndCancelsOnSignOut() {
         val id = checks.generation!!
         fun jobs() = work.getWorkInfosForUniqueWork("alerts:$id").get(10, TimeUnit.SECONDS).filterNot { it.state.isFinished }
@@ -169,9 +175,11 @@ class BackgroundChecksTest {
         val notifications = AlertNotifications(context, account.host)
         val working = ChatAlert(Turn("chat", "Example", ChatStatus.Running, Instant.EPOCH, null,
             NotificationKind.Working))
-        notifications.update(listOf(working), locked = false)
+        notifications.update(listOf(working), locked = false, changed = working)
+        awaitWorkingAlert(present = true)
         status = "waiting"
         run()
+        awaitWorkingAlert(present = false)
         assertEquals(listOf("/api/v2/chats"), requests)
         assertTrue(manager.activeNotifications.none { it.id == 1 && it.tag == chatAlertKey("chat") })
     }

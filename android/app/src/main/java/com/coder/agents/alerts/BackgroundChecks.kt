@@ -45,7 +45,7 @@ internal fun SharedPreferences.alertEnabled(kind: NotificationKind) = getBoolean
 
 internal class BackgroundChecks(private val context: Context, val account: Account) {
     private val prefs = context.preferences(account)
-    private val notifications = AlertNotifications(context, account.host)
+    private val notifications = AlertNotifications(context, account.host, account)
     val generation get() = prefs.getString(generationKey, null)
     private val minutes get() = prefs.getInt(backgroundMinutesKey, 0)
     private val routes = AlertDestinations(prefs)

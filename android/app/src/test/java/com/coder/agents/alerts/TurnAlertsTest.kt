@@ -5,11 +5,11 @@ import com.coder.agents.chats.ChatSummary
 import com.coder.agents.conversation.ChatRecord
 import com.coder.agents.conversation.ConversationState
 import com.coder.agents.conversation.ConversationView
-import com.coder.agents.conversation.PendingQuestion
 import com.coder.agents.conversation.TurnInput
 import java.time.Instant
 import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.Request
 import okio.Buffer
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -196,12 +196,12 @@ class TurnAlertsTest {
         val question = ConversationState.seed("chat", multi).question()!!
         assertEquals(listOf("Proceed?", "Which branch?"), question.questions.map { it.question })
         assertTrue(question.choices.isEmpty())
-        alerts.update(working)
-        val turn = alerts.update(waiting)!!
-        assertEquals(NotificationKind.Finishes, turn.kind)
-        assertNull(turn.request(TurnAction.Answer(question, "Yes"), "me", origin) {
+        val sent = mutableListOf<Request>()
+        val result = perform(ChatAction.Answer("chat", question.id, "Yes"), "me", origin, {
             if (it.encodedPath.endsWith("messages")) multi.toString() else raw.toString()
-        })
+        }) { sent += it }
+        assertEquals(ActionResult.Outdated, result)
+        assertTrue(sent.isEmpty())
     }
 
     @Test fun `notification choices keep offered order and drop duplicates blanks and other`() {
@@ -211,35 +211,83 @@ class TurnAlertsTest {
         assertEquals(listOf("Yes", "No", "Branch"), ConversationState.seed("chat", options).question()?.choices)
     }
 
-    @Test fun `stop only interrupts the exact current owned running turn`() = runBlocking {
-        val turn = alerts.update(working)!!
-        suspend fun stop() = turn.request(TurnAction.Stop, "me", origin) { raw.toString() }
-        assertNull(stop())
+    @Test fun `stop sends for a newer running chat and rejects idle or ineligible chats`() = runBlocking {
+        val sent = mutableListOf<Request>()
+        suspend fun stop() = perform(ChatAction.Stop("chat"), "me", origin, { raw.toString() }) { sent += it }
+        assertEquals(ActionResult.Outdated, stop())
+        assertTrue(sent.isEmpty())
         raw.put("status", "running")
-        assertNull(stop())
-        raw.put("updated_at", Instant.EPOCH.toString())
-        assertEquals("/api/v2/chats/chat/interrupt", stop()?.url?.encodedPath)
+        raw.put("updated_at", Instant.ofEpochSecond(2).toString())
+        assertEquals(ActionResult.Sent, stop())
+        assertEquals(1, sent.size)
+        assertEquals("/api/v2/chats/chat/interrupt", sent.single().url.encodedPath)
         for ((key, value) in listOf("id" to "another", "archived" to true, "owner_id" to "other", "parent_chat_id" to "p")) {
             val before = raw.opt(key)
             raw.put(key, value)
-            assertNull(stop())
+            assertEquals(ActionResult.Outdated, stop())
+            assertEquals(1, sent.size)
             raw.put(key, before)
         }
     }
 
-    @Test fun `answer checks the entire question and sends ordinary text with current settings`() = runBlocking {
-        alerts.update(working)
-        val turn = alerts.update(waiting)!!
+    @Test fun `read send and blank answer failures are explicit`() = runBlocking {
+        val sent = mutableListOf<Request>()
+        assertEquals(ActionResult.Failed, perform(ChatAction.Stop("chat"), "me", origin, {
+            throw IllegalStateException("read")
+        }) { sent += it })
+        assertTrue(sent.isEmpty())
+
+        raw.put("status", "running")
+        assertEquals(ActionResult.Failed, perform(ChatAction.Stop("chat"), "me", origin, { raw.toString() }) {
+            sent += it
+            throw IllegalStateException("send")
+        })
+        assertEquals(1, sent.size)
+
+        raw.put("status", "waiting")
         val question = ConversationState.seed("chat", page).question()!!
-        suspend fun send(text: String, current: PendingQuestion = question) = turn.request(TurnAction.Answer(current, text), "me", origin) {
+        assertEquals(ActionResult.Failed, perform(ChatAction.Answer("chat", question.id, "  "), "me", origin, {
             if (it.encodedPath.endsWith("messages")) page.toString() else raw.toString()
+        }) { sent += it })
+        assertEquals(1, sent.size)
+    }
+
+    @Test fun `answer validates the current question and sends current settings`() = runBlocking {
+        val question = ConversationState.seed("chat", page).question()!!
+        val sent = mutableListOf<Request>()
+        suspend fun send(text: String, id: String = question.id, current: JSONObject = page) =
+            perform(ChatAction.Answer("chat", id, text), "me", origin, {
+                if (it.encodedPath.endsWith("messages")) current.toString() else raw.toString()
+            }) { sent += it }
+
+        assertEquals(ActionResult.Failed, send("  "))
+        assertTrue(sent.isEmpty())
+        assertEquals(ActionResult.Outdated, send("Yes", "another"))
+        assertTrue(sent.isEmpty())
+
+        val multi = resultPage("""
+            {"question":"Proceed?","options":[{"label":"Yes"}]},
+            {"question":"Which branch?","options":[{"label":"Main"}]}
+        """)
+        assertEquals(ActionResult.Outdated, send("Yes", question.id, multi))
+        assertTrue(sent.isEmpty())
+
+        val answered = JSONObject(page.toString())
+        answered.getJSONArray("messages").put(JSONObject(
+            """{"id":3,"role":"user","content":[{"type":"text","text":"Yes"}]}"""))
+        assertEquals(ActionResult.Outdated, send("Yes", question.id, answered))
+        assertTrue(sent.isEmpty())
+
+        for (status in listOf("running", "interrupting", "requires_action")) {
+            raw.put("status", status)
+            assertEquals(ActionResult.Outdated, send("Yes"))
+            assertTrue(sent.isEmpty())
         }
-        assertNull(send("  "))
-        assertNull(send("Yes", question.copy(id = "another")))
-        assertNull(send("Yes", question.copy(questions = question.questions + question.questions)))
-        assertNull(send("Yes", question.copy(questions = listOf(question.questions.single().copy(options = emptyList())))))
+        raw.put("status", "waiting")
+
         for (answer in listOf("Yes", "Use a different branch")) {
-            val request = send(answer)!!
+            assertEquals(ActionResult.Sent, send(answer))
+            val request = sent.last()
             assertEquals("/api/v2/chats/chat/messages", request.url.encodedPath)
             val body = JSONObject(Buffer().also { request.body!!.writeTo(it) }.readUtf8())
             assertEquals(answer, body.getJSONArray("content").getJSONObject(0).getString("text"))
@@ -248,5 +296,6 @@ class TurnAlertsTest {
             assertEquals("server", body.getJSONArray("mcp_server_ids").getString(0))
             assertTrue(!body.has("busy_behavior"))
         }
+        assertEquals(2, sent.size)
     }
 }

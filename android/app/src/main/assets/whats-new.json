@@ -1,5 +1,11 @@
 [
   {
+    "number": 14,
+    "date": "2026-12-29",
+    "text": "Answer, stop an agent or retry a build from its notification, also when the app is closed. If it fails, the notification says so.",
+    "try": "Answer a question from its notification."
+  },
+  {
     "number": 13,
     "date": "2026-12-29",
     "text": "Files is easier to find: in the agent's card on a workspace's page, above Startup logs.",
