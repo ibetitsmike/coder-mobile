@@ -443,6 +443,12 @@ enum ScreenHarness {
         Route(ids: ["Debug-StepRows"]) { _ in
             AnyView(HarnessConversation(model: ConversationHarness.stepRows()))
         },
+        Route(ids: [
+            "Debug-Block-Finished", "Debug-Block-Two", "Debug-Block-One",
+            "Debug-Block-Long", "Debug-Block-None", "Debug-Block-Ends",
+        ]) { id in
+            ConversationHarness.workingBlock(id).map { AnyView(HarnessConversation(model: $0)) }
+        },
         Route(ids: ["Debug-WorkingPeek"]) { _ in
             AnyView(HarnessConversation(model: ConversationHarness.workingPeek()))
         },

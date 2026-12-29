@@ -48,6 +48,9 @@ public struct DeploymentProbe: Sendable {
         let buildInfoRequest = API.getBuildInfo().urlRequest(baseURL: deployment.baseURL)
         let (data, response) = try await http.send(buildInfoRequest)
         let roundTrip = clock.now - start
+        if let address = Self.movedTo(response, from: buildInfoRequest.url), address != deployment {
+            throw .otherAddress(address.rawValue)
+        }
         guard (200..<300).contains(response.statusCode),
               let buildInfo = try? WireJSON.decoder.decode(BuildInfoResponse.self, from: data)
         else {
@@ -71,7 +74,11 @@ public struct DeploymentProbe: Sendable {
             guard rebased != nil, LoopbackHost.contains(url) else { return url }
             return LoopbackHost.rebase(url, onto: deployment) ?? url
         }
-        let registration = try await ensureRegistration(deployment, endpoints: rebased ?? advertised, clientURI: reachable)
+        let endpoints = rebased ?? advertised
+        guard endpoints.areOn(deployment) else {
+            throw .otherAddress(DeploymentID(baseURL: endpoints.issuer)?.rawValue ?? endpoints.issuer.absoluteString)
+        }
+        let registration = try await ensureRegistration(deployment, endpoints: endpoints, clientURI: reachable)
         return DeploymentCapabilities(
             deployment: deployment,
             buildInfo: identified.buildInfo,
@@ -79,6 +86,16 @@ public struct DeploymentProbe: Sendable {
             tlsVerified: deployment.baseURL.scheme == "https",
             registration: registration
         )
+    }
+
+    /// Where a refused redirect of the same path leads, such as from `http`
+    /// to `https`. A login page of a proxy has another path.
+    private static func movedTo(_ response: HTTPURLResponse, from url: URL?) -> DeploymentID? {
+        guard (300..<400).contains(response.statusCode),
+              let location = response.value(forHTTPHeaderField: "Location"),
+              let target = URL(string: location, relativeTo: url)?.absoluteURL, target.path() == url?.path()
+        else { return nil }
+        return DeploymentID(baseURL: target)
     }
 
     private func discover(_ deployment: DeploymentID) async throws(AuthFailure) -> OAuth2Endpoints {
@@ -103,7 +120,7 @@ public struct DeploymentProbe: Sendable {
         endpoints: OAuth2Endpoints,
         clientURI: (URL) -> URL
     ) async throws(AuthFailure) -> ClientRegistration {
-        if let saved = try storedRegistration(deployment) {
+        if let saved = try storedRegistration(deployment), deployment.owns(clientURI(saved.registrationClientURI)) {
             var stored = saved
             stored.registrationClientURI = clientURI(saved.registrationClientURI)
             stored.endpoints = endpoints
@@ -125,7 +142,8 @@ public struct DeploymentProbe: Sendable {
             throw OAuth2HTTP.failure(status: response.statusCode, data: data)
         }
         guard let body = try? WireJSON.decoder.decode(OAuth2ClientRegistrationResponse.self, from: data),
-              let registrationClientURI = URL(string: body.registrationClientURI)
+              let registrationClientURI = URL(string: body.registrationClientURI),
+              deployment.owns(clientURI(registrationClientURI))
         else { throw .unexpectedResponse(status: response.statusCode, body: OAuth2HTTP.snippet(data)) }
         let registration = ClientRegistration(
             clientID: body.clientID,

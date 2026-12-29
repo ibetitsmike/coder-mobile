@@ -86,6 +86,30 @@ struct CoreToolPresenterTests {
         #expect(unknown.labelSuffix == nil)
     }
 
+    @Test func finishedEditHasNoTime() throws {
+        let startedAt = Timestamp(date: Date(timeIntervalSince1970: 100))
+        let endedAt = Timestamp(date: Date(timeIntervalSince1970: 102))
+        var edit = tool(
+            "edit_files",
+            args: #"{"files":[{"path":"a.txt","edits":[{"search":"old\n","replace":"new\nnew\n"}]}]}"#,
+            result: #"{"ok":true}"#
+        )
+        edit.startedAt = startedAt
+        edit.endedAt = endedAt
+        let editCard = try #require(presentTool(edit))
+        #expect(editCard.trailing == .diffStat(additions: 2, deletions: 1))
+        #expect(editCard.receiptTime == nil)
+
+        var read = tool(
+            "read_file",
+            args: #"{"path":"a.txt"}"#,
+            result: #"{"content":"new\nnew\n"}"#
+        )
+        read.startedAt = startedAt
+        read.endedAt = endedAt
+        #expect(receiptDuration(try #require(presentTool(read)).receiptTime) == "2s")
+    }
+
     @Test("A non-zero exit code becomes an error badge")
     func executeExitCode() throws {
         var context = ToolPresentationContext()
