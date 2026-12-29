@@ -19,6 +19,7 @@ import org.json.JSONException
 import org.json.JSONObject
 
 internal val coderHttp = OkHttpClient.Builder()
+    .addInterceptor(limitSockets)
     .followRedirects(false)
     // A write must not reach the deployment twice. Reads turn this on in receive.
     .retryOnConnectionFailure(false)

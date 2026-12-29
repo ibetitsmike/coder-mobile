@@ -50,4 +50,6 @@
     <string name="session_ended_body">Your session on %1$s has ended. Sign in again to continue.</string>
     <string name="session_sign_in">Sign In Again</string>
     <string name="session_switch">Switch Deployment</string>
+    <string name="start_held">Deployment Not Opened</string>
+    <string name="start_held_body">The app closed unexpectedly twice while it opened %1$s. You can try again or open another deployment.</string>
 </resources>
