@@ -6,6 +6,7 @@ import UIKit
 
 /// Siri, Shortcuts and Spotlight. Every intent but Check My Agents needs
 /// an unlocked device: they read and create chats with the stored session.
+/// With the app lock on they show nothing and start no agent.
 
 /// Starts a chat with the same request as the new chat page.
 struct AskCoderIntent: AppIntent {
@@ -65,14 +66,14 @@ struct CheckMyAgentsIntent: AppIntent {
     static let description = IntentDescription("Tells you which Coder chats need you, which failed or finished since yesterday, and how many are still working.")
     static let supportedModes: IntentModes = .background
     // Read-only, so a morning automation runs on a locked phone. Titles stay
-    // off a locked phone.
+    // off a locked phone or when the app lock is on.
     static let authenticationPolicy: IntentAuthenticationPolicy = .alwaysAllowed
 
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog & ShowsSnippetView {
         do {
             let digest = try await Self.digest()
-            let output = digest.output(deviceLocked: !UIApplication.shared.isProtectedDataAvailable)
+            let output = digest.output(deviceLocked: !UIApplication.shared.isProtectedDataAvailable || AppModel.shared.requireBiometry)
             return .result(
                 value: output.text,
                 dialog: IntentDialog(full: "\(output.text)", supporting: "\(output.supporting)"),
@@ -141,7 +142,7 @@ struct OpenChatIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        _ = try SignedInSession.forIntent()
+        _ = try SignedInSession.forIntent(behindLock: true)
         AppModel.shared.open(.chat(id: chat.id, voiceMode: false))
         return .result()
     }
@@ -163,7 +164,7 @@ struct TalkToCoderIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        _ = try SignedInSession.forIntent()
+        _ = try SignedInSession.forIntent(behindLock: true)
         AppModel.shared.open(chat.map { .chat(id: $0.id, voiceMode: true) } ?? .newChat(voiceMode: true))
         return .result()
     }

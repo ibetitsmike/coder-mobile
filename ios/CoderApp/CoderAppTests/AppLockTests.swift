@@ -84,4 +84,30 @@ struct AppLockTests {
         h.app.finishOnboarding(result, requireBiometry: true)
         #expect(h.app.requireBiometry)
     }
+
+    @Test func intentsWaitForTheLock() async throws {
+        let h = try await RefreshHarness()
+        let a = try h.add("one.test", .init())
+        h.app.select(a)
+        let session = try #require(h.app.accountSession)
+        #expect(try h.app.intentSession() === session)
+
+        h.app.requireBiometry = true
+        do {
+            _ = try h.app.intentSession()
+            Issue.record("Expected the app lock error")
+        } catch {
+            guard case .locked = error else {
+                Issue.record("Expected the app lock error, got \(error)")
+                return
+            }
+        }
+        #expect(try h.app.intentSession(behindLock: true) === session)
+    }
+
+    @Test func lockedChatHasNoTitle() {
+        let chat = ChatEntity(lockedID: "x")
+        #expect(chat.id == "x")
+        #expect(chat.title == "Chat")
+    }
 }
