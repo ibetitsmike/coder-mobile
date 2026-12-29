@@ -41,6 +41,18 @@ enum HarnessFixtures {
         )
     }
 
+    static func oauthDisabledModel() -> DeploymentURLModel {
+        DeploymentURLModel(
+            input: "coder.example.com",
+            phase: .failed(ConnectFailureReport(
+                failure: .oauthDisabled(host: "coder.example.com"),
+                lastRequest: "GET /api/v2/buildinfo \u{00B7} 200",
+                diagnostics: ""
+            )),
+            check: { _ in nil }
+        )
+    }
+
     static func foundReport() -> DeploymentCheckReport {
         DeploymentCheckReport(
             address: host,

@@ -27,6 +27,17 @@ internal sealed interface Discovery {
     /** The last request of a failed check and how it ended. Neither holds a token, because the check sends none. */
     data class Attempt(val request: String, val result: String)
 
+    /**
+     * The deployment a pasted session token can sign in to: any supported Coder, also when its OAuth
+     * check failed (DECISIONS O18). A failed check knows the version once build info was read.
+     */
+    val tokenOrigin: HttpUrl?
+        get() = when (this) {
+            is Found -> endpoints.origin
+            is Failed -> if (version.isEmpty() || reason == Failure.Version) null else deploymentOrigin(host)
+            else -> null
+        }
+
     enum class Failure { Address, Network, NotCoder, Version, Provider, Registration, RateLimit }
 }
 
@@ -35,7 +46,7 @@ internal class DeploymentDiscovery(
 ) {
     suspend fun check(input: String): Discovery {
         val origin = deploymentOrigin(input) ?: return Discovery.Failed(Discovery.Failure.Address)
-        val host = origin.toString().removePrefix("https://").removeSuffix("/")
+        val host = origin.displayHost
         var path = ""
         var version = ""
         suspend fun fetch(next: String): JSONObject {

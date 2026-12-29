@@ -9,6 +9,7 @@ public struct DeploymentFoundView: View {
     let errorMessage: String?
     let onSignIn: () -> Void
     let onUseDifferent: () -> Void
+    let onUseToken: () -> Void
     @Environment(\.onboardingBranded) private var branded
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -17,13 +18,15 @@ public struct DeploymentFoundView: View {
         isSigningIn: Bool,
         errorMessage: String? = nil,
         onSignIn: @escaping () -> Void,
-        onUseDifferent: @escaping () -> Void
+        onUseDifferent: @escaping () -> Void,
+        onUseToken: @escaping () -> Void
     ) {
         self.report = report
         self.isSigningIn = isSigningIn
         self.errorMessage = errorMessage
         self.onSignIn = onSignIn
         self.onUseDifferent = onUseDifferent
+        self.onUseToken = onUseToken
     }
 
     public var body: some View {
@@ -82,6 +85,8 @@ public struct DeploymentFoundView: View {
                 signInButton
                 useDifferentButton(L10n.string("found.use_different"))
             }
+            UseTokenButton(action: onUseToken)
+                .disabled(isSigningIn)
         }
     }
 

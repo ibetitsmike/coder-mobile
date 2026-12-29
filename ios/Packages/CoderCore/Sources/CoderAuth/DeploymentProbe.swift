@@ -13,6 +13,14 @@ public struct DeploymentCapabilities: Equatable, Sendable {
     public var registration: ClientRegistration
 }
 
+/// A supported Coder deployment, before anything about its OAuth2 provider is
+/// known. Enough to sign in with a pasted token (DECISIONS O18).
+public struct IdentifiedDeployment: Equatable, Sendable {
+    public var deployment: DeploymentID
+    public var buildInfo: BuildInfoResponse
+    public var roundTrip: Duration
+}
+
 /// Runs the onboarding capability check: build info, version, OAuth2
 /// provider, authorization server metadata and client registration (docs/03
 /// sections 1, 2.1 and 2.2, docs/10 screens 03 and 04).
@@ -29,6 +37,11 @@ public struct DeploymentProbe: Sendable {
     public var lastRequest: AuthRequestRecord? { http.lastRequest }
 
     public func run(baseURL: URL) async throws(AuthFailure) -> DeploymentCapabilities {
+        try await capabilities(of: identify(baseURL: baseURL))
+    }
+
+    /// The first half of the check: build info and version.
+    public func identify(baseURL: URL) async throws(AuthFailure) -> IdentifiedDeployment {
         guard let deployment = DeploymentID(baseURL: baseURL) else { throw .notCoder }
 
         let start = clock.now
@@ -44,7 +57,13 @@ public struct DeploymentProbe: Sendable {
         guard ServerVersion.isSupported(buildInfo.version) else {
             throw .versionUnsupported(version: buildInfo.version, minimum: ServerVersion.minimumSupported.description)
         }
-        guard buildInfo.oauth2Provider == true else { throw .providerDisabled }
+        return IdentifiedDeployment(deployment: deployment, buildInfo: buildInfo, roundTrip: roundTrip)
+    }
+
+    /// The second half: the OAuth2 provider, its metadata and the client.
+    public func capabilities(of identified: IdentifiedDeployment) async throws(AuthFailure) -> DeploymentCapabilities {
+        let deployment = identified.deployment
+        guard identified.buildInfo.oauth2Provider == true else { throw .providerDisabled }
 
         let advertised = try await discover(deployment)
         let rebased = advertised.rebased(onto: deployment)
@@ -55,8 +74,8 @@ public struct DeploymentProbe: Sendable {
         let registration = try await ensureRegistration(deployment, endpoints: rebased ?? advertised, clientURI: reachable)
         return DeploymentCapabilities(
             deployment: deployment,
-            buildInfo: buildInfo,
-            roundTrip: roundTrip,
+            buildInfo: identified.buildInfo,
+            roundTrip: identified.roundTrip,
             tlsVerified: deployment.baseURL.scheme == "https",
             registration: registration
         )

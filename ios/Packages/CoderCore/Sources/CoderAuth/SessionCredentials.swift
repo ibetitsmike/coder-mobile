@@ -7,11 +7,12 @@ import os
 /// The server rotates the refresh token on every use and kills the previous
 /// access token at once; of two concurrent refreshes only one succeeds
 /// (docs/03 section 2.7). So every 401 waits on one refresh, and the new pair
-/// is persisted before any caller gets it.
+/// is persisted before any caller gets it. A pasted token has no endpoint to
+/// refresh it: its first 401 ends the session.
 public actor SessionCredentials: CredentialProvider {
     public nonisolated let deployment: DeploymentID
     private var tokens: TokenSet
-    private let endpoint: TokenEndpoint
+    private let endpoint: TokenEndpoint?
     private let vault: CredentialVault
     private let registry: SessionRegistry?
     private let onExpired: @Sendable () async -> Void
@@ -23,7 +24,7 @@ public actor SessionCredentials: CredentialProvider {
     public init(
         deployment: DeploymentID,
         tokens: TokenSet,
-        endpoint: TokenEndpoint,
+        endpoint: TokenEndpoint?,
         vault: CredentialVault,
         registry: SessionRegistry? = nil,
         onExpired: @escaping @Sendable () async -> Void = {}
@@ -55,7 +56,11 @@ public actor SessionCredentials: CredentialProvider {
         if let refreshTask { return try await refreshTask.value }
 
         let current = tokens
-        let task = Task { [endpoint, vault, deployment] () async throws -> TokenSet in
+        guard let endpoint else {
+            await expire(sent: current)
+            throw AuthFailure.sessionExpired
+        }
+        let task = Task { [vault, deployment] () async throws -> TokenSet in
             let next = try await endpoint.refresh(current)
             do {
                 // After a sign-out or another sign-in the stored pair is no
