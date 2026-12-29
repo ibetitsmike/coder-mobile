@@ -38,6 +38,7 @@ internal const val defaultCheckMinutes = 15
 private const val generationKey = "background_generation"
 private const val ledgerKey = "background_ledger"
 private const val maxPendingReads = 3
+private const val retryReadTimeoutMillis = 5_000L
 
 private data class PendingRead(val pending: Pending?)
 
@@ -51,16 +52,18 @@ internal suspend fun retryableBuildIds(
     access: suspend (Workspace) -> WorkspaceAccess,
 ): Set<String> {
     val retries = mutableSetOf<String>()
-    for (row in rows.take(maxPendingReads)) {
-        if (!valid()) break
-        val permissions = try {
-            access(row)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            continue
+    withTimeoutOrNull(retryReadTimeoutMillis) {
+        for (row in rows.take(maxPendingReads)) {
+            if (!valid()) break
+            val permissions = try {
+                access(row)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                continue
+            }
+            if (WorkspaceAction.Retry in row.actions(permissions)) retries += row.build.id
         }
-        if (WorkspaceAction.Retry in row.actions(permissions)) retries += row.build.id
     }
     return retries
 }

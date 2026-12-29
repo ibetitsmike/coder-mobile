@@ -28,6 +28,7 @@ internal const val alertChatExtra = "alert_chat"
 internal const val alertWorkspaceExtra = "alert_workspace"
 internal const val alertBuildExtra = "alert_build"
 internal const val alertTagExtra = "alert_tag"
+internal const val alertCheckExtra = "alert_check"
 internal const val alertQuestionExtra = "alert_question"
 internal const val alertAnswerExtra = "alert_answer"
 
@@ -176,7 +177,8 @@ internal class AlertNotifications(
         val intent = Intent(context, AlertReceiver::class.java).setAction("${alert.key}:$action")
         if (account != null) {
             intent.putExtra(alertAccountExtra, account.windowKey)
-                .putExtra(alertTagExtra, if (background) alert.key else alert.tag)
+                .putExtra(alertTagExtra, alert.tag)
+            if (background) intent.putExtra(alertCheckExtra, true)
             when (alert) {
                 is ChatAlert -> {
                     intent.putExtra(alertChatExtra, alert.id)

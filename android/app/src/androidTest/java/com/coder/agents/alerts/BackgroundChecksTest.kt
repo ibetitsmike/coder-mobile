@@ -258,6 +258,7 @@ class BackgroundChecksTest {
             notifications.postBackground(alert, locked = false)
             awaitCheckAlert(alert.key)
             assertNotNull(notifications.active(alert.key))
+            awaitNotificationQuota()
             notifications.updateActive(alert.key, R.string.notify_retry_failed, closed = true)
             val updated = awaitCheckAlert(alert.key) {
                 it != null && it.actions.orEmpty().isEmpty()

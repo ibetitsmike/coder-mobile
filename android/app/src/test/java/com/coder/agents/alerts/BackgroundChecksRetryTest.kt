@@ -5,12 +5,19 @@ import com.coder.agents.workspaces.Workspace
 import com.coder.agents.workspaces.WorkspaceAccess
 import com.coder.agents.workspaces.WorkspaceBuild
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class BackgroundChecksRetryTest {
     private val allowed = WorkspaceAccess(start = true, stop = true, update = false, siteOwner = false)
     private val denied = WorkspaceAccess(start = false, stop = false, update = false, siteOwner = false)
@@ -52,5 +59,26 @@ class BackgroundChecksRetryTest {
                 retryableBuildIds(listOf(row("cancelled"))) { throw CancellationException() }
             }
         }
+    }
+
+    @Test fun `all access reads share a five second limit`() = runTest {
+        val rows = listOf(row("first"), row("second"))
+        val reads = mutableListOf<String>()
+        val result = async {
+            retryableBuildIds(rows) { candidate ->
+                reads += candidate.id
+                if (candidate.id == "second") awaitCancellation() else allowed
+            }
+        }
+        runCurrent()
+        assertEquals(listOf("first", "second"), reads)
+        assertFalse(result.isCompleted)
+        testScheduler.advanceTimeBy(4_999)
+        runCurrent()
+        assertFalse(result.isCompleted)
+        testScheduler.advanceTimeBy(1)
+        runCurrent()
+        assertEquals(5_000, testScheduler.currentTime)
+        assertEquals(setOf("build-first"), result.await())
     }
 }

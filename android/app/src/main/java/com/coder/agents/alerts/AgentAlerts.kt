@@ -49,8 +49,8 @@ class AlertReceiver : BroadcastReceiver() {
         val name = action.substringAfter(':')
         val reply = RemoteInput.getResultsFromIntent(intent)?.getCharSequence("reply")?.toString()
         val alerts = active
-        // A check alert is absent from AgentAlerts.shown, so its actions use the detached path.
-        if (alerts == null || intent.getStringExtra(alertTagExtra) == key) {
+        // Alerts from a check use the detached path even while this app is running.
+        if (alerts == null || intent.getBooleanExtra(alertCheckExtra, false)) {
             if (name == "retry") {
                 val result = goAsync()
                 scope.launch {
