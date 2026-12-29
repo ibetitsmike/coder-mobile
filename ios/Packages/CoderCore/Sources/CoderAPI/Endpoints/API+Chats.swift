@@ -29,7 +29,7 @@ extension API {
 
     /// `getChat` (`api.ts:3458-3468`), `GET /api/v2/chats/{chatID}`.
     public static func getChat(chatID: String) -> APIRequest<Chat> {
-        APIRequest(method: .get, path: "/api/v2/chats/\(chatID)")
+        APIRequest(method: .get, path: "/api/v2/chats/\(encodeURIComponent(chatID))")
     }
 
     /// `getChatMessages` (`api.ts:3478-3501`), `GET /api/v2/chats/{chatID}/messages`.
@@ -52,7 +52,7 @@ extension API {
         if let limit, limit != 0 {
             params.add("limit", limit)
         }
-        return APIRequest(method: .get, path: "/api/v2/chats/\(chatID)/messages", query: params.items)
+        return APIRequest(method: .get, path: "/api/v2/chats/\(encodeURIComponent(chatID))/messages", query: params.items)
     }
 
     /// `getChatAttachments` (`api.ts:3514-3532`), `GET /api/v2/chats/{chat}/attachments`:
@@ -60,7 +60,7 @@ extension API {
     public static func getChatAttachments(chatID: String, beforeID: Int64? = nil) -> APIRequest<ChatAttachmentsResponse> {
         var params = SearchParams()
         if let beforeID { params.add("before_id", String(beforeID)) }
-        return APIRequest(method: .get, path: "/api/v2/chats/\(chatID)/attachments", query: params.items)
+        return APIRequest(method: .get, path: "/api/v2/chats/\(encodeURIComponent(chatID))/attachments", query: params.items)
     }
 
     /// `getChatProjects` (`api.ts:3311-3316`), `GET /api/experimental/chats/projects`.

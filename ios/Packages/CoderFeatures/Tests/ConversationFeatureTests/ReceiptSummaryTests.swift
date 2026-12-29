@@ -164,15 +164,33 @@ extension ReceiptSummaryTests {
         #expect(summary.lines.map(\.id) == ["b"])
         #expect(summary.failures == 1)
         let later = ReceiptSummary(tools: [ok, fail], context: .init())
-        #expect(later.lines.map(\.id) == ["a", "b"])
+        #expect(later.lines.map(\.id) == ["b", "a"])
+    }
+
+    @Test func failedCommandBeforeEditKeepsStepOrder() {
+        let command = MergedTool(id: "command", name: "execute", args: .object(["command": .string("go test")]),
+                                 result: .object(["exit_code": .number(1)]), status: .completed)
+        let edit = MergedTool(id: "edit", name: "edit_files", args: .object(["files": .array([])]),
+                              result: .object(["error": .string("failed")]), isError: true, status: .error)
+        let summary = ReceiptSummary(tools: [command, edit], context: .init())
+        #expect(summary.lines.map(\.id) == ["command", "edit"])
+    }
+
+    @Test func duplicateToolIDsDoNotCrashAndProduceLines() {
+        let command = MergedTool(id: "shared", name: "execute", args: .object(["command": .string("go test")]),
+                                 result: .object(["exit_code": .number(0)]), status: .completed)
+        let edit = MergedTool(id: "shared", name: "edit_files", args: .object(["files": .array([])]),
+                              result: .object([:]), status: .completed)
+        let summary = ReceiptSummary(tools: [command, edit], context: .init())
+        #expect(summary.lines.count == 2)
     }
 
     @Test func computerActionsAndTimeouts() {
         let actions = (1...4).map { MergedTool(id: String($0), name: "computer", result: .object([:]), status: .completed) }
         let wait = MergedTool(id: "wait", name: "wait_agent", result: .object(["timed_out": .bool(true)]), status: .completed)
         let summary = ReceiptSummary(tools: actions + [wait], context: .init())
-        #expect(summary.lines.first?.warning == true)
-        #expect(summary.lines.last?.count == "4 actions")
+        #expect(summary.lines.last?.warning == true)
+        #expect(summary.lines.first?.count == "4 actions")
         #expect(summary.tally == ["5 other", "1 failed"])
     }
 }
@@ -186,5 +204,35 @@ extension ReceiptSummaryTests {
         #expect(summary.lines.map(\.id) == ["c4", "t", "waiting"])
         #expect(summary.lines.map(\.running) == [false, false, true])
         #expect(ReceiptSummary(newest: Array(steps.prefix(2)), context: .init()).lines.map(\.id) == ["c1", "c2"])
+    }
+}
+
+extension ReceiptSummaryTests {
+    @Test func singleFinishedCommandHasTallyWithoutChangingClosedSpeech() {
+        let command = MergedTool(id: "command", name: "execute",
+                                 args: .object(["command": .string("go test")]),
+                                 result: .object(["exit_code": .number(0)]), status: .completed)
+        let summary = ReceiptSummary(tools: [command], context: .init())
+        #expect(summary.tally == ["1 command"])
+        #expect(summary.spoken(header: ReceiptHeader(title: "Worked for 1s", steps: "1 step"), expanded: false) == "Ran go test.")
+    }
+
+    @Test func singleEditHasNoTime() {
+        let edit = MergedTool(
+            id: "edit",
+            name: "edit_files",
+            args: .object(["files": .array([.object([
+                "path": .string("a.txt"),
+                "edits": .array([.object(["search": .string("old\n"), "replace": .string("new\nnew\n")])]),
+            ])])]),
+            result: .object(["ok": .bool(true)]),
+            status: .completed,
+            startedAt: Timestamp(date: Date(timeIntervalSince1970: 100)),
+            endedAt: Timestamp(date: Date(timeIntervalSince1970: 102))
+        )
+        let summary = ReceiptSummary(tools: [edit], context: .init())
+        #expect(summary.shape == .line)
+        #expect(summary.lines[0].added == 2)
+        #expect(summary.lines[0].duration == nil)
     }
 }

@@ -6,6 +6,65 @@ import Foundation
 import QueryCache
 
 extension ConversationHarness {
+    private typealias HarnessCall = (name: String, args: [String: Any], result: [String: Any])
+
+    private static func stamp(_ now: Date, _ seconds: Int) -> String {
+        AgentsHarness.stamp(now.addingTimeInterval(Double(seconds - 300)))
+    }
+
+    private static func appendMessage(
+        _ history: inout [[String: Any]], _ role: String, _ parts: [[String: Any]], at time: Int, now: Date
+    ) {
+        history.append(["id": history.count + 1, "chat_id": chatID, "created_at": stamp(now, time), "role": role, "content": parts])
+    }
+
+    private static func thought(_ text: String, _ time: Int, _ seconds: Int, now: Date) -> [String: Any] {
+        ["type": "reasoning", "text": text, "created_at": stamp(now, time), "completed_at": stamp(now, time + seconds)]
+    }
+
+    private static func step(
+        _ history: inout [[String: Any]], _ time: Int, thought first: [String: Any]? = nil,
+        _ calls: [HarnessCall], now: Date
+    ) {
+        var parts = first.map { [$0] } ?? []
+        for (index, call) in calls.enumerated() {
+            var part: [String: Any] = [
+                "type": "tool-call", "tool_call_id": "row-\(time)-\(index)", "tool_name": call.name, "args": call.args, "created_at": stamp(now, time),
+            ]
+            if let command = call.args["command"] as? String {
+                part["parsed_commands"] = command.components(separatedBy: " && ").map { $0.components(separatedBy: " ") }
+            }
+            parts.append(part)
+        }
+        appendMessage(&history, "assistant", parts, at: time, now: now)
+        for (index, call) in calls.enumerated() {
+            appendMessage(&history, "tool", [["type": "tool-result", "tool_call_id": "row-\(time)-\(index)", "tool_name": call.name, "result": call.result,
+                                              "created_at": stamp(now, time + 2)]], at: time + 2, now: now)
+        }
+    }
+
+    private static func command(_ label: String, _ seconds: Int, exit: Int = 0, output: String = "ok") -> HarnessCall {
+        (
+            "bash", ["command": label, "description": label],
+            ["exit_code": exit, "output": output, "wall_duration_ms": seconds * 1000]
+        )
+    }
+
+    private static func edit(_ path: String, added: Int, removed: Int) -> HarnessCall {
+        let edit = ["search": String(repeating: "old\n", count: removed), "replace": String(repeating: "new\n", count: added)]
+        return ("edit_files", ["files": [["path": path, "edits": [edit]]]], ["ok": true])
+    }
+
+    private static func makeConversation(_ chat: Chat, _ history: [[String: Any]]) -> ConversationModel {
+        let page = AgentsHarness.decode(ChatMessagesResponse.self, [
+            "messages": Array(history.reversed()), "queued_messages": [], "has_more": false,
+        ])
+        let service = ConversationService(getChat: { chat }, fetchMessages: { _, _, _ in page }, streamEvents: { _, _ in
+            AsyncStream { continuation in continuation.yield(.open) }
+        })
+        return ConversationModel(chatID: chat.id, service: service, cache: QueryCache(), registry: ChatStoreRegistry())
+    }
+
     /// Separate blocks within one active turn, including a recovered failure
     /// and a pending check. All timestamps are part timestamps.
     /// `Debug-StepRows`: a finished turn whose open steps mix thoughts,
@@ -13,56 +72,109 @@ extension ConversationHarness {
     static func stepRows() -> ConversationModel {
         let now = Date()
         let chat = AgentsHarness.chat(2, "Check the gateway sign-in", status: "waiting", ago: 10, now: now, extra: [:])
-        func stamp(_ seconds: Int) -> String { AgentsHarness.stamp(now.addingTimeInterval(Double(seconds - 300))) }
         var history: [[String: Any]] = [[
-            "id": 1, "chat_id": chatID, "created_at": stamp(0), "role": "user",
+            "id": 1, "chat_id": chatID, "created_at": stamp(now, 0), "role": "user",
             "content": [["type": "text", "text": "Can the agents sign in to the gateway without raw API keys?"]],
         ]]
-        func message(_ role: String, _ parts: [[String: Any]], at time: Int) {
-            history.append(["id": history.count + 1, "chat_id": chatID, "created_at": stamp(time), "role": role, "content": parts])
-        }
-        func thought(_ text: String, _ time: Int, _ seconds: Int) -> [String: Any] {
-            ["type": "reasoning", "text": text, "created_at": stamp(time), "completed_at": stamp(time + seconds)]
-        }
-        func step(_ time: Int, thought first: [String: Any]? = nil, _ calls: [(name: String, args: [String: Any], result: [String: Any])]) {
-            var parts = first.map { [$0] } ?? []
-            for (index, call) in calls.enumerated() {
-                var part: [String: Any] = [
-                    "type": "tool-call", "tool_call_id": "row-\(time)-\(index)", "tool_name": call.name, "args": call.args, "created_at": stamp(time),
-                ]
-                if let command = call.args["command"] as? String {
-                    part["parsed_commands"] = command.components(separatedBy: " && ").map { $0.components(separatedBy: " ") }
-                }
-                parts.append(part)
-            }
-            message("assistant", parts, at: time)
-            for (index, call) in calls.enumerated() {
-                message("tool", [["type": "tool-result", "tool_call_id": "row-\(time)-\(index)", "tool_name": call.name, "result": call.result,
-                                  "created_at": stamp(time + 2)]], at: time + 2)
-            }
-        }
         let ok: [String: Any] = ["exit_code": 0, "output": "ok\nHTTP/2 200", "wall_duration_ms": 2_000]
-        step(1, thought: thought("The agents should sign in to the gateway with their own tokens, so I will check what it accepts today.", 1, 4), [
+        step(&history, 1, thought: thought("The agents should sign in to the gateway with their own tokens, so I will check what it accepts today.", 1, 4, now: now), [
             ("execute", ["command": "cd gateway && ls && grep -rn token && head auth.go && curl -I localhost"], ok),
-        ])
-        step(10, thought: thought("The gateway is up and signs requests in. Next I want to check the token scopes.", 10, 2), [
+        ], now: now)
+        step(&history, 10, thought: thought("The gateway is up and signs requests in. Next I want to check the token scopes.", 10, 2, now: now), [
             ("execute", ["command": "cd gateway && sed -n 1,80p auth.go && grep scope"], ok),
             ("execute", ["command": "grep -rn lifetime && head tokens.go"], ["exit_code": 1, "output": "no match", "wall_duration_ms": 1_000]),
-        ])
-        message("assistant", [["type": "text", "text": "A short token works. I am adding the scope check now."]], at: 20)
-        step(21, thought: thought("A read-only scope is enough here.", 21, 3), [
+        ], now: now)
+        appendMessage(&history, "assistant", [["type": "text", "text": "A short token works. I am adding the scope check now."]], at: 20, now: now)
+        step(&history, 21, thought: thought("A read-only scope is enough here.", 21, 3, now: now), [
             ("edit_files", ["files": [["path": "gateway/auth.go", "edits": [["search": "old\n", "replace": "new\nnew\n"]]]]], ["ok": true]),
             ("read_file", ["path": "gateway/auth.go"], ["content": "package gateway"]),
-        ])
-        step(30, [("create_workspace", ["template": "docker-dev"], ["created": true, "workspace_name": "gateway-check"])])
-        message("assistant", [["type": "text", "text": "Yes. The gateway accepts short-lived tokens with a read-only scope."]], at: 40)
-        let page = AgentsHarness.decode(ChatMessagesResponse.self, [
-            "messages": Array(history.reversed()), "queued_messages": [], "has_more": false,
-        ])
-        let service = ConversationService(getChat: { chat }, fetchMessages: { _, _, _ in page }, streamEvents: { _, _ in
-            AsyncStream { continuation in continuation.yield(.open) }
-        })
-        return ConversationModel(chatID: chatID, service: service, cache: QueryCache(), registry: ChatStoreRegistry())
+        ], now: now)
+        step(&history, 30, [("create_workspace", ["template": "docker-dev"], ["created": true, "workspace_name": "gateway-check"])], now: now)
+        appendMessage(&history, "assistant", [["type": "text", "text": "Yes. The gateway accepts short-lived tokens with a read-only scope."]], at: 40, now: now)
+        return makeConversation(chat, history)
+    }
+
+    /// Finished turns with the design's working block variations.
+    static func workingBlock(_ id: String) -> ConversationModel? {
+        let now = Date()
+        let chat = AgentsHarness.chat(2, "Fix the upload retry", status: "waiting", ago: 10, now: now, extra: [:])
+        var history: [[String: Any]] = []
+        var time = 1
+        appendMessage(&history, "user", [["type": "text", "text": "Fix the upload retry."]], at: 0, now: now)
+
+        func addStep(_ calls: [HarnessCall] = [], thought first: [String: Any]? = nil) {
+            step(&history, time, thought: first, calls, now: now)
+            time += 10
+        }
+        func addText(_ value: String) {
+            appendMessage(&history, "assistant", [["type": "text", "text": value, "narration": true]], at: time, now: now)
+            time += 10
+        }
+
+        let firstText = "Each retry sends the same stream. The first attempt has already read it to the end, so the second one uploads an empty file."
+        let secondText = "Opening the file again for every attempt fixes it, and the upload tests pass 20 times in a row. One return type is still wrong, so I'll correct that and push."
+        switch id {
+        case "Debug-Block-Finished":
+            addStep(thought: thought("Planning the fix", time, 4, now: now))
+            addStep([command("Check the failing upload job", 6, output: "")])
+            addStep([command("Read the retry helper", 2, output: "")])
+            addText(firstText)
+            addStep([command("Reproduce with a slow server", 41, output: "")])
+            addStep([command("Run the upload tests 20 times", 112, output: "")])
+            addStep([command("Run the type checker", 9, exit: 2, output: "")])
+            addStep(thought: thought("Fixing the type error", time, 3, now: now))
+            addText(secondText)
+            addStep([command("Run the type checker", 8, output: "")])
+            addStep([command("Check the file size after a retry", 5, output: "")])
+            addStep([command("Commit and push", 4, output: "")])
+        case "Debug-Block-Two":
+            addStep(thought: thought("Planning the fix", time, 4, now: now))
+            addStep([command("Check the failing upload job", 6, output: "")])
+            addText(firstText)
+            addStep([edit("retry.ts", added: 22, removed: 3)])
+            addStep([command("Run the type checker", 8, output: "")])
+            addStep([edit("retry.test.ts", added: 14, removed: 1)])
+            addStep([command("Run the upload tests 20 times", 112, output: "")])
+            addText("Opening the file again for every attempt fixes it, and the upload tests pass 20 times in a row. Pushing it now.")
+            addStep([command("Commit and push", 4, output: "")])
+            addStep(thought: thought("Writing the summary", time, 2, now: now))
+        case "Debug-Block-One":
+            addStep(thought: thought("Planning the check", time, 2, now: now))
+            addText("The helper has a test already, so I'll run it before I change anything.")
+            addStep([command("Run the upload tests", 11, output: "")])
+        case "Debug-Block-Long":
+            let labels = [
+                "Check the failing upload job", "Read the retry helper", "Run the type checker",
+                "Search for other callers", "Read the client tests", "Run the unit tests",
+            ]
+            for i in 0..<46 {
+                if i == 6 { addText(firstText) }
+                if i % 9 == 0 {
+                    addStep(thought: thought("Planning the next check", time, 2, now: now))
+                } else if i == 29 {
+                    addStep([edit("retry.ts", added: 22, removed: 3)])
+                } else if i == 30 {
+                    addStep([command("Run the upload tests 20 times", 544, output: "")])
+                } else {
+                    addStep([command(labels[i % 6], (i % 7) + 2, output: "")])
+                }
+            }
+        case "Debug-Block-None":
+            addStep(thought: thought("Planning the answer", time, 8, now: now))
+            addText("No file has to change for this one. The limit is a setting.")
+        case "Debug-Block-Ends":
+            addText("I'll check how the client opens the file first.")
+            addStep([command("Read the retry helper", 2, output: "")])
+            addStep([command("Reproduce with a slow server", 41, output: "")])
+            addText("The first attempt reads the stream to the end.")
+            addText("The second attempt sends what is left, which is nothing.")
+            addStep([command("Check the file size after a retry", 5, output: "")])
+            addText("That confirms it. The fix belongs in the helper.")
+        default:
+            return nil
+        }
+        appendMessage(&history, "assistant", [["type": "text", "text": "Done. The upload works after a retry."]], at: time, now: now)
+        return makeConversation(chat, history)
     }
 
     static func receipts() -> ConversationModel {

@@ -55,15 +55,47 @@ struct ImageFetcherTests {
         return ImageFetcher(origin: URL(string: origin)!, token: { "secret" }, configuration: configuration, byteLimit: limit)
     }
 
-    @Test("A deployment image carries the token and follows a redirect within the deployment")
-    func sameOrigin() async throws {
-        ImageStub.serve("https://a1.example.com/old.png", .redirect(to: "https://a1.example.com/new.png"))
-        ImageStub.serve("https://a1.example.com/new.png", .body(status: 200, Data([1, 2, 3])))
-        let data = try await fetcher("https://a1.example.com").fetchSameOrigin(URL(string: "https://a1.example.com/old.png")!)
+    private static let file = "/api/v2/chats/files/4f7d1c1e-6a53-4b3a-9f0e-0d6a4c0f2b11"
+
+    @Test("A chat file carries the token, also after a redirect to another chat file")
+    func chatFile() async throws {
+        let next = "/api/v2/chats/files/00000000-0000-4000-8000-000000000002"
+        ImageStub.serve("https://a1.example.com" + Self.file, .redirect(to: "https://a1.example.com" + next))
+        ImageStub.serve("https://a1.example.com" + next, .body(status: 200, Data([1, 2, 3])))
+        let data = try await fetcher("https://a1.example.com").fetchSameOrigin(URL(string: "https://a1.example.com" + Self.file)!)
         #expect(data == Data([1, 2, 3]))
         let requests = ImageStub.requests(to: "a1.example.com")
         #expect(requests.count == 2)
         #expect(requests.allSatisfy { $0.value(forHTTPHeaderField: "Authorization") == "Bearer secret" })
+    }
+
+    @Test("Everything else on the deployment is fetched without the token", arguments: [
+        "/icon/docker.svg",
+        "/@jordan/dev.main/apps/web/x.png",
+        "/api/v2/users/me",
+        "/api/v2/chats/files/../../../../@jordan/dev.main/apps/web/x.png",
+        "/api/v2/chats/files/%2e%2e%2f%2e%2e%2f@jordan/dev.main/apps/web/x.png",
+        file + "/../x.png",
+        file + "%2f..%2fx.png",
+    ])
+    func noToken(path: String) async throws {
+        let host = "a\(UUID().uuidString.lowercased()).example.com"
+        let url = try #require(URL(string: "https://\(host)\(path)"))
+        ImageStub.serve(url.absoluteString, .body(status: 200, Data([1])))
+        _ = try? await fetcher("https://\(host)").fetchSameOrigin(url)
+        let requests = ImageStub.requests(to: host)
+        #expect(!requests.isEmpty)
+        #expect(requests.allSatisfy { $0.value(forHTTPHeaderField: "Authorization") == nil })
+    }
+
+    @Test("A chat file's redirect to a workspace app loses the token")
+    func redirectToAnApp() async throws {
+        let app = "https://a8.example.com/@jordan/dev.main/apps/web/x.png"
+        ImageStub.serve("https://a8.example.com" + Self.file, .redirect(to: app))
+        ImageStub.serve(app, .body(status: 200, Data([1])))
+        _ = try await fetcher("https://a8.example.com").fetchSameOrigin(URL(string: "https://a8.example.com" + Self.file)!)
+        let followed = try #require(ImageStub.requests(to: "a8.example.com").first { $0.url?.absoluteString == app })
+        #expect(followed.value(forHTTPHeaderField: "Authorization") == nil)
     }
 
     @Test("A deployment image refuses a redirect off the deployment, so the token never leaves it")

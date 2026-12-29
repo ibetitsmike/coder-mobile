@@ -141,6 +141,7 @@ private struct Fact {
         if state == .ok, case .diffStat(let added, let removed) = card?.trailing {
             line.added = added
             line.removed = removed
+            line.duration = nil
         }
         if group == .search { line.count = pageCount(tool.foundPages?.count ?? 0) }
         return line
@@ -163,6 +164,7 @@ enum LiveStep {
 struct ReceiptSummary: Equatable {
     enum Shape: String { case header, line, card }
     let shape: Shape
+    /// In the order the steps ran, so that they do not cross when the card opens.
     var lines: [ReceiptLine] = []
     var tally: [String] = []
     var failures = 0
@@ -205,16 +207,18 @@ struct ReceiptSummary: Equatable {
 
     init(tools: [MergedTool], context: ToolPresentationContext) {
         let facts = tools.compactMap(Fact.init)
+        let counts = Dictionary(grouping: facts, by: \.group)
+        tally = Group.allCases.compactMap { group in counts[group].map { receiptCount($0.count, group.rawValue) } }
+        failures = facts.count { $0.state == .failed }
+        if failures > 0 { tally.append(L10n.format("receipt.failed", failures)) }
         if facts.count < 2 {
             shape = facts.isEmpty ? .header : .line
             lines = facts.map { $0.line(context) }
         } else {
             shape = .card
-            let counts = Dictionary(grouping: facts, by: \.group)
-            tally = Group.allCases.compactMap { group in counts[group].map { receiptCount($0.count, group.rawValue) } }
-            failures = facts.count { $0.state == .failed }
-            if failures > 0 { tally.append(L10n.format("receipt.failed", failures)) }
+            let positions = Dictionary(facts.enumerated().map { ($1.tool.id, $0) }, uniquingKeysWith: { first, _ in first })
             lines = Self.pick(facts, hasFailures: failures > 0, context: context)
+                .sorted { positions[$0.id]! < positions[$1.id]! }
         }
     }
 
@@ -295,7 +299,7 @@ struct ReceiptSummary: Equatable {
         if shape != .line || expanded { sentences.append([header.title, header.steps].compactMap { $0 }.joined(separator: ", ")) }
         if !expanded {
             sentences += lines.map(\.spoken)
-            if !tally.isEmpty { sentences.append(tally.joined(separator: ", ")) }
+            if shape != .line && !tally.isEmpty { sentences.append(tally.joined(separator: ", ")) }
         }
         return sentences.joined(separator: ". ") + "."
     }

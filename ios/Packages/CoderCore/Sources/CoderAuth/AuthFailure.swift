@@ -12,6 +12,9 @@ public enum AuthFailure: Error, Equatable, Sendable {
     case providerDisabled
     /// No `registration_endpoint`, or registration answered 403.
     case registrationDisabled
+    /// The deployment signs in at `address`, which is not the one the user
+    /// entered. Only the user can tell whether it is theirs (DECISIONS P121).
+    case otherAddress(String)
     case versionUnsupported(version: String, minimum: String)
     /// HTTP 429 `temporarily_unavailable` (60 requests per minute).
     case rateLimited

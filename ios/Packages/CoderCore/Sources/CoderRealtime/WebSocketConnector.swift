@@ -149,6 +149,12 @@ private final class SocketDelegate: NSObject, URLSessionWebSocketDelegate, Senda
         ))
     }
 
+    /// The handshake carries the session token, so it follows no redirect.
+    func urlSession(
+        _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest
+    ) async -> URLRequest? { nil }
+
     private func receive(_ task: URLSessionWebSocketTask) {
         task.receive { [weak self] result in
             guard let self else { return }

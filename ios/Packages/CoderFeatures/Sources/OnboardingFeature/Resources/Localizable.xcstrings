@@ -155,6 +155,17 @@
         }
       }
     },
+    "connect.error.other_address": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ signs you in at another address: %@. If that is your Coder, enter that address instead."
+          }
+        }
+      }
+    },
     "connect.error.rate_limited": {
       "extractionState": "manual",
       "localizations": {

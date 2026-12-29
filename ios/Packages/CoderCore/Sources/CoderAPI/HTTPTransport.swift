@@ -1,3 +1,4 @@
+import CoderModels
 import Foundation
 
 /// Sends one HTTP request. `URLSessionTransport` is the real one; tests stub it.
@@ -28,7 +29,7 @@ public struct URLSessionTransport: HTTPTransport {
     }
 
     public func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
-        try Self.checked(await session.data(for: request))
+        try Self.checked(await session.data(for: request, delegate: SameOriginRedirects()))
     }
 
     public func send(_ request: URLRequest, onBodySent: @escaping @Sendable (_ bytes: Int64) -> Void) async throws -> (Data, HTTPURLResponse) {
@@ -44,7 +45,25 @@ public struct URLSessionTransport: HTTPTransport {
     }
 }
 
-private final class BodyProgress: NSObject, URLSessionTaskDelegate {
+/// Follows a redirect only for a read and only on the same origin. A write's
+/// body, such as a refresh token, and the session token go nowhere else. The
+/// caller gets a refused redirect as the response.
+class SameOriginRedirects: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+    func urlSession(
+        _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest
+    ) async -> URLRequest? {
+        guard let original = task.originalRequest, let from = original.url, let to = request.url,
+              original.httpMethod == "GET", let origin = WebOrigin(from), WebOrigin(to) == origin else { return nil }
+        let authorization = original.value(forHTTPHeaderField: "Authorization")
+        if authorization != nil, !TokenRoute.isAPI(to) { return nil }
+        var next = request
+        next.setValue(authorization, forHTTPHeaderField: "Authorization")
+        return next
+    }
+}
+
+private final class BodyProgress: SameOriginRedirects, @unchecked Sendable {
     private let onBodySent: @Sendable (Int64) -> Void
 
     init(_ onBodySent: @escaping @Sendable (Int64) -> Void) { self.onBodySent = onBodySent }

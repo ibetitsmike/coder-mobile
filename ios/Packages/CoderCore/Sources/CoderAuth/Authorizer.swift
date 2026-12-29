@@ -34,6 +34,14 @@ public struct PendingAuthorization: Sendable {
         let items = URLComponents(url: callback, resolvingAgainstBaseURL: false)?.queryItems ?? []
         func value(_ name: String) -> String? { items.first { $0.name == name }?.value }
         guard value("state") == state else { throw .invalidCallback }
+        // RFC 9207: the server that answers names itself. Coder does not send
+        // it yet. A loopback issuer belongs to a deployment behind a tunnel.
+        let issuers = items.filter { $0.name == "iss" }
+        if let issuer = issuers.first?.value {
+            guard issuers.count == 1, let url = URL(string: issuer),
+                  LoopbackHost.contains(url) || DeploymentID(baseURL: url) == DeploymentID(baseURL: registration.endpoints.issuer)
+            else { throw .invalidCallback }
+        }
         if let error = value("error") {
             let code = OAuth2ErrorCode(rawValue: error)
             if code == .accessDenied { throw .denied }

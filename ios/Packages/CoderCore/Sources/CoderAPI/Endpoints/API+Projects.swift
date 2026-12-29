@@ -18,7 +18,7 @@ extension API {
     public static func pinChatProject(organizationID: String, projectID: String) -> APIRequest<EmptyResponse> {
         APIRequest(
             method: .put,
-            path: "/api/experimental/organizations/\(organizationID)/chats/projects/\(projectID)/pin",
+            path: "/api/experimental/organizations/\(encodeURIComponent(organizationID))/chats/projects/\(encodeURIComponent(projectID))/pin",
             decoding: .empty
         )
     }
@@ -28,7 +28,7 @@ extension API {
     public static func unpinChatProject(organizationID: String, projectID: String) -> APIRequest<EmptyResponse> {
         APIRequest(
             method: .delete,
-            path: "/api/experimental/organizations/\(organizationID)/chats/projects/\(projectID)/pin",
+            path: "/api/experimental/organizations/\(encodeURIComponent(organizationID))/chats/projects/\(encodeURIComponent(projectID))/pin",
             decoding: .empty
         )
     }
@@ -45,7 +45,7 @@ extension API {
         organizationID: String,
         request: CreateChatProjectRequest
     ) -> APIRequest<ChatProject> {
-        APIRequest.json(.post, "/api/experimental/organizations/\(organizationID)/chats/projects", body: request)
+        APIRequest.json(.post, "/api/experimental/organizations/\(encodeURIComponent(organizationID))/chats/projects", body: request)
     }
 
     /// `updateChatProject` (`api.ts:3329-3339`),
@@ -57,7 +57,7 @@ extension API {
     ) -> APIRequest<ChatProject> {
         APIRequest.json(
             .patch,
-            "/api/experimental/organizations/\(organizationID)/chats/projects/\(projectID)",
+            "/api/experimental/organizations/\(encodeURIComponent(organizationID))/chats/projects/\(encodeURIComponent(projectID))",
             body: request
         )
     }
@@ -66,7 +66,7 @@ extension API {
     public static func deleteChatProject(organizationID: String, projectID: String) -> APIRequest<EmptyResponse> {
         APIRequest(
             method: .delete,
-            path: "/api/experimental/organizations/\(organizationID)/chats/projects/\(projectID)",
+            path: "/api/experimental/organizations/\(encodeURIComponent(organizationID))/chats/projects/\(encodeURIComponent(projectID))",
             decoding: .empty
         )
     }
@@ -79,7 +79,7 @@ extension API {
     ) -> APIRequest<[SkillMetadata]> {
         APIRequest(
             method: .get,
-            path: "/api/experimental/organizations/\(organizationID)/chats/projects/\(projectID)/skills"
+            path: "/api/experimental/organizations/\(encodeURIComponent(organizationID))/chats/projects/\(encodeURIComponent(projectID))/skills"
         )
     }
 
@@ -93,7 +93,7 @@ extension API {
     ) -> APIRequest<Skill> {
         APIRequest(
             method: .get,
-            path: "/api/experimental/organizations/\(organizationID)/chats/projects/\(projectID)/skills/\(encodeURIComponent(name))"
+            path: "/api/experimental/organizations/\(encodeURIComponent(organizationID))/chats/projects/\(encodeURIComponent(projectID))/skills/\(encodeURIComponent(name))"
         )
     }
 
@@ -106,7 +106,7 @@ extension API {
     ) -> APIRequest<Skill> {
         APIRequest.json(
             .post,
-            "/api/experimental/organizations/\(organizationID)/chats/projects/\(projectID)/skills",
+            "/api/experimental/organizations/\(encodeURIComponent(organizationID))/chats/projects/\(encodeURIComponent(projectID))/skills",
             body: request
         )
     }
@@ -122,7 +122,7 @@ extension API {
     ) -> APIRequest<Skill> {
         APIRequest.json(
             .patch,
-            "/api/experimental/organizations/\(organizationID)/chats/projects/\(projectID)/skills/\(encodeURIComponent(name))",
+            "/api/experimental/organizations/\(encodeURIComponent(organizationID))/chats/projects/\(encodeURIComponent(projectID))/skills/\(encodeURIComponent(name))",
             body: request
         )
     }
@@ -136,7 +136,7 @@ extension API {
     ) -> APIRequest<EmptyResponse> {
         APIRequest(
             method: .delete,
-            path: "/api/experimental/organizations/\(organizationID)/chats/projects/\(projectID)/skills/\(encodeURIComponent(name))",
+            path: "/api/experimental/organizations/\(encodeURIComponent(organizationID))/chats/projects/\(encodeURIComponent(projectID))/skills/\(encodeURIComponent(name))",
             decoding: .empty
         )
     }
@@ -149,7 +149,7 @@ extension API {
     ) -> APIRequest<ChatProjectInstructions> {
         APIRequest(
             method: .get,
-            path: "/api/experimental/organizations/\(organizationID)/chats/projects/\(projectID)/instructions"
+            path: "/api/experimental/organizations/\(encodeURIComponent(organizationID))/chats/projects/\(encodeURIComponent(projectID))/instructions"
         )
     }
 
@@ -162,7 +162,7 @@ extension API {
     ) -> APIRequest<ChatProjectInstructions> {
         APIRequest.json(
             .put,
-            "/api/experimental/organizations/\(organizationID)/chats/projects/\(projectID)/instructions",
+            "/api/experimental/organizations/\(encodeURIComponent(organizationID))/chats/projects/\(encodeURIComponent(projectID))/instructions",
             body: request
         )
     }
@@ -175,7 +175,7 @@ extension API {
     ) -> APIRequest<EmptyResponse> {
         APIRequest(
             method: .delete,
-            path: "/api/experimental/organizations/\(organizationID)/chats/projects/\(projectID)/instructions",
+            path: "/api/experimental/organizations/\(encodeURIComponent(organizationID))/chats/projects/\(encodeURIComponent(projectID))/instructions",
             decoding: .empty
         )
     }
@@ -188,7 +188,7 @@ extension API {
     ) -> APIRequest<ChatProjectACL> {
         APIRequest(
             method: .get,
-            path: "/api/experimental/organizations/\(organizationID)/chats/projects/\(projectID)/acl"
+            path: "/api/experimental/organizations/\(encodeURIComponent(organizationID))/chats/projects/\(encodeURIComponent(projectID))/acl"
         )
     }
 
@@ -201,7 +201,7 @@ extension API {
     ) -> APIRequest<EmptyResponse> {
         APIRequest.json(
             .patch,
-            "/api/experimental/organizations/\(organizationID)/chats/projects/\(projectID)/acl",
+            "/api/experimental/organizations/\(encodeURIComponent(organizationID))/chats/projects/\(encodeURIComponent(projectID))/acl",
             body: request,
             decoding: .empty
         )
