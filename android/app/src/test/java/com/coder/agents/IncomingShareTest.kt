@@ -97,7 +97,6 @@ class IncomingShareTest {
         job.join()
         assertTrue(job.isCancelled)
     }
-
 }
 
 private class GeneratedInput(size: Long? = null) : InputStream() {

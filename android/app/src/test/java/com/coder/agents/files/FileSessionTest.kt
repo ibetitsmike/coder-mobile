@@ -369,15 +369,54 @@ class FileSessionTest {
             }
         }
         runCurrent()
-        val value = "x".repeat(1024)
+        val value = "x".repeat(85 * 1024)
         val lines = buildString {
-            repeat(8193) { index -> append("$nonce-1 key$index $value\n") }
+            repeat(100) { index -> append("$nonce-1 key$index $value\n") }
         }
         socket.bytes(lines)
         runCurrent()
         assertTrue(socket.cancellations > 0)
         assertTrue(asking.await() is IOException)
         assertTrue(files.closed)
+    }
+
+    @Test fun `an answer with too many fields ends the request`() = runTest {
+        val socket = FakeFileSocket()
+        val files = session(socket, this)
+        startReady(files, socket)
+        val asking = async {
+            try {
+                files.ask("ls", "/work".encodeUtf8())
+                null
+            } catch (e: IOException) {
+                e
+            }
+        }
+        runCurrent()
+        val lines = buildString {
+            repeat(101) { index -> append("$nonce-1 key$index\n") }
+        }
+        socket.bytes(lines)
+        runCurrent()
+        assertTrue(socket.cancellations > 0)
+        assertTrue(asking.await() is IOException)
+        assertTrue(files.closed)
+    }
+
+    @Test fun `an answer with one hundred fields still arrives`() = runTest {
+        val socket = FakeFileSocket()
+        val files = session(socket, this)
+        startReady(files, socket)
+        val asking = async { files.ask("ls", "/work".encodeUtf8()) }
+        runCurrent()
+        val lines = buildString {
+            repeat(100) { index -> append("$nonce-1 key$index\n") }
+            append("$nonce-1 end ok \n")
+        }
+        socket.bytes(lines)
+        runCurrent()
+        assertEquals(FileEnd.Ok, asking.await().end)
+        files.close()
     }
 
     @Test fun `an answer line of three mebibytes still arrives`() = runTest {

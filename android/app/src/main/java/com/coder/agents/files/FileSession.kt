@@ -31,6 +31,7 @@ internal class FilesUnavailable(val tool: String?) : IOException()
 
 private const val maxFileLineBytes = 4L * 1024 * 1024
 private const val maxFileAnswerCharacters = 8L * 1024 * 1024
+private const val maxFileAnswerKeys = 100
 
 internal fun fileCommand(nonce: String, length: Int): String =
     "exec /bin/sh -c 'stty raw -echo && printf \"%s load\\n\" \"\$1\" && eval \"\$(head -c \"\$2\")\"' coder-mobile-files $nonce $length"
@@ -93,7 +94,7 @@ internal class FileSession(
         val data: ByteString?,
     ) {
         val values = mutableMapOf<String, String>()
-        var valueCharacters = 0L
+        var answerCharacters = 0L
         val answer = CompletableDeferred<FileAnswer>()
         var dataSent = false
     }
@@ -295,8 +296,11 @@ internal class FileSession(
             }
             else -> {
                 val previous = pending.values.put(key, value)
-                pending.valueCharacters += value.length - (previous?.length ?: 0)
-                if (pending.valueCharacters > maxFileAnswerCharacters) {
+                if (previous == null) pending.answerCharacters += key.length
+                pending.answerCharacters += value.length - (previous?.length ?: 0)
+                if (pending.values.size > maxFileAnswerKeys ||
+                    pending.answerCharacters > maxFileAnswerCharacters
+                ) {
                     connectionFailed(IOException("File session answer is too large"))
                 }
             }
