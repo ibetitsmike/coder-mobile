@@ -83,10 +83,8 @@ class AlertReceiver : BroadcastReceiver() {
 
     private suspend fun receiveDetached(context: Context, intent: Intent, name: String, reply: String?) {
         val tag = intent.getStringExtra(alertTagExtra) ?: return
-        val notifications = AlertNotifications(context, "")
         val result = try {
             withTimeout(8_000) {
-                if (notifications.active(tag) == null) return@withTimeout null
                 val detached = detachedSession(context, intent.getStringExtra(alertAccountExtra).orEmpty())
                 val ready = detached as? DetachedSession.Ready
                     ?: return@withTimeout if (detached is DetachedSession.Locked) ActionResult.Failed else null
@@ -102,8 +100,6 @@ class AlertReceiver : BroadcastReceiver() {
                         ChatAction.Answer(chat, question, intent.getStringExtra(alertAnswerExtra).orEmpty())
                     else -> return@withTimeout ActionResult.Failed
                 }
-                // The app may have started and cleared this notification while the account loaded.
-                if (notifications.active(tag) == null) return@withTimeout null
                 perform(action, account.id, account.origin, session::get) {
                     session.request(it)
                     Unit

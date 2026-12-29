@@ -52,7 +52,7 @@ internal suspend fun enqueueRetry(context: Context, intent: Intent, key: String)
     } catch (_: Exception) {
         false
     }
-    AlertNotifications(context, "").updateActive(tag, if (stored) R.string.notify_retrying else R.string.notify_retry_failed)
+    if (!stored) AlertNotifications(context, "").updateActive(tag, R.string.notify_retry_failed)
 }
 
 internal suspend fun retryBuild(builds: WorkspaceBuilds, workspace: String, build: String): ActionResult {
@@ -83,35 +83,27 @@ internal suspend fun retryBuild(builds: WorkspaceBuilds, workspace: String, buil
 class RetryWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val tag = inputData.getString(alertTagExtra) ?: return Result.success()
+        AlertNotifications(applicationContext, "").updateActive(tag, R.string.notify_retrying)
         val result = try {
-            val notifications = AlertNotifications(applicationContext, "")
-            if (notifications.active(tag) == null) {
-                null
-            } else {
-                val accountKey = inputData.getString(alertAccountExtra)
-                val workspace = inputData.getString(alertWorkspaceExtra)
-                val build = inputData.getString(alertBuildExtra)
-                if (accountKey == null || workspace == null || build == null) {
-                    ActionResult.Failed
-                } else when (val detached = detachedSession(applicationContext, accountKey)) {
-                    DetachedSession.Missing -> null
-                    DetachedSession.Locked -> ActionResult.Failed
-                    is DetachedSession.Ready -> {
-                        if (notifications.active(tag) == null) {
-                            null
-                        } else {
-                            val prefs = applicationContext.preferences(detached.account)
-                            val starts = PendingStarts(detached.account.id, { prefs.getString(it, null) }) { key, value ->
-                                prefs.edit { putString(key, value) }
-                            }
-                            val builds = WorkspaceBuilds(detached.account.origin, starts = starts, send = detached.session::request)
-                            retryingWorkspaces.add(workspace)
-                            try {
-                                retryBuild(builds, workspace, build)
-                            } finally {
-                                retryingWorkspaces.remove(workspace)
-                            }
-                        }
+            val accountKey = inputData.getString(alertAccountExtra)
+            val workspace = inputData.getString(alertWorkspaceExtra)
+            val build = inputData.getString(alertBuildExtra)
+            if (accountKey == null || workspace == null || build == null) {
+                ActionResult.Failed
+            } else when (val detached = detachedSession(applicationContext, accountKey)) {
+                DetachedSession.Missing -> null
+                DetachedSession.Locked -> ActionResult.Failed
+                is DetachedSession.Ready -> {
+                    val prefs = applicationContext.preferences(detached.account)
+                    val starts = PendingStarts(detached.account.id, { prefs.getString(it, null) }) { key, value ->
+                        prefs.edit { putString(key, value) }
+                    }
+                    val builds = WorkspaceBuilds(detached.account.origin, starts = starts, send = detached.session::request)
+                    retryingWorkspaces.add(workspace)
+                    try {
+                        retryBuild(builds, workspace, build)
+                    } finally {
+                        retryingWorkspaces.remove(workspace)
                     }
                 }
             }

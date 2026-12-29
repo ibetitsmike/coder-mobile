@@ -69,6 +69,23 @@ class PendingStartsTest {
 
     private fun entries() = PendingStarts("u", saved::get) { _, _ -> }.all()
 
+    @Test fun `instances share the saved pending starts`() {
+        val store = mutableMapOf<String, String?>()
+        val first = PendingStarts("u", store::get) { key, value -> store[key] = value }
+        val second = PendingStarts("u", store::get) { key, value -> store[key] = value }
+        val firstStart = PendingStart("first", WorkspaceAction.Restart, "v1", 1)
+        val secondStart = PendingStart("second", WorkspaceAction.Retry, "v2", 2)
+
+        first.put(firstStart)
+        assertEquals(listOf(firstStart), second.all())
+        second.put(secondStart)
+        assertEquals(listOf(firstStart, secondStart), first.all())
+        first.remove(firstStart.workspace)
+        assertEquals(listOf(secondStart), second.all())
+        val third = PendingStarts("u", store::get) { key, value -> store[key] = value }
+        assertEquals(listOf(secondStart), third.all())
+    }
+
     private suspend fun TestScope.closeDuring(action: WorkspaceAction) {
         val controller = open()
         val job = requireNotNull(controller.submit(decodeWorkspace(workspace), action, asked = true))

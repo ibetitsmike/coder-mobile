@@ -14,23 +14,32 @@ internal data class PendingStart(val workspace: String, val action: WorkspaceAct
 /** An account's pending starts, saved so that they outlive the process. A start with parameter values is never here (P33). */
 internal class PendingStarts(val userId: String = "", private val read: (String) -> String? = { null },
     private val save: (String, String?) -> Unit = { _, _ -> }) {
-    private val rows = load().associateByTo(LinkedHashMap()) { it.workspace }
-
-    fun all(): List<PendingStart> = rows.values.toList()
+    fun all(): List<PendingStart> = synchronized(lock) { rows().values.toList() }
 
     fun put(start: PendingStart) {
-        rows[start.workspace] = start
-        write()
+        synchronized(lock) {
+            val rows = rows()
+            rows[start.workspace] = start
+            write(rows)
+        }
     }
 
     fun remove(workspace: String) {
-        if (rows.remove(workspace) != null) write()
+        synchronized(lock) {
+            val rows = rows()
+            if (rows.remove(workspace) != null) write(rows)
+        }
     }
 
     fun clear() {
-        rows.clear()
-        write()
+        synchronized(lock) {
+            val rows = rows()
+            rows.clear()
+            write(rows)
+        }
     }
+
+    private fun rows() = load().associateByTo(LinkedHashMap()) { it.workspace }
 
     private fun load(): List<PendingStart> = try {
         val saved = JSONArray(read(key) ?: return emptyList())
@@ -45,12 +54,14 @@ internal class PendingStarts(val userId: String = "", private val read: (String)
         emptyList()
     }
 
-    private fun write() = save(key, if (rows.isEmpty()) null else JSONArray(rows.values.map {
+    private fun write(rows: Map<String, PendingStart>) = save(key, if (rows.isEmpty()) null else JSONArray(rows.values.map {
         JSONObject().put("workspace", it.workspace).put("action", it.action.name).put("version", it.version).put("after", it.after)
             .put("stop", it.stop)
     }).toString())
 
     private companion object {
         const val key = "workspaces.pending-starts"
+        // Every instance reads and writes the same saved list under this lock.
+        val lock = Any()
     }
 }
