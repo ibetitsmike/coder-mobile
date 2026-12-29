@@ -9,6 +9,23 @@ Welcome. The demo uses sample data and runs in the app without a server.
 Choose **Exit Demo** in Settings to leave. The next demo starts with a
 fresh copy of the sample chats and workspaces.
 
+## Without a connection
+
+The chats you open are saved encrypted on the device, so they open at once and
+stay readable when the connection drops. The app also saves the first page of
+your chats and your own workspaces. For workspaces it saves only what it shows,
+never environment variables, scripts or metadata. It keeps up to 100 chats and
+50 MB for each account, and deletes a copy 30 days after the server last
+confirmed it. The demo saves nothing.
+
+**Keep chats on this iPhone** in Settings is on by default for each account.
+Turning it off or signing out deletes the copies at once.
+
+Offline, the app says how old the saved content is. A chat that was running says
+**Was working**. You can write a draft, but sending it is off, and so are the
+actions that need the server. Search, filters, archived chats and older messages
+need a connection. Nothing is queued to run later.
+
 ## Large windows and external keyboards
 
 In a wide window, drag the handles between panes to resize them. Double-click
