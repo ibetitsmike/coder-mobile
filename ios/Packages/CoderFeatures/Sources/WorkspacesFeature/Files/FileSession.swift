@@ -45,7 +45,7 @@ actor FileSession {
     private var scriptSent = false
     private var lines = LineBuffer()
     private var startWaiters: [UUID: CheckedContinuation<FileHost, any Error>] = [:]
-    private var active: (id: String, values: [String: String], continuation: CheckedContinuation<FileAnswer, any Error>)?
+    private var active: (id: String, values: [String: String], data: String?, dataSent: Bool, continuation: CheckedContinuation<FileAnswer, any Error>)?
     private var queue: [CheckedContinuation<Void, Never>] = []
     private var counter = 0
 
@@ -84,7 +84,10 @@ actor FileSession {
         } onCancel: { Task { await self.cancelStart(id) } }
     }
 
-    func ask(_ operation: String, _ path: Data, _ arguments: [String] = []) async throws -> FileAnswer {
+    func ask(
+        _ operation: String, _ path: Data, _ arguments: [String] = [],
+        data: String? = nil, onSent: @Sendable () -> Void = {}
+    ) async throws -> FileAnswer {
         _ = try await start()
         while active != nil { await withCheckedContinuation { queue.append($0) } }
         defer { if active == nil, !queue.isEmpty { queue.removeFirst().resume() } }
@@ -98,8 +101,8 @@ actor FileSession {
         // so the queue always empties.
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<FileAnswer, any Error>) in
-                active = (id, [:], continuation)
-                if !sendInput(line) { end() }
+                active = (id, [:], data, false, continuation)
+                if !sendInput(line, onSent: onSent) { end() }
             }
         } onCancel: { Task { await self.cancelAsk(id) } }
     }
@@ -197,7 +200,12 @@ actor FileSession {
         guard !fields.isEmpty else { return }
         let key = String(fields[0])
         let value = fields.count == 2 ? String(fields[1]) : ""
-        if key == "go" { return }
+        if key == "go" {
+            guard let data = current.data, !current.dataSent else { return }
+            active?.dataSent = true
+            if !sendInput(data) { end() }
+            return
+        }
         if key != "end" {
             active?.values[key] = value
             return
@@ -230,7 +238,7 @@ actor FileSession {
         for waiter in waiters { waiter.resume(returning: readyHost) }
     }
 
-    private func sendInput(_ text: String) -> Bool {
+    private func sendInput(_ text: String, onSent: @Sendable () -> Void = {}) -> Bool {
         guard let outbox else { return false }
         let characters = Array(text)
         let encoder = JSONEncoder()
@@ -240,6 +248,7 @@ actor FileSession {
             let chunk = String(characters[start..<end])
             guard let data = try? encoder.encode(FileInput(data: chunk)),
                   outbox.send(frame: .binary(data)) else { return false }
+            onSent()
         }
         return true
     }

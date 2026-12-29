@@ -83,15 +83,35 @@ private struct FakeEntry: Sendable {
 }
 
 private final class FakeFiles: Sendable {
+    private struct Upload: Sendable {
+        var folder: String
+        var data: Data
+    }
+
     private struct State: Sendable {
-        var continuation: AsyncStream<RealtimeEvent>.Continuation?
-        var waiting: Int = 0
+        var entries: [String: FakeEntry]
+        var upload: Upload?
+    }
+
+    private final class Connection: Sendable {
+        struct Part: Sendable {
+            let id: String
+            var remaining: Int
+            var text: String
+        }
+
+        struct State: Sendable {
+            var continuation: AsyncStream<RealtimeEvent>.Continuation? = nil
+            var waiting = 0
+            var part: Part? = nil
+        }
+
+        let state = Mutex(State())
     }
 
     private static let root = "/home/coder/project"
-    private let state = Mutex(State())
+    private let state: Mutex<State>
     private let fixture: FilesFixture
-    private let entries: [String: FakeEntry]
 
     init(fixture: FilesFixture) {
         self.fixture = fixture
@@ -139,7 +159,8 @@ private final class FakeFiles: Sendable {
         ]
         var entries: [String: FakeEntry] = [:]
         for item in items { entries[item.path] = item }
-        self.entries = entries
+        if fixture == .empty { entries = entries.filter { key, _ in key == root } }
+        self.state = Mutex(State(entries: entries, upload: nil))
     }
 
     var connector: FileConnector {
@@ -148,29 +169,41 @@ private final class FakeFiles: Sendable {
             let nonceIndex = fields.firstIndex(of: "coder-mobile-files")!
             let nonce = String(fields[nonceIndex + 1])
             let length = Int(fields[nonceIndex + 2])!
+            let connection = Connection()
             return AsyncStream { continuation in
-                self.state.withLock {
+                connection.state.withLock {
                     $0.continuation = continuation
                     $0.waiting = length
                 }
-                outbox.install { [self] frame in receive(frame, nonce: nonce) }
+                outbox.install { [self] frame in receive(frame, nonce: nonce, connection: connection) }
                 continuation.yield(.open)
                 continuation.yield(.frame(.binary(Data("\(nonce) load\n".utf8))))
             }
         })
     }
 
-    private func receive(_ frame: SocketFrame, nonce: String) {
+    private func receive(_ frame: SocketFrame, nonce: String, connection: Connection) {
         guard case .binary(let data) = frame,
               let object = try? JSONSerialization.jsonObject(with: data) as? [String: String],
               let text = object["data"] else { return }
-        let (continuation, ready) = state.withLock { state -> (AsyncStream<RealtimeEvent>.Continuation?, Bool) in
+        let (continuation, ready, part) = connection.state.withLock { state ->
+            (AsyncStream<RealtimeEvent>.Continuation?, Bool, Connection.Part?) in
             if state.waiting > 0 {
                 state.waiting -= text.utf8.count
-                if state.waiting > 0 { return (nil, false) }
-                return (state.continuation, true)
+                if state.waiting > 0 { return (nil, false, nil) }
+                return (state.continuation, true, nil)
             }
-            return (state.continuation, false)
+            if var part = state.part {
+                part.text += text
+                part.remaining -= text.utf8.count
+                if part.remaining > 0 {
+                    state.part = part
+                    return (nil, false, nil)
+                }
+                state.part = nil
+                return (state.continuation, false, part)
+            }
+            return (state.continuation, false, nil)
         }
         if ready {
             let blocked = fixture == .blocked ? "true" : "false"
@@ -178,30 +211,65 @@ private final class FakeFiles: Sendable {
             continuation?.yield(.frame(.binary(Data(line.utf8))))
             return
         }
+        if let part {
+            guard let decoded = Data(base64Encoded: part.text) else {
+                continuation?.yield(.frame(.binary(Data("\(part.id) end failed \n".utf8))))
+                return
+            }
+            state.withLock { state in
+                if var upload = state.upload {
+                    upload.data.append(decoded)
+                    state.upload = upload
+                }
+            }
+            continuation?.yield(.frame(.binary(Data("\(part.id) end ok \n".utf8))))
+            return
+        }
         guard let continuation else { return }
         let fields = text.dropLast().split(separator: " ", omittingEmptySubsequences: false).map(String.init)
         guard fields.count >= 3 else { return }
-        for line in answer(fields) {
+        for line in answer(fields, connection: connection) {
             continuation.yield(.frame(.binary(Data((line + "\n").utf8))))
         }
     }
 
-    private func answer(_ fields: [String]) -> [String] {
+    private func answer(_ fields: [String], connection: Connection) -> [String] {
         let id = fields[0], operation = fields[1]
-        if fixture == .failing, operation == "ls" { return ["\(id) end denied "] }
-        guard let pathData = Data(base64Encoded: fields[2]) else { return ["\(id) end failed "] }
-        let path = String(decoding: pathData, as: UTF8.self)
+        if fixture == .failing {
+            switch operation {
+            case "ls", "count", "rm", "mkdir", "new": return ["\(id) end denied "]
+            default: break
+            }
+        }
+        let (entries, upload) = state.withLock { ($0.entries, $0.upload) }
+        guard let path = Self.decode(fields[2]) else { return ["\(id) end failed "] }
+        switch operation {
+        case "part":
+            let length = Int(fields[3])!
+            connection.state.withLock {
+                $0.part = Connection.Part(id: id, remaining: length, text: "")
+            }
+            return ["\(id) go"]
+        case "check":
+            guard let upload else { return ["\(id) end failed "] }
+            var checksum = Checksum()
+            checksum.update(upload.data)
+            return ["\(id) sum \(checksum.result())", "\(id) end ok "]
+        case "save":
+            guard let name = Self.decode(fields[3]) else { return ["\(id) end failed "] }
+            return save(id, name: name, mode: fields[4], entries: entries, upload: upload)
+        default: break
+        }
         guard let entry = entries[path] else { return ["\(id) end gone "] }
+        let folder = entry.target ?? path
         switch operation {
         case "ls":
-            let folder = entry.target ?? path
             let limit = Int(fields[3])!
-            let selected = Array(children(folder).prefix(limit))
+            let selected = Array(children(folder, entries: entries).prefix(limit))
             return listing(id, selected.map { "./\($0.name)" }, selected, pwd: folder)
         case "find":
-            let folder = entry.target ?? path
             let pattern = String(decoding: Data(base64Encoded: fields[4])!, as: UTF8.self)
-            let found = descendants(folder).filter { matches($0, pattern: pattern) }
+            let found = descendants(folder, entries: entries).filter { matches($0, pattern: pattern) }
             let limit = Int(fields[3])!
             let selected = Array(found.prefix(limit))
             return listing(id, selected.map { "./\($0.path.dropFirst(folder.count + 1))" }, selected)
@@ -226,9 +294,68 @@ private final class FakeFiles: Sendable {
                 offset += data.count
             }
             return ["\(id) sum \(checksum.result())", "\(id) end ok "]
+        case "count":
+            guard let name = Self.decode(fields[3]) else { return ["\(id) end failed "] }
+            let target = "\(folder)/\(name)"
+            guard entries[target] != nil else { return ["\(id) end gone "] }
+            let limit = Int(fields[4])!
+            let count = min(limit - 1, descendants(target, entries: entries).count)
+            return ["\(id) count \(count)", "\(id) end ok "]
+        case "rm":
+            guard let name = Self.decode(fields[3]) else { return ["\(id) end failed "] }
+            let target = "\(folder)/\(name)"
+            guard let removed = entries[target] else { return ["\(id) end gone "] }
+            let all = fields.last == "folder"
+            if removed.kind == "d" && !all { return ["\(id) end failed "] }
+            state.withLock { state in
+                if removed.kind == "d" && all {
+                    state.entries = state.entries.filter { key, value in
+                        key != target && !value.path.hasPrefix(target + "/")
+                    }
+                } else {
+                    state.entries.removeValue(forKey: target)
+                }
+            }
+            return ["\(id) end ok "]
+        case "mkdir":
+            guard let name = Self.decode(fields[3]) else { return ["\(id) end failed "] }
+            let target = "\(folder)/\(name)"
+            if entries[target] != nil { return ["\(id) end exists "] }
+            let entry = FakeEntry(
+                path: target, kind: "d", size: 4096,
+                modified: Int64(Date().timeIntervalSince1970), data: nil, target: nil
+            )
+            state.withLock { $0.entries[target] = entry }
+            return ["\(id) end ok "]
+        case "new":
+            guard Self.decode(fields[3]) != nil else { return ["\(id) end failed "] }
+            state.withLock { $0.upload = Upload(folder: folder, data: Data()) }
+            return ["\(id) end ok "]
         default:
             return ["\(id) end failed "]
         }
+    }
+
+    private func save(
+        _ id: String, name: String, mode: String,
+        entries: [String: FakeEntry], upload: Upload?
+    ) -> [String] {
+        guard let upload else { return ["\(id) end failed "] }
+        let target = "\(upload.folder)/\(name)"
+        if mode == "new", entries[target] != nil { return ["\(id) end exists "] }
+        if mode == "replace", let existing = entries[target], existing.kind.first?.isUppercase == true {
+            return ["\(id) end link "]
+        }
+        let data = upload.data
+        let entry = FakeEntry(
+            path: target, kind: "f", size: Int64(data.count),
+            modified: Int64(Date().timeIntervalSince1970), data: data, target: nil
+        )
+        state.withLock {
+            $0.entries[target] = entry
+            $0.upload = nil
+        }
+        return ["\(id) end ok "]
     }
 
     private func listing(
@@ -247,16 +374,14 @@ private final class FakeFiles: Sendable {
         return lines
     }
 
-    private func children(_ folder: String) -> [FakeEntry] {
-        if fixture == .empty, folder == Self.root { return [] }
+    private func children(_ folder: String, entries: [String: FakeEntry]) -> [FakeEntry] {
         let prefix = folder + "/"
         return entries.values.filter {
             $0.path.hasPrefix(prefix) && !$0.path.dropFirst(prefix.count).contains("/")
         }.sorted { $0.path < $1.path }
     }
 
-    private func descendants(_ folder: String) -> [FakeEntry] {
-        if fixture == .empty, folder == Self.root { return [] }
+    private func descendants(_ folder: String, entries: [String: FakeEntry]) -> [FakeEntry] {
         let prefix = folder + "/"
         return entries.values.filter { $0.path.hasPrefix(prefix) }.sorted { $0.path < $1.path }
     }
@@ -283,6 +408,10 @@ private final class FakeFiles: Sendable {
     }
 
     private static func encode(_ text: String) -> String { Data(text.utf8).base64EncodedString() }
+    private static func decode(_ text: String) -> String? {
+        guard let data = Data(base64Encoded: text) else { return nil }
+        return String(decoding: data, as: UTF8.self)
+    }
 }
 
 private struct Checksum: Sendable {

@@ -6,6 +6,7 @@ import Observation
 final class FilesFolder: Identifiable, Hashable {
     private(set) var listing: FileListing?
     private(set) var isLoading = false
+    private(set) var isStale = false
     private(set) var failure: (any Error)?
     var query = ""
     private(set) var results: FileListing?
@@ -37,8 +38,17 @@ final class FilesFolder: Identifiable, Hashable {
     var path: Data? { listing?.folder ?? initialPath }
 
     func loadIfNeeded() {
-        guard listing == nil, !isLoading else { return }
+        guard !isLoading || isStale else { return }
+        if isStale, results != nil || searchFailure != nil || isSearching {
+            search()
+            return
+        }
+        guard listing == nil || isStale else { return }
         _ = beginLoad()
+    }
+
+    func markStale() {
+        isStale = true
     }
 
     func reload() async {
@@ -70,6 +80,7 @@ final class FilesFolder: Identifiable, Hashable {
         results = nil
         searchFailure = nil
         isSearching = false
+        if isStale { loadIfNeeded() }
     }
 
     func stop() {
@@ -77,6 +88,7 @@ final class FilesFolder: Identifiable, Hashable {
         searchGeneration += 1
         loadTask?.cancel()
         searchTask?.cancel()
+        if isLoading { isStale = true }
         isLoading = false
         isSearching = false
         failure = nil
@@ -88,6 +100,7 @@ final class FilesFolder: Identifiable, Hashable {
         let generation = loadGeneration
         let previous = loadTask
         previous?.cancel()
+        isStale = false
         failure = nil
         isLoading = true
         let task = Task { [weak self] in
@@ -108,6 +121,7 @@ final class FilesFolder: Identifiable, Hashable {
                 self.listing = listing
             } catch {
                 guard generation == self.loadGeneration else { return }
+                self.isStale = true
                 self.failure = error
             }
             self.isLoading = false

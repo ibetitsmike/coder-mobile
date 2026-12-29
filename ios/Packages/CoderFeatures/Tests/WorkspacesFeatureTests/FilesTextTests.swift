@@ -52,4 +52,71 @@ struct FilesTextTests {
         #expect(transferFailureMessage(FileSessionError.connectionLost) == "The download stopped. Try again.")
         #expect(transferFailureMessage(URLError(.notConnectedToInternet)) == "The download stopped. Try again.")
     }
+
+    private func question(
+        _ content: FileEditing.DeleteQuestion.Content = .none,
+        kind: FileKind = .folder,
+        link: Bool = false,
+        name: String = "folder"
+    ) -> FileEditing.DeleteQuestion {
+        var question = FileEditing.DeleteQuestion(
+            folder: Data("/work".utf8), name: Data(name.utf8), kind: kind, isLink: link
+        )
+        question.content = content
+        return question
+    }
+
+    @Test func deleteTextsCoverQuestionContent() {
+        #expect(deleteText(question()) == "This cannot be undone.")
+        #expect(deleteText(question(.none, kind: .file)) == "This cannot be undone.")
+        #expect(deleteText(question(.none, link: true)) == "Only the link is deleted, not what it leads to.")
+        #expect(deleteText(question(.counting)) == "Counting what is in it…")
+        #expect(deleteText(question(.counted(FileCount(value: 0, hasMore: false)))) == "This folder is empty.")
+        #expect(deleteText(question(.counted(FileCount(value: 1, hasMore: false)))) == "1 entry in it is deleted too. This cannot be undone.")
+        #expect(deleteText(question(.counted(FileCount(value: 2, hasMore: false)))) == "2 entries in it are deleted too. This cannot be undone.")
+        #expect(deleteText(question(.counted(FileCount(value: 1_000, hasMore: true)))) == "More than 1,000 entries in it are deleted too. This cannot be undone.")
+        #expect(deleteText(question(.failed(FileFailure(end: .denied, detail: "")))) == "You have no permission to do this here.")
+        #expect(deleteText(question(.failed(FileFailure(end: .gone, detail: "")), name: "old\n")) == "old\u{FFFD} is gone.")
+    }
+
+    @Test func changeTextsCoverFailureEndingsAndDetails() {
+        let endings: [(FileEnd, String)] = [
+            (.home, "This holds the home folder or the agent's folder and cannot be deleted."),
+            (.mount, "This holds a mounted file system and cannot be deleted."),
+            (.moved, "This folder has moved. The list is up to date now."),
+            (.gone, "old is gone."),
+            (.denied, "You have no permission to do this here."),
+            (.exists, "old exists already."),
+            (.name, "This name cannot be used."),
+        ]
+        for (ending, expected) in endings {
+            #expect(changeFailureMessage(FileFailure(end: ending, detail: ""), name: "old", all: false) == expected)
+        }
+        #expect(changeFailureMessage(FileFailure(end: .failed, detail: "bad\nname"), name: "old", all: false) == "bad\nname")
+        #expect(changeFailureMessage(FileFailure(end: .failed, detail: ""), name: "old", all: false) == "This did not work.")
+        #expect(changeFailureMessage(FileFailure(end: .failed, detail: "bad\nname"), name: "old", all: true) == "Not everything could be deleted. Part of it may be gone.\nbad\nname")
+        #expect(changeFailureMessage(FileFailure(end: .failed, detail: ""), name: "old", all: true) == "Not everything could be deleted. Part of it may be gone.")
+        #expect(changeFailureMessage(ChangeUnknown(), name: "old", all: false) == "The connection was lost, so this may have happened. The list shows what is there now.")
+        #expect(changeFailureMessage(FileSessionError.connectionLost, name: "old", all: false) == "Could not reach the workspace.")
+        #expect(changeFailureMessage(URLError(.notConnectedToInternet), name: "old", all: false) == "This did not work.")
+    }
+
+    @Test func changeFailureMessagePreservesDetailLines() {
+        let failure = FileFailure(
+            end: .failed,
+            detail: "rm: a: Permission denied\nrm: b: Directory not empty\n"
+        )
+        #expect(changeFailureMessage(failure, name: "old", all: true) == "Not everything could be deleted. Part of it may be gone.\nrm: a: Permission denied\nrm: b: Directory not empty")
+    }
+
+    @Test func uploadTextsCoverFailureKinds() {
+        #expect(uploadFailureMessage(SourceFailed(), name: "file.txt") == "The file could not be read.")
+        #expect(uploadFailureMessage(WorkspaceFilesError.changed, name: "file.txt") == "The upload did not arrive complete. Try again.")
+        #expect(uploadFailureMessage(ChangeUnknown(), name: "file\n.txt") == "The connection was lost, so file\u{FFFD}.txt may be there already.")
+        #expect(uploadFailureMessage(FileFailure(end: .denied, detail: ""), name: "file.txt") == "You have no permission to do this here.")
+        #expect(uploadFailureMessage(FileFailure(end: .failed, detail: "detail"), name: "file.txt") == "detail")
+        #expect(uploadFailureMessage(FileSessionError.connectionLost, name: "file.txt") == "The upload stopped. Try again.")
+        #expect(uploadFailureMessage(URLError(.notConnectedToInternet), name: "file.txt") == "The upload stopped. Try again.")
+    }
+
 }

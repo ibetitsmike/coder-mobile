@@ -47,6 +47,10 @@ struct FileAnswer: Sendable {
         values["data"].flatMap { Data(base64Encoded: $0) }
     }
 
+    var count: Int? {
+        Int(values["count"] ?? "")
+    }
+
     var sum: String? {
         values["sum"]
     }

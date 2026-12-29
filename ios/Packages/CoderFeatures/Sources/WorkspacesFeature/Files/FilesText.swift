@@ -98,3 +98,74 @@ func filesMessage(_ error: any Error) -> String {
     }
     return L10n.string("files.unreachable")
 }
+
+func deleteText(_ question: FileEditing.DeleteQuestion) -> String {
+    if question.isLink { return L10n.string("files.deleteLink") }
+    guard question.kind == .folder else { return L10n.string("files.deleteIrreversible") }
+    switch question.content {
+    case .none:
+        return L10n.string("files.deleteIrreversible")
+    case .counting:
+        return L10n.string("files.deleteCounting")
+    case .counted(let count):
+        if count.hasMore { return L10n.string("files.deleteMore") }
+        switch count.value {
+        case 0: return L10n.string("files.deleteEmpty")
+        case 1: return L10n.string("files.deleteOne")
+        default: return L10n.format("files.deleteMany", count.value)
+        }
+    case .failed(let error):
+        return changeFailureMessage(
+            error, name: String(decoding: question.name, as: UTF8.self), all: false
+        )
+    }
+}
+
+func changeFailureMessage(_ error: any Error, name: String, all: Bool) -> String {
+    if error is ChangeUnknown { return L10n.string("files.deleteUnknown") }
+    if let failure = error as? FileFailure {
+        let cleanName = fileNameText(name)
+        let detail = failure.detail
+            .split(separator: "\n", omittingEmptySubsequences: true)
+            .map { fileNameText(String($0)) }
+            .joined(separator: "\n")
+        switch failure.end {
+        case .home:
+            return L10n.string("files.deleteHome")
+        case .mount:
+            return L10n.string("files.deleteMount")
+        case .moved:
+            return L10n.string("files.deleteMoved")
+        case .gone:
+            return L10n.format("files.deleteGone", cleanName)
+        case .denied:
+            return L10n.string("files.deleteDenied")
+        case .exists:
+            return L10n.format("files.deleteExists", cleanName)
+        case .name:
+            return L10n.string("files.deleteName")
+        default:
+            if all {
+                let partial = L10n.string("files.deletePartial")
+                return detail.isEmpty ? partial : partial + "\n" + detail
+            }
+            return detail.isEmpty ? L10n.string("files.deleteFailed") : detail
+        }
+    }
+    if error is FileSessionError { return L10n.string("files.unreachable") }
+    return L10n.string("files.deleteFailed")
+}
+
+func uploadFailureMessage(_ error: any Error, name: String) -> String {
+    if error is SourceFailed { return L10n.string("files.uploadSourceFailed") }
+    if let workspaceError = error as? WorkspaceFilesError, workspaceError == .changed {
+        return L10n.string("files.uploadChanged")
+    }
+    if error is ChangeUnknown {
+        return L10n.format("files.uploadUnknown", fileNameText(name))
+    }
+    if error is FileFailure {
+        return changeFailureMessage(error, name: name, all: false)
+    }
+    return L10n.string("files.uploadStopped")
+}

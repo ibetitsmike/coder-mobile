@@ -182,7 +182,7 @@ public final class WorkspaceActionsModel {
     @ObservationIgnored let service: WorkspacesService
     @ObservationIgnored private let registry: WorkspaceSequenceRegistry
     @ObservationIgnored private let sleep: @Sendable (Duration) async throws -> Void
-    @ObservationIgnored private let backgroundTask: @MainActor (String) -> @MainActor () -> Void
+    @ObservationIgnored let backgroundTask: @MainActor (String) -> @MainActor () -> Void
     @ObservationIgnored private let ephemeralCheckTimeout: Duration
     /// Set by the app: the server cannot be reached (DECISIONS.md P82).
     @ObservationIgnored public var isServerUnreachable: @MainActor () -> Bool = { false }
