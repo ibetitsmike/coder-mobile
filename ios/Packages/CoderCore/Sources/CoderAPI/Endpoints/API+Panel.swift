@@ -19,31 +19,31 @@ extension API {
                 URLQueryItem(name: "branch", value: ref.gitBranch),
             ]
         }
-        return APIRequest(method: .get, path: "/api/v2/chats/\(chatID)/diff", query: query)
+        return APIRequest(method: .get, path: "/api/v2/chats/\(encodeURIComponent(chatID))/diff", query: query)
     }
 
     public static func getChatDiffLocalFile(chatID: String, repoRoot: String, path: String) -> APIRequest<ChatDiffFileContents> {
         APIRequest(
             method: .get,
-            path: "/api/v2/chats/\(chatID)/diff/local-file",
+            path: "/api/v2/chats/\(encodeURIComponent(chatID))/diff/local-file",
             query: [URLQueryItem(name: "repo_root", value: repoRoot), URLQueryItem(name: "path", value: path)]
         )
     }
 
     /// Without parameters the route answers 400, and a server without it 404 (DECISIONS P71).
     public static func probeChatDiffLocalFile(chatID: String) -> APIRequest<EmptyResponse> {
-        APIRequest(method: .get, path: "/api/v2/chats/\(chatID)/diff/local-file", decoding: .empty)
+        APIRequest(method: .get, path: "/api/v2/chats/\(encodeURIComponent(chatID))/diff/local-file", decoding: .empty)
     }
 
     /// `getChatCost` (`api.ts:3468-3477`), `GET /api/v2/chats/{chatID}/cost`.
     public static func getChatCost(chatID: String) -> APIRequest<ChatCost> {
-        APIRequest(method: .get, path: "/api/v2/chats/\(chatID)/cost")
+        APIRequest(method: .get, path: "/api/v2/chats/\(encodeURIComponent(chatID))/cost")
     }
 
     /// `watchChatGit` (`api.ts:100-102`), `GET /api/v2/chats/{chatID}/stream/git`.
     /// No query parameters: the token goes in a header, as for `watchChats`.
     public static func watchChatGit(chatID: String) -> APIRequest<EmptyResponse> {
-        APIRequest(method: .get, path: "/api/v2/chats/\(chatID)/stream/git", decoding: .empty)
+        APIRequest(method: .get, path: "/api/v2/chats/\(encodeURIComponent(chatID))/stream/git", decoding: .empty)
     }
 
     /// `getPreviewAddress`, `POST /api/experimental/workspaces/{workspaceID}/app-previews/address`:
@@ -51,7 +51,7 @@ extension API {
     public static func getPreviewAddress(
         workspaceID: String, request: AppPreviewSignInRequest
     ) -> APIRequest<AppPreviewSignInResponse> {
-        APIRequest.json(.post, "/api/experimental/workspaces/\(workspaceID)/app-previews/address", body: request)
+        APIRequest.json(.post, "/api/experimental/workspaces/\(encodeURIComponent(workspaceID))/app-previews/address", body: request)
     }
 
     /// `signInToPreview`, `POST /api/experimental/workspaces/{workspaceID}/app-previews/sign-in`:
@@ -59,7 +59,7 @@ extension API {
     public static func signInToPreview(
         workspaceID: String, request: AppPreviewSignInRequest
     ) -> APIRequest<AppPreviewSignInResponse> {
-        APIRequest.json(.post, "/api/experimental/workspaces/\(workspaceID)/app-previews/sign-in", body: request)
+        APIRequest.json(.post, "/api/experimental/workspaces/\(encodeURIComponent(workspaceID))/app-previews/sign-in", body: request)
     }
 
     /// `watchAppPreview`, WebSocket `GET /api/experimental/workspaces/{workspaceID}/app-previews/watch`.
@@ -67,7 +67,7 @@ extension API {
     public static func watchAppPreview(workspaceID: String, agentName: String, previewSlug: String) -> APIRequest<EmptyResponse> {
         APIRequest(
             method: .get,
-            path: "/api/experimental/workspaces/\(workspaceID)/app-previews/watch",
+            path: "/api/experimental/workspaces/\(encodeURIComponent(workspaceID))/app-previews/watch",
             query: [URLQueryItem(name: "agent_name", value: agentName), URLQueryItem(name: "preview_slug", value: previewSlug)],
             decoding: .empty
         )
