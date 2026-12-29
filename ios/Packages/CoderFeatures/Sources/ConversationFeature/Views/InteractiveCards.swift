@@ -8,6 +8,7 @@ import UIKit
 /// Draws a tool card, or the card the user acts on when it has one.
 struct ToolCardSlot: View {
     let presentation: ToolPresentation
+    @Environment(\.insideReceipt) private var insideReceipt
 
     var body: some View {
         Group {
@@ -19,8 +20,12 @@ struct ToolCardSlot: View {
                 PlanCard(presentation: presentation, plan: plan)
                     .policyBadge(presentation.hookRewritten)
             case nil:
-                ToolCardView(presentation: presentation)
-                    .policyBadge(presentation.hookRewritten)
+                if insideReceipt {
+                    ToolCardView(presentation: presentation)
+                } else {
+                    ToolCardView(presentation: presentation)
+                        .policyBadge(presentation.hookRewritten)
+                }
             }
         }
         .environment(\.markdownPortForward, nil)

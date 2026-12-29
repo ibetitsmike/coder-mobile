@@ -19,4 +19,47 @@ struct StepRowHeightTests {
         #expect(height(thought, insideReceipt: true) == StepRowMetrics.minHeight)
         #expect(height(call, insideReceipt: false) == 44)
     }
+
+    @Test("Tool rows keep their height with facts and actions")
+    func toolRows() {
+        let failed = ToolPresentation(
+            icon: "exclamationmark.triangle",
+            label: "Failed call",
+            trailing: .badge("Failed", .error),
+            body: .text("Failed", isError: true),
+            errorMessage: "Failed",
+            status: .error,
+            isError: true
+        )
+        let running = ToolPresentation(
+            icon: "apple.terminal",
+            label: "Running call",
+            errorMessage: "",
+            status: .running,
+            isError: false
+        )
+        let diff = ToolPresentation(
+            icon: "wrench",
+            label: "Changed files",
+            trailing: .diffStat(additions: 2, deletions: 1),
+            errorMessage: "",
+            status: .completed,
+            isError: false
+        )
+        let linked = ToolPresentation(
+            icon: "wrench",
+            label: "Linked call",
+            link: .chat(id: "chat"),
+            errorMessage: "",
+            status: .completed,
+            isError: false
+        )
+        let linkedCard = ToolCardView(presentation: linked)
+            .environment(\.openToolLink, OpenToolLinkAction { _ in })
+
+        #expect(height(ToolCardView(presentation: failed), insideReceipt: true) == StepRowMetrics.minHeight)
+        #expect(height(ToolCardView(presentation: running), insideReceipt: true) == StepRowMetrics.minHeight)
+        #expect(height(ToolCardView(presentation: diff), insideReceipt: true) == StepRowMetrics.minHeight)
+        #expect(height(linkedCard, insideReceipt: true) == StepRowMetrics.minHeight)
+    }
 }

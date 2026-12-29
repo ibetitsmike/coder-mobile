@@ -333,10 +333,9 @@ struct ThinkingDisclosure: View {
     @Environment(\.transcriptLayoutIntent) private var layoutIntent
     @Environment(\.transcriptResizeIntent) private var resizeIntent
     @Environment(\.insideReceipt) private var insideReceipt
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    /// Grows with the text, up to 1.5x, as the tool card icons do.
-    @ScaledMetric(relativeTo: .subheadline) private var scaledIcon: CGFloat = 1
-    private var iconScale: CGFloat { min(scaledIcon, 1.5) }
+    @ScaledMetric(relativeTo: .footnote) private var scaledSymbol: CGFloat = StepRowMetrics.symbol
+    private var symbol: CGFloat { min(22, scaledSymbol) }
+    private var scale: CGFloat { symbol / StepRowMetrics.symbol }
 
     private var isOpen: Bool { override ?? thinkingOpensByDefault(mode, isStreaming: isStreaming) }
 
@@ -406,7 +405,7 @@ struct ThinkingDisclosure: View {
                         MessageMarkdown(text: display.body, style: .secondary, isStreaming: isStreaming)
                     }
                 }
-                .padding(.leading, insideReceipt ? StepRowMetrics.iconWidth * iconScale + StepRowMetrics.iconSpacing : 18)
+                .padding(.leading, insideReceipt ? StepRowMetrics.iconWidth * scale + StepRowMetrics.iconSpacing : 18)
                 .padding(.bottom, insideReceipt ? CoderMetrics.space8 : 0)
             }
         }
@@ -414,27 +413,19 @@ struct ThinkingDisclosure: View {
 
     /// A thought among the steps, on the tool rows' columns.
     private func stepHeader(_ title: String) -> some View {
-        HStack(alignment: dynamicTypeSize.isAccessibilitySize ? .toolHeaderFirstLine : .center, spacing: StepRowMetrics.iconSpacing) {
-            Image(systemName: "lightbulb")
-                .font(.system(size: 15 * iconScale))
-                .frame(width: StepRowMetrics.iconWidth * iconScale)
-            Text(verbatim: title)
-                .stepLabelStyle(true)
-                .lineLimit(1, atAccessibilitySizes: 3)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .alignmentGuide(.toolHeaderFirstLine) { [capMiddle = 14 * scaledIcon * 0.36] in $0[.firstTextBaseline] - capMiddle }
-            if let durationText {
-                Text(verbatim: durationText)
-                    .stepMetaStyle(true)
-                    .monospacedDigit()
-                    .fixedSize()
+        StepRow(
+            facts: StepFacts(time: durationText),
+            icon: { size in
+                Image(systemName: "lightbulb")
+                    .font(.system(size: size))
+            },
+            label: {
+                Text(verbatim: title)
+            },
+            slot: { size in
+                StepSlotChevron(isExpanded: isOpen, size: size)
             }
-            StepChevron(isExpanded: isOpen, scale: iconScale)
-        }
-        .foregroundStyle(CoderColor.contentSecondary)
-        .padding(.vertical, StepRowMetrics.verticalPadding)
-        .frame(minHeight: StepRowMetrics.minHeight)
-        .fixedSize(horizontal: false, vertical: true)
+        )
         .contentShape(Rectangle())
     }
 
@@ -497,35 +488,57 @@ struct WorkingRow: View {
     @Environment(\.insideReceipt) private var insideReceipt
 
     var body: some View {
-        // At accessibility sizes the command goes under "Running", with
-        // the row's width for up to three lines.
-        let layout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
-            : AnyLayout(HStackLayout(spacing: insideReceipt ? StepRowMetrics.iconSpacing : 10))
-        layout {
-            HStack(spacing: insideReceipt ? StepRowMetrics.iconSpacing : 10) {
-                if insideReceipt {
+        if insideReceipt {
+            StepRow(
+                facts: StepFacts(),
+                icon: { size in
                     Image(systemName: "apple.terminal")
-                        .font(.system(size: 15))
+                        .font(.system(size: size))
                         .foregroundStyle(CoderColor.contentLink)
-                        .frame(width: StepRowMetrics.iconWidth)
-                } else {
+                },
+                label: {
+                    let layout = dynamicTypeSize.isAccessibilitySize
+                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+                        : AnyLayout(HStackLayout(spacing: StepRowMetrics.iconSpacing))
+                    layout {
+                        Text(description.isEmpty ? L10n.string("live.running") : description)
+                            .shimmer(true)
+                            .foregroundStyle(CoderColor.contentSecondary)
+                            .lineLimit(1, atAccessibilitySizes: 3)
+                            .layoutPriority(1)
+                        BreakingText(command, at: .pathSeparators, breaks: dynamicTypeSize.isAccessibilitySize)
+                            .coderTextStyle(.code)
+                            .foregroundStyle(CoderColor.contentPrimary)
+                            .lineLimit(1, atAccessibilitySizes: 3)
+                    }
+                },
+                slot: { _ in EmptyView() }
+            )
+            .accessibilityElement(children: .combine)
+        } else {
+            // At accessibility sizes the command goes under "Running", with
+            // the row's width for up to three lines.
+            let layout = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+                : AnyLayout(HStackLayout(spacing: 10))
+            layout {
+                HStack(spacing: 10) {
                     WorkingSpinner(color: CoderColor.contentLink, size: 16)
+                    Text(description.isEmpty ? L10n.string("live.running") : description)
+                        .coderTextStyle(.callout)
+                        .shimmer(false)
+                        .foregroundStyle(CoderColor.contentSecondary)
+                        .lineLimit(1, atAccessibilitySizes: 3)
+                        .layoutPriority(1)
                 }
-                Text(description.isEmpty ? L10n.string("live.running") : description)
-                    .stepLabelStyle(insideReceipt)
-                    .shimmer(insideReceipt)
-                    .foregroundStyle(CoderColor.contentSecondary)
+                BreakingText(command, at: .pathSeparators, breaks: dynamicTypeSize.isAccessibilitySize)
+                    .coderTextStyle(.code)
+                    .foregroundStyle(CoderColor.contentPrimary)
                     .lineLimit(1, atAccessibilitySizes: 3)
-                    .layoutPriority(1)
             }
-            BreakingText(command, at: .pathSeparators, breaks: dynamicTypeSize.isAccessibilitySize)
-                .coderTextStyle(.code)
-                .foregroundStyle(CoderColor.contentPrimary)
-                .lineLimit(1, atAccessibilitySizes: 3)
+            .frame(minHeight: nil)
+            .accessibilityElement(children: .combine)
         }
-        .frame(minHeight: insideReceipt ? StepRowMetrics.minHeight : nil)
-        .accessibilityElement(children: .combine)
     }
 }
 
@@ -538,18 +551,33 @@ struct LiveActivitySlot: View {
     @Environment(\.insideReceipt) private var insideReceipt
 
     var body: some View {
-        HStack(spacing: insideReceipt ? StepRowMetrics.iconSpacing : 8) {
-            Image(systemName: interrupting ? "pause" : "lightbulb")
-                .font(.system(size: min(iconSize, 14 * 1.5)))
-                .frame(width: insideReceipt ? StepRowMetrics.iconWidth * min(iconSize / 14, 1.5) : nil)
-                .accessibilityHidden(true)
-            // The web shimmers this label (`AssistantOutput.tsx:22-24`).
-            Text(L10n.string(interrupting ? "live.interrupting" : "live.thinking"))
-                .stepLabelStyle(insideReceipt)
-                .shimmer(true)
+        if insideReceipt {
+            StepRow(
+                facts: StepFacts(),
+                icon: { size in
+                    Image(systemName: interrupting ? "pause" : "lightbulb")
+                        .font(.system(size: size))
+                        .accessibilityHidden(true)
+                },
+                label: {
+                    Text(L10n.string(interrupting ? "live.interrupting" : "live.thinking"))
+                        .shimmer(true)
+                },
+                slot: { _ in EmptyView() }
+            )
+        } else {
+            HStack(spacing: 8) {
+                Image(systemName: interrupting ? "pause" : "lightbulb")
+                    .font(.system(size: min(iconSize, 14 * 1.5)))
+                    .accessibilityHidden(true)
+                // The web shimmers this label (`AssistantOutput.tsx:22-24`).
+                Text(L10n.string(interrupting ? "live.interrupting" : "live.thinking"))
+                    .coderTextStyle(.callout)
+                    .shimmer(true)
+            }
+            .foregroundStyle(CoderColor.contentSecondary)
+            .frame(minHeight: 24)
         }
-        .foregroundStyle(CoderColor.contentSecondary)
-        .frame(minHeight: insideReceipt ? StepRowMetrics.minHeight : 24)
     }
 }
 
