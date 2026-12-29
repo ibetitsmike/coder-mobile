@@ -247,7 +247,7 @@ public final class AutomationFeed {
         }
     }
 
-    private static func sortedOrganizations(_ value: [Organization]) -> [Organization] {
+    static func sortedOrganizations(_ value: [Organization]) -> [Organization] {
         value.sorted { left, right in
             if left.isDefault != right.isDefault { return left.isDefault }
             return Self.label(left).localizedCaseInsensitiveCompare(Self.label(right)) == .orderedAscending

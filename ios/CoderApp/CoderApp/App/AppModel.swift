@@ -196,7 +196,7 @@ final class SignedInSession: Identifiable {
         defaultSchedule = DefaultScheduleModel(
             service: DefaultScheduleService.live(client: client), timeZone: WorkspaceScheduleModel.deviceTimeZone
         )
-        automations = AutomationFeed(service: AutomationsService.live(client: client))
+        automations = AutomationFeed(service: AutomationsService.live(client: client, userID: account.userID))
         automationActs = AutomationActs(feed: automations)
         let chatActions = ChatActionsModel(
             cache: cache,

@@ -69,7 +69,11 @@ private actor ActionServiceFake {
             create: { _, _ in throw URLError(.badServerResponse) },
             edit: { _, _ in throw URLError(.badServerResponse) },
             modelName: { _, _ in throw URLError(.badServerResponse) },
-            projectName: { _ in throw URLError(.badServerResponse) }
+            projectName: { _ in throw URLError(.badServerResponse) },
+            canCreate: { _ in [] },
+            models: { _ in [] },
+            projects: { [] },
+            chats: { _, _ in [] }
         )
     }
 

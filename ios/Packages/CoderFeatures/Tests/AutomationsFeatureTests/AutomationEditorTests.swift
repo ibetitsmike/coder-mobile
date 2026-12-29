@@ -65,7 +65,11 @@ private actor EditorServiceFake {
             create: { id, body in try await self.create(id, body) },
             edit: { ref, body in try await self.edit(ref, body) },
             modelName: { _, _ in throw URLError(.badServerResponse) },
-            projectName: { _ in throw URLError(.badServerResponse) }
+            projectName: { _ in throw URLError(.badServerResponse) },
+            canCreate: { _ in [] },
+            models: { _ in [] },
+            projects: { [] },
+            chats: { _, _ in [] }
         )
     }
 

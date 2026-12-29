@@ -201,7 +201,11 @@ enum AutomationsHarness {
             create: { _, _ in throw URLError(.badServerResponse) },
             edit: { _, _ in throw URLError(.badServerResponse) },
             modelName: { _, _ in "Sonnet 5.5" },
-            projectName: { _ in "Mobile" }
+            projectName: { _ in "Mobile" },
+            canCreate: { _ in [] },
+            models: { _ in [] },
+            projects: { [] },
+            chats: { _, _ in [] }
         )
         let feed = AutomationFeed(service: service)
         let acts = AutomationActs(feed: feed)
