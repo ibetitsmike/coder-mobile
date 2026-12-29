@@ -1,5 +1,6 @@
 package com.coder.agents.workspaces
 
+import java.util.concurrent.ConcurrentHashMap
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -10,6 +11,10 @@ import org.json.JSONObject
  */
 internal data class PendingStart(val workspace: String, val action: WorkspaceAction, val version: String, val after: Long,
     val stop: String? = null)
+
+internal data class PendingStartClaim(val userId: String, val workspace: String)
+
+internal val pendingStartClaims = ConcurrentHashMap.newKeySet<PendingStartClaim>()
 
 /** An account's pending starts, saved so that they outlive the process. A start with parameter values is never here (P33). */
 internal class PendingStarts(val userId: String = "", private val read: (String) -> String? = { null },

@@ -15,16 +15,15 @@ import com.coder.agents.R
 import com.coder.agents.auth.SessionExpired
 import com.coder.agents.auth.preferences
 import com.coder.agents.workspaces.BuildStatus
+import com.coder.agents.workspaces.PendingStartClaim
 import com.coder.agents.workspaces.PendingStarts
 import com.coder.agents.workspaces.WorkspaceAction
 import com.coder.agents.workspaces.WorkspaceBuilds
 import com.coder.agents.workspaces.actions
-import java.util.concurrent.ConcurrentHashMap
+import com.coder.agents.workspaces.pendingStartClaims
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withTimeout
-
-internal val retryingWorkspaces = ConcurrentHashMap.newKeySet<String>()
 
 internal suspend fun enqueueRetry(context: Context, intent: Intent, key: String) {
     val account = intent.getStringExtra(alertAccountExtra)
@@ -80,6 +79,21 @@ internal suspend fun retryBuild(builds: WorkspaceBuilds, workspace: String, buil
     }
 }
 
+internal suspend fun retryBuildClaimed(
+    builds: WorkspaceBuilds,
+    userId: String,
+    workspace: String,
+    build: String,
+): ActionResult? {
+    val claim = PendingStartClaim(userId, workspace)
+    if (!pendingStartClaims.add(claim)) return null
+    return try {
+        retryBuild(builds, workspace, build)
+    } finally {
+        pendingStartClaims.remove(claim)
+    }
+}
+
 class RetryWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val tag = inputData.getString(alertTagExtra) ?: return Result.success()
@@ -98,13 +112,8 @@ class RetryWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
                     val starts = PendingStarts(detached.account.id, { prefs.getString(it, null) }) { key, value ->
                         prefs.edit { putString(key, value) }
                     }
-                    val builds = WorkspaceBuilds(detached.account.origin, starts = starts, send = detached.session::request)
-                    retryingWorkspaces.add(workspace)
-                    try {
-                        retryBuild(builds, workspace, build)
-                    } finally {
-                        retryingWorkspaces.remove(workspace)
-                    }
+                    val builds = WorkspaceBuilds(detached.account.origin, starts = starts, send = detached::request)
+                    retryBuildClaimed(builds, detached.account.id, workspace, build)
                 }
             }
         } catch (_: SessionExpired) {

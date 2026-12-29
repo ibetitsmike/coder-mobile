@@ -1,6 +1,5 @@
 package com.coder.agents.workspaces
 
-import com.coder.agents.alerts.retryingWorkspaces
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.auth.SessionExpired
 import java.io.IOException
@@ -14,6 +13,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Request
 import okio.Buffer
 import org.json.JSONObject
+import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -32,6 +32,10 @@ class PendingStartsTest {
 
     init {
         build("b", 7, "start", "running")
+    }
+
+    @After fun clearClaims() {
+        pendingStartClaims.remove(PendingStartClaim("u", "w"))
     }
 
     private fun build(id: String, number: Int, transition: String, status: String, job: String = "succeeded") {
@@ -86,6 +90,18 @@ class PendingStartsTest {
         assertEquals(listOf(secondStart), third.all())
     }
 
+    @Test fun `claims distinguish accounts with the same workspace`() {
+        val first = PendingStartClaim("u", "w")
+        val second = PendingStartClaim("other", "w")
+        assertTrue(pendingStartClaims.add(first))
+        try {
+            assertTrue(pendingStartClaims.add(second))
+        } finally {
+            pendingStartClaims.remove(first)
+            pendingStartClaims.remove(second)
+        }
+    }
+
     private suspend fun TestScope.closeDuring(action: WorkspaceAction) {
         val controller = open()
         val job = requireNotNull(controller.submit(decodeWorkspace(workspace), action, asked = true))
@@ -112,6 +128,7 @@ class PendingStartsTest {
             assertEquals(listOf("stop", "start"), sent)
             assertNull(controller.failure)
             assertFalse(controller.busy("w"))
+            assertFalse(pendingStartClaims.contains(PendingStartClaim("u", "w")))
             assertTrue(entries().isEmpty())
             resume()
             assertEquals(2, sent.size)
@@ -123,7 +140,8 @@ class PendingStartsTest {
         build("b", 7, "start", "failed")
         stopJob = "running"
         closeDuring(WorkspaceAction.Retry)
-        retryingWorkspaces.add("w")
+        val claim = PendingStartClaim("u", "w")
+        assertTrue(pendingStartClaims.add(claim))
         try {
             val controller = open()
             controller.resume()
@@ -132,8 +150,15 @@ class PendingStartsTest {
             assertEquals(1, entries().size)
             assertFalse(controller.busy("w"))
         } finally {
-            retryingWorkspaces.remove("w")
+            pendingStartClaims.remove(claim)
         }
+        stopJob = "succeeded"
+        stopped()
+        val controller = open()
+        controller.resume()
+        testScheduler.advanceTimeBy(20_000)
+        assertEquals(listOf("stop", "start"), sent)
+        assertFalse(pendingStartClaims.contains(claim))
     }
 
     @Test fun `the workspace is busy while the stop goes on`() = runTest(dispatcher) {
@@ -185,6 +210,7 @@ class PendingStartsTest {
         val controller = resume()
         assertEquals("dev", controller.failure?.row?.name)
         assertEquals(403, (controller.failure?.error as HttpFailure).status)
+        assertFalse(pendingStartClaims.contains(PendingStartClaim("u", "w")))
         assertTrue(entries().isEmpty())
     }
 
@@ -233,6 +259,47 @@ class PendingStartsTest {
         controller.submit(decodeWorkspace(workspace), WorkspaceAction.Restart, asked = true)
         testScheduler.advanceTimeBy(5_000)
         assertEquals("stop", entries().single().stop)
+    }
+
+    @Test fun `cancelling a resume before its write runs releases the claim`() = runTest(dispatcher) {
+        val claim = PendingStartClaim("u", "w")
+        try {
+            stopJob = "running"
+            closeDuring(WorkspaceAction.Restart)
+            stopJob = "succeeded"
+            stopped()
+            sent.clear()
+            val controller = open()
+            controller.resume()
+            assertTrue(pendingStartClaims.contains(claim))
+            controller.cancel()
+            testScheduler.advanceTimeBy(20_000)
+            assertFalse(pendingStartClaims.contains(claim))
+            assertTrue(sent.isEmpty())
+            assertTrue(pendingStartClaims.add(claim))
+            pendingStartClaims.remove(claim)
+        } finally {
+            pendingStartClaims.remove(claim)
+        }
+    }
+
+    @Test fun `cancelling a running resume releases the claim`() = runTest(dispatcher) {
+        val claim = PendingStartClaim("u", "w")
+        try {
+            stopJob = "running"
+            closeDuring(WorkspaceAction.Restart)
+            stopped()
+            onRead = { awaitCancellation() }
+            val controller = open()
+            controller.resume()
+            testScheduler.advanceTimeBy(1_000)
+            assertTrue(pendingStartClaims.contains(claim))
+            controller.cancel()
+            testScheduler.advanceTimeBy(20_000)
+            assertFalse(pendingStartClaims.contains(claim))
+        } finally {
+            pendingStartClaims.remove(claim)
+        }
     }
 
     @Test fun `plain starts and unreadable entries leave nothing behind`() = runTest(dispatcher) {

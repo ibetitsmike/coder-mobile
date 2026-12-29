@@ -89,7 +89,6 @@ class AlertReceiver : BroadcastReceiver() {
                 val ready = detached as? DetachedSession.Ready
                     ?: return@withTimeout if (detached is DetachedSession.Locked) ActionResult.Failed else null
                 val account = ready.account
-                val session = ready.session
                 val chat = intent.getStringExtra(alertChatExtra)
                 val question = intent.getStringExtra(alertQuestionExtra)
                 val action = when {
@@ -100,8 +99,8 @@ class AlertReceiver : BroadcastReceiver() {
                         ChatAction.Answer(chat, question, intent.getStringExtra(alertAnswerExtra).orEmpty())
                     else -> return@withTimeout ActionResult.Failed
                 }
-                perform(action, account.id, account.origin, session::get) {
-                    session.request(it)
+                perform(action, account.id, account.origin, ready::get) {
+                    ready.request(it)
                     Unit
                 }
             }

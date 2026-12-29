@@ -2,15 +2,21 @@ package com.coder.agents.alerts
 
 import com.coder.agents.auth.HttpFailure
 import com.coder.agents.workspaces.PendingStart
+import com.coder.agents.workspaces.PendingStartClaim
 import com.coder.agents.workspaces.PendingStarts
 import com.coder.agents.workspaces.WorkspaceAction
 import com.coder.agents.workspaces.WorkspaceBuilds
+import com.coder.agents.workspaces.pendingStartClaims
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Request
 import okio.Buffer
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -70,6 +76,9 @@ class RetryWorkerTest {
     private fun buildRequests() = requests.filter { it.url.encodedPath == "/api/v2/workspaces/w/builds" }
 
     private fun retry(build: String = "b") = runBlocking { retryBuild(builds, "w", build) }
+    private fun retryClaimed(build: String = "b") = runBlocking {
+        retryBuildClaimed(builds, "u", "w", build)
+    }
 
     @Test fun `another build is outdated and sends no build`() {
         assertEquals(ActionResult.Outdated, retry("another"))
@@ -148,5 +157,44 @@ class RetryWorkerTest {
         sendError = HttpFailure(403, "Denied")
         assertEquals(ActionResult.Failed, retry())
         assertEquals(listOf("stop"), buildRequests().map(::transition))
+    }
+
+    @Test fun `an app claim suppresses the worker and the claim can be reused`() {
+        val claim = PendingStartClaim("u", "w")
+        assertTrue(pendingStartClaims.add(claim))
+        try {
+            assertNull(retryClaimed())
+            assertTrue(requests.isEmpty())
+        } finally {
+            pendingStartClaims.remove(claim)
+        }
+        try {
+            assertEquals(ActionResult.Sent, retryClaimed())
+            assertFalse(pendingStartClaims.contains(claim))
+        } finally {
+            pendingStartClaims.remove(claim)
+        }
+    }
+
+    @Test fun `a claimed retry releases its claim after failure`() {
+        sendError = HttpFailure(403, "Denied")
+        val claim = PendingStartClaim("u", "w")
+        try {
+            assertEquals(ActionResult.Failed, retryClaimed())
+            assertFalse(pendingStartClaims.contains(claim))
+        } finally {
+            pendingStartClaims.remove(claim)
+        }
+    }
+
+    @Test fun `a claimed retry releases its claim after cancellation`() {
+        readError = CancellationException()
+        val claim = PendingStartClaim("u", "w")
+        try {
+            assertThrows(CancellationException::class.java) { retryClaimed() }
+            assertFalse(pendingStartClaims.contains(claim))
+        } finally {
+            pendingStartClaims.remove(claim)
+        }
     }
 }
