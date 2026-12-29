@@ -2693,6 +2693,8 @@ stay. Their buttons then did nothing. They follow P55 now:
   compares times of the server only, never the phone's clock.
 - `updated_at` must be newer too. A turn moves it, and reading a chat or marking
   it as unread does not, so one turn never alerts twice.
+- A failed chat the phone did not know still alerts even when it is not unread:
+  the server counts only answers as unread, and a turn can fail before one.
 - As on iOS, a second turn in a chat that is still unread gives no new alert.
 - A turn that someone stopped gives none, if the phone saw it stopping.
 - The first check stays quiet, also about unread chats, and so does the first one
