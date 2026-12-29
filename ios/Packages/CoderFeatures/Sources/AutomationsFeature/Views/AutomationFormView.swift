@@ -12,6 +12,7 @@ public struct AutomationFormView: View {
     @State private var showsDiscard = false
     @State private var showsAgain = false
     @State private var showsProblems = false
+    @FocusState private var isTyping: Bool
     @ScaledMetric(relativeTo: .caption) private var daySize: CGFloat = 30
     private let texts = AutomationTexts()
     private static let calendar: Calendar = {
@@ -151,6 +152,7 @@ public struct AutomationFormView: View {
         if editor.isChanged || editor.isUnsure { showsDiscard = true } else { onClose() }
     }
     private func submit(_ proxy: ScrollViewProxy) {
+        isTyping = false
         let problems = editor.problems
         guard problems.isEmpty else {
             showsProblems = true
@@ -174,7 +176,7 @@ public struct AutomationFormView: View {
                 L10n.string("form.name"),
                 text: Binding(get: { editor.form.name }, set: { editor.form.name = $0 }),
                 prompt: Text(L10n.string("form.name.placeholder"))
-            ).surfaceListRow()
+            ).focused($isTyping).surfaceListRow()
             fieldError(.name)
         } header: {
             SectionLabel(L10n.string("form.name"))
@@ -185,7 +187,7 @@ public struct AutomationFormView: View {
                 L10n.string("form.prompt"),
                 text: Binding(get: { editor.form.prompt }, set: { editor.form.prompt = $0 }),
                 prompt: Text(L10n.string("form.prompt.placeholder")), axis: .vertical
-            ).lineLimit(5...12).surfaceListRow()
+            ).lineLimit(5...12).focused($isTyping).surfaceListRow()
             fieldError(.prompt)
         } header: {
             SectionLabel(L10n.string("form.prompt"))
@@ -226,7 +228,7 @@ public struct AutomationFormView: View {
                     ),
                     prompt: Text(verbatim: "0 9 * * 1-5")
                 )
-                .coderTextStyle(.code).autocorrectionDisabled().surfaceListRow()
+                .coderTextStyle(.code).autocorrectionDisabled().focused($isTyping).surfaceListRow()
             } else {
                 FlowRow(spacing: CoderMetrics.space4) {
                     ForEach(Weekday.allCases, id: \.self) { dayToggle($0) }

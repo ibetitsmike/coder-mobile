@@ -290,7 +290,7 @@ struct AutomationFormsTests {
             (row, nil, false, false, nil, "Checking your permissions"),
             (row, nil, true, false, nil, "Could not check your permissions"),
             (row, all, false, false, nil, nil),
-            (other, all, false, false, nil, "Only the owner can edit it."),
+            (other, all, false, false, nil, "Only the owner can edit it"),
             (unknown, all, false, false, nil,
              "This version of the app does not know this kind of automation."),
             (row, none, false, false, nil, "You do not have permission"),
