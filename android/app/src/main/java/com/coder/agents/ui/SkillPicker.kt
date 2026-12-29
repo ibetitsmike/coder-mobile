@@ -35,6 +35,8 @@ import com.coder.agents.R
 import com.coder.agents.conversation.*
 import com.coder.agents.ui.theme.CoderTheme
 import com.coder.agents.wire.countInvisibleCharacters
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
 
 private data class Suggestion(val alias: String, val description: String, val option: SkillOption? = null)
 
@@ -61,6 +63,7 @@ internal fun SkillEditor(
     muted: Boolean = false,
     reload: () -> Unit,
     prompts: List<String>? = null,
+    loadPrompts: (suspend () -> List<String>?)? = null,
     sending: Boolean = false,
     onEscape: () -> Boolean = { false },
     minHeight: Dp = editorHeight,
@@ -74,6 +77,9 @@ internal fun SkillEditor(
     }
     var focused by remember { mutableStateOf(false) }
     var dismissed by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    var loadingPrompts by remember { mutableStateOf(false) }
+    var promptAnswer by remember { mutableStateOf<List<String>?>(null) }
     val caret = field.selection.end
     val trigger = if (!focused || !enabled || dismissed == draft.text || !field.selection.collapsed) null else draft.trigger(caret)
     LaunchedEffect(trigger != null) { if (trigger != null) reload() }
@@ -89,11 +95,26 @@ internal fun SkillEditor(
         input = TextFieldValue(next.text, TextRange(position.coerceIn(0, next.text.length)))
         edit { it.copy(text = next.text, skills = next.skills, comments = next.comments) }
     }
-    fun cyclePrompt(key: Key): Boolean {
-        if (prompts == null || !enabled) return false
+    fun cyclePrompt(key: Key, history: List<String>? = prompts): Boolean {
+        if (history == null || !enabled) return false
         val current = cycle.takeIf { it.value == draft.text } ?: PromptCycle.idle
+        val loader = loadPrompts
+        if (key == Key.DirectionUp && history.isEmpty() && loader != null &&
+            current == PromptCycle.idle && draft.canCyclePrompt) {
+            if (!loadingPrompts) {
+                loadingPrompts = true
+                scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                    try {
+                        promptAnswer = loader()
+                    } finally {
+                        loadingPrompts = false
+                    }
+                }
+            }
+            return true
+        }
         val next = when (key) {
-            Key.DirectionUp -> current.up(prompts, draft)
+            Key.DirectionUp -> current.up(history, draft)
             Key.DirectionDown -> current.down()
             Key.Escape -> current.escape()
             else -> return false
@@ -103,6 +124,14 @@ internal fun SkillEditor(
         dismissed = text
         apply(draft.changed(text), text.length)
         return true
+    }
+    LaunchedEffect(promptAnswer) {
+        val texts = promptAnswer ?: return@LaunchedEffect
+        promptAnswer = null
+        if (texts.isEmpty() || !focused || !enabled || prompts == null || !draft.canCyclePrompt) {
+            return@LaunchedEffect
+        }
+        cyclePrompt(Key.DirectionUp, texts)
     }
     fun atLimit() = Toast.makeText(context, R.string.skills_limit, Toast.LENGTH_SHORT).show()
     fun insertSkill(from: Int, to: Int, option: SkillOption) {

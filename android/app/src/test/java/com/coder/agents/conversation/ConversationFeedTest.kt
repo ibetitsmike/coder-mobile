@@ -49,6 +49,7 @@ import org.junit.Test
 class ConversationFeedTest {
     private val origin = "https://coder.example.com/".toHttpUrl()
     private val chat = """{"id":"c","title":"Chat","status":"waiting","workspace_id":"work"}"""
+    private val ownedChat = """{"id":"c","title":"Chat","status":"waiting","owner_id":"user","organization_id":"o"}"""
     private val newest = """{"messages":[{"id":30,"role":"user"}],"snapshot_version":4,"has_more":true}"""
     private val workspaces = Channel<Socket>(Channel.UNLIMITED)
     private val opened = Channel<Socket>(Channel.UNLIMITED)
@@ -1158,6 +1159,7 @@ class ConversationFeedTest {
             val n = calls.incrementAndGet()
             200 to """{"prompts":[{"id":$n,"text":"Prompt $n"}]}"""
         }) { 200 to newest }
+        feed.loadPromptsAhead(true)
         withTimeout(6000) {
             val first = launch { feed.run() }
             val socket = opened.receive()
@@ -1219,6 +1221,7 @@ class ConversationFeedTest {
         val feed = feed(record, prompts = {
             if (refused.complete(Unit)) 503 to "" else 200 to """{"prompts":[{"text":"Back"}]}"""
         }) { 200 to newest }
+        feed.loadPromptsAhead(true)
         withTimeout(6000) {
             val job = launch { feed.run() }
             val socket = opened.receive()
@@ -1229,6 +1232,146 @@ class ConversationFeedTest {
             val updated = feed.view.first { it.prompts == listOf("Back") }
             assertEquals("Kept", updated.composer.draft.text)
             assertNull(updated.failure)
+            job.cancelAndJoin()
+        }
+    }
+
+    @Test fun `without a keyboard opening and a new user message do not request prompts`() = runBlocking {
+        val calls = AtomicInteger()
+        val feed = feed(ownedChat, prompts = {
+            val n = calls.incrementAndGet()
+            200 to """{"prompts":[{"id":$n,"text":"Prompt $n"}]}"""
+        }) { 200 to newest }
+        withTimeout(6000) {
+            val job = launch { feed.run() }
+            val socket = opened.receive()
+            feed.view.first { it.editable }
+            socket.listener.onMessage(socket, """[{"type":"message","message":{"id":31,"role":"user"}}]""")
+            feed.view.first { it.history?.messages?.lastOrNull()?.id == 31L }
+            assertEquals(0, calls.get())
+            assertEquals(listOf("Prompt 1"), feed.earlierPrompts())
+            assertEquals(1, calls.get())
+            job.cancelAndJoin()
+        }
+    }
+
+    @Test fun `a connected keyboard loads prompt history at open`() = runBlocking {
+        val calls = AtomicInteger()
+        val feed = feed(ownedChat, prompts = {
+            val n = calls.incrementAndGet()
+            200 to """{"prompts":[{"id":$n,"text":"Prompt $n"}]}"""
+        }) { 200 to newest }
+        feed.loadPromptsAhead(true)
+        withTimeout(6000) {
+            val job = launch { feed.run() }
+            opened.receive()
+            feed.view.first { it.prompts == listOf("Prompt 1") }
+            assertEquals(1, calls.get())
+            job.cancelAndJoin()
+        }
+    }
+
+    @Test fun `connecting a keyboard in an open chat loads prompt history then`() = runBlocking {
+        val calls = AtomicInteger()
+        val feed = feed(ownedChat, prompts = {
+            val n = calls.incrementAndGet()
+            200 to """{"prompts":[{"id":$n,"text":"Prompt $n"}]}"""
+        }) { 200 to newest }
+        withTimeout(6000) {
+            val job = launch { feed.run() }
+            val socket = opened.receive()
+            feed.view.first { it.editable }
+            socket.listener.onMessage(socket, """[{"type":"message","message":{"id":31,"role":"user"}}]""")
+            feed.view.first { it.history?.messages?.lastOrNull()?.id == 31L }
+            assertEquals(0, calls.get())
+            feed.loadPromptsAhead(true)
+            feed.view.first { it.prompts == listOf("Prompt 1") }
+            assertEquals(1, calls.get())
+            job.cancelAndJoin()
+        }
+    }
+
+    @Test fun `the first arrow press loads prompts and later user messages reload them`() = runBlocking {
+        val calls = AtomicInteger()
+        val feed = feed(ownedChat, prompts = {
+            val n = calls.incrementAndGet()
+            200 to """{"prompts":[{"id":$n,"text":"Prompt $n"}]}"""
+        }) { 200 to newest }
+        withTimeout(6000) {
+            val job = launch { feed.run() }
+            val socket = opened.receive()
+            feed.view.first { it.editable }
+            assertEquals(listOf("Prompt 1"), feed.earlierPrompts())
+            assertEquals(listOf("Prompt 1"), feed.view.value.prompts)
+            assertEquals(1, calls.get())
+            socket.listener.onMessage(socket, """[{"type":"message","message":{"id":31,"role":"user"}}]""")
+            feed.view.first { it.prompts == listOf("Prompt 2") }
+            assertEquals(2, calls.get())
+            job.cancelAndJoin()
+        }
+    }
+
+    @Test fun `concurrent arrow presses share one prompt request`() = runBlocking {
+        val calls = AtomicInteger()
+        val requested = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val feed = feed(ownedChat, prompts = {
+            calls.incrementAndGet()
+            requested.countDown()
+            check(release.await(4, TimeUnit.SECONDS))
+            200 to """{"prompts":[{"text":"Shared"}]}"""
+        }) { 200 to newest }
+        withTimeout(6000) {
+            val job = launch { feed.run() }
+            opened.receive()
+            feed.view.first { it.editable }
+            val first = async(start = CoroutineStart.UNDISPATCHED) { feed.earlierPrompts() }
+            requested.await()
+            val second = async(start = CoroutineStart.UNDISPATCHED) { feed.earlierPrompts() }
+            release.countDown()
+            assertEquals(listOf("Shared"), first.await())
+            assertEquals(listOf("Shared"), second.await())
+            assertEquals(1, calls.get())
+            job.cancelAndJoin()
+        }
+    }
+
+    @Test fun `a failed arrow press changes nothing and the next press retries`() = runBlocking {
+        val calls = AtomicInteger()
+        val feed = feed(ownedChat, prompts = {
+            if (calls.incrementAndGet() == 1) 503 to "" else 200 to """{"prompts":[{"text":"Back"}]}"""
+        }) { 200 to newest }
+        withTimeout(6000) {
+            val job = launch { feed.run() }
+            opened.receive()
+            feed.view.first { it.editable }
+            feed.edit { it.copy(text = "Kept") }
+            assertNull(feed.earlierPrompts())
+            assertEquals(emptyList<String>(), feed.view.value.prompts)
+            assertEquals("Kept", feed.view.value.composer.draft.text)
+            assertEquals(listOf("Back"), feed.earlierPrompts())
+            assertEquals(2, calls.get())
+            job.cancelAndJoin()
+        }
+    }
+
+    @Test fun `removing the keyboard and advancing the revision clears prompts without a request`() = runBlocking {
+        val calls = AtomicInteger()
+        val feed = feed(ownedChat, prompts = {
+            val n = calls.incrementAndGet()
+            200 to """{"prompts":[{"id":$n,"text":"Prompt $n"}]}"""
+        }) { 200 to newest }
+        feed.loadPromptsAhead(true)
+        withTimeout(6000) {
+            val job = launch { feed.run() }
+            val socket = opened.receive()
+            feed.view.first { it.prompts == listOf("Prompt 1") }
+            feed.loadPromptsAhead(false)
+            socket.listener.onMessage(socket, """[{"type":"message","message":{"id":31,"role":"user"}}]""")
+            feed.view.first { it.history?.messages?.lastOrNull()?.id == 31L && it.prompts.isEmpty() }
+            socket.listener.onMessage(socket, """[{"type":"message","message":{"id":32,"role":"assistant"}}]""")
+            feed.view.first { it.history?.messages?.lastOrNull()?.id == 32L }
+            assertEquals(1, calls.get())
             job.cancelAndJoin()
         }
     }

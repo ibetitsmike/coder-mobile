@@ -1,5 +1,6 @@
 package com.coder.agents.ui
 
+import android.content.res.Configuration
 import android.view.KeyEvent as PlatformKey
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -22,6 +23,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.*
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -45,6 +47,8 @@ import kotlinx.coroutines.flow.drop
 internal fun ComposerBar(view: ConversationView, feed: ConversationFeed, pick: AttachmentPicker?, onFocus: (() -> Unit)?,
     openVoice: (() -> Unit)?, offline: Boolean) {
     val record = view.record ?: return
+    val keyboard = LocalConfiguration.current.keyboard == Configuration.KEYBOARD_QWERTY
+    LaunchedEffect(feed, keyboard) { feed.loadPromptsAhead(keyboard) }
     val colors = CoderTheme.colors
     val type = CoderTheme.type
     val state = view.composer
@@ -104,7 +108,8 @@ internal fun ComposerBar(view: ConversationView, feed: ConversationFeed, pick: A
         }
         SkillEditor(voice.preview ?: draft, menu, state.editing == null, typing, focus, view.preferences.modifierEnter, view.working,
             projectAction = projectAction, edit = feed::edit, reload = feed::reloadSkills,
-            prompts = view.promptHistory, sending = sending, muted = sending || voice.partial,
+            prompts = view.promptHistory, loadPrompts = if (keyboard) null else feed::earlierPrompts,
+            sending = sending, muted = sending || voice.partial,
             onEscape = {
                 when {
                     state.editing != null -> { feed.cancelEdit(state.editing); true }
