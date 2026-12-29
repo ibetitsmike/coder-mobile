@@ -2514,8 +2514,8 @@ commit. Android leads. The shared cases are in
 
 **iOS (2026-12-29)**
 
-- iOS follows in steps. The list, the page and the actions are there. The form
-  and the chat overview follow.
+- iOS follows in steps. The list, the page, the actions and the form are there.
+  The chat overview follows.
 - The actions are in a menu on the page and in the menu of a long press on a
   row. Delete is also a swipe. An action that is off shows its reason there.
 - The result stays above the page and above the list until it is dismissed or
@@ -2524,8 +2524,14 @@ commit. Android leads. The shared cases are in
   and never sees the result.
 - The warning about a run that may have started is not kept over a restart of
   the app.
-- Until then the list says "Your automations will appear here." and offers
-  nothing to create one.
+- The form is a sheet, and each window has its own. Saving closes it.
+- Only a Create without an answer comes back after iOS ended the app, with the
+  same warning and question. iOS keeps it in the state of the window, for each
+  account, and not in a file of the app. It is lost when the user swipes the app
+  away, when its text has more than 100,000 characters, and with signing out.
+  Another form that is open when iOS ends the app is lost.
+- After a switch of accounts a Create that was under way comes back in the same
+  way with its account, also when its answer has arrived meanwhile.
 - `*/1` shows as "Every minute".
 - The search, the filters and the organization stay while the app runs, also
   when Settings is left. A restart clears them.
