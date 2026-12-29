@@ -83,10 +83,11 @@ does not request notification permission. Android may delay or skip checks.
 With network access and notifications allowed, the app compares recent
 owned chats and workspace builds against a quiet first snapshot. A turn that
 began and ended since the last check alerts when its chat was read before and is
-unread now. Alerts from a check have no buttons. Live progress is a foreground
-feature: two seconds after the app leaves the screen, the notification of a
-working agent changes to **Was working at 14:32**. The
-app does not use a push relay or hold a background socket open.
+unread now. A check also finds new messages from an agent. Alerts from a check
+have no buttons. Live progress is a foreground feature: two seconds after the
+app leaves the screen, the notification of a working agent changes to **Was
+working at 14:32**. The app does not use a push relay or hold a background
+socket open.
 
 **Buttons on notifications** (Stop, the answers, Reply and Retry) also work when
 Android has ended the app's process. The app checks first that the agent still
@@ -103,6 +104,8 @@ or all of them as read, open actions in a browser, or load older notifications.
 The inbox receives live updates while the app is open. After a lost connection
 it reads the newest page again, and a notice shows only after 30 seconds without
 one. Startup logs do the same and go on after the last line.
+A message that an agent sends you also gives a notification when **An agent
+needs you** is on, and a tap on it opens the inbox.
 
 Open **Settings > General** to edit personal instructions, choose how to
 show thinking, shell output and diffs, or change the hardware keyboard

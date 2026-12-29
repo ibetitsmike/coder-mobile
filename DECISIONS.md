@@ -2701,6 +2701,21 @@ stay. Their buttons then did nothing. They follow P55 now:
 - The first check stays quiet, also about unread chats, and so does the first one
   after the update for the chats it already knew.
 
+### P91 Android: notifications for messages from an agent (2026-12-29)
+
+- The second part of #354. A message that an agent sends with `notify_user` was
+  only in the inbox. It now gives a notification, from the open app and from a
+  background check, as on iOS. Other inbox entries give none.
+- It belongs to "Needs you" and follows that switch. It has no buttons.
+- Each message alerts once. The app remembers hashes of the last 100 message IDs,
+  never the text. A message that was read elsewhere gives no alert, and with the
+  inbox open on screen a new one gives none either.
+- The first list is quiet, also after "Needs you" was off, so that old messages
+  do not arrive all at once.
+- A tap opens the inbox of that account. The message has no link of its own. iOS
+  opens the Agents tab instead.
+- With the app lock on there is no title and no text (P94).
+
 ### P94 Alerts hide the chat's text while the app lock is on (2026-12-29)
 
 The product owner wants no text of a chat on the Lock Screen while the app lock is
