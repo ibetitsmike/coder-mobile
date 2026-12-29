@@ -46,6 +46,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
@@ -254,7 +255,9 @@ internal class ConversationFeed(
     suspend fun listeningPorts(agentId: String) = decodeListeningPorts(session.get(builds.listeningPorts(agentId)))
 
     private val visit = Mutex()
+    private val promptsLock = Mutex()
     private var recentPrompts: CachedPrompts? = null
+    private val promptsAhead = MutableStateFlow(false)
     private val refreshes = Channel<Unit>(Channel.CONFLATED)
     private val pages = Channel<Long>(Channel.CONFLATED)
     private val permissions = Channel<Unit>(Channel.CONFLATED)
@@ -266,6 +269,8 @@ internal class ConversationFeed(
     // Loads the transcript asks for once. They stay here until they finish, so one that the end
     // of a visit cuts off runs again in the next.
     private val loads = MutableStateFlow(emptyList<suspend () -> Unit>())
+
+    fun loadPromptsAhead(on: Boolean) { promptsAhead.value = on }
 
     tailrec fun refreshContext() {
         val scope = visitScope?.takeIf { it.isActive } ?: return
@@ -525,12 +530,12 @@ internal class ConversationFeed(
             }
         } finally {
             visitScope = null
-            if (state.value.failure == LoadFailure.Missing) {
-                recentPrompts = null
-            }
             // A visit ends by cancellation, which would cut this short once it suspends.
             withContext(NonCancellable) {
-                if (state.value.failure == LoadFailure.Missing) copies?.delete(copyName)
+                if (state.value.failure == LoadFailure.Missing) {
+                    promptsLock.withLock { recentPrompts = null }
+                    copies?.delete(copyName)
+                }
                 keepDraft()
                 state.update { if (it.failure == null && it.history != null) it.left(it.history) else ConversationView(failure = it.failure) }
             }
@@ -901,22 +906,47 @@ internal class ConversationFeed(
         }
     }
 
+    private fun revision(view: ConversationView) = if (view.owned) view.history?.promptRevision else null
+
+    private suspend fun readPrompts(): List<String>? = promptsLock.withLock {
+        val current = revision(state.value) ?: return@withLock null
+        val cached = recentPrompts
+        val loaded = if (cached?.fresh(current, System.nanoTime()) == true) cached else optionalRequest {
+            val texts = parsePrompts(session.get(requests.prompts()))
+            CachedPrompts(current, System.nanoTime(), texts)
+        }
+        if (revision(state.value) != current) return@withLock null
+        recentPrompts = loaded
+        val texts = loaded?.texts
+        state.update { view ->
+            if (revision(view) == current) view.copy(prompts = texts.orEmpty()) else view
+        }
+        texts
+    }
+
+    suspend fun earlierPrompts(): List<String>? = withContext(Dispatchers.Default) {
+        val texts = readPrompts()
+        if (texts != null) promptsAhead.value = true
+        texts
+    }
+
     private suspend fun loadPrompts() {
-        fun revision(view: ConversationView) = if (view.owned) view.history?.promptRevision else null
-        state.map(::revision).distinctUntilChanged().collectLatest { current ->
-            val cached = recentPrompts
-            recentPrompts = when {
-                current == null -> null
-                cached?.fresh(current, System.nanoTime()) == true -> cached
-                else -> optionalRequest {
-                    val texts = parsePrompts(session.get(requests.prompts()))
-                    CachedPrompts(current, System.nanoTime(), texts)
+        state.map(::revision)
+            .combine(promptsAhead) { current, ahead -> current to ahead }
+            .distinctUntilChanged()
+            .collectLatest { (current, ahead) ->
+                if (ahead && current != null) {
+                    readPrompts()
+                } else promptsLock.withLock {
+                    val cached = recentPrompts
+                    if (current == null || cached?.revision != current) {
+                        recentPrompts = null
+                        state.update { view ->
+                            if (revision(view) == current) view.copy(prompts = emptyList()) else view
+                        }
+                    }
                 }
             }
-            state.update { view ->
-                if (revision(view) != current) view else view.copy(prompts = recentPrompts?.texts.orEmpty())
-            }
-        }
     }
 
     private suspend fun loadSkills() {

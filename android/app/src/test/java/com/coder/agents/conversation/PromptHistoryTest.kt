@@ -45,6 +45,20 @@ class PromptHistoryTest {
         assertSame(idle, idle.up(emptyList(), blank))
     }
 
+    @Test fun `the draft check agrees with the first up arrow`() {
+        val drafts = listOf(
+            ComposerDraft(),
+            ComposerDraft(text = " \n\t "),
+            ComposerDraft(text = "hello"),
+            ComposerDraft(files = listOf(DraftFile(null, result = UploadedFile.Chat("f")))),
+            ComposerDraft(comments = listOf(LineComment(FileReference("f", 1, 1, "")))),
+            ComposerDraft(skills = listOf(SkillInvocation(0, "/x", SkillSource.Personal, "x"))),
+        )
+        for (draft in drafts) {
+            assertEquals(draft.canCyclePrompt, PromptCycle.idle.up(listOf("newest"), draft).value != null)
+        }
+    }
+
     @Test fun `cycling walks a frozen snapshot ignoring later list changes`() {
         val history = mutableListOf("newest", "middle", "oldest")
         val cycle = PromptCycle.idle.up(history, blank)
