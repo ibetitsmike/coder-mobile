@@ -8,7 +8,17 @@ import com.coder.agents.workspaces.WorkspaceAction
 import com.coder.agents.workspaces.WorkspaceBuilds
 import com.coder.agents.workspaces.pendingStartClaims
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Request
 import okio.Buffer
@@ -20,6 +30,7 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class RetryWorkerTest {
     private val origin = "https://coder.example.com".toHttpUrl()
     private val latest = JSONObject()
@@ -32,7 +43,7 @@ class RetryWorkerTest {
     private var readError: Exception? = null
     private var sendError: Exception? = null
     private val starts = PendingStarts("u", saved::get) { key, value -> saved[key] = value }
-    private val builds = WorkspaceBuilds(origin, starts = starts) { request ->
+    private fun builds(decoding: CoroutineDispatcher = Dispatchers.Default) = WorkspaceBuilds(origin, decoding, starts) { request ->
         requests += request
         when (request.url.encodedPath) {
             "/api/v2/workspaces/w" -> {
@@ -75,9 +86,9 @@ class RetryWorkerTest {
 
     private fun buildRequests() = requests.filter { it.url.encodedPath == "/api/v2/workspaces/w/builds" }
 
-    private fun retry(build: String = "b") = runBlocking { retryBuild(builds, "w", build) }
+    private fun retry(build: String = "b") = runBlocking { retryBuild(builds(), "w", build) }
     private fun retryClaimed(build: String = "b") = runBlocking {
-        retryBuildClaimed(builds, "u", "w", build)
+        retryBuildClaimed(builds(), "u", "w", build)
     }
 
     @Test fun `another build is outdated and sends no build`() {
@@ -159,20 +170,68 @@ class RetryWorkerTest {
         assertEquals(listOf("stop"), buildRequests().map(::transition))
     }
 
-    @Test fun `an app claim suppresses the worker and the claim can be reused`() {
+    @Test fun `a waiting worker resumes a retry the app left behind`() = runTest {
         val claim = PendingStartClaim("u", "w")
         assertTrue(pendingStartClaims.add(claim))
-        try {
-            assertNull(retryClaimed())
-            assertTrue(requests.isEmpty())
-        } finally {
-            pendingStartClaims.remove(claim)
+        starts.put(PendingStart("w", WorkspaceAction.Retry, "v1", 7, "stop"))
+        latestBuild("stop", 8, "stop", "stopped", "succeeded")
+        var result: ActionResult? = null
+        val job = launch {
+            result = retryBuildClaimed(builds(StandardTestDispatcher(testScheduler)), "u", "w", "b")
         }
         try {
-            assertEquals(ActionResult.Sent, retryClaimed())
+            runCurrent()
+            advanceTimeBy(1_000)
+            runCurrent()
+            assertTrue(job.isActive)
+            assertTrue(requests.isEmpty())
+            pendingStartClaims.remove(claim)
+            advanceUntilIdle()
+            assertEquals(ActionResult.Sent, result)
+            assertEquals(listOf("start"), buildRequests().map(::transition))
             assertFalse(pendingStartClaims.contains(claim))
         } finally {
             pendingStartClaims.remove(claim)
+            job.cancelAndJoin()
+        }
+    }
+
+    @Test fun `a waiting worker does nothing when the app finished its retry`() = runTest {
+        val claim = PendingStartClaim("u", "w")
+        assertTrue(pendingStartClaims.add(claim))
+        var result: ActionResult? = null
+        val job = launch {
+            result = retryBuildClaimed(builds(StandardTestDispatcher(testScheduler)), "u", "w", "b")
+        }
+        try {
+            runCurrent()
+            assertTrue(job.isActive)
+            pendingStartClaims.remove(claim)
+            advanceUntilIdle()
+            assertTrue(job.isCompleted)
+            assertNull(result)
+            assertTrue(requests.isEmpty())
+        } finally {
+            pendingStartClaims.remove(claim)
+            job.cancelAndJoin()
+        }
+    }
+
+    @Test fun `cancelling a wait leaves the app claim in place`() = runTest {
+        val claim = PendingStartClaim("u", "w")
+        assertTrue(pendingStartClaims.add(claim))
+        val job = launch {
+            retryBuildClaimed(builds(StandardTestDispatcher(testScheduler)), "u", "w", "b")
+        }
+        try {
+            runCurrent()
+            assertTrue(job.isActive)
+            job.cancelAndJoin()
+            assertTrue(pendingStartClaims.contains(claim))
+            assertTrue(requests.isEmpty())
+        } finally {
+            pendingStartClaims.remove(claim)
+            job.cancelAndJoin()
         }
     }
 

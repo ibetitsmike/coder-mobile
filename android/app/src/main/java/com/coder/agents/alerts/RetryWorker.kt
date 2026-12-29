@@ -23,6 +23,7 @@ import com.coder.agents.workspaces.actions
 import com.coder.agents.workspaces.pendingStartClaims
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeout
 
 internal suspend fun enqueueRetry(context: Context, intent: Intent, key: String) {
@@ -86,8 +87,17 @@ internal suspend fun retryBuildClaimed(
     build: String,
 ): ActionResult? {
     val claim = PendingStartClaim(userId, workspace)
-    if (!pendingStartClaims.add(claim)) return null
+    var waited = false
+    while (!pendingStartClaims.add(claim)) {
+        waited = true
+        delay(1_000)
+    }
     return try {
+        if (waited && builds.interrupted().none {
+                it.workspace == workspace && it.action == WorkspaceAction.Retry
+            }) {
+            return null
+        }
         retryBuild(builds, workspace, build)
     } finally {
         pendingStartClaims.remove(claim)
