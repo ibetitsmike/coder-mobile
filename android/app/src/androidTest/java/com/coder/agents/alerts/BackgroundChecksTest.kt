@@ -133,6 +133,30 @@ class BackgroundChecksTest {
         runBlocking { saved.session(account).signOut() }
         assertTrue(jobs().isEmpty())
         assertNull(checks.generation)
+        assertEquals(15, prefs.getInt(backgroundMinutesKey, 0))
+    }
+
+    @Test fun offAndMissingIntervalsDoNotScheduleWork() {
+        val id = checks.generation!!
+        fun jobs() = work.getWorkInfosForUniqueWork("alerts:$id").get(10, TimeUnit.SECONDS).filterNot { it.state.isFinished }
+        prefs.edit { putInt(backgroundMinutesKey, 0) }
+        checks.schedule()
+        assertTrue(jobs().isEmpty())
+        assertNull(checks.generation)
+        assertEquals(0, prefs.getInt(backgroundMinutesKey, -1))
+
+        val restarted = BackgroundChecks(context, account)
+        restarted.schedule()
+        assertTrue(jobs().isEmpty())
+        assertNull(restarted.generation)
+        assertEquals(0, prefs.getInt(backgroundMinutesKey, -1))
+
+        prefs.edit { remove(backgroundMinutesKey) }
+        val existing = BackgroundChecks(context, account)
+        existing.schedule()
+        assertTrue(jobs().isEmpty())
+        assertNull(existing.generation)
+        assertFalse(prefs.contains(backgroundMinutesKey))
     }
 
     @Test fun alertLookupNeverFallsBackToAnotherAccountWithTheSameUserAndChat() {

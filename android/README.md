@@ -77,9 +77,11 @@ Nothing is queued to run later.
 agent finishes a turn in a chat that is not on screen. It follows silent mode,
 and stays quiet when a notification already makes a sound.
 
-**Background checks** is off by default. Choose 15, 30, 60 or 120 minutes
-for each saved account in **Settings > Notifications**. Changing the interval
-does not request notification permission. Android may delay or skip checks.
+**Background checks** run every 15 minutes for each account you set up. Choose
+15, 30, 60 or 120 minutes or **Off** for each saved account in **Settings >
+Notifications**. An account from before this default keeps what it had. Changing
+the interval does not request notification permission. Checks use some battery,
+and Android may delay or skip them.
 With network access and notifications allowed, the app compares recent
 owned chats and workspace builds against a quiet first snapshot. A turn that
 began and ended since the last check alerts when its chat was read before and is
