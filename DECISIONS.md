@@ -2778,3 +2778,15 @@ on (#355). This is the rule for both apps. Android already did it.
   that the sign-in was cancelled.
 - When the metadata names another `https` address as the server, the page says so
   with that address, and no longer that this is not a Coder deployment.
+
+### P120 The iPhone app sends the session token only to the API (2026-12-29)
+
+A deployment serves workspace apps on its own origin and passes the
+`Authorization` header on to them. So the token follows the route and not only
+the origin.
+
+- The API client refuses to send the token to a path outside `/api/`, or to one
+  with a dot segment. Every identifier in a path is encoded as one segment.
+- Images and icons load without the token, as on Android. Only the content of a
+  chat file, `/api/v2/chats/files/<UUID>`, gets it.
+- `coder-ios://chat/<id>` and `coder-ios://workspace/<id>` open only with a UUID.
