@@ -1,3 +1,4 @@
+import ConversationFeature
 import DesignKit
 import OnboardingFeature
 import SettingsFeature
@@ -48,6 +49,7 @@ struct AppRootView: View {
                 .demoSession(session.isDemo)
                 .remoteIconStore(session.icons)
                 .environment(\.agentPreferences, session.agentPreferences)
+                .environment(\.isAppLocked, model.isLocked)
                 .id(session.id)
                 .modifier(AppLockModifier(
                     isEnabled: model.requireBiometry, host: session.account.deployment.displayHost,
