@@ -363,4 +363,17 @@ struct AutomationEditorTests {
         #expect(await fake.editBodies == [["name": .string("New")]])
         #expect(editor.result == .saved(answer, missing: [], isPaused: false))
     }
+
+    @Test("Automatic organization choice does not change a new form") func pickOrganization() async {
+        let fake = EditorServiceFake()
+        let (editor, _) = await makeEditor(
+            fake, creating: AutomationForm.new(organizationID: "", timeZone: "UTC")
+        )
+        editor.pickOrganization("a")
+        #expect(!editor.isChanged)
+        editor.form.name = "Name"
+        #expect(editor.isChanged)
+        editor.pickOrganization("b")
+        #expect(editor.form.name == "Name")
+    }
 }

@@ -87,6 +87,11 @@ public final class AutomationEditor: Identifiable {
         return !form.changes(from: starting, kind: kind).isEmpty
     }
 
+    func pickOrganization(_ id: String) {
+        starting.setOrganization(id)
+        form.setOrganization(id)
+    }
+
     public var problems: [AutomationField: AutomationFormProblem] {
         let all = form.problems(kind: kind)
         guard !isCreating else { return all }

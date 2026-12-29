@@ -57,6 +57,7 @@ public struct AutomationFormView: View {
                     } else { fields() }
                 }
                 .listStyle(.insetGrouped)
+                .scrollDismissesKeyboard(.interactively)
                 .scrollContentBackground(.hidden)
                 .environment(\.defaultMinListRowHeight, 0)
                 .background(CoderColor.surfacePrimary.ignoresSafeArea())
@@ -164,7 +165,7 @@ public struct AutomationFormView: View {
         guard editor.isCreating, case .loaded(let organizations) = choices.organizations,
               !organizations.contains(where: { $0.id == editor.form.organizationID }),
               let first = organizations.first else { return }
-        editor.form.setOrganization(first.id)
+        editor.pickOrganization(first.id)
     }
 
     @ViewBuilder private func fields() -> some View {
@@ -231,11 +232,13 @@ public struct AutomationFormView: View {
                     ForEach(Weekday.allCases, id: \.self) { dayToggle($0) }
                 }.surfaceListRow()
                 DatePicker(
-                    L10n.string("form.time"),
                     selection: Binding(
                         get: { Self.date(from: editor.form.schedule.time) },
                         set: { editor.form.schedule.time = Self.clockTime(from: $0) }
-                    ), displayedComponents: .hourAndMinute
+                    ), displayedComponents: .hourAndMinute,
+                    label: {
+                        Text(L10n.string("form.time")).coderTextStyle(.callout)
+                    }
                 )
                 .environment(\.timeZone, Self.calendar.timeZone)
                 .environment(\.calendar, Self.calendar).surfaceListRow()
@@ -412,16 +415,17 @@ public struct AutomationFormView: View {
             .id(field)
         } else {
             NavigationLink { destination() } label: { labeledRow(key, value) }
+                .surfaceListRow()
                 .id(field)
         }
     }
 
     @ViewBuilder private var lockedRows: some View {
         if editor.kind == .event {
-            labeledRow("page.event", automation?.eventName ?? "")
+            labeledRow("page.event", automation?.eventName ?? "").surfaceListRow()
             lockedCaption("form.eventLocked")
         } else {
-            labeledRow("form.target", L10n.string("page.unknownTarget"))
+            labeledRow("form.target", L10n.string("page.unknownTarget")).surfaceListRow()
             lockedCaption("form.targetLocked")
         }
     }
@@ -440,7 +444,7 @@ public struct AutomationFormView: View {
         } label: {
             Text(L10n.string(key)).coderTextStyle(.callout)
                 .foregroundStyle(CoderColor.contentPrimary)
-        }.surfaceListRow()
+        }
     }
     @ViewBuilder private func fieldError(_ field: AutomationField) -> some View {
         if let error = editor.fieldErrors[field] { errorText(error) }
