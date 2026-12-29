@@ -1,36 +1,108 @@
 package com.coder.agents.auth
 
+import com.coder.agents.news.FakeSharedPreferences
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class StartGuardTest {
-    @Test fun `two crashes in a row reach the holding threshold`() {
-        assertEquals(1, failedStarts(0, 1_000, listOf(2_000)))
-        assertEquals(2, failedStarts(1, 2_000, listOf(3_000)))
+    @Test fun `a crash a normal background end and another crash hold the next start`() {
+        val starts = Starts()
+
+        assertFalse(starts.start())
+        starts.crash()
+        assertFalse(starts.start())
+        starts.normalEnd()
+        assertFalse(starts.start())
+        starts.crash()
+        assertTrue(starts.start())
     }
 
-    @Test fun `a crash after more than thirty seconds starts over`() {
-        assertEquals(1, failedStarts(0, 1_000, listOf(31_000)))
-        assertEquals(0, failedStarts(1, 1_000, listOf(31_001)))
+    @Test fun `a held start stays held through process ends without a choice`() {
+        val starts = Starts()
+        starts.reachHeld()
+        val reads = starts.crashReads
+
+        repeat(3) {
+            starts.normalEnd()
+            assertTrue(starts.start())
+        }
+
+        assertEquals(reads, starts.crashReads)
     }
 
-    @Test fun `a crash followed by a normal end still counts`() {
-        assertEquals(2, failedStarts(1, 1_000, listOf(2_000)))
+    @Test fun `try again gives two new crashes before holding`() {
+        val starts = Starts()
+        starts.reachHeld()
+
+        starts.guard.release()
+        starts.guard.opening()
+        starts.crash()
+        assertFalse(starts.start())
+        starts.crash()
+        assertTrue(starts.start())
     }
 
-    @Test fun `a start without a crash after a failed one gives zero`() {
-        assertEquals(0, failedStarts(1, 2_000, emptyList()))
+    @Test fun `release lets another deployment or sign out start normally`() {
+        val starts = Starts()
+        starts.reachHeld()
+
+        starts.guard.release()
+
+        assertFalse(starts.start())
     }
 
-    @Test fun `several crash ends count as one failed start`() {
-        assertEquals(1, failedStarts(0, 1_000, listOf(2_000, 2_500)))
+    @Test fun `a crash after a start longer than thirty seconds does not hold`() {
+        val starts = Starts()
+        assertFalse(starts.start())
+        starts.crash()
+        assertFalse(starts.start())
+        starts.crash(after = 31_000)
+
+        assertFalse(starts.start())
     }
 
-    @Test fun `no recorded opening does not count as a failed start`() {
-        assertEquals(0, failedStarts(1, 0, listOf(2_000)))
-    }
+    private class Starts {
+        val guard: StartGuard
+        var now = 0L
+        val crashes = mutableListOf<Long>()
+        var crashReads = 0
+            private set
 
-    @Test fun `an end before the opening does not count`() {
-        assertEquals(0, failedStarts(1, 2_000, listOf(1_000)))
+        init {
+            guard = StartGuard(
+                FakeSharedPreferences(),
+                {
+                    crashReads++
+                    crashes.toList()
+                },
+                { now },
+            )
+        }
+
+        fun start(after: Long = 1_000L): Boolean {
+            now += after
+            val held = guard.holds()
+            if (!held) guard.opening()
+            return held
+        }
+
+        fun crash(after: Long = 1_000L) {
+            now += after
+            crashes += now
+        }
+
+        fun normalEnd(after: Long = 1_000L) {
+            now += after
+        }
+
+        fun reachHeld() {
+            assertFalse(start())
+            crash()
+            assertFalse(start())
+            crash()
+            assertTrue(start())
+        }
     }
 }

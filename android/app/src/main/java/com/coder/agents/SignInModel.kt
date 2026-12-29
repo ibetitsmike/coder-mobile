@@ -492,6 +492,7 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
         val account = heldAccount ?: return
         loading = true
         heldAccount = null
+        startGuard.release()
         viewModelScope.launch {
             try {
                 startAccount(account)
@@ -505,6 +506,7 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
         val account = heldAccount ?: return
         if (busy) return
         heldAccount = null
+        startGuard.release()
         removeAccount(account)
     }
 
@@ -588,6 +590,7 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
             throw e
         }
         heldAccount = null
+        startGuard.release()
         resetSignInRecovery()
         adding = false
         attach(account)
