@@ -24,8 +24,14 @@ struct AppRootView: View {
                 )
             }
             .revocationUnconfirmedAlert(isPresented: $model.revocationUnconfirmed)
+            .alert("App Lock Is Off", isPresented: $model.lockTurnedOff) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("This device has no passcode, so Coder cannot check who opens it. Set a passcode, then turn the lock on again in Settings.")
+            }
             .onChange(of: scenePhase, initial: true) { _, phase in
                 if phase == .active { model.receiveShares() }
+                if phase == .background { model.lockInBackground() }
             }
     }
 
@@ -45,7 +51,8 @@ struct AppRootView: View {
                 .id(session.id)
                 .modifier(AppLockModifier(
                     isEnabled: model.requireBiometry, host: session.account.deployment.displayHost,
-                    isSigningOut: model.isSigningOut, onSignOut: { Task { await model.signOut() } }, isLocked: $model.isLocked
+                    isSigningOut: model.isSigningOut, onSignOut: { Task { await model.signOut() } },
+                    onPasscodeMissing: model.turnOffLockWithoutPasscode, isLocked: $model.isLocked
                 ))
         }
     }
