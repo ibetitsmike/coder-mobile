@@ -1,4 +1,5 @@
 import AgentsFeature
+import AutomationsFeature
 import ConversationFeature
 import Observation
 import PanelFeature
@@ -28,6 +29,7 @@ final class ChatScreenModels {
     let bridge: ComposerPanelBridge
     let panelAttachments: PanelAttachments
     let overview: ConversationOverviewBridge
+    let linkedAutomations: LinkedAutomations
     /// The compact panel sheet, which a fold opens when the sidebar was open.
     var showsPanelSheet = false
     @ObservationIgnored private var task: Task<Void, Never>?
@@ -65,6 +67,7 @@ final class ChatScreenModels {
         bridge = ComposerPanelBridge(composer: composer)
         panelAttachments = PanelAttachments(conversation: conversation, loader: session.attachments)
         overview = ConversationOverviewBridge(conversation: conversation, browser: panelAttachments.model)
+        linkedAutomations = LinkedAutomations(service: session.automations.service)
         panel.git.composer = bridge
         panel.git.currentUserID = session.account.userID
         panel.previewSupport = PanelPreviewSupport(

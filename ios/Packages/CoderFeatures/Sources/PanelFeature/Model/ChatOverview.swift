@@ -41,6 +41,7 @@ public struct ChatOverview: Equatable, Sendable {
     public var attachments: [ChatOverviewAttachment]
     /// Loading the attachments before the loaded messages failed.
     public var attachmentsFailed: Bool
+    public var showsAutomations: Bool
 
     public init(
         chat: Chat?,
@@ -49,7 +50,8 @@ public struct ChatOverview: Equatable, Sendable {
         lastKnownRoots: [String]? = nil,
         statusOverrides: [String: ChatStatus],
         attachments: [ChatOverviewAttachment],
-        attachmentsFailed: Bool
+        attachmentsFailed: Bool,
+        showsAutomations: Bool = false
     ) {
         repos = (lastKnownRoots ?? Array(repositories.keys))
             .map { root in
@@ -69,6 +71,7 @@ public struct ChatOverview: Equatable, Sendable {
         }
         self.attachments = attachments
         self.attachmentsFailed = attachmentsFailed
+        self.showsAutomations = showsAutomations
     }
 
     var visibleSections: Set<OverviewSection> {
@@ -77,6 +80,7 @@ public struct ChatOverview: Equatable, Sendable {
         if !branches.rows.isEmpty { shown.insert(.branches) }
         if !subagents.isEmpty { shown.insert(.subagents) }
         if !attachments.isEmpty || attachmentsFailed { shown.insert(.attachments) }
+        if showsAutomations { shown.insert(.automations) }
         return shown
     }
 

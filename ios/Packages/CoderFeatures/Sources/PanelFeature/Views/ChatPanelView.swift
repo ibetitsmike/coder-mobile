@@ -12,6 +12,7 @@ public struct ChatPanelView: View {
     let onReview: @MainActor () -> Void
     let summaryAttachments: AnyView?
     let overview: (any ChatOverviewConversation)?
+    let automations: ChatOverviewAutomations?
     let onViewWorkspace: ((Workspace) -> Void)?
     let onOpenChat: ((String) -> Void)?
     let expanded: Binding<Bool>?
@@ -26,6 +27,7 @@ public struct ChatPanelView: View {
         openFile: String? = nil,
         summaryAttachments: AnyView? = nil,
         overview: (any ChatOverviewConversation)? = nil,
+        automations: ChatOverviewAutomations? = nil,
         onOpenChat: ((String) -> Void)? = nil,
         onViewWorkspace: ((Workspace) -> Void)? = nil,
         expanded: Binding<Bool>? = nil,
@@ -37,6 +39,7 @@ public struct ChatPanelView: View {
         self.onReview = onReview
         self.summaryAttachments = summaryAttachments
         self.overview = overview
+        self.automations = automations
         self.onOpenChat = onOpenChat
         self.onViewWorkspace = onViewWorkspace
         self.expanded = expanded
@@ -82,6 +85,15 @@ public struct ChatPanelView: View {
                     model: model.summary, attachments: summaryAttachments,
                     inspector: isInline || overview != nil ? InspectorOverview(
                         panel: model, conversation: overview,
+                        automations: automations.map { value in
+                            var value = value
+                            let open = value.open
+                            value.open = { id in
+                                closeOverlay?()
+                                open(id)
+                            }
+                            return value
+                        },
                         onOpenChat: onOpenChat.map { open in
                             { id in
                                 closeOverlay?()

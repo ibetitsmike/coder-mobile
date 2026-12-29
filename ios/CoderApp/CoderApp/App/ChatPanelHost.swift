@@ -114,6 +114,7 @@ struct ConversationWithPanel<Conversation: View>: View {
     private let runsWatchers: Bool
     private let attachments: PanelAttachments?
     private let overview: (any ChatOverviewConversation)?
+    private let automations: ChatOverviewAutomations?
     private let onViewWorkspace: ((Workspace) -> Void)?
     private let onOpenChat: ((String) -> Void)?
     @ViewBuilder let conversation: (Binding<Bool>) -> Conversation
@@ -147,6 +148,7 @@ struct ConversationWithPanel<Conversation: View>: View {
         openFile: String? = nil,
         attachments: PanelAttachments? = nil,
         overview: (any ChatOverviewConversation)? = nil,
+        automations: ChatOverviewAutomations? = nil,
         onOpenChat: ((String) -> Void)? = nil,
         onViewWorkspace: ((Workspace) -> Void)? = nil,
         detent: PresentationDetent = .large,
@@ -159,6 +161,7 @@ struct ConversationWithPanel<Conversation: View>: View {
         self.runsWatchers = runsWatchers
         self.attachments = attachments
         self.overview = overview
+        self.automations = automations
         self.onOpenChat = onOpenChat
         self.onViewWorkspace = onViewWorkspace
         _prefersOpen = SceneStorage(wrappedValue: opensSheet, PanelPreference.openKey)
@@ -194,7 +197,8 @@ struct ConversationWithPanel<Conversation: View>: View {
             if showsPanel {
                 ChatPanelView(
                     model: panel, isInline: true, summaryAttachments: summaryAttachments,
-                    overview: overview, onOpenChat: onOpenChat, onViewWorkspace: onViewWorkspace, expanded: $expanded,
+                    overview: overview, automations: automations,
+                    onOpenChat: onOpenChat, onViewWorkspace: onViewWorkspace, expanded: $expanded,
                     closeOverlay: overlaysChat ? { prefersOpen = false } : nil
                 ) { bridge.focusComposer() }
                     .background(PanelFocusProbeView(box: layoutBox))
@@ -245,7 +249,8 @@ struct ConversationWithPanel<Conversation: View>: View {
         .sheet(isPresented: isRegular ? .constant(false) : compactBinding) {
             ChatPanelView(
                 model: panel, isInline: false, openFile: openFile, summaryAttachments: summaryAttachments,
-                overview: overview, onOpenChat: onOpenChat, onViewWorkspace: onViewWorkspace,
+                overview: overview, automations: automations,
+                onOpenChat: onOpenChat, onViewWorkspace: onViewWorkspace,
                 closeOverlay: { compactBinding.wrappedValue = false }
             ) { bridge.focusComposer() }
                 .attachmentPresentation(attachments?.presenter)

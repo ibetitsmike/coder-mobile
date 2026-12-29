@@ -219,7 +219,10 @@ struct HarnessRegular: View {
                 NavigationStack { agentsList }
             } detail: {
                 NavigationStack {
-                    ConversationWithPanel(panel: panel, bridge: bridge, opensSheet: prefersPanelOpen, overview: overview?.conversation) { isPanelOpen in
+                    ConversationWithPanel(
+                        panel: panel, bridge: bridge, opensSheet: prefersPanelOpen,
+                        overview: overview?.conversation, automations: overview?.automations
+                    ) { isPanelOpen in
                         ConversationView(
                             model: conversation, composer: composer, attachments: attachments, context: context,
                             workspaceName: workspaceName,
