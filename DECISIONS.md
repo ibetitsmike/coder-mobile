@@ -1426,18 +1426,22 @@ Inside an open steps card, thoughts, calls and the live status are rows that tou
 (product owner, 2026-12-23: the old spacing was "extremely huge"). They were 44 pt
 with 8 to 12 pt between them.
 
-- The closed card is the model (product owner, 2026-12-29). Open rows have its
-  icon column, text size, 32 pt height and dividers, and there is no line at the
-  side. The title and a step that both states show do not change their look.
-- In both states a failed step has the red triangle in the place of its icon, or
-  its exit code at the end, and a running one its icon in blue.
+- The closed card is a window onto the open one (product owner, 2026-12-29). Both
+  use one row: a 20 pt icon column, labels at 44 pt and a trailing slot that is
+  always reserved, so times end at the same place. Rows stay 32 pt high. The
+  tally stays under the open list.
+- The closed card shows its steps in the order they ran.
+- In both states a failed step has the red triangle in the place of its icon and
+  its exit code before the time, and a running one its icon in blue.
 - A toggle in the transcript moves: the row unfolds and the rows around it slide.
   The layout itself still lands at once, only layers move, so no text runs over
   other rows. Reduce Motion turns it off.
 - A thought looks like a call: a light bulb, gray text, its time and a trailing
   chevron, on the same columns. The web and the handoff draw a leading chevron
   and body text. That stays for thoughts outside the card.
-- Text between the steps keeps its size and gets 6 pt above and below.
+- Text between the steps is 15/22 and starts on the label column, with 14 pt above
+  and 16 pt below. No divider touches it. At accessibility sizes it starts at the
+  card's padding.
 - A tool card outside the steps card keeps its 44 pt header.
 
 ### P47 The iOS composer drops its labels: bars, server icons and a context bar (2026-12-23)
