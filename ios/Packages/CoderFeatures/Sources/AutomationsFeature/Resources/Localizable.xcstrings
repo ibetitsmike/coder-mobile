@@ -914,6 +914,28 @@
         }
       }
     },
+    "act.edit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit"
+          }
+        }
+      }
+    },
+    "act.editNotOwner": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only the owner can edit it."
+          }
+        }
+      }
+    },
     "act.run.progress": {
       "extractionState": "manual",
       "localizations": {

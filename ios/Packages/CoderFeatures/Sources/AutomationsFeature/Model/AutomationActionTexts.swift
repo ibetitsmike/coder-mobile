@@ -64,6 +64,30 @@ extension AutomationActionRow {
 
         return acts.map { AutomationActionRow(act: $0, reason: reason($0)) }
     }
+
+    public static func editReason(
+        for automation: Automation,
+        access: AutomationAccess?,
+        accessFailed: Bool,
+        userID: String,
+        isOffline: Bool,
+        running: AutomationAct?
+    ) -> String? {
+        if isOffline { return L10n.string("act.offline") }
+        if running != nil { return L10n.string("act.running") }
+        guard let access else {
+            return L10n.string(accessFailed ? "act.accessFailed" : "act.accessChecking")
+        }
+        let actions = AutomationActions(automation: automation, access: access, userID: userID)
+        if actions.canEdit { return nil }
+        if automation.ownerID != userID {
+            return L10n.string("act.editNotOwner")
+        }
+        if case .unknown(_) = automation.kind, access.update {
+            return L10n.string("act.unknownKind")
+        }
+        return L10n.string("act.noPermission")
+    }
 }
 
 extension AutomationTexts {
@@ -140,6 +164,9 @@ extension AutomationTexts {
         case .mayHaveRun:
             text = L10n.string("report.mayHaveRun")
             shouldName = true
+        case .savedWithout(let missing, let isPaused):
+            text = savedReport(missing: missing, isPaused: isPaused, name: report.name) ?? ""
+            shouldName = !missing.isEmpty && !isPaused
         case .notDone(let act, let message, let detail):
             var serverText: String?
             if let message, !message.isEmpty { serverText = message }
@@ -190,6 +217,8 @@ extension AutomationTexts {
             }
         case .notDone:
             return .destructive
+        case .savedWithout:
+            return .warning
         case .did:
             return .neutral
         default:

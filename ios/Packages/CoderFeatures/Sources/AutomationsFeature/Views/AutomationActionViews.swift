@@ -5,6 +5,8 @@ import SwiftUI
 
 struct AutomationActionButtons: View {
     let rows: [AutomationActionRow]
+    let editReason: String?
+    let onEdit: () -> Void
     let onChoose: (AutomationAct) -> Void
     private let texts = AutomationTexts()
 
@@ -19,6 +21,15 @@ struct AutomationActionButtons: View {
                 }
             }
             .disabled(!row.isEnabled)
+            if row.act == .run {
+                Button(action: onEdit) {
+                    Label(L10n.string("act.edit"), systemImage: "pencil")
+                    if let editReason {
+                        Text(verbatim: editReason)
+                    }
+                }
+                .disabled(editReason != nil)
+            }
         }
     }
 

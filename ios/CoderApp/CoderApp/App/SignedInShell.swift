@@ -63,11 +63,14 @@ struct SignedInShell: View {
     @State private var pendingLink: NewChatLink?
     /// Open conversations, kept above the layout (docs/11).
     @State private var chatScreens: ChatScreenStore
+    @State private var automationForms: AutomationForms
     /// The compact Settings stack and the regular layout's section.
     @State private var settingsNavigation = SettingsNavigation()
     /// The user hid the regular layout's list with the toggle.
     @SceneStorage("shell.sidebarCollapsed") private var listCollapsed = false
     @SceneStorage private var savedChatID: String?
+    @SceneStorage private var automationDraft: String?
+    @State private var automationDraftRestored = false
     @State private var restored = false
     @State private var restoringChatID: String?
     @State private var showsJump = false
@@ -87,7 +90,13 @@ struct SignedInShell: View {
         self.app = app
         self.session = session
         _savedChatID = SceneStorage("shell.chat.\(session.account.deployment.rawValue).\(session.account.userID)")
+        _automationDraft = SceneStorage(
+            "shell.automation.\(session.account.deployment.rawValue).\(session.account.userID)"
+        )
         _chatScreens = State(initialValue: ChatScreenStore(session: session))
+        _automationForms = State(initialValue: AutomationForms(
+            feed: session.automations, acts: session.automationActs, userID: session.account.userID
+        ))
         #if DEBUG
         // `-CoderInitialTab workspaces`, `-CoderOpenSwitcher YES`,
         // `-CoderOpenNewProject YES` and `-CoderOpenInbox YES` reach screens
@@ -162,6 +171,7 @@ struct SignedInShell: View {
                 newChat()
             })
         }
+        .automationFormSheet(forms: automationForms, isOffline: session.agentsList.isOffline)
         .workspaceTemplateUnavailableAlert(isPresented: $showsTemplateUnavailable)
         .onChange(of: listedWorkspace(workspacesPath.first)?.isTemplateAvailable == false) { _, isUnavailable in
             guard isUnavailable else { return }
@@ -239,6 +249,16 @@ struct SignedInShell: View {
                 newChatDebugBuildID = nil
                 newChatLinkPrompt = nil
             }
+        }
+        .onChange(of: automationForms.draftText) { _, text in
+            if automationDraftRestored { automationDraft = text }
+        }
+        .onChange(of: session.experiments, initial: true) { _, experiments in
+            guard experiments.contains(.chatAutomations), !session.isDemo, !automationDraftRestored else {
+                return
+            }
+            automationDraftRestored = true
+            if let automationDraft { automationForms.restore(automationDraft) }
         }
         .onChange(of: session.areExperimentsSettled) { openPendingLink() }
         .onChange(of: app.isLocked ? nil : session.externalRoute, initial: true) { _, route in
@@ -826,7 +846,10 @@ struct SignedInShell: View {
             onSelectAccount: { app.select($0) },
             onAddDeployment: { app.addDeployment() },
             onRemoveAccount: { account in Task { await app.remove(account) } },
-            onSignOut: { await app.signOut() },
+            onSignOut: {
+                automationDraft = nil
+                await app.signOut()
+            },
             onExitDemo: exitDemo,
             selection: selection
         )
@@ -843,6 +866,7 @@ struct SignedInShell: View {
             AnyView(AutomationsListView(
                 feed: session.automations,
                 acts: session.automationActs,
+                forms: automationForms,
                 userID: session.account.userID,
                 isOffline: session.agentsList.isOffline,
                 onOpenChat: openAutomationChat
@@ -850,6 +874,7 @@ struct SignedInShell: View {
                 AutomationPageView(
                     feed: session.automations,
                     acts: session.automationActs,
+                    forms: automationForms,
                     ref: ref,
                     known: known,
                     userID: session.account.userID,

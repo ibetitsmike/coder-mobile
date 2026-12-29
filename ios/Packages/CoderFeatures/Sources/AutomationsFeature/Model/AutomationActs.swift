@@ -10,6 +10,7 @@ public enum AutomationActResult: Hashable, Sendable {
     case ran(AutomationRun), seenRun(AutomationRun), mayHaveRun
     case did(AutomationAct)
     case notDone(AutomationAct, message: String?, detail: String?)
+    case savedWithout(missing: Set<AutomationField>, isPaused: Bool)
     case stillAs(AutomationAct), lost(AutomationAct), gone, unavailable
 }
 
@@ -33,6 +34,20 @@ public final class AutomationActs {
 
     public func dismiss(_ ref: AutomationRef) {
         reports[ref] = nil
+    }
+
+    public func reportSaved(
+        _ automation: Automation, missing: Set<AutomationField>, isPaused: Bool
+    ) {
+        let ref = automation.ref
+        if missing.isEmpty && !isPaused {
+            reports[ref] = nil
+        } else {
+            reports[ref] = AutomationReport(
+                name: automation.name,
+                result: .savedWithout(missing: missing, isPaused: isPaused)
+            )
+        }
     }
 
     public func start(_ automation: Automation, _ act: AutomationAct) {

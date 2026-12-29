@@ -7,6 +7,7 @@ import SwiftUI
 public struct AutomationsListView<Page: View>: View {
     @Bindable var feed: AutomationFeed
     let acts: AutomationActs
+    @Bindable var forms: AutomationForms
     let userID: String
     let isOffline: Bool
     let onOpenChat: (String) -> Void
@@ -19,6 +20,7 @@ public struct AutomationsListView<Page: View>: View {
     public init(
         feed: AutomationFeed,
         acts: AutomationActs,
+        forms: AutomationForms,
         userID: String,
         isOffline: Bool,
         onOpenChat: @escaping (String) -> Void,
@@ -26,6 +28,7 @@ public struct AutomationsListView<Page: View>: View {
     ) {
         self.feed = feed
         self.acts = acts
+        self.forms = forms
         self.userID = userID
         self.isOffline = isOffline
         self.onOpenChat = onOpenChat
@@ -92,13 +95,21 @@ public struct AutomationsListView<Page: View>: View {
                 }
                 if feed.isLoaded, feed.rows.isEmpty, feed.failedOrganizations.isEmpty {
                     let hasFilter = !feed.filter.search.isEmpty || hasStateFilter
-                    ContentUnavailableView(
-                        L10n.string(hasFilter ? "list.noMatches" : "list.empty"),
-                        systemImage: hasFilter ? "magnifyingglass" : "clock.arrow.2.circlepath",
-                        description: Text(L10n.string(
+                    ContentUnavailableView {
+                        Label(
+                            L10n.string(hasFilter ? "list.noMatches" : "list.empty"),
+                            systemImage: hasFilter ? "magnifyingglass" : "clock.arrow.2.circlepath"
+                        )
+                    } description: {
+                        Text(L10n.string(
                             hasFilter ? "list.noMatches.description" : "list.empty.description"
                         ))
-                    )
+                    } actions: {
+                        if !hasFilter, forms.canCreate {
+                            Button(L10n.string("form.new"), systemImage: "plus") { forms.create() }
+                                .disabled(isOffline)
+                        }
+                    }
                     .listRowBackground(Color.clear)
                 }
             }
@@ -122,6 +133,9 @@ public struct AutomationsListView<Page: View>: View {
                 feed.filter.search = query
             }
         }
+        .task(id: isOffline) {
+            if !isOffline { await forms.loadCanCreate() }
+        }
         .task(id: Load(filter: feed.filter, organizationID: feed.organizationID, isOffline: isOffline)) {
             if isOffline { return }
             await feed.poll()
@@ -135,6 +149,12 @@ public struct AutomationsListView<Page: View>: View {
         ))
         .toolbar {
             if !feed.isUnavailable {
+                if forms.canCreate {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button(L10n.string("form.new"), systemImage: "plus") { forms.create() }
+                            .disabled(isOffline)
+                    }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         Picker(L10n.string("filter.state"), selection: $feed.filter.isEnabled) {
@@ -170,6 +190,10 @@ public struct AutomationsListView<Page: View>: View {
     @ViewBuilder
     private func automationRow(_ automation: Automation) -> some View {
         let rows = actionRows(automation)
+        let editReason = AutomationActionRow.editReason(
+            for: automation, access: feed.access(for: automation), accessFailed: feed.accessFailed,
+            userID: userID, isOffline: isOffline, running: acts.running[automation.ref]
+        )
         Button {
             opened = automation.ref
         } label: {
@@ -190,7 +214,9 @@ public struct AutomationsListView<Page: View>: View {
         .buttonStyle(.plain)
         .surfaceListRow()
         .contextMenu {
-            AutomationActionButtons(rows: rows) { act in choose(act, automation) }
+            AutomationActionButtons(
+                rows: rows, editReason: editReason, onEdit: { forms.edit(automation) }
+            ) { act in choose(act, automation) }
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
             if rows.first(where: { $0.act == .delete })?.isEnabled == true {

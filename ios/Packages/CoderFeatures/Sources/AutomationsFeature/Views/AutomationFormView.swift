@@ -16,6 +16,7 @@ public struct AutomationFormView: View {
     private let texts = AutomationTexts()
     private static let calendar: Calendar = {
         var calendar = Calendar(identifier: .gregorian)
+        calendar.locale = .current
         calendar.timeZone = TimeZone(secondsFromGMT: 0)!
         return calendar
     }()
@@ -94,7 +95,14 @@ public struct AutomationFormView: View {
                         result, isCreating: editor.isCreating, name: editor.form.name
                     ) {
                         AccessibilityNotification.Announcement(text).post()
+                        withAnimation { proxy.scrollTo("result", anchor: .top) }
                     }
+                }
+                .onChange(of: editor.isSaving) { _, isSaving in
+                    guard !isSaving, editor.result == nil,
+                          let field = Self.fieldOrder.first(where: { editor.fieldErrors[$0] != nil })
+                    else { return }
+                    withAnimation { proxy.scrollTo(field, anchor: .center) }
                 }
             }
         }
@@ -130,7 +138,7 @@ public struct AutomationFormView: View {
         if isOffline { captionRow("list.offline") }
         if let resultText {
             Text(verbatim: resultText).coderTextStyle(.caption)
-                .foregroundStyle(resultColor).surfaceListRow()
+                .foregroundStyle(resultColor).surfaceListRow().id("result")
         }
     }
     private func captionRow(_ key: String) -> some View {
@@ -166,7 +174,10 @@ public struct AutomationFormView: View {
                 text: Binding(get: { editor.form.name }, set: { editor.form.name = $0 }),
                 prompt: Text(L10n.string("form.name.placeholder"))
             ).surfaceListRow()
-        } footer: { fieldError(.name) }
+            fieldError(.name)
+        } header: {
+            SectionLabel(L10n.string("form.name"))
+        }
         .id(AutomationField.name)
         Section {
             TextField(
@@ -174,39 +185,23 @@ public struct AutomationFormView: View {
                 text: Binding(get: { editor.form.prompt }, set: { editor.form.prompt = $0 }),
                 prompt: Text(L10n.string("form.prompt.placeholder")), axis: .vertical
             ).lineLimit(5...12).surfaceListRow()
-        } footer: { fieldError(.prompt) }
+            fieldError(.prompt)
+        } header: {
+            SectionLabel(L10n.string("form.prompt"))
+        }
         .id(AutomationField.prompt)
         if editor.isCreating, case .loaded(let organizations) = choices.organizations,
            organizations.count > 1 {
-            choiceSection(
+            choiceRow(
                 .organization, "form.organization",
-                value: organizations.first { $0.id == editor.form.organizationID }?.displayName
+                value: organizations.first { $0.id == editor.form.organizationID }.map(AutomationFeed.label)
             ) { organizationList(organizations) }
+            fieldError(.organization)
         }
         if editor.kind == .schedule {
             scheduleSection
-            choiceSection(
-                .timeZone, "form.timeZone",
-                value: editor.form.timeZone.isEmpty
-                    ? L10n.string("form.chooseZone") : editor.form.timeZone
-            ) { timeZoneList }
             if editor.form.isTargetKnown {
-                targetPickerSection
-                switch editor.form.mode {
-                case .newChat:
-                    choiceSection(
-                        .model, "page.model", value: modelTitle(choices.models.items),
-                        failed: modelsFailed
-                    ) { modelList }
-                    choiceSection(
-                        .project, "page.project", value: projectTitle(choices.projects.items),
-                        failed: projectsFailed
-                    ) { projectList }
-                case .existingChat:
-                    choiceSection(.chat, "form.chat", value: chatTitle(choices.chats.items)) {
-                        chatList
-                    }
-                }
+                targetSection
             } else { lockedRows }
         } else if editor.kind == .event { lockedRows }
     }
@@ -245,12 +240,20 @@ public struct AutomationFormView: View {
                 .environment(\.timeZone, Self.calendar.timeZone)
                 .environment(\.calendar, Self.calendar).surfaceListRow()
             }
+            fieldError(.schedule)
+            choiceRow(
+                .timeZone, "form.timeZone",
+                value: editor.form.timeZone.isEmpty
+                    ? L10n.string("form.chooseZone") : editor.form.timeZone
+            ) { timeZoneList }
+            fieldError(.timeZone)
+        } header: {
+            SectionLabel(L10n.string("form.schedule"))
         } footer: {
             if editor.form.schedule.isCustom {
                 Text(L10n.string("form.expression.help")).coderTextStyle(.caption)
                     .foregroundStyle(CoderColor.contentSecondary)
             }
-            fieldError(.schedule)
         }
         .id(AutomationField.schedule)
     }
@@ -294,7 +297,7 @@ public struct AutomationFormView: View {
         return ClockTime(hour: components.hour!, minute: components.minute!)
     }
 
-    private var targetPickerSection: some View {
+    private var targetSection: some View {
         Section {
             Picker(
                 selection: Binding(get: { editor.form.mode }, set: { editor.form.mode = $0 })
@@ -303,6 +306,24 @@ public struct AutomationFormView: View {
                 Text(L10n.string("form.existingChat")).tag(AutomationForm.Mode.existingChat)
             } label: { Text(L10n.string("form.target")) }
             .pickerStyle(.segmented).surfaceListRow()
+            switch editor.form.mode {
+            case .newChat:
+                choiceRow(
+                    .model, "page.model", value: modelTitle(choices.models.items),
+                    failed: modelsFailed
+                ) { modelList }
+                fieldError(.model)
+                choiceRow(
+                    .project, "page.project", value: projectTitle(choices.projects.items),
+                    failed: projectsFailed
+                ) { projectList }
+                fieldError(.project)
+            case .existingChat:
+                choiceRow(.chat, "form.chat", value: chatTitle()) { chatList }
+                fieldError(.chat)
+            }
+        } header: {
+            SectionLabel(L10n.string("form.target"))
         }
     }
     private var modelsFailed: Bool {
@@ -346,16 +367,12 @@ public struct AutomationFormView: View {
             }
         )
     }
-    private func chatTitle(_ chats: [Chat]?) -> String? {
+    private func chatTitle() -> String {
         if let title = editor.form.chatTitle {
             return title.isEmpty ? L10n.string("form.untitledChat") : title
         }
-        guard let chats else { return nil }
-        guard let id = editor.form.chatID else { return L10n.string("form.chooseChat") }
-        guard let chat = chats.first(where: { $0.id == id }) else {
-            return L10n.string("page.notAvailable")
-        }
-        return chat.title.isEmpty ? L10n.string("form.untitledChat") : chat.title
+        guard editor.form.chatID != nil else { return L10n.string("form.chooseChat") }
+        return L10n.string("page.notAvailable")
     }
     private var timeZoneList: some View {
         choiceList(
@@ -368,7 +385,7 @@ public struct AutomationFormView: View {
     private func organizationList(_ organizations: [Organization]) -> some View {
         choiceList(
             "form.organization", items: organizations, selectedID: editor.form.organizationID,
-            id: \.id, titleFor: \.displayName,
+            id: \.id, titleFor: AutomationFeed.label,
             onSelect: { id in if let id { editor.form.setOrganization(id) } }
         )
     }
@@ -384,20 +401,19 @@ public struct AutomationFormView: View {
             prompt: L10n.string("form.search"), onSelect: onSelect
         )
     }
-    private func choiceSection(
+    @ViewBuilder private func choiceRow(
         _ field: AutomationField, _ key: String, value: String?, failed: Bool = false,
         destination: @escaping () -> some View
     ) -> some View {
-        Section {
-            if failed {
-                AutomationFailureRow(text: L10n.string("form.loadFailed")) {
-                    Task { await choices.loadTarget(organizationID: editor.form.organizationID) }
-                }
-            } else {
-                NavigationLink { destination() } label: { labeledRow(key, value) }
+        if failed {
+            AutomationFailureRow(text: L10n.string("form.loadFailed")) {
+                Task { await choices.loadTarget(organizationID: editor.form.organizationID) }
             }
-        } footer: { fieldError(field) }
-        .id(field)
+            .id(field)
+        } else {
+            NavigationLink { destination() } label: { labeledRow(key, value) }
+                .id(field)
+        }
     }
 
     @ViewBuilder private var lockedRows: some View {
@@ -434,5 +450,6 @@ public struct AutomationFormView: View {
     }
     private func errorText(_ text: String) -> some View {
         Text(verbatim: text).coderTextStyle(.caption).foregroundStyle(CoderColor.destructive)
+            .surfaceListRow()
     }
 }
