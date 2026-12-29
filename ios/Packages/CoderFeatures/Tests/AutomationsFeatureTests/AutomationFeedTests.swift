@@ -68,7 +68,10 @@ private actor FakeAutomations {
         AutomationsService(
             organizations: { try await self.organizations() },
             list: { id, filter in try await self.list(id, filter) },
-            authorize: { try await self.authorize($0) }
+            authorize: { try await self.authorize($0) },
+            automation: { _ in throw URLError(.badServerResponse) },
+            modelName: { _, _ in throw URLError(.badServerResponse) },
+            projectName: { _ in throw URLError(.badServerResponse) }
         )
     }
 

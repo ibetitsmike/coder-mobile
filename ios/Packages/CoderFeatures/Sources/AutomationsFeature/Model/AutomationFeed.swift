@@ -3,7 +3,7 @@ import CoderModels
 import Foundation
 import Observation
 
-private func isAutomationCancellation(_ error: any Error) -> Bool {
+func isAutomationCancellation(_ error: any Error) -> Bool {
     if error is CancellationError { return true }
     if case APIError.transport(let code, _) = error { return code == NSURLErrorCancelled }
     return (error as? URLError)?.code == .cancelled
