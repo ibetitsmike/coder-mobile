@@ -86,7 +86,7 @@ class SocketLimitTest {
 
     @Test fun `a fragmented message over the byte budget ends the flow`() {
         val server = RawServer { socket, output ->
-            output.frame(1, ByteArray(1024), final = false)
+            output.frame(1, ByteArray(64 * 1024), final = false)
             output.frame(0, ByteArray(maxSocketMessage.toInt()))
             output.closeFrame()
             socket.waitForClient()
@@ -119,20 +119,21 @@ class SocketLimitTest {
 
     @Test fun `a message at the byte limit arrives as text and binary`() {
         for (binary in listOf(false, true)) {
-            // A 64-bit frame length has a ten byte header.
-            val payload = ByteArray((maxSocketMessage - 10).toInt()) {
+            val payload = ByteArray(maxSocketMessage.toInt()) {
                 if (binary) 1 else 'a'.code.toByte()
             }
-            val server = RawServer { socket, output ->
-                output.frame(if (binary) 2 else 1, payload)
-                socket.waitForClient()
-            }
-            try {
-                val frames = collectFrames(client(), server.url, 2)
-                if (binary) assertEquals(payload.size, (frames[1] as SocketFrame.Bytes).value.size)
-                else assertEquals(payload.size, (frames[1] as SocketFrame.Text).value.length)
-            } finally {
-                server.close()
+            repeat(20) {
+                val server = RawServer { socket, output ->
+                    output.frame(if (binary) 2 else 1, payload)
+                    socket.waitForClient()
+                }
+                try {
+                    val frames = collectFrames(client(), server.url, 2)
+                    if (binary) assertEquals(payload.size, (frames[1] as SocketFrame.Bytes).value.size)
+                    else assertEquals(payload.size, (frames[1] as SocketFrame.Text).value.length)
+                } finally {
+                    server.close()
+                }
             }
         }
     }

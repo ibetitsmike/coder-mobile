@@ -8,7 +8,10 @@ import okio.Source
 
 internal const val maxSocketMessage = 8L * 1024 * 1024
 
-internal class MessageBudget(private val limit: Long = maxSocketMessage) {
+internal class MessageBudget(
+    // Socket reads include frame headers, so allow their overhead beyond the message size.
+    private val limit: Long = maxSocketMessage + 64 * 1024,
+) {
     private var read = 0L
 
     // OkHttp delivers messages on its reader thread, so this needs no lock.

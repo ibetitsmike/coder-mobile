@@ -98,11 +98,14 @@ class MainActivity : AppWindow() {
                 if (ended != null) SessionEndedScreen(ended, onSignIn = { model.leaveEnded(ended) }, onSwitch = {
                     switching = model.choices.others.isNotEmpty()
                     model.leaveEnded(if (switching) null else "")
-                }) else model.heldAccount?.let { held ->
-                    StartHeldScreen(held.host, model.choices.others.isNotEmpty(), model::openHeld,
-                        { switching = true }, model::signOutHeld)
-                } ?: key(model.adding) {
-                    Onboarding(model, { switching = true }.takeIf { model.choices.others.isNotEmpty() })
+                }) else {
+                    val held = model.heldAccount?.takeIf { !model.adding }
+                    held?.let {
+                        StartHeldScreen(it.host, model.choices.others.isNotEmpty(), model::openHeld,
+                            { switching = true }, model::signOutHeld)
+                    } ?: key(model.adding) {
+                        Onboarding(model, { switching = true }.takeIf { model.choices.others.isNotEmpty() })
+                    }
                 }
                 if (switching) DeploymentSwitcher(model, entries::clear, { switching = false })
             }

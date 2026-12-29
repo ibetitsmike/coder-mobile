@@ -3,10 +3,10 @@ package com.coder.agents.auth
 import android.app.ActivityManager
 import android.app.ApplicationExitInfo
 import android.content.Context
+import androidx.core.content.edit
 
 private const val openedKey = "opened"
 private const val failedKey = "failed"
-private const val lastExitKey = "lastExit"
 
 internal class StartGuard(context: Context) {
     private val context = context.applicationContext
@@ -14,28 +14,30 @@ internal class StartGuard(context: Context) {
     private val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
 
     fun opening() {
-        preferences.edit().putLong(openedKey, System.currentTimeMillis()).commit()
+        preferences.edit(commit = true) { putLong(openedKey, System.currentTimeMillis()) }
     }
 
     fun holds(): Boolean {
-        val exit = activityManager.getHistoricalProcessExitReasons(
-            context.packageName, Int.MAX_VALUE, ApplicationExitInfo.REASON_UNKNOWN,
-        ).filter { it.processName == context.packageName }.maxByOrNull { it.timestamp }
-        val ended = exit?.timestamp ?: 0L
-        if (ended == preferences.getLong(lastExitKey, 0L)) return false
+        val crashes = activityManager.getHistoricalProcessExitReasons(context.packageName, 0, 0)
+            .filter { exit ->
+                exit.processName == context.packageName &&
+                    (exit.reason == ApplicationExitInfo.REASON_CRASH ||
+                        exit.reason == ApplicationExitInfo.REASON_CRASH_NATIVE ||
+                        exit.reason == ApplicationExitInfo.REASON_ANR)
+            }
+            .map { it.timestamp }
         val failed = failedStarts(
             preferences.getInt(failedKey, 0), preferences.getLong(openedKey, 0L),
-            exit?.reason == ApplicationExitInfo.REASON_CRASH ||
-                exit?.reason == ApplicationExitInfo.REASON_CRASH_NATIVE ||
-                exit?.reason == ApplicationExitInfo.REASON_ANR,
-            ended,
+            crashes,
         )
-        preferences.edit().putInt(failedKey, failed).putLong(lastExitKey, ended).commit()
-        if (failed < 2) return false
-        preferences.edit().putInt(failedKey, 0).commit()
-        return true
+        val hold = failed >= 2
+        preferences.edit(commit = true) {
+            putInt(failedKey, if (hold) 0 else failed)
+            if (hold) remove(openedKey)
+        }
+        return hold
     }
 }
 
-internal fun failedStarts(before: Int, opened: Long, crashed: Boolean, ended: Long): Int =
-    if (opened != 0L && crashed && ended - opened in 0..30_000) before + 1 else 0
+internal fun failedStarts(before: Int, opened: Long, crashes: List<Long>): Int =
+    if (opened != 0L && crashes.any { it - opened in 0..30_000 }) before + 1 else 0

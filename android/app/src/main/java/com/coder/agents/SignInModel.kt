@@ -451,10 +451,7 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
                 previewProfiles.keepOnly(accounts.previewNames())
                 accounts.active?.let { account ->
                     if (startGuard.holds()) heldAccount = account
-                    else {
-                        startGuard.opening()
-                        attach(account)
-                    }
+                    else startAccount(account)
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -491,10 +488,17 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
     private fun Deployments.previewNames() = accounts.map { previewProfileName(it.origin, it.id) }.toSet()
 
     fun openHeld() {
+        if (loading) return
         val account = heldAccount ?: return
-        startGuard.opening()
+        loading = true
         heldAccount = null
-        viewModelScope.launch { attach(account) }
+        viewModelScope.launch {
+            try {
+                startAccount(account)
+            } finally {
+                loading = false
+            }
+        }
     }
 
     fun signOutHeld() {
@@ -510,6 +514,17 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
         val draftKey = "drafts:${account.preferenceKey}:${account.clientId}"
         val drafts = ChatDraftStore({ store.read(draftKey) }, { store.write(draftKey, it) })
         signedIn = SignedIn(current, prefs, viewModelScope, getApplication(), drafts)
+    }
+
+    private suspend fun startAccount(account: Account) {
+        try {
+            startGuard.opening()
+            attach(account)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            error = R.string.sign_in_again
+        }
     }
 
     private fun closeActive() {
@@ -572,6 +587,7 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
             deployments.active?.let { attach(it) }
             throw e
         }
+        heldAccount = null
         resetSignInRecovery()
         adding = false
         attach(account)
@@ -580,7 +596,6 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
     fun resetSignInRecovery() {
         reconnectHost = null
         endedHost = null
-        heldAccount = null
         signInError = null
     }
 
