@@ -94,7 +94,7 @@ public struct OnboardingFlowView: View {
             if let identity = model.identity {
                 ReadyView(
                     identity: identity,
-                    unlockMethod: BiometryStatus.current.toggleMethod(isOn: model.requireBiometry),
+                    unlockMethod: model.offersLock ? BiometryStatus.current.toggleMethod(isOn: model.requireBiometry) : nil,
                     requireBiometry: $model.requireBiometry,
                     notifications: $model.notifications,
                     onContinue: model.finish,

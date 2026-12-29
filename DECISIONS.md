@@ -764,8 +764,8 @@ The Check My Agents intent is read-only, so its authentication policy is
 `.alwaysAllowed`: a morning automation runs it while the phone is locked.
 While the device is locked (`isProtectedDataAvailable` false) it gives
 counts only, ending in "Unlock to see which.", and no chat title reaches
-the dialog, the Shortcut's result or the snippet. The app's Face ID lock
-does not change this. Other intents keep `.requiresAuthentication`.
+the dialog, the Shortcut's result or the snippet. The same holds while the app
+lock is on (P105). Other intents keep `.requiresAuthentication`.
 
 ### P20 The usage ring's menu switches organizations (2026-12-09)
 
@@ -2782,6 +2782,28 @@ on (#355). This is the rule for both apps. Android already did it.
   that the sign-in was cancelled.
 - When the metadata names another `https` address as the server, the page says so
   with that address, and no longer that this is not a Coder deployment.
+
+### P105 The iOS app lock covers every way into the app (2026-12-29)
+
+"The app lock is on" means the setting, not that the app is locked right now. The
+product owner chose the rule for Siri and Shortcuts (2026-12-29), as on Android
+(P42).
+
+- Siri and Shortcuts get nothing from the chats. The pickers and the search for
+  chats, workspaces, projects and models are empty and say that the lock is on.
+  Ask Coder starts no agent and says to open Coder. Check My Agents gives counts
+  without titles.
+- Open Chat and Talk to Coder still open the app, behind the lock. A saved
+  shortcut keeps its chat but shows no title.
+- Voice mode ends when the app locks. Nothing half spoken is sent, it stays as text
+  in the composer. With the app lock off, voice mode goes on as before.
+- Leaving the app locks it on every page, also on the sign-in pages while another
+  account is signed in. Those pages stay usable, so a locked account can still be
+  left (P49), but what opens from them is behind the lock.
+- Signing in never turns the lock off, and "Not Now" does not either. The last page
+  of the sign-in offers the lock only while it is off. Settings turns it off.
+- On a device without a passcode nothing can check the owner. The app then opens,
+  turns the lock off and says so.
 
 ### P120 The iPhone app sends the session token only to the API (2026-12-29)
 
