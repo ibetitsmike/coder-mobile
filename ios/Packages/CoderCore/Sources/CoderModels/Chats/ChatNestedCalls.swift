@@ -1,0 +1,82 @@
+import Foundation
+
+public struct ChatNestedCall: Codable, Hashable, Sendable {
+    public struct Key: Codable, Hashable, Sendable {
+        public var assistantMessageID: Int64
+        public var providerCallID: String
+        public var requestID: String
+
+        public init(assistantMessageID: Int64, providerCallID: String, requestID: String) {
+            self.assistantMessageID = assistantMessageID
+            self.providerCallID = providerCallID
+            self.requestID = requestID
+        }
+
+        enum CodingKeys: String, CodingKey {
+            case assistantMessageID = "assistant_message_id", providerCallID = "provider_call_id", requestID = "request_id"
+        }
+    }
+
+    public var key: Key
+    public var toolID: String
+    public var rewrittenBy: String?
+    public var state: String
+    public var seq: Int64
+    public var input: JSONValue?
+    public var result: Result?
+    public var createdAt: Timestamp
+
+    public init(key: Key, toolID: String, rewrittenBy: String?, state: String, seq: Int64, input: JSONValue?, result: Result?, createdAt: Timestamp) {
+        self.key = key
+        self.toolID = toolID
+        self.rewrittenBy = rewrittenBy
+        self.state = state
+        self.seq = seq
+        self.input = input
+        self.result = result
+        self.createdAt = createdAt
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case key, toolID = "tool_id", rewrittenBy = "rewritten_by", state, seq, input, result
+        case createdAt = "created_at"
+    }
+
+    public struct Result: Codable, Hashable, Sendable {
+        public var status: String
+        public var content: [Content]?
+
+        public init(status: String, content: [Content]?) {
+            self.status = status
+            self.content = content
+        }
+
+        enum CodingKeys: String, CodingKey { case status, content }
+
+        public struct Content: Codable, Hashable, Sendable {
+            public var type: String
+            public var json: JSONValue?
+            public var text: String?
+
+            public init(type: String, json: JSONValue?, text: String?) {
+                self.type = type
+                self.json = json
+                self.text = text
+            }
+
+            enum CodingKeys: String, CodingKey { case type, json, text }
+        }
+    }
+}
+
+public struct ChatNestedCallSnapshot: Codable, Hashable, Sendable {
+    public var calls: [ChatNestedCall]
+    public var nextPage: String?
+
+    public init(calls: [ChatNestedCall], nextPage: String?) {
+        self.calls = calls
+        self.nextPage = nextPage
+    }
+
+    enum CodingKeys: String, CodingKey { case calls, nextPage = "next_page" }
+}
