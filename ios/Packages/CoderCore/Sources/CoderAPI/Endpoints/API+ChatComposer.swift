@@ -13,7 +13,7 @@ extension API {
         chatID: String,
         request: CreateChatMessageRequest
     ) -> APIRequest<Data> {
-        APIRequest.json(.post, "/api/v2/chats/\(chatID)/messages", body: request, decoding: .data)
+        APIRequest.json(.post, "/api/v2/chats/\(encodeURIComponent(chatID))/messages", body: request, decoding: .data)
     }
 
     /// `editChatMessage` (`api.ts:3566-3574`), `PATCH /api/v2/chats/{chatID}/messages/{messageID}`.
@@ -23,28 +23,28 @@ extension API {
         messageID: Int64,
         request: EditChatMessageRequest
     ) -> APIRequest<EmptyResponse> {
-        APIRequest.json(.patch, "/api/v2/chats/\(chatID)/messages/\(messageID)", body: request, decoding: .empty)
+        APIRequest.json(.patch, "/api/v2/chats/\(encodeURIComponent(chatID))/messages/\(messageID)", body: request, decoding: .empty)
     }
 
     /// `interruptChat` (`api.ts:3577-3582`), `POST /api/v2/chats/{chatID}/interrupt`.
     public static func interruptChat(chatID: String) -> APIRequest<Chat> {
-        APIRequest(method: .post, path: "/api/v2/chats/\(chatID)/interrupt")
+        APIRequest(method: .post, path: "/api/v2/chats/\(encodeURIComponent(chatID))/interrupt")
     }
 
     /// `compactChat` (`api.ts:3589-3594`), `POST /api/v2/chats/{chatID}/compact`.
     public static func compactChat(chatID: String) -> APIRequest<Chat> {
-        APIRequest(method: .post, path: "/api/v2/chats/\(chatID)/compact")
+        APIRequest(method: .post, path: "/api/v2/chats/\(encodeURIComponent(chatID))/compact")
     }
 
     /// `clearChat` (`api.ts:3596-3601`), `POST /api/v2/chats/{chatID}/clear`.
     public static func clearChat(chatID: String) -> APIRequest<Chat> {
-        APIRequest(method: .post, path: "/api/v2/chats/\(chatID)/clear")
+        APIRequest(method: .post, path: "/api/v2/chats/\(encodeURIComponent(chatID))/clear")
     }
 
     /// `refreshChatContext` (`api.ts:3607-3612`), `PUT /api/v2/chats/{chatID}/context`:
     /// re-pins the workspace context and clears the dirty marker.
     public static func refreshChatContext(chatID: String) -> APIRequest<Chat> {
-        APIRequest(method: .put, path: "/api/v2/chats/\(chatID)/context")
+        APIRequest(method: .put, path: "/api/v2/chats/\(encodeURIComponent(chatID))/context")
     }
 
     /// `deleteChatQueuedMessage` (`api.ts:3614-3618`), `DELETE /api/v2/chats/{chatID}/queue/{queuedMessageID}`.
@@ -52,7 +52,7 @@ extension API {
         chatID: String,
         queuedMessageID: Int64
     ) -> APIRequest<EmptyResponse> {
-        APIRequest(method: .delete, path: "/api/v2/chats/\(chatID)/queue/\(queuedMessageID)", decoding: .empty)
+        APIRequest(method: .delete, path: "/api/v2/chats/\(encodeURIComponent(chatID))/queue/\(queuedMessageID)", decoding: .empty)
     }
 
     /// `promoteChatQueuedMessage` (`api.ts:3621-3627`), `POST /api/v2/chats/{chatID}/queue/{queuedMessageID}/promote`.
@@ -61,7 +61,7 @@ extension API {
         chatID: String,
         queuedMessageID: Int64
     ) -> APIRequest<EmptyResponse> {
-        APIRequest(method: .post, path: "/api/v2/chats/\(chatID)/queue/\(queuedMessageID)/promote", decoding: .empty)
+        APIRequest(method: .post, path: "/api/v2/chats/\(encodeURIComponent(chatID))/queue/\(queuedMessageID)/promote", decoding: .empty)
     }
 
     /// `editChatQueuedMessage` (`api.ts:3630-3639`), `PATCH /api/v2/chats/{chatID}/queue/{queuedMessageID}`.
@@ -70,7 +70,7 @@ extension API {
         queuedMessageID: Int64,
         request: EditChatQueuedMessageRequest
     ) -> APIRequest<EmptyResponse> {
-        APIRequest.json(.patch, "/api/v2/chats/\(chatID)/queue/\(queuedMessageID)", body: request, decoding: .empty)
+        APIRequest.json(.patch, "/api/v2/chats/\(encodeURIComponent(chatID))/queue/\(queuedMessageID)", body: request, decoding: .empty)
     }
 
     /// `updateChat` (`api.ts:3541-3546`), `PATCH /api/v2/chats/{chatID}`.
@@ -78,14 +78,14 @@ extension API {
         chatID: String,
         request: UpdateChatRequest
     ) -> APIRequest<EmptyResponse> {
-        APIRequest.json(.patch, "/api/v2/chats/\(chatID)", body: request, decoding: .empty)
+        APIRequest.json(.patch, "/api/v2/chats/\(encodeURIComponent(chatID))", body: request, decoding: .empty)
     }
 
     /// `getChatPrompts` (`api.ts:3505-3512`), `GET /api/v2/chats/{chatID}/prompts`.
     public static func getChatPrompts(chatID: String, limit: Int? = nil) -> APIRequest<ChatPromptsResponse> {
         var params = SearchParams()
         params.add("limit", limit)
-        return APIRequest(method: .get, path: "/api/v2/chats/\(chatID)/prompts", query: params.items)
+        return APIRequest(method: .get, path: "/api/v2/chats/\(encodeURIComponent(chatID))/prompts", query: params.items)
     }
 
     /// `uploadChatFile` (`api.ts:3259-3271`), `POST /api/v2/chats/files?organization={organizationID}`.
@@ -119,7 +119,7 @@ extension API {
     ) -> APIRequest<UploadChatWorkspaceFileResponse> {
         APIRequest(
             method: .post,
-            path: "/api/v2/chats/\(chatID)/workspace-files",
+            path: "/api/v2/chats/\(encodeURIComponent(chatID))/workspace-files",
             body: data,
             contentType: contentType.isEmpty ? "application/octet-stream" : contentType,
             headers: chatFileUploadHeaders(fileName),
@@ -130,7 +130,7 @@ extension API {
     /// `getChatFileText` (`api.ts:3273-3277`), `GET /api/v2/chats/files/{fileID}`.
     /// The web reads the body as text; the app keeps the raw bytes.
     public static func getChatFile(fileID: String) -> APIRequest<Data> {
-        APIRequest(method: .get, path: "/api/v2/chats/files/\(fileID)", decoding: .data)
+        APIRequest(method: .get, path: "/api/v2/chats/files/\(encodeURIComponent(fileID))", decoding: .data)
     }
 }
 

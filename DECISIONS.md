@@ -335,6 +335,7 @@ account that opts in, Android may use WorkManager to read recent chats and
 workspace builds over the existing authenticated APIs, even when the app is
 closed. The user chooses 15, 30, 60 or 120 minutes. Android may delay or
 skip checks, so an alert can be late or missing (P87).
+Since P93 new accounts start with 15 minutes and opt out instead.
 
 The first check establishes a quiet baseline. Checks stop on opt-out or
 sign-out. This does not extend foreground list polling beyond the visible
@@ -2687,7 +2688,7 @@ stay. Their buttons then did nothing. They follow P55 now:
   After eight seconds without an answer from the server, it says so too, though
   the message can still arrive. The next tap checks the question again.
 - With the app lock on, there are no buttons.
-- Alerts from a background check still have no buttons.
+- Alerts from a background check had no buttons then. P92 adds them.
 
 ### P90 Android: a check finds turns that began and ended since the last one (2026-12-29)
 
@@ -2720,6 +2721,36 @@ stay. Their buttons then did nothing. They follow P55 now:
   opens the Agents tab instead.
 - With the app lock on there is no title and no text (P94).
 
+### P92 Android: buttons on alerts from a check (2026-12-29)
+
+- The third part of #354. An alert from a background check now has the same
+  buttons as one from the open app: the answers and Reply for a single question,
+  and Retry for a failed build. They follow P55 and P89 without a difference.
+- The work is the same as for a tap without the running app, also while the app
+  runs, because the running app does not know alerts from a check.
+- Retry needs to know what the user may do with the workspace. One check asks
+  that for at most three failed builds. A further one, or one where the question
+  fails, has no button, and a tap on it still opens the workspace.
+- There is no "Build log" button. A tap on the notification opens the same, and
+  a button that opens the app does not remove the notification.
+- With the app lock on there are no buttons.
+
+### P93 Android: background checks are on for new accounts (2026-12-29)
+
+- The fourth part of #354. The product owner changed the default of O10. An
+  account that is set up from now on is checked every 15 minutes, because without
+  checks or push (P87) nothing tells people about an agent while the app is closed.
+- The setup stores the 15 minutes whatever the answer to Android's permission
+  dialog is. Without the permission a check reads nothing. When someone allows
+  notifications later in Android's settings, the checks work without a further step.
+- "Off" is stored now and stays, also through an update, and through a sign-out
+  and a new sign-in to the same deployment as the same user. Before, the app
+  removed the choice.
+- An account from before this update keeps what it has. One without a stored
+  interval stays without checks, because the app cannot tell "Off" from "never
+  chosen" there.
+- The setting says that checks use some battery and can be late.
+
 ### P94 Alerts hide the chat's text while the app lock is on (2026-12-29)
 
 The product owner wants no text of a chat on the Lock Screen while the app lock is
@@ -2742,3 +2773,15 @@ on (#355). This is the rule for both apps. Android already did it.
 - Turning the lock off changes only new notifications.
 - A notification that is just being shown as a banner when the lock is turned on
   can still be read until it goes.
+
+### P120 The iPhone app sends the session token only to the API (2026-12-29)
+
+A deployment serves workspace apps on its own origin and passes the
+`Authorization` header on to them. So the token follows the route and not only
+the origin.
+
+- The API client refuses to send the token to a path outside `/api/`, or to one
+  with a dot segment. Every identifier in a path is encoded as one segment.
+- Images and icons load without the token, as on Android. Only the content of a
+  chat file, `/api/v2/chats/files/<UUID>`, gets it.
+- `coder-ios://chat/<id>` and `coder-ios://workspace/<id>` open only with a UUID.

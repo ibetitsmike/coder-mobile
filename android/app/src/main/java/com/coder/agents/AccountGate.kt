@@ -5,6 +5,7 @@ import android.app.KeyguardManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
+import android.content.SharedPreferences
 import android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG
 import android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL
 import android.hardware.biometrics.BiometricPrompt
@@ -36,6 +37,8 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.coder.agents.alerts.NotificationChoices
 import com.coder.agents.alerts.NotificationKind
+import com.coder.agents.alerts.backgroundMinutesKey
+import com.coder.agents.alerts.defaultCheckMinutes
 import com.coder.agents.auth.configuredKey
 import com.coder.agents.ui.CoderButton
 import com.coder.agents.ui.NotificationsScreen
@@ -55,6 +58,15 @@ internal fun createChannels(context: Context) {
             else NotificationManager.IMPORTANCE_DEFAULT,
         )
     })
+}
+
+internal fun SharedPreferences.completeSetup(choices: NotificationChoices) {
+    val setDefaultInterval = !contains(backgroundMinutesKey)
+    edit {
+        NotificationKind.entries.forEach { putBoolean(it.key, it.enabled(choices)) }
+        putBoolean(configuredKey, true)
+        if (setDefaultInterval) putInt(backgroundMinutesKey, defaultCheckMinutes)
+    }
 }
 
 @Composable
@@ -93,10 +105,7 @@ internal fun AccountGate(account: SignedIn, onBack: () -> Unit, content: @Compos
             fun complete() {
                 createChannels(context)
                 account.lock(choices.lock && secure)
-                prefs.edit {
-                    NotificationKind.entries.forEach { putBoolean(it.key, it.enabled(choices)) }
-                    putBoolean(configuredKey, true)
-                }
+                prefs.completeSetup(choices)
                 configured = true
             }
             val permission = rememberLauncherForActivityResult(RequestPermission()) { complete() }

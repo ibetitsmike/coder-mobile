@@ -1,10 +1,11 @@
 import CoderModels
 import Foundation
 
-/// Fetches the images chat Markdown links to. Deployment images carry the
-/// bearer token, as the web's `<img>` carries the session cookie, and never
-/// follow a redirect off the deployment. Other images, fetched only after
-/// the reader asks, carry no credentials. Reading stops at `byteLimit`.
+/// Fetches the images chat Markdown and icons link to. Only a chat file gets
+/// the bearer token (`TokenRoute`): an image can point at a workspace app on
+/// the deployment, which would receive it. A deployment image never follows a
+/// redirect off the deployment. Images elsewhere are fetched only after the
+/// reader asks. Reading stops at `byteLimit`.
 public final class ImageFetcher: Sendable {
     public enum Failure: Error, Equatable {
         case notAllowed
@@ -69,7 +70,9 @@ public final class ImageFetcher: Sendable {
     public func fetchSameOrigin(_ url: URL) async throws -> Data {
         guard let deployment = WebOrigin(origin), WebOrigin(url) == deployment else { throw Failure.notAllowed }
         var request = request(url)
-        request.setValue("Bearer \(try await token())", forHTTPHeaderField: "Authorization")
+        if TokenRoute.isChatFile(url) {
+            request.setValue("Bearer \(try await token())", forHTTPHeaderField: "Authorization")
+        }
         return try await read(request, redirects: RedirectGuard(allowedOrigin: deployment))
     }
 
@@ -107,8 +110,8 @@ public final class ImageFetcher: Sendable {
     }
 }
 
-/// Follows a deployment image's redirects only within the deployment, with
-/// the token; other images follow any redirect, without one.
+/// Follows a deployment image's redirects only within the deployment, and
+/// other images' anywhere. The token stays only from one chat file to another.
 private final class RedirectGuard: NSObject, URLSessionTaskDelegate, Sendable {
     private let allowedOrigin: WebOrigin?
     private let state = LockedValue(false)
@@ -133,7 +136,8 @@ private final class RedirectGuard: NSObject, URLSessionTaskDelegate, Sendable {
             return nil
         }
         var next = request
-        next.setValue(task.originalRequest?.value(forHTTPHeaderField: "Authorization"), forHTTPHeaderField: "Authorization")
+        let token = TokenRoute.isChatFile(url) ? task.originalRequest?.value(forHTTPHeaderField: "Authorization") : nil
+        next.setValue(token, forHTTPHeaderField: "Authorization")
         return next
     }
 }
