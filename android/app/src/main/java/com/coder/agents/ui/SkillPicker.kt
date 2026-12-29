@@ -39,7 +39,6 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 
 private data class Suggestion(val alias: String, val description: String, val option: SkillOption? = null)
-private data class PromptAnswer(val texts: List<String>?)
 
 internal fun skillStyles(draft: ComposerDraft, background: Color, foreground: Color) = VisualTransformation { input ->
     if (input.text != draft.text || draft.skills.isEmpty()) TransformedText(input, OffsetMapping.Identity)
@@ -80,7 +79,7 @@ internal fun SkillEditor(
     var dismissed by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     var loadingPrompts by remember { mutableStateOf(false) }
-    var promptAnswer by remember { mutableStateOf<PromptAnswer?>(null) }
+    var promptAnswer by remember { mutableStateOf<List<String>?>(null) }
     val caret = field.selection.end
     val trigger = if (!focused || !enabled || dismissed == draft.text || !field.selection.collapsed) null else draft.trigger(caret)
     LaunchedEffect(trigger != null) { if (trigger != null) reload() }
@@ -106,7 +105,7 @@ internal fun SkillEditor(
                 loadingPrompts = true
                 scope.launch(start = CoroutineStart.UNDISPATCHED) {
                     try {
-                        promptAnswer = PromptAnswer(loader())
+                        promptAnswer = loader()
                     } finally {
                         loadingPrompts = false
                     }
@@ -127,10 +126,9 @@ internal fun SkillEditor(
         return true
     }
     LaunchedEffect(promptAnswer) {
-        val answer = promptAnswer ?: return@LaunchedEffect
+        val texts = promptAnswer ?: return@LaunchedEffect
         promptAnswer = null
-        val texts = answer.texts
-        if (texts.isNullOrEmpty() || !focused || !enabled || prompts == null || !draft.canCyclePrompt) {
+        if (texts.isEmpty() || !focused || !enabled || prompts == null || !draft.canCyclePrompt) {
             return@LaunchedEffect
         }
         cyclePrompt(Key.DirectionUp, texts)

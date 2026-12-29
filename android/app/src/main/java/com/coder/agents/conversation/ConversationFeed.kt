@@ -257,6 +257,7 @@ internal class ConversationFeed(
     private val visit = Mutex()
     private val promptsLock = Mutex()
     private var recentPrompts: CachedPrompts? = null
+    // Only the up arrow uses the prompts; some on-screen keyboards have one too, and its first press loads them.
     private val promptsAhead = MutableStateFlow(false)
     private val refreshes = Channel<Unit>(Channel.CONFLATED)
     private val pages = Channel<Long>(Channel.CONFLATED)
@@ -934,8 +935,8 @@ internal class ConversationFeed(
         state.map(::revision)
             .combine(promptsAhead) { current, ahead -> current to ahead }
             .distinctUntilChanged()
-            .collectLatest { (current, ahead) ->
-                if (ahead && current != null) {
+            .collectLatest { (current, _) ->
+                if (promptsAhead.value && current != null) {
                     readPrompts()
                 } else promptsLock.withLock {
                     val cached = recentPrompts

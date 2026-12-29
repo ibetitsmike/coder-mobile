@@ -108,7 +108,7 @@ internal fun ComposerBar(view: ConversationView, feed: ConversationFeed, pick: A
         }
         SkillEditor(voice.preview ?: draft, menu, state.editing == null, typing, focus, view.preferences.modifierEnter, view.working,
             projectAction = projectAction, edit = feed::edit, reload = feed::reloadSkills,
-            prompts = view.promptHistory, loadPrompts = feed::earlierPrompts,
+            prompts = view.promptHistory, loadPrompts = if (keyboard) null else feed::earlierPrompts,
             sending = sending, muted = sending || voice.partial,
             onEscape = {
                 when {
