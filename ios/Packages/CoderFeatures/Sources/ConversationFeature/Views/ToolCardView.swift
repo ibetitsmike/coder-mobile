@@ -45,6 +45,8 @@ struct ToolCardView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// The header label's base size, used to scale the icons.
     @ScaledMetric(relativeTo: .subheadline) private var labelSize: CGFloat = 14
+    @ScaledMetric(relativeTo: .footnote) private var scaledStepSymbol: CGFloat = StepRowMetrics.symbol
+    private var stepSymbol: CGFloat { min(22, scaledStepSymbol) }
 
     /// The header icons grow with the label, up to 1.5 times their size: at
     /// 2x the wider icon column broke "(SIGKILL)" in the killed badge at AX5.
@@ -366,8 +368,8 @@ struct ToolCardView: View {
                 layoutIntent?()
                 withoutDisclosureAnimation { state = current == .collapsed ? .expanded : .collapsed }
             } label: {
-                stepSlot(size: StepRowMetrics.symbol)
-                    .frame(width: StepRowMetrics.trailingSlot)
+                stepSlot(size: stepSymbol)
+                    .frame(width: StepRowMetrics.trailingSlot * stepSymbol / StepRowMetrics.symbol)
                     .frame(minHeight: rowHeight)
             }
             .buttonStyle(.plain)
@@ -375,8 +377,8 @@ struct ToolCardView: View {
             .contentShape(Rectangle())
             .accessibilityHidden(true)
         } else {
-            stepSlot(size: StepRowMetrics.symbol)
-                .frame(width: StepRowMetrics.trailingSlot)
+            stepSlot(size: stepSymbol)
+                .frame(width: StepRowMetrics.trailingSlot * stepSymbol / StepRowMetrics.symbol)
                 .frame(minHeight: rowHeight)
                 .padding(.leading, StepRowMetrics.iconSpacing)
                 .accessibilityHidden(true)

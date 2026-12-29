@@ -141,6 +141,7 @@ private struct Fact {
         if state == .ok, case .diffStat(let added, let removed) = card?.trailing {
             line.added = added
             line.removed = removed
+            line.duration = nil
         }
         if group == .search { line.count = pageCount(tool.foundPages?.count ?? 0) }
         return line

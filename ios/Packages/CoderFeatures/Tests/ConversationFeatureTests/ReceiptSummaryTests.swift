@@ -216,4 +216,23 @@ extension ReceiptSummaryTests {
         #expect(summary.tally == ["1 command"])
         #expect(summary.spoken(header: ReceiptHeader(title: "Worked for 1s", steps: "1 step"), expanded: false) == "Ran go test.")
     }
+
+    @Test func singleEditHasNoTime() {
+        let edit = MergedTool(
+            id: "edit",
+            name: "edit_files",
+            args: .object(["files": .array([.object([
+                "path": .string("a.txt"),
+                "edits": .array([.object(["search": .string("old\n"), "replace": .string("new\nnew\n")])]),
+            ])])]),
+            result: .object(["ok": .bool(true)]),
+            status: .completed,
+            startedAt: Timestamp(date: Date(timeIntervalSince1970: 100)),
+            endedAt: Timestamp(date: Date(timeIntervalSince1970: 102))
+        )
+        let summary = ReceiptSummary(tools: [edit], context: .init())
+        #expect(summary.shape == .line)
+        #expect(summary.lines[0].added == 2)
+        #expect(summary.lines[0].duration == nil)
+    }
 }

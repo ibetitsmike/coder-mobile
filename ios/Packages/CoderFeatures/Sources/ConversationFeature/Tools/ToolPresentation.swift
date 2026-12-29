@@ -402,7 +402,12 @@ public func presentTool(_ tool: MergedTool, context: ToolPresentationContext = T
     var presentation = presentRegisteredTool(tool, context: context)
     presentation?.hookRewritten = tool.hookRewritten == true
     presentation?.startedAt = tool.startedAt?.date
-    if !tool.isShellCall { presentation?.receiptTime = tool.duration(execute: nil) }
+    if !tool.isShellCall {
+        switch presentation?.trailing {
+        case .diffStat?: break
+        default: presentation?.receiptTime = tool.duration(execute: nil)
+        }
+    }
     if context.isStale, presentation?.status == .running {
         presentation?.status = .completed
     }
