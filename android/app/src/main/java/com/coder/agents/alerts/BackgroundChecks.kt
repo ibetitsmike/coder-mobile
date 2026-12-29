@@ -154,7 +154,11 @@ internal class BackgroundChecks(private val context: Context, val account: Accou
             }
             if (builds != null) ledger.builds(builds).forEach { add(BuildAlert(it, false)) }
             if (NotificationKind.NeedsYou !in kinds) ledger.forgetMessages()
-            else if (messages != null) ledger.messages(messages).forEach { add(MessageAlert(it)) }
+            else if (messages != null) ledger.messages(messages).forEach {
+                if (AlertReceiver.active?.takeIf { it.background === this@BackgroundChecks }?.inboxOpen != true) {
+                    add(MessageAlert(it))
+                }
+            }
         }
         save()
         for (alert in changes.filter { it.kind in kinds }.take(20)) {

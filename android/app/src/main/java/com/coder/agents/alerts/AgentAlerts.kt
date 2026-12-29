@@ -154,6 +154,7 @@ internal class AgentAlerts(
     // The chats on screen, once for each window.
     private val visible = mutableListOf<String>()
     private var inboxCount = 0
+    val inboxOpen get() = inboxCount > 0
     private val locked get() = prefs.getBoolean(appLockKey, false)
     private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == backgroundMinutesKey) background.schedule()
@@ -311,7 +312,7 @@ internal class AgentAlerts(
         val localFresh = fresh(messageLedger)
         val fresh = background.ledger?.let { fresh(it) } ?: localFresh
         saveLedger()
-        if (inboxCount == 0) fresh.forEach { display(MessageAlert(it)) }
+        if (!inboxOpen) fresh.forEach { display(MessageAlert(it)) }
     }
 
     private fun tell(alert: ChatAlert, chimes: Boolean) {
