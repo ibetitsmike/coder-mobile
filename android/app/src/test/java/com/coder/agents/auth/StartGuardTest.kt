@@ -12,11 +12,22 @@ class StartGuardTest {
 
         assertFalse(starts.start())
         starts.crash()
-        assertFalse(starts.start())
         starts.normalEnd()
         assertFalse(starts.start())
         starts.crash()
         assertTrue(starts.start())
+    }
+
+    @Test fun `a good start between crashes does not hold`() {
+        val starts = Starts()
+
+        assertFalse(starts.start())
+        starts.crash()
+        assertFalse(starts.start())
+        starts.normalEnd()
+        assertFalse(starts.start())
+        starts.crash()
+        assertFalse(starts.start())
     }
 
     @Test fun `a held start stays held through process ends without a choice`() {

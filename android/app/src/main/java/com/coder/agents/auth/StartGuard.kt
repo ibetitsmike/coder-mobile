@@ -45,13 +45,7 @@ internal class StartGuard(
         val before = preferences.getInt(failedKey, 0)
         if (before >= 2) return true
         val opened = preferences.getLong(openedKey, 0L)
-        val crashTimes = crashes()
-        // A normal end does not clear a crash count. A crash outside the window does.
-        val failed = if (opened != 0L && crashTimes.none { it >= opened }) {
-            before
-        } else {
-            failedStarts(before, opened, crashTimes)
-        }
+        val failed = failedStarts(before, opened, crashes())
         preferences.edit(commit = true) { putInt(failedKey, failed) }
         return failed >= 2
     }
