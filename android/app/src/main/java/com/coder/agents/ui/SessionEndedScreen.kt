@@ -7,6 +7,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -33,15 +37,22 @@ internal fun StartHeldScreen(
     onTryAgain: () -> Unit,
     onSwitch: () -> Unit,
     onSignOut: () -> Unit,
-) = RecoveryScreen(
-    title = R.string.start_held,
-    body = R.string.start_held_body,
-    host = host,
-    primary = R.string.try_again,
-    onPrimary = onTryAgain,
-    onSwitch = if (canSwitch) onSwitch else null,
-    onSignOut = onSignOut,
-)
+) {
+    var confirm by remember(host) { mutableStateOf(false) }
+    RecoveryScreen(
+        title = R.string.start_held,
+        body = R.string.start_held_body,
+        host = host,
+        primary = R.string.try_again,
+        onPrimary = onTryAgain,
+        onSwitch = if (canSwitch) onSwitch else null,
+        onSignOut = { confirm = true },
+    )
+    if (confirm) SignOutDialog(host, onSignOut = {
+        confirm = false
+        onSignOut()
+    }, onDismiss = { confirm = false })
+}
 
 @Composable
 private fun RecoveryScreen(
