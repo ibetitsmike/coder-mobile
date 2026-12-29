@@ -48,6 +48,10 @@ actor FileChanges {
         _ = try await ask("mkdir", folder, [name.base64EncodedString()])
     }
 
+    nonisolated func upload() -> FileUpload {
+        FileUpload(session: open())
+    }
+
     private func ask(
         _ operation: String, _ path: Data, _ arguments: [String] = [], unknown: Bool = true
     ) async throws -> FileAnswer {
