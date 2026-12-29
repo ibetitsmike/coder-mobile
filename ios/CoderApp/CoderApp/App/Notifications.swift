@@ -29,7 +29,7 @@ final class LocalNotifications: NSObject, UNUserNotificationCenterDelegate {
         },
         post: { [weak self] in self?.post($0, accountID: $1) }
     )
-    nonisolated private static let linkKey = "link"
+    nonisolated static let linkKey = "link"
     nonisolated private static let log = Logger(subsystem: "com.coder.ios", category: "Notifications")
 
     /// What a notification's presentation and tap read and drive. The
@@ -60,6 +60,8 @@ final class LocalNotifications: NSObject, UNUserNotificationCenterDelegate {
             guard let task = task as? BGAppRefreshTask else { return }
             MainActor.assumeIsolated { LocalNotifications.shared.runRefresh(task) }
         }
+        // An earlier version showed the text with the lock on, too.
+        if AppModel.shared.requireBiometry { removeReadable() }
     }
 
     /// Screen 06's Continue and the settings toggles ask once; later calls
@@ -76,19 +78,7 @@ final class LocalNotifications: NSObject, UNUserNotificationCenterDelegate {
     }
 
     func post(_ alert: LocalAlert, accountID: String) {
-        let content = UNMutableNotificationContent()
-        content.title = alert.title
-        content.body = alert.body
-        let identifier = accountID + "." + alert.identifier
-        content.threadIdentifier = identifier
-        content.userInfo[Self.accountKey] = accountID
-        if let link = alert.link { content.userInfo[Self.linkKey] = link.absoluteString }
-        if alert.playsSound {
-            content.sound = UNNotificationSound(named: UNNotificationSoundName("chime.caf"))
-        }
-        // The app lock covers what a chat asks and changes to a workspace.
-        if !AppModel.shared.requireBiometry { NotificationActions.set(alert.action, on: content) }
-        add(content, identifier: identifier)
+        add(AlertContent.make(alert, accountID: accountID, locked: AppModel.shared.requireBiometry), identifier: accountID + "." + alert.identifier)
     }
 
     /// One at a time: registering a category replaces the whole set.
@@ -122,12 +112,23 @@ final class LocalNotifications: NSObject, UNUserNotificationCenterDelegate {
         let end = SignedInSession.beginBackgroundTask("Notification action")
         defer { end() }
         guard let failure = await routing.perform(choice, request.content),
-              let content = request.content.mutableCopy() as? UNMutableNotificationContent else { return }
-        content.subtitle = failure.message
-        content.sound = .default
-        if !failure.canRepeat { NotificationActions.set(nil, on: content) }
+              let content = AlertContent.afterFailure(request.content, failure, locked: AppModel.shared.requireBiometry) else { return }
         add(content, identifier: request.identifier)
         await finishPosting()
+    }
+
+    /// The lock was turned on: alerts with text go, for every account. Posts that were asked for before are waited for.
+    func removeReadable() {
+        posting = Task { [posting] in
+            await posting?.value
+            let pending = await center.pendingNotificationRequests()
+            let delivered = await center.deliveredNotifications()
+            let readable = pending.filter { !AlertContent.isHidden($0.content) }.map(\.identifier)
+                + delivered.filter { !AlertContent.isHidden($0.request.content) }.map(\.request.identifier)
+            center.removePendingNotificationRequests(withIdentifiers: readable)
+            center.removeDeliveredNotifications(withIdentifiers: readable)
+            center.setNotificationCategories([])
+        }
     }
 
     /// The web's chime: `/chime.mp3` at volume 0.5 (docs/07 section 9.1).
