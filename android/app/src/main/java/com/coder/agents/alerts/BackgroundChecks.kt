@@ -34,6 +34,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 internal const val backgroundMinutesKey = "background_minutes"
 internal val checkIntervals = listOf(15, 30, 60, 120)
+internal const val defaultCheckMinutes = 15
 private const val generationKey = "background_generation"
 private const val ledgerKey = "background_ledger"
 private const val maxPendingReads = 3
@@ -93,7 +94,7 @@ internal class BackgroundChecks(private val context: Context, val account: Accou
 
     fun disable() {
         val id = generation
-        prefs.edit { remove(generationKey); remove(backgroundMinutesKey); remove(ledgerKey) }
+        prefs.edit { remove(generationKey); remove(ledgerKey) }
         history = null
         clear()
         if (id != null) WorkManager.getInstance(context).cancelUniqueWork("alerts:$id")

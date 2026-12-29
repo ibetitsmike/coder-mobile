@@ -8,7 +8,7 @@
         <item quantity="one">Every %1$d minute</item>
         <item quantity="other">Every %1$d minutes</item>
     </plurals>
-    <string name="background_check_sub">Check for agent updates and failed workspace builds when the app is closed. Android may delay or skip checks to save battery.</string>
+    <string name="background_check_sub">Check for agent updates and failed workspace builds when the app is closed. This uses some battery, and Android can run checks late or skip them.</string>
     <string name="notify_group">Notify me when</string>
     <string name="notify_needs_you">An agent needs you</string>
     <string name="notify_needs_you_sub">Questions, approvals and messages from an agent. Reply from the notification.</string>
