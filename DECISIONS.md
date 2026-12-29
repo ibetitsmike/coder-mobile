@@ -447,13 +447,14 @@ follow `forkNestedTools.ts` and `askUserQuestionState.ts` in ibetitsmike/coder
   with `async`. It can be answered while the agent works. The answer starts with
   the line `Answer to ask_user_question call <id>:`, with the ID of the inner
   call, and the chat does not show that line. Another message leaves the question
-  open; a newer question or clearing the context closes it. This also applies to
-  questions that did not come through `bash`.
+  open; a newer question or clearing the context closes it, a compaction does
+  not. This also applies to questions that did not come through `bash`.
 - **Secret questions:** with `secret` set, or with `[REDACTED]` in its place, the
   apps show the question and say to answer it on the web. They send no answer
   from the card, an alert or voice mode, because it would be a chat message.
 - **`fork_activity.waits_for_answer`** on an idle chat means "Needs you" in the
-  list, the widget and the alerts, without reading its messages.
+  list, the widget and the launcher, without reading its messages. An alert still
+  comes when the turn ends, because it shows the question.
 
 ### O18 A pasted session token is the backup sign-in (2026-12-29)
 

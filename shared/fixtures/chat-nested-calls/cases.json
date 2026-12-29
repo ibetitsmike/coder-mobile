@@ -1195,6 +1195,322 @@
       }
     },
     {
+      "name": "async_summarized",
+      "why": "A compaction can run while the agent works. It leaves an async question open.",
+      "messages": [
+        {
+          "id": 1,
+          "chat_id": "5b1f0c0e-6f0d-4d1c-9a57-0c2f5a3d7e10",
+          "created_at": "2026-03-09T12:00:10Z",
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "Set up the service."
+            }
+          ]
+        },
+        {
+          "id": 2,
+          "chat_id": "5b1f0c0e-6f0d-4d1c-9a57-0c2f5a3d7e10",
+          "created_at": "2026-03-09T12:00:20Z",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "tool-call",
+              "tool_call_id": "call-bash",
+              "tool_name": "bash",
+              "args": {
+                "command": "coder tool ask_user_question --json '{\"questions\": [{\"header\": \"Database\", \"question\": \"Which database should the service use?\", \"options\": [{\"label\": \"Use Postgres\"}, {\"label\": \"Use SQLite\"}]}]}'",
+                "description": "Ask about the database"
+              },
+              "created_at": "2026-03-09T12:00:20Z"
+            }
+          ]
+        },
+        {
+          "id": 3,
+          "chat_id": "5b1f0c0e-6f0d-4d1c-9a57-0c2f5a3d7e10",
+          "created_at": "2026-03-09T12:00:30Z",
+          "role": "tool",
+          "content": [
+            {
+              "type": "tool-result",
+              "tool_call_id": "call-bash",
+              "tool_name": "bash",
+              "result": {
+                "questions": [
+                  {
+                    "header": "Database",
+                    "question": "Which database should the service use?",
+                    "options": [
+                      {
+                        "label": "Use Postgres"
+                      },
+                      {
+                        "label": "Use SQLite"
+                      }
+                    ]
+                  }
+                ],
+                "async": true,
+                "status": "The questions are shown to the user. The answer arrives later as a user message that starts with \"Answer to ask_user_question call 00000000-0000-4000-8000-000000000001:\"."
+              },
+              "created_at": "2026-03-09T12:00:30Z"
+            }
+          ]
+        },
+        {
+          "id": 4,
+          "chat_id": "5b1f0c0e-6f0d-4d1c-9a57-0c2f5a3d7e10",
+          "created_at": "2026-03-09T12:00:40Z",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "tool-call",
+              "tool_call_id": "compact",
+              "tool_name": "chat_summarized",
+              "args": {},
+              "created_at": "2026-03-09T12:00:40Z"
+            }
+          ]
+        },
+        {
+          "id": 5,
+          "chat_id": "5b1f0c0e-6f0d-4d1c-9a57-0c2f5a3d7e10",
+          "created_at": "2026-03-09T12:00:50Z",
+          "role": "tool",
+          "content": [
+            {
+              "type": "tool-result",
+              "tool_call_id": "compact",
+              "tool_name": "chat_summarized",
+              "result": {
+                "summary": "The user wants a service."
+              },
+              "created_at": "2026-03-09T12:00:50Z"
+            }
+          ]
+        }
+      ],
+      "nested_calls": [
+        {
+          "key": {
+            "organization_id": "0d3c7a52-4c0e-4a5e-8f43-7d9b6d1a2c11",
+            "chat_id": "5b1f0c0e-6f0d-4d1c-9a57-0c2f5a3d7e10",
+            "assistant_message_id": 2,
+            "provider_call_id": "call-bash",
+            "request_id": "00000000-0000-4000-8000-000000000001"
+          },
+          "tool_id": "builtin:ask_user_question",
+          "state": "completed",
+          "seq": 2,
+          "associations": [],
+          "input": {
+            "questions": [
+              {
+                "header": "Database",
+                "question": "Which database should the service use?",
+                "options": [
+                  {
+                    "label": "Use Postgres"
+                  },
+                  {
+                    "label": "Use SQLite"
+                  }
+                ]
+              }
+            ]
+          },
+          "deliveries": 0,
+          "created_at": "2026-03-09T12:00:21Z",
+          "result": {
+            "version": "coder-tool/v1",
+            "request_id": "00000000-0000-4000-8000-000000000001",
+            "tool_id": "builtin:ask_user_question",
+            "status": "completed",
+            "content": [
+              {
+                "type": "text",
+                "text": "{\"questions\": [{\"header\": \"Database\", \"question\": \"Which database should the service use?\", \"options\": [{\"label\": \"Use Postgres\"}, {\"label\": \"Use SQLite\"}]}], \"async\": true, \"status\": \"The questions are shown to the user. The answer arrives later as a user message that starts with \\\"Answer to ask_user_question call 00000000-0000-4000-8000-000000000001:\\\".\"}"
+              }
+            ]
+          },
+          "finished_at": "2026-03-09T12:00:22Z"
+        }
+      ],
+      "reads": [
+        2
+      ],
+      "expected": {
+        "open_question": {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "async": true,
+          "secret": false,
+          "questions": [
+            "Which database should the service use?"
+          ],
+          "reply": "Answer to ask_user_question call 00000000-0000-4000-8000-000000000001:\nUse Postgres"
+        },
+        "open_plan": null,
+        "answered": []
+      }
+    },
+    {
+      "name": "blocking_summarized",
+      "why": "A compaction closes a question that ended the turn.",
+      "messages": [
+        {
+          "id": 1,
+          "chat_id": "5b1f0c0e-6f0d-4d1c-9a57-0c2f5a3d7e10",
+          "created_at": "2026-03-09T12:00:10Z",
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "Set up the service."
+            }
+          ]
+        },
+        {
+          "id": 2,
+          "chat_id": "5b1f0c0e-6f0d-4d1c-9a57-0c2f5a3d7e10",
+          "created_at": "2026-03-09T12:00:20Z",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "tool-call",
+              "tool_call_id": "call-bash",
+              "tool_name": "bash",
+              "args": {
+                "command": "coder tool ask_user_question --json '{\"questions\": [{\"header\": \"Database\", \"question\": \"Which database should the service use?\", \"options\": [{\"label\": \"Use Postgres\"}, {\"label\": \"Use SQLite\"}]}]}'",
+                "description": "Ask about the database"
+              },
+              "created_at": "2026-03-09T12:00:20Z"
+            }
+          ]
+        },
+        {
+          "id": 3,
+          "chat_id": "5b1f0c0e-6f0d-4d1c-9a57-0c2f5a3d7e10",
+          "created_at": "2026-03-09T12:00:30Z",
+          "role": "tool",
+          "content": [
+            {
+              "type": "tool-result",
+              "tool_call_id": "call-bash",
+              "tool_name": "bash",
+              "result": {
+                "questions": [
+                  {
+                    "header": "Database",
+                    "question": "Which database should the service use?",
+                    "options": [
+                      {
+                        "label": "Use Postgres"
+                      },
+                      {
+                        "label": "Use SQLite"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "created_at": "2026-03-09T12:00:30Z"
+            }
+          ]
+        },
+        {
+          "id": 4,
+          "chat_id": "5b1f0c0e-6f0d-4d1c-9a57-0c2f5a3d7e10",
+          "created_at": "2026-03-09T12:00:40Z",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "tool-call",
+              "tool_call_id": "compact",
+              "tool_name": "chat_summarized",
+              "args": {},
+              "created_at": "2026-03-09T12:00:40Z"
+            }
+          ]
+        },
+        {
+          "id": 5,
+          "chat_id": "5b1f0c0e-6f0d-4d1c-9a57-0c2f5a3d7e10",
+          "created_at": "2026-03-09T12:00:50Z",
+          "role": "tool",
+          "content": [
+            {
+              "type": "tool-result",
+              "tool_call_id": "compact",
+              "tool_name": "chat_summarized",
+              "result": {
+                "summary": "The user wants a service."
+              },
+              "created_at": "2026-03-09T12:00:50Z"
+            }
+          ]
+        }
+      ],
+      "nested_calls": [
+        {
+          "key": {
+            "organization_id": "0d3c7a52-4c0e-4a5e-8f43-7d9b6d1a2c11",
+            "chat_id": "5b1f0c0e-6f0d-4d1c-9a57-0c2f5a3d7e10",
+            "assistant_message_id": 2,
+            "provider_call_id": "call-bash",
+            "request_id": "00000000-0000-4000-8000-000000000001"
+          },
+          "tool_id": "builtin:ask_user_question",
+          "state": "completed",
+          "seq": 2,
+          "associations": [],
+          "input": {
+            "questions": [
+              {
+                "header": "Database",
+                "question": "Which database should the service use?",
+                "options": [
+                  {
+                    "label": "Use Postgres"
+                  },
+                  {
+                    "label": "Use SQLite"
+                  }
+                ]
+              }
+            ]
+          },
+          "deliveries": 0,
+          "created_at": "2026-03-09T12:00:21Z",
+          "result": {
+            "version": "coder-tool/v1",
+            "request_id": "00000000-0000-4000-8000-000000000001",
+            "tool_id": "builtin:ask_user_question",
+            "status": "completed",
+            "content": [
+              {
+                "type": "text",
+                "text": "{\"questions\": [{\"header\": \"Database\", \"question\": \"Which database should the service use?\", \"options\": [{\"label\": \"Use Postgres\"}, {\"label\": \"Use SQLite\"}]}]}"
+              }
+            ]
+          },
+          "finished_at": "2026-03-09T12:00:22Z"
+        }
+      ],
+      "reads": [
+        2
+      ],
+      "expected": {
+        "open_question": null,
+        "open_plan": null,
+        "answered": [
+          "00000000-0000-4000-8000-000000000001"
+        ]
+      }
+    },
+    {
       "name": "secret_question",
       "why": "The answer must never be a chat message.",
       "messages": [
