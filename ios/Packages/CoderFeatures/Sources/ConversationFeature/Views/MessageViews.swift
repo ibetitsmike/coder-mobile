@@ -511,7 +511,6 @@ struct WorkingRow: View {
                         .frame(width: StepRowMetrics.iconWidth)
                 } else {
                     WorkingSpinner(color: CoderColor.contentLink, size: 16)
-                        .frame(width: nil)
                 }
                 Text(description.isEmpty ? L10n.string("live.running") : description)
                     .stepLabelStyle(insideReceipt)
