@@ -281,6 +281,11 @@ public struct ConversationView: View {
         .task { await composer?.observeWorkspaceOptions() }
         .task { composer?.showInterruptedUploads() }
         .task { await composer?.observeKeyboardQueries() }
+        .task(id: HardwareKeyboard.shared.isConnected) {
+            if HardwareKeyboard.shared.isConnected {
+                await composer?.observePromptHistory()
+            }
+        }
         .task(id: [model.chat?.organizationID, model.chat?.projectID]) { await composer?.observeSlashQueries() }
         .onChange(of: model.isOffline) {
             if !model.isOffline { Task { await model.retryLoad() } }

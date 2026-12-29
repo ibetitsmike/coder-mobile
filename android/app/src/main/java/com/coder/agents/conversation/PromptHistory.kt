@@ -25,6 +25,8 @@ internal data class CachedPrompts(val revision: Long, val fetched: Long, val tex
 internal val ConversationView.promptHistory: List<String>?
     get() = prompts.takeIf { editable && composer.editing == null && composer.pending == null }
 
+internal val ComposerDraft.canCyclePrompt get() = empty && skills.isEmpty()
+
 internal sealed interface PromptCycle {
     val restore: String?
     val value: String?
@@ -37,7 +39,7 @@ internal sealed interface PromptCycle {
         override val value: String? get() = null
 
         override fun up(history: List<String>, draft: ComposerDraft): PromptCycle {
-            if (!draft.empty || draft.skills.isNotEmpty() || history.isEmpty()) return this
+            if (!draft.canCyclePrompt || history.isEmpty()) return this
             return Cycling(history.toList(), draft.text, 0)
         }
 
