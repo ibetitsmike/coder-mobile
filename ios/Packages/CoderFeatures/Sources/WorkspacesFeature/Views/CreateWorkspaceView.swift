@@ -377,7 +377,12 @@ struct CreateWorkspaceForm: View {
                     .coderTextStyle(.rowTitle)
                     .foregroundStyle(CoderColor.contentPrimary)
                     .accessibilityHidden(true)
-                Menu {
+                ParameterMenuField(
+                    title: L10n.string("create.preset"),
+                    text: selectedPresetTitle,
+                    accessibilityValue: selectedPresetTitle,
+                    disabled: !model.canEdit
+                ) {
                     let presetSelection = Binding(
                         get: { model.selectedPresetID ?? "" },
                         set: { model.selectPreset($0.isEmpty ? nil : $0) }
@@ -395,24 +400,7 @@ struct CreateWorkspaceForm: View {
                     }
                     .pickerStyle(.inline)
                     .labelsHidden()
-                } label: {
-                    HStack(spacing: CoderMetrics.space8) {
-                        Text(verbatim: selectedPresetTitle)
-                            .foregroundStyle(CoderColor.contentPrimary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        Image(systemName: "chevron.up.chevron.down")
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(CoderColor.contentSecondary)
-                            .accessibilityHidden(true)
-                    }
-                    .modifier(ParameterFieldChrome(disabled: false))
-                    .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
-                .menuOrder(.fixed)
-                .disabled(!model.canEdit)
-                .accessibilityLabel(L10n.string("create.preset"))
-                .accessibilityValue(selectedPresetTitle)
                 if let description = selectedPreset?.description, !description.isEmpty {
                     Text(verbatim: description)
                         .coderTextStyle(.caption)
