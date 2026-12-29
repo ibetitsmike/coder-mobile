@@ -1610,7 +1610,8 @@ A stopped workspace also takes files, in a chat and in New chat.
 - A failed automatic build has "Retry build", which repeats the build without
   the workspace page's question about one-time parameters. Only the owner's
   notification has it, and it never repeats a delete.
-- The buttons need an unlocked device. With the app lock on there are none.
+- The buttons need an unlocked device. With the app lock on there are none, and
+  no text either (P94).
 - Before it sends, the app checks that the question is still open or that the
   failed build is still the latest. When nothing went out, the notification
   comes back and says so.
@@ -2683,3 +2684,26 @@ stay. Their buttons then did nothing. They follow P55 now:
   the message can still arrive. The next tap checks the question again.
 - With the app lock on, there are no buttons.
 - Alerts from a background check still have no buttons.
+
+### P94 Alerts hide the chat's text while the app lock is on (2026-12-29)
+
+The product owner wants no text of a chat on the Lock Screen while the app lock is
+on (#355). This is the rule for both apps. Android already did it.
+
+- A notification then has the app's name as its title and only its kind as the
+  text. No chat title, question, error, workspace, deployment or message of an
+  agent, also when a button did not work. The kinds on iOS are "Needs you",
+  "Finished" and "Failed".
+- A tap opens the same place as before, after the unlock. For that the
+  notification keeps the IDs of the account and of the chat or workspace.
+
+**iOS**
+
+- Turning the lock on removes the notifications with text of all accounts. It
+  does not rewrite them, because iOS would show them as new. The titles of the
+  answer buttons, which iOS keeps apart from the notifications, go too.
+- The app does the same at every start with the lock on, for notifications of an
+  earlier version.
+- Turning the lock off changes only new notifications.
+- A notification that is just being shown as a banner when the lock is turned on
+  can still be read until it goes.
