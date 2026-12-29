@@ -123,10 +123,10 @@ final class RefreshHarness {
         post: { [unowned self] in alerts.append(($0, $1)) }
     )
 
-    init() async throws {
+    init(quickActions: QuickActions? = nil) async throws {
         server = try await RefreshServer()
         let auth = AuthService(store: MemoryStore(), accounts: AccountDirectory(defaults: defaults), transport: server)
-        app = AppModel(auth: auth, defaults: defaults)
+        app = AppModel(auth: auth, defaults: defaults, quickActions: quickActions)
     }
 
     @discardableResult
