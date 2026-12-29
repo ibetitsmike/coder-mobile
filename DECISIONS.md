@@ -2311,8 +2311,7 @@ are in `shared/files/README.md`, the shared cases in
 
 **iOS**
 
-iOS has the read only page. Upload, new folder and delete follow. It differs in
-these points:
+It differs in these points:
 
 - The Files row is in the agent's card above Startup logs. Below all apps and
   ports in Open it was not found.
@@ -2329,6 +2328,9 @@ these points:
   start of the app.
 - In the background a download has only the time that iOS gives, often about 30
   seconds. After that it stops, and the page says so.
+- An upload goes on when the page is closed. A question about a taken name then
+  waits for the next Files page of this account.
+- A delete or a new folder that already runs is finished before the session ends.
 
 **Left out:** editing, renaming, moving, permissions, search in files, deleting
 several entries, and devcontainers.
