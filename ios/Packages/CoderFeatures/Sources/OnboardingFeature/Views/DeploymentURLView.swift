@@ -6,13 +6,17 @@ import UIKit
 /// this screen in its failed state.
 public struct DeploymentURLView: View {
     @Bindable var model: DeploymentURLModel
+    /// Offered after a failed check of a deployment that takes a session
+    /// token. Nil offers none.
+    let onUseToken: (() -> Void)?
     @FocusState private var fieldFocused: Bool
     @State private var showsHelp = false
     @State private var copied = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    public init(model: DeploymentURLModel) {
+    public init(model: DeploymentURLModel, onUseToken: (() -> Void)? = nil) {
         self.model = model
+        self.onUseToken = onUseToken
     }
 
     private var failure: ConnectFailureReport? {
@@ -112,6 +116,7 @@ public struct DeploymentURLView: View {
                     ActionLabel(title: L10n.string("connect.try_again"), systemImage: "arrow.clockwise")
                 }
                 .primaryActionStyle()
+                if let onUseToken { UseTokenButton(action: onUseToken) }
             } else {
                 Button {
                     fieldFocused = false

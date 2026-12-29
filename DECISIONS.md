@@ -12,7 +12,7 @@ product owner can overturn it.
 | Q4 | Request `coder:all`. | Assumed |
 | Q5 | Authorization session shares the system browser cookies (not ephemeral). | Assumed |
 | Q6 | Minimum server version: the first release containing the pinned commit. | Assumed |
-| Q7 | Require the OAuth2 provider and dynamic client registration; onboarding names both settings in the "Ask your administrator" path. Rechecked 2026-12-10: both are still off by default upstream, and the app adds no other sign-in path (P28). | Decided |
+| Q7 | Browser sign-in requires the OAuth2 provider and dynamic client registration; onboarding names both settings in the "Ask your administrator" path. Rechecked 2026-12-10: both are still off by default upstream (P28). A pasted session token is the backup and needs neither (O18). | Decided |
 | Q8 | Lay Grotesk and FT System Mono are commercial fonts and are not redistributed: the public source has no copy. A build that has them embeds them; otherwise each face falls back to Geist (display) or Geist Mono (labels), resolved per face at launch from what the DesignKit bundle contains. | Decided |
 | Q9 | Project icons draw the project's `icon` as the web does: a path such as `/emojis/1f916.png` resolves against the deployment and a full http or https URL is used as it is. The letter tile from the design is the fallback for an empty icon, one that fails to load, and SVG icons, which the app does not draw yet. | Decided |
 
@@ -422,6 +422,26 @@ follow `ForkBashTool.tsx` and `forkBashRenderData.ts` in ibetitsmike/coder:
   without a `description` once it ended, it keeps the generic card.
 - A tool that runs through `bash`, such as `coder tool edit_files`, has no card
   of its own yet, so its diff does not show.
+
+### O18 A pasted session token is the backup sign-in (2026-12-29)
+
+Both apps can also sign in with the token that `coder login` uses, also when
+the deployment offers OAuth2 (product owner, 2026-12-29). This replaces P28 and
+rule 1 of `handoff/docs/01`. Browser sign-in stays the first choice.
+
+- "Use a Session Token" is below the browser sign-in. It also shows when the
+  OAuth2 check or the browser sign-in fails, once the deployment answered as a
+  supported Coder.
+- "Open Token Page" opens `/cli-auth`, which creates a session key and has a
+  button that copies it. Any other valid token works too.
+- The app asks for the token's user before it stores anything, so a rejected
+  token leaves a session that is signed in alone.
+- The token has the user's full access. OAuth2 asks for `coder:all` too (Q4).
+- There is no refresh. The server extends a session key while it is used, but
+  not a token from `coder tokens create`. The first 401 ends the session.
+- Signing out revokes the token with `POST /api/v2/users/logout`, as
+  `coder logout` does. A token that is also used elsewhere stops working there,
+  and the page says that signing out revokes it.
 
 ## Parity choices
 
@@ -982,6 +1002,9 @@ its error.
   an SVG icon.
 
 ### P28 Sign-in keeps requiring the OAuth2 provider and client registration (2026-12-10)
+
+Replaced by O18 (2026-12-29): the app also takes a pasted session token. The
+findings below still hold for browser sign-in.
 
 The app cannot sign in if either OAuth2 requirement is missing. At coder/coder `origin/main`
 `ec83899600b`:

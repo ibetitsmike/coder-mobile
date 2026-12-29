@@ -151,6 +151,17 @@ public struct TokenSet: Codable, Hashable, Sendable {
     /// so a 401 is the real signal (docs/03 section 2.6).
     public var expiresAt: Date?
     public var scope: String?
+    /// Optional, so pairs stored before pasted tokens existed still decode.
+    private var pasted: Bool?
+
+    /// A session token the user pasted (DECISIONS O18). It belongs to no
+    /// OAuth2 client, so it cannot be refreshed.
+    public var isPasted: Bool { pasted == true }
+
+    public init(pasted token: String) {
+        self.init(accessToken: token, refreshToken: nil, expiresAt: nil, scope: nil)
+        pasted = true
+    }
 
     public init(accessToken: String, refreshToken: String?, expiresAt: Date?, scope: String?) {
         self.accessToken = accessToken

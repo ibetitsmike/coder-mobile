@@ -112,6 +112,9 @@ class DesignActivity : ComponentActivity() {
                                     attempt = Discovery.Attempt("GET /api/v2/buildinfo", "Unable to resolve host \"$it\""))
                             }, onContinue = {}, recents = recents, onRemoveRecent = { host -> recents = recents.filter { it.first != host } })
                         }
+                        "02-deployment-provider-off" -> DeploymentScreen(onBack = ::finish, initialAddress = "coder.example.com", check = {
+                            Discovery.Failed(Discovery.Failure.Provider, it, "v2.40.0", Discovery.Attempt("GET /api/v2/buildinfo", "HTTP 200"))
+                        }, onContinue = {}, onToken = { _, _, onFailure -> onFailure(R.string.token_rejected) })
                         "02-session-ended" -> SessionEndedScreen("coder.example.com", onSignIn = ::finish, onSwitch = ::finish)
                         "32-voice-listening", "32-voice-working", "32-voice-speaking", "32-voice-question",
                         "32-voice-failures" -> SampleVoice(screen.orEmpty(), ::finish)

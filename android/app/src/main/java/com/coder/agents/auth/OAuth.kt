@@ -25,6 +25,16 @@ import org.json.JSONObject
 internal const val callbackUri = "com.coder.mobile://oauth2/callback"
 internal const val sessionKey = "session"
 
+internal val HttpUrl.displayHost get() = toString().removePrefix("https://").removeSuffix("/")
+
+private const val pastedClient = "session-token"
+
+/** The page that creates and shows a session token, the one `coder login` opens. */
+internal fun tokenPage(origin: HttpUrl): HttpUrl = origin.resolve("/cli-auth")!!
+
+/** The pasted token without surrounding space. Null for text that cannot be one and does not fit in a header. */
+internal fun sessionToken(text: String): String? = text.trim().takeIf { it.isNotEmpty() && it.all { char -> char in '!'..'~' } }
+
 internal class OAuth(private val http: OkHttpClient = coderHttp) {
     suspend fun register(endpoints: Endpoints, saved: JSONObject?): JSONObject {
         if (saved != null) {
@@ -60,13 +70,20 @@ internal class OAuth(private val http: OkHttpClient = coderHttp) {
             .add("code", code).add("code_verifier", verifier).add("redirect_uri", callbackUri).build()
         val tokens = tokens(endpoints.token, body)
         try {
-            val user = JSONObject(request(Request.Builder().url(endpoints.origin.resolve("/api/v2/users/me")!!).build(), tokens.access))
-            return Account(endpoints.origin, clientId, endpoints.token, endpoints.revoke,
-                user.required("id"), user.required("username"), tokens, user.avatar(endpoints.origin))
+            return account(endpoints.origin, clientId, endpoints.token, endpoints.revoke, tokens)
         } catch (e: Exception) {
-            withContext(NonCancellable) { runCatching { revoke(endpoints.revoke, clientId, tokens.refresh) } }
+            withContext(NonCancellable) { runCatching { revoke(endpoints.revoke, clientId, tokens) } }
             throw e
         }
+    }
+
+    /** The account of a pasted session token (DECISIONS O18). It has no OAuth client, so only signing out has an address. */
+    suspend fun paste(origin: HttpUrl, token: String): Account =
+        account(origin, pastedClient, origin, origin.resolve("/api/v2/users/logout")!!, Tokens(token, null))
+
+    private suspend fun account(origin: HttpUrl, clientId: String, token: HttpUrl, revoke: HttpUrl, tokens: Tokens): Account {
+        val user = JSONObject(request(Request.Builder().url(origin.resolve("/api/v2/users/me")!!).build(), tokens.access))
+        return Account(origin, clientId, token, revoke, user.required("id"), user.required("username"), tokens, user.avatar(origin))
     }
 
     suspend fun request(request: Request, access: String): String = http.send(
@@ -81,9 +98,9 @@ internal class OAuth(private val http: OkHttpClient = coderHttp) {
     suspend fun downloadTo(url: HttpUrl, access: String, maxBytes: Long, target: OutputStream) =
         http.forFiles().downloadTo(Request.Builder().url(url).header("Authorization", "Bearer $access").build(), maxBytes, target)
 
-    suspend fun refresh(account: Account): Tokens = tokens(account.tokenUrl, FormBody.Builder()
+    suspend fun refresh(account: Account, refresh: String): Tokens = tokens(account.tokenUrl, FormBody.Builder()
         .add("grant_type", "refresh_token").add("client_id", account.clientId)
-        .add("refresh_token", account.tokens.refresh).build())
+        .add("refresh_token", refresh).build())
 
     private suspend fun tokens(url: HttpUrl, body: FormBody): Tokens {
         val response = JSONObject(http.send(Request.Builder().url(url).post(body).build()))
@@ -91,9 +108,19 @@ internal class OAuth(private val http: OkHttpClient = coderHttp) {
         return Tokens(response.required("access_token"), response.required("refresh_token"))
     }
 
-    suspend fun revoke(url: HttpUrl, clientId: String, refresh: String) {
-        val body = FormBody.Builder().add("token", refresh).add("client_id", clientId).build()
+    suspend fun revoke(url: HttpUrl, clientId: String, tokens: Tokens) {
+        if (tokens.refresh == null) return logOut(url, tokens.access)
+        val body = FormBody.Builder().add("token", tokens.refresh).add("client_id", clientId).build()
         http.send(Request.Builder().url(url).post(body).build())
+    }
+
+    // Deletes the token on the server, as `coder logout` does. A 401 means that it was already gone.
+    private suspend fun logOut(url: HttpUrl, token: String) {
+        try {
+            request(Request.Builder().url(url).post(FormBody.Builder().build()).build(), token)
+        } catch (failure: HttpFailure) {
+            if (failure.status != 401) throw failure
+        }
     }
 }
 
@@ -102,7 +129,8 @@ private fun JSONObject.required(key: String): String =
 
 private fun JSONObject.avatar(origin: HttpUrl): RemoteImageSource? = thumbnailSource(opt("avatar_url") as? String, origin)
 
-internal class Tokens(val access: String, val refresh: String)
+/** [refresh] is null for a pasted session token: its first 401 ends the session. */
+internal class Tokens(val access: String, val refresh: String?)
 
 internal class Account(
     val origin: HttpUrl,
@@ -114,7 +142,7 @@ internal class Account(
     var tokens: Tokens,
     val avatar: RemoteImageSource? = null,
 ) {
-    val host = origin.toString().removePrefix("https://").removeSuffix("/")
+    val host = origin.displayHost
     val preferenceKey = "$origin$id"
 
     fun encode(): JSONObject = JSONObject()
@@ -130,7 +158,8 @@ internal class Account(
                 origin.requireLocalEndpoint(data.getString("token_endpoint")),
                 origin.requireLocalEndpoint(data.getString("revocation_endpoint")),
                 data.required("id"), data.required("username"),
-                Tokens(data.required("access_token"), data.required("refresh_token")), data.avatar(origin))
+                Tokens(data.required("access_token"),
+                    if (data.getString("client_id") == pastedClient) null else data.required("refresh_token")), data.avatar(origin))
         }
     }
 }
@@ -177,8 +206,13 @@ internal class Session(
             if (retired) throw SessionExpired()
             if (account.tokens === original) {
                 withContext(NonCancellable) {
+                    val refresh = original.refresh
+                    if (refresh == null) {
+                        retire()
+                        throw SessionExpired()
+                    }
                     try {
-                        account.tokens = oauth.refresh(account)
+                        account.tokens = oauth.refresh(account, refresh)
                         persist(account.encode())
                     } catch (e: HttpFailure) {
                         if (e.status != 400 && e.status != 401) throw e
@@ -216,7 +250,7 @@ internal class Session(
             try {
                 retire()
             } finally {
-                oauth.revoke(account.revokeUrl, account.clientId, account.tokens.refresh)
+                oauth.revoke(account.revokeUrl, account.clientId, account.tokens)
             }
         }
     }

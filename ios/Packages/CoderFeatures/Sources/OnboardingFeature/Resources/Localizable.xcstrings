@@ -29,7 +29,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The deployment's OAuth2 provider must be enabled for this app to sign in."
+            "value": "The deployment's OAuth2 provider must be enabled for browser sign-in."
           }
         }
       }
@@ -40,7 +40,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The deployment's OAuth2 provider must be enabled for this app to sign in. The setting is CODER_OAUTH2_PROVIDER_ENABLE."
+            "value": "The deployment's OAuth2 provider must be enabled for browser sign-in. The setting is CODER_OAUTH2_PROVIDER_ENABLE."
           }
         }
       }
@@ -51,7 +51,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The deployment must allow dynamic client registration so this app can register itself. An owner can turn it on with coder oauth2-provider dcr enable."
+            "value": "The deployment must allow dynamic client registration for browser sign-in. An owner can turn it on with coder oauth2-provider dcr enable."
           }
         }
       }
@@ -602,6 +602,127 @@
           "stringUnit": {
             "state": "translated",
             "value": "The token could not be saved in the Keychain. Try again."
+          }
+        }
+      }
+    },
+    "token.back": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back"
+          }
+        }
+      }
+    },
+    "token.body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open %@ in your browser, copy the session token it shows and paste it here. It is the token that coder login uses."
+          }
+        }
+      }
+    },
+    "token.error.invalid": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This is not a session token. Copy it again from the token page."
+          }
+        }
+      }
+    },
+    "token.error.rejected": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ did not accept this token. It may have expired. Copy a new one and try again."
+          }
+        }
+      }
+    },
+    "token.field.label": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Session token"
+          }
+        }
+      }
+    },
+    "token.field.placeholder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paste the token"
+          }
+        }
+      }
+    },
+    "token.helper": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The token gives this app full access to your account. Signing out of the app revokes it."
+          }
+        }
+      }
+    },
+    "token.open_page": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Token Page"
+          }
+        }
+      }
+    },
+    "token.sign_in": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign In"
+          }
+        }
+      }
+    },
+    "token.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign In With a Token"
+          }
+        }
+      }
+    },
+    "token.use": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use a Session Token"
           }
         }
       }

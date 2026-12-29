@@ -35,6 +35,7 @@ import com.coder.agents.alerts.BuildAlert
 import com.coder.agents.alerts.ChatAlert
 import com.coder.agents.alerts.alertOwner
 import com.coder.agents.auth.SessionExpired
+import com.coder.agents.auth.tokenPage
 import com.coder.agents.chats.ChatQuery
 import com.coder.agents.chats.named
 import com.coder.agents.ui.ChatSelection
@@ -233,7 +234,14 @@ private fun Onboarding(model: SignInModel, onSwitch: (() -> Unit)?) {
     val nav = rememberNavController()
     val context = LocalContext.current
     val docs = "https://coder.com/docs"
-    var showLink by remember { mutableStateOf(false) }
+    var shownLink by remember { mutableStateOf<String?>(null) }
+    fun open(link: String) {
+        try {
+            CustomTabsIntent.Builder().build().launchUrl(context, link.toUri())
+        } catch (_: ActivityNotFoundException) {
+            shownLink = link
+        }
+    }
     val browser = rememberLauncherForActivityResult(StartActivityForResult()) { result ->
         model.finish(result.data)
     }
@@ -260,13 +268,7 @@ private fun Onboarding(model: SignInModel, onSwitch: (() -> Unit)?) {
                 onSwitch = onSwitch,
                 onDemo = model::tryDemo,
                 onConnect = { nav.navigate(deploymentRoute) { launchSingleTop = true } },
-                onDocs = {
-                    try {
-                        CustomTabsIntent.Builder().build().launchUrl(context, docs.toUri())
-                    } catch (_: ActivityNotFoundException) {
-                        showLink = true
-                    }
-                },
+                onDocs = { open(docs) },
             )
         }
         composable(deploymentRoute) {
@@ -277,16 +279,17 @@ private fun Onboarding(model: SignInModel, onSwitch: (() -> Unit)?) {
                 initialAddress = model.reconnectHost.orEmpty(),
                 signInError = model.signInError, onResetRecovery = model::resetSignInRecovery,
                 recents = model.recents, onRemoveRecent = model::removeRecent,
+                onTokenPage = { open(tokenPage(it).toString()) }, onToken = model::paste,
             )
             BackHandler(enabled = model.busy || model.adding) { model.addDeployment(false) }
         }
     }
-    if (showLink) {
+    shownLink?.let { link ->
         AlertDialog(
-            onDismissRequest = { showLink = false },
-            text = { SelectionContainer { Text(docs, style = CoderTheme.type.body) } },
+            onDismissRequest = { shownLink = null },
+            text = { SelectionContainer { Text(link, style = CoderTheme.type.body) } },
             confirmButton = {
-                TextButton(onClick = { showLink = false }) { Text(stringResource(android.R.string.ok)) }
+                TextButton(onClick = { shownLink = null }) { Text(stringResource(android.R.string.ok)) }
             },
         )
     }

@@ -17,6 +17,7 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
@@ -40,9 +41,11 @@ import com.coder.agents.BuildConfig
 import com.coder.agents.R
 import com.coder.agents.auth.Discovery
 import com.coder.agents.auth.Discovery.Failure
+import com.coder.agents.auth.deploymentOrigin
 import com.coder.agents.ui.theme.CoderTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import okhttp3.HttpUrl
 
 @Composable
 internal fun DeploymentScreen(
@@ -55,6 +58,8 @@ internal fun DeploymentScreen(
     onResetRecovery: () -> Unit = {},
     recents: List<Pair<String, Long>> = emptyList(),
     onRemoveRecent: (String) -> Unit = {},
+    onTokenPage: (HttpUrl) -> Unit = {},
+    onToken: (HttpUrl, String, onFailure: (Int) -> Unit) -> Unit = { _, _, _ -> },
 ) {
     val field = rememberTextFieldState(initialAddress)
     val address = field.text.toString()
@@ -74,6 +79,10 @@ internal fun DeploymentScreen(
     }
     var help by remember { mutableStateOf(false) }
     if (help) AddressHelp { help = false }
+    // A browser sign-in fails only after its deployment was found.
+    val tokenOrigin = if (signInError != null) deploymentOrigin(address) else status.tokenOrigin
+    var pasting by rememberSaveable(address) { mutableStateOf(false) }
+    if (pasting && tokenOrigin != null) TokenSheet(tokenOrigin, busy, onTokenPage, onToken) { pasting = false }
     val colors = CoderTheme.colors
     val type = CoderTheme.type
     OnboardingPage {
@@ -104,16 +113,25 @@ internal fun DeploymentScreen(
         OnboardingNote(R.drawable.ic_external, stringResource(R.string.browser_note))
         if (signInError != null || retryable) {
             CoderButton(stringResource(R.string.try_again), onClick = { onResetRecovery(); retry++ })
+            if (tokenOrigin != null) TokenButton(enabled = !busy) { pasting = true }
         } else {
             CoderButton(
                 stringResource(R.string.continue_in_browser),
                 onClick = { if (result is Discovery.Found) onContinue(result) },
                 enabled = result is Discovery.Found && !busy,
             )
-            TextButton(onClick = { help = true }, Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp)) {
+            if (tokenOrigin != null) TokenButton(enabled = !busy) { pasting = true }
+            else TextButton(onClick = { help = true }, Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp)) {
                 Text(stringResource(R.string.deployment_help), color = colors.contentSecondary)
             }
         }
+    }
+}
+
+@Composable
+private fun ColumnScope.TokenButton(enabled: Boolean, onClick: () -> Unit) {
+    TextButton(onClick, Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp), enabled = enabled) {
+        Text(stringResource(R.string.token_use), color = CoderTheme.colors.contentSecondary)
     }
 }
 

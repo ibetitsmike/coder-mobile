@@ -40,7 +40,7 @@ enum ScreenHarness {
         },
         Route(ids: ["Onboarding-Found"]) { _ in
             AnyView(PushedHarness {
-                DeploymentFoundView(report: HarnessFixtures.foundReport(), isSigningIn: false, onSignIn: {}, onUseDifferent: {})
+                DeploymentFoundView(report: HarnessFixtures.foundReport(), isSigningIn: false, onSignIn: {}, onUseDifferent: {}, onUseToken: {})
             })
         },
         Route(ids: ["Onboarding-SignInError"]) { _ in
@@ -48,14 +48,29 @@ enum ScreenHarness {
                 DeploymentFoundView(
                     report: HarnessFixtures.foundReport(), isSigningIn: false,
                     errorMessage: SignInFailureMessage.message(for: .denied, host: "coder.example.com"),
-                    onSignIn: {}, onUseDifferent: {}
+                    onSignIn: {}, onUseDifferent: {}, onUseToken: {}
                 )
             })
         },
         Route(ids: ["Onboarding-Authorize"]) { _ in
             AnyView(PushedHarness {
-                DeploymentFoundView(report: HarnessFixtures.foundReport(), isSigningIn: true, onSignIn: {}, onUseDifferent: {})
+                DeploymentFoundView(report: HarnessFixtures.foundReport(), isSigningIn: true, onSignIn: {}, onUseDifferent: {}, onUseToken: {})
             })
+        },
+        Route(ids: ["Debug-Token", "Debug-Token-Error"]) { id in
+            AnyView(PushedHarness {
+                SessionTokenView(
+                    host: "coder.example.com",
+                    pageURL: URL(string: "https://coder.example.com/cli-auth")!,
+                    isSigningIn: false,
+                    errorMessage: id == "Debug-Token-Error" ? "coder.example.com did not accept this token. It may have expired. Copy a new one and try again." : nil,
+                    onSignIn: { _ in },
+                    onBack: {}
+                )
+            })
+        },
+        Route(ids: ["Debug-OAuthDisabled"]) { _ in
+            AnyView(PushedHarness { DeploymentURLView(model: HarnessFixtures.oauthDisabledModel(), onUseToken: {}) })
         },
         Route(ids: ["Onboarding-Ready", "Debug-Ready-TouchID"]) { id in
             AnyView(PushedHarness {
@@ -338,7 +353,7 @@ enum ScreenHarness {
         Route(ids: ["DuoOpen-Onboarding"]) { _ in
             AnyView(OnboardingSplitView(onTryDemo: {}) {
                 NavigationStack {
-                    DeploymentFoundView(report: HarnessFixtures.foundReport(), isSigningIn: false, onSignIn: {}, onUseDifferent: {})
+                    DeploymentFoundView(report: HarnessFixtures.foundReport(), isSigningIn: false, onSignIn: {}, onUseDifferent: {}, onUseToken: {})
                 }
             })
         },

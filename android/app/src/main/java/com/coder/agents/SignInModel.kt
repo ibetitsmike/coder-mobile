@@ -22,6 +22,7 @@ import com.coder.agents.auth.CredentialStore
 import com.coder.agents.auth.DeploymentDiscovery
 import com.coder.agents.auth.Deployments
 import com.coder.agents.auth.Endpoints
+import com.coder.agents.auth.HttpFailure
 import com.coder.agents.auth.OAuth
 import com.coder.agents.auth.RecentDeployments
 import com.coder.agents.auth.SavedCopies
@@ -31,10 +32,12 @@ import com.coder.agents.auth.SessionExpired
 import com.coder.agents.auth.coderHttp
 import com.coder.agents.auth.appLockKey
 import com.coder.agents.auth.callbackUri
+import com.coder.agents.auth.deploymentUnreachable
 import com.coder.agents.auth.keepChatsKey
 import com.coder.agents.auth.optionalRequest
 import com.coder.agents.auth.preferences
 import com.coder.agents.auth.send
+import com.coder.agents.auth.sessionToken
 import com.coder.agents.chats.ChatQuery
 import com.coder.agents.chats.decodeChatPage
 import com.coder.agents.chats.ownRootChats
@@ -100,6 +103,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import okhttp3.HttpUrl
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -561,16 +565,45 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
         endedHost = null
     }
 
-    fun begin(endpoints: Endpoints) {
-        if (busy || session != null && !adding) return
-        if (session?.account?.origin == endpoints.origin) {
+    /** False when a sign-in cannot start now, or when [origin] is signed in already and opens instead. */
+    private fun startsSignIn(origin: HttpUrl): Boolean {
+        if (busy || session != null && !adding) return false
+        if (session?.account?.origin == origin) {
             addDeployment(false)
-            return
+            return false
         }
-        choices.others.firstOrNull { it.origin == endpoints.origin }?.let {
+        choices.others.firstOrNull { it.origin == origin }?.let {
             select(it)
-            return
+            return false
         }
+        return true
+    }
+
+    /** Signs in with a pasted session token. [onFailure] gets the message for the token's field. */
+    fun paste(origin: HttpUrl, text: String, onFailure: (Int) -> Unit) {
+        val token = sessionToken(text) ?: return onFailure(R.string.token_invalid)
+        if (!startsSignIn(origin)) return
+        busy = true
+        viewModelScope.launch {
+            try {
+                // Unlike a new OAuth grant, the token is not revoked on a failure: the user can try it again.
+                activate(oauth.paste(origin, token), existing = false)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                onFailure(when {
+                    e is HttpFailure && e.status == 401 -> R.string.token_rejected
+                    e.deploymentUnreachable -> R.string.token_unreachable
+                    else -> R.string.sign_in_failed
+                })
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    fun begin(endpoints: Endpoints) {
+        if (!startsSignIn(endpoints.origin)) return
         busy = true
         resetSignInRecovery()
         viewModelScope.launch {
@@ -628,7 +661,7 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
                 try {
                     activate(account, existing = false)
                 } catch (e: Exception) {
-                    runCatching { oauth.revoke(account.revokeUrl, account.clientId, account.tokens.refresh) }
+                    runCatching { oauth.revoke(account.revokeUrl, account.clientId, account.tokens) }
                     throw e
                 }
             } catch (e: CancellationException) {

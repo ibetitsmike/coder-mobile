@@ -20,8 +20,8 @@ Enter the deployment’s canonical host or
 paste an HTTPS dashboard URL. After a short pause the app checks the origin's
 build information and OAuth metadata. It does not follow redirects or send
 the pasted path, query, or fragment. The app uses the same version policy as
-iOS: Coder v2.40.0 or newer, or a development build. The OAuth provider and
-dynamic client registration must be enabled.
+iOS: Coder v2.40.0 or newer, or a development build. Browser sign-in
+needs the OAuth provider and dynamic client registration to be enabled.
 
 Before you enter an address, the page lists the last five deployments you
 signed out of on this device. Tap one to use its address, or remove it from
@@ -35,6 +35,9 @@ origin you entered. If a proxy or tunnel exposes a deployment that advertises
 its issuer and all OAuth endpoints on one loopback origin, Android uses their
 paths on the entered origin instead. It rejects mixed origins. Android
 Keystore protects the key used to encrypt registrations and saved sessions.
+
+**Use a Session Token** is the backup, also for a deployment without OAuth.
+Open the token page, copy the token and paste it. Signing out revokes it.
 
 Tap the avatar in the chat list or **Settings > Switch deployment** to see
 saved deployments. Choose **Add Deployment** to connect to another one,

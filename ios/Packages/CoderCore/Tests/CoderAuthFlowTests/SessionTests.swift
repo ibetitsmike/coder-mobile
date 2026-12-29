@@ -3,6 +3,7 @@ import CoderAPI
 import CoderModels
 import CoderTestSupport
 import Foundation
+import Synchronization
 import Testing
 
 @Suite("Single-flight refresh (docs/02, docs/03 section 2.7)")
@@ -116,6 +117,75 @@ struct SignOutTests {
         let result = await service.signOut(localDeployment)
         #expect((try? result.get()) == nil)
         #expect(try service.vault.tokens(for: localDeployment) == nil)
+    }
+}
+
+@Suite("Pasted session tokens (DECISIONS O18)")
+struct PastedTokenTests {
+    let server = StubTransport()
+    let store = InMemorySecureStore()
+    let service: AuthService
+
+    init() {
+        let defaults = UserDefaults(suiteName: "coder-tests-\(UUID().uuidString)")!
+        service = AuthService(store: store, accounts: AccountDirectory(defaults: defaults), transport: server)
+    }
+
+    /// A new launch: the same Keychain, no live sessions.
+    private func relaunched() -> AuthService {
+        AuthService(store: store, accounts: service.accounts, transport: server)
+    }
+
+    @Test func aTokenIsRestoredWithoutAClientRegistration() async throws {
+        _ = try await service.signIn(pastedToken: "id-secret", on: localDeployment)
+        let restored = try #require(relaunched().restore(localDeployment))
+        #expect(try await restored.accessToken() == "id-secret")
+    }
+
+    @Test func aRejectedTokenEndsTheSessionWithoutARefresh() async throws {
+        try service.vault.setRegistration(sampleRegistration, for: localDeployment)
+        let expired = Atomic(0)
+        let session = try await service.signIn(pastedToken: "id-secret", on: localDeployment, onExpired: { expired.add(1, ordering: .relaxed) })
+        await #expect(throws: AuthFailure.sessionExpired) { try await session.refreshedToken(after: "id-secret") }
+        #expect(expired.load(ordering: .relaxed) == 1)
+        #expect(server.requests.isEmpty)
+        #expect(try service.vault.tokens(for: localDeployment) == nil)
+    }
+
+    @Test(arguments: [200, 401])
+    func signOutLogsTheTokenOutAndNeverSendsItToTheOAuthClient(status: Int) async throws {
+        try service.vault.setRegistration(sampleRegistration, for: localDeployment)
+        _ = try await service.signIn(pastedToken: "id-secret", on: localDeployment)
+        server.on("POST", "/api/v2/users/logout", status: status)
+        let result = await relaunched().signOut(localDeployment)
+        #expect((try? result.get()) != nil)
+        #expect(server.requests.map { $0.url?.path() } == ["/api/v2/users/logout"])
+        #expect(server.requests.first?.value(forHTTPHeaderField: "Authorization") == "Bearer id-secret")
+        #expect(try service.vault.tokens(for: localDeployment) == nil)
+    }
+
+    @Test func aFailedLogOutIsReportedAndStillDeletesTheToken() async throws {
+        _ = try await service.signIn(pastedToken: "id-secret", on: localDeployment)
+        server.on("POST", "/api/v2/users/logout", status: 500)
+        let result = await service.signOut(localDeployment)
+        #expect((try? result.get()) == nil)
+        #expect(try service.vault.tokens(for: localDeployment) == nil)
+    }
+
+    @Test func tokensStoredByAnOlderVersionAreNotPasted() throws {
+        let stored = Data(#"{"accessToken":"a","refreshToken":"r","scope":"coder:all"}"#.utf8)
+        #expect(try JSONDecoder().decode(TokenSet.self, from: stored).isPasted == false)
+    }
+
+    @Test(arguments: [
+        ("  id-secret\n", "id-secret"), ("", nil), (" \n", nil), ("two words", nil), ("tok\u{e9}n", nil),
+    ] as [(String, String?)])
+    func pastedTextIsTrimmedAndChecked(text: String, token: String?) {
+        #expect(SessionToken.parse(text) == token)
+    }
+
+    @Test func theTokenPageIsTheOneTheCLIOpens() {
+        #expect(SessionToken.pageURL(on: localDeployment).absoluteString == "http://127.0.0.1:3000/cli-auth")
     }
 }
 

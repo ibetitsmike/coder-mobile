@@ -46,7 +46,7 @@ public struct OnboardingFlowView: View {
     @ViewBuilder
     private var root: some View {
         if model.startsAtURL || branded {
-            DeploymentURLView(model: model.urlModel)
+            deploymentURL
                 .toolbar {
                     if let onCancel = model.onCancel {
                         ToolbarItem(placement: .cancellationAction) {
@@ -59,11 +59,15 @@ public struct OnboardingFlowView: View {
         }
     }
 
+    private var deploymentURL: some View {
+        DeploymentURLView(model: model.urlModel, onUseToken: model.tokenAddress == nil ? nil : { model.showToken() })
+    }
+
     @ViewBuilder
     private func destination(_ route: OnboardingFlowModel.Route) -> some View {
         switch route {
         case .deploymentURL:
-            DeploymentURLView(model: model.urlModel)
+            deploymentURL
         case .found:
             if let report = model.report {
                 DeploymentFoundView(
@@ -71,7 +75,19 @@ public struct OnboardingFlowView: View {
                     isSigningIn: model.isSigningIn,
                     errorMessage: model.signInError,
                     onSignIn: signIn,
-                    onUseDifferent: model.useDifferentDeployment
+                    onUseDifferent: model.useDifferentDeployment,
+                    onUseToken: model.showToken
+                )
+            }
+        case .token:
+            if let address = model.tokenAddress, let pageURL = model.tokenPageURL {
+                SessionTokenView(
+                    host: address.displayHost,
+                    pageURL: pageURL,
+                    isSigningIn: model.isSigningIn,
+                    errorMessage: model.tokenError,
+                    onSignIn: { token in Task { await model.signIn(token: token) } },
+                    onBack: { _ = model.path.popLast() }
                 )
             }
         case .ready:
