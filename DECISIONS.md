@@ -2781,3 +2781,27 @@ the origin.
 - Images and icons load without the token, as on Android. Only the content of a
   chat file, `/api/v2/chats/files/<UUID>`, gets it.
 - `coder-ios://chat/<id>` and `coder-ios://workspace/<id>` open only with a UUID.
+
+### P97 Android: limits for large and unusual data (2026-12-29)
+
+Each limit is far above what a real deployment or workspace needs.
+
+- **Files page:** one line of a workspace's answer may have 4 MiB, a whole answer
+  8 MiB. The longest real one, the names of 5,001 files, has under 2 MiB. More
+  ends the file session. A download stops as soon as the file gives more than the
+  size it had at the start. Before, it stopped after the last byte.
+- **Shared files:** the first 100 MiB of a share are always copied. After that the
+  copy goes on while the phone has more than 1 GiB free. Otherwise the app says
+  that it could not read the file. A share that the user leaves stops copying.
+- **Changed words in a diff:** the app stops marking words after 10 million steps
+  in one file, and the rest of the file shows without marks. At most two files
+  are worked out at once.
+- **Template parameters:** the app no longer tests a value against the template's
+  pattern. The server does that with each evaluation and reports the error on the
+  field, which holds the submit back as before. The minimum and maximum of a
+  number stay in the app. This changes the rule for the submit button above.
+- **Default schedule:** the list of the user's workspaces ends after 40 pages, which
+  is 1,000 workspaces.
+- **Times:** a workspace time outside the range of JavaScript's dates counts as no
+  time, as log lines do already.
+- **Skills:** front matter may have 32 levels and 64 KiB, the size limit of a skill.
