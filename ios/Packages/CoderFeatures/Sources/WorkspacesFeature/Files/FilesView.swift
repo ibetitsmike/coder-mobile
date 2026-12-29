@@ -12,6 +12,8 @@ struct FilesView: View {
     @State private var isVisible = false
     @State private var exportFile: ExportedFile?
     @State private var exportIsShare = false
+    @State private var newFolderText = ""
+    @State private var showsNewFolder = false
 
     init(model: FilesModel, isSupported: Bool, onClose: @escaping () -> Void) {
         self.model = model
@@ -21,12 +23,12 @@ struct FilesView: View {
 
     var body: some View {
         NavigationStack(path: $model.path) {
-            FilesFolderView(model: model, folder: model.root, isSupported: isSupported, onClose: onClose)
+            FilesFolderView(model: model, folder: model.root, isSupported: isSupported, onClose: onClose, onNewFolder: { newFolder(in: $0) })
                 .safeAreaInset(edge: .bottom) { transferBar }
                 .navigationDestination(for: FilesPage.self) { page in
                     switch page {
                     case .folder(let folder):
-                        FilesFolderView(model: model, folder: folder, isSupported: isSupported, onClose: onClose)
+                        FilesFolderView(model: model, folder: folder, isSupported: isSupported, onClose: onClose, onNewFolder: { newFolder(in: $0) })
                             .safeAreaInset(edge: .bottom) { transferBar }
                     case .file(let file):
                         FileView(model: model, file: file, onClose: onClose)
@@ -41,6 +43,45 @@ struct FilesView: View {
                     .ignoresSafeArea()
             } else {
                 FileExportPicker(url: file.url) { finish() }
+            }
+        }
+        .sheet(
+            item: Binding(
+                get: { model.editing.question },
+                set: { if $0 == nil { dismissDeleteQuestion() } }
+            ),
+            onDismiss: { dismissDeleteQuestion() }
+        ) { _ in
+            FileDeleteSheet(model: model)
+        }
+        .alert(L10n.string("files.newFolder"), isPresented: $showsNewFolder) {
+            TextField(L10n.string("files.folderName"), text: $newFolderText)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+            Button(L10n.string("files.create")) {
+                model.editing.createFolder(newFolderText)
+                if model.editing.newFolder?.error != nil {
+                    Task { showsNewFolder = true }
+                }
+            }
+            Button(L10n.string("files.cancel"), role: .cancel) {
+                model.editing.dismissFolder()
+            }
+        } message: {
+            if let error = model.editing.newFolder?.error {
+                Text(verbatim: changeFailureMessage(
+                    error, name: fileNameText(newFolderText), all: false
+                ))
+            }
+        }
+        .onChange(of: model.editing.newFolder?.isRunning) { _, running in
+            if running == false, model.editing.newFolder?.error != nil {
+                Task { showsNewFolder = true }
+            }
+        }
+        .onChange(of: model.editing.notice?.question.id, initial: true) { _, _ in
+            if let notice = model.editing.notice {
+                AccessibilityNotification.Announcement(noticeMessage(notice)).post()
             }
         }
         .onAppear {
@@ -94,6 +135,19 @@ struct FilesView: View {
     private func finish() {
         exportFile = nil
         model.fileTransfers?.finish()
+    }
+
+    private func dismissDeleteQuestion() {
+        if model.editing.question != nil {
+            model.editing.dismiss()
+        }
+    }
+
+    private func newFolder(in folder: Data) {
+        guard model.editing.newFolder?.isRunning != true else { return }
+        newFolderText = ""
+        model.editing.askFolder(folder)
+        showsNewFolder = true
     }
 }
 
@@ -211,6 +265,7 @@ private struct FilesFolderView: View {
     @Bindable var folder: FilesFolder
     let isSupported: Bool
     let onClose: () -> Void
+    let onNewFolder: (Data) -> Void
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
@@ -230,6 +285,19 @@ private struct FilesFolderView: View {
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 Button(role: .close, action: onClose)
+            }
+            if isSupported, folder.listing != nil {
+                ToolbarItem(placement: .primaryAction) {
+                    Menu {
+                        Button(L10n.string("files.newFolder"), systemImage: "folder.badge.plus") {
+                            if let listing = folder.listing {
+                                onNewFolder(listing.folder)
+                            }
+                        }
+                    } label: {
+                        Label(L10n.string("files.add"), systemImage: "plus")
+                    }
+                }
             }
         }
         .modifier(FilesTitleMenuModifier(
@@ -287,7 +355,8 @@ private struct FilesFolderView: View {
                   shown.entries.isEmpty,
                   !folder.isSearching,
                   folder.failure == nil,
-                  folder.searchFailure == nil {
+                  folder.searchFailure == nil,
+                  model.editing.notice == nil {
             list
                 .overlay {
                     ContentUnavailableView {
@@ -304,6 +373,9 @@ private struct FilesFolderView: View {
 
     private var list: some View {
         List {
+            if let notice = model.editing.notice {
+                noticeRow(notice)
+            }
             if let error = folder.failure ?? folder.searchFailure {
                 errorRow(error)
             }
@@ -345,6 +417,18 @@ private struct FilesFolderView: View {
         .listRowBackground(CoderColor.surfacePrimary)
     }
 
+    private func noticeRow(_ notice: FileEditing.Notice) -> some View {
+        HStack(spacing: CoderMetrics.space12) {
+            Text(verbatim: noticeMessage(notice))
+                .foregroundStyle(CoderColor.destructive)
+            Spacer(minLength: 0)
+            Button(L10n.string("files.dismiss")) {
+                model.editing.dismissNotice()
+            }
+        }
+        .listRowBackground(CoderColor.surfacePrimary)
+    }
+
     @ViewBuilder
     private func fileRow(_ entry: FileEntry, folder: Data) -> some View {
         let label = HStack(spacing: CoderMetrics.space12) {
@@ -381,16 +465,33 @@ private struct FilesFolderView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
-        if entry.kind == .folder || entry.kind == .file {
-            Button {
-                model.open(entry, in: folder)
-            } label: {
+        .accessibilityElement(children: .combine)
+        let row = Group {
+            if entry.kind == .folder || entry.kind == .file {
+                Button {
+                    model.open(entry, in: folder)
+                } label: {
+                    label
+                }
+                .buttonStyle(.plain)
+            } else {
                 label
             }
-            .buttonStyle(.plain)
-        } else {
-            label
         }
+        row
+            .contextMenu {
+                deleteButton(entry, folder: folder)
+            }
+            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                deleteButton(entry, folder: folder)
+            }
+    }
+
+    private func deleteButton(_ entry: FileEntry, folder: Data) -> some View {
+        Button(L10n.string("files.delete"), systemImage: "trash", role: .destructive) {
+            model.editing.ask(folder: folder, entry: entry)
+        }
+        .tint(CoderColor.destructive)
     }
 
     private func details(for entry: FileEntry) -> String {
@@ -405,6 +506,14 @@ private struct FilesFolderView: View {
             return L10n.string("files.cannotOpen")
         }
     }
+}
+
+private func noticeMessage(_ notice: FileEditing.Notice) -> String {
+    changeFailureMessage(
+        notice.error,
+        name: fileNameText(String(decoding: notice.question.name, as: UTF8.self)),
+        all: notice.question.all
+    )
 }
 
 private struct FilesTitleMenuModifier: ViewModifier {
