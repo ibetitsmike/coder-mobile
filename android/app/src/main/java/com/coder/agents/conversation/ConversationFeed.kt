@@ -938,8 +938,8 @@ internal class ConversationFeed(
         state.map(::revision)
             .combine(promptsAhead) { current, ahead -> current to ahead }
             .distinctUntilChanged()
-            .collectLatest { (current, _) ->
-                if (promptsAhead.value && current != null) {
+            .collectLatest { (current, ahead) ->
+                if (ahead && current != null) {
                     readPrompts(current)
                 } else promptsLock.withLock {
                     val cached = recentPrompts
