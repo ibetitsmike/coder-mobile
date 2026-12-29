@@ -362,16 +362,26 @@ public final class ComposerModel {
 
     // MARK: Hardware keyboard
 
-    /// Keeps the send key preference and the prompt history observed while
-    /// the page shows (`ChatPageContent.tsx:447-450`).
+    /// Keeps the send key preference observed while the page shows
+    /// (`ChatPageContent.tsx:447-450`).
     public func observeKeyboardQueries() async {
         let service = service
-        let promptsKey = QueryKey.chatPrompts(chatID: chatID)
         cache.observe(QueryDefinition(key: .preferenceSettings, fetch: service.getPreferences))
+        defer {
+            cache.release(.preferenceSettings)
+        }
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(3600))
+        }
+    }
+
+    /// Only the up arrow of a hardware keyboard uses the prompt history.
+    public func observePromptHistory() async {
+        let service = service
+        let promptsKey = QueryKey.chatPrompts(chatID: chatID)
         // PROMPTS_STALE_MS (`queries/chats.ts:1538`).
         cache.observe(QueryDefinition(key: promptsKey, options: QueryOptions(staleTime: .seconds(30)), fetch: service.getPrompts))
         defer {
-            cache.release(.preferenceSettings)
             cache.release(promptsKey)
         }
         while !Task.isCancelled {

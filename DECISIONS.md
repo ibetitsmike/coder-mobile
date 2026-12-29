@@ -2213,6 +2213,8 @@ Both apps follow #244. Android leads. The shared cases are in
   Workspaces tab starts too. It is offline after a failed retry without an HTTP
   answer, so a short drop changes nothing. The server closes that socket for a
   user without Agents, so for them only a start without a connection is noticed.
+- The web loads up to 500 earlier prompts with every chat. Only the up arrow of a
+  hardware keyboard uses them, so iOS loads them only while one is connected.
 - When the server can be reached again, iOS loads everything again that failed.
 - New workspace stays offline and says that creating one needs a connection.
 

@@ -156,8 +156,10 @@ struct ComposerKeyActionTests {
         let fixture = try ComposerFixture(prompts: { try served.response() })
         try await fixture.start()
         let observing = Task { await fixture.composer.observeKeyboardQueries() }
+        let history = Task { await fixture.composer.observePromptHistory() }
         defer {
             observing.cancel()
+            history.cancel()
             fixture.stop()
         }
         try await fixture.until { fixture.composer.keyContext.hasPromptHistory }
@@ -171,6 +173,28 @@ struct ComposerKeyActionTests {
         #expect(fixture.composer.text == "Run it again")
         #expect(press(fixture, .upArrow))
         #expect(fixture.composer.text == "Fix the test")
+    }
+
+    @Test func promptHistoryIsObservedOnlyWhenRequested() async throws {
+        let served = PromptsServer(["Fix the test"])
+        let fixture = try ComposerFixture(prompts: { try served.response() })
+        try await fixture.start()
+        defer { fixture.stop() }
+        fixture.cache.setData(.preferenceSettings, as: UserPreferenceSettings.self) { _ in
+            UserPreferenceSettings(
+                thinkingDisplayMode: .auto, shellToolDisplayMode: .auto, codeDiffDisplayMode: .auto,
+                agentChatSendShortcut: .enter
+            )
+        }
+        try await fixture.until { fixture.composer.sendShortcut == .enter }
+        let keyboard = Task { await fixture.composer.observeKeyboardQueries() }
+        defer { keyboard.cancel() }
+        for _ in 0..<50 { await Task.yield() }
+        #expect(served.requestCount == 0)
+        let history = Task { await fixture.composer.observePromptHistory() }
+        defer { history.cancel() }
+        try await fixture.until { fixture.composer.keyContext.hasPromptHistory }
+        #expect(served.requestCount == 1)
     }
 
     @Test func typingLeavesTheCycle() async throws {
@@ -208,8 +232,11 @@ struct ComposerKeyActionTests {
 private final class PromptsServer: @unchecked Sendable {
     private let lock = NSLock()
     private var stored: [String]
+    private var requests = 0
 
     init(_ texts: [String]) { stored = texts }
+
+    var requestCount: Int { lock.withLock { requests } }
 
     var texts: [String] {
         get { lock.withLock { stored } }
@@ -217,6 +244,7 @@ private final class PromptsServer: @unchecked Sendable {
     }
 
     func response() throws -> ChatPromptsResponse {
+        lock.withLock { requests += 1 }
         let json = try JSONSerialization.data(withJSONObject: [
             "prompts": texts.enumerated().map { ["id": $0.offset + 1, "text": $0.element] },
         ])

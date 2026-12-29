@@ -316,11 +316,12 @@ struct DemoModeTests {
             async let servers: Void = composer.observeMCPServers()
             async let workspaces: Void = composer.observeWorkspaceOptions()
             async let keyboard: Void = composer.observeKeyboardQueries()
+            async let history: Void = composer.observePromptHistory()
             async let entitlements: Void = panel.summary.observeEntitlements()
             async let cost: Void = panel.summary.observeCost()
             async let diff: Void = panel.git.observeRemoteDiff()
             async let ports: Void = panel.runPorts()
-            _ = await (catalog, setup, servers, workspaces, keyboard, entitlements, cost, diff, ports)
+            _ = await (catalog, setup, servers, workspaces, keyboard, history, entitlements, cost, diff, ports)
         })
         session.chatActions.checkShareAuthorization(organizationIDs: [chat.organizationID])
         await eventually("the panel's workspace") {
