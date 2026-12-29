@@ -2268,6 +2268,8 @@ are in `shared/files/README.md`, the shared cases in
 - Windows agents and workspaces without the needed tools get a sentence instead
   of a list.
 - The demo has no Files page, like it has no terminal.
+- The Files row is in the agent's card above Startup logs. Below all apps and
+  ports it was not found. It hides when the template turned the web terminal off.
 
 **When transfers are off**
 
@@ -2314,8 +2316,6 @@ are in `shared/files/README.md`, the shared cases in
 iOS has the read only page. Upload, new folder and delete follow. It differs in
 these points:
 
-- The Files row is in the agent's card above Startup logs. Below all apps and
-  ports in Open it was not found.
 - Each folder is a screen of its own, so the back swipe works. The title's menu
   has the parent folders.
 - The session ends as soon as the app goes to the background, because iOS stops
@@ -2605,6 +2605,8 @@ stay. Their buttons then did nothing. They follow P55 now:
   web), which can take minutes. A WorkManager job with IDs only does it, and the
   notification says "Retrying the build." When the app opens meanwhile, the job
   finishes the retry. When the process ends, the job or the app goes on.
+- A tap that was accepted goes on when the app opens and clears its old
+  notifications. Then the result shows only in the app.
 - Stop needs only that the agent still works. It no longer compares when the
   chat last changed, because the app does not know that off the screen.
 - An answer goes out only to the same single question. When it is closed or
