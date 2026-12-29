@@ -6,6 +6,7 @@ import SwiftUI
 public struct AutomationPageView: View {
     let feed: AutomationFeed
     let acts: AutomationActs
+    @Bindable var forms: AutomationForms
     @State private var model: AutomationPageModel
     let ref: AutomationRef
     let userID: String
@@ -18,6 +19,7 @@ public struct AutomationPageView: View {
     public init(
         feed: AutomationFeed,
         acts: AutomationActs,
+        forms: AutomationForms,
         ref: AutomationRef,
         known: Automation?,
         userID: String,
@@ -26,6 +28,7 @@ public struct AutomationPageView: View {
     ) {
         self.feed = feed
         self.acts = acts
+        self.forms = forms
         self.ref = ref
         _model = State(initialValue: AutomationPageModel(ref: ref, known: known, service: feed.service))
         self.userID = userID
@@ -129,7 +132,15 @@ public struct AutomationPageView: View {
                             .accessibilityLabel(texts.progress(act))
                     } else {
                         Menu {
-                            AutomationActionButtons(rows: actionRows(automation)) { act in
+                            let editReason = AutomationActionRow.editReason(
+                                for: automation, access: feed.access(for: automation),
+                                accessFailed: feed.accessFailed, userID: userID,
+                                isOffline: isOffline, isBusy: feed.busy.contains(ref)
+                            )
+                            AutomationActionButtons(
+                                rows: actionRows(automation), editReason: editReason,
+                                onEdit: { forms.edit(automation) }
+                            ) { act in
                                 choose(act, automation)
                             }
                         } label: {
@@ -189,7 +200,7 @@ public struct AutomationPageView: View {
             accessFailed: feed.accessFailed,
             userID: userID,
             isOffline: isOffline,
-            running: acts.running[ref]
+            isBusy: feed.busy.contains(ref)
         )
     }
 

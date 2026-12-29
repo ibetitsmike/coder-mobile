@@ -130,6 +130,41 @@ struct AutomationRequestTests {
             #expect(actions.canDelete == testCase.delete, comment)
         }
     }
+
+    @Test("Create and edit automation requests")
+    func createAndEdit() {
+        let body: [String: JSONValue] = ["name": .string("New"), "project_id": .null]
+        expectGolden(
+            API.createAutomation(organizationID: organizationID, body: body),
+            method: "POST",
+            url: "\(base)\(automationPath)",
+            body: #"{"name":"New","project_id":null}"#
+        )
+        expectGolden(
+            API.editAutomation(organizationID: organizationID, id: automationID, body: ["name": .string("New")]),
+            method: "PATCH",
+            url: "\(base)\(automationPath)/\(automationID)",
+            body: #"{"name":"New"}"#
+        )
+    }
+
+    @Test("Create automation permission checks")
+    func createPermissions() throws {
+        let request = AuthorizationRequest.createAutomations(
+            organizationIDs: ["o1", "o2", "o1"],
+            userID: "u1"
+        )
+        #expect(request.checks.count == 2)
+        for organization in ["o1", "o2"] {
+            let check = try #require(request.checks["u1:\(organization):create"])
+            #expect(check.action == .create)
+            #expect(check.object == AuthorizationObject(
+                resourceType: .chatAutomation,
+                ownerID: "u1",
+                organizationID: organization
+            ))
+        }
+    }
 }
 
 private struct AutomationAccessContract: Decodable {

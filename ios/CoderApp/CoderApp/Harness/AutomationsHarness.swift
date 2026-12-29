@@ -7,11 +7,16 @@ import SwiftUI
 
 private actor AutomationHarnessRows {
     private var rows: [[String: Any]]
+    private var createCalls = 0
+    private let failFirstCreate: Bool
+    private let invalidCreate: Bool
 
-    init(data: [Data]) {
+    init(data: [Data], failFirstCreate: Bool = false, invalidCreate: Bool = false) {
         self.rows = data.map {
             try! JSONSerialization.jsonObject(with: $0) as! [String: Any]
         }
+        self.failFirstCreate = failFirstCreate
+        self.invalidCreate = invalidCreate
     }
 
     func list(_ organizationID: String) -> [Automation] {
@@ -37,6 +42,49 @@ private actor AutomationHarnessRows {
         rows.removeAll { matches($0, ref) }
     }
 
+    func create(_ organizationID: String, _ body: [String: JSONValue], ownerID: String) throws -> Automation {
+        createCalls += 1
+        if failFirstCreate, createCalls == 1 {
+            throw APIError.transport(code: NSURLErrorNetworkConnectionLost, description: "")
+        }
+        if invalidCreate {
+            throw APIError.http(
+                status: 400,
+                response: APIErrorResponse(
+                    message: "Validation failed.",
+                    validations: [ValidationError(
+                        field: "schedule_cron", detail: "The runs are less than five minutes apart."
+                    )]
+                ),
+                body: nil
+            )
+        }
+        var row: [String: Any] = [
+            "id": UUID().uuidString,
+            "organization_id": organizationID,
+            "owner_id": ownerID,
+            "owner": ["id": ownerID, "username": "jordan", "name": "Jordan Lee"],
+            "kind": "schedule",
+            "enabled": true,
+        ]
+        try row.merge(object(body)) { _, new in new }
+        rows.append(row)
+        return decode(row)
+    }
+
+    func edit(_ ref: AutomationRef, _ body: [String: JSONValue]) throws -> Automation {
+        guard let index = rows.firstIndex(where: { matches($0, ref) }) else {
+            throw APIError.http(status: 404, response: nil, body: nil)
+        }
+        try rows[index].merge(object(body)) { _, new in new }
+        return decode(rows[index])
+    }
+
+    private func object(_ body: [String: JSONValue]) throws -> [String: Any] {
+        let data = try JSONEncoder().encode(JSONValue.object(body))
+        return try JSONSerialization.jsonObject(with: data) as! [String: Any]
+    }
+
     private func matches(_ row: [String: Any], _ ref: AutomationRef) -> Bool {
         row["id"] as? String == ref.id && row["organization_id"] as? String == ref.organizationID
     }
@@ -54,11 +102,13 @@ enum AutomationsHarness {
         "Debug-Automations-Failed", "Debug-Automations-Unavailable", "Debug-Automations-Offline",
         "Debug-Automations-Page", "Debug-Automations-PageEvent", "Debug-Automations-PageGone",
         "Debug-Automations-Actions", "Debug-Automations-RunLost", "Debug-Automations-NoAccess",
+        "Debug-Automations-New", "Debug-Automations-Edit", "Debug-Automations-CreateLost",
+        "Debug-Automations-CreateInvalid",
     ]
 
     private enum Fixture {
         case row, list, empty, failed, unavailable, offline, page, pageEvent, pageGone
-        case actions, runLost, noAccess
+        case actions, runLost, noAccess, newForm, editForm, createLost, createInvalid
     }
     private nonisolated static let fixtures: [String: Fixture] = [
         "Debug-Automations-Row": .row, "Debug-Automations": .list,
@@ -67,6 +117,8 @@ enum AutomationsHarness {
         "Debug-Automations-Page": .page, "Debug-Automations-PageEvent": .pageEvent,
         "Debug-Automations-PageGone": .pageGone, "Debug-Automations-Actions": .actions,
         "Debug-Automations-RunLost": .runLost, "Debug-Automations-NoAccess": .noAccess,
+        "Debug-Automations-New": .newForm, "Debug-Automations-Edit": .editForm,
+        "Debug-Automations-CreateLost": .createLost, "Debug-Automations-CreateInvalid": .createInvalid,
     ]
 
     private static let rowID = "Debug-Automations-Row"
@@ -154,15 +206,46 @@ enum AutomationsHarness {
         let rowObjects = Self.rowObjects(now: now)
         let rows = rowObjects.map { AgentsHarness.decode(Automation.self, $0) }
         let rowData = rowObjects.map { try! JSONSerialization.data(withJSONObject: $0) }
-        let changedRows = AutomationHarnessRows(data: rowData)
+        let changedRows = AutomationHarnessRows(
+            data: rowData, failFirstCreate: fixture == .createLost,
+            invalidCreate: fixture == .createInvalid
+        )
         let acceptedRun = AgentsHarness.decode(AutomationRun.self, [
             "at": AgentsHarness.stamp(now), "outcome": "accepted", "reason": "", "chat_id": chatID,
         ])
         let organizations = Self.organizations(now: now)
         let isPage = fixture == .page || fixture == .pageEvent || fixture == .pageGone
-            || fixture == .runLost || fixture == .noAccess
+            || fixture == .runLost || fixture == .noAccess || fixture == .editForm
         let pageRow = fixture == .pageEvent ? rows[4] : rows[0]
         let platformOrganizationID = platformID
+        let models = [
+            ModelSelectorOption(
+                id: modelID, provider: "anthropic", providerID: "anthropic",
+                model: "claude-sonnet", displayName: "Sonnet 5.5"
+            ),
+            ModelSelectorOption(
+                id: "0d000000-0000-4000-8000-000000000002", provider: "anthropic", providerID: "anthropic",
+                model: "claude-haiku", displayName: "Haiku 4.5"
+            ),
+        ]
+        let project = AgentsHarness.decode(ChatProject.self, [
+            "id": projectID, "organization_id": coderID, "owner_id": userID, "name": "Mobile",
+            "description": "", "icon": "", "limit_templates": false, "templates": [],
+            "hidden_template_count": 0, "created_at": AgentsHarness.stamp(now),
+            "updated_at": AgentsHarness.stamp(now),
+            "permissions": ["update": true, "delete": true, "share": true],
+        ])
+        let chats = [
+            (chatID, "Release notes"),
+            ("0c000000-0000-4000-8000-000000000002", "Morning summary"),
+            ("0c000000-0000-4000-8000-000000000003", "Nightly build"),
+        ].map { id, title in
+            var chat = AgentsHarness.chat(1, title, status: "waiting", ago: 0, now: now, extra: [:])
+            chat.id = id
+            chat.organizationID = coderID
+            chat.ownerID = userID
+            return chat
+        }
         let service = AutomationsService(
             organizations: { organizations },
             list: { organizationID, _ in
@@ -198,14 +281,28 @@ enum AutomationsHarness {
             delete: { ref in
                 if fixture == .actions { await changedRows.delete(ref) }
             },
+            create: { organizationID, body in
+                try await changedRows.create(organizationID, body, ownerID: userID)
+            },
+            edit: { ref, body in try await changedRows.edit(ref, body) },
             modelName: { _, _ in "Sonnet 5.5" },
-            projectName: { _ in "Mobile" }
+            projectName: { _ in "Mobile" },
+            canCreate: { ids in Set(ids) },
+            models: { _ in models },
+            projects: { [project] },
+            chats: { _, _ in chats }
         )
         let feed = AutomationFeed(service: service)
         let acts = AutomationActs(feed: feed)
+        let forms = AutomationForms(feed: feed, acts: acts, userID: userID)
+        if fixture == .editForm {
+            forms.edit(pageRow)
+        } else if fixture == .newForm || fixture == .createLost || fixture == .createInvalid {
+            forms.create()
+        }
         let makePage = { (ref: AutomationRef, known: Automation?) -> AutomationPageView in
             AutomationPageView(
-                feed: feed, acts: acts, ref: ref, known: known, userID: userID,
+                feed: feed, acts: acts, forms: forms, ref: ref, known: known, userID: userID,
                 isOffline: fixture == .offline, onOpenChat: { _ in }
             )
         }
@@ -214,14 +311,14 @@ enum AutomationsHarness {
                 return AnyView(makePage(pageRow.ref, fixture == .pageGone ? nil : pageRow))
             }
             return AnyView(AutomationsListView(
-                feed: feed, acts: acts, userID: userID, isOffline: fixture == .offline,
+                feed: feed, acts: acts, forms: forms, userID: userID, isOffline: fixture == .offline,
                 onOpenChat: { _ in }
             ) { ref, known in makePage(ref, known) })
         }
         return AnyView(HarnessSettings(
             route: id == rowID ? nil : .automations,
             automations: automations
-        ).task {
+        ).automationFormSheet(forms: forms, isOffline: fixture == .offline).task {
             if id == rowID || isPage { await feed.refresh() }
         })
     }

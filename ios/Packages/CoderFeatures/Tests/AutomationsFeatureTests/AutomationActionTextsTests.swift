@@ -74,17 +74,17 @@ struct AutomationActionTextsTests {
         for (name, automation, access, failed, offline, running, expected) in cases {
             let rows = AutomationActionRow.rows(
                 for: automation, access: access, accessFailed: failed, userID: actionTextUserID,
-                isOffline: offline, running: running
+                isOffline: offline, isBusy: running != nil
             )
             #expect(rows.map(\.reason) == expected, Comment(rawValue: name))
         }
         let enabledRows = AutomationActionRow.rows(
             for: enabled, access: all, accessFailed: false, userID: actionTextUserID,
-            isOffline: false, running: nil
+            isOffline: false, isBusy: false
         )
         let pausedRows = AutomationActionRow.rows(
             for: paused, access: all, accessFailed: false, userID: actionTextUserID,
-            isOffline: false, running: nil
+            isOffline: false, isBusy: false
         )
         #expect(enabledRows.map(\.act) == [.run, .pause, .delete])
         #expect(pausedRows.map(\.act) == [.run, .resume, .delete])

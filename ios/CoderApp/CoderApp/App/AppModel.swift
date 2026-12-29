@@ -196,7 +196,7 @@ final class SignedInSession: Identifiable {
         defaultSchedule = DefaultScheduleModel(
             service: DefaultScheduleService.live(client: client), timeZone: WorkspaceScheduleModel.deviceTimeZone
         )
-        automations = AutomationFeed(service: AutomationsService.live(client: client))
+        automations = AutomationFeed(service: AutomationsService.live(client: client, userID: account.userID))
         automationActs = AutomationActs(feed: automations)
         let chatActions = ChatActionsModel(
             cache: cache,
@@ -458,7 +458,7 @@ final class AppModel {
 
     let auth: AuthService
     @ObservationIgnored private(set) var copies: CopyAccess?
-    private let defaults: UserDefaults
+    let defaults: UserDefaults
     private let shareInbox: ShareInbox?
 
     /// The app's one model, which App Intents reach too: Siri can run one
@@ -947,6 +947,7 @@ final class AppModel {
         AttachmentCache.purge(deployment: account.deployment.rawValue, userID: account.userID)
         AppPreviewDataStore.purge(deployment: account.deployment.rawValue, userID: account.userID)
         ProxyChoiceStore.purge(deployment: account.deployment.rawValue)
+        AutomationDraftStore.purge(account, defaults: defaults)
         defaults.removeObject(forKey: SignedInSession.createsWorkspacesKey(account))
     }
 

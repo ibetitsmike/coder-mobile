@@ -10,6 +10,7 @@ public enum AutomationActResult: Hashable, Sendable {
     case ran(AutomationRun), seenRun(AutomationRun), mayHaveRun
     case did(AutomationAct)
     case notDone(AutomationAct, message: String?, detail: String?)
+    case savedWithout(missing: Set<AutomationField>, isPaused: Bool)
     case stillAs(AutomationAct), lost(AutomationAct), gone, unavailable
 }
 
@@ -35,14 +36,29 @@ public final class AutomationActs {
         reports[ref] = nil
     }
 
+    public func reportSaved(
+        _ automation: Automation, missing: Set<AutomationField>, isPaused: Bool
+    ) {
+        let ref = automation.ref
+        if missing.isEmpty && !isPaused {
+            reports[ref] = nil
+        } else {
+            reports[ref] = AutomationReport(
+                name: automation.name,
+                result: .savedWithout(missing: missing, isPaused: isPaused)
+            )
+        }
+    }
+
     public func start(_ automation: Automation, _ act: AutomationAct) {
         let ref = automation.ref
-        guard running[ref] == nil else { return }
+        guard feed.begin(ref) else { return }
         running[ref] = act
         reports[ref] = nil
         Task {
             await perform(automation, act)
             running[ref] = nil
+            feed.end(ref)
             await feed.refresh()
         }
     }
@@ -84,7 +100,9 @@ public final class AutomationActs {
     private func rejected(
         _ automation: Automation, _ act: AutomationAct, _ error: APIError, status: Int
     ) async -> AutomationActResult {
-        if status == 403 { feed.forgetAccess(of: automation) }
+        if status == 403 {
+            feed.forgetAccess(ownerID: automation.ownerID, organizationID: automation.organizationID)
+        }
         let notDone = AutomationActResult.notDone(act, message: error.message, detail: error.detail)
         guard let found = try? await feed.service.find(automation.ref) else {
             return status == 404 ? .lost(act) : notDone

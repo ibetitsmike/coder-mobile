@@ -20,7 +20,7 @@ public enum Weekday: String, CaseIterable, Codable, Hashable, Sendable {
     public static let workweek: Set<Weekday> = [.monday, .tuesday, .wednesday, .thursday, .friday]
 }
 
-public struct ClockTime: Hashable, Sendable {
+public struct ClockTime: Codable, Hashable, Sendable {
     public var hour: Int
     public var minute: Int
     public init(hour: Int, minute: Int) {
@@ -66,12 +66,13 @@ public struct AutostartForm: Hashable, Sendable {
     }
     public var schedule: String {
         guard isOn, let time else { return "" }
+        return String(format: "CRON_TZ=%@ %02d %02d * * %@", timeZone, time.minute, time.hour, Self.dayField(days))
+    }
+    static func dayField(_ days: Set<Weekday>) -> String {
         let cronDays = days.map(\.cronNumber).sorted()
-        let picked: String
-        if cronDays == Array(0...6) { picked = "*" }
-        else if cronDays == Array(1...5) { picked = "1-5" }
-        else { picked = cronDays.map(String.init).joined(separator: ",") }
-        return String(format: "CRON_TZ=%@ %02d %02d * * %@", timeZone, time.minute, time.hour, picked)
+        if cronDays == Array(0...6) { return "*" }
+        if cronDays == Array(1...5) { return "1-5" }
+        return cronDays.map(String.init).joined(separator: ",")
     }
     public static func suggested(days allowed: Set<Weekday>, timeZone: String) -> AutostartForm {
         AutostartForm(isOn: true, days: Weekday.workweek.intersection(allowed), time: ClockTime(hour: 9, minute: 30), timeZone: timeZone)

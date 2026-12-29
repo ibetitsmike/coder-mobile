@@ -43,6 +43,29 @@ extension API {
         )
     }
 
+    public static func createAutomation(
+        organizationID: String,
+        body: [String: JSONValue]
+    ) -> APIRequest<Automation> {
+        APIRequest.json(
+            .post,
+            "/api/experimental/organizations/\(organizationID)/chats/automations",
+            body: body
+        )
+    }
+
+    public static func editAutomation(
+        organizationID: String,
+        id: String,
+        body: [String: JSONValue]
+    ) -> APIRequest<Automation> {
+        APIRequest.json(
+            .patch,
+            "/api/experimental/organizations/\(organizationID)/chats/automations/\(id)",
+            body: body
+        )
+    }
+
     public static func setAutomationEnabled(
         organizationID: String,
         id: String,
@@ -72,6 +95,25 @@ extension API {
 }
 
 extension AuthorizationRequest {
+    public static func createAutomations(
+        organizationIDs: [String],
+        userID: String
+    ) -> AuthorizationRequest {
+        var checks: [String: AuthorizationCheck] = [:]
+        for organizationID in organizationIDs {
+            let object = AuthorizationObject(
+                resourceType: .chatAutomation,
+                ownerID: userID,
+                organizationID: organizationID
+            )
+            checks["\(userID):\(organizationID):create"] = AuthorizationCheck(
+                object: object,
+                action: .create
+            )
+        }
+        return AuthorizationRequest(checks: checks)
+    }
+
     public static func automationPermissions(_ automations: [Automation]) -> AuthorizationRequest {
         var objects: [String: AuthorizationObject] = [:]
         for automation in automations {
