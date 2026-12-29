@@ -2514,8 +2514,16 @@ commit. Android leads. The shared cases are in
 
 **iOS (2026-12-29)**
 
-- iOS follows in steps. The list and the page come first and only show things.
-  Run now, pause, delete, the form and the chat overview follow.
+- iOS follows in steps. The list, the page and the actions are there. The form
+  and the chat overview follow.
+- The actions are in a menu on the page and in the menu of a long press on a
+  row. Delete is also a swipe. An action that is off shows its reason there.
+- The result stays above the page and above the list until it is dismissed or
+  the next action on this automation starts. After a delete the page closes.
+- An action goes on when its page is left. Another account has its own actions
+  and never sees the result.
+- The warning about a run that may have started is not kept over a restart of
+  the app.
 - Until then the list says "Your automations will appear here." and offers
   nothing to create one.
 - `*/1` shows as "Every minute".
