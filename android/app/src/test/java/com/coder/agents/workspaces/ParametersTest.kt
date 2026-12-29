@@ -105,9 +105,6 @@ class ParametersTest {
         assertFalse(many.accepts("""["vim"]"""))
         val number = FormParameter("n", "n", ParameterControl.Number, "number", min = 1, max = 8)
         assertEquals(listOf(true, false, false, true), listOf("8", "9", "", "abc").map(number::passes))
-        val text = FormParameter("s", "s", ParameterControl.Text, regex = "^[a-z]+$")
-        assertEquals(listOf(true, false, true), listOf("abc", "A1", "").map(text::passes))
-        assertTrue(text.copy(regex = "(").passes("anything"))
     }
 
     @Test fun `the form starts from the build's values where they still apply`() = runTest(dispatcher) {
@@ -186,6 +183,21 @@ class ParametersTest {
         val blocked = controller().opened()
         assertTrue(blocked.blocked)
         assertFalse(blocked.canSubmit)
+    }
+
+    @Test fun `a string diagnostic error cannot be submitted`() = runTest(dispatcher) {
+        evaluate = { inputs ->
+            val answer = JSONObject(echo(inputs))
+            val memory = answer.getJSONArray("parameters").getJSONObject(3)
+            memory.put("diagnostics", org.json.JSONArray().put(
+                JSONObject().put("severity", "error").put("summary", "Bad pattern")))
+            answer.toString()
+        }
+        val controller = controller()
+        val form = controller.opened()
+        assertEquals("Bad pattern", form.parameters.first { it.name == "memory" }.problems.single().summary)
+        assertFalse(form.canSubmit)
+        assertNull(controller.submitParameters(form, restart = false))
     }
 
     @Test fun `tags split at commas without blanks or repeats`() = runTest(dispatcher) {
