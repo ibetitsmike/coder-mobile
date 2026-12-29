@@ -38,6 +38,21 @@ struct ChatDecodingTests {
         #expect(throws: DecodingError.self) { try WireJSON.decoder.decode(Chat.self, from: JSONEncoder().encode(object)) }
     }
 
+    @Test("Automation id decodes a value and treats null and missing as nil")
+    func automationID() throws {
+        var object = try JSONDecoder().decode([String: JSONValue].self, from: Fixture.data("chat", "no-children"))
+        func decode() throws -> Chat {
+            try WireJSON.decoder.decode(Chat.self, from: JSONEncoder().encode(object))
+        }
+
+        object["automation_id"] = .string("automation-1")
+        #expect(try decode().automationID == "automation-1")
+        object["automation_id"] = .null
+        #expect(try decode().automationID == nil)
+        object["automation_id"] = nil
+        #expect(try decode().automationID == nil)
+    }
+
     @Test("Unknown enum values and extra fields decode")
     func forwardCompatible() throws {
         var object = try JSONDecoder().decode([String: JSONValue].self, from: Fixture.data("chat", "no-children"))

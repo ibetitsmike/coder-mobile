@@ -9,24 +9,52 @@ import SwiftUI
 /// collapsed so a 13-inch iPad in landscape is wide enough for it.
 @MainActor
 enum OverviewHarness {
-    nonisolated static let screenIDs = ["Overview-Card", "Overview-Empty", "Overview-Loading", "Overview-Sidebar"]
+    nonisolated static let screenIDs = ["Overview-Card", "Overview-AutomationsFailed", "Overview-Empty", "Overview-Loading", "Overview-Sidebar"]
 
     struct Fixture {
         let panel: ChatPanelModel
         let conversation: any ChatOverviewConversation
         let showsSidebar: Bool
+        let automations: ChatOverviewAutomations?
     }
 
     static func screen(_ id: String) -> AnyView? {
         let fixture: Fixture
         switch id {
-        case "Overview-Card": fixture = Fixture(panel: panel(.full), conversation: conversation(full: true), showsSidebar: false)
-        case "Overview-Empty": fixture = Fixture(panel: panel(.empty), conversation: conversation(full: false), showsSidebar: false)
-        case "Overview-Loading": fixture = Fixture(panel: panel(.loading), conversation: conversation(full: false), showsSidebar: false)
-        case "Overview-Sidebar": fixture = Fixture(panel: panel(.full), conversation: conversation(full: true), showsSidebar: true)
+        case "Overview-Card":
+            fixture = Fixture(
+                panel: panel(.full), conversation: conversation(full: true), showsSidebar: false,
+                automations: cardAutomations()
+            )
+        case "Overview-AutomationsFailed":
+            fixture = Fixture(
+                panel: panel(.full), conversation: conversation(full: true), showsSidebar: false,
+                automations: failedAutomations()
+            )
+        case "Overview-Empty":
+            fixture = Fixture(panel: panel(.empty), conversation: conversation(full: false), showsSidebar: false, automations: nil)
+        case "Overview-Loading":
+            fixture = Fixture(panel: panel(.loading), conversation: conversation(full: false), showsSidebar: false, automations: nil)
+        case "Overview-Sidebar":
+            fixture = Fixture(panel: panel(.full), conversation: conversation(full: true), showsSidebar: true, automations: nil)
         default: return nil
         }
         return AnyView(HarnessRegular(variant: .overview, overview: fixture))
+    }
+
+    private static func cardAutomations() -> ChatOverviewAutomations {
+        ChatOverviewAutomations(
+            rows: [
+                .init(id: "nightly-triage", name: "Nightly triage", isScheduled: true, isPaused: false, createdChat: true),
+                .init(id: "new-issues", name: "New issues", isScheduled: false, isPaused: false, createdChat: false),
+                .init(id: "release-notes", name: "Release notes", isScheduled: true, isPaused: true, createdChat: false),
+            ],
+            failed: false, isLoading: false, retry: {}, open: { _ in }
+        )
+    }
+
+    private static func failedAutomations() -> ChatOverviewAutomations {
+        ChatOverviewAutomations(rows: [], failed: true, isLoading: false, retry: {}, open: { _ in })
     }
 
     private enum Content { case full, empty, loading }

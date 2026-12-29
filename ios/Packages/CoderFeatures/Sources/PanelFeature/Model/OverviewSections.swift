@@ -1,6 +1,7 @@
 import Foundation
 
 enum OverviewSection: String, CaseIterable, Codable, Sendable {
+    case automations
     case repositories
     case branches = "pull_requests"
     case subagents

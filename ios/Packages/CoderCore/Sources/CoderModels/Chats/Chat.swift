@@ -16,6 +16,7 @@ public struct Chat: Codable, Hashable, Sendable, Identifiable {
     public var buildID: String?
     public var agentID: String?
     public var parentChatID: String?
+    public var automationID: String?
     public var rootChatID: String?
     public var lastModelConfigID: String
     public var lastReasoningEffort: String?
@@ -56,6 +57,7 @@ public struct Chat: Codable, Hashable, Sendable, Identifiable {
         case buildID = "build_id"
         case agentID = "agent_id"
         case parentChatID = "parent_chat_id"
+        case automationID = "automation_id"
         case rootChatID = "root_chat_id"
         case lastModelConfigID = "last_model_config_id"
         case lastReasoningEffort = "last_reasoning_effort"

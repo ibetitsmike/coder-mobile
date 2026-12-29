@@ -2,10 +2,9 @@
 import PackageDescription
 
 // Feature packages depend on core packages, never on each other (docs/02),
-// except PortsFeature and AutomationsFeature. PortsFeature is the Ports sheet
-// both the workspace detail screen and the chat pill present (DECISIONS P24),
-// and the workspace proxy region that they, the terminal and Settings share.
-// AutomationsFeature is used by Settings and the chat overview.
+// except PortsFeature: the Ports sheet both the workspace detail screen and
+// the chat pill present (DECISIONS P24), and the workspace proxy region that
+// they, the terminal and Settings share.
 let core: [Target.Dependency] = [
     .product(name: "CoderModels", package: "CoderCore"),
     .product(name: "CoderAPI", package: "CoderCore"),

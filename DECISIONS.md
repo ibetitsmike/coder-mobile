@@ -2537,8 +2537,9 @@ commit. Android leads. The shared cases are in
 
 **iOS (2026-12-29)**
 
-- iOS follows in steps. The list, the page, the actions and the form are there.
-  The chat overview follows.
+- From the chat overview the page opens on top of the chat, in the Agents tab and
+  not in Settings. The compact sheet closes first. The automations are read with
+  the chat, when the overview opens and after Back from the page.
 - The actions are in a menu on the page and in the menu of a long press on a
   row. Delete is also a swipe. An action that is off shows its reason there.
 - The result stays above the page and above the list until it is dismissed or

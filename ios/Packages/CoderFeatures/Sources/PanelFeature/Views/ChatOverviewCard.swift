@@ -28,6 +28,7 @@ extension ChatOverviewConversation {
 struct InspectorOverview: View {
     let panel: ChatPanelModel
     let conversation: (any ChatOverviewConversation)?
+    let automations: ChatOverviewAutomations?
     let onOpenChat: ((String) -> Void)?
     let onViewWorkspace: ((Workspace) -> Void)?
     let attachmentBrowser: AnyView?
@@ -50,7 +51,8 @@ struct InspectorOverview: View {
             lastKnownRoots: panel.git.watcher.lastKnownRoots,
             statusOverrides: conversation?.subagentStatusOverrides ?? [:],
             attachments: conversation?.overviewAttachments ?? [],
-            attachmentsFailed: conversation?.earlierAttachmentsFailed == true
+            attachmentsFailed: conversation?.earlierAttachmentsFailed == true,
+            showsAutomations: automations.map { !$0.rows.isEmpty || $0.failed } ?? false
         )
         let stored = preferences?.overviewSectionOrder
         let order = OverviewSection.resolve(stored ?? [])
@@ -97,10 +99,14 @@ struct InspectorOverview: View {
         .onChange(of: panel.chatID, initial: true) {
             collapsed = storage?.collapsed(for: panel.chatID) ?? [.branches]
         }
+        .task(id: panel.chatID) {
+            automations?.retry()
+        }
     }
 
     private func title(_ section: OverviewSection, overview: ChatOverview) -> String {
         switch section {
+        case .automations: return section.name
         case .branches: return "\(overview.branches.title) · \(overview.branches.summary)"
         case .subagents: return overview.subagentsTitle
         case .attachments:
@@ -117,6 +123,30 @@ struct InspectorOverview: View {
     @ViewBuilder
     private func content(_ section: OverviewSection, overview: ChatOverview) -> some View {
         switch section {
+        case .automations:
+            if let automations {
+                rows(.automations, items: automations.rows) { row in
+                    OverviewRow(
+                        icon: .symbol(row.isScheduled ? "clock" : "bolt"),
+                        label: row.name,
+                        subtitle: row.createdChat ? L10n.string("overview.automations.created") : nil,
+                        detail: row.isPaused ? AnyView(
+                            Text(L10n.string("overview.automations.paused"))
+                                .coderTextStyle(.caption)
+                                .foregroundStyle(CoderColor.warning)
+                        ) : nil,
+                        action: { automations.open(row.id) }
+                    )
+                }
+                if automations.failed {
+                    Text(L10n.string("overview.automations.failed")).surfaceListRow()
+                    Button(L10n.string("overview.automations.retry")) {
+                        automations.retry()
+                    }
+                    .disabled(automations.isLoading)
+                    .surfaceListRow()
+                }
+            }
         case .repositories:
             rows(.repositories, items: overview.repos, render: repoRow)
         case .branches:
@@ -235,6 +265,7 @@ struct InspectorOverview: View {
 private extension OverviewSection {
     var name: String {
         switch self {
+        case .automations: L10n.string("overview.automations")
         case .repositories: L10n.string("overview.repositories")
         case .branches: L10n.string("overview.branches")
         case .subagents: L10n.string("overview.subagents")

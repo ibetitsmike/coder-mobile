@@ -190,18 +190,25 @@ struct ChatOverviewTests {
     }
 
     @Test func sectionOrderIgnoresUnknownAndDuplicateIDsAndFillsInMissingOnes() {
-        #expect(OverviewSection.resolve([]) == [.repositories, .branches, .subagents, .attachments])
+        #expect(OverviewSection.resolve([]) == [.automations, .repositories, .branches, .subagents, .attachments])
         let order = OverviewSection.resolve(["attachments", "unknown", "pull_requests", "attachments"])
-        #expect(order == [.attachments, .branches, .repositories, .subagents])
+        #expect(order == [.attachments, .branches, .automations, .repositories, .subagents])
+    }
+
+    @Test func showsAutomationsAddsTheSection() {
+        var result = overview()
+        #expect(!result.visibleSections.contains(.automations))
+        result.showsAutomations = true
+        #expect(result.visibleSections.contains(.automations))
     }
 
     @Test func sectionMovesKeepHiddenSlotsAndRejectStaleDrags() {
         let order = OverviewSection.allCases
         let shown: [OverviewSection] = [.repositories, .subagents, .attachments]
         let moved = OverviewSection.moving(.attachments, to: .repositories, order: order, shown: shown, atPickup: shown)
-        #expect(moved == ["attachments", "pull_requests", "repositories", "subagents"])
+        #expect(moved == ["automations", "attachments", "pull_requests", "repositories", "subagents"])
         let down = OverviewSection.moving(.repositories, to: .attachments, order: order, shown: shown, atPickup: shown)
-        #expect(down == ["subagents", "pull_requests", "attachments", "repositories"])
+        #expect(down == ["automations", "subagents", "pull_requests", "attachments", "repositories"])
         #expect(OverviewSection.moving(.attachments, to: .repositories, order: order, shown: shown, atPickup: order) == nil)
         #expect(OverviewSection.moving(.subagents, to: .subagents, order: order, shown: shown, atPickup: shown) == nil)
     }

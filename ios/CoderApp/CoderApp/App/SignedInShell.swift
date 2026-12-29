@@ -121,6 +121,7 @@ struct SignedInShell: View {
     /// A screen on the Agents stack.
     enum AgentsRoute: Hashable {
         case chat(String)
+        case automation(AutomationRef)
         case projects
         case project(String)
 
@@ -613,6 +614,8 @@ struct SignedInShell: View {
         switch route {
         case .chat(let chatID):
             chatScreen(chatID)
+        case .automation(let ref):
+            automationPage(ref: ref, known: session.automations.rows.first { $0.ref == ref })
         case .projects:
             ProjectsListView(model: session.projectsList) { project in
                 agentsPath.append(.project(project.id))
@@ -649,6 +652,7 @@ struct SignedInShell: View {
             attachments: session.attachments,
             actions: session.chatActions,
             onOpenChat: { agentsPath.append(.chat($0)) },
+            onOpenAutomation: { agentsPath.append(.automation($0)) },
             onOpenParent: { agentsPath = AgentsRoute.openingParent($0, in: agentsPath) }
         ) { workspace in
             selection = .workspaces
@@ -686,10 +690,10 @@ struct SignedInShell: View {
     }
 
     /// How many of the path's leading routes the regular layout shows as
-    /// the detail pane's root: a chat, or a project (after "See all").
+    /// the detail pane's root: a chat, an automation, or a project (after "See all").
     private var agentsDetailRootCount: Int {
         switch agentsPath.first {
-        case .chat, .project: 1
+        case .chat, .project, .automation: 1
         case .projects: agentsPath.count > 1 ? 2 : 1
         case nil: 0
         }
@@ -864,6 +868,19 @@ struct SignedInShell: View {
         agentsPath = [.chat(chatID)]
     }
 
+    private func automationPage(ref: AutomationRef, known: Automation?) -> AnyView {
+        AnyView(AutomationPageView(
+            feed: session.automations,
+            acts: session.automationActs,
+            forms: automationForms,
+            ref: ref,
+            known: known,
+            userID: session.account.userID,
+            isOffline: session.agentsList.isOffline,
+            onOpenChat: openAutomationChat
+        ))
+    }
+
     private var automationsPage: (() -> AnyView)? {
         guard session.experiments.contains(.chatAutomations), !session.isDemo else { return nil }
         return {
@@ -875,16 +892,7 @@ struct SignedInShell: View {
                 isOffline: session.agentsList.isOffline,
                 onOpenChat: openAutomationChat
             ) { ref, known in
-                AutomationPageView(
-                    feed: session.automations,
-                    acts: session.automationActs,
-                    forms: automationForms,
-                    ref: ref,
-                    known: known,
-                    userID: session.account.userID,
-                    isOffline: session.agentsList.isOffline,
-                    onOpenChat: openAutomationChat
-                )
+                automationPage(ref: ref, known: known)
             })
         }
     }
@@ -1067,11 +1075,20 @@ struct SignedInShell: View {
 
 /// One open conversation over models the shell keeps across layouts.
 private struct ChatScreen: View {
+    private struct AutomationLoadKey: Equatable {
+        let chatID: String
+        let organizationID: String?
+        let automationID: String?
+        let isOffline: Bool
+        let isOffered: Bool
+    }
+
     let session: SignedInSession
     let models: ChatScreenModels
     let attachments: AttachmentLoader
     let actions: ChatActionsModel
     let onOpenChat: (String) -> Void
+    let onOpenAutomation: (AutomationRef) -> Void
     let onOpenParent: (String) -> Void
     let onViewWorkspace: (Workspace) -> Void
 
@@ -1084,6 +1101,7 @@ private struct ChatScreen: View {
             runsWatchers: false,
             attachments: models.panelAttachments,
             overview: models.overview,
+            automations: automations,
             onOpenChat: onOpenChat,
             onViewWorkspace: onViewWorkspace
         ) { isPanelOpen in
@@ -1103,6 +1121,7 @@ private struct ChatScreen: View {
                 runsModel: false
             )
         }
+        .task(id: automationLoadKey) { await loadLinkedAutomations() }
         .task(id: models.conversation.chat?.organizationID) {
             if let organizationID = models.conversation.chat?.organizationID {
                 actions.checkShareAuthorization(organizationIDs: [organizationID])
@@ -1111,6 +1130,46 @@ private struct ChatScreen: View {
         .environment(\.openToolPreview, OpenToolPreviewAction { [panel = models.panel] target in
             panel.openPreview(target)
         })
+    }
+
+    private var offersAutomations: Bool { session.experiments.contains(.chatAutomations) && !session.isDemo }
+
+    private var automations: ChatOverviewAutomations? {
+        guard offersAutomations, let chat = models.conversation.chat else { return nil }
+        let linked = models.linkedAutomations
+        return ChatOverviewAutomations(
+            rows: (linked.rows ?? []).map { row in
+                .init(
+                    id: row.id, name: row.name, isScheduled: row.kind == .schedule,
+                    isPaused: !row.isEnabled, createdChat: row.id == chat.automationID
+                )
+            },
+            failed: linked.failed,
+            isLoading: linked.isLoading,
+            retry: { if !linked.isLoading { Task { await loadLinkedAutomations() } } },
+            open: { id in
+                onOpenAutomation(AutomationRef(organizationID: chat.organizationID, id: id))
+            }
+        )
+    }
+
+    private var automationLoadKey: AutomationLoadKey {
+        AutomationLoadKey(
+            chatID: models.chatID,
+            organizationID: models.conversation.chat?.organizationID,
+            automationID: models.conversation.chat?.automationID,
+            isOffline: session.agentsList.isOffline,
+            isOffered: offersAutomations
+        )
+    }
+
+    private func loadLinkedAutomations() async {
+        guard let chat = models.conversation.chat,
+              offersAutomations,
+              !session.agentsList.isOffline else { return }
+        await models.linkedAutomations.load(
+            chatID: chat.id, organizationID: chat.organizationID, automationID: chat.automationID
+        )
     }
 
     private var toolContext: ToolPresentationContext {
