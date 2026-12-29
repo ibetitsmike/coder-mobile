@@ -2709,7 +2709,7 @@ stay. Their buttons then did nothing. They follow P55 now:
 - It belongs to "Needs you" and follows that switch. It has no buttons.
 - Each message alerts once. The app remembers hashes of the last 100 message IDs,
   never the text. A message that was read elsewhere gives no alert, and with the
-  inbox open on screen a new one gives none either.
+  inbox open on screen, in any window, a new one gives none either.
 - The first list is quiet, also after "Needs you" was off, so that old messages
   do not arrive all at once.
 - A tap opens the inbox of that account. The message has no link of its own. iOS
