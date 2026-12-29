@@ -198,10 +198,10 @@ internal class WorkspaceController(
         for (pending in builds.interrupted()) {
             if (busy(pending.workspace)) continue
             var row: Workspace? = null
-            val job = write(pending.workspace, pending.action, R.string.ws_action_failed, { row },
+            write(pending.workspace, pending.action, R.string.ws_action_failed, { row },
                 claimRetry = pending.action == WorkspaceAction.Retry) {
                 builds.resume(pending, found = { row = it }) { feed.refresh() }
-            } ?: continue
+            }
         }
     }
 
