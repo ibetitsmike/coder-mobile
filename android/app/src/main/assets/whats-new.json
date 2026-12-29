@@ -1,5 +1,11 @@
 [
   {
+    "number": 19,
+    "date": "2026-12-29",
+    "text": "New accounts start with background checks every 15 minutes. Accounts you already have keep their setting.",
+    "try": "Open Settings, then Notifications, to turn checks on or off for this account."
+  },
+  {
     "number": 18,
     "date": "2026-12-29",
     "text": "Notifications from a background check now have buttons to answer a question or retry a failed build.",

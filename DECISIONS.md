@@ -335,6 +335,7 @@ account that opts in, Android may use WorkManager to read recent chats and
 workspace builds over the existing authenticated APIs, even when the app is
 closed. The user chooses 15, 30, 60 or 120 minutes. Android may delay or
 skip checks, so an alert can be late or missing (P87).
+Since P93 new accounts start with 15 minutes and opt out instead.
 
 The first check establishes a quiet baseline. Checks stop on opt-out or
 sign-out. This does not extend foreground list polling beyond the visible
@@ -2729,6 +2730,22 @@ stay. Their buttons then did nothing. They follow P55 now:
 - There is no "Build log" button. A tap on the notification opens the same, and
   a button that opens the app does not remove the notification.
 - With the app lock on there are no buttons.
+
+### P93 Android: background checks are on for new accounts (2026-12-29)
+
+- The fourth part of #354. The product owner changed the default of O10. An
+  account that is set up from now on is checked every 15 minutes, because without
+  checks or push (P87) nothing tells people about an agent while the app is closed.
+- The setup stores the 15 minutes whatever the answer to Android's permission
+  dialog is. Without the permission a check reads nothing. When someone allows
+  notifications later in Android's settings, the checks work without a further step.
+- "Off" is stored now and stays, also through an update, and through a sign-out
+  and a new sign-in to the same deployment as the same user. Before, the app
+  removed the choice.
+- An account from before this update keeps what it has. One without a stored
+  interval stays without checks, because the app cannot tell "Off" from "never
+  chosen" there.
+- The setting says that checks use some battery and can be late.
 
 ### P94 Alerts hide the chat's text while the app lock is on (2026-12-29)
 
