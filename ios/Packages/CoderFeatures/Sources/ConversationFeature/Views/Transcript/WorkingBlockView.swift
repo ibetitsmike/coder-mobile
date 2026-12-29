@@ -79,10 +79,8 @@ struct WorkingBlockView: View {
             }
         }
         .environment(\.insideReceipt, true)
-        .padding(.leading, CoderMetrics.space12)
-        .overlay(alignment: .leading) { Rectangle().fill(CoderColor.borderSecondary).frame(width: 1) }
-        .padding(.leading, 20)
-        .padding([.bottom, .trailing], 12)
+        .padding(.horizontal, 12)
+        .padding(.bottom, 4)
     }
 }
 
@@ -118,7 +116,8 @@ private struct ReceiptLabel: View {
         .font(.system(size: labelSize))
         .monospacedDigit()
         .foregroundStyle(CoderColor.contentSecondary)
-        .frame(maxWidth: .infinity, minHeight: CoderMetrics.touchTarget, alignment: .leading)
+        // The open card's title stays where the closed card has it; the steps follow it at once.
+        .frame(maxWidth: .infinity, minHeight: expanded && receipt.shape != .header ? 0 : CoderMetrics.touchTarget, alignment: .leading)
         .padding(.horizontal, 12)
         .contentShape(.rect(cornerRadius: 12))
     }
@@ -228,10 +227,7 @@ private struct ReceiptLabel: View {
             if line.added > 0 { Text(verbatim: "+\(line.added)").foregroundStyle(CoderColor.gitAddedBright) }
             if line.removed > 0 { Text(verbatim: "−\(line.removed)").foregroundStyle(CoderColor.gitDeletedBright) }
             if let code = line.exitCode {
-                Text(L10n.format("tool.exitCode", code))
-                    .foregroundStyle(CoderColor.gitDeleted)
-                    .padding(.horizontal, 6).padding(.vertical, 2)
-                    .background(CoderColor.destructive.opacity(0.16), in: .rect(cornerRadius: 5))
+                StepErrorBadge(text: L10n.format("tool.exitCode", code))
             }
             if let signal = line.signalText {
                 Image(systemName: "stop.circle")

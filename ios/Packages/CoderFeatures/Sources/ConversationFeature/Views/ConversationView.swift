@@ -1026,6 +1026,7 @@ struct LiveAssistantRow: View {
                 }
                 if transcript.liveStatus.phase == .interrupting || showsGenericThinking(phase: transcript.liveStatus.phase, blocks: blocks, tools: tools) {
                     LiveActivitySlot(interrupting: transcript.liveStatus.phase == .interrupting)
+                        .stepRule(insideReceipt)
                 }
             }
         }

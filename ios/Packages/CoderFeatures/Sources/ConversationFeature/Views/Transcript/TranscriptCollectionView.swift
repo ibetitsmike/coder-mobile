@@ -302,6 +302,7 @@ final class TranscriptViewController: UIViewController, UICollectionViewDelegate
     /// land at once for `TranscriptResizeAnimation.intentWindow`.
     private var layoutIntents: [String: Date] = [:]
     private var isInSizeTransition = false
+    private var toggleMotion: TranscriptToggleMotion?
     private var awaitsCorrection = false
     private var isApplying = false
     private var isDeferringApply = false
@@ -762,6 +763,12 @@ final class TranscriptViewController: UIViewController, UICollectionViewDelegate
             isAnimatingToEnd = false
             collectionView.setContentOffset(collectionView.contentOffset, animated: false)
         }
+        toggleMotion?.finish()
+        toggleMotion = UIAccessibility.isReduceMotionEnabled || isInSizeTransition ? nil : TranscriptToggleMotion(
+            id: id, in: collectionView, itemID: { indexPath in
+                self.dataSource.itemIdentifier(for: indexPath)
+            }
+        )
         scroller.userToggled(id, revealEnd: revealEnd)
         updateJumpButton()
     }
@@ -803,6 +810,9 @@ final class TranscriptViewController: UIViewController, UICollectionViewDelegate
         } else {
             scroller.layoutDidChange()
         }
+        toggleMotion?.run(in: collectionView, itemID: { indexPath in
+            self.dataSource.itemIdentifier(for: indexPath)
+        })
         lastOffset = collectionView.contentOffset.y
         updateJumpButton()
     }

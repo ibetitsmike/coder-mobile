@@ -213,10 +213,13 @@ struct BlockList: View {
                 switch group {
                 case .block(let block):
                     blockView(block, index: index, isLast: index == grouped.count - 1, toolsByID: toolsByID)
+                        .stepRule(insideReceipt)
                 case .toolGroup(let ids):
                     let members = ids.compactMap { toolsByID[$0] }
                     if let presentation = presentReadFileGroup(members), let first = ids.first {
-                        ToolCardSlot(presentation: presentation).rowStateScope(toolCallID: "group:\(first)")
+                        ToolCardSlot(presentation: presentation)
+                            .rowStateScope(toolCallID: "group:\(first)")
+                            .stepRule(insideReceipt)
                     }
                 }
             }
@@ -416,19 +419,17 @@ struct ThinkingDisclosure: View {
                 .font(.system(size: 15 * iconScale))
                 .frame(width: StepRowMetrics.iconWidth * iconScale)
             Text(verbatim: title)
-                .coderTextStyle(.callout)
+                .stepLabelStyle(true)
                 .lineLimit(1, atAccessibilitySizes: 3)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .alignmentGuide(.toolHeaderFirstLine) { [capMiddle = 14 * scaledIcon * 0.36] in $0[.firstTextBaseline] - capMiddle }
             if let durationText {
                 Text(verbatim: durationText)
-                    .coderTextStyle(.meta)
+                    .stepMetaStyle(true)
                     .monospacedDigit()
                     .fixedSize()
             }
-            Image(systemName: "chevron.right")
-                .font(.footnote.weight(.semibold))
-                .disclosureRotation(isExpanded: isOpen)
+            StepChevron(isExpanded: isOpen, scale: iconScale)
         }
         .foregroundStyle(CoderColor.contentSecondary)
         .padding(.vertical, StepRowMetrics.verticalPadding)
@@ -500,13 +501,20 @@ struct WorkingRow: View {
         // the row's width for up to three lines.
         let layout = dynamicTypeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
-            : AnyLayout(HStackLayout(spacing: 10))
+            : AnyLayout(HStackLayout(spacing: insideReceipt ? StepRowMetrics.iconSpacing : 10))
         layout {
-            HStack(spacing: 10) {
-                WorkingSpinner(color: CoderColor.contentLink, size: 16)
-                    .frame(width: insideReceipt ? StepRowMetrics.iconWidth : nil)
+            HStack(spacing: insideReceipt ? StepRowMetrics.iconSpacing : 10) {
+                if insideReceipt {
+                    Image(systemName: "apple.terminal")
+                        .font(.system(size: 15))
+                        .foregroundStyle(CoderColor.contentLink)
+                        .frame(width: StepRowMetrics.iconWidth)
+                } else {
+                    WorkingSpinner(color: CoderColor.contentLink, size: 16)
+                }
                 Text(description.isEmpty ? L10n.string("live.running") : description)
-                    .coderTextStyle(.callout)
+                    .stepLabelStyle(insideReceipt)
+                    .shimmer(insideReceipt)
                     .foregroundStyle(CoderColor.contentSecondary)
                     .lineLimit(1, atAccessibilitySizes: 3)
                     .layoutPriority(1)
@@ -537,7 +545,7 @@ struct LiveActivitySlot: View {
                 .accessibilityHidden(true)
             // The web shimmers this label (`AssistantOutput.tsx:22-24`).
             Text(L10n.string(interrupting ? "live.interrupting" : "live.thinking"))
-                .coderTextStyle(.callout)
+                .stepLabelStyle(insideReceipt)
                 .shimmer(true)
         }
         .foregroundStyle(CoderColor.contentSecondary)

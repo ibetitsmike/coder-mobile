@@ -35,10 +35,10 @@ extension EnvironmentValues {
 /// on the same columns. A row is shorter than 44 pt, but the rows touch, so
 /// the whole list takes taps.
 enum StepRowMetrics {
-    static let minHeight: CGFloat = 34
-    static let verticalPadding: CGFloat = 5
-    static let iconWidth: CGFloat = 18
-    static let iconSpacing: CGFloat = 10
+    static let minHeight: CGFloat = 32
+    static let verticalPadding: CGFloat = 3
+    static let iconWidth: CGFloat = 15
+    static let iconSpacing: CGFloat = 8
 }
 
 extension View {
@@ -46,6 +46,65 @@ extension View {
     /// as text between the steps.
     func stepContentPadding(_ insideReceipt: Bool) -> some View {
         padding(.vertical, insideReceipt ? 6 : 0)
+    }
+
+    @ViewBuilder
+    func stepLabelStyle(_ insideReceipt: Bool) -> some View {
+        if insideReceipt {
+            modifier(StepLabelStyle())
+        } else {
+            coderTextStyle(.callout)
+        }
+    }
+
+    @ViewBuilder
+    func stepMetaStyle(_ insideReceipt: Bool) -> some View {
+        if insideReceipt {
+            modifier(StepMetaStyle())
+        } else {
+            coderTextStyle(.meta)
+        }
+    }
+
+    @ViewBuilder
+    func stepRule(_ insideReceipt: Bool) -> some View {
+        if insideReceipt {
+            frame(maxWidth: .infinity, alignment: .leading)
+                .overlay(alignment: .top) {
+                    Rectangle().fill(CoderColor.borderSecondary.opacity(0.6)).frame(height: 1)
+                }
+        } else {
+            self
+        }
+    }
+}
+
+private struct StepLabelStyle: ViewModifier {
+    @ScaledMetric(relativeTo: .footnote) private var size: CGFloat = 13.5
+
+    func body(content: Content) -> some View {
+        content.font(.system(size: size))
+    }
+}
+
+private struct StepMetaStyle: ViewModifier {
+    @ScaledMetric(relativeTo: .caption) private var size: CGFloat = 12.5
+
+    func body(content: Content) -> some View {
+        content.font(.system(size: size, design: .monospaced))
+    }
+}
+
+struct StepChevron: View {
+    let isExpanded: Bool
+    let scale: CGFloat
+
+    var body: some View {
+        Image(systemName: "chevron.right")
+            .font(.system(size: 15 * 0.72 * scale, weight: .semibold))
+            .frame(width: 15 * scale)
+            .disclosureRotation(isExpanded: isExpanded)
+            .accessibilityHidden(true)
     }
 }
 
@@ -61,7 +120,7 @@ struct ToolCardView: View {
     @Environment(\.openToolLink) private var openToolLink
     @Environment(\.openToolPreview) private var openToolPreview
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    /// The header label's `.callout` size at the current text size.
+    /// The header label's base size, used to scale the icons.
     @ScaledMetric(relativeTo: .subheadline) private var labelSize: CGFloat = 14
 
     /// The header icons grow with the label, up to 1.5 times their size: at
@@ -277,18 +336,18 @@ struct ToolCardView: View {
 
     private var hasHeaderFacts: Bool {
         (insideReceipt ? time != nil : presentation.labelSuffix != nil)
-            || presentation.trailing != nil || presentation.isRunning || presentation.isFailed
+            || presentation.trailing != nil || (!insideReceipt && (presentation.isRunning || presentation.isFailed))
     }
 
     private var headerRow: some View {
         // At accessibility sizes only the icon and the chevron sit beside the
         // label, centered on its first line, not on the block.
-        HStack(alignment: isAccessibilitySize ? .toolHeaderFirstLine : .center, spacing: 10) {
+        HStack(alignment: isAccessibilitySize ? .toolHeaderFirstLine : .center, spacing: insideReceipt ? StepRowMetrics.iconSpacing : 10) {
             headerIcon
-                .frame(width: 18 * iconScale)
+                .frame(width: (insideReceipt ? StepRowMetrics.iconWidth : 18) * iconScale)
                 .accessibilityHidden(true)
             headerLabel
-                .coderTextStyle(.callout)
+                .stepLabelStyle(insideReceipt)
                 .foregroundStyle(CoderColor.contentSecondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 // The middle of the first line's capitals.
@@ -303,11 +362,16 @@ struct ToolCardView: View {
                     .foregroundStyle(CoderColor.contentSecondary)
                     .accessibilityHidden(true)
             } else if hasContent, showsChevron || isAccessibilitySize {
-                Image(systemName: "chevron.right")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(CoderColor.contentSecondary)
-                    .disclosureRotation(isExpanded: current != .collapsed)
-                    .accessibilityHidden(true)
+                if insideReceipt {
+                    StepChevron(isExpanded: current != .collapsed, scale: iconScale)
+                        .foregroundStyle(CoderColor.contentSecondary)
+                } else {
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(CoderColor.contentSecondary)
+                        .disclosureRotation(isExpanded: current != .collapsed)
+                        .accessibilityHidden(true)
+                }
             }
         }
         .padding(.vertical, insideReceipt ? StepRowMetrics.verticalPadding : 0)
@@ -329,19 +393,24 @@ struct ToolCardView: View {
 
     @ViewBuilder
     private var headerIcon: some View {
-        if let asset = presentation.harnessIcon {
+        if insideReceipt, presentation.isFailed {
+            Image(systemName: "exclamationmark.triangle")
+                .font(.system(size: 15 * iconScale))
+                .foregroundStyle(CoderColor.destructive)
+        } else if let asset = presentation.harnessIcon {
             // The web's `size-4`. Monochrome logos are template assets
             // because the web's theme filter gives them one color.
             Image(asset, bundle: .module)
                 .resizable()
                 .scaledToFit()
-                .frame(width: 16 * iconScale, height: 16 * iconScale)
+                .frame(width: (insideReceipt ? StepRowMetrics.iconWidth : 16) * iconScale,
+                       height: (insideReceipt ? StepRowMetrics.iconWidth : 16) * iconScale)
                 .foregroundStyle(CoderColor.contentPrimary)
         } else {
-            MCPToolIcon(icon: presentation.mcpIcon, size: 16 * iconScale) {
+            MCPToolIcon(icon: presentation.mcpIcon, size: (insideReceipt ? StepRowMetrics.iconWidth : 16) * iconScale) {
                 Image(systemName: presentation.icon)
                     .font(.system(size: 15 * iconScale))
-                    .foregroundStyle(CoderColor.contentSecondary)
+                    .foregroundStyle(insideReceipt && presentation.isRunning ? CoderColor.contentLink : CoderColor.contentSecondary)
             }
         }
     }
@@ -354,9 +423,9 @@ struct ToolCardView: View {
 
     @ViewBuilder
     private var statusSlot: some View {
-        if presentation.isRunning {
+        if !insideReceipt, presentation.isRunning {
             WorkingSpinner(color: CoderColor.contentLink, size: 16 * iconScale)
-        } else if presentation.isFailed, presentation.trailing == nil {
+        } else if !insideReceipt, presentation.isFailed, presentation.trailing == nil {
             Image(systemName: "exclamationmark.triangle")
                 .font(.system(size: 14 * iconScale))
                 .foregroundStyle(CoderColor.destructive)
@@ -369,19 +438,23 @@ struct ToolCardView: View {
     private var trailingView: some View {
         switch presentation.trailing {
         case .badge(let text, let tone)?:
-            ToolBadge(text: text, tone: tone)
+            if insideReceipt, tone == .error {
+                StepErrorBadge(text: text)
+            } else {
+                ToolBadge(text: text, tone: tone)
+            }
         case .diffStat(let additions, let deletions)?:
             DiffStatText(additions: additions, deletions: deletions)
         case .meta(let text)?:
             Text(verbatim: text)
-                .coderTextStyle(.meta)
+                .stepMetaStyle(insideReceipt)
                 .foregroundStyle(CoderColor.contentSecondary)
         case nil:
             EmptyView()
         }
         if let time {
             Text(verbatim: time)
-                .coderTextStyle(.meta)
+                .stepMetaStyle(insideReceipt)
                 .monospacedDigit()
                 .foregroundStyle(CoderColor.contentSecondary)
                 .fixedSize()
@@ -567,6 +640,20 @@ struct ToolBadge: View {
 
     private var fill: Color {
         tone == .error ? CoderColor.destructive.opacity(0.14) : CoderColor.surfaceTertiary
+    }
+}
+
+struct StepErrorBadge: View {
+    let text: String
+
+    var body: some View {
+        Text(verbatim: text)
+            .stepMetaStyle(true)
+            .lineLimit(1)
+            .foregroundStyle(CoderColor.gitDeleted)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(CoderColor.destructive.opacity(0.16), in: .rect(cornerRadius: 5))
     }
 }
 
