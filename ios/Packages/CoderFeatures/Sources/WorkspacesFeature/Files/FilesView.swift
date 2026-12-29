@@ -12,8 +12,6 @@ struct FilesView: View {
     @State private var isVisible = false
     @State private var exportFile: ExportedFile?
     @State private var exportIsShare = false
-    @State private var newFolderText = ""
-    @State private var showsNewFolder = false
     @State private var showsFileImporter = false
     @State private var showsUploadQuestion = false
 
@@ -64,25 +62,14 @@ struct FilesView: View {
         ) { _ in
             FileDeleteSheet(model: model)
         }
-        .alert(L10n.string("files.newFolder"), isPresented: $showsNewFolder) {
-            TextField(L10n.string("files.folderName"), text: $newFolderText)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-            Button(L10n.string("files.create")) {
-                model.editing.createFolder(newFolderText)
-                if model.editing.newFolder?.error != nil {
-                    Task { showsNewFolder = true }
-                }
-            }
-            Button(L10n.string("files.cancel"), role: .cancel) {
-                model.editing.dismissFolder()
-            }
-        } message: {
-            if let error = model.editing.newFolder?.error {
-                Text(verbatim: changeFailureMessage(
-                    error, name: fileNameText(newFolderText), all: false
-                ))
-            }
+        .sheet(
+            item: Binding(
+                get: { model.editing.newFolder },
+                set: { if $0 == nil { model.editing.dismissFolder() } }
+            ),
+            onDismiss: { model.editing.dismissFolder() }
+        ) { _ in
+            FileNewFolderSheet(model: model)
         }
         .alert(uploadAlertTitle, isPresented: $showsUploadQuestion) {
             if let transfer = askingUpload, case .asking(let end) = transfer.state {
@@ -106,11 +93,6 @@ struct FilesView: View {
                 Text(verbatim: end == .exists
                     ? L10n.string("files.uploadExistsText")
                     : L10n.string("files.uploadLinkText"))
-            }
-        }
-        .onChange(of: model.editing.newFolder?.isRunning) { _, running in
-            if running == false, model.editing.newFolder?.error != nil {
-                Task { showsNewFolder = true }
             }
         }
         .onChange(of: uploadQuestion, initial: true) { _, question in
@@ -203,10 +185,7 @@ struct FilesView: View {
     }
 
     private func newFolder(in folder: Data) {
-        guard model.editing.newFolder?.isRunning != true else { return }
-        newFolderText = ""
         model.editing.askFolder(folder)
-        showsNewFolder = true
     }
 }
 

@@ -92,13 +92,21 @@ struct FilesTextTests {
         for (ending, expected) in endings {
             #expect(changeFailureMessage(FileFailure(end: ending, detail: ""), name: "old", all: false) == expected)
         }
-        #expect(changeFailureMessage(FileFailure(end: .failed, detail: "bad\nname"), name: "old", all: false) == "bad\u{FFFD}name")
+        #expect(changeFailureMessage(FileFailure(end: .failed, detail: "bad\nname"), name: "old", all: false) == "bad\nname")
         #expect(changeFailureMessage(FileFailure(end: .failed, detail: ""), name: "old", all: false) == "This did not work.")
-        #expect(changeFailureMessage(FileFailure(end: .failed, detail: "bad\nname"), name: "old", all: true) == "Not everything could be deleted. Part of it may be gone.\nbad\u{FFFD}name")
+        #expect(changeFailureMessage(FileFailure(end: .failed, detail: "bad\nname"), name: "old", all: true) == "Not everything could be deleted. Part of it may be gone.\nbad\nname")
         #expect(changeFailureMessage(FileFailure(end: .failed, detail: ""), name: "old", all: true) == "Not everything could be deleted. Part of it may be gone.")
         #expect(changeFailureMessage(ChangeUnknown(), name: "old", all: false) == "The connection was lost, so this may have happened. The list shows what is there now.")
         #expect(changeFailureMessage(FileSessionError.connectionLost, name: "old", all: false) == "Could not reach the workspace.")
         #expect(changeFailureMessage(URLError(.notConnectedToInternet), name: "old", all: false) == "This did not work.")
+    }
+
+    @Test func changeFailureMessagePreservesDetailLines() {
+        let failure = FileFailure(
+            end: .failed,
+            detail: "rm: a: Permission denied\nrm: b: Directory not empty\n"
+        )
+        #expect(changeFailureMessage(failure, name: "old", all: true) == "Not everything could be deleted. Part of it may be gone.\nrm: a: Permission denied\nrm: b: Directory not empty")
     }
 
     @Test func uploadTextsCoverFailureKinds() {

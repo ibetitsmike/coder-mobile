@@ -125,7 +125,10 @@ func changeFailureMessage(_ error: any Error, name: String, all: Bool) -> String
     if error is ChangeUnknown { return L10n.string("files.deleteUnknown") }
     if let failure = error as? FileFailure {
         let cleanName = fileNameText(name)
-        let detail = fileNameText(failure.detail)
+        let detail = failure.detail
+            .split(separator: "\n", omittingEmptySubsequences: true)
+            .map { fileNameText(String($0)) }
+            .joined(separator: "\n")
         switch failure.end {
         case .home:
             return L10n.string("files.deleteHome")
