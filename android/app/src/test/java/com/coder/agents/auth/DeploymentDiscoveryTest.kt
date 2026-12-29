@@ -126,20 +126,37 @@ class DeploymentDiscoveryTest {
         assertFalse(endpoints.acceptsIssuer(listOf("https://$host", "https://$host/")))
     }
 
-    @Test fun `requires an issuer only when the metadata says it is supported`() {
-        val optional = (discover(200 to build, 200 to metadata) as Discovery.Found).endpoints
-        assertTrue(optional.acceptsIssuer(emptyList()))
-
+    @Test fun `accepts an answer without an issuer when metadata says it is supported`() {
         val requiredMetadata = JSONObject(metadata)
             .put("authorization_response_iss_parameter_supported", true).toString()
         val required = (discover(200 to build, 200 to requiredMetadata) as Discovery.Found).endpoints
-        assertFalse(required.acceptsIssuer(emptyList()))
+        assertTrue(required.acceptsIssuer(emptyList()))
+    }
+
+    @Test fun `names another HTTPS issuer without changing the session token origin`() {
+        val cases = listOf(
+            "https://other.example.com:8443" to "other.example.com:8443",
+            "https://coder.example.com:9443" to "coder.example.com:9443",
+            "https://other.example.com:8443/sign-in" to "other.example.com:8443",
+        )
+        for ((issuer, other) in cases) {
+            val foreign = localMetadata.replace(loopback, issuer)
+            val result = discover(200 to build, 200 to foreign) as Failed
+            assertEquals(Failed(Failure.OtherAddress, host, version, other = other), result)
+            assertEquals(deploymentOrigin(host), result.tokenOrigin)
+            assertEquals(Discovery.Attempt("GET /.well-known/oauth-authorization-server", "HTTP 200"), attempt)
+        }
+    }
+
+    @Test fun `keeps an HTTP issuer on the entered host as not a deployment`() {
+        val insecure = localMetadata.replace(loopback, "http://$host")
+        assertEquals(Failed(Failure.NotCoder, host, version), discover(200 to build, 200 to insecure))
     }
 
     @Test fun `only one unambiguous loopback origin can supply the OAuth paths`() {
         for (other in listOf("localhost.example.com", "127.example.com", "127.0.0.256", "127.0.0", "other.example.com")) {
             val foreign = localMetadata.replace(loopback, "https://$other")
-            assertEquals(other, Failed(Failure.NotCoder, host, version), discover(200 to build, 200 to foreign))
+            assertEquals(other, Failed(Failure.OtherAddress, host, version, other = other), discover(200 to build, 200 to foreign))
         }
         for (invalid in listOf("https://$host", "http://127.0.0.1:3001", "http://user@127.0.0.1:3000",
             "$loopback/oauth2/tokens?query", "$loopback/oauth2/tokens#fragment")) {
