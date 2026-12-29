@@ -29,6 +29,7 @@ import com.coder.agents.auth.SavedCopies
 import com.coder.agents.auth.SavedSessions
 import com.coder.agents.auth.Session
 import com.coder.agents.auth.SessionExpired
+import com.coder.agents.auth.StartGuard
 import com.coder.agents.auth.coderHttp
 import com.coder.agents.auth.appLockKey
 import com.coder.agents.auth.callbackUri
@@ -423,12 +424,15 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
         private set
     var error by mutableStateOf<Int?>(null)
     private val recentStore = RecentDeployments(application)
+    private val startGuard = StartGuard(application)
     var recents by mutableStateOf(emptyList<Pair<String, Long>>())
         private set
     var reconnectHost: String? = null
         private set
     /** The deployment whose session ended while it was open, until the user chooses what to do. */
     var endedHost by mutableStateOf<String?>(null)
+        private set
+    var heldAccount by mutableStateOf<Account?>(null)
         private set
     var signInError by mutableStateOf<Int?>(null)
         private set
@@ -445,7 +449,10 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
                 val accounts = saved.load()
                 SavedCopies.cleanup(application, accounts.accounts)
                 previewProfiles.keepOnly(accounts.previewNames())
-                accounts.active?.let { attach(it) }
+                accounts.active?.let { account ->
+                    if (startGuard.holds()) heldAccount = account
+                    else startAccount(account)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -480,12 +487,46 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
 
     private fun Deployments.previewNames() = accounts.map { previewProfileName(it.origin, it.id) }.toSet()
 
+    fun openHeld() {
+        if (loading) return
+        val account = heldAccount ?: return
+        loading = true
+        heldAccount = null
+        startGuard.release()
+        viewModelScope.launch {
+            try {
+                startAccount(account)
+            } finally {
+                loading = false
+            }
+        }
+    }
+
+    fun signOutHeld() {
+        val account = heldAccount ?: return
+        if (busy) return
+        heldAccount = null
+        startGuard.release()
+        removeAccount(account)
+    }
+
     private suspend fun attach(account: Account) {
         val prefs = getApplication<Application>().preferences(account)
         val current = saved.session(account)
         val draftKey = "drafts:${account.preferenceKey}:${account.clientId}"
         val drafts = ChatDraftStore({ store.read(draftKey) }, { store.write(draftKey, it) })
         signedIn = SignedIn(current, prefs, viewModelScope, getApplication(), drafts)
+    }
+
+    private suspend fun startAccount(account: Account) {
+        try {
+            startGuard.opening()
+            attach(account)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            error = R.string.sign_in_again
+        }
     }
 
     private fun closeActive() {
@@ -548,6 +589,8 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
             deployments.active?.let { attach(it) }
             throw e
         }
+        heldAccount = null
+        startGuard.release()
         resetSignInRecovery()
         adding = false
         attach(account)
@@ -653,6 +696,7 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
         val code = response?.authorizationCode
         val verifier = original.codeVerifier
         if (data?.data?.buildUpon()?.clearQuery()?.build() != callbackUri.toUri() ||
+            !endpoints.acceptsIssuer(data?.data?.getQueryParameters("iss").orEmpty()) ||
             response?.state != original.state || code.isNullOrBlank() || verifier.isNullOrBlank()
         ) return fail(R.string.sign_in_cancelled)
         viewModelScope.launch {
@@ -739,6 +783,10 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
     /** Signs out of a deployment that is not open. The open one has Sign out. */
     fun remove(account: Account) {
         if (busy || account !in choices.others) return
+        removeAccount(account)
+    }
+
+    private fun removeAccount(account: Account) {
         removing += account
         viewModelScope.launch {
             val prefs = getApplication<Application>().preferences(account)

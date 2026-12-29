@@ -17,13 +17,54 @@ import com.coder.agents.R
 import com.coder.agents.ui.theme.CoderTheme
 
 @Composable
-internal fun SessionEndedScreen(host: String, onSignIn: () -> Unit, onSwitch: () -> Unit) = OnboardingPage {
+internal fun SessionEndedScreen(host: String, onSignIn: () -> Unit, onSwitch: () -> Unit) = RecoveryScreen(
+    title = R.string.session_ended,
+    body = R.string.session_ended_body,
+    host = host,
+    primary = R.string.session_sign_in,
+    onPrimary = onSignIn,
+    onSwitch = onSwitch,
+)
+
+@Composable
+internal fun StartHeldScreen(
+    host: String,
+    canSwitch: Boolean,
+    onTryAgain: () -> Unit,
+    onSwitch: () -> Unit,
+    onSignOut: () -> Unit,
+) = RecoveryScreen(
+    title = R.string.start_held,
+    body = R.string.start_held_body,
+    host = host,
+    primary = R.string.try_again,
+    onPrimary = onTryAgain,
+    onSwitch = if (canSwitch) onSwitch else null,
+    onSignOut = onSignOut,
+)
+
+@Composable
+private fun RecoveryScreen(
+    title: Int,
+    body: Int,
+    host: String,
+    primary: Int,
+    onPrimary: () -> Unit,
+    onSwitch: (() -> Unit)?,
+    onSignOut: (() -> Unit)? = null,
+) = OnboardingPage {
     Spacer(Modifier.weight(1f))
     Icon(painterResource(R.drawable.ic_octagon_alert), null, Modifier.size(40.dp), tint = CoderTheme.colors.contentWarning)
-    Text(stringResource(R.string.session_ended), Modifier.padding(top = 16.dp).semantics { heading() }, style = CoderTheme.type.title)
-    Text(stringResource(R.string.session_ended_body, host), Modifier.padding(top = 12.dp, bottom = 32.dp),
+    Text(stringResource(title), Modifier.padding(top = 16.dp).semantics { heading() }, style = CoderTheme.type.title)
+    Text(stringResource(body, host), Modifier.padding(top = 12.dp, bottom = 32.dp),
         style = CoderTheme.type.body, color = CoderTheme.colors.contentSecondary)
-    CoderButton(stringResource(R.string.session_sign_in), onSignIn)
-    Spacer(Modifier.height(8.dp))
-    CoderButton(stringResource(R.string.session_switch), onSwitch, outlined = true)
+    CoderButton(stringResource(primary), onPrimary)
+    if (onSwitch != null) {
+        Spacer(Modifier.height(8.dp))
+        CoderButton(stringResource(R.string.session_switch), onSwitch, outlined = true)
+    }
+    if (onSignOut != null) {
+        Spacer(Modifier.height(8.dp))
+        CoderButton(stringResource(R.string.sign_out), onSignOut, outlined = true)
+    }
 }

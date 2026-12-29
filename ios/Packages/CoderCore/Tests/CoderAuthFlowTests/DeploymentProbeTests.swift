@@ -73,6 +73,28 @@ struct DeploymentProbeTests {
         #expect(server.count("POST", "/oauth2/register") == 0)
     }
 
+    @Test(arguments: ["issuer", "authorization_endpoint", "token_endpoint", "revocation_endpoint", "registration_endpoint"])
+    func anEndpointElsewhereIsRefusedBeforeAnythingIsSent(field: String) async throws {
+        for foreign in ["https://other.example.com/x", "https://127.0.0.1:3000/x", "http://127.0.0.1:3001/x", "http://user@127.0.0.1:3000/x"] {
+            var metadata = try #require(JSONSerialization.jsonObject(with: Fixture.data("well-known-oauth-authorization-server")) as? [String: Any])
+            metadata[field] = foreign
+            server.on("GET", "/.well-known/oauth-authorization-server", status: 200, try JSONSerialization.data(withJSONObject: metadata))
+            await #expect {
+                try await probe.run(baseURL: localBase)
+            } throws: { if case AuthFailure.otherAddress = $0 { true } else { false } }
+        }
+        #expect(server.count("POST", "/oauth2/register") == 0)
+        #expect(try vault.registration(for: localDeployment) == nil)
+    }
+
+    @Test func aClientAddressElsewhereIsRefused() async throws {
+        var body = try #require(JSONSerialization.jsonObject(with: Fixture.data("oauth2-register")) as? [String: Any])
+        body["registration_client_uri"] = "https://other.example.com/oauth2/clients/x"
+        server.on("POST", "/oauth2/register", status: 201, try JSONSerialization.data(withJSONObject: body))
+        await #expect(throws: AuthFailure.self) { try await probe.run(baseURL: localBase) }
+        #expect(try vault.registration(for: localDeployment) == nil)
+    }
+
     @Test func oldServersAreRefused() async throws {
         server.on("GET", "/api/v2/buildinfo", status: 200, buildInfo(version: "v2.34.0"))
         await #expect(throws: AuthFailure.versionUnsupported(version: "v2.34.0", minimum: "v2.40.0")) { try await probe.run(baseURL: localBase) }

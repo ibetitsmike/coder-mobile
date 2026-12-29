@@ -907,6 +907,7 @@ struct TimelineRowView: View {
     var inWorkingBlock = false
     let transcript: TranscriptRef
     let context: ToolPresentationContext
+    @Environment(\.insideReceipt) private var insideReceipt
 
     var body: some View {
         Group {
@@ -934,12 +935,13 @@ struct TimelineRowView: View {
         return "live"
     }
 
+    @ViewBuilder
     private func assistant(_ entry: ParsedMessageEntry) -> some View {
         let content = sliceContent(
             blocks: entry.parsed.blocks, tools: entry.parsed.tools, pieceRange: pieceRange,
             hideAttachments: !inWorkingBlock && !transcript.inlineAttachmentRows.contains(row.id)
         )
-        return VStack(alignment: .leading, spacing: inWorkingBlock ? 0 : 12) {
+        let items = Group {
             BlockList(
                 blocks: content.blocks,
                 tools: content.tools,
@@ -953,7 +955,7 @@ struct TimelineRowView: View {
             if content.endsRow {
                 ForEach(entry.parsed.hookNotices, id: \.self) { notice in
                     SystemNotice(title: L10n.string("system.hookNotice"), text: notice)
-                        .stepContentPadding(inWorkingBlock)
+                        .containerValue(\.stepKind, .text)
                 }
                 if !inWorkingBlock {
                     TurnPills(
@@ -964,6 +966,13 @@ struct TimelineRowView: View {
                         evictedFileIDs: transcript.evictedFileIDs
                     )
                 }
+            }
+        }
+        if insideReceipt {
+            items
+        } else {
+            VStack(alignment: .leading, spacing: 12) {
+                items
             }
         }
     }
@@ -1002,7 +1011,7 @@ struct LiveAssistantRow: View {
         )
         let blocks = content.blocks
         let tools = content.tools
-        VStack(alignment: .leading, spacing: insideReceipt ? 0 : 12) {
+        let items = Group {
             if !blocks.isEmpty {
                 BlockList(
                     blocks: blocks,
@@ -1018,19 +1027,27 @@ struct LiveAssistantRow: View {
             if content.endsRow {
                 switch transcript.liveStatus.phase {
                 case .retrying(let retry):
-                    StatusCallout(content: .retry(retry)).stepContentPadding(insideReceipt)
+                    StatusCallout(content: .retry(retry))
+                        .containerValue(\.stepKind, .text)
                 case .reconnecting(let schedule):
-                    StatusCallout(content: .reconnect(schedule)).stepContentPadding(insideReceipt)
+                    StatusCallout(content: .reconnect(schedule))
+                        .containerValue(\.stepKind, .text)
                 default:
                     EmptyView()
                 }
                 if transcript.liveStatus.phase == .interrupting || showsGenericThinking(phase: transcript.liveStatus.phase, blocks: blocks, tools: tools) {
                     LiveActivitySlot(interrupting: transcript.liveStatus.phase == .interrupting)
-                        .stepRule(insideReceipt)
                 }
             }
         }
-        .frame(minHeight: 24, alignment: .top)
+        if insideReceipt {
+            items
+        } else {
+            VStack(alignment: .leading, spacing: 12) {
+                items
+            }
+            .frame(minHeight: 24, alignment: .top)
+        }
     }
 
     /// A running foreground command at the end of the stream renders as the

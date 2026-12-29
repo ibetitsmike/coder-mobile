@@ -177,7 +177,7 @@ private enum class Advice(@param:DrawableRes val icon: Int, @param:StringRes val
 private fun WhatToCheck(failure: Discovery.Failed) {
     val first = when (failure.reason) {
         Failure.Network -> Advice.Vpn
-        Failure.NotCoder, Failure.Address -> Advice.Address
+        Failure.NotCoder, Failure.OtherAddress, Failure.Address -> Advice.Address
         else -> Advice.Administrator
     }
     val administrator = when (failure.reason) {
@@ -286,6 +286,7 @@ private fun Discovery.Failed.message(): String = when (reason) {
     Failure.Address -> stringResource(R.string.invalid_address)
     Failure.Network -> stringResource(R.string.unreachable, host)
     Failure.NotCoder -> stringResource(R.string.not_coder, host)
+    Failure.OtherAddress -> stringResource(R.string.other_address, host, other)
     Failure.Version -> stringResource(R.string.unsupported, host, version)
     Failure.Provider -> stringResource(R.string.provider_disabled, host)
     Failure.Registration -> stringResource(R.string.registration_disabled, host)

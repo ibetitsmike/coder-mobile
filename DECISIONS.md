@@ -1428,18 +1428,22 @@ Inside an open steps card, thoughts, calls and the live status are rows that tou
 (product owner, 2026-12-23: the old spacing was "extremely huge"). They were 44 pt
 with 8 to 12 pt between them.
 
-- The closed card is the model (product owner, 2026-12-29). Open rows have its
-  icon column, text size, 32 pt height and dividers, and there is no line at the
-  side. The title and a step that both states show do not change their look.
-- In both states a failed step has the red triangle in the place of its icon, or
-  its exit code at the end, and a running one its icon in blue.
+- The closed card is a window onto the open one (product owner, 2026-12-29). Both
+  use one row: a 20 pt icon column, labels at 44 pt and a trailing slot that is
+  always reserved, so times end at the same place. Rows stay 32 pt high. The
+  tally stays under the open list.
+- The closed card shows its steps in the order they ran.
+- In both states a failed step has the red triangle in the place of its icon and
+  its exit code before the time, and a running one its icon in blue.
 - A toggle in the transcript moves: the row unfolds and the rows around it slide.
   The layout itself still lands at once, only layers move, so no text runs over
   other rows. Reduce Motion turns it off.
 - A thought looks like a call: a light bulb, gray text, its time and a trailing
   chevron, on the same columns. The web and the handoff draw a leading chevron
   and body text. That stays for thoughts outside the card.
-- Text between the steps keeps its size and gets 6 pt above and below.
+- Text between the steps is 15/22 and starts on the label column, with 14 pt above
+  and 16 pt below. No divider touches it. At accessibility sizes it starts at the
+  card's padding.
 - A tool card outside the steps card keeps its 44 pt header.
 
 ### P47 The iOS composer drops its labels: bars, server icons and a context bar (2026-12-23)
@@ -2771,17 +2775,31 @@ on (#355). This is the rule for both apps. Android already did it.
 - A notification that is just being shown as a banner when the lock is turned on
   can still be read until it goes.
 
-### P120 The iPhone app sends the session token only to the API (2026-12-29)
+### P95 Android: the browser sign-in checks who answered (2026-12-29)
 
-A deployment serves workspace apps on its own origin and passes the
-`Authorization` header on to them. So the token follows the route and not only
-the origin.
+- An OAuth server can name itself in its answer (`iss`, RFC 9207). When the
+  answer has a name, it must be the one that the deployment gave in its metadata,
+  or the address the user typed. Otherwise the app sends the code nowhere and says
+  that the sign-in was cancelled.
+- When the metadata names another `https` address as the server, the page says so
+  with that address, and no longer that this is not a Coder deployment.
 
-- The API client refuses to send the token to a path outside `/api/`, or to one
-  with a dot segment. Every identifier in a path is encoded as one segment.
-- Images and icons load without the token, as on Android. Only the content of a
-  chat file, `/api/v2/chats/files/<UUID>`, gets it.
-- `coder-ios://chat/<id>` and `coder-ios://workspace/<id>` open only with a UUID.
+### P96 Android: limits for streams, and a start that never locks out (2026-12-29)
+
+- One message of a live stream may have 8 MB, as much as one HTTP answer. A
+  bigger one ends the connection while it is still arriving, and the app connects
+  again as after any lost connection. The app does not offer compression for
+  streams, because the unpacked size is not known before.
+- OkHttp 5 replaces 4.12, because only it lets the app see the bytes of a stream
+  before a message is complete.
+- The widget, the launcher and the assistant read at most 20 pages of chats that
+  need attention, which is 1,000 chats.
+- When the app crashed twice in a row within 30 seconds after it opened a
+  deployment at the start, the next start does not open it. A screen offers Try
+  Again, Switch Deployment and Sign Out, so the other deployments stay reachable.
+  Android's own record of how the app ended decides that, so closing the app by
+  hand does not count. The screen stays until the user chooses, also when Android
+  ends the app meanwhile. After Try Again, two more crashes bring it back.
 
 ### P97 Android: limits for large and unusual data (2026-12-29)
 
@@ -2807,3 +2825,27 @@ Each limit is far above what a real deployment or workspace needs.
   counts as no time, as in log lines already. A chat without a valid time of its
   last change sorts as the oldest.
 - **Skills:** front matter may have 32 levels and 64 KiB, the size limit of a skill.
+
+### P120 The iPhone app sends the session token only to the API (2026-12-29)
+
+A deployment serves workspace apps on its own origin and passes the
+`Authorization` header on to them. So the token follows the route and not only
+the origin.
+
+- The API client refuses to send the token to a path outside `/api/`, or to one
+  with a dot segment. Every identifier in a path is encoded as one segment.
+- Images and icons load without the token, as on Android. Only the content of a
+  chat file, `/api/v2/chats/files/<UUID>`, gets it.
+- `coder-ios://chat/<id>` and `coder-ios://workspace/<id>` open only with a UUID.
+
+### P121 The iPhone app signs in only at the address the user entered (2026-12-29)
+
+- Every OAuth2 endpoint of a deployment has to be on the origin the user
+  entered, as on Android. A deployment that answers at one address and signs in
+  at another shows that other address and asks the user to enter it, if it is
+  theirs. A pasted token still works there (O18). The loopback case (D81) stays.
+- An account that signed in before this at such an address keeps its session.
+- When the answer from the browser names its issuer (RFC 9207), it has to be the
+  same deployment. Coder does not name it yet.
+- A redirect is followed only for a read on the same origin. A WebSocket follows
+  none.

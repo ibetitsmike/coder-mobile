@@ -104,17 +104,20 @@ internal sealed interface SocketFrame {
 }
 
 internal fun WebSocket.Factory.frames(request: Request) = callbackFlow<SocketFrame> {
-    val socket = newWebSocket(request, object : WebSocketListener() {
+    val budget = MessageBudget()
+    val socket = newWebSocket(request.newBuilder().tag(MessageBudget::class.java, budget).build(), object : WebSocketListener() {
         override fun onOpen(webSocket: WebSocket, response: Response) {
             trySend(SocketFrame.Open(webSocket))
         }
 
         override fun onMessage(webSocket: WebSocket, text: String) {
+            budget.reset()
             // Backpressure the OkHttp reader. A full channel must not truncate a finite log stream.
             trySendBlocking(SocketFrame.Text(text))
         }
 
         override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
+            budget.reset()
             trySendBlocking(SocketFrame.Bytes(bytes))
         }
 

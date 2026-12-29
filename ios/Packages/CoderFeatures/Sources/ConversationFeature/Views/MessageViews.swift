@@ -208,20 +208,23 @@ struct BlockList: View {
     var body: some View {
         let toolsByID = Dictionary(tools.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
         let grouped = groupSequentialReadFileBlocks(blocks, tools: tools)
-        VStack(alignment: .leading, spacing: insideReceipt ? 0 : 12) {
-            ForEach(Array(grouped.enumerated()), id: \.offset) { index, group in
-                switch group {
-                case .block(let block):
-                    blockView(block, index: index, isLast: index == grouped.count - 1, toolsByID: toolsByID)
-                        .stepRule(insideReceipt)
-                case .toolGroup(let ids):
-                    let members = ids.compactMap { toolsByID[$0] }
-                    if let presentation = presentReadFileGroup(members), let first = ids.first {
-                        ToolCardSlot(presentation: presentation)
-                            .rowStateScope(toolCallID: "group:\(first)")
-                            .stepRule(insideReceipt)
-                    }
+        let items = ForEach(Array(grouped.enumerated()), id: \.offset) { index, group in
+            switch group {
+            case .block(let block):
+                blockView(block, index: index, isLast: index == grouped.count - 1, toolsByID: toolsByID)
+            case .toolGroup(let ids):
+                let members = ids.compactMap { toolsByID[$0] }
+                if let presentation = presentReadFileGroup(members), let first = ids.first {
+                    ToolCardSlot(presentation: presentation)
+                        .rowStateScope(toolCallID: "group:\(first)")
                 }
+            }
+        }
+        if insideReceipt {
+            Group { items }
+        } else {
+            VStack(alignment: .leading, spacing: 12) {
+                items
             }
         }
     }
@@ -235,16 +238,17 @@ struct BlockList: View {
                 // the web's do (`MessageBlocks.tsx:143-149`,
                 // `MessageText.tsx:142`).
                 let response = SmoothStreamingText(text: text, isStreaming: isLive) { visible in
-                    MessageMarkdown(text: visible, isStreaming: isLive)
+                    MessageMarkdown(text: visible, style: insideReceipt ? .step : .assistant, isStreaming: isLive)
                 }
-                .stepContentPadding(insideReceipt)
                 if layout == .regular {
                     response.contextMenu {
                         MessageActions(text: text)
                         if let turnEndedAt { TurnTimeMenuRow(date: turnEndedAt) }
                     }
+                    .containerValue(\.stepKind, .text)
                 } else {
                     response
+                        .containerValue(\.stepKind, .text)
                 }
             }
         case .thinking(let text):
@@ -257,7 +261,14 @@ struct BlockList: View {
             .rowStateScope("block-\(rowBlockIndex(of: index))")
         case .tool(let id):
             if id == workingCommandToolID, let tool = toolsByID[id] {
-                WorkingRow(description: tool.shellDescription, command: ExecuteRenderData(tool).command)
+                let description = insideReceipt
+                    ? (presentTool(tool, context: context)?.label ?? tool.name)
+                    : tool.shellDescription
+                WorkingRow(
+                    description: description,
+                    command: ExecuteRenderData(tool).command,
+                    startedAt: tool.startedAt?.date
+                )
             } else if let tool = toolsByID[id] {
                 if let presentation = presentTool(tool, context: context) {
                     ToolCardSlot(presentation: presentation).rowStateScope(toolCallID: id)
@@ -275,7 +286,7 @@ struct BlockList: View {
             }
         case .file(let file):
             MessageAttachmentView(file: file)
-                .stepContentPadding(insideReceipt)
+                .containerValue(\.stepKind, .text)
         case .fileReference(let reference):
             Text(verbatim: fileReferenceLabel(reference))
                 .coderTextStyle(.code)
@@ -283,7 +294,7 @@ struct BlockList: View {
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
                 .background(RoundedRectangle(cornerRadius: 6).fill(CoderColor.surfaceSecondary))
-                .stepContentPadding(insideReceipt)
+                .containerValue(\.stepKind, .text)
         // Citations collect into the turn's pill (`MessageBlocks.tsx:273-274`).
         case .workspaceFileReference, .skillInvocation, .sources:
             EmptyView()
@@ -333,10 +344,9 @@ struct ThinkingDisclosure: View {
     @Environment(\.transcriptLayoutIntent) private var layoutIntent
     @Environment(\.transcriptResizeIntent) private var resizeIntent
     @Environment(\.insideReceipt) private var insideReceipt
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    /// Grows with the text, up to 1.5x, as the tool card icons do.
-    @ScaledMetric(relativeTo: .subheadline) private var scaledIcon: CGFloat = 1
-    private var iconScale: CGFloat { min(scaledIcon, 1.5) }
+    @ScaledMetric(relativeTo: .footnote) private var scaledSymbol: CGFloat = StepRowMetrics.symbol
+    private var symbol: CGFloat { min(22, scaledSymbol) }
+    private var scale: CGFloat { symbol / StepRowMetrics.symbol }
 
     private var isOpen: Bool { override ?? thinkingOpensByDefault(mode, isStreaming: isStreaming) }
 
@@ -406,7 +416,7 @@ struct ThinkingDisclosure: View {
                         MessageMarkdown(text: display.body, style: .secondary, isStreaming: isStreaming)
                     }
                 }
-                .padding(.leading, insideReceipt ? StepRowMetrics.iconWidth * iconScale + StepRowMetrics.iconSpacing : 18)
+                .padding(.leading, insideReceipt ? StepRowMetrics.iconWidth * scale + StepRowMetrics.iconSpacing : 18)
                 .padding(.bottom, insideReceipt ? CoderMetrics.space8 : 0)
             }
         }
@@ -414,27 +424,19 @@ struct ThinkingDisclosure: View {
 
     /// A thought among the steps, on the tool rows' columns.
     private func stepHeader(_ title: String) -> some View {
-        HStack(alignment: dynamicTypeSize.isAccessibilitySize ? .toolHeaderFirstLine : .center, spacing: StepRowMetrics.iconSpacing) {
-            Image(systemName: "lightbulb")
-                .font(.system(size: 15 * iconScale))
-                .frame(width: StepRowMetrics.iconWidth * iconScale)
-            Text(verbatim: title)
-                .stepLabelStyle(true)
-                .lineLimit(1, atAccessibilitySizes: 3)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .alignmentGuide(.toolHeaderFirstLine) { [capMiddle = 14 * scaledIcon * 0.36] in $0[.firstTextBaseline] - capMiddle }
-            if let durationText {
-                Text(verbatim: durationText)
-                    .stepMetaStyle(true)
-                    .monospacedDigit()
-                    .fixedSize()
+        StepRow(
+            facts: StepFacts(time: durationText),
+            icon: { size in
+                Image(systemName: "lightbulb")
+                    .font(.system(size: size))
+            },
+            label: {
+                Text(verbatim: title)
+            },
+            slot: { size in
+                StepSlotChevron(isExpanded: isOpen, size: size)
             }
-            StepChevron(isExpanded: isOpen, scale: iconScale)
-        }
-        .foregroundStyle(CoderColor.contentSecondary)
-        .padding(.vertical, StepRowMetrics.verticalPadding)
-        .frame(minHeight: StepRowMetrics.minHeight)
-        .fixedSize(horizontal: false, vertical: true)
+        )
         .contentShape(Rectangle())
     }
 
@@ -488,43 +490,65 @@ private struct ThinkingPreviewBox: View {
     }
 }
 
-/// The working row: a spinner and the running command (design screen 10).
+/// The working row for a running foreground command (design screen 10).
 struct WorkingRow: View {
-    /// What a `bash` call says it does, in place of "Running".
+    /// The row label. Outside a receipt, a bash description replaces "Running".
     var description = ""
     let command: String
+    var startedAt: Date? = nil
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.insideReceipt) private var insideReceipt
 
     var body: some View {
-        // At accessibility sizes the command goes under "Running", with
-        // the row's width for up to three lines.
-        let layout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
-            : AnyLayout(HStackLayout(spacing: insideReceipt ? StepRowMetrics.iconSpacing : 10))
-        layout {
-            HStack(spacing: insideReceipt ? StepRowMetrics.iconSpacing : 10) {
-                if insideReceipt {
-                    Image(systemName: "apple.terminal")
-                        .font(.system(size: 15))
-                        .foregroundStyle(CoderColor.contentLink)
-                        .frame(width: StepRowMetrics.iconWidth)
-                } else {
-                    WorkingSpinner(color: CoderColor.contentLink, size: 16)
+        if insideReceipt {
+            if startedAt != nil {
+                TimelineView(.periodic(from: .now, by: 1)) { clock in
+                    stepRow(now: clock.date)
                 }
-                Text(description.isEmpty ? L10n.string("live.running") : description)
-                    .stepLabelStyle(insideReceipt)
-                    .shimmer(insideReceipt)
-                    .foregroundStyle(CoderColor.contentSecondary)
-                    .lineLimit(1, atAccessibilitySizes: 3)
-                    .layoutPriority(1)
+            } else {
+                stepRow(now: .now)
             }
-            BreakingText(command, at: .pathSeparators, breaks: dynamicTypeSize.isAccessibilitySize)
-                .coderTextStyle(.code)
-                .foregroundStyle(CoderColor.contentPrimary)
-                .lineLimit(1, atAccessibilitySizes: 3)
+        } else {
+            // At accessibility sizes the command goes under "Running", with
+            // the row's width for up to three lines.
+            let layout = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+                : AnyLayout(HStackLayout(spacing: 10))
+            layout {
+                HStack(spacing: 10) {
+                    WorkingSpinner(color: CoderColor.contentLink, size: 16)
+                    Text(description.isEmpty ? L10n.string("live.running") : description)
+                        .coderTextStyle(.callout)
+                        .shimmer(false)
+                        .foregroundStyle(CoderColor.contentSecondary)
+                        .lineLimit(1, atAccessibilitySizes: 3)
+                        .layoutPriority(1)
+                }
+                BreakingText(command, at: .pathSeparators, breaks: dynamicTypeSize.isAccessibilitySize)
+                    .coderTextStyle(.code)
+                    .foregroundStyle(CoderColor.contentPrimary)
+                    .lineLimit(1, atAccessibilitySizes: 3)
+            }
+            .frame(minHeight: nil)
+            .accessibilityElement(children: .combine)
         }
-        .frame(minHeight: insideReceipt ? StepRowMetrics.minHeight : nil)
+    }
+
+    @ViewBuilder
+    private func stepRow(now: Date) -> some View {
+        StepRow(
+            facts: StepFacts(time: receiptDuration(startedAt.map { now.timeIntervalSince($0) })),
+            icon: { size in
+                Image(systemName: "apple.terminal")
+                    .font(.system(size: size))
+                    .foregroundStyle(CoderColor.contentLink)
+            },
+            label: {
+                Text(description.isEmpty ? L10n.string("live.running") : description)
+                    .shimmer(true)
+            },
+            slot: { _ in EmptyView() }
+        )
         .accessibilityElement(children: .combine)
     }
 }
@@ -538,18 +562,33 @@ struct LiveActivitySlot: View {
     @Environment(\.insideReceipt) private var insideReceipt
 
     var body: some View {
-        HStack(spacing: insideReceipt ? StepRowMetrics.iconSpacing : 8) {
-            Image(systemName: interrupting ? "pause" : "lightbulb")
-                .font(.system(size: min(iconSize, 14 * 1.5)))
-                .frame(width: insideReceipt ? StepRowMetrics.iconWidth * min(iconSize / 14, 1.5) : nil)
-                .accessibilityHidden(true)
-            // The web shimmers this label (`AssistantOutput.tsx:22-24`).
-            Text(L10n.string(interrupting ? "live.interrupting" : "live.thinking"))
-                .stepLabelStyle(insideReceipt)
-                .shimmer(true)
+        if insideReceipt {
+            StepRow(
+                facts: StepFacts(),
+                icon: { size in
+                    Image(systemName: interrupting ? "pause" : "lightbulb")
+                        .font(.system(size: size))
+                        .accessibilityHidden(true)
+                },
+                label: {
+                    Text(L10n.string(interrupting ? "live.interrupting" : "live.thinking"))
+                        .shimmer(true)
+                },
+                slot: { _ in EmptyView() }
+            )
+        } else {
+            HStack(spacing: 8) {
+                Image(systemName: interrupting ? "pause" : "lightbulb")
+                    .font(.system(size: min(iconSize, 14 * 1.5)))
+                    .accessibilityHidden(true)
+                // The web shimmers this label (`AssistantOutput.tsx:22-24`).
+                Text(L10n.string(interrupting ? "live.interrupting" : "live.thinking"))
+                    .coderTextStyle(.callout)
+                    .shimmer(true)
+            }
+            .foregroundStyle(CoderColor.contentSecondary)
+            .frame(minHeight: 24)
         }
-        .foregroundStyle(CoderColor.contentSecondary)
-        .frame(minHeight: insideReceipt ? StepRowMetrics.minHeight : 24)
     }
 }
 

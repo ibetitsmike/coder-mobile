@@ -22,7 +22,13 @@ internal sealed interface Discovery {
     data object Editing : Discovery
     data object Checking : Discovery
     data class Found(val host: String, val version: String, val endpoints: Endpoints) : Discovery
-    data class Failed(val reason: Failure, val host: String = "", val version: String = "", val attempt: Attempt? = null) : Discovery
+    data class Failed(
+        val reason: Failure,
+        val host: String = "",
+        val version: String = "",
+        val attempt: Attempt? = null,
+        val other: String = "",
+    ) : Discovery
 
     /** The last request of a failed check and how it ended. Neither holds a token, because the check sends none. */
     data class Attempt(val request: String, val result: String)
@@ -38,7 +44,7 @@ internal sealed interface Discovery {
             else -> null
         }
 
-    enum class Failure { Address, Network, NotCoder, Version, Provider, Registration, RateLimit }
+    enum class Failure { Address, Network, NotCoder, OtherAddress, Version, Provider, Registration, RateLimit }
 }
 
 internal class DeploymentDiscovery(
@@ -53,8 +59,8 @@ internal class DeploymentDiscovery(
             path = next
             return JSONObject(client.send(Request.Builder().url(origin.newBuilder().encodedPath(next).build()).build()))
         }
-        fun failed(reason: Discovery.Failure, result: String = "HTTP 200") =
-            Discovery.Failed(reason, host, version, Discovery.Attempt("GET $path", result))
+        fun failed(reason: Discovery.Failure, result: String = "HTTP 200", other: String = "") =
+            Discovery.Failed(reason, host, version, Discovery.Attempt("GET $path", result), other)
         return try {
             val build = fetch("/api/v2/buildinfo")
             val advertised = build.getString("version")
@@ -74,6 +80,13 @@ internal class DeploymentDiscovery(
                 throw failure
             }
             if (metadata.isNull("registration_endpoint")) return failed(Discovery.Failure.Registration)
+            val issuer = metadata.getString("issuer").runCatching { oauthUrl() }.getOrNull()
+            if (issuer != null && issuer.isHttps && !issuer.isLoopback &&
+                (issuer.host != origin.host || issuer.port != origin.port)
+            ) {
+                val other = issuer.newBuilder().encodedPath("/").build().displayHost
+                return failed(Discovery.Failure.OtherAddress, other = other)
+            }
             val endpoints = Endpoints.parse(origin, metadata)
             Discovery.Found(host, version, endpoints)
         } catch (failure: HttpFailure) {
@@ -101,6 +114,13 @@ internal data class Endpoints(
     private val advertisedIssuer: HttpUrl = origin,
 ) {
     fun registrationClientUri(value: String) = origin.requireLocalEndpoint(value, advertisedIssuer)
+
+    fun acceptsIssuer(values: List<String>): Boolean {
+        if (values.size > 1) return false
+        if (values.isEmpty()) return true
+        val issuer = values.single().runCatching { oauthUrl() }.getOrNull() ?: return false
+        return issuer == origin || issuer == advertisedIssuer
+    }
 
     companion object {
         fun parse(origin: HttpUrl, metadata: JSONObject): Endpoints {
