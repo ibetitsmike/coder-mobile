@@ -335,7 +335,7 @@ struct ToolCardView: View {
 
     private var hasHeaderFacts: Bool {
         (insideReceipt ? time != nil : presentation.labelSuffix != nil)
-            || presentation.trailing != nil || presentation.isRunning || presentation.isFailed
+            || presentation.trailing != nil || (!insideReceipt && (presentation.isRunning || presentation.isFailed))
     }
 
     private var headerRow: some View {
@@ -392,7 +392,11 @@ struct ToolCardView: View {
 
     @ViewBuilder
     private var headerIcon: some View {
-        if let asset = presentation.harnessIcon {
+        if insideReceipt, presentation.isFailed {
+            Image(systemName: "exclamationmark.triangle")
+                .font(.system(size: 15 * iconScale))
+                .foregroundStyle(CoderColor.destructive)
+        } else if let asset = presentation.harnessIcon {
             // The web's `size-4`. Monochrome logos are template assets
             // because the web's theme filter gives them one color.
             Image(asset, bundle: .module)
@@ -405,7 +409,7 @@ struct ToolCardView: View {
             MCPToolIcon(icon: presentation.mcpIcon, size: (insideReceipt ? StepRowMetrics.iconWidth : 16) * iconScale) {
                 Image(systemName: presentation.icon)
                     .font(.system(size: 15 * iconScale))
-                    .foregroundStyle(CoderColor.contentSecondary)
+                    .foregroundStyle(insideReceipt && presentation.isRunning ? CoderColor.contentLink : CoderColor.contentSecondary)
             }
         }
     }
@@ -418,9 +422,9 @@ struct ToolCardView: View {
 
     @ViewBuilder
     private var statusSlot: some View {
-        if presentation.isRunning {
+        if !insideReceipt, presentation.isRunning {
             WorkingSpinner(color: CoderColor.contentLink, size: 16 * iconScale)
-        } else if presentation.isFailed, presentation.trailing == nil {
+        } else if !insideReceipt, presentation.isFailed, presentation.trailing == nil {
             Image(systemName: "exclamationmark.triangle")
                 .font(.system(size: 14 * iconScale))
                 .foregroundStyle(CoderColor.destructive)
