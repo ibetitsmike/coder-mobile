@@ -1,5 +1,6 @@
 package com.coder.agents.alerts
 
+import android.app.Notification
 import android.app.NotificationManager
 import androidx.core.content.edit
 import androidx.test.platform.app.InstrumentationRegistry
@@ -103,9 +104,19 @@ class BackgroundChecksTest {
         "template", "Linux", WorkspaceBuild("build", BuildStatus.Failed, "start", "version",
             BuildStatus.Failed, error = "failed")), retry = true)
 
-    private fun backgroundNotification(tag: String) = manager.activeNotifications.single {
-        it.id == 3 && it.tag == tag
-    }.notification
+    private suspend fun awaitCheckAlert(
+        tag: String,
+        condition: (Notification?) -> Boolean = { it != null },
+    ): Notification? = withTimeout(5_000) {
+        while (true) {
+            val notification = manager.activeNotifications.firstOrNull {
+                it.id == 3 && it.tag == tag
+            }?.notification
+            if (condition(notification)) return@withTimeout notification
+            delay(50)
+        }
+        error("unreachable")
+    }
 
     @Test fun updatesOneConnectedPeriodicJobAndCancelsOnSignOut() {
         val id = checks.generation!!
@@ -183,46 +194,53 @@ class BackgroundChecksTest {
         assertTrue(manager.activeNotifications.none { AlertDestinations(prefs).find(it.tag.orEmpty()) != null })
     }
 
-    @Test fun backgroundQuestionHasAnswersAndReplyUnlessLocked() {
-        if (!manager.areNotificationsEnabled()) return
+    @Test fun backgroundQuestionHasAnswersAndReplyUnlessLocked() = runBlocking {
+        if (!manager.areNotificationsEnabled()) return@runBlocking
         val notifications = AlertNotifications(context, account.host, account)
         val alert = questionAlert()
         val locked = alert.copy(key = UUID.randomUUID().toString())
         try {
             notifications.postBackground(alert, locked = false)
-            val actions = backgroundNotification(alert.key).actions.orEmpty().map { it.title.toString() }
+            val posted = awaitCheckAlert(alert.key)!!
+            val actions = posted.actions.orEmpty().map { it.title.toString() }
             assertEquals(listOf("One", "Two", context.getString(R.string.notify_reply)), actions)
             notifications.postBackground(locked, locked = true)
-            assertTrue(backgroundNotification(locked.key).actions.orEmpty().isEmpty())
+            assertTrue(awaitCheckAlert(locked.key)!!.actions.orEmpty().isEmpty())
         } finally {
             manager.cancel(alert.key, 3)
             manager.cancel(locked.key, 3)
         }
     }
 
-    @Test fun backgroundFailedBuildHasOnlyRetry() {
-        if (!manager.areNotificationsEnabled()) return
+    @Test fun backgroundFailedBuildHasOnlyRetry() = runBlocking {
+        if (!manager.areNotificationsEnabled()) return@runBlocking
         val notifications = AlertNotifications(context, account.host, account)
         val alert = failedBuildAlert()
         try {
             notifications.postBackground(alert, locked = false)
-            val actions = backgroundNotification(alert.key).actions.orEmpty().map { it.title.toString() }
+            val posted = awaitCheckAlert(alert.key)!!
+            val actions = posted.actions.orEmpty().map { it.title.toString() }
             assertEquals(listOf(context.getString(R.string.chat_retry)), actions)
         } finally {
             manager.cancel(alert.key, 3)
         }
     }
 
-    @Test fun backgroundAlertCanBeUpdatedAndCancelledByKey() {
-        if (!manager.areNotificationsEnabled()) return
+    @Test fun backgroundAlertCanBeUpdatedAndCancelledByKey() = runBlocking {
+        if (!manager.areNotificationsEnabled()) return@runBlocking
         val notifications = AlertNotifications(context, account.host, account)
         val alert = failedBuildAlert()
         try {
             notifications.postBackground(alert, locked = false)
+            awaitCheckAlert(alert.key)
             assertNotNull(notifications.active(alert.key))
             notifications.updateActive(alert.key, R.string.notify_retry_failed, closed = true)
-            assertTrue(backgroundNotification(alert.key).actions.orEmpty().isEmpty())
+            val updated = awaitCheckAlert(alert.key) {
+                it != null && it.actions.orEmpty().isEmpty()
+            }!!
+            assertTrue(updated.actions.orEmpty().isEmpty())
             notifications.cancelActive(alert.key)
+            awaitCheckAlert(alert.key) { it == null }
             assertNull(notifications.active(alert.key))
             assertTrue(manager.activeNotifications.none { it.id == 3 && it.tag == alert.key })
         } finally {
