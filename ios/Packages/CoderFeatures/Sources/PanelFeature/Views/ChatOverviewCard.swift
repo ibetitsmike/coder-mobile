@@ -125,29 +125,26 @@ struct InspectorOverview: View {
         switch section {
         case .automations:
             if let automations {
-                if automations.rows.isEmpty {
-                    if automations.failed {
-                        Text(L10n.string("overview.automations.failed")).surfaceListRow()
-                        Button(L10n.string("overview.automations.retry")) {
-                            automations.retry()
-                        }
-                        .disabled(automations.isLoading)
-                        .surfaceListRow()
+                rows(.automations, items: automations.rows) { row in
+                    OverviewRow(
+                        icon: .symbol(row.isScheduled ? "clock" : "bolt"),
+                        label: row.name,
+                        subtitle: row.createdChat ? L10n.string("overview.automations.created") : nil,
+                        detail: row.isPaused ? AnyView(
+                            Text(L10n.string("overview.automations.paused"))
+                                .coderTextStyle(.caption)
+                                .foregroundStyle(CoderColor.warning)
+                        ) : nil,
+                        action: { automations.open(row.id) }
+                    )
+                }
+                if automations.failed {
+                    Text(L10n.string("overview.automations.failed")).surfaceListRow()
+                    Button(L10n.string("overview.automations.retry")) {
+                        automations.retry()
                     }
-                } else {
-                    rows(.automations, items: automations.rows) { row in
-                        OverviewRow(
-                            icon: .symbol(row.isScheduled ? "clock" : "bolt"),
-                            label: row.name,
-                            subtitle: row.createdChat ? L10n.string("overview.automations.created") : nil,
-                            detail: row.isPaused ? AnyView(
-                                Text(L10n.string("overview.automations.paused"))
-                                    .coderTextStyle(.caption)
-                                    .foregroundStyle(CoderColor.warning)
-                            ) : nil,
-                            action: { automations.open(row.id) }
-                        )
-                    }
+                    .disabled(automations.isLoading)
+                    .surfaceListRow()
                 }
             }
         case .repositories:
