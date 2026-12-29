@@ -223,4 +223,11 @@ class ThinkingTitleTest {
         val prefix = "a".repeat(99)
         assertEquals("$prefix$cluster…", preview("$prefix${cluster}z"))
     }
+
+    @Test fun `notification markdown keeps line breaks and strips inline markup`() {
+        assertEquals("Bold code docs", markdownText("**Bold** `code` [docs](https://example.com)"))
+        assertEquals("- one\n- two", markdownText("- one\n- two"))
+        assertEquals("First\n\nSecond", markdownText("First\n\nSecond"))
+        assertEquals("", markdownText(""))
+    }
 }

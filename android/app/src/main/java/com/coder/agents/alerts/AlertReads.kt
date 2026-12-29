@@ -23,6 +23,11 @@ internal class AlertReads(private val account: Account, private val get: suspend
         decodeWorkspacePage(get(WorkspaceRequests(account.origin).page(WorkspaceQuery().value, 0)))
             .rows.filter { it.ownerId == account.id }
 
+    suspend fun messages(): List<InboxItem> {
+        val api = InboxRequests(account.origin)
+        return api.page(get(api.messages)).items
+    }
+
     suspend fun pending(id: String): Pending? = history(id).pending()
 
     /** Whether the chat waits for an answer to a question or a plan. */

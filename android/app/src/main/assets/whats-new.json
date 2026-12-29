@@ -1,5 +1,11 @@
 [
   {
+    "number": 17,
+    "date": "2026-12-29",
+    "text": "Messages that an agent sends you now arrive as a notification. A tap opens the inbox.",
+    "try": "Ask an agent to notify you when it is done, then leave the app open or turn on background checks."
+  },
+  {
     "number": 16,
     "date": "2026-12-29",
     "text": "Background checks now find agents that started and finished between two checks.",

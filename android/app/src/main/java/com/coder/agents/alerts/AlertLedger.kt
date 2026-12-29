@@ -10,11 +10,14 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 internal fun chatAlertKey(id: String) = "chat/$id".encodeUtf8().sha256().hex()
+internal fun messageAlertKey(id: String) = "message/$id".encodeUtf8().sha256().hex()
 
-// Only transition markers survive process death, not chat or workspace content.
+// Only transition markers and hashed message IDs survive process death, not content.
 internal class AlertLedger(encoded: String? = null) {
     private data class Mark(val status: String, val time: Instant, val announced: Boolean, val unread: Boolean)
     private val seen = linkedMapOf<String, Mark>()
+    private val messageIds = linkedSetOf<String>()
+    private var messagesSince: Instant? = null
     private var chatsReady = false
     private var buildsReady = false
 
@@ -30,14 +33,64 @@ internal class AlertLedger(encoded: String? = null) {
             }
             chatsReady = state.getBoolean("chats")
             buildsReady = state.getBoolean("builds")
-        }.onFailure { seen.clear(); chatsReady = false; buildsReady = false }
+            val messages = state.optJSONObject("messages")
+            if (messages != null) {
+                val since = messages.opt("since")
+                messagesSince = if (since == null || since == JSONObject.NULL) null else Instant.parse(since.toString())
+                val ids = messages.optJSONArray("ids")
+                require(ids == null || ids.length() <= 100)
+                if (ids != null) for (index in 0 until ids.length()) messageIds.add(ids.getString(index))
+            }
+        }.onFailure {
+            seen.clear(); chatsReady = false; buildsReady = false
+            messageIds.clear(); messagesSince = null
+        }
     }
 
     fun encode(): String {
         val rows = JSONArray()
         for ((key, mark) in seen) rows.put(JSONArray().put(key).put(mark.status).put(mark.time.toString())
             .put(mark.announced).put(mark.unread))
-        return JSONObject().put("chats", chatsReady).put("builds", buildsReady).put("rows", rows).toString()
+        val ids = JSONArray()
+        messageIds.forEach(ids::put)
+        val messages = JSONObject().put("since", messagesSince?.toString() ?: JSONObject.NULL).put("ids", ids)
+        return JSONObject().put("chats", chatsReady).put("builds", buildsReady).put("rows", rows)
+            .put("messages", messages).toString()
+    }
+
+    private fun rememberMessage(id: String): Boolean {
+        val added = messageIds.add(messageAlertKey(id))
+        if (messageIds.size > 100) messageIds.remove(messageIds.first())
+        return added
+    }
+
+    fun message(item: InboxItem): Boolean {
+        if (!item.message) return false
+        val fresh = rememberMessage(item.id)
+        return fresh && item.unread
+    }
+
+    fun messages(rows: List<InboxItem>): List<InboxItem> {
+        val since = messagesSince
+        val fresh = mutableListOf<InboxItem>()
+        for (row in rows) {
+            if (!row.message) continue
+            val isNew = rememberMessage(row.id)
+            if (isNew && row.unread && since != null && row.created >= since) fresh += row
+        }
+        val newest = rows.maxOfOrNull { it.created }
+        val newestMessage = rows.filter { it.message }.maxOfOrNull { it.created }
+        // The first page is a quiet baseline across all rows; later pages use agent rows only.
+        messagesSince = when {
+            since == null -> newest ?: Instant.EPOCH
+            newestMessage == null -> since
+            else -> maxOf(since, newestMessage)
+        }
+        return fresh.sortedBy { it.created }
+    }
+
+    fun forgetMessages() {
+        messagesSince = null
     }
 
     private fun record(key: String, mark: Mark) {

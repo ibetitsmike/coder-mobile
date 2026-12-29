@@ -11,7 +11,7 @@
     <string name="background_check_sub">Check for agent updates and failed workspace builds when the app is closed. Android may delay or skip checks to save battery.</string>
     <string name="notify_group">Notify me when</string>
     <string name="notify_needs_you">An agent needs you</string>
-    <string name="notify_needs_you_sub">Questions and approvals. Reply from the notification.</string>
+    <string name="notify_needs_you_sub">Questions, approvals and messages from an agent. Reply from the notification.</string>
     <string name="notify_failures">Something fails</string>
     <string name="notify_failures_sub">Chat errors and workspace builds.</string>
     <string name="notify_working">An agent is working</string>

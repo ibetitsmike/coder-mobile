@@ -17,6 +17,7 @@ import com.coder.agents.windowKey
 import com.coder.agents.chats.ChatStatus
 import com.coder.agents.chats.ChatSummary
 import com.coder.agents.conversation.PendingQuestion
+import com.coder.agents.conversation.markdownText
 import com.coder.agents.workspaces.Workspace
 import java.time.Instant
 import java.util.Date
@@ -75,6 +76,16 @@ internal data class BuildAlert(
     override val title = row.name
     override val kind = NotificationKind.Failures
     override val body = row.build.error?.trim()?.ifEmpty { null }
+}
+
+internal data class MessageAlert(
+    val item: InboxItem,
+    override val key: String = UUID.randomUUID().toString(),
+) : Alert() {
+    override val id = "message/${item.id}"
+    override val title = markdownText(item.title)
+    override val body = markdownText(item.content)
+    override val kind = NotificationKind.NeedsYou
 }
 
 internal class AlertNotifications(
@@ -174,6 +185,7 @@ internal class AlertNotifications(
                 }
                 is BuildAlert -> intent.putExtra(alertWorkspaceExtra, alert.row.id)
                     .putExtra(alertBuildExtra, alert.row.build.id)
+                is MessageAlert -> Unit
             }
         }
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or

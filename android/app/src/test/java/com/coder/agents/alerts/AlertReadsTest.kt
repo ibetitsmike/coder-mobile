@@ -78,6 +78,21 @@ class AlertReadsTest {
         assertEquals(1, requested.size)
     }
 
+    @Test fun `messages reads only the agent message template`() = runBlocking {
+        val (reads, requested) = reads {
+            """{"notifications":[{"id":"message","title":"Title","content":"Body",
+                "template_id":"$agentMessageTemplate","created_at":"2026-01-02T03:04:05Z","read_at":null,"actions":[]}],
+                "unread_count":1}"""
+        }
+        val items = reads.messages()
+        assertEquals(listOf("message"), items.map { it.id })
+        assertEquals("Title", items.single().title)
+        val url = requested.single().toHttpUrl()
+        assertEquals("/api/v2/notifications/inbox", url.encodedPath)
+        assertEquals(agentMessageTemplate, url.queryParameter("templates"))
+        assertEquals(setOf("templates"), url.queryParameterNames)
+    }
+
     private val questionPage = """{"turn_start_id":1,"messages":[
         {"id":4,"role":"tool","content":[{"type":"tool-result","tool_call_id":"q","result":{}}]},
         {"id":3,"role":"assistant","content":[{"type":"tool-call","tool_name":"ask_user_question","tool_call_id":"q",

@@ -33,6 +33,7 @@ import androidx.navigation.compose.rememberNavController
 import com.coder.agents.alerts.AlertDestinations
 import com.coder.agents.alerts.BuildAlert
 import com.coder.agents.alerts.ChatAlert
+import com.coder.agents.alerts.MessageAlert
 import com.coder.agents.alerts.alertOwner
 import com.coder.agents.auth.SessionExpired
 import com.coder.agents.auth.tokenPage
@@ -156,9 +157,19 @@ private fun OpenEntry(target: AppEntry, entries: AppEntries, signedIn: SignedIn,
                         selection.section = HomeSection.Workspaces
                         null
                     }
+                    is MessageAlert -> {
+                        selection.inbox = true
+                        null
+                    }
                     null -> {
                         val routes = AlertDestinations(signedIn.prefs)
                         val route = routes.find(target.key)
+                        if (route?.id?.startsWith("message/") == true) {
+                            selection.inbox = true
+                            routes.consume(target.key)
+                            entries.clear()
+                            return@LaunchedEffect
+                        }
                         if (route?.build != null) {
                             val row = workspaces.builds.alertedBuild(route.id.removePrefix("workspace/"),
                                 route.build, signedIn.session.account.id)

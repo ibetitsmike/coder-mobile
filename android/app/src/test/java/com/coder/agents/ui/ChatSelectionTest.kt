@@ -112,6 +112,7 @@ class ChatSelectionTest {
             creatingProjectId = "page"
             automations = true
             feedback = true
+            inbox = true
         }
         val scope = object : SaverScope { override fun canBeSaved(value: Any): Boolean = true }
         val saved = with(scope) { with(ChatSelection.saver) { save(selection) } }
@@ -125,6 +126,7 @@ class ChatSelectionTest {
         assertEquals("page", restored.creatingProjectId)
         assertTrue(restored.automations)
         assertTrue(restored.feedback)
+        assertTrue(restored.inbox)
         assertFalse(restored.creating)
     }
 
@@ -175,7 +177,7 @@ class ChatSelectionTest {
         assertNull(restored.automation)
     }
 
-    @Test fun `the chat return is the last saver entry and older lists still restore`() {
+    @Test fun `the chat return and inbox are the last saver entries and older lists still restore`() {
         val selection = ChatSelection().apply {
             automationForm = "saved-form"
             automationChatId = "chat-1"
@@ -183,14 +185,15 @@ class ChatSelectionTest {
         val scope = object : SaverScope { override fun canBeSaved(value: Any): Boolean = true }
         val saved = with(scope) { with(ChatSelection.saver) { save(selection) } }!! as List<*>
         val strings = saved.map { it as String }
-        assertEquals("chat-1", strings.last())
+        assertEquals("chat-1", strings[strings.lastIndex - 1])
+        assertEquals("false", strings.last())
         val restored = ChatSelection.saver.restore(strings)!!
         assertEquals("saved-form", restored.automationForm)
         assertEquals("chat-1", restored.automationChatId)
-        val older = ChatSelection.saver.restore(strings.dropLast(1))!!
+        val older = ChatSelection.saver.restore(strings.dropLast(2))!!
         assertEquals("saved-form", older.automationForm)
         assertNull(older.automationChatId)
-        assertNull(ChatSelection.saver.restore(strings.dropLast(2))!!.automationForm)
+        assertNull(ChatSelection.saver.restore(strings.dropLast(3))!!.automationForm)
     }
 
     @Test fun `opening an automation from a chat backs back to that chat`() {
