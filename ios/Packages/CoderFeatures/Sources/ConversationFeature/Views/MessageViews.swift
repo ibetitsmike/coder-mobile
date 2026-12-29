@@ -235,7 +235,7 @@ struct BlockList: View {
                 // the web's do (`MessageBlocks.tsx:143-149`,
                 // `MessageText.tsx:142`).
                 let response = SmoothStreamingText(text: text, isStreaming: isLive) { visible in
-                    MessageMarkdown(text: visible, isStreaming: isLive)
+                    MessageMarkdown(text: visible, style: insideReceipt ? .step : .assistant, isStreaming: isLive)
                 }
                 .stepContentPadding(insideReceipt)
                 if layout == .regular {

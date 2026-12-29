@@ -163,6 +163,7 @@ enum LiveStep {
 struct ReceiptSummary: Equatable {
     enum Shape: String { case header, line, card }
     let shape: Shape
+    /// In the order the steps ran, so that they do not cross when the card opens.
     var lines: [ReceiptLine] = []
     var tally: [String] = []
     var failures = 0
@@ -214,7 +215,9 @@ struct ReceiptSummary: Equatable {
             tally = Group.allCases.compactMap { group in counts[group].map { receiptCount($0.count, group.rawValue) } }
             failures = facts.count { $0.state == .failed }
             if failures > 0 { tally.append(L10n.format("receipt.failed", failures)) }
+            let positions = Dictionary(uniqueKeysWithValues: facts.enumerated().map { ($1.tool.id, $0) })
             lines = Self.pick(facts, hasFailures: failures > 0, context: context)
+                .sorted { positions[$0.id]! < positions[$1.id]! }
         }
     }
 

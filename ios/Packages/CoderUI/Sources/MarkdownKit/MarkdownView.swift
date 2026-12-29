@@ -25,6 +25,8 @@ public struct MarkdownStyle: Sendable {
     public static let user = MarkdownStyle(size: 16, lineHeight: 1.4, color: CoderColor.contentPrimary)
     /// Reasoning and tool bodies: small secondary text.
     public static let secondary = MarkdownStyle(size: 14, lineHeight: 1.45, color: CoderColor.contentSecondary)
+    /// Text between the steps of a working block.
+    public static let step = MarkdownStyle(size: 15, lineHeight: 22.0 / 15, color: CoderColor.contentPrimary)
 }
 
 /// Renders Markdown as SwiftUI (docs/02: swift-markdown plus a custom

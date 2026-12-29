@@ -30,7 +30,7 @@
       {"tool_name": "execute", "args": {"command": "git push"}, "call_created_at": "2026-12-18T09:00:06Z", "result": {"output": "", "exit_code": 0, "wall_duration_ms": 4000}, "result_created_at": "2026-12-18T09:00:10Z", "parsed_commands": [["git", "push"]], "is_error": false},
       {"tool_name": "execute", "args": {"command": "gh pr checks --watch"}, "call_created_at": "2026-12-18T09:00:12Z", "result": {"output": "", "exit_code": 1, "wall_duration_ms": 811000}, "result_created_at": "2026-12-18T09:13:43Z", "parsed_commands": [["gh", "pr", "checks", "--watch"]], "is_error": false}
     ],
-    "expected": {"shape": "card", "header": "Worked for 13m 49s", "steps": "10 steps", "lines": [{"label": "Ran gh pr", "exit_code": 1, "duration": "13m 31s"}, {"label": "Ran git push", "duration": "4s"}], "tally": "2 commands · 3 reads · 1 failed"}
+    "expected": {"shape": "card", "header": "Worked for 13m 49s", "steps": "10 steps", "lines": [{"label": "Ran git push", "duration": "4s"}, {"label": "Ran gh pr", "exit_code": 1, "duration": "13m 31s"}], "tally": "2 commands · 3 reads · 1 failed"}
   },
   {
     "id": "F04",

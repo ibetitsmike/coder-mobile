@@ -164,7 +164,16 @@ extension ReceiptSummaryTests {
         #expect(summary.lines.map(\.id) == ["b"])
         #expect(summary.failures == 1)
         let later = ReceiptSummary(tools: [ok, fail], context: .init())
-        #expect(later.lines.map(\.id) == ["a", "b"])
+        #expect(later.lines.map(\.id) == ["b", "a"])
+    }
+
+    @Test func failedCommandBeforeEditKeepsStepOrder() {
+        let command = MergedTool(id: "command", name: "execute", args: .object(["command": .string("go test")]),
+                                 result: .object(["exit_code": .number(1)]), status: .completed)
+        let edit = MergedTool(id: "edit", name: "edit_files", args: .object(["files": .array([])]),
+                              result: .object(["error": .string("failed")]), isError: true, status: .error)
+        let summary = ReceiptSummary(tools: [command, edit], context: .init())
+        #expect(summary.lines.map(\.id) == ["command", "edit"])
     }
 
     @Test func computerActionsAndTimeouts() {
