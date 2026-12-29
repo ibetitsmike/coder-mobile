@@ -47,7 +47,7 @@ internal fun deferredChatIds(candidates: List<ChatSummary>, failed: Set<String>)
 internal suspend fun retryableBuildIds(
     rows: List<Workspace>,
     valid: () -> Boolean = { true },
-    access: suspend (Workspace) -> WorkspaceAccess?,
+    access: suspend (Workspace) -> WorkspaceAccess,
 ): Set<String> {
     val retries = mutableSetOf<String>()
     for (row in rows.take(maxPendingReads)) {
@@ -57,8 +57,8 @@ internal suspend fun retryableBuildIds(
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            null
-        } ?: continue
+            continue
+        }
         if (WorkspaceAction.Retry in row.actions(permissions)) retries += row.build.id
     }
     return retries
@@ -153,9 +153,7 @@ internal class BackgroundChecks(private val context: Context, val account: Accou
             deferred = deferredChatIds(candidates, failed)
         }
         val api = WorkspaceBuilds(account.origin, send = session::request)
-        val retries = retryableBuildIds(builds?.let(preview::builds).orEmpty(), valid = ::valid) { row ->
-            read { api.access(row) }
-        }
+        val retries = retryableBuildIds(builds?.let(preview::builds).orEmpty(), valid = ::valid, access = api::access)
         currentCoroutineContext().ensureActive()
         if (!valid()) return
         current().publish(chats, builds, messages, pending, deferred, retries, kinds)

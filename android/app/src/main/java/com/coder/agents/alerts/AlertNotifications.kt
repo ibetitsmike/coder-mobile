@@ -142,11 +142,9 @@ internal class AlertNotifications(
         } else manager.cancel(alert.tag, 1)
     }
 
-    private fun activeNotification(tag: String) = manager.activeNotifications.firstOrNull {
+    fun active(tag: String): StatusBarNotification? = manager.activeNotifications.firstOrNull {
         (it.id == 1 || it.id == 3) && it.tag == tag
     }
-
-    fun active(tag: String) = activeNotification(tag)?.notification
 
     fun cancelActive(tag: String, replying: Boolean = false) {
         val active = manager.activeNotifications
@@ -165,7 +163,7 @@ internal class AlertNotifications(
     }
 
     fun updateActive(tag: String, text: Int, closed: Boolean = false) {
-        val current = activeNotification(tag) ?: return
+        val current = active(tag) ?: return
         val notification = current.notification
         val value = context.getString(text)
         val builder = NotificationCompat.Builder(context, notification).setOnlyAlertOnce(true)
@@ -254,7 +252,7 @@ internal class AlertNotifications(
                 notification.addAction(action(alert, "retry", context.getString(R.string.chat_retry), background).build())
             }
             if (!background) notification.addAction(0, context.getString(R.string.ws_build_log), open)
-        } else if (!background && alert is ChatAlert && alert.kind == NotificationKind.Working) {
+        } else if (alert is ChatAlert && alert.kind == NotificationKind.Working) {
             if (watchedUntil == null) {
                 notification.setOngoing(true).setCategory(NotificationCompat.CATEGORY_PROGRESS)
                 if (Build.VERSION.SDK_INT >= 36) {
@@ -263,7 +261,7 @@ internal class AlertNotifications(
                 } else notification.setProgress(0, 0, true)
             }
             if (!locked && alert.turn.status == ChatStatus.Running) {
-                notification.addAction(action(alert, "stop", context.getString(R.string.composer_stop), background).build())
+                notification.addAction(action(alert, "stop", context.getString(R.string.composer_stop)).build())
             }
             notification.addAction(0, context.getString(R.string.notify_open), open)
         } else if (!locked && alert is ChatAlert && !alert.closed && alert.question?.questions?.size == 1) {
