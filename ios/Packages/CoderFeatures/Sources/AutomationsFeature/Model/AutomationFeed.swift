@@ -9,6 +9,10 @@ func isAutomationCancellation(_ error: any Error) -> Bool {
     return (error as? URLError)?.code == .cancelled
 }
 
+public enum AutomationChange: Hashable, Sendable {
+    case replaced(Automation), removed
+}
+
 @MainActor
 @Observable
 public final class AutomationFeed {
@@ -20,6 +24,7 @@ public final class AutomationFeed {
 
     public private(set) var organizations: [Organization] = []
     public private(set) var organizationsFailed = false
+    public private(set) var changes: [AutomationRef: AutomationChange] = [:]
     public var filter = AutomationFilter() {
         didSet {
             if filter != oldValue { generation += 1 }
@@ -89,6 +94,33 @@ public final class AutomationFeed {
 
     public func access(for automation: Automation) -> AutomationAccess? {
         access[Self.accessKey(automation)]
+    }
+
+    func replace(_ automation: Automation) {
+        let ref = automation.ref
+        changes[ref] = .replaced(automation)
+        guard var result = results[ref.organizationID] else { return }
+        refreshCount += 1
+        result.number = refreshCount
+        if let isEnabled = result.filter.isEnabled, isEnabled != automation.isEnabled {
+            result.rows.removeAll { $0.id == automation.id }
+        } else if let index = result.rows.firstIndex(where: { $0.id == automation.id }) {
+            result.rows[index] = automation
+        }
+        results[ref.organizationID] = result
+    }
+
+    func remove(_ ref: AutomationRef) {
+        changes[ref] = .removed
+        guard var result = results[ref.organizationID] else { return }
+        refreshCount += 1
+        result.number = refreshCount
+        result.rows.removeAll { $0.id == ref.id }
+        results[ref.organizationID] = result
+    }
+
+    func forgetAccess(of automation: Automation) {
+        access[Self.accessKey(automation)] = nil
     }
 
     public func refresh() async {

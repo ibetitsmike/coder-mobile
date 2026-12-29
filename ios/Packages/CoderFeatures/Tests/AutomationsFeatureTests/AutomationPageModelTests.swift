@@ -50,6 +50,9 @@ private final class PageServiceFake {
             list: { id, filter in try await self.list(id, filter) },
             authorize: { _ in throw URLError(.badServerResponse) },
             automation: { ref in try await self.automation(ref) },
+            setEnabled: { _, _ in throw URLError(.badServerResponse) },
+            run: { _ in throw URLError(.badServerResponse) },
+            delete: { _ in throw URLError(.badServerResponse) },
             modelName: { org, id in try await self.modelName(org, id) },
             projectName: { id in try await self.projectName(id) }
         )

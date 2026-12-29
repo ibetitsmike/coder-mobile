@@ -105,6 +105,9 @@ enum AutomationsHarness {
         let fixture = fixtures[id]!
         let now = Date()
         let rows = Self.rows(now: now)
+        let acceptedRun = AgentsHarness.decode(AutomationRun.self, [
+            "at": AgentsHarness.stamp(now), "outcome": "accepted", "reason": "", "chat_id": chatID,
+        ])
         let organizations = Self.organizations(now: now)
         let isPage = fixture == .page || fixture == .pageEvent || fixture == .pageGone
         let pageRow = fixture == .pageEvent ? rows[4] : rows[0]
@@ -127,6 +130,14 @@ enum AutomationsHarness {
                 }
                 return row
             },
+            setEnabled: { ref, _ in
+                guard let row = rows.first(where: { $0.ref == ref }) else {
+                    throw URLError(.badServerResponse)
+                }
+                return row
+            },
+            run: { _ in acceptedRun },
+            delete: { _ in },
             modelName: { _, _ in "Sonnet 5.5" },
             projectName: { _ in "Mobile" }
         )

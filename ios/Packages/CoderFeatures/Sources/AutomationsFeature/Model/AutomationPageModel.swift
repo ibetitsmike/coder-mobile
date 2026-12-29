@@ -34,40 +34,24 @@ public final class AutomationPageModel {
         let number = refreshCount
         guard !isGone else { return }
         do {
-            let loaded = try await service.automation(ref)
+            let found = try await service.find(ref)
             guard !Task.isCancelled else { return }
-            await adopt(loaded, number: number)
-        } catch {
-            guard !Task.isCancelled, !isAutomationCancellation(error) else { return }
-            guard (error as? APIError)?.status == 404 else {
-                guard accept(number) else { return }
-                failed = true
-                return
-            }
-            await loadMissing(number: number)
-        }
-    }
-
-    private func loadMissing(number: Int) async {
-        do {
-            let rows = try await service.list(ref.organizationID, AutomationFilter())
-            guard !Task.isCancelled else { return }
-            if let row = rows.first(where: { $0.id == ref.id }) {
-                await adopt(row, number: number)
-            } else {
+            switch found {
+            case .row(let loaded):
+                await adopt(loaded, number: number)
+            case .deleted:
                 guard accept(number) else { return }
                 isGone = true
+                failed = false
+            case .unavailable:
+                guard accept(number) else { return }
+                isUnavailable = true
                 failed = false
             }
         } catch {
             guard !Task.isCancelled, !isAutomationCancellation(error) else { return }
             guard accept(number) else { return }
-            if (error as? APIError)?.status == 404 {
-                isUnavailable = true
-                failed = false
-            } else {
-                failed = true
-            }
+            failed = true
         }
     }
 
@@ -112,6 +96,20 @@ public final class AutomationPageModel {
             projectName = name.map(ResolvedName.name) ?? .missing
         } catch {
             guard !Task.isCancelled, !isAutomationCancellation(error) else { return }
+        }
+    }
+
+    func apply(_ change: AutomationChange) async {
+        guard !isGone else { return }
+        refreshCount += 1
+        let number = refreshCount
+        switch change {
+        case .removed:
+            guard accept(number) else { return }
+            isGone = true
+            failed = false
+        case .replaced(let loaded):
+            await adopt(loaded, number: number)
         }
     }
 
