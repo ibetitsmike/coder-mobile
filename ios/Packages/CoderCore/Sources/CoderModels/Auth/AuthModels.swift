@@ -121,6 +121,7 @@ public enum RBACAction: WireEnum {
     case read
     case readPersonal
     case readSecret
+    case run
     case ssh
     case share
     case unassign
@@ -135,7 +136,7 @@ public enum RBACAction: WireEnum {
 
     public static let knownCases: [RBACAction] = [
         .applicationConnect, .assign, .create, .createAgent, .delete, .deleteAgent, .read,
-        .readPersonal, .readSecret, .ssh, .share, .unassign, .update, .updateAgent,
+        .readPersonal, .readSecret, .run, .ssh, .share, .unassign, .update, .updateAgent,
         .updatePersonal, .use, .viewInsights, .start, .stop,
     ]
 
@@ -150,6 +151,7 @@ public enum RBACAction: WireEnum {
         case .read: "read"
         case .readPersonal: "read_personal"
         case .readSecret: "read_secret"
+        case .run: "run"
         case .ssh: "ssh"
         case .share: "share"
         case .unassign: "unassign"
@@ -179,6 +181,7 @@ public enum RBACResource: WireEnum {
     case boundaryLog
     case boundaryUsage
     case chat
+    case chatAutomation
     case chatModelConfig
     case chatProject
     case chatProjectMemory
@@ -227,7 +230,7 @@ public enum RBACResource: WireEnum {
 
     public static let knownCases: [RBACResource] = [
         .aiGatewayKey, .aiProvider, .aiModelPrice, .aiSeat, .aibridgeInterception, .apiKey,
-        .assignOrgRole, .assignRole, .auditLog, .boundaryLog, .boundaryUsage, .chat,
+        .assignOrgRole, .assignRole, .auditLog, .boundaryLog, .boundaryUsage, .chat, .chatAutomation,
         .chatModelConfig, .chatProject, .chatProjectMemory, .connectionLog, .cryptoKey,
         .debugInfo, .deploymentConfig, .deploymentStats, .file, .group, .groupMember,
         .idpsyncSettings, .inboxNotification, .license, .mcpServerConfig,
@@ -254,6 +257,7 @@ public enum RBACResource: WireEnum {
         case .boundaryLog: "boundary_log"
         case .boundaryUsage: "boundary_usage"
         case .chat: "chat"
+        case .chatAutomation: "chat_automation"
         case .chatModelConfig: "chat_model_config"
         case .chatProject: "chat_project"
         case .chatProjectMemory: "chat_project_memory"

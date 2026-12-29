@@ -2,9 +2,10 @@
 import PackageDescription
 
 // Feature packages depend on core packages, never on each other (docs/02),
-// except PortsFeature: the Ports sheet both the workspace detail screen and
-// the chat pill present (DECISIONS P24), and the workspace proxy region that
-// they, the terminal and Settings share.
+// except PortsFeature and AutomationsFeature. PortsFeature is the Ports sheet
+// both the workspace detail screen and the chat pill present (DECISIONS P24),
+// and the workspace proxy region that they, the terminal and Settings share.
+// AutomationsFeature is used by Settings and the chat overview.
 let core: [Target.Dependency] = [
     .product(name: "CoderModels", package: "CoderCore"),
     .product(name: "CoderAPI", package: "CoderCore"),
@@ -24,6 +25,7 @@ let package = Package(
         .library(name: "WorkspacesFeature", targets: ["WorkspacesFeature"]),
         .library(name: "ProjectsFeature", targets: ["ProjectsFeature"]),
         .library(name: "PortsFeature", targets: ["PortsFeature"]),
+        .library(name: "AutomationsFeature", targets: ["AutomationsFeature"]),
     ],
     dependencies: [
         .package(path: "../CoderCore"),
@@ -108,6 +110,11 @@ let package = Package(
             resources: [.process("Resources/Localizable.xcstrings")]
         ),
         .target(
+            name: "AutomationsFeature",
+            dependencies: core,
+            resources: [.process("Resources/Localizable.xcstrings")]
+        ),
+        .target(
             name: "ProjectsFeature",
             dependencies: core + [
                 .product(name: "QueryCache", package: "CoderCore"),
@@ -122,6 +129,14 @@ let package = Package(
                 .product(name: "CoderModels", package: "CoderCore"),
                 .product(name: "CoderAPI", package: "CoderCore"),
                 .product(name: "QueryCache", package: "CoderCore"),
+                .product(name: "CoderTestSupport", package: "CoderCore"),
+            ]
+        ),
+        .testTarget(
+            name: "AutomationsFeatureTests",
+            dependencies: [
+                "AutomationsFeature",
+                .product(name: "CoderModels", package: "CoderCore"),
                 .product(name: "CoderTestSupport", package: "CoderCore"),
             ]
         ),

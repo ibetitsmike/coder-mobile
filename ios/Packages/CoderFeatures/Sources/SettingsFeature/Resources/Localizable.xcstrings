@@ -2102,6 +2102,17 @@
         }
       }
     },
+    "settings.automations": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automations"
+          }
+        }
+      }
+    },
     "settings.agents_group": {
       "extractionState": "manual",
       "localizations": {

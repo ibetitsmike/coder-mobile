@@ -82,7 +82,7 @@ public struct AutostartForm: Hashable, Sendable {
         if days.isEmpty { return .days }
         return nil
     }
-    private static func cronDays(_ field: String) -> Set<Weekday> {
+    static func cronDays(_ field: String) -> Set<Weekday> {
         var result: Set<Weekday> = []
         let ordered = Weekday.allCases.sorted { $0.cronNumber < $1.cronNumber }
         for part in field.split(separator: ",", omittingEmptySubsequences: false) {

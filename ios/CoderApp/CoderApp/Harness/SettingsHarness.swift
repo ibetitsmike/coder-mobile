@@ -241,6 +241,7 @@ struct HarnessSettings: View {
     var proxies: WorkspaceProxyModel? = nil
     var inbox: InboxModel? = nil
     var workspaceSchedule: (() -> AnyView)? = nil
+    var automations: (() -> AnyView)? = nil
     @State private var requireBiometry = true
     @State private var keepsChats = true
     @State private var agents: AgentSettingsModel
@@ -255,11 +256,13 @@ struct HarnessSettings: View {
         proxies: WorkspaceProxyModel? = nil,
         inbox: InboxModel? = nil,
         workspaceSchedule: (() -> AnyView)? = nil,
+        automations: (() -> AnyView)? = nil,
         service: AgentSettingsService = SettingsHarness.service()
     ) {
         self.proxies = proxies
         self.inbox = inbox
         self.workspaceSchedule = workspaceSchedule
+        self.automations = automations
         self.section = section
         self.route = route
         self.notifications = notifications
@@ -283,6 +286,7 @@ struct HarnessSettings: View {
                         proxies: proxies,
                         inbox: inbox,
                         workspaceSchedule: workspaceSchedule,
+                        automations: automations,
                         onOpenInboxLink: { InboxHarness.log.info("open \(String(describing: $0), privacy: .public)") },
                         onOpenNotificationSettings: { path.append(.notifications) },
                         isConnected: true,

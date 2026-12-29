@@ -2512,6 +2512,17 @@ commit. Android leads. The shared cases are in
   the automation is paused now. It compares in the form of the server, which
   trims the name and keeps one space between the fields of the expression.
 
+**iOS (2026-12-29)**
+
+- iOS follows in steps. The list and the page come first and only show things.
+  Run now, pause, delete, the form and the chat overview follow.
+- Until then the list says "Your automations will appear here." and offers
+  nothing to create one.
+- `*/1` shows as "Every minute".
+- The search, the filters and the organization stay while the app runs, also
+  when Settings is left. A restart clears them.
+- A chat that is opened from an automation opens in the Agents tab.
+
 ### P86 What's new and feedback on Android (2026-12-28)
 
 Issue #329. TestFlight does both on iOS, so this is for Android only.
