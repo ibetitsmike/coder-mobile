@@ -1158,7 +1158,8 @@ shows most of a template's fields at once.
   that the latest build set, keeps its value whatever an answer says, as
   `useSyncFormParameters` does.
 - Submit waits until every value has been evaluated, no diagnostic is an
-  error and the web's validations pass (number min and max, string regex).
+  error and the web's validations pass (number min and max; Android leaves a
+  string's regex to the server, P97).
   Only mutable values are sent, with `reason: dashboard` and the template
   version `resolveTemplateVersionId` picks: the active one for a user held to
   it, else the latest build's.
@@ -2802,6 +2803,7 @@ Each limit is far above what a real deployment or workspace needs.
   number stay in the app. This changes the rule for the submit button above.
 - **Default schedule:** the list of the user's workspaces ends after 40 pages, which
   is 1,000 workspaces.
-- **Times:** a workspace time outside the range of JavaScript's dates counts as no
-  time, as log lines do already.
+- **Times:** a time of a workspace or chat outside the range of JavaScript's dates
+  counts as no time, as in log lines already. A chat without a valid time of its
+  last change sorts as the oldest.
 - **Skills:** front matter may have 32 levels and 64 KiB, the size limit of a skill.
