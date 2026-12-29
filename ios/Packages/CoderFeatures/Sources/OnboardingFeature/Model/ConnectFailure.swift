@@ -10,6 +10,8 @@ public enum ConnectFailure: Equatable, Sendable {
     case oauthDisabled(host: String)
     /// OAuth2 on, but dynamic client registration is refused (403) or not advertised.
     case registrationDisabled(host: String)
+    /// The deployment signs in at another address than the one entered.
+    case otherAddress(host: String, address: String)
     /// The deployment is older than the app supports.
     case versionTooOld(host: String, version: String, minimum: String)
     /// HTTP 429 `temporarily_unavailable`: more than 60 OAuth2 requests a minute.
@@ -28,6 +30,8 @@ public enum ConnectFailure: Equatable, Sendable {
             L10n.format("connect.error.oauth_disabled", host)
         case .registrationDisabled(let host):
             L10n.format("connect.error.registration_disabled", host)
+        case .otherAddress(let host, let address):
+            L10n.format("connect.error.other_address", host, address)
         case .versionTooOld(let host, let version, let minimum):
             L10n.format("connect.error.version", host, version, minimum)
         case .rateLimited(let host):
@@ -42,7 +46,7 @@ public enum ConnectFailure: Equatable, Sendable {
         let leading: Advice
         switch self {
         case .network: leading = .vpn
-        case .notCoder: leading = .address
+        case .notCoder, .otherAddress: leading = .address
         case .oauthDisabled: leading = .administrator(.oauthProvider)
         case .registrationDisabled: leading = .administrator(.clientRegistration)
         case .versionTooOld: leading = .administrator(.upgrade)

@@ -15,6 +15,8 @@ extension ConnectFailure {
             self = .oauthDisabled(host: host)
         case .registrationDisabled:
             self = .registrationDisabled(host: host)
+        case .otherAddress(let address):
+            self = .otherAddress(host: host, address: address)
         case .versionUnsupported(let version, let minimum):
             self = .versionTooOld(host: host, version: version, minimum: minimum)
         case .rateLimited:
@@ -51,7 +53,7 @@ public enum SignInFailureMessage {
             return L10n.format("signin.error.server", host, error.errorDescription ?? error.error.rawValue)
         case .storage:
             return L10n.string("signin.error.storage")
-        case .network, .notCoder, .providerDisabled, .registrationDisabled, .versionUnsupported,
+        case .network, .notCoder, .providerDisabled, .registrationDisabled, .otherAddress, .versionUnsupported,
              .rateLimited, .unexpectedResponse, .sessionExpired:
             return ConnectFailure(failure, host: host).message
         }

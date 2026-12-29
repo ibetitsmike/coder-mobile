@@ -2781,3 +2781,15 @@ the origin.
 - Images and icons load without the token, as on Android. Only the content of a
   chat file, `/api/v2/chats/files/<UUID>`, gets it.
 - `coder-ios://chat/<id>` and `coder-ios://workspace/<id>` open only with a UUID.
+
+### P121 The iPhone app signs in only at the address the user entered (2026-12-29)
+
+- Every OAuth2 endpoint of a deployment has to be on the origin the user
+  entered, as on Android. A deployment that answers at one address and signs in
+  at another shows that other address and asks the user to enter it, if it is
+  theirs. A pasted token still works there (O18). The loopback case (D81) stays.
+- An account that signed in before this at such an address keeps its session.
+- When the answer from the browser names its issuer (RFC 9207), it has to be the
+  same deployment. Coder does not name it yet.
+- A redirect is followed only for a read on the same origin. A WebSocket follows
+  none.
