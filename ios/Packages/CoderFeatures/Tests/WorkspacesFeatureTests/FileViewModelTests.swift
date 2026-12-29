@@ -303,7 +303,17 @@ struct FileViewModelTests {
         let server = makePreviewServer(data: Data("ok".utf8))
         let files = files(server)
         let file = preview("file.txt", files: files)
-        let model = FilesModel(title: "Files", files: files, findBlock: { _ in nil })
+        let changes = FileChanges {
+            FileSession(
+                connector: server.connector, agentID: "agent", script: Data("script".utf8),
+                nonce: previewNonce
+            )
+        }
+        let model = FilesModel(
+            title: "Files", files: files, changes: changes,
+            workspaceID: "workspace", agentID: "agent", otherWorkspaceName: nil,
+            findBlock: { _ in nil }
+        )
         model.path = [.file(file)]
         server.holdAnswers()
         let load = Task { await file.load() }

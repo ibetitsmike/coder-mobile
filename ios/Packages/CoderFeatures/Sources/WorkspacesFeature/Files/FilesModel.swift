@@ -27,20 +27,43 @@ final class FilesModel: Identifiable {
 
     @ObservationIgnored let files: WorkspaceFiles
     @ObservationIgnored let fileTransfers: FileTransfers?
+    @ObservationIgnored let changes: FileChanges
+    @ObservationIgnored private let backgroundTask: @MainActor () -> @MainActor () -> Void
+    @ObservationIgnored lazy var editing: FileEditing = FileEditing(
+        changes: changes, backgroundTask: backgroundTask
+    ) { [weak self] in self?.filesChanged() }
+    let otherWorkspaceName: String?
+    @ObservationIgnored private let workspaceID: String
+    @ObservationIgnored private let agentID: String
     @ObservationIgnored private let findBlock: @Sendable (FileHost) async throws -> TransferBlock?
     @ObservationIgnored private var transferTask: Task<Void, Never>?
+    @ObservationIgnored private var changeListenerID: UUID?
+    @ObservationIgnored private var isAway = false
 
     init(
         title: String,
         files: WorkspaceFiles,
+        changes: FileChanges,
+        workspaceID: String,
+        agentID: String,
+        otherWorkspaceName: String?,
+        backgroundTask: @escaping @MainActor () -> @MainActor () -> Void = { {} },
         fileTransfers: FileTransfers? = nil,
         findBlock: @escaping @Sendable (FileHost) async throws -> TransferBlock?
     ) {
         self.title = title
         self.files = files
         self.fileTransfers = fileTransfers
+        self.changes = changes
+        self.backgroundTask = backgroundTask
+        self.workspaceID = workspaceID
+        self.agentID = agentID
+        self.otherWorkspaceName = otherWorkspaceName
         self.findBlock = findBlock
         root = FilesFolder(path: nil, files: files)
+        changeListenerID = fileTransfers?.listen(workspace: workspaceID, agent: agentID) { [weak self] in
+            self?.filesChanged()
+        }
     }
 
     nonisolated var id: ObjectIdentifier { ObjectIdentifier(self) }
@@ -102,7 +125,25 @@ final class FilesModel: Identifiable {
         await task.value
     }
 
+    private func filesChanged() {
+        root.markStale()
+        for page in path {
+            if case .folder(let folder) = page { folder.markStale() }
+        }
+        if !isAway { current.loadIfNeeded() }
+    }
+
+    func upload(_ url: URL) {
+        guard let folder = current.listing?.folder else { return }
+        fileTransfers?.upload(
+            url, name: url.lastPathComponent, to: folder,
+            workspace: workspaceID, agent: agentID, owner: self, changes: changes
+        )
+    }
+
     func leave() async {
+        isAway = true
+        editing.leave()
         root.stop()
         for page in path {
             if case .folder(let folder) = page { folder.stop() }
@@ -111,6 +152,8 @@ final class FilesModel: Identifiable {
     }
 
     func comeBack() {
+        isAway = false
+        editing.comeBack()
         if case .file(let file)? = path.last, file.preview == nil {
             Task { await file.load() }
         } else {
@@ -121,6 +164,11 @@ final class FilesModel: Identifiable {
 
     func close() async {
         fileTransfers?.pageClosed(owner: self)
+        if let changeListenerID {
+            fileTransfers?.stopListening(changeListenerID)
+            self.changeListenerID = nil
+        }
+        editing.close()
         await leave()
     }
 }

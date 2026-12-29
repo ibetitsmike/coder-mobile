@@ -22,6 +22,15 @@ private func makeFiles(_ servers: FakeFileServer...) -> WorkspaceFiles {
     }
 }
 
+private func makeChanges(_ server: FakeFileServer) -> FileChanges {
+    FileChanges {
+        FileSession(
+            connector: server.connector, agentID: "agent", script: Data("script".utf8),
+            nonce: filesTestNonce
+        )
+    }
+}
+
 private func startServer(_ server: FakeFileServer, connection: Int = 1) async throws {
     let connected = await server.wait { server.connectionCount >= connection }
     try #require(connected)
@@ -95,9 +104,15 @@ private func listingResponse(
 struct FilesModelTests {
     private func model(
         _ files: WorkspaceFiles,
+        changes: FileChanges,
+        fileTransfers: FileTransfers? = nil,
         findBlock: @escaping @Sendable (FileHost) async throws -> TransferBlock? = { _ in nil }
     ) -> FilesModel {
-        FilesModel(title: "Files", files: files, findBlock: findBlock)
+        FilesModel(
+            title: "Files", files: files, changes: changes,
+            workspaceID: "workspace", agentID: "agent", otherWorkspaceName: nil,
+            fileTransfers: fileTransfers, findBlock: findBlock
+        )
     }
 
     private func folderPaths(_ model: FilesModel) -> [Data] {
@@ -112,7 +127,7 @@ struct FilesModelTests {
             listingResponse(request, entries: [], folder: "/work/agent")
         }
         let files = makeFiles(server)
-        let model = model(files)
+        let model = model(files, changes: makeChanges(server))
         model.root.loadIfNeeded()
         try await startServer(server)
         await until { model.root.listing != nil }
@@ -141,7 +156,7 @@ struct FilesModelTests {
             return listingResponse(request, entries: [], end: .denied)
         }
         let files = makeFiles(server)
-        let model = model(files)
+        let model = model(files, changes: makeChanges(server))
         let initial = Task { await model.root.reload() }
         try await startServer(server)
         await initial.value
@@ -329,7 +344,7 @@ struct FilesModelTests {
             listingResponse(request, entries: [entry("loaded")], folder: "/work/agent")
         }
         let files = makeFiles(server)
-        let model = model(files)
+        let model = model(files, changes: makeChanges(server))
         server.holdAnswers()
         model.root.loadIfNeeded()
         try await startServer(server)
@@ -352,7 +367,7 @@ struct FilesModelTests {
             listingResponse(request, entries: [], folder: "/work/agent")
         }
         let files = makeFiles(server)
-        let model = model(files)
+        let model = model(files, changes: makeChanges(server))
         let initial = Task { await model.root.reload() }
         try await startServer(server)
         await initial.value
@@ -375,7 +390,7 @@ struct FilesModelTests {
             listingResponse(request, entries: [], folder: "/work/agent")
         }
         let files = makeFiles(server)
-        let model = model(files)
+        let model = model(files, changes: makeChanges(server))
         let first = Task { await model.checkTransfers() }
         let connected = await server.waitForConnection()
         try #require(connected)
@@ -398,7 +413,7 @@ struct FilesModelTests {
         }
         let files = makeFiles(server)
         let calls = Mutex(0)
-        let model = model(files) { _ in
+        let model = model(files, changes: makeChanges(server)) { _ in
             let call = calls.withLock { value -> Int in
                 defer { value += 1 }
                 return value
@@ -422,7 +437,7 @@ struct FilesModelTests {
         let server = FakeFileServer(nonce: filesTestNonce) { _, _ in [] }
         let files = makeFiles(server)
         let calls = Mutex(0)
-        let model = model(files) { _ in
+        let model = model(files, changes: makeChanges(server)) { _ in
             let call = calls.withLock { value -> Int in
                 defer { value += 1 }
                 return value
@@ -446,4 +461,234 @@ struct FilesModelTests {
         #expect(calls.withLock { $0 } == 2)
         await files.close()
     }
+
+    @Test func deletionMarksOtherFoldersStaleAndReturningLoadsThem() async throws {
+        let filesServer = FakeFileServer(nonce: filesTestNonce) { _, request in
+            let path = Data(base64Encoded: request[2]) ?? Data()
+            if path == Data("/work/agent".utf8) {
+                return listingResponse(
+                    request, entries: [entry("child", kind: .folder), entry("file")],
+                    folder: "/work/agent"
+                )
+            }
+            if path == Data("/work/agent/child".utf8) {
+                return listingResponse(request, entries: [], folder: "/work/agent/child")
+            }
+            return listingResponse(request, entries: [], end: .denied)
+        }
+        let changesServer = FakeFileServer(nonce: filesTestNonce) { _, request in
+            ["\(request[0]) end ok "]
+        }
+        let files = makeFiles(filesServer)
+        let changes = makeChanges(changesServer)
+        let model = model(files, changes: changes)
+        let initial = Task { await model.root.reload() }
+        try await startServer(filesServer)
+        await initial.value
+        let rootFolder = try #require(model.root.listing?.folder)
+        let childEntry = try #require(model.root.listing?.entries.first { $0.text == "child" })
+        model.open(childEntry, in: rootFolder)
+        let child = model.current
+        await child.reload()
+        let fileEntry = try #require(model.root.listing?.entries.first { $0.text == "file" })
+        model.editing.ask(folder: rootFolder, entry: fileEntry)
+        model.editing.delete()
+        try await startServer(changesServer)
+        try await waitForRequests(changesServer, 1)
+        await until { !model.editing.isDeleting }
+        #expect(model.root.isStale)
+        await until {
+            requests(filesServer).filter { request in
+                let parts = fields(request)
+                return parts.count > 2 && parts[1] == "ls"
+                    && parts[2] == Data("/work/agent/child".utf8).base64EncodedString()
+            }.count >= 2
+        }
+        await until { !child.isLoading }
+        model.open(folder: rootFolder)
+        model.current.loadIfNeeded()
+        await until {
+            requests(filesServer).filter { request in
+                let parts = fields(request)
+                return parts.count > 2 && parts[1] == "ls"
+                    && parts[2] == Data("/work/agent".utf8).base64EncodedString()
+            }.count >= 2
+        }
+        await until { !model.root.isLoading }
+        #expect(model.root.listing != nil)
+        await files.close()
+        await changes.close()
+    }
+
+    @Test func deletionRepeatsSearchAndClearSearchLoadsFolder() async throws {
+        let loads = Mutex(0)
+        let finds = Mutex(0)
+        let filesServer = FakeFileServer(nonce: filesTestNonce) { _, request in
+            if request[1] == "ls" {
+                let call = loads.withLock { value -> Int in
+                    defer { value += 1 }
+                    return value
+                }
+                return listingResponse(
+                    request, entries: [entry(call == 0 ? "file" : "after")], folder: "/work/agent"
+                )
+            }
+            let call = finds.withLock { value -> Int in
+                defer { value += 1 }
+                return value
+            }
+            return listingResponse(
+                request, entries: [entry(call == 0 ? "first" : "second")], folder: nil
+            )
+        }
+        let changesServer = FakeFileServer(nonce: filesTestNonce) { _, request in
+            ["\(request[0]) end ok "]
+        }
+        let files = makeFiles(filesServer)
+        let changes = makeChanges(changesServer)
+        let model = model(files, changes: changes)
+        let initial = Task { await model.root.reload() }
+        try await startServer(filesServer)
+        await initial.value
+        let rootFolder = try #require(model.root.listing?.folder)
+        let fileEntry = try #require(model.root.listing?.entries.first { $0.text == "file" })
+        model.root.query = "needle"
+        model.root.search()
+        await until {
+            model.root.results?.entries.map(\.text) == ["first"] && !model.root.isSearching
+        }
+        model.editing.ask(folder: rootFolder, entry: fileEntry)
+        model.editing.delete()
+        try await startServer(changesServer)
+        try await waitForRequests(changesServer, 1)
+        await until { !model.editing.isDeleting }
+        await until {
+            model.root.results?.entries.map(\.text) == ["second"] && !model.root.isSearching
+        }
+        #expect(finds.withLock { $0 } == 2)
+        #expect(model.root.isStale)
+        model.root.clearSearch()
+        await until {
+            model.root.listing?.entries.map(\.text) == ["after"] && !model.root.isLoading
+        }
+        #expect(loads.withLock { $0 } == 2)
+        #expect(model.root.results == nil)
+        #expect(!model.root.isStale)
+        await files.close()
+        await changes.close()
+    }
+
+    @Test func uploadEndingWhileAwayLoadsNothingUntilComeBack() async throws {
+        let filesServer = FakeFileServer(nonce: filesTestNonce) { _, request in
+            listingResponse(request, entries: [], folder: "/work/agent")
+        }
+        let bytes = Data("abc".utf8)
+        var checksum = Cksum()
+        checksum.update(bytes)
+        let sum = checksum.result()
+        let changesServer = FakeFileServer(nonce: filesTestNonce) { _, request in
+            let id = request[0]
+            switch request[1] {
+            case "new": return ["\(id) end ok "]
+            case "part": return ["\(id) go", "\(id) end ok "]
+            case "check": return ["\(id) sum \(sum)", "\(id) end ok "]
+            case "save": return []
+            default: return []
+            }
+        }
+        let transfers = FileTransfers(
+            folder: FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        )
+        let files = makeFiles(filesServer)
+        let changes = makeChanges(changesServer)
+        let model = model(files, changes: changes, fileTransfers: transfers)
+        let initial = Task { await model.root.reload() }
+        try await startServer(filesServer)
+        await initial.value
+        let url = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try bytes.write(to: url)
+        model.upload(url)
+        try await startServer(changesServer)
+        await until {
+            requests(changesServer).contains { request in
+                let parts = fields(request)
+                return parts.count > 1 && parts[1] == "save"
+            }
+        }
+        let listingCount = requests(filesServer).count
+        await model.leave()
+        changesServer.cut()
+        await until {
+            guard case .failed(let error)? = transfers.current?.state else { return false }
+            return error is ChangeUnknown
+        }
+        #expect(requests(filesServer).count == listingCount)
+        #expect(filesServer.connectionCount == 1)
+        model.comeBack()
+        try await startServer(filesServer, connection: 2)
+        await until { requests(filesServer).count > listingCount }
+        await until { !model.root.isLoading }
+        transfers.close()
+        try? FileManager.default.removeItem(at: url)
+        await files.close()
+        await changes.close()
+    }
+
+    @Test func staleFirstLoadStartsAgainAndShowsSecondAnswer() async throws {
+        let older = FakeFileServer(nonce: filesTestNonce) { _, request in
+            listingResponse(request, entries: [entry("old")], folder: "/work")
+        }
+        older.holdAnswers()
+        let newer = FakeFileServer(nonce: filesTestNonce) { _, request in
+            listingResponse(request, entries: [entry("new")], folder: "/work")
+        }
+        let files = makeFiles(older, newer)
+        let folder = FilesFolder(path: Data("/work".utf8), files: files)
+        let first = Task { await folder.reload() }
+        try await startServer(older)
+        try await waitForRequests(older, 1)
+        #expect(folder.isLoading)
+        folder.markStale()
+        folder.loadIfNeeded()
+        try await startServer(newer)
+        try await waitForRequests(newer, 1)
+        await until {
+            folder.listing?.entries.map(\.text) == ["new"] && !folder.isLoading
+        }
+        older.releaseAnswers()
+        await first.value
+        #expect(folder.listing?.entries.map(\.text) == ["new"])
+        await files.close()
+    }
+
+    @Test func staleFolderKeepsListingUntilNewListingArrives() async throws {
+        let calls = Mutex(0)
+        let server = FakeFileServer(nonce: filesTestNonce) { _, request in
+            let call = calls.withLock { value -> Int in
+                defer { value += 1 }
+                return value
+            }
+            return listingResponse(
+                request, entries: [entry(call == 0 ? "old" : "new")], folder: "/work/agent"
+            )
+        }
+        let files = makeFiles(server)
+        let model = model(files, changes: makeChanges(server))
+        let initial = Task { await model.root.reload() }
+        try await startServer(server)
+        await initial.value
+        server.holdAnswers()
+        model.root.markStale()
+        model.root.loadIfNeeded()
+        try await waitForRequests(server, 2)
+        #expect(model.root.listing?.entries.map(\.text) == ["old"])
+        #expect(model.root.isLoading)
+        #expect(!model.root.isStale)
+        server.releaseAnswers()
+        await until {
+            model.root.listing?.entries.map(\.text) == ["new"] && !model.root.isLoading
+        }
+        await files.close()
+    }
+
 }
