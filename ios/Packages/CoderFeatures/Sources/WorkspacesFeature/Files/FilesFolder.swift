@@ -88,6 +88,7 @@ final class FilesFolder: Identifiable, Hashable {
         searchGeneration += 1
         loadTask?.cancel()
         searchTask?.cancel()
+        if isLoading { isStale = true }
         isLoading = false
         isSearching = false
         failure = nil
@@ -120,6 +121,7 @@ final class FilesFolder: Identifiable, Hashable {
                 self.listing = listing
             } catch {
                 guard generation == self.loadGeneration else { return }
+                self.isStale = true
                 self.failure = error
             }
             self.isLoading = false

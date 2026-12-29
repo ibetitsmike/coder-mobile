@@ -691,4 +691,57 @@ struct FilesModelTests {
         await files.close()
     }
 
+    @Test func stoppedStaleReloadLoadsAgain() async throws {
+        let older = FakeFileServer(nonce: filesTestNonce) { _, request in
+            listingResponse(request, entries: [entry("old")], folder: "/work")
+        }
+        let newer = FakeFileServer(nonce: filesTestNonce) { _, request in
+            listingResponse(request, entries: [entry("new")], folder: "/work")
+        }
+        let files = makeFiles(older, newer)
+        let folder = FilesFolder(path: Data("/work".utf8), files: files)
+        let initial = Task { await folder.reload() }
+        try await startServer(older)
+        await initial.value
+        older.holdAnswers()
+        folder.markStale()
+        let stopped = Task { await folder.reload() }
+        try await waitForRequests(older, 2)
+        folder.stop()
+        await stopped.value
+        older.releaseAnswers()
+        folder.loadIfNeeded()
+        try await startServer(newer)
+        await until {
+            folder.listing?.entries.map(\.text) == ["new"] && !folder.isLoading
+        }
+        await files.close()
+    }
+
+    @Test func failedStaleReloadLoadsAgain() async throws {
+        let server = FakeFileServer(nonce: filesTestNonce) { _, request in
+            listingResponse(request, entries: [entry("old")], folder: "/work")
+        }
+        let files = makeFiles(server)
+        let folder = FilesFolder(path: Data("/work".utf8), files: files)
+        let initial = Task { await folder.reload() }
+        try await startServer(server)
+        await initial.value
+        server.setResponder { _, request in
+            listingResponse(request, entries: [], folder: "/work", end: .denied, detail: "no")
+        }
+        folder.markStale()
+        let failed = Task { await folder.reload() }
+        await failed.value
+        #expect(folder.failure != nil)
+        server.setResponder { _, request in
+            listingResponse(request, entries: [entry("new")], folder: "/work")
+        }
+        folder.loadIfNeeded()
+        await until {
+            folder.listing?.entries.map(\.text) == ["new"] && !folder.isLoading && folder.failure == nil
+        }
+        await files.close()
+    }
+
 }
