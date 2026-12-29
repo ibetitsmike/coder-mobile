@@ -330,6 +330,12 @@ public struct ConversationView: View {
             voiceMode = nil
             return
         }
+        // Presented while locked, as by a chat that was still being created.
+        if isAppLocked {
+            composer.isVoiceModePresented = false
+            voiceMode = nil
+            return
+        }
         if voiceMode == nil {
             var context = context
             context.apply(model.displayPreferences)
