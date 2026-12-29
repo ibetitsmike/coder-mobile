@@ -55,6 +55,16 @@ public final class APIClient: Sendable {
         return "CoderIOS/\(version) (\(name) \(os.majorVersion).\(os.minorVersion).\(os.patchVersion))"
     }
 
+    private func authorized<R>(_ request: APIRequest<R>, token: String?) throws(APIError) -> URLRequest {
+        let urlRequest = prepare(request, token: token)
+        if token != nil {
+            guard let url = urlRequest.url, TokenRoute.isAPI(url) else {
+                throw .transport(code: NSURLErrorBadURL, description: URLError(.badURL).localizedDescription)
+            }
+        }
+        return urlRequest
+    }
+
     /// Builds the final `URLRequest`, including auth and user agent headers.
     public func prepare<R>(_ request: APIRequest<R>, token: String?) -> URLRequest {
         var urlRequest = request.urlRequest(baseURL: baseURL)
@@ -78,7 +88,7 @@ public final class APIClient: Sendable {
             guard let credentials else { throw .unauthenticated }
             do { token = try await credentials.accessToken() } catch { throw .unauthenticated }
         }
-        var urlRequest = prepare(request, token: token)
+        var urlRequest = try authorized(request, token: token)
         urlRequest.setValue(nil, forHTTPHeaderField: "Accept")
         if let url = urlRequest.url, var components = URLComponents(url: url, resolvingAgainstBaseURL: false) {
             components.scheme = components.scheme == "https" ? "wss" : "ws"
@@ -166,13 +176,13 @@ public final class APIClient: Sendable {
             guard let credentials else { throw .unauthenticated }
             do { token = try await credentials.accessToken() } catch { throw .unauthenticated }
         }
-        let first = try await transmit(prepare(request, token: token), onBodySent)
+        let first = try await transmit(authorized(request, token: token), onBodySent)
         if first.1.statusCode == 401, request.requiresAuth, let credentials, let token {
             let refreshed: String
             do { refreshed = try await credentials.refreshedToken(after: token) } catch {
                 throw Self.httpError(first.0, first.1)
             }
-            let second = try await transmit(prepare(request, token: refreshed), onBodySent)
+            let second = try await transmit(authorized(request, token: refreshed), onBodySent)
             return try Self.checked(second)
         }
         return try Self.checked(first)

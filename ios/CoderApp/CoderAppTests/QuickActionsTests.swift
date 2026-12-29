@@ -107,14 +107,15 @@ struct QuickActionsTests {
             row.status = status
             return row
         }
+        let ask = UUID().uuidString
         let digest = AgentsDigest(
-            needsYou: [row("ask", .waiting)], failed: [row("error", .error)], working: 2,
+            needsYou: [row(ask, .waiting)], failed: [row("error", .error)], working: 2,
             workingChats: [row("run", .running), row("tool", .requiresAction)]
         )
         let snapshot = AgentsWidgetSnapshot(accountID: "a", host: "one.test", digest: digest, checkedAt: .now)
-        #expect(snapshot.chats.map(\.id) == ["ask", "tool", "error", "run"])
+        #expect(snapshot.chats.map(\.id) == [ask, "tool", "error", "run"])
         #expect(snapshot.chats.map(\.phase) == [.needsYou, .needsYou, .failed, .working])
-        #expect(snapshot.chats[0].link.flatMap(ExternalRoute.init(url:)) == .chat(id: "ask", voiceMode: false))
+        #expect(snapshot.chats[0].link.flatMap(ExternalRoute.init(url:)) == .chat(id: ask, voiceMode: false))
         #expect(AgentsWidgetSnapshot.newChatLink.flatMap(ExternalRoute.init(url:)) == .newChat(voiceMode: false))
     }
 

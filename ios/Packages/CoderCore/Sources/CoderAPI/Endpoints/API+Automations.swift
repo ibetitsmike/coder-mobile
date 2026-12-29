@@ -31,7 +31,7 @@ extension API {
         }
         return APIRequest(
             method: .get,
-            path: "/api/experimental/organizations/\(organizationID)/chats/automations",
+            path: "/api/experimental/organizations/\(encodeURIComponent(organizationID))/chats/automations",
             query: query
         )
     }
@@ -39,7 +39,7 @@ extension API {
     public static func getAutomation(organizationID: String, id: String) -> APIRequest<Automation> {
         APIRequest(
             method: .get,
-            path: "/api/experimental/organizations/\(organizationID)/chats/automations/\(id)"
+            path: "/api/experimental/organizations/\(encodeURIComponent(organizationID))/chats/automations/\(encodeURIComponent(id))"
         )
     }
 
@@ -49,7 +49,7 @@ extension API {
     ) -> APIRequest<Automation> {
         APIRequest.json(
             .post,
-            "/api/experimental/organizations/\(organizationID)/chats/automations",
+            "/api/experimental/organizations/\(encodeURIComponent(organizationID))/chats/automations",
             body: body
         )
     }
@@ -61,7 +61,7 @@ extension API {
     ) -> APIRequest<Automation> {
         APIRequest.json(
             .patch,
-            "/api/experimental/organizations/\(organizationID)/chats/automations/\(id)",
+            "/api/experimental/organizations/\(encodeURIComponent(organizationID))/chats/automations/\(encodeURIComponent(id))",
             body: body
         )
     }
@@ -73,7 +73,7 @@ extension API {
     ) -> APIRequest<Automation> {
         APIRequest.json(
             .patch,
-            "/api/experimental/organizations/\(organizationID)/chats/automations/\(id)",
+            "/api/experimental/organizations/\(encodeURIComponent(organizationID))/chats/automations/\(encodeURIComponent(id))",
             body: ["enabled": isEnabled]
         )
     }
@@ -81,14 +81,14 @@ extension API {
     public static func runAutomation(organizationID: String, id: String) -> APIRequest<AutomationRun> {
         APIRequest(
             method: .post,
-            path: "/api/experimental/organizations/\(organizationID)/chats/automations/\(id)/runs"
+            path: "/api/experimental/organizations/\(encodeURIComponent(organizationID))/chats/automations/\(encodeURIComponent(id))/runs"
         )
     }
 
     public static func deleteAutomation(organizationID: String, id: String) -> APIRequest<EmptyResponse> {
         APIRequest(
             method: .delete,
-            path: "/api/experimental/organizations/\(organizationID)/chats/automations/\(id)",
+            path: "/api/experimental/organizations/\(encodeURIComponent(organizationID))/chats/automations/\(encodeURIComponent(id))",
             decoding: .empty
         )
     }

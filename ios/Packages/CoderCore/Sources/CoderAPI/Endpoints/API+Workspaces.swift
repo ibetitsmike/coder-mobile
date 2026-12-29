@@ -8,19 +8,19 @@ extension API {
     /// `getWorkspace` (`api.ts:1297-1306`), `GET /api/v2/workspaces/{workspaceID}`.
     /// The caller passes no `WorkspaceOptions` params.
     public static func getWorkspace(workspaceID: String) -> APIRequest<Workspace> {
-        APIRequest(method: .get, path: "/api/v2/workspaces/\(workspaceID)")
+        APIRequest(method: .get, path: "/api/v2/workspaces/\(encodeURIComponent(workspaceID))")
     }
 
     /// `watchWorkspace` (`api.ts:63-69`), WebSocket `GET /api/v2/workspaces/{workspaceID}/watch-ws`.
     /// Frames are `ServerSentEvent` JSON; the token goes in a header.
     public static func watchWorkspace(workspaceID: String) -> APIRequest<EmptyResponse> {
-        APIRequest(method: .get, path: "/api/v2/workspaces/\(workspaceID)/watch-ws", decoding: .empty)
+        APIRequest(method: .get, path: "/api/v2/workspaces/\(encodeURIComponent(workspaceID))/watch-ws", decoding: .empty)
     }
 
     /// `getWorkspaceBuilds` (`api.ts:1866-1875`), `GET /api/v2/workspaces/{workspaceID}/builds`.
     /// The caller passes no `WorkspaceBuildsRequest` params.
     public static func getWorkspaceBuilds(workspaceID: String) -> APIRequest<[WorkspaceBuild]> {
-        APIRequest(method: .get, path: "/api/v2/workspaces/\(workspaceID)/builds")
+        APIRequest(method: .get, path: "/api/v2/workspaces/\(encodeURIComponent(workspaceID))/builds")
     }
 
     /// `getWorkspaceBuilds` with `{limit, offset}`, a page of
@@ -29,7 +29,7 @@ extension API {
         var params = SearchParams()
         params.add("limit", limit)
         params.add("offset", offset)
-        return APIRequest(method: .get, path: "/api/v2/workspaces/\(workspaceID)/builds", query: params.items)
+        return APIRequest(method: .get, path: "/api/v2/workspaces/\(encodeURIComponent(workspaceID))/builds", query: params.items)
     }
 
     /// `postWorkspaceBuild` (`api.ts:1391-1400`), `POST /api/v2/workspaces/{workspaceID}/builds`.
@@ -37,7 +37,7 @@ extension API {
         workspaceID: String,
         request: CreateWorkspaceBuildRequest
     ) -> APIRequest<WorkspaceBuild> {
-        APIRequest.json(.post, "/api/v2/workspaces/\(workspaceID)/builds", body: request)
+        APIRequest.json(.post, "/api/v2/workspaces/\(encodeURIComponent(workspaceID))/builds", body: request)
     }
 
     /// `deleteWorkspace` (`api.ts:1436-1441`): a build with transition `delete`.
@@ -73,7 +73,7 @@ extension API {
     public static func getWorkspaceByOwnerAndName(username: String, workspaceName: String) -> APIRequest<Workspace> {
         APIRequest(
             method: .get,
-            path: "/api/v2/users/\(username)/workspace/\(workspaceName)",
+            path: "/api/v2/users/\(encodeURIComponent(username))/workspace/\(encodeURIComponent(workspaceName))",
             query: [URLQueryItem(name: "include_deleted", value: "true")]
         )
     }
@@ -84,7 +84,7 @@ extension API {
         workspaceName: String,
         buildNumber: Int
     ) -> APIRequest<WorkspaceBuild> {
-        APIRequest(method: .get, path: "/api/v2/users/\(username)/workspace/\(workspaceName)/builds/\(buildNumber)")
+        APIRequest(method: .get, path: "/api/v2/users/\(encodeURIComponent(username))/workspace/\(encodeURIComponent(workspaceName))/builds/\(buildNumber)")
     }
 
     /// `startWorkspace` (`api.ts:1411-1424`).
@@ -138,29 +138,29 @@ extension API {
     public static func cancelWorkspaceBuild(buildID: String, expectStatus: String?) -> APIRequest<EmptyResponse> {
         var params = SearchParams()
         params.add("expect_status", expectStatus)
-        return APIRequest(method: .patch, path: "/api/v2/workspacebuilds/\(buildID)/cancel", query: params.items, decoding: .empty)
+        return APIRequest(method: .patch, path: "/api/v2/workspacebuilds/\(encodeURIComponent(buildID))/cancel", query: params.items, decoding: .empty)
     }
 
     /// `updateWorkspaceDormancy` (`api.ts:1456-1467`), returns the workspace.
     public static func updateWorkspaceDormancy(workspaceID: String, dormant: Bool) -> APIRequest<Workspace> {
-        APIRequest.json(.put, "/api/v2/workspaces/\(workspaceID)/dormant", body: UpdateWorkspaceDormancy(dormant: dormant))
+        APIRequest.json(.put, "/api/v2/workspaces/\(encodeURIComponent(workspaceID))/dormant", body: UpdateWorkspaceDormancy(dormant: dormant))
     }
 
     /// `putFavoriteWorkspace` (`api.ts:2895-2897`), no body.
     public static func putFavoriteWorkspace(workspaceID: String) -> APIRequest<EmptyResponse> {
-        APIRequest(method: .put, path: "/api/v2/workspaces/\(workspaceID)/favorite", decoding: .empty)
+        APIRequest(method: .put, path: "/api/v2/workspaces/\(encodeURIComponent(workspaceID))/favorite", decoding: .empty)
     }
 
     /// `deleteFavoriteWorkspace` (`api.ts:2899-2901`).
     public static func deleteFavoriteWorkspace(workspaceID: String) -> APIRequest<EmptyResponse> {
-        APIRequest(method: .delete, path: "/api/v2/workspaces/\(workspaceID)/favorite", decoding: .empty)
+        APIRequest(method: .delete, path: "/api/v2/workspaces/\(encodeURIComponent(workspaceID))/favorite", decoding: .empty)
     }
 
     /// `putWorkspaceExtension` (`api.ts:1897-1904`): `{"deadline": ISO 8601}`.
     public static func putWorkspaceExtension(workspaceID: String, deadline: Date) -> APIRequest<EmptyResponse> {
         APIRequest.json(
             .put,
-            "/api/v2/workspaces/\(workspaceID)/extend",
+            "/api/v2/workspaces/\(encodeURIComponent(workspaceID))/extend",
             body: PutExtendWorkspaceRequest(deadline: Timestamp(date: deadline)),
             decoding: .empty
         )
@@ -168,17 +168,17 @@ extension API {
 
     /// `putWorkspaceAutostart`.
     public static func putWorkspaceAutostart(workspaceID: String, schedule: String) -> APIRequest<EmptyResponse> {
-        APIRequest.json(.put, "/api/v2/workspaces/\(workspaceID)/autostart", body: UpdateWorkspaceAutostartRequest(schedule: schedule), decoding: .empty)
+        APIRequest.json(.put, "/api/v2/workspaces/\(encodeURIComponent(workspaceID))/autostart", body: UpdateWorkspaceAutostartRequest(schedule: schedule), decoding: .empty)
     }
 
     /// `putWorkspaceAutostop`.
     public static func putWorkspaceAutostop(workspaceID: String, ttlMs: Int64?) -> APIRequest<EmptyResponse> {
-        APIRequest.json(.put, "/api/v2/workspaces/\(workspaceID)/ttl", body: UpdateWorkspaceTTLRequest(ttlMs: ttlMs), decoding: .empty)
+        APIRequest.json(.put, "/api/v2/workspaces/\(encodeURIComponent(workspaceID))/ttl", body: UpdateWorkspaceTTLRequest(ttlMs: ttlMs), decoding: .empty)
     }
 
     /// `getTemplate` (`api.ts:971-977`).
     public static func getTemplate(templateID: String) -> APIRequest<Template> {
-        APIRequest(method: .get, path: "/api/v2/templates/\(templateID)")
+        APIRequest(method: .get, path: "/api/v2/templates/\(encodeURIComponent(templateID))")
     }
 
     /// `getTemplates()` without options (`api.ts:979-990`), as the list page
@@ -189,27 +189,27 @@ extension API {
 
     /// `getTemplateVersion` (`api.ts:1021-1028`).
     public static func getTemplateVersion(versionID: String) -> APIRequest<TemplateVersion> {
-        APIRequest(method: .get, path: "/api/v2/templateversions/\(versionID)")
+        APIRequest(method: .get, path: "/api/v2/templateversions/\(encodeURIComponent(versionID))")
     }
 
     /// `getTemplateVersionPresets` (`api.ts:1402-1409`), null for a version
     /// without presets.
     public static func getTemplateVersionPresets(versionID: String) -> APIRequest<[TemplateVersionPreset]?> {
-        APIRequest(method: .get, path: "/api/v2/templateversions/\(versionID)/presets")
+        APIRequest(method: .get, path: "/api/v2/templateversions/\(encodeURIComponent(versionID))/presets")
     }
 
     /// `getTemplateVersionExternalAuth` (`api.ts:1115-1124`).
     public static func getTemplateVersionExternalAuth(versionID: String, userID: String) -> APIRequest<[TemplateVersionExternalAuth]> {
         APIRequest(
             method: .get,
-            path: "/api/v2/templateversions/\(versionID)/external-auth",
+            path: "/api/v2/templateversions/\(encodeURIComponent(versionID))/external-auth",
             query: [URLQueryItem(name: "user_id", value: userID)]
         )
     }
 
     /// `createWorkspace` (`api.ts:1568-1578`).
     public static func createWorkspace(userID: String, request: CreateWorkspaceRequest) -> APIRequest<Workspace> {
-        APIRequest.json(.post, "/api/v2/users/\(userID)/workspaces", body: request)
+        APIRequest.json(.post, "/api/v2/users/\(encodeURIComponent(userID))/workspaces", body: request)
     }
 
     /// `getDynamicParameters` (`api.ts:2704-2734`) through
@@ -223,7 +223,7 @@ extension API {
         let inputs = Dictionary(buildParameters.map { ($0.name, $0.value) }) { _, later in later }
         return APIRequest.json(
             .post,
-            "/api/v2/templateversions/\(templateVersionID)/dynamic-parameters/evaluate",
+            "/api/v2/templateversions/\(encodeURIComponent(templateVersionID))/dynamic-parameters/evaluate",
             body: DynamicParametersRequest(id: 1, inputs: inputs, ownerID: ownerID)
         )
     }
@@ -233,12 +233,12 @@ extension API {
     public static func watchBuildLogsByBuildID(buildID: String, after: Int64?) -> APIRequest<EmptyResponse> {
         var query = [URLQueryItem(name: "follow", value: "true")]
         if let after { query.append(URLQueryItem(name: "after", value: String(after))) }
-        return APIRequest(method: .get, path: "/api/v2/workspacebuilds/\(buildID)/logs", query: query, decoding: .empty)
+        return APIRequest(method: .get, path: "/api/v2/workspacebuilds/\(encodeURIComponent(buildID))/logs", query: query, decoding: .empty)
     }
 
     /// `getWorkspaceBuild` (`api.ts:1342-1350`).
     public static func getWorkspaceBuild(buildID: String) -> APIRequest<WorkspaceBuild> {
-        APIRequest(method: .get, path: "/api/v2/workspacebuilds/\(buildID)")
+        APIRequest(method: .get, path: "/api/v2/workspacebuilds/\(encodeURIComponent(buildID))")
     }
 
     /// `reportWorkspaceBuildDebugClick` (`api.ts:1352-1360`).
@@ -246,27 +246,27 @@ extension API {
         buildID: String,
         request: WorkspaceBuildDebugEventRequest
     ) -> APIRequest<EmptyResponse> {
-        APIRequest.json(.post, "/api/v2/workspacebuilds/\(buildID)/debug-events", body: request, decoding: .empty)
+        APIRequest.json(.post, "/api/v2/workspacebuilds/\(encodeURIComponent(buildID))/debug-events", body: request, decoding: .empty)
     }
 
     /// `getWorkspaceBuildParameters` (`api.ts:2671-2678`).
     public static func getWorkspaceBuildParameters(buildID: String) -> APIRequest<[WorkspaceBuildParameter]> {
-        APIRequest(method: .get, path: "/api/v2/workspacebuilds/\(buildID)/parameters")
+        APIRequest(method: .get, path: "/api/v2/workspacebuilds/\(encodeURIComponent(buildID))/parameters")
     }
 
     /// `getWorkspaceResolveAutostart` (`api.ts:2799-2806`).
     public static func getWorkspaceResolveAutostart(workspaceID: String) -> APIRequest<ResolveAutostartResponse> {
-        APIRequest(method: .get, path: "/api/v2/workspaces/\(workspaceID)/resolve-autostart")
+        APIRequest(method: .get, path: "/api/v2/workspaces/\(encodeURIComponent(workspaceID))/resolve-autostart")
     }
 
     /// `getWorkspaceBuildLogs` (`api.ts:1877-1885`), the finished log.
     public static func getWorkspaceBuildLogs(buildID: String) -> APIRequest<[ProvisionerJobLog]> {
-        APIRequest(method: .get, path: "/api/v2/workspacebuilds/\(buildID)/logs")
+        APIRequest(method: .get, path: "/api/v2/workspacebuilds/\(encodeURIComponent(buildID))/logs")
     }
 
     /// `getWorkspaceAgentLogs` (`api.ts:1887-1895`), for `Download logs…`.
     public static func getWorkspaceAgentLogs(agentID: String) -> APIRequest<[WorkspaceAgentLog]> {
-        APIRequest(method: .get, path: "/api/v2/workspaceagents/\(agentID)/logs")
+        APIRequest(method: .get, path: "/api/v2/workspaceagents/\(encodeURIComponent(agentID))/logs")
     }
 
     /// `watchWorkspaceAgentLogs` (`api.ts:216-238`): WebSocket with
@@ -274,7 +274,7 @@ extension API {
     public static func watchWorkspaceAgentLogs(agentID: String, after: Int64) -> APIRequest<EmptyResponse> {
         APIRequest(
             method: .get,
-            path: "/api/v2/workspaceagents/\(agentID)/logs",
+            path: "/api/v2/workspaceagents/\(encodeURIComponent(agentID))/logs",
             query: [URLQueryItem(name: "follow", value: "true"), URLQueryItem(name: "after", value: String(after))],
             decoding: .empty
         )
@@ -282,23 +282,23 @@ extension API {
 
     /// `workspaceBuildTimings` (`api.ts:2996-3001`).
     public static func workspaceBuildTimings(buildID: String) -> APIRequest<WorkspaceBuildTimings> {
-        APIRequest(method: .get, path: "/api/v2/workspacebuilds/\(buildID)/timings")
+        APIRequest(method: .get, path: "/api/v2/workspacebuilds/\(encodeURIComponent(buildID))/timings")
     }
 
     /// `watchAgentMetadata` (`api.ts:52-58`), WebSocket of `ServerSentEvent`
     /// frames whose data is `WorkspaceAgentMetadata[]`.
     public static func watchAgentMetadata(agentID: String) -> APIRequest<EmptyResponse> {
-        APIRequest(method: .get, path: "/api/v2/workspaceagents/\(agentID)/watch-metadata-ws", decoding: .empty)
+        APIRequest(method: .get, path: "/api/v2/workspaceagents/\(encodeURIComponent(agentID))/watch-metadata-ws", decoding: .empty)
     }
 
     /// `getAgentListeningPorts` (`api.ts:2462-2469`).
     public static func getAgentListeningPorts(agentID: String) -> APIRequest<WorkspaceAgentListeningPortsResponse> {
-        APIRequest(method: .get, path: "/api/v2/workspaceagents/\(agentID)/listening-ports")
+        APIRequest(method: .get, path: "/api/v2/workspaceagents/\(encodeURIComponent(agentID))/listening-ports")
     }
 
     /// `getWorkspaceAgentSharedPorts` (`api.ts:2471-2478`).
     public static func getWorkspaceAgentSharedPorts(workspaceID: String) -> APIRequest<WorkspaceAgentPortShares> {
-        APIRequest(method: .get, path: "/api/v2/workspaces/\(workspaceID)/port-share")
+        APIRequest(method: .get, path: "/api/v2/workspaces/\(encodeURIComponent(workspaceID))/port-share")
     }
 
     /// `upsertWorkspaceAgentSharedPort` (`api.ts:2489-2499`), a POST that
@@ -307,7 +307,7 @@ extension API {
         workspaceID: String,
         request: UpsertWorkspaceAgentPortShareRequest
     ) -> APIRequest<WorkspaceAgentPortShare> {
-        APIRequest.json(.post, "/api/v2/workspaces/\(workspaceID)/port-share", body: request)
+        APIRequest.json(.post, "/api/v2/workspaces/\(encodeURIComponent(workspaceID))/port-share", body: request)
     }
 
     /// `deleteWorkspaceAgentSharedPort` (`api.ts:2501-2511`), a DELETE with a body.
@@ -315,7 +315,7 @@ extension API {
         workspaceID: String,
         request: DeleteWorkspaceAgentPortShareRequest
     ) -> APIRequest<EmptyResponse> {
-        APIRequest.json(.delete, "/api/v2/workspaces/\(workspaceID)/port-share", body: request, decoding: .empty)
+        APIRequest.json(.delete, "/api/v2/workspaces/\(encodeURIComponent(workspaceID))/port-share", body: request, decoding: .empty)
     }
 
     /// `getDeploymentSSHConfig` (`api.ts:2514-2517`).
@@ -325,7 +325,7 @@ extension API {
 
     /// `postWorkspaceUsage` (`api.ts:2903-2913`).
     public static func postWorkspaceUsage(workspaceID: String, request: PostWorkspaceUsageRequest) -> APIRequest<EmptyResponse> {
-        APIRequest.json(.post, "/api/v2/workspaces/\(workspaceID)/usage", body: request, decoding: .empty)
+        APIRequest.json(.post, "/api/v2/workspaces/\(encodeURIComponent(workspaceID))/usage", body: request, decoding: .empty)
     }
 
     /// `terminalWebsocketUrl` (`site/src/utils/terminal.ts:3-54`), WebSocket
@@ -364,7 +364,7 @@ extension API {
         if let signedToken {
             query.append(URLQueryItem(name: signedAppTokenQueryParameter, value: signedToken))
         }
-        return APIRequest(method: .get, path: "/api/v2/workspaceagents/\(agentID)/pty", query: query, decoding: .empty)
+        return APIRequest(method: .get, path: "/api/v2/workspaceagents/\(encodeURIComponent(agentID))/pty", query: query, decoding: .empty)
     }
 
     /// `issueReconnectingPTYSignedToken` (`api.ts:2808-2819`): a one-minute
@@ -399,19 +399,19 @@ extension API {
 
     /// `getWorkspaceACL` (`api.ts:2193-2201`), `GET /api/v2/workspaces/{id}/acl`.
     public static func getWorkspaceACL(workspaceID: String) -> APIRequest<WorkspaceACL> {
-        APIRequest(method: .get, path: "/api/v2/workspaces/\(workspaceID)/acl")
+        APIRequest(method: .get, path: "/api/v2/workspaces/\(encodeURIComponent(workspaceID))/acl")
     }
 
     /// `updateWorkspaceACL` (`api.ts:2203-2208`), `PATCH /api/v2/workspaces/{id}/acl`. 204.
     public static func updateWorkspaceACL(workspaceID: String, request: UpdateWorkspaceACL) -> APIRequest<EmptyResponse> {
-        APIRequest.json(.patch, "/api/v2/workspaces/\(workspaceID)/acl", body: request, decoding: .empty)
+        APIRequest.json(.patch, "/api/v2/workspaces/\(encodeURIComponent(workspaceID))/acl", body: request, decoding: .empty)
     }
 
     /// `getWorkspaceSharingSettings` (`api.ts:830-837`),
     /// `GET /api/v2/organizations/{organization}/settings/workspace-sharing`.
     /// Enterprise only: other deployments answer 404.
     public static func getWorkspaceSharingSettings(organization: String) -> APIRequest<WorkspaceSharingSettings> {
-        APIRequest(method: .get, path: "/api/v2/organizations/\(organization)/settings/workspace-sharing")
+        APIRequest(method: .get, path: "/api/v2/organizations/\(encodeURIComponent(organization))/settings/workspace-sharing")
     }
 }
 

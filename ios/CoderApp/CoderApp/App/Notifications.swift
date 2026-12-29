@@ -292,7 +292,8 @@ extension ExternalRoute {
             self = .newChat(voiceMode: false)
             return
         }
-        guard let id = url.pathComponents.dropFirst().first, !id.isEmpty else { return nil }
+        // Any app or web page can open a link, and the ID goes into request paths.
+        guard let id = url.pathComponents.dropFirst().first, UUID(uuidString: id) != nil else { return nil }
         switch url.host() {
         case "chat": self = .chat(id: id, voiceMode: false)
         case "workspace": self = .workspace(id: id)

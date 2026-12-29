@@ -20,7 +20,7 @@ extension API {
     public static func streamChat(chatID: String, snapshotVersion: Int64) -> APIRequest<EmptyResponse> {
         APIRequest(
             method: .get,
-            path: "/api/v2/chats/\(chatID)/stream",
+            path: "/api/v2/chats/\(encodeURIComponent(chatID))/stream",
             query: [URLQueryItem(name: "snapshot_version", value: String(snapshotVersion))],
             decoding: .empty
         )

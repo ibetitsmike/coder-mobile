@@ -49,7 +49,7 @@ extension API {
     ) -> APIRequest<UpdateInboxNotificationReadStatusResponse> {
         APIRequest.json(
             .put,
-            "/api/v2/notifications/inbox/\(id)/read-status",
+            "/api/v2/notifications/inbox/\(encodeURIComponent(id))/read-status",
             body: UpdateInboxNotificationReadStatusRequest(isRead: isRead)
         )
     }

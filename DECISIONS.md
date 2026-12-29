@@ -2769,3 +2769,15 @@ on (#355). This is the rule for both apps. Android already did it.
 - Turning the lock off changes only new notifications.
 - A notification that is just being shown as a banner when the lock is turned on
   can still be read until it goes.
+
+### P120 The iPhone app sends the session token only to the API (2026-12-29)
+
+A deployment serves workspace apps on its own origin and passes the
+`Authorization` header on to them. So the token follows the route and not only
+the origin.
+
+- The API client refuses to send the token to a path outside `/api/`, or to one
+  with a dot segment. Every identifier in a path is encoded as one segment.
+- Images and icons load without the token, as on Android. Only the content of a
+  chat file, `/api/v2/chats/files/<UUID>`, gets it.
+- `coder-ios://chat/<id>` and `coder-ios://workspace/<id>` open only with a UUID.
