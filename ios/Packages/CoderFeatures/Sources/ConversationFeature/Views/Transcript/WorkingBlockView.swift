@@ -110,6 +110,7 @@ private struct ReceiptLabel<Content: View>: View {
     let content: Content
     let onToggle: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ScaledMetric(relativeTo: .footnote) private var labelSize = 13.5
     @ScaledMetric(relativeTo: .caption) private var metaSize = 12.5
     @ScaledMetric(relativeTo: .footnote) private var scaledIcon = StepRowMetrics.symbol
@@ -140,7 +141,7 @@ private struct ReceiptLabel<Content: View>: View {
     private var card: some View {
         VStack(alignment: .leading, spacing: 0) {
             Group {
-                if receipt.tally.isEmpty {
+                if receipt.tally.isEmpty || dynamicTypeSize.isAccessibilitySize {
                     header(inline: false)
                 } else {
                     ViewThatFits(in: .horizontal) {
@@ -157,14 +158,20 @@ private struct ReceiptLabel<Content: View>: View {
                 previewRows
             }
             if !receipt.tally.isEmpty {
-                ViewThatFits(in: .horizontal) {
-                    // The hidden header asks what the header above asked, so exactly one of them shows the tally.
-                    header(inline: true)
-                        .frame(minWidth: 560 - 2 * StepRowMetrics.padding)
-                        .frame(height: 0)
-                        .hidden()
-                        .accessibilityHidden(true)
-                    footer
+                Group {
+                    if dynamicTypeSize.isAccessibilitySize {
+                        footer
+                    } else {
+                        ViewThatFits(in: .horizontal) {
+                            // The hidden header asks what the header above asked, so exactly one of them shows the tally.
+                            header(inline: true)
+                                .frame(minWidth: 560 - 2 * StepRowMetrics.padding)
+                                .frame(height: 0)
+                                .hidden()
+                                .accessibilityHidden(true)
+                            footer
+                        }
+                    }
                 }
                 .padding(.horizontal, StepRowMetrics.padding)
             }
@@ -215,7 +222,7 @@ private struct ReceiptLabel<Content: View>: View {
 
     private func heading(now: Date, inline: Bool) -> some View {
         let header = block.receiptHeader(now: now)
-        return HStack(spacing: StepRowMetrics.iconSpacing) {
+        return HStack(alignment: dynamicTypeSize.isAccessibilitySize ? .toolHeaderFirstLine : .center, spacing: StepRowMetrics.iconSpacing) {
             Group {
                 if block.isLive {
                     WorkingSpinner(size: iconSize)
@@ -231,6 +238,9 @@ private struct ReceiptLabel<Content: View>: View {
                 .fixedSize(horizontal: inline, vertical: true)
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .alignmentGuide(.toolHeaderFirstLine) { [capMiddle = labelSize * 0.36] in
+                    $0[.firstTextBaseline] - capMiddle
+                }
             if inline { tally.fixedSize() }
             StepSlotChevron(isExpanded: expanded, size: iconSize)
                 .frame(width: StepRowMetrics.trailingSlot * scale)

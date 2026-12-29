@@ -206,3 +206,14 @@ extension ReceiptSummaryTests {
         #expect(ReceiptSummary(newest: Array(steps.prefix(2)), context: .init()).lines.map(\.id) == ["c1", "c2"])
     }
 }
+
+extension ReceiptSummaryTests {
+    @Test func singleFinishedCommandHasTallyWithoutChangingClosedSpeech() {
+        let command = MergedTool(id: "command", name: "execute",
+                                 args: .object(["command": .string("go test")]),
+                                 result: .object(["exit_code": .number(0)]), status: .completed)
+        let summary = ReceiptSummary(tools: [command], context: .init())
+        #expect(summary.tally == ["1 command"])
+        #expect(summary.spoken(header: ReceiptHeader(title: "Worked for 1s", steps: "1 step"), expanded: false) == "Ran go test.")
+    }
+}

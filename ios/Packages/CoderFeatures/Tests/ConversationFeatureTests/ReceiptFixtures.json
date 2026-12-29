@@ -18,7 +18,7 @@
     "tools": [
       {"tool_name": "execute", "args": {"command": "go test ./coderd/x/chatd/..."}, "call_created_at": "2026-12-18T09:00:01Z", "result": {"output": "", "exit_code": 1, "wall_duration_ms": 3000}, "result_created_at": "2026-12-18T09:00:04Z", "parsed_commands": [["go", "test", "./coderd/x/chatd/..."]], "is_error": false}
     ],
-    "expected": {"shape": "line", "lines": [{"label": "Ran go test", "exit_code": 1, "duration": "3s"}]}
+    "expected": {"shape": "line", "tally": "1 command · 1 failed", "lines": [{"label": "Ran go test", "exit_code": 1, "duration": "3s"}]}
   },
   {
     "id": "F03",
@@ -135,7 +135,7 @@
     "tools": [
       {"tool_name": "execute", "args": {"command": "pnpm dev"}, "call_created_at": "2026-12-18T09:00:01Z", "result": {"output": "", "exit_code": 0, "wall_duration_ms": 2000, "backgrounded": true, "background_process_id": "1a2b3c4d9e"}, "result_created_at": "2026-12-18T09:00:03Z", "parsed_commands": [["pnpm", "dev"]], "is_error": false}
     ],
-    "expected": {"shape": "line", "lines": [{"label": "Started pnpm dev in the background"}]}
+    "expected": {"shape": "line", "tally": "1 command", "lines": [{"label": "Started pnpm dev in the background"}]}
   },
   {
     "id": "F15",
@@ -143,7 +143,7 @@
     "tools": [
       {"tool_name": "write_file", "args": {"path": "docs/notes.md", "content": "line 0\nline 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\nline 11"}, "call_created_at": "2026-12-18T09:00:01Z", "result": {"ok": true}, "result_created_at": "2026-12-18T09:00:01Z"}
     ],
-    "expected": {"shape": "line", "lines": [{"label": "Wrote notes.md", "added": 12}]}
+    "expected": {"shape": "line", "tally": "1 edit", "lines": [{"label": "Wrote notes.md", "added": 12}]}
   },
   {
     "id": "F16",
@@ -163,7 +163,7 @@
       {"tool_name": "code_execution", "args": {}, "call_created_at": "2026-12-18T09:00:02Z", "result": {}, "result_created_at": "2026-12-18T09:00:03Z", "provider_executed": true},
       {"tool_name": "read_file", "args": {"path": "a.go"}, "call_created_at": "2026-12-18T09:00:04Z", "result": {"content": "..."}, "result_created_at": "2026-12-18T09:00:04Z"}
     ],
-    "expected": {"shape": "line", "lines": [{"label": "Read a.go"}]}
+    "expected": {"shape": "line", "tally": "1 read", "lines": [{"label": "Read a.go"}]}
   },
   {
     "id": "F18",
@@ -171,7 +171,7 @@
     "tools": [
       {"tool_name": "execute", "args": "{\"command\": \"cargo build\"}", "call_created_at": "2026-12-18T09:00:01Z", "result": {"output": "", "exit_code": "2", "wall_duration_ms": "7000"}, "result_created_at": "2026-12-18T09:00:08Z", "parsed_commands": [["cargo", "build"]], "is_error": true}
     ],
-    "expected": {"shape": "line", "lines": [{"label": "Failed to run cargo build", "exit_code": 2, "duration": "7s"}]}
+    "expected": {"shape": "line", "tally": "1 command · 1 failed", "lines": [{"label": "Failed to run cargo build", "exit_code": 2, "duration": "7s"}]}
   },
   {
     "id": "F19",
@@ -179,7 +179,7 @@
     "tools": [
       {"tool_name": "execute", "args": {"command": "make e2e"}, "call_created_at": "2026-12-18T09:00:01Z", "result": {"output": "", "exit_code": -1, "success": false, "error": "command timed out after 2m0s", "wall_duration_ms": 125000, "background_process_id": "7f3a9c21"}, "result_created_at": "2026-12-18T09:02:06Z", "parsed_commands": [["make", "e2e"]], "is_error": false}
     ],
-    "expected": {"shape": "line", "lines": [{"label": "Ran make e2e", "failed_icon": true, "duration": "2m 05s"}]}
+    "expected": {"shape": "line", "tally": "1 command · 1 failed", "lines": [{"label": "Ran make e2e", "failed_icon": true, "duration": "2m 05s"}]}
   },
   {
     "id": "F20",
@@ -187,6 +187,6 @@
     "tools": [
       {"tool_name": "ws__coder_workspace_execute", "args": {"command": "cd site && pnpm test -- --run", "workspace": "fork-maintainer"}, "call_created_at": "2026-12-18T09:00:01Z", "result": {"output": "", "exit_code": 0, "success": true, "wall_duration_ms": 41000}, "result_created_at": "2026-12-18T09:00:42Z", "mcp_server_config_id": "m1"}
     ],
-    "expected": {"shape": "line", "lines": [{"label": "Ran cd site && pnpm test -- --run", "duration": "41s"}]}
+    "expected": {"shape": "line", "tally": "1 command", "lines": [{"label": "Ran cd site && pnpm test -- --run", "duration": "41s"}]}
   }
 ]
