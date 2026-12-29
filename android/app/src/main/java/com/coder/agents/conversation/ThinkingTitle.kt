@@ -42,6 +42,9 @@ private fun plainText(node: Node, source: String): String {
     }
 }
 
+internal fun markdownText(source: String): String = source.split(Regex("\\r\\n?|\\n"))
+    .joinToString("\n") { line -> plainText(parseChatMarkdown(line), line) }.trim()
+
 private fun StringBuilder.nodeText(node: Node, source: String) {
     when (node) {
         is Text -> append(node.literal)

@@ -144,6 +144,7 @@ internal class AgentAlerts(
     private var saving: Job? = null
     private val turns = TurnAlerts(account.id)
     private val builds = BuildAlerts(account.id)
+    private val messageLedger = AlertLedger()
     private val shown = linkedMapOf<String, Alert>()
     private val resolving = mutableMapOf<String, Job>()
     private val sending = mutableMapOf<String, String>()
@@ -292,6 +293,14 @@ internal class AgentAlerts(
             turns[turn.id]?.let { tell(ChatAlert(it, pending?.question, plan = pending?.plan == true), chimes) }
             null
         }
+    }
+
+    fun messages(items: List<InboxItem>, live: Boolean, visible: Boolean) {
+        if (AlertReceiver.active !== this) return
+        val ledger = background.ledger ?: messageLedger
+        val fresh = if (live) items.mapNotNull { if (ledger.message(it)) it else null } else ledger.messages(items)
+        saveLedger()
+        if (!visible) fresh.forEach { display(MessageAlert(it)) }
     }
 
     private fun tell(alert: ChatAlert, chimes: Boolean) {

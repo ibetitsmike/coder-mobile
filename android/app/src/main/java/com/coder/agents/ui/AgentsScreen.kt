@@ -158,7 +158,7 @@ internal fun AgentsHome(signedIn: SignedIn, home: Home, savedCount: Int, selecti
                 else AccountButton(host, account.username.take(2).uppercase(), account.avatar?.url?.toString(), onSwitch)
             },
             usage = { UsageRings(signedIn.usage) },
-            inbox = rememberInboxButton(session),
+            inbox = rememberInboxButton(session, selection, signedIn.alerts),
             conversation = conversation, newChat = home.newChat, creator = home.chatWorkspace,
             onChat = ::open, onCreate = create, onSearch = ::search,
             workspaces = { list ->
@@ -227,6 +227,7 @@ internal class ChatSelection {
     var workspaceId by mutableStateOf<String?>(null)
     var automations by mutableStateOf(false)
     var feedback by mutableStateOf(false)
+    var inbox by mutableStateOf(false)
     var automation by mutableStateOf<AutomationRef?>(null)
     var automationChatId by mutableStateOf<String?>(null)
     var automationForm by mutableStateOf<String?>(null)
@@ -311,7 +312,7 @@ internal class ChatSelection {
                 it.projectPage.orEmpty(), it.creatingProjectId.orEmpty(), it.workspaceId.orEmpty(),
                 it.debugBuild.orEmpty(), it.automations.toString(), it.automation?.organization.orEmpty(),
                 it.automation?.id.orEmpty(), it.feedback.toString(), it.automationForm.orEmpty(),
-                it.automationChatId.orEmpty(),
+                it.automationChatId.orEmpty(), it.inbox.toString(),
             ) },
             restore = { saved -> ChatSelection().apply {
                 filters = ChatFilters.restore(saved[0])
@@ -331,6 +332,7 @@ internal class ChatSelection {
                 feedback = saved.getOrNull(14).toBoolean()
                 automationForm = saved.getOrNull(15)?.ifEmpty { null }
                 automationChatId = saved.getOrNull(16)?.takeIf(::validResourceId)
+                inbox = saved.getOrNull(17).toBoolean()
                 section = HomeSection.entries.firstOrNull { it.name == saved.getOrNull(4) } ?: HomeSection.Agents
             } },
         )

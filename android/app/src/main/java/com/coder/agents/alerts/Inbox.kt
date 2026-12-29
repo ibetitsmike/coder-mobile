@@ -27,8 +27,11 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 internal data class InboxAction(val label: String, val url: HttpUrl)
+internal const val agentMessageTemplate = "39b1e189-c857-4b0c-877a-511144c18516"
 internal data class InboxItem(val id: String, val content: String, val created: Instant, val unread: Boolean,
-    val actions: List<InboxAction>)
+    val actions: List<InboxAction>, val title: String = "", val template: String = "") {
+    val message get() = template == agentMessageTemplate
+}
 
 internal data class Inbox(val items: List<InboxItem>, val unread: Int, val more: Boolean) {
     fun append(page: Inbox) = Inbox((items + page.items).distinctBy { it.id }, page.unread,
@@ -55,6 +58,7 @@ internal data class InboxUpdate(val item: InboxItem, val unread: Int)
 internal class InboxRequests(private val origin: HttpUrl) {
     private val inbox = origin.resolve("/api/v2/notifications/inbox")!!
     val watch = inbox.newBuilder().addPathSegment("watch").addQueryParameter("read_status", "unread").build()
+    val messages = inbox.newBuilder().addQueryParameter("templates", agentMessageTemplate).build()
     fun list(before: String? = null) = if (before == null) inbox else
         inbox.newBuilder().addQueryParameter("starting_before", before).build()
 
@@ -90,11 +94,12 @@ internal class InboxRequests(private val origin: HttpUrl) {
                 val url = if (path.startsWith('/') && !path.startsWith("//") && '\\' !in path) origin.resolve(path)
                     else path.webLink()
                 url?.let { InboxAction(label, it) }
-            })
+            }, row.optString("title"), row.optString("template_id"))
     }
 }
 
-internal class InboxModel(private val session: Session, private val sockets: WebSocket.Factory = coderHttp) {
+internal class InboxModel(private val session: Session, private val sockets: WebSocket.Factory = coderHttp,
+    private val onItems: (List<InboxItem>, live: Boolean) -> Unit = { _, _ -> }) {
     private val api = InboxRequests(session.account.origin)
     private val changes = Mutex()
     var inbox by mutableStateOf<Inbox?>(null)
@@ -122,13 +127,17 @@ internal class InboxModel(private val session: Session, private val sockets: Web
             if (!loaded) launch { loaded = load() || loaded }
         }) { text ->
             val update = runCatching { api.update(text) }.getOrNull() ?: return@watch
-            changes.withLock { inbox = inbox?.receive(update) }
+            changes.withLock {
+                inbox = inbox?.receive(update)
+                onItems(listOf(update.item), true)
+            }
         }
     }
 
     // Once there is a list, a failed read waits for the next connection.
     private suspend fun load() = change(R.string.inbox_error.takeIf { inbox == null }) {
         val page = api.page(session.get(api.list()))
+        onItems(page.items, false)
         inbox?.renew(page) ?: page
     }
 

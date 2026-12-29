@@ -5,7 +5,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -16,6 +15,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.coder.agents.R
+import com.coder.agents.alerts.AgentAlerts
 import com.coder.agents.alerts.InboxModel
 import com.coder.agents.alerts.InboxItem
 import com.coder.agents.auth.Session
@@ -24,21 +24,22 @@ import java.time.Instant
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun rememberInboxButton(session: Session): @Composable () -> Unit {
-    val model = remember(session) { InboxModel(session) }
+internal fun rememberInboxButton(session: Session, selection: ChatSelection, alerts: AgentAlerts?): @Composable () -> Unit {
+    val model = remember(session) {
+        InboxModel(session, onItems = { items, live -> alerts?.messages(items, live, selection.inbox) })
+    }
     val scope = rememberCoroutineScope()
     var revision by remember { mutableIntStateOf(0) }
-    var open by rememberSaveable { mutableStateOf(false) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(model, lifecycle, revision) { lifecycle.repeatOnStart { model.watch() } }
     val current = model.inbox
     val count = current?.unread ?: 0
     val busy = model.busy
-    if (open) {
+    if (selection.inbox) {
         val context = LocalContext.current
         val title = stringResource(R.string.inbox_title)
         val colors = CoderTheme.colors
-        AgentSheet({ open = false }, Modifier.semantics { paneTitle = title }) {
+        AgentSheet({ selection.inbox = false }, Modifier.semantics { paneTitle = title }) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(title, Modifier.weight(1f), style = CoderTheme.type.heading)
                 if (count > 0) TextButton(enabled = !busy, onClick = { scope.launch { model.markAll() } }) { Text(stringResource(R.string.inbox_mark_all)) }
@@ -67,7 +68,7 @@ internal fun rememberInboxButton(session: Session): @Composable () -> Unit {
         }
     }
     return {
-        IconButton(onClick = { open = true }) {
+        IconButton(onClick = { selection.inbox = true }) {
             val display = if (count > 99) "99+" else count.toString()
             BadgedBox(badge = { if (count > 0) Badge { Text(display) } }) {
                 Icon(painterResource(R.drawable.ic_bell), if (count > 0) stringResource(R.string.inbox_unread, display)

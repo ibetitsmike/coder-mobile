@@ -21,6 +21,10 @@ class AlertLedgerTest {
     private fun workspace(id: String = "ws", buildId: String = "build", status: BuildStatus = BuildStatus.Starting) =
         Workspace(id, "dev", "owner", "demo", "t", "Linux", WorkspaceBuild(buildId, status, "start", "v", BuildStatus.Running))
 
+    private fun message(id: String, seconds: Long, unread: Boolean = true, template: String = agentMessageTemplate) =
+        InboxItem(id = id, content = "Body", created = Instant.ofEpochSecond(seconds), unread = unread,
+            actions = emptyList(), title = "Title", template = template)
+
     @Test fun `first snapshots are quiet baselines even when full of alerts or empty`() {
         val ledger = AlertLedger()
         val rows = listOf(chat(status = ChatStatus.RequiresAction, seconds = 1), chat(id = "broken", status = ChatStatus.Error, seconds = 1),
@@ -378,4 +382,91 @@ class AlertLedgerTest {
         assertFalse(ledger.refresh(chat(id = "second", status = ChatStatus.Waiting, seconds = 2)))
         assertEquals(before, keys())
     }
+
+    @Test fun `message pages keep a quiet baseline and deduplicate`() {
+        val ledger = AlertLedger()
+        val first = message("first", 1)
+        assertTrue(ledger.messages(listOf(first)).isEmpty())
+        val second = message("second", 2)
+        assertEquals(listOf(second), ledger.messages(listOf(first, second)))
+        assertTrue(ledger.messages(listOf(first, second)).isEmpty())
+    }
+
+    @Test fun `message live frames and pages share one remembered ID`() {
+        val liveFirst = AlertLedger()
+        val live = message("live", 1)
+        assertTrue(liveFirst.message(live))
+        assertTrue(liveFirst.messages(listOf(live)).isEmpty())
+
+        val pageFirst = AlertLedger()
+        pageFirst.messages(listOf(message("base", 0)))
+        assertTrue(pageFirst.message(live))
+        assertTrue(pageFirst.messages(listOf(live)).isEmpty())
+    }
+
+    @Test fun `read messages and unread transitions never alert again`() {
+        val ledger = AlertLedger()
+        assertTrue(ledger.messages(emptyList()).isEmpty())
+        val read = message("read", 1, unread = false)
+        assertFalse(ledger.message(read))
+        assertFalse(ledger.message(read.copy(unread = true)))
+        val unread = message("unread", 2)
+        assertTrue(ledger.message(unread))
+        assertFalse(ledger.message(unread.copy(unread = false)))
+        assertFalse(ledger.message(unread))
+    }
+
+    @Test fun `message pages return oldest first including equal timestamps`() {
+        val ledger = AlertLedger()
+        ledger.messages(emptyList())
+        val late = message("late", 2)
+        val first = message("first", 1)
+        val second = message("second", 1)
+        assertEquals(listOf(first, second, late), ledger.messages(listOf(late, first, second)))
+    }
+
+    @Test fun `empty first pages and forgetMessages establish a new baseline`() {
+        val empty = AlertLedger()
+        assertTrue(empty.messages(emptyList()).isEmpty())
+        val fresh = message("fresh", 1)
+        assertEquals(listOf(fresh), empty.messages(listOf(fresh)))
+
+        val ledger = AlertLedger()
+        val old = message("old", 1)
+        ledger.messages(listOf(old))
+        ledger.forgetMessages()
+        assertTrue(ledger.messages(listOf(old)).isEmpty())
+        val new = message("new", 2)
+        assertEquals(listOf(new), ledger.messages(listOf(old, new)))
+    }
+
+    @Test fun `message ledger keeps only the last hundred hashes`() {
+        val ledger = AlertLedger()
+        for (index in 0..100) assertTrue(ledger.message(message("m$index", index.toLong())))
+        val encoded = ledger.encode()
+        val ids = JSONObject(encoded).getJSONObject("messages").getJSONArray("ids")
+        assertEquals(100, ids.length())
+        for (index in 0 until ids.length()) assertEquals(64, ids.getString(index).length)
+        assertFalse(encoded.contains("message/m0"))
+        assertTrue(ledger.message(message("m0", 0)))
+    }
+
+    @Test fun `message state survives encoding and legacy ledgers stay compatible`() {
+        val ledger = AlertLedger()
+        ledger.chats(listOf(chat(status = ChatStatus.Running, seconds = 0)))
+        ledger.messages(listOf(message("base", 1)))
+        val fresh = message("fresh", 2)
+        assertEquals(listOf(fresh), ledger.messages(listOf(fresh)))
+        val restored = AlertLedger(ledger.encode())
+        assertTrue(restored.messages(listOf(fresh)).isEmpty())
+        assertTrue(restored.message(message("live", 3)))
+
+        val state = JSONObject(ledger.encode())
+        state.remove("messages")
+        val legacy = AlertLedger(state.toString())
+        assertEquals(listOf(chat(status = ChatStatus.RequiresAction, seconds = 3) to NotificationKind.NeedsYou),
+            legacy.chats(listOf(chat(status = ChatStatus.RequiresAction, seconds = 3))))
+        assertTrue(legacy.messages(listOf(message("old", 4))).isEmpty())
+    }
+
 }

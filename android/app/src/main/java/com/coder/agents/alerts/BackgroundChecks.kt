@@ -110,6 +110,7 @@ internal class BackgroundChecks(private val context: Context, val account: Accou
         val reads = AlertReads(account, session::get)
         val chats = read { reads.chats() }
         val builds = if (NotificationKind.Failures in kinds && valid()) read { reads.builds() } else null
+        val messages = if (NotificationKind.NeedsYou in kinds && valid()) read { reads.messages() } else null
         if (!valid()) return
         // Resolve pending questions and plans before publishing. Foreground events can arrive during these reads,
         // so apply the snapshot to the current ledger again only after the last suspension.
@@ -129,7 +130,7 @@ internal class BackgroundChecks(private val context: Context, val account: Accou
         }
         currentCoroutineContext().ensureActive()
         if (!valid()) return
-        current().publish(chats, builds, pending, deferred, kinds)
+        current().publish(chats, builds, messages, pending, deferred, kinds)
     }
 
     private fun current() = AlertReceiver.active?.background?.takeIf { it.account === account } ?: this
@@ -137,6 +138,7 @@ internal class BackgroundChecks(private val context: Context, val account: Accou
     private fun publish(
         chats: List<ChatSummary>?,
         builds: List<Workspace>?,
+        messages: List<InboxItem>?,
         pending: Map<String, Pending>,
         deferred: Set<String>,
         kinds: Set<NotificationKind>,
@@ -151,6 +153,8 @@ internal class BackgroundChecks(private val context: Context, val account: Accou
                 add(ChatAlert(turn, result?.question, plan = result?.plan == true))
             }
             if (builds != null) ledger.builds(builds).forEach { add(BuildAlert(it, false)) }
+            if (NotificationKind.NeedsYou !in kinds) ledger.forgetMessages()
+            else if (messages != null) ledger.messages(messages).forEach { add(MessageAlert(it)) }
         }
         save()
         for (alert in changes.filter { it.kind in kinds }.take(20)) {

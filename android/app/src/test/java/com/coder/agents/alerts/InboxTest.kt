@@ -31,6 +31,8 @@ class InboxTest {
         assertEquals(url, api.list().toString())
         assertEquals("$url?starting_before=a%26b", api.list("a&b").toString())
         assertEquals("$url/watch?read_status=unread", api.watch.toString())
+        assertEquals("$url?templates=$agentMessageTemplate", api.messages.toString())
+        assertEquals(setOf("templates"), api.messages.queryParameterNames)
         val mark = api.mark("a")
         assertEquals("PUT", mark.method)
         assertEquals("$url/a/read-status", mark.url.toString())
@@ -77,11 +79,22 @@ class InboxTest {
         assertEquals(page(1..2), page(1..1).renew(page(1..2)))
     }
 
+    @Test fun `message rows decode title and template`() {
+        val parsed = api.page("""{"notifications":[{"id":"1","created_at":"2026-01-02T03:04:05Z",
+            "content":"Body","title":"**Title**","template_id":"$agentMessageTemplate","read_at":null,"actions":[]}],
+            "unread_count":1}""")
+        assertEquals("**Title**", parsed.items.single().title)
+        assertEquals(agentMessageTemplate, parsed.items.single().template)
+        assertTrue(parsed.items.single().message)
+        assertFalse(parsed.items.single().copy(template = "other").message)
+    }
+
     private var readStatus = 200
     private var writeStatus = 200
     private var reads = 0
     private var open: (WebSocketListener) -> Unit = { it.drop() }
     private fun WebSocketListener.drop() = onFailure(TestSocket(Request.Builder().url(root).build()), IOException(), null)
+    private val delivered = mutableListOf<Pair<List<String>, Boolean>>()
     private val model = InboxModel(testSession(ownThread = true) { request ->
         val body = when {
             request.url.encodedPath.endsWith("/read-status") -> """{"notification":${row(1, true)},"unread_count":1}"""
@@ -89,7 +102,9 @@ class InboxTest {
             else -> """{"notifications":[${row(1)},${row(2)}],"unread_count":2}""".also { reads++ }
         }
         answer(request, if (request.url.encodedPath == "/token") 400 else if (request.method == "GET") readStatus else writeStatus, body)
-    }, socketFactory(mapOf("/watch" to { open(it) })))
+    }, socketFactory(mapOf("/watch" to { open(it) })), onItems = { items, live ->
+        delivered += items.map { it.id } to live
+    })
 
     private val items get() = model.inbox!!.items.map { it.id }
 
@@ -175,4 +190,17 @@ class InboxTest {
         model.markAll()
         assertEquals(0, model.inbox!!.unread)
     }
+
+    @Test fun `only newest pages and watch frames report items`() = runTest {
+        open = {
+            openSocket(it, """{"notification":${row(0)},"unread_count":3}""")
+        }
+        start()
+        assertEquals(listOf(listOf("1", "2") to false, listOf("0") to true), delivered)
+        model.more()
+        model.mark("1")
+        model.markAll()
+        assertEquals(2, delivered.size)
+    }
+
 }
