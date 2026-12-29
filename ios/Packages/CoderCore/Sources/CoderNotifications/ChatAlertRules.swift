@@ -76,7 +76,7 @@ public enum ChatAlertRules {
         return outcome
     }
 
-    /// The server's push body: the turn's label or the error. A label the
+    /// The alert body: the turn's label or the error. A label the
     /// app already saw before the turn ended belongs to an earlier turn.
     public static func body(for outcome: TurnOutcome, chat: Chat, previousSummary: String?) -> String {
         switch outcome {

@@ -7,8 +7,8 @@ import os
 import UIKit
 
 /// Live Activities for the chats that work. iOS starts one only while the app
-/// is on screen, and nothing updates it while the app is suspended: the
-/// server has no pushes for them.
+/// is on screen, and nothing updates it while the app is suspended: there are
+/// no pushes (DECISIONS P87).
 @MainActor
 final class AgentActivities {
     typealias Attributes = AgentActivityAttributes

@@ -9,6 +9,8 @@ import okio.ByteString.Companion.encodeUtf8
 import org.json.JSONArray
 import org.json.JSONObject
 
+internal fun chatAlertKey(id: String) = "chat/$id".encodeUtf8().sha256().hex()
+
 // Only transition markers survive process death, not chat or workspace content.
 internal class AlertLedger(encoded: String? = null) {
     private data class Mark(val status: String, val time: Instant, val announced: Boolean)
@@ -42,7 +44,7 @@ internal class AlertLedger(encoded: String? = null) {
         if (seen.size > 256) seen.remove(seen.keys.first())
     }
 
-    private fun ChatSummary.key() = "chat/$id".encodeUtf8().sha256().hex()
+    private fun ChatSummary.key() = chatAlertKey(id)
     private fun Workspace.key() = "build/${build.id}".encodeUtf8().sha256().hex()
 
     fun foreground(chat: ChatSummary): Boolean {

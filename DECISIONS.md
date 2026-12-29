@@ -334,7 +334,7 @@ narrow exception to handoff rule 8 and docs/12 G21 and G25. For each saved
 account that opts in, Android may use WorkManager to read recent chats and
 workspace builds over the existing authenticated APIs, even when the app is
 closed. The user chooses 15, 30, 60 or 120 minutes. Android may delay or
-skip checks, so these local alerts do not guarantee push delivery.
+skip checks, so an alert can be late or missing (P87).
 
 The first check establishes a quiet baseline. Checks stop on opt-out or
 sign-out. This does not extend foreground list polling beyond the visible
@@ -1584,8 +1584,6 @@ A stopped workspace also takes files, in a chat and in New chat.
   failed build is still the latest. When nothing went out, the notification
   comes back and says so.
 - There is no Stop: iOS has no notification for a working chat.
-- A notification the server pushes has no buttons, as the server would have to
-  name them.
 
 ### P56 iOS: share from another app into a new chat (2026-12-24)
 
@@ -1626,11 +1624,10 @@ The product owner chose this over keeping the app open. It amends P53.
 - Settings, Notifications has "Show working agents". It is on by default, as on
   Android, and iOS asks about it once itself.
 - iOS starts one only while the app is on screen, and suspends the app about
-  30 seconds after it leaves. The server has no pushes for Live Activities, so
+  30 seconds after it leaves. There are no pushes for Live Activities (P87), so
   after two minutes without a check the text changes to "Was working at 14:32"
   and the timer goes. iOS can apply that some minutes late. The background
-  refresh checks again. Live updates need
-  the server to send ActivityKit pushes.
+  refresh checks again.
 - A turn that ends on screen removes it. One the app sees end in the background
   leaves its result for five minutes.
 - Stop needs an unlocked device. The app checks that the chat still runs, asks
@@ -2564,3 +2561,35 @@ Issue #329. TestFlight does both on iOS, so this is for Android only.
 - `android/tools/release_notes.py` prints the texts of the entries that an older
   commit did not have, at most 500 characters. What to try is left out, because
   Google does not allow release notes to ask users to do something.
+
+### P87 No push notifications (2026-12-28)
+
+Neither app uses push notifications. APNs and FCM accept pushes only from
+someone who holds the app's keys, so every Coder deployment would need a proxy
+service that somebody runs. The product owner decided against that. This ends
+#36.
+
+- Both apps post every notification themselves, from what they read over the
+  existing APIs. Nothing registers the device with a server.
+- iOS uses the open app, the background refresh and the Live Activity (P58).
+- Android uses the open app, the background checks (O10) and the Live Update.
+- The systems decide when an app may run in the background. So a notification
+  can be late or missing while the app is closed, and the settings say so.
+- The handoff's text about server pushes no longer applies.
+
+### P88 Android: what a working agent's notification says off the screen (2026-12-29)
+
+Android does what iOS does (P58), as nothing updates the notification once the
+app leaves the screen (O10).
+
+- Two seconds after the last window loses its connection to the chats, "Working"
+  changes to "Was working at 14:32", without the moving bar and no longer as a
+  Live Update. It can be swiped away. This is so off the screen and also on it
+  without a network. It is live again once the app is connected.
+- iOS waits two minutes, because the system changes the text there. Android
+  freezes an app soon after it leaves the screen, so a later change could stay
+  out.
+- Stop stays. When it fails, that text shows in place of the time.
+- When the app's process is gone, the next background check of the account
+  removes the notification once the agent no longer works, also when "An agent
+  is working" is the only kind that is on.

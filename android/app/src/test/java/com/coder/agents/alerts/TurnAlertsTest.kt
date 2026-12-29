@@ -89,6 +89,17 @@ class TurnAlertsTest {
         assertNull(alerts.update(pending, "action_required"))
     }
 
+    @Test fun `working tags are stable while action keys stay random`() {
+        val turn = alerts.update(working)!!
+        val first = ChatAlert(turn)
+        val second = ChatAlert(turn)
+        assertEquals(chatAlertKey("chat"), first.tag)
+        assertEquals(first.tag, second.tag)
+        assertNotEquals(first.key, second.key)
+        val finished = ChatAlert(Turn("chat", "Build", ChatStatus.Waiting, Instant.EPOCH, null, NotificationKind.Finishes))
+        assertEquals(finished.key, finished.tag)
+    }
+
     @Test fun `refreshing a working chat keeps its notification and live step but retires stale actions`() {
         val original = ChatAlert(alerts.update(working)!!, step = "Reviewing files")
         val renamed = original.refreshed(alerts.update(working.copy(title = "Review"), "title_change")!!)

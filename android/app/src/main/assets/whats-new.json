@@ -1,5 +1,11 @@
 [
   {
+    "number": 12,
+    "date": "2026-12-29",
+    "text": "The notification of a working agent says when the app last knew its status.",
+    "try": "Leave the app while an agent works and look at its notification."
+  },
+  {
     "number": 11,
     "date": "2026-12-29",
     "text": "Get a notification when a plan waits for your review.",

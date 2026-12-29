@@ -79,7 +79,6 @@ private final class Harness {
     var questions: [String: String] = [:]
     var posted: [LocalAlert] = []
     var chimes = 0
-    var pushActive = false
     let defaults = CountingDefaults(suiteName: UUID().uuidString)!
     nonisolated static let memoryKey = "notifications.coder.example.com.me.memory"
 
@@ -93,8 +92,7 @@ private final class Harness {
                 isOnScreen: { [unowned self] in onScreen.contains($0) },
                 pendingInput: { questions[$0.id].map { PendingAlert(body: $0) } },
                 post: { [unowned self] in posted.append($0) },
-                chime: { [unowned self] in chimes += 1 },
-                pushActive: { [unowned self] _ in pushActive }
+                chime: { [unowned self] in chimes += 1 }
             ),
             defaults: defaults,
             labelWait: labelWait,
@@ -244,56 +242,6 @@ private final class CountingDefaults: UserDefaults {
             "chat.c3 finishedTurn Finished latest turn",
         ])
     }
-
-    @Test func serverPushPostsNoChatAlertsLiveOrOnRefreshAndRemembersTheChats() async throws {
-        let harness = Harness()
-        harness.pushActive = true
-        harness.settings.completionSound = true
-        harness.questions = ["c2": "Which database?"]
-        let notifier = harness.notifier()
-        for id in ["c1", "c2"] {
-            notifier.receive(event(.statusChange, try chat(.running, id: id)))
-            notifier.receive(event(.statusChange, try chat(.waiting, id: id)))
-        }
-        notifier.receive(event(.statusChange, try chat(.error, id: "c3")))
-        notifier.receiveSnapshot([try chat(.waiting, id: "c4") {
-            $0.hasUnread = true
-            $0.createdAt = stamp(600)
-        }], announce: true)
-        await notifier.settle()
-        #expect(harness.posted.isEmpty)
-        #expect(harness.chimes == 0, "the pushes carry the sound")
-
-        // Turning push off does not replay what the notifier already saw.
-        harness.pushActive = false
-        notifier.receiveSnapshot([try chat(.waiting, id: "c4") { $0.hasUnread = true }], announce: true)
-        await notifier.settle()
-        #expect(harness.posted.isEmpty)
-    }
-
-    @Test func serverPushKeepsTheChimeForTurnsItDoesNotPush() async throws {
-        let harness = Harness()
-        harness.pushActive = true
-        harness.settings = NotificationSettings(buildFailures: true, completionSound: true)
-        let notifier = harness.notifier()
-        notifier.receive(event(.statusChange, try chat(.running)))
-        notifier.receive(event(.statusChange, try chat(.waiting)))
-        await notifier.settle()
-        #expect(harness.chimes == 1)
-        #expect(harness.posted.isEmpty)
-    }
-
-    @Test func serverPushLeavesInboxAlertsLocal() throws {
-        let harness = Harness()
-        harness.pushActive = true
-        let notifier = harness.notifier()
-        let failure = InboxNotification(
-            id: "n1", templateID: Notifier.buildFailureTemplates[0], targets: ["ws-1"],
-            title: "Build failed", content: "It failed.", readAt: nil, createdAt: stamp(100)
-        )
-        notifier.receiveInboxFrame(failure)
-        #expect(harness.posted.map(\.kind) == [.buildFailed])
-    }
 }
 
 @MainActor
@@ -339,20 +287,6 @@ private final class CountingDefaults: UserDefaults {
         notifier.settingsChanged(from: harness.settings, to: NotificationSettings())
         notifier.receiveInboxPage([notification("old", created: 300)], readAt: stamp(301))
         #expect(harness.posted.count == 2)
-    }
-
-    @Test func switchingAwayDoesNotReplayTheLastPushedTurn() throws {
-        let harness = Harness()
-        harness.settings = NotificationSettings(finishedTurns: true)
-        let schedule = NotificationSchedule(scope: "coder.example.com.me", defaults: harness.defaults)
-        _ = schedule.deliveryID()
-        harness.notifier().receiveSnapshot([try chat(.running)], announce: false)
-        schedule.endedPush(start: stamp(100).date, end: stamp(200).date)
-        let waiting = try chat(.waiting) { $0.hasUnread = true; $0.updatedAt = stamp(150) }
-        harness.notifier().receiveSnapshot([waiting], announce: true, questions: [:])
-        #expect(harness.posted.isEmpty)
-        schedule.remove()
-        #expect(!schedule.wasPushed(at: stamp(150).date))
     }
 
     @Test func stoppedNotifierCannotRecreatePurgedMemory() throws {

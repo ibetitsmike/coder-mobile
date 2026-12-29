@@ -80,7 +80,9 @@ does not request notification permission. Android may delay or skip checks.
 With network access and notifications allowed, the app compares recent
 owned chats and workspace builds against a quiet first snapshot. Changes
 between checks can be missed. Live progress and reply actions are foreground
-features. The app does not use a push relay or hold a background socket open.
+features: two seconds after the app leaves the screen, the notification of a
+working agent changes to **Was working at 14:32**. The app does not use a push
+relay or hold a background socket open.
 
 Checks leave the selected deployment alone. Tapping a background alert
 switches to its account, just like selecting that deployment, and respects

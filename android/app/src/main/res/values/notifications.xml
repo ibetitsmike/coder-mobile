@@ -15,7 +15,8 @@
     <string name="notify_failures">Something fails</string>
     <string name="notify_failures_sub">Chat errors and workspace builds.</string>
     <string name="notify_working">An agent is working</string>
-    <string name="notify_working_sub">Live progress on the lock screen.</string>
+    <string name="notify_was_working">Was working at %1$s</string>
+    <string name="notify_working_sub">On the lock screen. Android pauses the app in the background, so the status can be a while behind.</string>
     <string name="notify_finishes">An agent finishes</string>
     <string name="notify_finishes_sub">Each completed turn.</string>
     <string name="lock_group">Security</string>

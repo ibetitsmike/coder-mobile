@@ -1629,18 +1629,6 @@
         }
       }
     },
-    "notifications.delivery.server": {
-      "comment": "Footer of the notification toggles while the server pushes chat alerts over APNs.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Delivered by your Coder server, even when Coder is closed. Build failures and agent messages still use background checks."
-          }
-        }
-      }
-    },
     "notifications.denied": {
       "extractionState": "manual",
       "localizations": {
@@ -1747,42 +1735,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Plays when an agent finishes a turn in a chat you are not looking at."
-          }
-        }
-      }
-    },
-    "notifications.test": {
-      "comment": "Button row shown while server push is on. Wording from the web's Troubleshooting.tsx:27.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Send a test notification"
-          }
-        }
-      }
-    },
-    "notifications.test.failed": {
-      "comment": "Footer after the test push failed, above the server's detail. The web's Troubleshooting.tsx:19-20.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Failed to send test notification."
-          }
-        }
-      }
-    },
-    "notifications.test.sent": {
-      "comment": "Footer after the test push was accepted. The web's Troubleshooting.tsx:17.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Test notification sent."
           }
         }
       }

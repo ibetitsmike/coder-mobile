@@ -76,6 +76,7 @@ class BackgroundChecksTest {
     @After fun cleanup() {
         resume.complete(Unit)
         checks.disable()
+        AlertNotifications(context, account.host).clear()
         prefs.edit { clear() }
     }
 
@@ -153,5 +154,25 @@ class BackgroundChecksTest {
         pending.await()
         assertNull(checks.generation)
         assertTrue(manager.activeNotifications.none { AlertDestinations(prefs).find(it.tag.orEmpty()) != null })
+    }
+
+    @Test fun onlyWorkingKindClearsFinishedAlertsWithoutReadingWhenNothingIsShown() = runBlocking {
+        if (!manager.areNotificationsEnabled()) return@runBlocking
+        AlertReceiver.active = null
+        NotificationKind.entries.forEach { kind ->
+            prefs.edit { putBoolean(kind.key, kind == NotificationKind.Working) }
+        }
+        val id = checks.generation!!
+        suspend fun run() = withContext(Dispatchers.Main) { BackgroundChecks(context, account).run(id, saved) }
+        run()
+        assertTrue(requests.isEmpty())
+        val notifications = AlertNotifications(context, account.host)
+        val working = ChatAlert(Turn("chat", "Example", ChatStatus.Running, Instant.EPOCH, null,
+            NotificationKind.Working))
+        notifications.update(listOf(working), locked = false)
+        status = "waiting"
+        run()
+        assertEquals(listOf("/api/v2/chats"), requests)
+        assertTrue(manager.activeNotifications.none { it.id == 1 && it.tag == chatAlertKey("chat") })
     }
 }
