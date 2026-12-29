@@ -15,3 +15,11 @@ extension Data {
         return Data(bytes[..<slash])
     }
 }
+
+func fileLocation(_ folder: Data, _ name: Data) -> (folder: Data, name: Data) {
+    let bytes = [UInt8](name)
+    guard let slash = bytes.lastIndex(of: 47) else { return (folder, name) }
+    let parent = Data(bytes[..<slash])
+    let actualFolder = parent.isEmpty ? folder : folder.child(parent)
+    return (actualFolder, Data(bytes[(slash + 1)...]))
+}
