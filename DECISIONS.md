@@ -2769,3 +2769,19 @@ on (#355). This is the rule for both apps. Android already did it.
 - Turning the lock off changes only new notifications.
 - A notification that is just being shown as a banner when the lock is turned on
   can still be read until it goes.
+
+### P96 Android: limits for streams, and a start that never locks out (2026-12-29)
+
+- One message of a live stream may have 8 MB, as much as one HTTP answer. A
+  bigger one ends the connection while it is still arriving, and the app connects
+  again as after any lost connection. The app does not offer compression for
+  streams, because the unpacked size is not known before.
+- OkHttp 5 replaces 4.12, because only it lets the app see the bytes of a stream
+  before a message is complete.
+- The widget, the launcher and the assistant read at most 20 pages of chats that
+  need attention, which is 1,000 chats.
+- When the app crashed twice in a row within 30 seconds after it opened a
+  deployment at the start, the next start does not open it. A screen offers Try
+  Again, Switch Deployment and Sign Out, so the other deployments stay reachable.
+  Android's own record of how the app ended decides that, so closing the app by
+  hand does not count.
