@@ -185,12 +185,10 @@ private struct ReceiptLabel<Content: View>: View {
                     ))
             }
         }
-        // Hides a step while it slides in or out. A wide symbol, such as
-        // the workspace's, reaches past its column into the card's padding.
+        // Hides a step while it slides in or out. Clip at the padded edge so a
+        // wide symbol, such as the workspace's, does not cross the row's column.
         .padding(.horizontal, StepRowMetrics.padding)
         .clipped()
-        .padding(.horizontal, -StepRowMetrics.padding)
-        .padding(.horizontal, StepRowMetrics.padding)
         // Steps slide only once the card has its full height: the cell
         // takes a new height at once.
         .animation(

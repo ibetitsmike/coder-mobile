@@ -63,6 +63,20 @@ struct StepRowHeightTests {
         #expect(height(linkedCard, insideReceipt: true) == StepRowMetrics.minHeight)
     }
 
+    @Test("A running call with a start time keeps its 32 pt row height")
+    func runningCallWithStartedAt() {
+        var presentation = ToolPresentation(
+            icon: "apple.terminal",
+            label: "Running call",
+            errorMessage: "",
+            status: .running,
+            isError: false
+        )
+        presentation.startedAt = .now
+
+        #expect(height(ToolCardView(presentation: presentation), insideReceipt: true, size: .large) == 32)
+    }
+
     @Test(arguments: [DynamicTypeSize.xSmall, .large, .xxLarge, .accessibility3])
     func thoughtAndToolRowsHaveSameHeight(size: DynamicTypeSize) {
         let call = ToolCardView(presentation: ToolPresentation(

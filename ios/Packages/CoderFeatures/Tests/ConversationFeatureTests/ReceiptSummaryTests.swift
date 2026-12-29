@@ -189,8 +189,8 @@ extension ReceiptSummaryTests {
         let actions = (1...4).map { MergedTool(id: String($0), name: "computer", result: .object([:]), status: .completed) }
         let wait = MergedTool(id: "wait", name: "wait_agent", result: .object(["timed_out": .bool(true)]), status: .completed)
         let summary = ReceiptSummary(tools: actions + [wait], context: .init())
-        #expect(summary.lines.first?.warning == true)
-        #expect(summary.lines.last?.count == "4 actions")
+        #expect(summary.lines.last?.warning == true)
+        #expect(summary.lines.first?.count == "4 actions")
         #expect(summary.tally == ["5 other", "1 failed"])
     }
 }

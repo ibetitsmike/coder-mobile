@@ -328,6 +328,7 @@ public struct ToolPresentation: Hashable, Sendable {
     /// the command's duration (`ExecuteTool.tsx:95-99`).
     public var labelSuffix: String?
     var receiptTime: TimeInterval?
+    var startedAt: Date?
     public var trailing: ToolTrailing?
     public var body: ToolBody?
     public var defaultState: ToolCardState
@@ -400,6 +401,7 @@ let toolPresenters: [String: ToolPresenter] = [
 public func presentTool(_ tool: MergedTool, context: ToolPresentationContext = ToolPresentationContext()) -> ToolPresentation? {
     var presentation = presentRegisteredTool(tool, context: context)
     presentation?.hookRewritten = tool.hookRewritten == true
+    presentation?.startedAt = tool.startedAt?.date
     if !tool.isShellCall { presentation?.receiptTime = tool.duration(execute: nil) }
     if context.isStale, presentation?.status == .running {
         presentation?.status = .completed

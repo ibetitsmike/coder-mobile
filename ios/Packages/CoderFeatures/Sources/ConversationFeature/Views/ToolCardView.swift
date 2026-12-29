@@ -261,8 +261,19 @@ struct ToolCardView: View {
 
     @ViewBuilder
     private func stepHeader(reservesSlot: Bool = true) -> some View {
+        if insideReceipt, presentation.isRunning, presentation.startedAt != nil {
+            TimelineView(.periodic(from: .now, by: 1)) { clock in
+                stepRow(reservesSlot: reservesSlot, now: clock.date)
+            }
+        } else {
+            stepRow(reservesSlot: reservesSlot, now: .now)
+        }
+    }
+
+    @ViewBuilder
+    private func stepRow(reservesSlot: Bool, now: Date) -> some View {
         StepRow(
-            facts: stepFacts,
+            facts: stepFacts(now: now),
             reservesSlot: reservesSlot,
             icon: { size in
                 if presentation.isFailed || hasErrorBadge {
@@ -308,10 +319,14 @@ struct ToolCardView: View {
         }
     }
 
-    private var stepFacts: StepFacts {
+    private func stepFacts(now: Date) -> StepFacts {
         var facts = StepFacts()
         facts.policy = presentation.hookRewritten
-        facts.time = receiptDuration(presentation.receiptTime)
+        facts.time = receiptDuration(
+            presentation.isRunning
+                ? presentation.startedAt.map { now.timeIntervalSince($0) }
+                : presentation.receiptTime
+        )
         switch presentation.trailing {
         case .diffStat(let additions, let deletions)?:
             facts.added = additions

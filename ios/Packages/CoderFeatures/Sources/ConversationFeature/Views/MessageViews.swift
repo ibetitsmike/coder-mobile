@@ -261,7 +261,14 @@ struct BlockList: View {
             .rowStateScope("block-\(rowBlockIndex(of: index))")
         case .tool(let id):
             if id == workingCommandToolID, let tool = toolsByID[id] {
-                WorkingRow(description: tool.shellDescription, command: ExecuteRenderData(tool).command)
+                let description = insideReceipt
+                    ? (presentTool(tool, context: context)?.label ?? tool.name)
+                    : tool.shellDescription
+                WorkingRow(
+                    description: description,
+                    command: ExecuteRenderData(tool).command,
+                    startedAt: tool.startedAt?.date
+                )
             } else if let tool = toolsByID[id] {
                 if let presentation = presentTool(tool, context: context) {
                     ToolCardSlot(presentation: presentation).rowStateScope(toolCallID: id)
@@ -483,42 +490,24 @@ private struct ThinkingPreviewBox: View {
     }
 }
 
-/// The working row: a spinner and the running command (design screen 10).
+/// The working row for a running foreground command (design screen 10).
 struct WorkingRow: View {
-    /// What a `bash` call says it does, in place of "Running".
+    /// The row label. Outside a receipt, a bash description replaces "Running".
     var description = ""
     let command: String
+    var startedAt: Date? = nil
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.insideReceipt) private var insideReceipt
 
     var body: some View {
         if insideReceipt {
-            StepRow(
-                facts: StepFacts(),
-                icon: { size in
-                    Image(systemName: "apple.terminal")
-                        .font(.system(size: size))
-                        .foregroundStyle(CoderColor.contentLink)
-                },
-                label: {
-                    let layout = dynamicTypeSize.isAccessibilitySize
-                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
-                        : AnyLayout(HStackLayout(spacing: StepRowMetrics.iconSpacing))
-                    layout {
-                        Text(description.isEmpty ? L10n.string("live.running") : description)
-                            .shimmer(true)
-                            .foregroundStyle(CoderColor.contentSecondary)
-                            .lineLimit(1, atAccessibilitySizes: 3)
-                            .layoutPriority(1)
-                        BreakingText(command, at: .pathSeparators, breaks: dynamicTypeSize.isAccessibilitySize)
-                            .coderTextStyle(.code)
-                            .foregroundStyle(CoderColor.contentPrimary)
-                            .lineLimit(1, atAccessibilitySizes: 3)
-                    }
-                },
-                slot: { _ in EmptyView() }
-            )
-            .accessibilityElement(children: .combine)
+            if startedAt != nil {
+                TimelineView(.periodic(from: .now, by: 1)) { clock in
+                    stepRow(now: clock.date)
+                }
+            } else {
+                stepRow(now: .now)
+            }
         } else {
             // At accessibility sizes the command goes under "Running", with
             // the row's width for up to three lines.
@@ -543,6 +532,24 @@ struct WorkingRow: View {
             .frame(minHeight: nil)
             .accessibilityElement(children: .combine)
         }
+    }
+
+    @ViewBuilder
+    private func stepRow(now: Date) -> some View {
+        StepRow(
+            facts: StepFacts(time: receiptDuration(startedAt.map { now.timeIntervalSince($0) })),
+            icon: { size in
+                Image(systemName: "apple.terminal")
+                    .font(.system(size: size))
+                    .foregroundStyle(CoderColor.contentLink)
+            },
+            label: {
+                Text(description.isEmpty ? L10n.string("live.running") : description)
+                    .shimmer(true)
+            },
+            slot: { _ in EmptyView() }
+        )
+        .accessibilityElement(children: .combine)
     }
 }
 
