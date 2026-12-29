@@ -99,8 +99,16 @@ internal data class Endpoints(
     val revoke: HttpUrl,
     val register: HttpUrl,
     private val advertisedIssuer: HttpUrl = origin,
+    private val authorizationResponseIssParameterSupported: Boolean = false,
 ) {
     fun registrationClientUri(value: String) = origin.requireLocalEndpoint(value, advertisedIssuer)
+
+    fun acceptsIssuer(values: List<String>): Boolean {
+        if (values.size > 1) return false
+        if (values.isEmpty()) return !authorizationResponseIssParameterSupported
+        val issuer = values.single().runCatching { oauthUrl() }.getOrNull() ?: return false
+        return issuer == origin || issuer == advertisedIssuer
+    }
 
     companion object {
         fun parse(origin: HttpUrl, metadata: JSONObject): Endpoints {
@@ -112,7 +120,8 @@ internal data class Endpoints(
             }
             fun endpoint(key: String) = origin.requireLocalEndpoint(metadata.getString(key), issuer)
             return Endpoints(origin, endpoint("authorization_endpoint"), endpoint("token_endpoint"),
-                endpoint("revocation_endpoint"), endpoint("registration_endpoint"), issuer)
+                endpoint("revocation_endpoint"), endpoint("registration_endpoint"), issuer,
+                metadata.optBoolean("authorization_response_iss_parameter_supported"))
         }
     }
 }
