@@ -7,11 +7,19 @@ import Synchronization
 public final class FileTransfers {
     enum Purpose { case save, share, upload }
 
+    struct UploadPlace {
+        let workspace: String
+        let agent: String
+        let workspaceName: String
+        let agentName: String
+    }
+
     struct Transfer: Identifiable {
         let id: UUID
         var name: String
         let purpose: Purpose
         let owner: ObjectIdentifier
+        var place: UploadPlace?
         var done: Int64 = 0
         var total: Int64?
         var state: State = .running
@@ -67,7 +75,9 @@ public final class FileTransfers {
         guard !isBusy else { return }
         drop()
         let id = UUID()
-        current = Transfer(id: id, name: name, purpose: purpose, owner: ObjectIdentifier(owner))
+        current = Transfer(
+            id: id, name: name, purpose: purpose, owner: ObjectIdentifier(owner), place: nil
+        )
         let session = files.newSession()
         let lastProgress = Mutex<ContinuousClock.Instant?>(nil)
         let progress: @Sendable (Int64, Int64) -> Void = { done, total in
@@ -87,13 +97,14 @@ public final class FileTransfers {
 
     func upload(
         _ url: URL, name: String, to folder: Data,
-        workspace: String, agent: String, owner: AnyObject, changes: FileChanges
+        place: UploadPlace, owner: AnyObject, changes: FileChanges
     ) {
         guard !isBusy else { return }
         drop()
         guard let nameData = fileName(name) else {
             current = Transfer(
                 id: UUID(), name: name, purpose: .upload, owner: ObjectIdentifier(owner),
+                place: place,
                 done: 0, total: nil,
                 state: .failed(FileFailure(end: .name, detail: ""))
             )
@@ -105,12 +116,13 @@ public final class FileTransfers {
             .flatMap { $0.map(Int64.init) }
         let id = UUID()
         current = Transfer(
-            id: id, name: name, purpose: .upload, owner: ObjectIdentifier(owner), total: size
+            id: id, name: name, purpose: .upload, owner: ObjectIdentifier(owner),
+            place: place, total: size
         )
         task = Task {
             await self.runUpload(
                 id: id, url: url, name: nameData, folder: folder, size: size,
-                changes: changes, workspace: workspace, agent: agent
+                changes: changes, workspace: place.workspace, agent: place.agent
             )
             if accessing { url.stopAccessingSecurityScopedResource() }
         }

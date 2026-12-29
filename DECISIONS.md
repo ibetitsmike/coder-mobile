@@ -2329,7 +2329,8 @@ It differs in these points:
 - In the background a download has only the time that iOS gives, often about 30
   seconds. After that it stops, and the page says so.
 - An upload goes on when the page is closed. A question about a taken name then
-  waits for the next Files page of this account.
+  waits for the next Files page of this account, and names the workspace when it
+  is not that page's.
 - A delete or a new folder that already runs is finished before the session ends.
 
 **Left out:** editing, renaming, moving, permissions, search in files, deleting

@@ -110,7 +110,8 @@ struct FilesModelTests {
     ) -> FilesModel {
         FilesModel(
             title: "Files", files: files, changes: changes,
-            workspaceID: "workspace", agentID: "agent", otherWorkspaceName: nil,
+            workspaceID: "workspace", agentID: "agent", agentName: "agent",
+            otherWorkspaceName: nil,
             fileTransfers: fileTransfers, findBlock: findBlock
         )
     }
@@ -801,6 +802,35 @@ struct FilesModelTests {
             folder.listing?.entries.map(\.text) == ["new"] && !folder.isLoading && folder.failure == nil
         }
         await files.close()
+    }
+
+    @Test func otherPlaceNameIdentifiesTheUploadPlace() async {
+        let server = FakeFileServer(nonce: filesTestNonce) { _, _ in [] }
+        let files = makeFiles(server)
+        let changes = makeChanges(server)
+        let model = model(files, changes: changes)
+        let own = FileTransfers.Transfer(
+            id: UUID(), name: "file.txt", purpose: .upload, owner: ObjectIdentifier(model),
+            place: FileTransfers.UploadPlace(
+                workspace: "workspace", agent: "agent",
+                workspaceName: "Files", agentName: "Agent"
+            )
+        )
+        #expect(model.otherPlaceName(own) == nil)
+        var otherWorkspace = own
+        otherWorkspace.place = FileTransfers.UploadPlace(
+            workspace: "other", agent: "agent",
+            workspaceName: "owner/name", agentName: "Agent"
+        )
+        #expect(model.otherPlaceName(otherWorkspace) == "owner/name")
+        var otherAgent = own
+        otherAgent.place = FileTransfers.UploadPlace(
+            workspace: "workspace", agent: "other",
+            workspaceName: "Files", agentName: "Other"
+        )
+        #expect(model.otherPlaceName(otherAgent) == "Files.Other")
+        await files.close()
+        await changes.close()
     }
 
 }

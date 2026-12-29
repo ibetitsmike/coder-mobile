@@ -35,6 +35,7 @@ final class FilesModel: Identifiable {
     let otherWorkspaceName: String?
     @ObservationIgnored private let workspaceID: String
     @ObservationIgnored private let agentID: String
+    @ObservationIgnored private let agentName: String
     @ObservationIgnored private let findBlock: @Sendable (FileHost) async throws -> TransferBlock?
     @ObservationIgnored private var transferTask: Task<Void, Never>?
     @ObservationIgnored private var changeListenerID: UUID?
@@ -47,6 +48,7 @@ final class FilesModel: Identifiable {
         changes: FileChanges,
         workspaceID: String,
         agentID: String,
+        agentName: String,
         otherWorkspaceName: String?,
         backgroundTask: @escaping @MainActor () -> @MainActor () -> Void = { {} },
         fileTransfers: FileTransfers? = nil,
@@ -59,6 +61,7 @@ final class FilesModel: Identifiable {
         self.backgroundTask = backgroundTask
         self.workspaceID = workspaceID
         self.agentID = agentID
+        self.agentName = agentName
         self.otherWorkspaceName = otherWorkspaceName
         self.findBlock = findBlock
         root = FilesFolder(path: nil, files: files)
@@ -146,8 +149,21 @@ final class FilesModel: Identifiable {
         guard let folder = current.listing?.folder else { return }
         fileTransfers?.upload(
             url, name: url.lastPathComponent, to: folder,
-            workspace: workspaceID, agent: agentID, owner: self, changes: changes
+            place: FileTransfers.UploadPlace(
+                workspace: workspaceID, agent: agentID,
+                workspaceName: otherWorkspaceName ?? title, agentName: agentName
+            ),
+            owner: self, changes: changes
         )
+    }
+
+    func otherPlaceName(_ transfer: FileTransfers.Transfer) -> String? {
+        guard let place = transfer.place,
+              place.workspace != workspaceID || place.agent != agentID else { return nil }
+        if place.workspace == workspaceID {
+            return "\(place.workspaceName).\(place.agentName)"
+        }
+        return place.workspaceName
     }
 
     func leave() async {

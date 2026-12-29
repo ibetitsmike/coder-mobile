@@ -90,9 +90,16 @@ struct FilesView: View {
             }
         } message: {
             if let transfer = askingUpload, case .asking(let end) = transfer.state {
-                Text(verbatim: end == .exists
+                let text = end == .exists
                     ? L10n.string("files.uploadExistsText")
-                    : L10n.string("files.uploadLinkText"))
+                    : L10n.string("files.uploadLinkText")
+                if let name = model.otherPlaceName(transfer) {
+                    Text(verbatim: L10n.format(
+                        "files.deleteWorkspace", fileNameText(name)
+                    ) + "\n" + text)
+                } else {
+                    Text(verbatim: text)
+                }
             }
         }
         .onChange(of: uploadQuestion, initial: true) { _, question in

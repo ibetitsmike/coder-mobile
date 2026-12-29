@@ -32,6 +32,7 @@ extension WorkspaceActionsModel {
             changes: changes,
             workspaceID: workspace.id,
             agentID: agent.id,
+            agentName: agent.name,
             otherWorkspaceName: workspace.ownerID == currentUserID
                 ? nil : workspace.deletionName(viewerID: currentUserID),
             backgroundTask: { beginBackgroundTask("Workspace files") },

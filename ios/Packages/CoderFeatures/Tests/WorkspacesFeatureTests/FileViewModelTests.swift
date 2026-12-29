@@ -311,7 +311,8 @@ struct FileViewModelTests {
         }
         let model = FilesModel(
             title: "Files", files: files, changes: changes,
-            workspaceID: "workspace", agentID: "agent", otherWorkspaceName: nil,
+            workspaceID: "workspace", agentID: "agent", agentName: "agent",
+            otherWorkspaceName: nil,
             findBlock: { _ in nil }
         )
         model.path = [.file(file)]

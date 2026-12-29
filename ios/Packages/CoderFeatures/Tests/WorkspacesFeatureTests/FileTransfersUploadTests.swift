@@ -90,7 +90,10 @@ struct FileTransfersUploadTests {
 
     private func startUpload(_ transfers: FileTransfers, _ server: FakeFileServer, url: URL) {
         transfers.upload(
-            url, name: "file.txt", to: uploadTestFolder, workspace: "workspace", agent: "agent",
+            url, name: "file.txt", to: uploadTestFolder,
+            place: FileTransfers.UploadPlace(
+                workspace: "workspace", agent: "agent", workspaceName: "workspace", agentName: "agent"
+            ),
             owner: NSObject(), changes: makeChanges(server)
         )
     }
@@ -102,7 +105,10 @@ struct FileTransfersUploadTests {
         let transfers = FileTransfers(folder: temporaryFolder())
         let url = try source(bytes)
         transfers.upload(
-            url, name: "file.txt", to: uploadTestFolder, workspace: "workspace", agent: "agent",
+            url, name: "file.txt", to: uploadTestFolder,
+            place: FileTransfers.UploadPlace(
+                workspace: "workspace", agent: "agent", workspaceName: "workspace", agentName: "agent"
+            ),
             owner: owner, changes: makeChanges(server)
         )
         try await start(server)
@@ -374,7 +380,10 @@ struct FileTransfersUploadTests {
         let url = try source(Data("abc".utf8))
         defer { try? FileManager.default.removeItem(at: url) }
         transfers.upload(
-            url, name: "file.txt", to: uploadTestFolder, workspace: "workspace", agent: "agent",
+            url, name: "file.txt", to: uploadTestFolder,
+            place: FileTransfers.UploadPlace(
+                workspace: "workspace", agent: "agent", workspaceName: "workspace", agentName: "agent"
+            ),
             owner: owner, changes: makeChanges(uploadServer)
         )
         #expect(transfers.current?.id == downloadID)
