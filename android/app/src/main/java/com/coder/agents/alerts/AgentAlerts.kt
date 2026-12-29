@@ -303,12 +303,12 @@ internal class AgentAlerts(
 
     suspend fun follow(feed: ConversationFeed) {
         visible.add(feed.id)
-        background.ledger?.let { if (it.read(feed.id)) saveLedger() }
+        if (background.ledger?.read(feed.id) == true) saveLedger()
         try {
             showSteps(feed)
         } finally {
             visible.remove(feed.id)
-            background.ledger?.let { if (it.read(feed.id)) saveLedger() }
+            if (background.ledger?.read(feed.id) == true) saveLedger()
         }
     }
 

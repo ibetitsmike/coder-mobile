@@ -107,7 +107,7 @@ internal class AlertLedger(encoded: String? = null) {
             val kind = if (!chatsReady) null else when (row.status) {
                 ChatStatus.RequiresAction -> NotificationKind.NeedsYou.takeIf { old?.status != row.status.wire }
                 ChatStatus.Error -> NotificationKind.Failures.takeIf {
-                    (old != null && old.status != row.status.wire) || unseen
+                    old?.status != row.status.wire || unseen
                 }
                 ChatStatus.Waiting, ChatStatus.Paused -> NotificationKind.Finishes.takeIf {
                     old?.status == ChatStatus.Running.wire || unseen

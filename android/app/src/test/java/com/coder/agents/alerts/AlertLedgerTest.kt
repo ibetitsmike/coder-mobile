@@ -270,19 +270,25 @@ class AlertLedgerTest {
         val old = chat(id = "old", status = ChatStatus.Waiting, seconds = 9, unread = true,
             createdAt = Instant.ofEpochSecond(9))
         val unknown = chat(id = "unknown", status = ChatStatus.Waiting, seconds = 11, unread = true)
-        val failedOld = chat(id = "failed-old", status = ChatStatus.Error, seconds = 9, unread = true,
-            createdAt = Instant.ofEpochSecond(9))
-        val failedUnknown = chat(id = "failed-unknown", status = ChatStatus.Error, seconds = 11, unread = true)
         assertTrue(baseline().chats(listOf(seen, old)).isEmpty())
         assertTrue(baseline().chats(listOf(seen, unknown)).isEmpty())
-        assertTrue(baseline().chats(listOf(seen, failedOld)).isEmpty())
-        assertTrue(baseline().chats(listOf(seen, failedUnknown)).isEmpty())
 
         val first = AlertLedger()
         val unread = chat(status = ChatStatus.Waiting, seconds = 1, unread = true,
             createdAt = Instant.ofEpochSecond(1))
         assertTrue(first.chats(listOf(unread)).isEmpty())
         assertTrue(first.chats(listOf(unread)).isEmpty())
+    }
+
+    @Test fun `a chat that fails without unread still alerts once`() {
+        val ledger = AlertLedger()
+        val seen = chat(id = "seen", status = ChatStatus.Running, seconds = 0)
+        assertTrue(ledger.chats(listOf(seen)).isEmpty())
+        val failed = chat(id = "failed", status = ChatStatus.Error, seconds = 1, unread = false)
+        val rows = listOf(seen, failed)
+        assertEquals(listOf(failed to NotificationKind.Failures), ledger.chats(rows))
+        assertTrue(ledger.chats(rows).isEmpty())
+        assertTrue(AlertLedger().chats(rows).isEmpty())
     }
 
     @Test fun `foreground unread source and open turns stay quiet`() {
