@@ -31,26 +31,6 @@ extension EnvironmentValues {
     @Entry public var openToolPreview: OpenToolPreviewAction?
 }
 
-extension View {
-    /// Space around what is not a one-line row in an open steps card, such
-    /// as text between the steps.
-    func stepContentPadding(_ insideReceipt: Bool) -> some View {
-        padding(.vertical, insideReceipt ? 6 : 0)
-    }
-
-    @ViewBuilder
-    func stepRule(_ insideReceipt: Bool) -> some View {
-        if insideReceipt {
-            frame(maxWidth: .infinity, alignment: .leading)
-                .overlay(alignment: .top) {
-                    Rectangle().fill(CoderColor.borderSecondary.opacity(0.6)).frame(height: 1)
-                }
-        } else {
-            self
-        }
-    }
-}
-
 /// One tool card (`k-tool`; `tools/ToolCall.tsx`). The header toggles
 /// between collapsed and expanded; preview shows the body height-capped.
 struct ToolCardView: View {

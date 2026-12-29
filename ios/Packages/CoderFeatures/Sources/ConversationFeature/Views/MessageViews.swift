@@ -208,20 +208,23 @@ struct BlockList: View {
     var body: some View {
         let toolsByID = Dictionary(tools.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
         let grouped = groupSequentialReadFileBlocks(blocks, tools: tools)
-        VStack(alignment: .leading, spacing: insideReceipt ? 0 : 12) {
-            ForEach(Array(grouped.enumerated()), id: \.offset) { index, group in
-                switch group {
-                case .block(let block):
-                    blockView(block, index: index, isLast: index == grouped.count - 1, toolsByID: toolsByID)
-                        .stepRule(insideReceipt)
-                case .toolGroup(let ids):
-                    let members = ids.compactMap { toolsByID[$0] }
-                    if let presentation = presentReadFileGroup(members), let first = ids.first {
-                        ToolCardSlot(presentation: presentation)
-                            .rowStateScope(toolCallID: "group:\(first)")
-                            .stepRule(insideReceipt)
-                    }
+        let items = ForEach(Array(grouped.enumerated()), id: \.offset) { index, group in
+            switch group {
+            case .block(let block):
+                blockView(block, index: index, isLast: index == grouped.count - 1, toolsByID: toolsByID)
+            case .toolGroup(let ids):
+                let members = ids.compactMap { toolsByID[$0] }
+                if let presentation = presentReadFileGroup(members), let first = ids.first {
+                    ToolCardSlot(presentation: presentation)
+                        .rowStateScope(toolCallID: "group:\(first)")
                 }
+            }
+        }
+        if insideReceipt {
+            Group { items }
+        } else {
+            VStack(alignment: .leading, spacing: 12) {
+                items
             }
         }
     }
@@ -237,14 +240,15 @@ struct BlockList: View {
                 let response = SmoothStreamingText(text: text, isStreaming: isLive) { visible in
                     MessageMarkdown(text: visible, style: insideReceipt ? .step : .assistant, isStreaming: isLive)
                 }
-                .stepContentPadding(insideReceipt)
                 if layout == .regular {
                     response.contextMenu {
                         MessageActions(text: text)
                         if let turnEndedAt { TurnTimeMenuRow(date: turnEndedAt) }
                     }
+                    .containerValue(\.stepKind, .text)
                 } else {
                     response
+                        .containerValue(\.stepKind, .text)
                 }
             }
         case .thinking(let text):
@@ -275,7 +279,7 @@ struct BlockList: View {
             }
         case .file(let file):
             MessageAttachmentView(file: file)
-                .stepContentPadding(insideReceipt)
+                .containerValue(\.stepKind, .text)
         case .fileReference(let reference):
             Text(verbatim: fileReferenceLabel(reference))
                 .coderTextStyle(.code)
@@ -283,7 +287,7 @@ struct BlockList: View {
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
                 .background(RoundedRectangle(cornerRadius: 6).fill(CoderColor.surfaceSecondary))
-                .stepContentPadding(insideReceipt)
+                .containerValue(\.stepKind, .text)
         // Citations collect into the turn's pill (`MessageBlocks.tsx:273-274`).
         case .workspaceFileReference, .skillInvocation, .sources:
             EmptyView()

@@ -90,25 +90,15 @@ struct WorkingBlockView: View {
     }
 
     private var steps: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ForEach(Array(item.slices.enumerated()), id: \.element.slice.key) { index, member in
-                let row = TimelineRowView(row: member.row, pieceRange: member.slice.pieceRange, inWorkingBlock: true,
-                                          transcript: transcript, context: context)
+        StepsList {
+            ForEach(item.slices, id: \.slice.key) { member in
+                TimelineRowView(row: member.row, pieceRange: member.slice.pieceRange, inWorkingBlock: true,
+                                transcript: transcript, context: context)
                     .environment(\.rowStateScope, scope.map { RowStateScope(store: $0.store, path: member.slice.key) })
-                if index == 0 {
-                    // The header owns the first rule, so hide the row's own top rule.
-                    row.mask {
-                        Rectangle()
-                            .padding(.top, 1)
-                    }
-                } else {
-                    row
-                }
             }
         }
         .environment(\.insideReceipt, true)
         .padding(.horizontal, StepRowMetrics.padding)
-        .padding(.bottom, 4)
     }
 }
 
