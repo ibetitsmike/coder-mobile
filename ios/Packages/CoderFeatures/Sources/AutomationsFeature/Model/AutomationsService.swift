@@ -24,4 +24,27 @@ public struct AutomationsService: Sendable {
         self.modelName = modelName
         self.projectName = projectName
     }
+
+    public static func live(client: APIClient) -> AutomationsService {
+        AutomationsService(
+            organizations: { try await client.send(API.getOrganizations()) },
+            list: { organizationID, filter in
+                let response = try await client.send(API.getAutomations(organizationID: organizationID, filter: filter))
+                return response.automations
+            },
+            authorize: { try await client.send(API.checkAuthorization($0)) },
+            automation: { ref in
+                try await client.send(API.getAutomation(organizationID: ref.organizationID, id: ref.id))
+            },
+            modelName: { organizationID, modelID in
+                let response = try await client.send(API.getChatModels(organizationID: organizationID))
+                guard let model = response.models.first(where: { $0.id == modelID }) else { return nil }
+                return model.displayName.isEmpty ? model.model : model.displayName
+            },
+            projectName: { projectID in
+                let projects = try await client.send(API.getChatProjects())
+                return projects.first { $0.id == projectID }?.name
+            }
+        )
+    }
 }

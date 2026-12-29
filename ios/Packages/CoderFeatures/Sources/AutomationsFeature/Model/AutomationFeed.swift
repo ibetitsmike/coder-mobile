@@ -12,7 +12,7 @@ func isAutomationCancellation(_ error: any Error) -> Bool {
 @MainActor
 @Observable
 public final class AutomationFeed {
-    @ObservationIgnored private let service: AutomationsService
+    @ObservationIgnored let service: AutomationsService
     @ObservationIgnored private var generation = 0
     private var hasReadOrganizations = false
 
@@ -184,7 +184,7 @@ public final class AutomationFeed {
         }
     }
 
-    private static func label(_ organization: Organization) -> String {
+    static func label(_ organization: Organization) -> String {
         organization.displayName.isEmpty ? organization.name : organization.displayName
     }
 

@@ -82,7 +82,7 @@ public final class AutomationPageModel {
         if let modelID, modelName == nil {
             do {
                 let name = try await service.modelName(ref.organizationID, modelID)
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled, namesTarget == loaded.target else { return }
                 modelName = name.map(ResolvedName.name) ?? .missing
             } catch {
                 guard !Task.isCancelled, !isAutomationCancellation(error) else { return }
@@ -94,7 +94,7 @@ public final class AutomationPageModel {
         guard let projectID, projectName == nil else { return }
         do {
             let name = try await service.projectName(projectID)
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, namesTarget == loaded.target else { return }
             projectName = name.map(ResolvedName.name) ?? .missing
         } catch {
             guard !Task.isCancelled, !isAutomationCancellation(error) else { return }

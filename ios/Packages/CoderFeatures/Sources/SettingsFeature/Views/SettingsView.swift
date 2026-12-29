@@ -17,6 +17,7 @@ public struct SettingsView: View {
         case notifications
         case workspaceProxy
         case workspaceSchedule
+        case automations
         case inbox
     }
 
@@ -34,6 +35,9 @@ public struct SettingsView: View {
     /// The page of the account's default workspace schedule, which WorkspacesFeature owns.
     /// Nil hides the row.
     let workspaceSchedule: (() -> AnyView)?
+    /// The page of the account's automations, which AutomationsFeature owns.
+    /// Nil hides the row.
+    let automations: (() -> AnyView)?
     let onOpenInboxLink: (InboxLink) -> Void
     /// The inbox's settings button; nil hides it.
     let onOpenNotificationSettings: (() -> Void)?
@@ -74,6 +78,7 @@ public struct SettingsView: View {
         proxies: WorkspaceProxyModel? = nil,
         inbox: InboxModel? = nil,
         workspaceSchedule: (() -> AnyView)? = nil,
+        automations: (() -> AnyView)? = nil,
         onOpenInboxLink: @escaping (InboxLink) -> Void = { _ in },
         onOpenNotificationSettings: (() -> Void)? = nil,
         isConnected: Bool?,
@@ -96,6 +101,7 @@ public struct SettingsView: View {
         self.proxies = proxies
         self.inbox = inbox
         self.workspaceSchedule = workspaceSchedule
+        self.automations = automations
         self.onOpenInboxLink = onOpenInboxLink
         self.onOpenNotificationSettings = onOpenNotificationSettings
         self.isConnected = isConnected
@@ -367,6 +373,8 @@ public struct SettingsView: View {
             }
         case .workspaceSchedule:
             if let workspaceSchedule { workspaceSchedule() }
+        case .automations:
+            if let automations { automations() }
         case .inbox:
             if let inbox {
                 InboxView(
@@ -465,6 +473,19 @@ public struct SettingsView: View {
 
     private func agentsSection(_ agents: AgentSettingsModel) -> some View {
         Section {
+            if automations != nil {
+                routeLink(.automations) {
+                    RootRowLabel {
+                        Text(L10n.string("settings.automations"))
+                            .coderTextStyle(.rowTitle)
+                            .foregroundStyle(CoderColor.contentPrimary)
+                    } icon: {
+                        Image(systemName: "clock.arrow.2.circlepath")
+                            .foregroundStyle(CoderColor.contentSecondary)
+                    }
+                }
+                .surfaceListRow(minHeight: 50, background: rowBackground(.automations))
+            }
             ForEach(agents.sections, id: \.self) { section in
                 routeLink(.agents(section)) {
                     LabeledContent {
