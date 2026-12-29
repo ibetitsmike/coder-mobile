@@ -341,6 +341,7 @@ private struct FilesFolderView: View {
     let onClose: () -> Void
     let onNewFolder: (Data) -> Void
     let onUpload: () -> Void
+    @ScaledMetric(relativeTo: .body) private var iconWidth: CGFloat = 24
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
@@ -517,7 +518,7 @@ private struct FilesFolderView: View {
         let label = HStack(spacing: CoderMetrics.space12) {
             Image(systemName: entry.kind == .folder ? "folder.fill" : entry.kind == .file ? "doc" : "questionmark.square.dashed")
                 .foregroundStyle(CoderColor.contentSecondary)
-                .frame(width: 24)
+                .frame(width: iconWidth)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 4) {
