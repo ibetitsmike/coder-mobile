@@ -79,8 +79,15 @@ for each saved account in **Settings > Notifications**. Changing the interval
 does not request notification permission. Android may delay or skip checks.
 With network access and notifications allowed, the app compares recent
 owned chats and workspace builds against a quiet first snapshot. Changes
-between checks can be missed. Live progress and reply actions are foreground
-features. The app does not use a push relay or hold a background socket open.
+between checks can be missed, and alerts from a check have no buttons. Live
+progress is a foreground feature: two seconds after the app leaves the screen,
+the notification of a working agent changes to **Was working at 14:32**. The
+app does not use a push relay or hold a background socket open.
+
+**Buttons on notifications** (Stop, the answers, Reply and Retry) also work when
+Android has ended the app's process. The app checks first that the agent still
+works, that the same question is still open, or that the failed build is still
+the latest. When nothing went out, the notification stays and says so.
 
 Checks leave the selected deployment alone. Tapping a background alert
 switches to its account, just like selecting that deployment, and respects
@@ -598,9 +605,10 @@ keyboard, Ctrl+Shift+C copies and Ctrl+Shift+V pastes. Pinch to change the text
 size. The session stays connected for 30 seconds after you leave the app and
 attaches again when you return. Its output stays in memory only.
 
-**Files** opens from the agent's **Apps** section on the workspace's page. **Add**
-uploads a file or makes a folder there, and an entry's menu deletes it. It
-follows `DECISIONS.md` P83. The page is in `com.coder.agents.ui`, and the file
+**Files** opens from the agent's card on the workspace's page, above **Startup
+logs**. **Add** uploads a file or makes a folder there, and an entry's menu
+deletes it. It follows `DECISIONS.md` P83. The page is in
+`com.coder.agents.ui`, and the file
 sessions and transfers are in `com.coder.agents.files`;
 `shared/files/test_scripts.py` tests the scripts.
 

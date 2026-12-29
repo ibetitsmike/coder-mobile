@@ -95,13 +95,26 @@ internal class WorkspaceController(
         if (!choices.complete) choices = choicesFor().or(choices)
     }
 
-    fun busy(id: String, action: WorkspaceAction? = null) = writes.keys.any {
-        it.id == id && (action != WorkspaceAction.Cancel || it.action == WorkspaceAction.Cancel)
+    fun busy(id: String, action: WorkspaceAction? = null): Boolean {
+        if (action == WorkspaceAction.Retry && pendingStartClaims.contains(PendingStartClaim(userId, id))) return true
+        return writes.keys.any {
+            it.id == id && (action != WorkspaceAction.Cancel || it.action == WorkspaceAction.Cancel)
+        }
     }
 
-    fun submit(row: Workspace, action: WorkspaceAction, asked: Boolean = false): Job? {
+    fun submit(row: Workspace, action: WorkspaceAction, asked: Boolean = false, onResult: (Boolean) -> Unit = {}): Job? {
         if (busy(row.id, action)) return null
-        return write(row, action, R.string.ws_action_failed) { builds.run(row, action, asked) { feed.refresh() } }
+        return write(row, action, R.string.ws_action_failed, claimRetry = action == WorkspaceAction.Retry) {
+            try {
+                builds.run(row, action, asked) { feed.refresh() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                onResult(false)
+                throw e
+            }
+            onResult(true)
+        }
     }
 
     // Kept here, not in saved state, so rotation keeps the values and the disk
@@ -185,17 +198,26 @@ internal class WorkspaceController(
         for (pending in builds.interrupted()) {
             if (busy(pending.workspace)) continue
             var row: Workspace? = null
-            write(pending.workspace, pending.action, R.string.ws_action_failed, { row }) {
+            write(pending.workspace, pending.action, R.string.ws_action_failed, { row },
+                claimRetry = pending.action == WorkspaceAction.Retry) {
                 builds.resume(pending, found = { row = it }) { feed.refresh() }
             }
         }
     }
 
-    private fun write(row: Workspace, action: WorkspaceAction?, message: Int, send: suspend () -> Unit) =
-        write(row.id, action, message, { row }, send)
+    private fun acquireRetryClaim(workspace: String): PendingStartClaim? {
+        val claim = PendingStartClaim(userId, workspace)
+        return if (pendingStartClaims.add(claim)) claim else null
+    }
+
+    private fun write(row: Workspace, action: WorkspaceAction?, message: Int, claimRetry: Boolean = false,
+        send: suspend () -> Unit) = write(row.id, action, message, { row }, claimRetry, send)
 
     // A failure without a workspace has nowhere to show.
-    private fun write(id: String, action: WorkspaceAction?, message: Int, row: () -> Workspace?, send: suspend () -> Unit): Job {
+    private fun write(id: String, action: WorkspaceAction?, message: Int, row: () -> Workspace?,
+        claimRetry: Boolean = false, send: suspend () -> Unit): Job? {
+        val claim = if (claimRetry) acquireRetryClaim(id) else null
+        if (claimRetry && claim == null) return null
         val write = WorkspaceWrite(id, action)
         val job = scope.launch(start = CoroutineStart.LAZY) {
             try {
@@ -211,6 +233,7 @@ internal class WorkspaceController(
         }
         writes[write] = job
         job.start()
+        if (claim != null) job.invokeOnCompletion { pendingStartClaims.remove(claim) }
         return job
     }
 
@@ -221,13 +244,16 @@ internal class WorkspaceController(
 
     // Marks a workspace busy for a batch, which reports its own failures.
     suspend fun <T> tracked(row: Workspace, action: WorkspaceAction?, send: suspend () -> T): T {
-        check(!busy(row.id))
+        check(!busy(row.id, action))
+        val claim = if (action == WorkspaceAction.Retry) acquireRetryClaim(row.id) else null
+        check(action != WorkspaceAction.Retry || claim != null)
         val write = WorkspaceWrite(row.id, action)
         writes[write] = currentCoroutineContext().job
         try {
             return send()
         } finally {
             writes.remove(write)
+            if (claim != null) pendingStartClaims.remove(claim)
         }
     }
 

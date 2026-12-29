@@ -2268,6 +2268,8 @@ are in `shared/files/README.md`, the shared cases in
 - Windows agents and workspaces without the needed tools get a sentence instead
   of a list.
 - The demo has no Files page, like it has no terminal.
+- The Files row is in the agent's card above Startup logs. Below all apps and
+  ports it was not found. It hides when the template turned the web terminal off.
 
 **When transfers are off**
 
@@ -2313,8 +2315,6 @@ are in `shared/files/README.md`, the shared cases in
 
 It differs in these points:
 
-- The Files row is in the agent's card above Startup logs. Below all apps and
-  ports in Open it was not found.
 - Each folder is a screen of its own, so the back swipe works. The title's menu
   has the parent folders.
 - The session ends as soon as the app goes to the background, because iOS stops
@@ -2578,3 +2578,44 @@ service that somebody runs. The product owner decided against that. This ends
 - The systems decide when an app may run in the background. So a notification
   can be late or missing while the app is closed, and the settings say so.
 - The handoff's text about server pushes no longer applies.
+
+### P88 Android: what a working agent's notification says off the screen (2026-12-29)
+
+Android does what iOS does (P58), as nothing updates the notification once the
+app leaves the screen (O10).
+
+- Two seconds after the last window loses its connection to the chats, "Working"
+  changes to "Was working at 14:32", without the moving bar and no longer as a
+  Live Update. It can be swiped away. This is so off the screen and also on it
+  without a network. It is live again once the app is connected.
+- iOS waits two minutes, because the system changes the text there. Android
+  freezes an app soon after it leaves the screen, so a later change could stay
+  out.
+- Stop stays. When it fails, that text shows in place of the time.
+- When the app's process is gone, the next background check of the account
+  removes the notification once the agent no longer works, also when "An agent
+  is working" is the only kind that is on.
+
+### P89 Android: notification buttons without the running app (2026-12-29)
+
+Android ends the app's process when it needs the memory, but its notifications
+stay. Their buttons then did nothing. They follow P55 now:
+
+- The chat's buttons act at once and have eight seconds. The answer's text is
+  never written to disk for this.
+- Retry of a build stops the workspace, waits and starts it again (as on the
+  web), which can take minutes. A WorkManager job with IDs only does it, and the
+  notification says "Retrying the build." When the app opens meanwhile, the job
+  finishes the retry. When the process ends, the job or the app goes on.
+- A tap that was accepted goes on when the app opens and clears its old
+  notifications. Then the result shows only in the app.
+- Stop needs only that the agent still works. It no longer compares when the
+  chat last changed, because the app does not know that off the screen.
+- An answer goes out only to the same single question. When it is closed or
+  another one is open, the notification says "This question is no longer open."
+  and has no buttons.
+- When nothing went out, the notification stays with its buttons and says so.
+  After eight seconds without an answer from the server, it says so too, though
+  the message can still arrive. The next tap checks the question again.
+- With the app lock on, there are no buttons.
+- Alerts from a background check still have no buttons.

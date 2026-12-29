@@ -122,14 +122,16 @@ class FilesScreenTest {
         assertFalse(filesEntryClickable(entry(FileKind.Other)))
     }
 
-    @Test fun `files agent row needs an available connected top level agent`() {
+    @Test fun `files agent row needs an available connected top level agent with web terminal`() {
         fun agent(status: String = "connected", parentId: String? = null) = WorkspaceAgent(
             id = "agent", name = "Agent", status = status, lifecycle = "running", parentId = parentId,
+            displayApps = listOf("web_terminal"),
         )
         assertTrue(filesRowVisible(true, agent()))
         assertFalse(filesRowVisible(false, agent()))
         assertFalse(filesRowVisible(true, agent(status = "stopped")))
         assertFalse(filesRowVisible(true, agent(parentId = "parent")))
+        assertFalse(filesRowVisible(true, agent().copy(displayApps = emptyList())))
         assertTrue(filesRowVisible(true, agent().copy(operatingSystem = "windows")))
     }
 }

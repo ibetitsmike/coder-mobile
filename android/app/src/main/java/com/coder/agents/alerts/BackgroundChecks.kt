@@ -45,7 +45,7 @@ internal fun SharedPreferences.alertEnabled(kind: NotificationKind) = getBoolean
 
 internal class BackgroundChecks(private val context: Context, val account: Account) {
     private val prefs = context.preferences(account)
-    private val notifications = AlertNotifications(context, account.host)
+    private val notifications = AlertNotifications(context, account.host, account)
     val generation get() = prefs.getString(generationKey, null)
     private val minutes get() = prefs.getInt(backgroundMinutesKey, 0)
     private val routes = AlertDestinations(prefs)
@@ -95,6 +95,14 @@ internal class BackgroundChecks(private val context: Context, val account: Accou
             current().history = null
             prefs.edit { remove(ledgerKey) }
             clear()
+            if (AlertReceiver.active == null && notifications.hasWorking()) {
+                val session = saved.session(account)
+                if (!valid()) return
+                val reads = AlertReads(account, session::get)
+                val chats = read { reads.chats() }
+                if (!valid()) return
+                if (chats != null) notifications.clearFinishedWorking(chats)
+            }
             return
         }
         val session = saved.session(account)
@@ -133,6 +141,7 @@ internal class BackgroundChecks(private val context: Context, val account: Accou
         deferred: Set<String>,
         kinds: Set<NotificationKind>,
     ) {
+        if (AlertReceiver.active == null && chats != null) notifications.clearFinishedWorking(chats)
         val ledger = ledger ?: return
         val changes = buildList<Alert> {
             if (chats != null) for ((chat, kind) in ledger.chats(chats, deferred)) {

@@ -273,24 +273,26 @@ internal class WorkspaceBuilds(
     fun interrupted() = starts.all()
 
     /** Goes on with an interrupted start. Drops it when the workspace was built or changed by someone else since. */
-    suspend fun resume(pending: PendingStart, found: (Workspace) -> Unit, refresh: () -> Unit) = finishing(pending) {
+    suspend fun resume(pending: PendingStart, found: (Workspace) -> Unit, refresh: () -> Unit): Boolean = finishing(pending) {
         val row = reach { withContext(decoding) { decodeWorkspace(JSONObject(get(requests.workspace(pending.workspace)))) } }
-        val stop = pending.stopIn(row) ?: return@finishing
+        val stop = pending.stopIn(row) ?: return@finishing false
         found(row)
         startAfter(row, pending.copy(stop = stop), refresh)
+        true
     }
 
     // A canceled job keeps its entry: the app is closing or leaves the account.
-    private suspend fun finishing(pending: PendingStart, work: suspend () -> Unit) {
+    private suspend fun <T> finishing(pending: PendingStart, work: suspend () -> T): T {
         try {
-            work()
+            val result = work()
+            starts.remove(pending.workspace)
+            return result
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             starts.remove(pending.workspace)
             throw e
         }
-        starts.remove(pending.workspace)
     }
 
     // Without the stop's answer, the latest build is ours if this user asked for a stop after the tap. An autostop has another reason.

@@ -16,6 +16,8 @@ import com.coder.agents.conversation.openQuestions
 import com.coder.agents.conversation.openPlan
 import com.coder.agents.conversation.send
 import java.time.Instant
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.HttpUrl
 import okhttp3.Request
 import org.json.JSONObject
@@ -95,28 +97,53 @@ internal fun ConversationState.pending(): Pending? {
     }
 }
 
-internal sealed interface TurnAction {
-    data object Stop : TurnAction
-    data class Answer(val question: PendingQuestion, val text: String) : TurnAction
+internal sealed interface ChatAction {
+    val chat: String
+    data class Stop(override val chat: String) : ChatAction
+    data class Answer(override val chat: String, val question: String, val text: String) : ChatAction
 }
 
-internal suspend fun Turn.request(
-    action: TurnAction,
+internal enum class ActionResult {
+    Sent, Outdated, Failed,
+}
+
+internal suspend fun perform(
+    action: ChatAction,
     user: String,
     origin: HttpUrl,
     get: suspend (HttpUrl) -> String,
-): Request? {
-    val requests = ConversationRequests(origin, id)
-    val raw = JSONObject(get(requests.chat))
-    val chat = raw.toChatSummary(includeChildren = false)
-    if (!chat.eligibleForAttention(user) || chat.id != id || chat.status != status || chat.updatedAt != updated) return null
-    return when (action) {
-        TurnAction.Stop -> if (status == ChatStatus.Running) requests.interrupt() else null
-        is TurnAction.Answer -> {
-            if (kind != NotificationKind.Finishes || action.text.isBlank() || action.question.questions.size != 1) return null
-            if (ConversationState.seed(id, requests.page(fetch = get)).question() != action.question) return null
-            val settings = ChatSettings.decode(raw)
-            requests.send(TurnInput(action.text, settings.model, settings.effort), settings.mcp.orEmpty())
+    send: suspend (Request) -> Unit,
+): ActionResult = try {
+    withTimeoutOrNull(8_000) {
+        val requests = ConversationRequests(origin, action.chat)
+        val raw = JSONObject(get(requests.chat))
+        val chat = raw.toChatSummary(includeChildren = false)
+        if (!chat.eligibleForAttention(user) || chat.id != action.chat) {
+            return@withTimeoutOrNull ActionResult.Outdated
         }
-    }
+        when (action) {
+            is ChatAction.Stop -> {
+                if (chat.status != ChatStatus.Running) return@withTimeoutOrNull ActionResult.Outdated
+                send(requests.interrupt())
+                ActionResult.Sent
+            }
+            is ChatAction.Answer -> {
+                if (action.text.isBlank()) return@withTimeoutOrNull ActionResult.Failed
+                if (chat.status == ChatStatus.Running || chat.status == ChatStatus.Interrupting ||
+                    chat.status == ChatStatus.RequiresAction
+                ) return@withTimeoutOrNull ActionResult.Outdated
+                val question = ConversationState.seed(action.chat, requests.page(fetch = get)).question()
+                if (question == null || question.id != action.question || question.questions.size != 1) {
+                    return@withTimeoutOrNull ActionResult.Outdated
+                }
+                val settings = ChatSettings.decode(raw)
+                send(requests.send(TurnInput(action.text, settings.model, settings.effort), settings.mcp.orEmpty()))
+                ActionResult.Sent
+            }
+        }
+    } ?: ActionResult.Failed
+} catch (e: CancellationException) {
+    throw e
+} catch (_: Exception) {
+    ActionResult.Failed
 }
