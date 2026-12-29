@@ -449,7 +449,10 @@ final class AppModel {
             defaults.set(requireBiometry, forKey: Self.requireBiometryKey)
             if self === Self.shared {
                 AgentActivities.shared.lockChanged()
-                if requireBiometry { ShareSuggestions.forgetAll() }
+                if requireBiometry {
+                    ShareSuggestions.forgetAll()
+                    LocalNotifications.shared.removeReadable()
+                }
                 // An iPad can show the widget beside the app.
                 QuickActions.shared.refresh(self)
             }
