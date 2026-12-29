@@ -72,7 +72,7 @@ extension View {
             frame(maxWidth: .infinity, alignment: .leading)
                 .overlay(alignment: .top) {
                     Rectangle().fill(CoderColor.borderSecondary.opacity(0.6)).frame(height: 1)
-            }
+                }
         } else {
             self
         }

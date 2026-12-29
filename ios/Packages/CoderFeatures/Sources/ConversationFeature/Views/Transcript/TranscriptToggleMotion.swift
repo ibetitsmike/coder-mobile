@@ -84,8 +84,9 @@ final class TranscriptToggleMotion {
         let opacity = CABasicAnimation(keyPath: "opacity")
         opacity.fromValue = 1
         opacity.toValue = 0
-        opacity.duration = 0.15
-        opacity.timingFunction = Self.motionTimingFunction
+        // A closing row stays visible until the rows below have covered it.
+        opacity.duration = toggled.frame.height < oldToggle.frame.height ? 0.25 : 0.15
+        opacity.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
         snapshot.layer.add(opacity, forKey: Self.motionKey)
         animatedLayers.append(snapshot.layer)
 

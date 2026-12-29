@@ -1422,10 +1422,18 @@ unnecessary (2026-12-23). This changes P14 for Android:
 
 ### P46 The open steps card on iOS is one tight list (2026-12-23)
 
-Inside an open steps card, thoughts, calls and the live status are rows of at
-least 34 pt that touch (product owner, 2026-12-23: the old spacing was "extremely
-huge"). They were 44 pt with 8 to 12 pt between them.
+Inside an open steps card, thoughts, calls and the live status are rows that touch
+(product owner, 2026-12-23: the old spacing was "extremely huge"). They were 44 pt
+with 8 to 12 pt between them.
 
+- The closed card is the model (product owner, 2026-12-29). Open rows have its
+  icon column, text size, 32 pt height and dividers, and there is no line at the
+  side. The title and a step that both states show do not change their look.
+- In both states a failed step has the red triangle in the place of its icon, or
+  its exit code at the end, and a running one its icon in blue.
+- A toggle in the transcript moves: the row unfolds and the rows around it slide.
+  The layout itself still lands at once, only layers move, so no text runs over
+  other rows. Reduce Motion turns it off.
 - A thought looks like a call: a light bulb, gray text, its time and a trailing
   chevron, on the same columns. The web and the handoff draw a leading chevron
   and body text. That stays for thoughts outside the card.
