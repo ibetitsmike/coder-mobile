@@ -2524,11 +2524,13 @@ commit. Android leads. The shared cases are in
   and never sees the result.
 - The warning about a run that may have started is not kept over a restart of
   the app.
-- The form is a sheet, and each window has its own. Saving closes it.
+- The form is a sheet, and each window has its own. Saving closes it. Saving an
+  edit counts as an action on the automation, also for another window.
 - Only a Create without an answer comes back after iOS ended the app, with the
   same warning and question. iOS keeps it in the state of the window, for each
   account, and not in a file of the app. It is lost when the user swipes the app
-  away, when its text has more than 100,000 characters, and with signing out.
+  away, when its text has more than 100,000 characters, and with every way of
+  signing out, also when the session ended.
   Another form that is open when iOS ends the app is lost.
 - After a switch of accounts a Create that was under way comes back in the same
   way with its account, also when its answer has arrived meanwhile.
