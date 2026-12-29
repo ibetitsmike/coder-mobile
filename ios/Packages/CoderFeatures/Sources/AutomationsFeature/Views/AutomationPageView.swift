@@ -5,14 +5,19 @@ import SwiftUI
 
 public struct AutomationPageView: View {
     let feed: AutomationFeed
+    let acts: AutomationActs
     @State private var model: AutomationPageModel
+    let ref: AutomationRef
     let userID: String
     let isOffline: Bool
     let onOpenChat: (String) -> Void
+    @State private var question: AutomationQuestionAlert.AsAsked?
+    @Environment(\.dismiss) private var dismiss
     private let texts = AutomationTexts()
 
     public init(
         feed: AutomationFeed,
+        acts: AutomationActs,
         ref: AutomationRef,
         known: Automation?,
         userID: String,
@@ -20,6 +25,8 @@ public struct AutomationPageView: View {
         onOpenChat: @escaping (String) -> Void
     ) {
         self.feed = feed
+        self.acts = acts
+        self.ref = ref
         _model = State(initialValue: AutomationPageModel(ref: ref, known: known, service: feed.service))
         self.userID = userID
         self.isOffline = isOffline
@@ -29,6 +36,15 @@ public struct AutomationPageView: View {
     public var body: some View {
         let now = Date()
         return List {
+            if let report = acts.reports[ref] {
+                AutomationReportRow(
+                    report: report,
+                    automation: model.automation,
+                    showsName: false,
+                    onOpenChat: onOpenChat,
+                    onDismiss: { acts.dismiss(ref) }
+                )
+            }
             if model.isGone {
                 unavailable("page.deleted", "trash")
             } else if model.isUnavailable {
@@ -43,7 +59,7 @@ public struct AutomationPageView: View {
                 } else if model.failed {
                     AutomationFailureRow(
                         text: L10n.string("page.failed"),
-                        onRetry: { Task { await model.refresh() } }
+                        onRetry: { Task { await refresh() } }
                     )
                 }
                 if let automation = model.automation {
@@ -105,11 +121,87 @@ public struct AutomationPageView: View {
         .background(CoderColor.surfacePrimary.ignoresSafeArea())
         .navigationTitle(model.automation?.name ?? L10n.string("list.title"))
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if let automation = model.automation, !model.isGone, !model.isUnavailable {
+                ToolbarItem(placement: .topBarTrailing) {
+                    if let act = acts.running[ref] {
+                        ProgressView()
+                            .accessibilityLabel(texts.progress(act))
+                    } else {
+                        Menu {
+                            AutomationActionButtons(rows: actionRows(automation)) { act in
+                                choose(act, automation)
+                            }
+                        } label: {
+                            Image(systemName: "ellipsis")
+                        }
+                        .accessibilityLabel(L10n.string("page.actions"))
+                    }
+                }
+            }
+        }
         .task(id: isOffline) {
             if isOffline { return }
-            await model.poll()
+            await load()
         }
-        .refreshable { await model.refresh() }
+        .refreshable { await refresh() }
+        .onChange(of: feed.changes[ref]) { _, change in
+            if let change {
+                Task { await model.apply(change) }
+            }
+        }
+        .onChange(of: acts.reports[ref]) { _, report in
+            if report?.result == .did(.delete) {
+                dismiss()
+            }
+        }
+        .modifier(AutomationQuestionAlert(
+            question: $question,
+            acts: acts,
+            userID: userID,
+            isUnsure: acts.unsureRuns.contains(ref)
+        ))
+    }
+
+    private func refresh() async {
+        await model.refresh()
+        if let automation = model.automation, !model.isGone {
+            await feed.checkAccess(of: automation)
+        }
+    }
+
+    private func load() async {
+        while !Task.isCancelled, !model.isGone {
+            await refresh()
+            guard !model.isGone else { return }
+            do {
+                try await Task.sleep(for: .seconds(30))
+            } catch {
+                return
+            }
+        }
+    }
+
+    private func actionRows(_ automation: Automation) -> [AutomationActionRow] {
+        AutomationActionRow.rows(
+            for: automation,
+            access: feed.access(for: automation),
+            accessFailed: feed.accessFailed,
+            userID: userID,
+            isOffline: isOffline,
+            running: acts.running[ref]
+        )
+    }
+
+    private func choose(_ act: AutomationAct, _ automation: Automation) {
+        switch act {
+        case .run:
+            question = AutomationQuestionAlert.AsAsked(kind: .run, automation: automation)
+        case .delete:
+            question = AutomationQuestionAlert.AsAsked(kind: .delete, automation: automation)
+        case .pause, .resume:
+            acts.start(automation, act)
+        }
     }
 
     private func unavailable(_ key: String, _ image: String) -> some View {

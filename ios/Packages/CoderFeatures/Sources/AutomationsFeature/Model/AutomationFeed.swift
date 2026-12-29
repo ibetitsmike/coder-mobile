@@ -96,6 +96,24 @@ public final class AutomationFeed {
         access[Self.accessKey(automation)]
     }
 
+    public func checkAccess(of automation: Automation) async {
+        guard access(for: automation) == nil else { return }
+        do {
+            let response = try await service.authorize(AuthorizationRequest.automationPermissions([automation]))
+            guard !Task.isCancelled else { return }
+            access[Self.accessKey(automation)] = AutomationAccess(
+                response,
+                ownerID: automation.ownerID,
+                organizationID: automation.organizationID
+            )
+            accessFailed = false
+        } catch {
+            guard !Task.isCancelled else { return }
+            if isAutomationCancellation(error) { return }
+            accessFailed = true
+        }
+    }
+
     func replace(_ automation: Automation) {
         let ref = automation.ref
         changes[ref] = .replaced(automation)

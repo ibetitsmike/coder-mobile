@@ -54,6 +54,8 @@ private actor ActServiceFake {
     private var enabledAnswer: Result<Automation, APIError> = .failure(actError(500))
     private var runAnswer: Result<AutomationRun, APIError> = .failure(actError(500))
     private var deleteAnswer: Result<Void, APIError> = .success(())
+    private var holdsLists = false
+    private var heldLists: [CheckedContinuation<[Automation], APIError>] = []
     private(set) var enabledCalls = 0
     private(set) var runCalls = 0
     private(set) var deleteCalls = 0
@@ -98,12 +100,37 @@ private actor ActServiceFake {
         deleteAnswer = result
     }
 
+    func holdLists() {
+        holdsLists = true
+    }
+
+    var heldListCount: Int {
+        heldLists.count
+    }
+
+    func releaseList(_ result: Result<[Automation], APIError>) {
+        guard !heldLists.isEmpty else { return }
+        let continuation = heldLists.removeFirst()
+        switch result {
+        case .success(let rows):
+            continuation.resume(returning: rows)
+        case .failure(let error):
+            continuation.resume(throwing: error)
+        }
+    }
+
     func organizations() async throws -> [Organization] {
         try organizationsAnswer.get()
     }
 
     func list(_: String, _: AutomationFilter) async throws -> [Automation] {
         listCalls += 1
+        if holdsLists {
+            return try await withCheckedThrowingContinuation {
+                (continuation: CheckedContinuation<[Automation], APIError>) in
+                heldLists.append(continuation)
+            }
+        }
         return try listAnswer.get()
     }
 
@@ -400,6 +427,25 @@ struct AutomationActsTests {
 
         #expect(feed.access(for: row) == nil)
         #expect(await fake.enabledCalls == 1)
+    }
+
+    @Test("start clears running before the list refresh") func startRefreshDoesNotHoldRunning() async throws {
+        let row = try actAutomation()
+        let paused = try actAutomation(isEnabled: false)
+        let fake = ActServiceFake()
+        await fake.setOrganizationsAnswer(.success([try actOrganization()]))
+        await fake.setListAnswer(.success([paused]))
+        await fake.setEnabledAnswer(.success(paused))
+        let (acts, feed) = await makeActs(fake)
+        await fake.holdLists()
+
+        acts.start(row, .pause)
+
+        try await waitForActs {
+            await fake.heldListCount == 1 && acts.running[row.ref] == nil
+        }
+        await fake.releaseList(.success([paused]))
+        try await waitForActs { feed.isLoaded }
     }
 
     @Test("start twice sends once") func startTwice() async throws {

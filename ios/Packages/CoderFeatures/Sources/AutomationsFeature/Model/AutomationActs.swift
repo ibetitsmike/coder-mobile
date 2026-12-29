@@ -43,6 +43,7 @@ public final class AutomationActs {
         Task {
             await perform(automation, act)
             running[ref] = nil
+            await feed.refresh()
         }
     }
 
@@ -78,7 +79,6 @@ public final class AutomationActs {
             }
         }
         if !published { publish(result, automation: automation) }
-        await feed.refresh()
     }
 
     private func rejected(

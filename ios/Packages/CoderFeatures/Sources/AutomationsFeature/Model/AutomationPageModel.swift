@@ -113,16 +113,4 @@ public final class AutomationPageModel {
         }
     }
 
-    public func poll() async {
-        await refresh()
-        while !Task.isCancelled, !isGone {
-            do {
-                try await Task.sleep(for: .seconds(30))
-            } catch {
-                return
-            }
-            guard !Task.isCancelled, !isGone else { return }
-            await refresh()
-        }
-    }
 }
