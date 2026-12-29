@@ -23,8 +23,6 @@ actor FileUpload {
             var checksum = Cksum()
             var sent: Int64 = 0
             do {
-                let accessing = url.startAccessingSecurityScopedResource()
-                defer { if accessing { url.stopAccessingSecurityScopedResource() } }
                 let handle: FileHandle
                 do {
                     handle = try FileHandle(forReadingFrom: url)

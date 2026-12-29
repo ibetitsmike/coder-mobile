@@ -38,6 +38,7 @@ final class FilesModel: Identifiable {
     @ObservationIgnored private let findBlock: @Sendable (FileHost) async throws -> TransferBlock?
     @ObservationIgnored private var transferTask: Task<Void, Never>?
     @ObservationIgnored private var changeListenerID: UUID?
+    @ObservationIgnored private var isClosed = false
     @ObservationIgnored private var isAway = false
 
     init(
@@ -61,6 +62,10 @@ final class FilesModel: Identifiable {
         self.otherWorkspaceName = otherWorkspaceName
         self.findBlock = findBlock
         root = FilesFolder(path: nil, files: files)
+        listen()
+    }
+
+    private func listen() {
         changeListenerID = fileTransfers?.listen(workspace: workspaceID, agent: agentID) { [weak self] in
             self?.filesChanged()
         }
@@ -125,11 +130,15 @@ final class FilesModel: Identifiable {
         await task.value
     }
 
-    private func filesChanged() {
+    private func markStale() {
         root.markStale()
         for page in path {
             if case .folder(let folder) = page { folder.markStale() }
         }
+    }
+
+    private func filesChanged() {
+        markStale()
         if !isAway { current.loadIfNeeded() }
     }
 
@@ -162,7 +171,16 @@ final class FilesModel: Identifiable {
         Task { await checkTransfers() }
     }
 
+    func appear() {
+        guard isClosed else { return }
+        isClosed = false
+        listen()
+        markStale()
+        comeBack()
+    }
+
     func close() async {
+        isClosed = true
         fileTransfers?.pageClosed(owner: self)
         if let changeListenerID {
             fileTransfers?.stopListening(changeListenerID)

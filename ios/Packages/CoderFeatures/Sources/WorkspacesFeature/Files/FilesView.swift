@@ -104,6 +104,7 @@ struct FilesView: View {
             }
         }
         .onAppear {
+            model.appear()
             isVisible = true
             presentReady()
             showsUploadQuestion = uploadQuestion != nil
@@ -111,7 +112,8 @@ struct FilesView: View {
         .onDisappear {
             isVisible = false
             showsUploadQuestion = false
-            Task { await model.close() }
+            // Runs up to its first wait now, so that it cannot undo an appear() that follows.
+            Task.immediate { await model.close() }
         }
         .onChange(of: scenePhase) { _, new in
             if new == .active { presentReady() }

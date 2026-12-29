@@ -99,11 +99,10 @@ public final class FileTransfers {
             )
             return
         }
-        // FileUpload takes access again while it reads the bytes.
+        // The picker's access ends when it is stopped, so it is held until the upload has ended.
         let accessing = url.startAccessingSecurityScopedResource()
         let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize)
             .flatMap { $0.map(Int64.init) }
-        if accessing { url.stopAccessingSecurityScopedResource() }
         let id = UUID()
         current = Transfer(
             id: id, name: name, purpose: .upload, owner: ObjectIdentifier(owner), total: size
@@ -113,6 +112,7 @@ public final class FileTransfers {
                 id: id, url: url, name: nameData, folder: folder, size: size,
                 changes: changes, workspace: workspace, agent: agent
             )
+            if accessing { url.stopAccessingSecurityScopedResource() }
         }
         endBackground = backgroundTask { [weak self] in self?.expire(id) }
     }

@@ -634,6 +634,65 @@ struct FilesModelTests {
         await changes.close()
     }
 
+    @Test func appearingReloadsAndUploadNotifiesAgain() async throws {
+        let entries = Mutex([entry("old")])
+        let filesServer = FakeFileServer(nonce: filesTestNonce) { _, request in
+            listingResponse(
+                request, entries: entries.withLock { $0 }, folder: "/work/agent"
+            )
+        }
+        let bytes = Data("abc".utf8)
+        var checksum = Cksum()
+        checksum.update(bytes)
+        let sum = checksum.result()
+        let changesServer = FakeFileServer(nonce: filesTestNonce) { _, request in
+            let id = request[0]
+            switch request[1] {
+            case "new": return ["\(id) end ok "]
+            case "part": return ["\(id) go", "\(id) end ok "]
+            case "check": return ["\(id) sum \(sum)", "\(id) end ok "]
+            case "save": return ["\(id) end ok "]
+            default: return []
+            }
+        }
+        let transfers = FileTransfers(
+            folder: FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        )
+        let files = makeFiles(filesServer)
+        let changes = makeChanges(changesServer)
+        let model = model(files, changes: changes, fileTransfers: transfers)
+        model.root.loadIfNeeded()
+        try await startServer(filesServer)
+        await until {
+            model.root.listing?.entries.map(\.text) == ["old"] && !model.root.isLoading
+        }
+        await model.close()
+        entries.withLock { $0 = [entry("new")] }
+        model.appear()
+        try await startServer(filesServer, connection: 2)
+        await until {
+            model.root.listing?.entries.map(\.text) == ["new"] && !model.root.isLoading
+        }
+        let listingCount = requests(filesServer).count
+        let url = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try bytes.write(to: url)
+        model.upload(url)
+        try await startServer(changesServer)
+        await until {
+            if case .done? = transfers.current?.state { return true }
+            return false
+        }
+        await until { requests(filesServer).count > listingCount }
+        await until {
+            model.root.listing?.entries.map(\.text) == ["new"] && !model.root.isLoading
+        }
+        #expect(requests(filesServer).count == listingCount + 1)
+        transfers.close()
+        try? FileManager.default.removeItem(at: url)
+        await files.close()
+        await changes.close()
+    }
+
     @Test func staleFirstLoadStartsAgainAndShowsSecondAnswer() async throws {
         let older = FakeFileServer(nonce: filesTestNonce) { _, request in
             listingResponse(request, entries: [entry("old")], folder: "/work")
