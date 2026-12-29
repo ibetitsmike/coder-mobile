@@ -13,9 +13,13 @@ import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 import java.util.zip.Deflater
 import kotlin.concurrent.thread
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import okhttp3.HttpUrl
@@ -112,6 +116,69 @@ class SocketLimitTest {
             val messages = frames.filterIsInstance<SocketFrame.Text>()
             assertEquals(count, messages.size)
             assertTrue(messages.all { it.value.length == payload.size })
+        } finally {
+            server.close()
+        }
+    }
+
+    @Test fun `a slow reader holds the stream back`() = runBlocking {
+        val payload = ByteArray(1024 * 1024) { 'x'.code.toByte() }
+        val server = RawServer { socket, output ->
+            try {
+                repeat(100) { output.frame(1, payload) }
+            } catch (_: IOException) {
+            }
+            socket.waitForClient()
+        }
+        val firstText = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val collection = launch {
+            client().frames(Request.Builder().url(server.url).build()).take(2).collect { frame ->
+                if (frame is SocketFrame.Text) {
+                    firstText.complete(Unit)
+                    release.await()
+                }
+            }
+        }
+        try {
+            withTimeout(10_000) { firstText.await() }
+            withTimeout(10_000) {
+                var previous = server.bytes
+                var stableFor = 0
+                while (stableFor < 500) {
+                    delay(100)
+                    val current = server.bytes
+                    if (current == previous) stableFor += 100
+                    else {
+                        previous = current
+                        stableFor = 0
+                    }
+                }
+            }
+            assertTrue("server wrote ${server.bytes} bytes", server.bytes < 32L * 1024 * 1024)
+        } finally {
+            release.complete(Unit)
+            collection.cancelAndJoin()
+            server.close()
+        }
+    }
+
+    @Test fun `a slow reader still gets every message`() = runBlocking {
+        val server = RawServer { socket, output ->
+            repeat(40) { output.frame(1, it.toString().toByteArray()) }
+            output.closeFrame()
+            socket.waitForClient()
+        }
+        try {
+            val frames = mutableListOf<SocketFrame>()
+            withTimeout(15_000) {
+                client().frames(Request.Builder().url(server.url).build()).collect { frame ->
+                    frames += frame
+                    if (frame is SocketFrame.Text) delay(5)
+                }
+            }
+            assertEquals(List(40) { it.toString() }, frames.filterIsInstance<SocketFrame.Text>().map { it.value })
+            assertTrue(frames.last() is SocketFrame.Closing)
         } finally {
             server.close()
         }
