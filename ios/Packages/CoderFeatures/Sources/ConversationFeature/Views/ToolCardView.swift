@@ -31,83 +31,6 @@ extension EnvironmentValues {
     @Entry public var openToolPreview: OpenToolPreviewAction?
 }
 
-/// The rows of an open steps card: one tight list, with thoughts and calls
-/// on the same columns. A row is shorter than 44 pt, but the rows touch, so
-/// the whole list takes taps.
-enum StepRowMetrics {
-    static let minHeight: CGFloat = 32
-    static let verticalPadding: CGFloat = 3
-    static let iconWidth: CGFloat = 15
-    static let iconSpacing: CGFloat = 8
-}
-
-extension View {
-    /// Space around what is not a one-line row in an open steps card, such
-    /// as text between the steps.
-    func stepContentPadding(_ insideReceipt: Bool) -> some View {
-        padding(.vertical, insideReceipt ? 6 : 0)
-    }
-
-    @ViewBuilder
-    func stepLabelStyle(_ insideReceipt: Bool) -> some View {
-        if insideReceipt {
-            modifier(StepLabelStyle())
-        } else {
-            coderTextStyle(.callout)
-        }
-    }
-
-    @ViewBuilder
-    func stepMetaStyle(_ insideReceipt: Bool) -> some View {
-        if insideReceipt {
-            modifier(StepMetaStyle())
-        } else {
-            coderTextStyle(.meta)
-        }
-    }
-
-    @ViewBuilder
-    func stepRule(_ insideReceipt: Bool) -> some View {
-        if insideReceipt {
-            frame(maxWidth: .infinity, alignment: .leading)
-                .overlay(alignment: .top) {
-                    Rectangle().fill(CoderColor.borderSecondary.opacity(0.6)).frame(height: 1)
-                }
-        } else {
-            self
-        }
-    }
-}
-
-private struct StepLabelStyle: ViewModifier {
-    @ScaledMetric(relativeTo: .footnote) private var size: CGFloat = 13.5
-
-    func body(content: Content) -> some View {
-        content.font(.system(size: size))
-    }
-}
-
-private struct StepMetaStyle: ViewModifier {
-    @ScaledMetric(relativeTo: .caption) private var size: CGFloat = 12.5
-
-    func body(content: Content) -> some View {
-        content.font(.system(size: size, design: .monospaced))
-    }
-}
-
-struct StepChevron: View {
-    let isExpanded: Bool
-    let scale: CGFloat
-
-    var body: some View {
-        Image(systemName: "chevron.right")
-            .font(.system(size: 15 * 0.72 * scale, weight: .semibold))
-            .frame(width: 15 * scale)
-            .disclosureRotation(isExpanded: isExpanded)
-            .accessibilityHidden(true)
-    }
-}
-
 /// One tool card (`k-tool`; `tools/ToolCall.tsx`). The header toggles
 /// between collapsed and expanded; preview shows the body height-capped.
 struct ToolCardView: View {
@@ -122,6 +45,8 @@ struct ToolCardView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// The header label's base size, used to scale the icons.
     @ScaledMetric(relativeTo: .subheadline) private var labelSize: CGFloat = 14
+    @ScaledMetric(relativeTo: .footnote) private var scaledStepSymbol: CGFloat = StepRowMetrics.symbol
+    private var stepSymbol: CGFloat { min(22, scaledStepSymbol) }
 
     /// The header icons grow with the label, up to 1.5 times their size: at
     /// 2x the wider icon column broke "(SIGKILL)" in the killed badge at AX5.
@@ -141,8 +66,36 @@ struct ToolCardView: View {
     private var rowHeight: CGFloat { insideReceipt ? StepRowMetrics.minHeight : CoderMetrics.touchTarget }
 
     var body: some View {
+        if insideReceipt {
+            VStack(alignment: .leading, spacing: 0) {
+                header
+                cardContents
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: CoderMetrics.cardRadius, style: .continuous).fill(CoderColor.surfaceSecondary))
+                    .clipShape(RoundedRectangle(cornerRadius: CoderMetrics.cardRadius, style: .continuous))
+            }
+            .modifier(ToolCopyMenu(copy: presentation.copy))
+            .padding(.bottom, cardBody != nil && current != .collapsed ? CoderMetrics.space8 : 0)
+            .environment(\.markdownPortForward, nil)
+        } else {
+            VStack(alignment: .leading, spacing: 0) {
+                header
+                cardContents
+            }
+            .background(RoundedRectangle(cornerRadius: CoderMetrics.cardRadius, style: .continuous).fill(CoderColor.surfaceSecondary))
+            .overlay(
+                RoundedRectangle(cornerRadius: CoderMetrics.cardRadius, style: .continuous)
+                    .strokeBorder(CoderColor.border, lineWidth: 1)
+            )
+            .clipShape(RoundedRectangle(cornerRadius: CoderMetrics.cardRadius, style: .continuous))
+            .modifier(ToolCopyMenu(copy: presentation.copy))
+            .environment(\.markdownPortForward, nil)
+        }
+    }
+
+    @ViewBuilder
+    private var cardContents: some View {
         VStack(alignment: .leading, spacing: 0) {
-            header
             if let recording = presentation.recording {
                 RecordingPreviewView(recording: recording)
                     .padding(.horizontal, 12)
@@ -153,20 +106,35 @@ struct ToolCardView: View {
                 ToolBodyView(body: body, isCapped: current == .preview)
             }
         }
-        .background(RoundedRectangle(cornerRadius: CoderMetrics.cardRadius, style: .continuous).fill(CoderColor.surfaceSecondary))
-        .overlay(
-            RoundedRectangle(cornerRadius: CoderMetrics.cardRadius, style: .continuous)
-                .strokeBorder(insideReceipt ? Color.clear : CoderColor.border, lineWidth: 1)
-        )
-        .clipShape(RoundedRectangle(cornerRadius: CoderMetrics.cardRadius, style: .continuous))
-        .modifier(ToolCopyMenu(copy: presentation.copy))
-        .padding(.bottom, insideReceipt && cardBody != nil && current != .collapsed ? CoderMetrics.space8 : 0)
-        .environment(\.markdownPortForward, nil)
     }
 
     @ViewBuilder
     private var header: some View {
-        if stacksPreviewAction {
+        if insideReceipt {
+            if shownLink != nil || showsPreviewAction {
+                if stacksPreviewAction {
+                    VStack(alignment: .leading, spacing: 0) {
+                        HStack(spacing: 0) {
+                            stepToggle(reservesSlot: false)
+                            linkButton
+                            stepSlotToggle
+                        }
+                        previewAction
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.bottom, CoderMetrics.space8)
+                    }
+                } else {
+                    HStack(spacing: 0) {
+                        stepToggle(reservesSlot: false)
+                        previewAction
+                        linkButton
+                        stepSlotToggle
+                    }
+                }
+            } else {
+                stepToggle()
+            }
+        } else if stacksPreviewAction {
             // Beside the title at accessibility sizes, the button wraps into
             // a circle and the reason into a narrow column.
             VStack(alignment: .leading, spacing: 0) {
@@ -278,6 +246,145 @@ struct ToolCardView: View {
         }
     }
 
+    @ViewBuilder
+    private func stepToggle(reservesSlot: Bool = true) -> some View {
+        if hasContent {
+            Button {
+                layoutIntent?()
+                withoutDisclosureAnimation { state = current == .collapsed ? .expanded : .collapsed }
+            } label: {
+                stepHeader(reservesSlot: reservesSlot)
+            }
+            .buttonStyle(.plain)
+        } else {
+            stepHeader(reservesSlot: reservesSlot)
+        }
+    }
+
+    @ViewBuilder
+    private func stepHeader(reservesSlot: Bool = true) -> some View {
+        if insideReceipt, presentation.isRunning, presentation.startedAt != nil {
+            TimelineView(.periodic(from: .now, by: 1)) { clock in
+                stepRow(reservesSlot: reservesSlot, now: clock.date)
+            }
+        } else {
+            stepRow(reservesSlot: reservesSlot, now: .now)
+        }
+    }
+
+    @ViewBuilder
+    private func stepRow(reservesSlot: Bool, now: Date) -> some View {
+        StepRow(
+            facts: stepFacts(now: now),
+            reservesSlot: reservesSlot,
+            icon: { size in
+                if presentation.isFailed || hasErrorBadge {
+                    Image(systemName: "exclamationmark.triangle")
+                        .font(.system(size: size))
+                        .foregroundStyle(CoderColor.destructive)
+                } else if let asset = presentation.harnessIcon {
+                    // The web's `size-4`. Monochrome logos are template assets
+                    // because the web's theme filter gives them one color.
+                    Image(asset, bundle: .module)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: size, height: size)
+                        .foregroundStyle(CoderColor.contentPrimary)
+                } else {
+                    MCPToolIcon(icon: presentation.mcpIcon, size: size) {
+                        Image(systemName: presentation.icon)
+                            .font(.system(size: size))
+                            .foregroundStyle(presentation.isRunning ? CoderColor.contentLink : CoderColor.contentSecondary)
+                    }
+                }
+            },
+            label: {
+                if isAccessibilitySize {
+                    Text(verbatim: presentation.label.breakingAfterPathSeparators)
+                        .shimmer(presentation.isRunning)
+                } else {
+                    Text(presentation.label)
+                        .shimmer(presentation.isRunning)
+                }
+            },
+            slot: { size in
+                stepSlot(size: size)
+            }
+        )
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(presentation.spokenLabel)
+        .accessibilityActions {
+            if let copy = presentation.copy {
+                Button(copy.label) { UIPasteboard.general.string = copy.text }
+            }
+        }
+    }
+
+    private func stepFacts(now: Date) -> StepFacts {
+        var facts = StepFacts()
+        facts.policy = presentation.hookRewritten
+        facts.time = receiptDuration(
+            presentation.isRunning
+                ? presentation.startedAt.map { now.timeIntervalSince($0) }
+                : presentation.receiptTime
+        )
+        switch presentation.trailing {
+        case .diffStat(let additions, let deletions)?:
+            facts.added = additions
+            facts.removed = deletions
+        case .badge(let text, .error)?:
+            facts.badge = text
+        case .badge(let text, .neutral)?:
+            facts.signal = text
+        case .meta(let text)?:
+            facts.count = text
+        case nil:
+            break
+        }
+        return facts
+    }
+
+    private var hasErrorBadge: Bool {
+        switch presentation.trailing {
+        case .badge(_, .error)?: return true
+        default: return false
+        }
+    }
+
+    @ViewBuilder
+    private func stepSlot(size: CGFloat) -> some View {
+        if hasContent || showsDisclosure {
+            StepSlotChevron(isExpanded: current != .collapsed, size: size)
+        } else {
+            EmptyView()
+        }
+    }
+
+    @ViewBuilder
+    private var stepSlotToggle: some View {
+        if hasContent {
+            Button {
+                layoutIntent?()
+                withoutDisclosureAnimation { state = current == .collapsed ? .expanded : .collapsed }
+            } label: {
+                stepSlot(size: stepSymbol)
+                    .frame(width: StepRowMetrics.trailingSlot * stepSymbol / StepRowMetrics.symbol)
+                    .frame(minHeight: rowHeight)
+            }
+            .buttonStyle(.plain)
+            .padding(.leading, StepRowMetrics.iconSpacing)
+            .contentShape(Rectangle())
+            .accessibilityHidden(true)
+        } else {
+            stepSlot(size: stepSymbol)
+                .frame(width: StepRowMetrics.trailingSlot * stepSymbol / StepRowMetrics.symbol)
+                .frame(minHeight: rowHeight)
+                .padding(.leading, StepRowMetrics.iconSpacing)
+                .accessibilityHidden(true)
+        }
+    }
+
     private var isAccessibilitySize: Bool { dynamicTypeSize.isAccessibilitySize }
 
     /// The label truncates and its suffix stays whole. At accessibility
@@ -316,7 +423,7 @@ struct ToolCardView: View {
                 Text(presentation.label)
                     .shimmer(presentation.isRunning)
                     .lineLimit(1)
-                if !insideReceipt, let suffix = presentation.labelSuffix {
+                if let suffix = presentation.labelSuffix {
                     Text(suffix)
                         .lineLimit(1)
                         .fixedSize()
@@ -327,7 +434,7 @@ struct ToolCardView: View {
 
     @ViewBuilder
     private var suffixText: some View {
-        if !insideReceipt, let suffix = presentation.labelSuffix {
+        if let suffix = presentation.labelSuffix {
             Text(suffix.trimmingCharacters(in: .whitespaces))
                 .lineLimit(1)
                 .fixedSize()
@@ -335,19 +442,19 @@ struct ToolCardView: View {
     }
 
     private var hasHeaderFacts: Bool {
-        (insideReceipt ? time != nil : presentation.labelSuffix != nil)
-            || presentation.trailing != nil || (!insideReceipt && (presentation.isRunning || presentation.isFailed))
+        presentation.labelSuffix != nil
+            || presentation.trailing != nil || presentation.isRunning || presentation.isFailed
     }
 
     private var headerRow: some View {
         // At accessibility sizes only the icon and the chevron sit beside the
         // label, centered on its first line, not on the block.
-        HStack(alignment: isAccessibilitySize ? .toolHeaderFirstLine : .center, spacing: insideReceipt ? StepRowMetrics.iconSpacing : 10) {
+        HStack(alignment: isAccessibilitySize ? .toolHeaderFirstLine : .center, spacing: 10) {
             headerIcon
-                .frame(width: (insideReceipt ? StepRowMetrics.iconWidth : 18) * iconScale)
+                .frame(width: 18 * iconScale)
                 .accessibilityHidden(true)
             headerLabel
-                .stepLabelStyle(insideReceipt)
+                .coderTextStyle(.callout)
                 .foregroundStyle(CoderColor.contentSecondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 // The middle of the first line's capitals.
@@ -362,21 +469,15 @@ struct ToolCardView: View {
                     .foregroundStyle(CoderColor.contentSecondary)
                     .accessibilityHidden(true)
             } else if hasContent, showsChevron || isAccessibilitySize {
-                if insideReceipt {
-                    StepChevron(isExpanded: current != .collapsed, scale: iconScale)
-                        .foregroundStyle(CoderColor.contentSecondary)
-                } else {
-                    Image(systemName: "chevron.right")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(CoderColor.contentSecondary)
-                        .disclosureRotation(isExpanded: current != .collapsed)
-                        .accessibilityHidden(true)
-                }
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(CoderColor.contentSecondary)
+                    .disclosureRotation(isExpanded: current != .collapsed)
+                    .accessibilityHidden(true)
             }
         }
-        .padding(.vertical, insideReceipt ? StepRowMetrics.verticalPadding : 0)
-        .padding(.leading, insideReceipt ? 0 : CoderMetrics.space12)
-        .padding(.trailing, !insideReceipt && shownLink == nil && (stacksPreviewAction || !showsPreviewAction) ? CoderMetrics.space12 : 0)
+        .padding(.leading, CoderMetrics.space12)
+        .padding(.trailing, shownLink == nil && (stacksPreviewAction || !showsPreviewAction) ? CoderMetrics.space12 : 0)
         .frame(minHeight: rowHeight)
         // A row sized under a short height proposal squeezes its most
         // flexible part; that is the preview body, never the label.
@@ -393,29 +494,24 @@ struct ToolCardView: View {
 
     @ViewBuilder
     private var headerIcon: some View {
-        if insideReceipt, presentation.isFailed {
-            Image(systemName: "exclamationmark.triangle")
-                .font(.system(size: 15 * iconScale))
-                .foregroundStyle(CoderColor.destructive)
-        } else if let asset = presentation.harnessIcon {
+        if let asset = presentation.harnessIcon {
             // The web's `size-4`. Monochrome logos are template assets
             // because the web's theme filter gives them one color.
             Image(asset, bundle: .module)
                 .resizable()
                 .scaledToFit()
-                .frame(width: (insideReceipt ? StepRowMetrics.iconWidth : 16) * iconScale,
-                       height: (insideReceipt ? StepRowMetrics.iconWidth : 16) * iconScale)
+                .frame(width: 16 * iconScale, height: 16 * iconScale)
                 .foregroundStyle(CoderColor.contentPrimary)
         } else {
-            MCPToolIcon(icon: presentation.mcpIcon, size: (insideReceipt ? StepRowMetrics.iconWidth : 16) * iconScale) {
+            MCPToolIcon(icon: presentation.mcpIcon, size: 16 * iconScale) {
                 Image(systemName: presentation.icon)
                     .font(.system(size: 15 * iconScale))
-                    .foregroundStyle(insideReceipt && presentation.isRunning ? CoderColor.contentLink : CoderColor.contentSecondary)
+                    .foregroundStyle(CoderColor.contentSecondary)
             }
         }
     }
 
-    /// A badge already ends the row in the design, so it replaces the chevron.
+    /// Outside a receipt, a badge already ends the row in the design, so it replaces the chevron.
     private var showsChevron: Bool {
         if case .badge = presentation.trailing { return false }
         return true
@@ -423,41 +519,28 @@ struct ToolCardView: View {
 
     @ViewBuilder
     private var statusSlot: some View {
-        if !insideReceipt, presentation.isRunning {
+        if presentation.isRunning {
             WorkingSpinner(color: CoderColor.contentLink, size: 16 * iconScale)
-        } else if !insideReceipt, presentation.isFailed, presentation.trailing == nil {
+        } else if presentation.isFailed, presentation.trailing == nil {
             Image(systemName: "exclamationmark.triangle")
                 .font(.system(size: 14 * iconScale))
                 .foregroundStyle(CoderColor.destructive)
         }
     }
 
-    private var time: String? { insideReceipt ? receiptDuration(presentation.receiptTime) : nil }
-
     @ViewBuilder
     private var trailingView: some View {
         switch presentation.trailing {
         case .badge(let text, let tone)?:
-            if insideReceipt, tone == .error {
-                StepErrorBadge(text: text)
-            } else {
-                ToolBadge(text: text, tone: tone)
-            }
+            ToolBadge(text: text, tone: tone)
         case .diffStat(let additions, let deletions)?:
             DiffStatText(additions: additions, deletions: deletions)
         case .meta(let text)?:
             Text(verbatim: text)
-                .stepMetaStyle(insideReceipt)
+                .coderTextStyle(.meta)
                 .foregroundStyle(CoderColor.contentSecondary)
         case nil:
             EmptyView()
-        }
-        if let time {
-            Text(verbatim: time)
-                .stepMetaStyle(insideReceipt)
-                .monospacedDigit()
-                .foregroundStyle(CoderColor.contentSecondary)
-                .fixedSize()
         }
     }
 }
@@ -646,9 +729,11 @@ struct ToolBadge: View {
 struct StepErrorBadge: View {
     let text: String
 
+    @ScaledMetric(relativeTo: .caption) private var metaSize: CGFloat = 12.5
+
     var body: some View {
         Text(verbatim: text)
-            .stepMetaStyle(true)
+            .font(.system(size: metaSize, design: .monospaced))
             .lineLimit(1)
             .foregroundStyle(CoderColor.gitDeleted)
             .padding(.horizontal, 6)
