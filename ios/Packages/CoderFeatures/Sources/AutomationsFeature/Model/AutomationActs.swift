@@ -52,12 +52,13 @@ public final class AutomationActs {
 
     public func start(_ automation: Automation, _ act: AutomationAct) {
         let ref = automation.ref
-        guard running[ref] == nil else { return }
+        guard feed.begin(ref) else { return }
         running[ref] = act
         reports[ref] = nil
         Task {
             await perform(automation, act)
             running[ref] = nil
+            feed.end(ref)
             await feed.refresh()
         }
     }

@@ -192,7 +192,7 @@ public struct AutomationsListView<Page: View>: View {
         let rows = actionRows(automation)
         let editReason = AutomationActionRow.editReason(
             for: automation, access: feed.access(for: automation), accessFailed: feed.accessFailed,
-            userID: userID, isOffline: isOffline, running: acts.running[automation.ref]
+            userID: userID, isOffline: isOffline, isBusy: feed.busy.contains(automation.ref)
         )
         Button {
             opened = automation.ref
@@ -235,7 +235,7 @@ public struct AutomationsListView<Page: View>: View {
             accessFailed: feed.accessFailed,
             userID: userID,
             isOffline: isOffline,
-            running: acts.running[automation.ref]
+            isBusy: feed.busy.contains(automation.ref)
         )
     }
 

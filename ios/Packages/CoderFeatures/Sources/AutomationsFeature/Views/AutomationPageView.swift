@@ -135,7 +135,7 @@ public struct AutomationPageView: View {
                             let editReason = AutomationActionRow.editReason(
                                 for: automation, access: feed.access(for: automation),
                                 accessFailed: feed.accessFailed, userID: userID,
-                                isOffline: isOffline, running: acts.running[ref]
+                                isOffline: isOffline, isBusy: feed.busy.contains(ref)
                             )
                             AutomationActionButtons(
                                 rows: actionRows(automation), editReason: editReason,
@@ -200,7 +200,7 @@ public struct AutomationPageView: View {
             accessFailed: feed.accessFailed,
             userID: userID,
             isOffline: isOffline,
-            running: acts.running[ref]
+            isBusy: feed.busy.contains(ref)
         )
     }
 

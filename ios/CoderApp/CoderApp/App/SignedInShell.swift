@@ -251,14 +251,21 @@ struct SignedInShell: View {
             }
         }
         .onChange(of: automationForms.draftText) { _, text in
-            if automationDraftRestored { automationDraft = text }
+            if automationDraftRestored {
+                automationDraft = text.map {
+                    AutomationDraftStore.seal($0, for: session.account, defaults: app.defaults)
+                }
+            }
         }
         .onChange(of: session.experiments, initial: true) { _, experiments in
             guard experiments.contains(.chatAutomations), !session.isDemo, !automationDraftRestored else {
                 return
             }
             automationDraftRestored = true
-            if let automationDraft { automationForms.restore(automationDraft) }
+            let text = automationDraft.flatMap {
+                AutomationDraftStore.open($0, for: session.account, defaults: app.defaults)
+            }
+            if let text { automationForms.restore(text) } else { automationDraft = nil }
         }
         .onChange(of: session.areExperimentsSettled) { openPendingLink() }
         .onChange(of: app.isLocked ? nil : session.externalRoute, initial: true) { _, route in
@@ -846,10 +853,7 @@ struct SignedInShell: View {
             onSelectAccount: { app.select($0) },
             onAddDeployment: { app.addDeployment() },
             onRemoveAccount: { account in Task { await app.remove(account) } },
-            onSignOut: {
-                automationDraft = nil
-                await app.signOut()
-            },
+            onSignOut: { await app.signOut() },
             onExitDemo: exitDemo,
             selection: selection
         )

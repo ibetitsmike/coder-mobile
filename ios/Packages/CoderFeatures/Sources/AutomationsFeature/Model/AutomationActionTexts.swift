@@ -23,7 +23,7 @@ extension AutomationActionRow {
         accessFailed: Bool,
         userID: String,
         isOffline: Bool,
-        running: AutomationAct?
+        isBusy: Bool
     ) -> [AutomationActionRow] {
         let actions = AutomationActions(automation: automation, access: access, userID: userID)
         let toggle: AutomationAct = automation.isEnabled ? .pause : .resume
@@ -31,7 +31,7 @@ extension AutomationActionRow {
 
         func reason(_ act: AutomationAct) -> String? {
             if isOffline { return L10n.string("act.offline") }
-            if running != nil { return L10n.string("act.running") }
+            if isBusy { return L10n.string("act.running") }
             guard let access else {
                 return L10n.string(accessFailed ? "act.accessFailed" : "act.accessChecking")
             }
@@ -71,10 +71,10 @@ extension AutomationActionRow {
         accessFailed: Bool,
         userID: String,
         isOffline: Bool,
-        running: AutomationAct?
+        isBusy: Bool
     ) -> String? {
         if isOffline { return L10n.string("act.offline") }
-        if running != nil { return L10n.string("act.running") }
+        if isBusy { return L10n.string("act.running") }
         guard let access else {
             return L10n.string(accessFailed ? "act.accessFailed" : "act.accessChecking")
         }

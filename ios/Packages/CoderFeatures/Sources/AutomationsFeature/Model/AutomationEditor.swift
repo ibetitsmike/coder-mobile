@@ -121,6 +121,12 @@ public final class AutomationEditor: Identifiable {
             result = .gone
             return
         }
+        if let before {
+            guard feed.begin(before.ref) else {
+                result = .notSaved(message: L10n.string("act.running"), detail: nil)
+                return
+            }
+        }
         let snapshot = form
         let sent = before == nil ? snapshot.createBody() : snapshot.changes(from: starting, kind: before?.kind ?? .schedule)
         let wasUnsure = isUnsure
@@ -130,6 +136,7 @@ public final class AutomationEditor: Identifiable {
         if before == nil { isUnsure = true }
         Task {
             await perform(before, snapshot, sent, wasUnsure)
+            if let before { feed.end(before.ref) }
             isSaving = false
         }
     }

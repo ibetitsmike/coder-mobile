@@ -299,7 +299,7 @@ struct AutomationFormsTests {
         for (automation, access, failed, offline, running, expected) in cases {
             #expect(AutomationActionRow.editReason(
                 for: automation, access: access, accessFailed: failed, userID: formsOwner,
-                isOffline: offline, running: running
+                isOffline: offline, isBusy: running != nil
             ) == expected)
         }
         #expect(L10n.string("act.edit") == "Edit")

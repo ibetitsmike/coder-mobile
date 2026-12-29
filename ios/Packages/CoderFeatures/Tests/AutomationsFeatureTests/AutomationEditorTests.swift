@@ -23,13 +23,20 @@ private func editorError(
 
 private func editorAutomation(
     name: String = "Automation", prompt: String = "Prompt", enabled: Bool = true,
-    modelID: String? = editorModelID
+    modelID: String? = editorModelID, id: String = editorAutomationID
 ) throws -> Automation {
     try WireJSON.decoder.decode(Automation.self, from: JSONSerialization.data(withJSONObject: [
-        "id": editorAutomationID, "organization_id": editorOrganizationID, "owner_id": editorOwnerID,
+        "id": id, "organization_id": editorOrganizationID, "owner_id": editorOwnerID,
         "name": name, "prompt": prompt, "kind": "schedule", "enabled": enabled,
         "target_mode": "new_chat", "new_chat_model_config_id": modelID.map { $0 as Any } ?? NSNull(),
         "project_id": NSNull(), "schedule_cron": "0 9 * * 1-5", "schedule_time_zone": "UTC",
+    ]))
+}
+
+private func editorRun() throws -> AutomationRun {
+    try WireJSON.decoder.decode(AutomationRun.self, from: JSONSerialization.data(withJSONObject: [
+        "outcome": "accepted", "reason": "", "chat_id": "0c000000-0000-4000-8000-000000000001",
+        "at": "2026-01-02T00:00:00Z",
     ]))
 }
 
@@ -52,6 +59,12 @@ private actor EditorServiceFake {
     private(set) var createOrganizationIDs: [String] = []
     private(set) var createBodies: [[String: JSONValue]] = []
     private(set) var editBodies: [[String: JSONValue]] = []
+    private var runAnswer: Result<AutomationRun, APIError> = .failure(editorError(500))
+    private var holdsEdits = false
+    private var holdsRuns = false
+    private var heldEdits: [AutomationRef: [CheckedContinuation<Automation, APIError>]] = [:]
+    private var heldRuns: [AutomationRef: [CheckedContinuation<AutomationRun, APIError>]] = [:]
+    private(set) var runCalls = 0
 
     func service() -> AutomationsService {
         AutomationsService(
@@ -60,7 +73,7 @@ private actor EditorServiceFake {
             authorize: { _ in [:] },
             automation: { _ in try await self.automation() },
             setEnabled: { _, _ in throw URLError(.badServerResponse) },
-            run: { _ in throw URLError(.badServerResponse) },
+            run: { ref in try await self.run(ref) },
             delete: { _ in throw URLError(.badServerResponse) },
             create: { id, body in try await self.create(id, body) },
             edit: { ref, body in try await self.edit(ref, body) },
@@ -75,8 +88,19 @@ private actor EditorServiceFake {
 
     func setCreateAnswers(_ answers: [Result<Automation, APIError>]) { createAnswers = answers }
     func setEditAnswers(_ answers: [Result<Automation, APIError>]) { editAnswers = answers }
+    func setRunAnswer(_ answer: Result<AutomationRun, APIError>) { runAnswer = answer }
     func setDetailAnswer(_ answer: Result<Automation, APIError>) { detailAnswer = answer }
     func setListAnswer(_ answer: Result<[Automation], APIError>) { listAnswer = answer }
+    func holdEdits() { holdsEdits = true }
+    func holdRuns() { holdsRuns = true }
+
+    var heldEditCount: Int {
+        heldEdits.values.reduce(0) { $0 + $1.count }
+    }
+
+    var heldRunCount: Int {
+        heldRuns.values.reduce(0) { $0 + $1.count }
+    }
 
     private func next(_ answers: inout [Result<Automation, APIError>]) -> Result<Automation, APIError> {
         if answers.count > 1 { return answers.removeFirst() }
@@ -90,10 +114,59 @@ private actor EditorServiceFake {
         return try next(&createAnswers).get()
     }
 
-    func edit(_: AutomationRef, _ body: [String: JSONValue]) async throws -> Automation {
+    func edit(_ ref: AutomationRef, _ body: [String: JSONValue]) async throws -> Automation {
         editCalls += 1
         editBodies.append(body)
+        if holdsEdits {
+            return try await withCheckedThrowingContinuation {
+                (continuation: CheckedContinuation<Automation, APIError>) in
+                heldEdits[ref, default: []].append(continuation)
+            }
+        }
         return try next(&editAnswers).get()
+    }
+
+    func run(_ ref: AutomationRef) async throws -> AutomationRun {
+        runCalls += 1
+        if holdsRuns {
+            return try await withCheckedThrowingContinuation {
+                (continuation: CheckedContinuation<AutomationRun, APIError>) in
+                heldRuns[ref, default: []].append(continuation)
+            }
+        }
+        return try runAnswer.get()
+    }
+
+    func releaseEdit(_ ref: AutomationRef, _ result: Result<Automation, APIError>) {
+        guard var continuations = heldEdits[ref], !continuations.isEmpty else { return }
+        let continuation = continuations.removeFirst()
+        if continuations.isEmpty {
+            heldEdits[ref] = nil
+        } else {
+            heldEdits[ref] = continuations
+        }
+        switch result {
+        case .success(let row):
+            continuation.resume(returning: row)
+        case .failure(let error):
+            continuation.resume(throwing: error)
+        }
+    }
+
+    func releaseRun(_ ref: AutomationRef, _ result: Result<AutomationRun, APIError>) {
+        guard var continuations = heldRuns[ref], !continuations.isEmpty else { return }
+        let continuation = continuations.removeFirst()
+        if continuations.isEmpty {
+            heldRuns[ref] = nil
+        } else {
+            heldRuns[ref] = continuations
+        }
+        switch result {
+        case .success(let run):
+            continuation.resume(returning: run)
+        case .failure(let error):
+            continuation.resume(throwing: error)
+        }
     }
 
     func automation() async throws -> Automation {
@@ -139,6 +212,16 @@ private func makeEditor(
 }
 
 private struct EditorWaitTimeout: Error {}
+
+@MainActor
+private func waitForEditorCondition(_ condition: @escaping () async -> Bool) async throws {
+    let deadline = ContinuousClock.now + .seconds(5)
+    while true {
+        if await condition() { return }
+        guard ContinuousClock.now < deadline else { throw EditorWaitTimeout() }
+        await Task.yield()
+    }
+}
 
 @MainActor
 private func waitForEditorSave(_ editor: AutomationEditor) async throws {
@@ -362,6 +445,87 @@ struct AutomationEditorTests {
         try await waitForEditorSave(editor)
         #expect(await fake.editBodies == [["name": .string("New")]])
         #expect(editor.result == .saved(answer, missing: [], isPaused: false))
+    }
+
+    @Test("An edit blocks other actions and editors until it finishes") func editBlocksActionsAndEditors() async throws {
+        let original = try editorAutomation(name: "Old")
+        let answer = try editorAutomation(name: "New")
+        let run = try editorRun()
+        let fake = EditorServiceFake()
+        await fake.setRunAnswer(.success(run))
+        await fake.holdEdits()
+        let (editor, feed) = await makeEditor(fake, editing: original)
+        let acts = AutomationActs(feed: feed)
+        editor.form.name = "New"
+        editor.save()
+        try await waitForEditorCondition { await fake.heldEditCount == 1 }
+
+        acts.start(original, .run)
+        #expect(await fake.runCalls == 0)
+
+        let second = AutomationEditor(feed: feed, editing: original)
+        second.form.name = "Other"
+        second.save()
+        #expect(second.result == .notSaved(message: "Another action is running", detail: nil))
+        #expect(await fake.editCalls == 1)
+
+        await fake.releaseEdit(original.ref, .success(answer))
+        try await waitForEditorSave(editor)
+        #expect(feed.busy.isEmpty)
+
+        acts.start(original, .run)
+        try await waitForEditorCondition {
+            await fake.runCalls == 1 && feed.busy.isEmpty && acts.running[original.ref] == nil
+        }
+        #expect(await fake.runCalls == 1)
+    }
+
+    @Test("A running action blocks an edit") func actionBlocksEdit() async throws {
+        let original = try editorAutomation(name: "Old")
+        let run = try editorRun()
+        let fake = EditorServiceFake()
+        await fake.setRunAnswer(.success(run))
+        await fake.holdRuns()
+        let feed = AutomationFeed(service: await fake.service())
+        let acts = AutomationActs(feed: feed)
+        let editor = AutomationEditor(feed: feed, editing: original)
+        editor.form.name = "New"
+
+        acts.start(original, .run)
+        try await waitForEditorCondition { await fake.heldRunCount == 1 }
+        editor.save()
+
+        #expect(editor.result == .notSaved(message: "Another action is running", detail: nil))
+        #expect(await fake.editCalls == 0)
+
+        await fake.releaseRun(original.ref, .success(run))
+        try await waitForEditorCondition {
+            feed.busy.isEmpty && acts.running[original.ref] == nil
+        }
+    }
+
+    @Test("An action for another automation is not blocked") func otherAutomationActionIsNotBlocked() async throws {
+        let original = try editorAutomation(name: "Old")
+        let other = try editorAutomation(name: "Other", id: "0f000000-0000-4000-8000-000000000002")
+        let run = try editorRun()
+        let fake = EditorServiceFake()
+        await fake.setRunAnswer(.success(run))
+        await fake.holdRuns()
+        let feed = AutomationFeed(service: await fake.service())
+        let acts = AutomationActs(feed: feed)
+
+        acts.start(original, .run)
+        acts.start(other, .run)
+        try await waitForEditorCondition { await fake.heldRunCount == 2 }
+
+        #expect(await fake.runCalls == 2)
+        #expect(feed.busy.contains(original.ref) && feed.busy.contains(other.ref))
+
+        await fake.releaseRun(original.ref, .success(run))
+        await fake.releaseRun(other.ref, .success(run))
+        try await waitForEditorCondition {
+            feed.busy.isEmpty && acts.running[original.ref] == nil && acts.running[other.ref] == nil
+        }
     }
 
     @Test("Automatic organization choice does not change a new form") func pickOrganization() async {

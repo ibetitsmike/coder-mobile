@@ -25,6 +25,7 @@ public final class AutomationFeed {
     public private(set) var organizations: [Organization] = []
     public private(set) var organizationsFailed = false
     public private(set) var changes: [AutomationRef: AutomationChange] = [:]
+    public private(set) var busy: Set<AutomationRef> = []
     public var filter = AutomationFilter() {
         didSet {
             if filter != oldValue { generation += 1 }
@@ -42,6 +43,14 @@ public final class AutomationFeed {
 
     public init(service: AutomationsService) {
         self.service = service
+    }
+
+    func begin(_ ref: AutomationRef) -> Bool {
+        busy.insert(ref).inserted
+    }
+
+    func end(_ ref: AutomationRef) {
+        busy.remove(ref)
     }
 
     private struct Result {
