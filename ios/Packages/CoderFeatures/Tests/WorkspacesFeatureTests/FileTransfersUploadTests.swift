@@ -359,6 +359,27 @@ struct FileTransfersUploadTests {
         #expect(error is ChangeUnknown)
     }
 
+    @Test func backgroundExpiryWhileSavingIsUnknown() async throws {
+        let server = uploadServer(onSave: { _, _ in [] })
+        let time = FakeBackgroundTime()
+        let transfers = FileTransfers(folder: temporaryFolder()) { onExpire in
+            time.begin("file", onExpire)
+        }
+        let url = try source(Data("abc".utf8))
+        defer { closeUpload(transfers, url) }
+        startUpload(transfers, server, url: url)
+        try await start(server)
+        try await waitForSaves(server, 1)
+        time.expire()
+        await waitFailed(transfers)
+        guard case .failed(let error)? = transfers.current?.state else {
+            Issue.record("Expected a failed upload")
+            return
+        }
+        #expect(error is ChangeUnknown)
+        #expect(saves(server).count == 1)
+    }
+
     @Test func uploadIsRefusedWhileDownloadRuns() async throws {
         let downloadServer = FakeFileServer(nonce: uploadTestNonce) { _, fields in
             fields[1] == "at" ? atResponse(fields, size: 1) : []

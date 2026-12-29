@@ -47,6 +47,7 @@ public final class FileTransfers {
         id: UUID, end: FileEnd, continuation: CheckedContinuation<UploadAnswer, any Error>
     )?
     @ObservationIgnored private var uploadCancellations: Set<UUID> = []
+    @ObservationIgnored private var savingUpload: UUID?
     @ObservationIgnored private var listeners: [UUID: ChangeListener] = [:]
     private(set) var current: Transfer?
 
@@ -221,7 +222,6 @@ public final class FileTransfers {
         }
         var failure: (any Error)?
         var saved = false
-        var saving = false
         do {
             try Task.checkCancellation()
             try await upload.send(url, size: size, to: folder, name: name, progress: progress)
@@ -233,13 +233,13 @@ public final class FileTransfers {
                 let target = number == 0 ? name : keepBothName(name, number)
                 transfer.name = String(decoding: target, as: UTF8.self)
                 current = transfer
-                saving = true
+                savingUpload = id
                 do {
                     try await upload.save(target, replace: replace)
-                    saving = false
+                    savingUpload = nil
                     saved = true
                 } catch let error as FileFailure {
-                    saving = false
+                    savingUpload = nil
                     if error.end == .gone && replace {
                         replace = false
                         continue
@@ -263,9 +263,10 @@ public final class FileTransfers {
         if uploadCancellations.contains(id) { failure = CancellationError() }
         await upload.discard()
         finishUpload(id, failure)
-        if saved || failure is ChangeUnknown || (failure is CancellationError && saving) {
+        if saved || failure is ChangeUnknown || (failure is CancellationError && savingUpload == id) {
             notifyChanged(workspace: workspace, agent: agent)
         }
+        if savingUpload == id { savingUpload = nil }
     }
 
     private func waitForAnswer(_ id: UUID, _ end: FileEnd) async throws -> UploadAnswer {
@@ -352,9 +353,10 @@ public final class FileTransfers {
     private func expire(_ id: UUID) {
         guard current?.id == id, isBusy else { return }
         if case .asking? = current?.state { return }
+        let changeUnknown = savingUpload == id
         task?.cancel()
         if current?.purpose == .upload {
-            finishUpload(id, FileSessionError.connectionLost)
+            finishUpload(id, changeUnknown ? ChangeUnknown() : FileSessionError.connectionLost)
         } else {
             ended(id, FileSessionError.connectionLost)
         }
