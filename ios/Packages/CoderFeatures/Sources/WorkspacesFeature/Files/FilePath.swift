@@ -23,3 +23,17 @@ func fileLocation(_ folder: Data, _ name: Data) -> (folder: Data, name: Data) {
     let actualFolder = parent.isEmpty ? folder : folder.child(parent)
     return (actualFolder, Data(bytes[(slash + 1)...]))
 }
+
+func keepBothName(_ name: Data, _ number: Int) -> Data {
+    let bytes = [UInt8](name)
+    let split: Int
+    if let dot = bytes.lastIndex(of: 46), dot > 0, dot < bytes.count - 1 {
+        split = dot
+    } else {
+        split = bytes.count
+    }
+    var result = Data(bytes[..<split])
+    result.append(Data(" (\(number))".utf8))
+    result.append(Data(bytes[split...]))
+    return result
+}

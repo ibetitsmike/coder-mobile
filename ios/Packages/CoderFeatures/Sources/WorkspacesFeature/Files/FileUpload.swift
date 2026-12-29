@@ -20,29 +20,33 @@ actor FileUpload {
     ) async throws {
         do {
             _ = try await ask("new", folder, [name.base64EncodedString()])
-            let handle: FileHandle
-            do {
-                handle = try FileHandle(forReadingFrom: url)
-            } catch {
-                throw SourceFailed()
-            }
-            defer { try? handle.close() }
-
             var checksum = Cksum()
             var sent: Int64 = 0
-            while true {
-                try Task.checkCancellation()
-                let bytes = try readBlock(handle)
-                try Task.checkCancellation()
-                if bytes.isEmpty { break }
-                checksum.update(bytes)
-                let encoded = bytes.base64EncodedString()
-                _ = try await ask(
-                    "part", Data("/".utf8), [String(encoded.utf8.count)], data: encoded
-                )
-                sent += Int64(bytes.count)
-                progress(sent)
-                if bytes.count < uploadBlock { break }
+            do {
+                let accessing = url.startAccessingSecurityScopedResource()
+                defer { if accessing { url.stopAccessingSecurityScopedResource() } }
+                let handle: FileHandle
+                do {
+                    handle = try FileHandle(forReadingFrom: url)
+                } catch {
+                    throw SourceFailed()
+                }
+                defer { try? handle.close() }
+
+                while true {
+                    try Task.checkCancellation()
+                    let bytes = try readBlock(handle)
+                    try Task.checkCancellation()
+                    if bytes.isEmpty { break }
+                    checksum.update(bytes)
+                    let encoded = bytes.base64EncodedString()
+                    _ = try await ask(
+                        "part", Data("/".utf8), [String(encoded.utf8.count)], data: encoded
+                    )
+                    sent += Int64(bytes.count)
+                    progress(sent)
+                    if bytes.count < uploadBlock { break }
+                }
             }
             try Task.checkCancellation()
             if let size, sent < size { throw SourceFailed() }

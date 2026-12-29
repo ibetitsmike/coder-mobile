@@ -108,7 +108,7 @@ private struct FilesTransferBar: View {
                     runningBar(transfer)
                 case .failed(let error):
                     failedBar(error)
-                case .ready:
+                case .ready, .asking, .done:
                     EmptyView()
                 }
             }
