@@ -1,5 +1,11 @@
 [
   {
+    "number": 13,
+    "date": "2026-12-29",
+    "text": "Files is easier to find: in the agent's card on a workspace's page, above Startup logs.",
+    "try": "Open a running workspace and tap Files."
+  },
+  {
     "number": 12,
     "date": "2026-12-29",
     "text": "The notification of a working agent says when the app last knew its status.",
