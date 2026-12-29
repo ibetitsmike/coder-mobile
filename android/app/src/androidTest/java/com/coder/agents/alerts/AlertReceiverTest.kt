@@ -42,6 +42,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
 
+// Keep notification updates below Android's per-app enqueue rate.
+internal suspend fun awaitNotificationQuota() = delay(1_500)
+
 class AlertReceiverTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val manager = context.getSystemService(NotificationManager::class.java)
@@ -154,6 +157,7 @@ class AlertReceiverTest {
         val first = awaitAlert(1) { it.notification.deleteIntent != null }
         val firstTag = requireNotNull(first.tag)
         requireNotNull(first.notification.deleteIntent).send()
+        awaitNotificationQuota()
         manager.cancel(firstTag, first.id)
         InstrumentationRegistry.getInstrumentation().waitForIdleSync()
         awaitGone(1, firstTag)
@@ -177,9 +181,11 @@ class AlertReceiverTest {
         val tag = requireNotNull(question.tag)
         val answer = requireNotNull(question.notification.actions.orEmpty()
             .first { it.title.toString() == "Yes" }.actionIntent)
+        awaitNotificationQuota()
         answer.send()
         val failed = context.getString(R.string.notify_answer_failed)
         awaitAlert(1, tag) { text(it.notification) == failed }
+        awaitNotificationQuota()
         withContext(Dispatchers.Main) {
             alerts!!.messages(listOf(message("redraw", Instant.ofEpochSecond(2))), live = true)
         }
@@ -197,6 +203,7 @@ class AlertReceiverTest {
             val posted = awaitAlert(3, alert.key)
             val answer = requireNotNull(posted.notification.actions.orEmpty()
                 .first { it.title.toString() == "One" }.actionIntent)
+            awaitNotificationQuota()
             answer.send()
             awaitGone(3, alert.key)
         } finally {
