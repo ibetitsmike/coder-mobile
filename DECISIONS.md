@@ -2776,5 +2776,5 @@ on (#355). This is the rule for both apps. Android already did it.
   answer has a name, it must be the one that the deployment gave in its metadata,
   or the address the user typed. Otherwise the app sends the code nowhere and says
   that the sign-in was cancelled.
-- When the metadata says that the server always names itself, an answer without a
-  name is refused too.
+- When the metadata names another `https` address as the server, the page says so
+  with that address, and no longer that this is not a Coder deployment.
