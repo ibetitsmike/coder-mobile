@@ -1,4 +1,5 @@
 import AgentsFeature
+import AutomationsFeature
 import CoderAPI
 import CoderAuth
 import CoderDemo
@@ -76,6 +77,7 @@ final class SignedInSession: Identifiable {
     let agentSettings: AgentSettingsModel
     let agentPreferences: AgentPreferencesModel
     let defaultSchedule: DefaultScheduleModel
+    let automations: AutomationFeed
     let panelPreferences: PanelPreferences
     let notificationID: String
     let notifier: Notifier
@@ -193,6 +195,7 @@ final class SignedInSession: Identifiable {
         defaultSchedule = DefaultScheduleModel(
             service: DefaultScheduleService.live(client: client), timeZone: WorkspaceScheduleModel.deviceTimeZone
         )
+        automations = AutomationFeed(service: AutomationsService.live(client: client))
         let chatActions = ChatActionsModel(
             cache: cache,
             service: .live(client: client),

@@ -25,6 +25,7 @@
 		C0DE00000000000000000117 /* CoderNotifications in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE00000000000000000217 /* CoderNotifications */; };
 		C0DE00000000000000000118 /* CoderDemo in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE00000000000000000218 /* CoderDemo */; };
 		C0DE00000000000000000120 /* PortsFeature in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE00000000000000000220 /* PortsFeature */; };
+		C0DE00000000000000000123 /* AutomationsFeature in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE00000000000000000223 /* AutomationsFeature */; };
 		C0DE00000000000000000119 /* UsageKit in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE00000000000000000219 /* UsageKit */; };
 		C0DE00000000000000000116 /* CoderControls.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = C0DE00000000000000000003 /* CoderControls.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		C0DE00000000000000000121 /* CoderShare.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = C0DE00000000000000000006 /* CoderShare.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -151,6 +152,7 @@
 				C0DE00000000000000000117 /* CoderNotifications in Frameworks */,
 				C0DE00000000000000000118 /* CoderDemo in Frameworks */,
 				C0DE00000000000000000120 /* PortsFeature in Frameworks */,
+				C0DE00000000000000000123 /* AutomationsFeature in Frameworks */,
 				C0DE00000000000000000119 /* UsageKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -260,6 +262,7 @@
 				C0DE00000000000000000217 /* CoderNotifications */,
 				C0DE00000000000000000218 /* CoderDemo */,
 				C0DE00000000000000000220 /* PortsFeature */,
+				C0DE00000000000000000223 /* AutomationsFeature */,
 				C0DE00000000000000000219 /* UsageKit */,
 			);
 			productName = CoderApp;
@@ -992,6 +995,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = C0DE00000000000000000303 /* XCLocalSwiftPackageReference "../Packages/CoderFeatures" */;
 			productName = PortsFeature;
+		};
+		C0DE00000000000000000223 /* AutomationsFeature */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C0DE00000000000000000303 /* XCLocalSwiftPackageReference "../Packages/CoderFeatures" */;
+			productName = AutomationsFeature;
 		};
 		C0DE00000000000000000215 /* CoderVoice */ = {
 			isa = XCSwiftPackageProductDependency;

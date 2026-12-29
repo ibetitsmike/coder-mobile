@@ -1,4 +1,5 @@
 import AgentsFeature
+import AutomationsFeature
 import CoderAPI
 import CoderAuth
 import CoderModels
@@ -813,6 +814,7 @@ struct SignedInShell: View {
             workspaceSchedule: session.defaultSchedule.isOffered ?? (session.defaultSchedule.loadError != nil)
                 ? { AnyView(DefaultScheduleView(model: session.defaultSchedule)) }
                 : nil,
+            automations: automationsPage,
             onOpenInboxLink: openInboxLink,
             onOpenNotificationSettings: openNotificationSettings,
             isConnected: session.agentsList.isWatchConnected,
@@ -828,6 +830,28 @@ struct SignedInShell: View {
             onExitDemo: exitDemo,
             selection: selection
         )
+    }
+
+    private var automationsPage: (() -> AnyView)? {
+        guard session.experiments.contains(.chatAutomations), !session.isDemo else { return nil }
+        return {
+            AnyView(AutomationsListView(
+                feed: session.automations,
+                userID: session.account.userID,
+                isOffline: session.agentsList.isOffline
+            ) { ref, known in
+                AutomationPageView(
+                    feed: session.automations,
+                    ref: ref,
+                    known: known,
+                    userID: session.account.userID,
+                    isOffline: session.agentsList.isOffline
+                ) { chatID in
+                    selection = .agents
+                    agentsPath = [.chat(chatID)]
+                }
+            })
+        }
     }
 
     /// What other apps share; nothing outside its screens reaches the demo.
