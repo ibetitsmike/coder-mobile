@@ -16,7 +16,7 @@ public enum AutomationChange: Hashable, Sendable {
 @MainActor
 @Observable
 public final class AutomationFeed {
-    @ObservationIgnored let service: AutomationsService
+    @ObservationIgnored public let service: AutomationsService
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private var refreshCount = 0
     @ObservationIgnored private var organizationsNumber = 0
