@@ -909,12 +909,14 @@ internal class ConversationFeed(
 
     private fun revision(view: ConversationView) = if (view.owned) view.history?.promptRevision else null
 
-    private suspend fun readPrompts(): List<String>? = promptsLock.withLock {
-        val current = revision(state.value) ?: return@withLock null
+    private suspend fun readPrompts(current: Long): List<String>? = promptsLock.withLock {
         val cached = recentPrompts
-        val loaded = if (cached?.fresh(current, System.nanoTime()) == true) cached else optionalRequest {
-            val texts = parsePrompts(session.get(requests.prompts()))
-            CachedPrompts(current, System.nanoTime(), texts)
+        val loaded = if (cached?.fresh(current, System.nanoTime()) == true) cached else {
+            if (revision(state.value) != current) return@withLock null
+            optionalRequest {
+                val texts = parsePrompts(session.get(requests.prompts()))
+                CachedPrompts(current, System.nanoTime(), texts)
+            }
         }
         if (revision(state.value) != current) return@withLock null
         recentPrompts = loaded
@@ -926,7 +928,8 @@ internal class ConversationFeed(
     }
 
     suspend fun earlierPrompts(): List<String>? = withContext(Dispatchers.Default) {
-        val texts = readPrompts()
+        val current = revision(state.value) ?: return@withContext null
+        val texts = readPrompts(current)
         if (texts != null) promptsAhead.value = true
         texts
     }
@@ -937,7 +940,7 @@ internal class ConversationFeed(
             .distinctUntilChanged()
             .collectLatest { (current, _) ->
                 if (promptsAhead.value && current != null) {
-                    readPrompts()
+                    readPrompts(current)
                 } else promptsLock.withLock {
                     val cached = recentPrompts
                     if (current == null || cached?.revision != current) {
