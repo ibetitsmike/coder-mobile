@@ -79,10 +79,8 @@ struct WorkingBlockView: View {
             }
         }
         .environment(\.insideReceipt, true)
-        .padding(.leading, CoderMetrics.space12)
-        .overlay(alignment: .leading) { Rectangle().fill(CoderColor.borderSecondary).frame(width: 1) }
-        .padding(.leading, 20)
-        .padding([.bottom, .trailing], 12)
+        .padding(.horizontal, 12)
+        .padding(.bottom, 4)
     }
 }
 
