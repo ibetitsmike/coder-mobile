@@ -222,6 +222,25 @@ struct OnboardingFlowModelTests {
         #expect(server.count("GET", "/api/v2/users/me") == 0)
     }
 
+    @Test func aDeploymentThatSignsInElsewhereNamesTheAddress() async throws {
+        let server = StubTransport()
+        try scriptHappyDeployment(server)
+        let metadata = String(decoding: try Fixture.data("well-known-oauth-authorization-server"), as: UTF8.self)
+            .replacingOccurrences(of: "http://127.0.0.1:3000", with: "https://coder.example.com")
+        server.on("GET", "/.well-known/oauth-authorization-server", status: 200, json: metadata)
+        let flow = makeFlow(server: server)
+        await runCheck(flow.model)
+
+        guard case .failed(let report) = flow.model.urlModel.phase else {
+            Issue.record("expected a failed phase")
+            return
+        }
+        #expect(report.failure == .otherAddress(host: "127.0.0.1:3000", address: "https://coder.example.com"))
+        #expect(report.failure.message.contains("https://coder.example.com"))
+        #expect(flow.model.tokenAddress != nil)
+        #expect(server.count("POST", "/oauth2/register") == 0)
+    }
+
     @Test func aDeploymentThatIsUnreachableOrTooOldTakesNoToken() async throws {
         let server = StubTransport()
         try scriptHappyDeployment(server)

@@ -27,6 +27,11 @@ public struct DeploymentID: Hashable, Sendable, Codable, CustomStringConvertible
     public static let demo = DeploymentID(rawValue: "https://demo.coder.invalid")
 
     public var baseURL: URL { URL(string: rawValue)! }
+
+    func owns(_ url: URL) -> Bool {
+        DeploymentID(baseURL: url) == self && url.user() == nil && url.password() == nil
+    }
+
     public var description: String { rawValue }
 
     /// Host and any non-default port, for identity rows: `coder.example.com`.
@@ -96,6 +101,13 @@ public struct OAuth2Endpoints: Codable, Hashable, Sendable {
             revocation: metadata.revocationEndpoint.flatMap(URL.init(string:)),
             registration: metadata.registrationEndpoint.flatMap(URL.init(string:))
         )
+    }
+
+    /// Whether every endpoint is on the deployment's own origin. Otherwise a
+    /// look-alike deployment could have the user approve at the real one and
+    /// receive the code (DECISIONS P121).
+    func areOn(_ deployment: DeploymentID) -> Bool {
+        ([issuer, authorization, token] + [revocation, registration].compactMap { $0 }).allSatisfy(deployment.owns)
     }
 
     /// The endpoints moved onto the deployment's origin when the server
