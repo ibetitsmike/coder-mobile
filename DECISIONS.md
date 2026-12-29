@@ -2685,6 +2685,22 @@ stay. Their buttons then did nothing. They follow P55 now:
 - With the app lock on, there are no buttons.
 - Alerts from a background check still have no buttons.
 
+### P90 Android: a check finds turns that began and ended since the last one (2026-12-29)
+
+- The first part of #354. A background check compares two lists, so it missed a
+  turn that was never seen working. Like iOS (P55, `snapshotOutcome`), a chat now
+  alerts when it is idle or failed and unread, and was read when last seen.
+- A new chat alerts when it was created after everything the phone has seen. That
+  compares times of the server only, never the phone's clock.
+- `updated_at` must be newer too. A turn moves it, and reading a chat or marking
+  it as unread does not, so one turn never alerts twice.
+- A failed chat the phone did not know still alerts even when it is not unread:
+  the server counts only answers as unread, and a turn can fail before one.
+- As on iOS, a second turn in a chat that is still unread gives no new alert.
+- A turn that someone stopped gives none, if the phone saw it stopping.
+- The first check stays quiet, also about unread chats, and so does the first one
+  after the update for the chats it already knew.
+
 ### P94 Alerts hide the chat's text while the app lock is on (2026-12-29)
 
 The product owner wants no text of a chat on the Lock Screen while the app lock is

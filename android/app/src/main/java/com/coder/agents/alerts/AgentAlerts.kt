@@ -35,6 +35,13 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
 
+internal fun foregroundUnread(chat: ChatSummary, event: String?, visible: List<String>, markedUnread: Boolean): Boolean =
+    when {
+        event == null -> chat.unread
+        event == "status_change" -> chat.id !in visible
+        else -> markedUnread
+    }
+
 class AlertReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action ?: return
@@ -244,17 +251,23 @@ internal class AgentAlerts(
         }
     }
 
-    fun observe(chat: ChatSummary, event: String?) {
-        if (AlertReceiver.active !== this) return
-        val last = turns[chat.id]
-        val turn = turns.update(chat, event) ?: return
-        val ledger = background.ledger
-        val announce = ledger?.foreground(chat) != false
-        // A chat page arrives as one synchronous burst. Persist once per burst.
-        if (ledger != null && saving?.isActive != true) saving = scope.launch {
+    private fun saveLedger() {
+        if (saving?.isActive != true) saving = scope.launch {
             yield()
             background.save()
         }
+    }
+
+    fun observe(chat: ChatSummary, event: String?) {
+        if (AlertReceiver.active !== this) return
+        val ledger = background.ledger
+        if (event == null && ledger?.refresh(chat) == true) saveLedger()
+        val last = turns[chat.id]
+        val turn = turns.update(chat, event) ?: return
+        val unread = foregroundUnread(chat, event, visible, ledger?.isUnread(chat.id) == true)
+        val announce = ledger?.foreground(chat, unread) != false
+        // A chat page arrives as one synchronous burst. Persist once per burst.
+        if (ledger != null) saveLedger()
         val previous = shown[turn.id] as? ChatAlert
         if (last?.status == turn.status && turn.kind != null) {
             if (previous != null) display(previous.refreshed(turn))
@@ -290,10 +303,12 @@ internal class AgentAlerts(
 
     suspend fun follow(feed: ConversationFeed) {
         visible.add(feed.id)
+        if (background.ledger?.read(feed.id) == true) saveLedger()
         try {
             showSteps(feed)
         } finally {
             visible.remove(feed.id)
+            if (background.ledger?.read(feed.id) == true) saveLedger()
         }
     }
 
