@@ -230,5 +230,4 @@ class ThinkingTitleTest {
         assertEquals("First\n\nSecond", markdownText("First\n\nSecond"))
         assertEquals("", markdownText(""))
     }
-
 }

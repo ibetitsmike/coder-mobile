@@ -65,8 +65,9 @@ internal class AlertLedger(encoded: String? = null) {
     }
 
     fun message(item: InboxItem): Boolean {
+        if (!item.message) return false
         val fresh = rememberMessage(item.id)
-        return fresh && item.unread && item.message
+        return fresh && item.unread
     }
 
     fun messages(rows: List<InboxItem>): List<InboxItem> {

@@ -451,6 +451,16 @@ class AlertLedgerTest {
         assertTrue(ledger.message(message("m0", 0)))
     }
 
+    @Test fun `other live notifications do not evict remembered agent messages`() {
+        val ledger = AlertLedger()
+        val remembered = message("agent", 0)
+        assertTrue(ledger.message(remembered))
+        repeat(101) { index ->
+            assertFalse(ledger.message(message("other-$index", index.toLong(), template = "other")))
+        }
+        assertFalse(ledger.message(remembered))
+    }
+
     @Test fun `message state survives encoding and legacy ledgers stay compatible`() {
         val ledger = AlertLedger()
         ledger.chats(listOf(chat(status = ChatStatus.Running, seconds = 0)))
@@ -468,5 +478,4 @@ class AlertLedgerTest {
             legacy.chats(listOf(chat(status = ChatStatus.RequiresAction, seconds = 3))))
         assertTrue(legacy.messages(listOf(message("old", 4))).isEmpty())
     }
-
 }

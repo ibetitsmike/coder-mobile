@@ -202,5 +202,4 @@ class InboxTest {
         model.markAll()
         assertEquals(2, delivered.size)
     }
-
 }

@@ -297,8 +297,9 @@ internal class AgentAlerts(
 
     fun messages(items: List<InboxItem>, live: Boolean, visible: Boolean) {
         if (AlertReceiver.active !== this) return
-        val ledger = background.ledger ?: messageLedger
-        val fresh = if (live) items.mapNotNull { if (ledger.message(it)) it else null } else ledger.messages(items)
+        fun fresh(ledger: AlertLedger) = if (live) items.filter(ledger::message) else ledger.messages(items)
+        val localFresh = fresh(messageLedger)
+        val fresh = background.ledger?.let { fresh(it) } ?: localFresh
         saveLedger()
         if (!visible) fresh.forEach { display(MessageAlert(it)) }
     }
