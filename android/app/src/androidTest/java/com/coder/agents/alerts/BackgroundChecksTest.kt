@@ -5,6 +5,7 @@ import androidx.core.content.edit
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.work.NetworkType
 import androidx.work.WorkManager
+import com.coder.agents.R
 import com.coder.agents.auth.Account
 import com.coder.agents.auth.Deployments
 import com.coder.agents.auth.OAuth
@@ -13,7 +14,13 @@ import com.coder.agents.auth.Tokens
 import com.coder.agents.auth.configuredKey
 import com.coder.agents.auth.preferences
 import com.coder.agents.chats.ChatStatus
+import com.coder.agents.conversation.AnswerOption
+import com.coder.agents.conversation.PendingQuestion
+import com.coder.agents.conversation.ToolQuestion
 import com.coder.agents.createChannels
+import com.coder.agents.workspaces.BuildStatus
+import com.coder.agents.workspaces.Workspace
+import com.coder.agents.workspaces.WorkspaceBuild
 import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.TimeUnit
@@ -85,6 +92,20 @@ class BackgroundChecksTest {
             delay(50)
         }
     }
+
+    private fun questionAlert() = ChatAlert(
+        Turn("chat", "Example", ChatStatus.RequiresAction, Instant.EPOCH, null, NotificationKind.NeedsYou),
+        PendingQuestion("question", listOf(ToolQuestion("Header", "Pick",
+            listOf(AnswerOption("One", ""), AnswerOption("Two", ""))))),
+    )
+
+    private fun failedBuildAlert() = BuildAlert(Workspace("workspace", "dev", account.id, "tester",
+        "template", "Linux", WorkspaceBuild("build", BuildStatus.Failed, "start", "version",
+            BuildStatus.Failed, error = "failed")), retry = true)
+
+    private fun backgroundNotification(tag: String) = manager.activeNotifications.single {
+        it.id == 3 && it.tag == tag
+    }.notification
 
     @Test fun updatesOneConnectedPeriodicJobAndCancelsOnSignOut() {
         val id = checks.generation!!
@@ -160,6 +181,53 @@ class BackgroundChecksTest {
         pending.await()
         assertNull(checks.generation)
         assertTrue(manager.activeNotifications.none { AlertDestinations(prefs).find(it.tag.orEmpty()) != null })
+    }
+
+    @Test fun backgroundQuestionHasAnswersAndReplyUnlessLocked() {
+        if (!manager.areNotificationsEnabled()) return
+        val notifications = AlertNotifications(context, account.host, account)
+        val alert = questionAlert()
+        val locked = alert.copy(key = UUID.randomUUID().toString())
+        try {
+            notifications.postBackground(alert, locked = false)
+            val actions = backgroundNotification(alert.key).actions.orEmpty().map { it.title.toString() }
+            assertEquals(listOf("One", "Two", context.getString(R.string.notify_reply)), actions)
+            notifications.postBackground(locked, locked = true)
+            assertTrue(backgroundNotification(locked.key).actions.orEmpty().isEmpty())
+        } finally {
+            manager.cancel(alert.key, 3)
+            manager.cancel(locked.key, 3)
+        }
+    }
+
+    @Test fun backgroundFailedBuildHasOnlyRetry() {
+        if (!manager.areNotificationsEnabled()) return
+        val notifications = AlertNotifications(context, account.host, account)
+        val alert = failedBuildAlert()
+        try {
+            notifications.postBackground(alert, locked = false)
+            val actions = backgroundNotification(alert.key).actions.orEmpty().map { it.title.toString() }
+            assertEquals(listOf(context.getString(R.string.chat_retry)), actions)
+        } finally {
+            manager.cancel(alert.key, 3)
+        }
+    }
+
+    @Test fun backgroundAlertCanBeUpdatedAndCancelledByKey() {
+        if (!manager.areNotificationsEnabled()) return
+        val notifications = AlertNotifications(context, account.host, account)
+        val alert = failedBuildAlert()
+        try {
+            notifications.postBackground(alert, locked = false)
+            assertNotNull(notifications.active(alert.key))
+            notifications.updateActive(alert.key, R.string.notify_retry_failed, closed = true)
+            assertTrue(backgroundNotification(alert.key).actions.orEmpty().isEmpty())
+            notifications.cancelActive(alert.key)
+            assertNull(notifications.active(alert.key))
+            assertTrue(manager.activeNotifications.none { it.id == 3 && it.tag == alert.key })
+        } finally {
+            manager.cancel(alert.key, 3)
+        }
     }
 
     @Test fun onlyWorkingKindClearsFinishedAlertsWithoutReadingWhenNothingIsShown() = runBlocking {
