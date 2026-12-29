@@ -1,5 +1,11 @@
 [
   {
+    "number": 18,
+    "date": "2026-12-29",
+    "text": "Notifications from a background check now have buttons to answer a question or retry a failed build.",
+    "try": "With the app closed, answer an agent's question from the notification."
+  },
+  {
     "number": 17,
     "date": "2026-12-29",
     "text": "Messages that an agent sends you now arrive as a notification. A tap opens the inbox.",

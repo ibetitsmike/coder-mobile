@@ -2683,7 +2683,7 @@ stay. Their buttons then did nothing. They follow P55 now:
   After eight seconds without an answer from the server, it says so too, though
   the message can still arrive. The next tap checks the question again.
 - With the app lock on, there are no buttons.
-- Alerts from a background check still have no buttons.
+- Alerts from a background check had no buttons then. P92 adds them.
 
 ### P90 Android: a check finds turns that began and ended since the last one (2026-12-29)
 
@@ -2715,6 +2715,20 @@ stay. Their buttons then did nothing. They follow P55 now:
 - A tap opens the inbox of that account. The message has no link of its own. iOS
   opens the Agents tab instead.
 - With the app lock on there is no title and no text (P94).
+
+### P92 Android: buttons on alerts from a check (2026-12-29)
+
+- The third part of #354. An alert from a background check now has the same
+  buttons as one from the open app: the answers and Reply for a single question,
+  and Retry for a failed build. They follow P55 and P89 without a difference.
+- The work is the same as for a tap without the running app, also while the app
+  runs, because the running app does not know alerts from a check.
+- Retry needs to know what the user may do with the workspace. One check asks
+  that for at most three failed builds. A further one, or one where the question
+  fails, has no button, and a tap on it still opens the workspace.
+- There is no "Build log" button. A tap on the notification opens the same, and
+  a button that opens the app does not remove the notification.
+- With the app lock on there are no buttons.
 
 ### P94 Alerts hide the chat's text while the app lock is on (2026-12-29)
 
