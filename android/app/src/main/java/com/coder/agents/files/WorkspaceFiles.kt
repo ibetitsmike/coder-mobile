@@ -87,6 +87,7 @@ internal class WorkspaceFiles(private val open: () -> FileSession) {
                 "read", path, readBlock.toString(), block.toString(), resume = firstBlock,
             )
             val data = answer.data ?: throw IOException("File read returned no data")
+            if (done + data.size > before.size) throw FileChanged()
             val bytes = data.toByteArray()
             withContext(Dispatchers.IO) { sink.write(bytes) }
             checksum.update(bytes)
