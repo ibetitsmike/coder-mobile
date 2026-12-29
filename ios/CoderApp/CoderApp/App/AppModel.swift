@@ -398,7 +398,7 @@ final class AppModel {
                 }
             }
             // A launch keeps what the last run left, until the app is left again.
-            if accountSession == nil || old != nil { QuickActions.shared.refresh(self) }
+            if accountSession == nil || old != nil { quickActions?.refresh(self) }
         }
     }
     /// One per deployment for the app's lifetime: a session built again for
@@ -460,12 +460,14 @@ final class AppModel {
     @ObservationIgnored private(set) var copies: CopyAccess?
     let defaults: UserDefaults
     private let shareInbox: ShareInbox?
+    private let quickActions: QuickActions?
 
     /// The app's one model, which App Intents reach too: Siri can run one
     /// before any window exists.
     static let shared = AppModel(
         auth: AuthService(store: KeychainSecureStore(), accounts: AccountDirectory()),
         prefill: LaunchArguments.deploymentURL ?? "",
+        quickActions: .shared,
         copies: { model in
             CopyAccess.live(keeping: { [weak model] in
                 guard let model else { return nil }
@@ -479,10 +481,12 @@ final class AppModel {
     init(
         auth: AuthService, defaults: UserDefaults = .standard, prefill: String = "",
         shareInbox: ShareInbox? = Bundle.main.bundleIdentifier.flatMap(ShareInbox.init(appID:)),
+        quickActions: QuickActions? = nil,
         copies: ((AppModel) -> CopyAccess)? = nil
     ) {
         self.auth = auth
         self.shareInbox = shareInbox
+        self.quickActions = quickActions
         self.defaults = defaults
         requireBiometry = defaults.bool(forKey: Self.requireBiometryKey)
         self.copies = copies?(self)

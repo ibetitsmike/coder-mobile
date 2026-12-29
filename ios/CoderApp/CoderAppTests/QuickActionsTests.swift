@@ -41,7 +41,7 @@ struct QuickActionsTests {
     }
 
     @Test func leavingTheAppPublishesAndSignOutClears() async throws {
-        let h = try await RefreshHarness()
+        let h = try await RefreshHarness(quickActions: .shared)
         await h.server.finish(at: .now)
         h.app.select(try h.add("one.test", .init()))
         QuickActions.shared.refresh(h.app)
@@ -54,6 +54,19 @@ struct QuickActionsTests {
 
         await h.app.signOut()
         #expect(UIApplication.shared.shortcutItems?.isEmpty != false)
+    }
+
+    @Test func anotherAppModelLeavesTheActionsAlone() async throws {
+        let h = try await RefreshHarness(quickActions: .shared)
+        await h.server.finish(at: .now)
+        h.app.select(try h.add("one.test", .init()))
+        let other = try await RefreshHarness()
+        other.app.select(try other.add("two.test", .init()))
+        await QuickActions.shared.refreshInBackground(h.app)
+        #expect(UIApplication.shared.shortcutItems?.count == 3)
+        await other.app.signOut()
+        #expect(UIApplication.shared.shortcutItems?.count == 3)
+        await h.app.signOut()
     }
 
     @Test func aSavedDeploymentOpensWithoutSigningInAgain() async throws {
@@ -108,7 +121,7 @@ struct QuickActionsTests {
     @Test func leavingTheAppUpdatesTheWidget() async throws {
         let store = try #require(Bundle.main.bundleIdentifier.flatMap(AgentsWidgetStore.init(appID:)))
         store.save(.sample)
-        let h = try await RefreshHarness()
+        let h = try await RefreshHarness(quickActions: .shared)
         h.app.select(try h.add("one.test", .init()))
         let accountID = try #require(h.app.accountSession?.notificationID)
         await h.server.disconnect("one.test")
@@ -132,7 +145,7 @@ struct QuickActionsTests {
 
     @Test func switchingAccountsReplacesTheWidget() async throws {
         let store = try #require(Bundle.main.bundleIdentifier.flatMap(AgentsWidgetStore.init(appID:)))
-        let h = try await RefreshHarness()
+        let h = try await RefreshHarness(quickActions: .shared)
         let a = try h.add("one.test", .init())
         let b = try h.add("two.test", .init())
         h.app.select(a)
