@@ -392,6 +392,30 @@ class AlertLedgerTest {
         assertTrue(ledger.messages(listOf(first, second)).isEmpty())
     }
 
+    @Test fun `other pages do not hide an older unread agent message`() {
+        val ledger = AlertLedger()
+        assertTrue(ledger.messages(listOf(message("first", 1))).isEmpty())
+        val others = List(25) { index -> message("other-$index", 10L + index, template = "other") }
+        assertTrue(ledger.messages(others).isEmpty())
+        val missed = message("missed", 2)
+        assertEquals(listOf(missed), ledger.messages(listOf(missed)))
+        assertTrue(ledger.messages(listOf(missed)).isEmpty())
+    }
+
+    @Test fun `a first page of other entries keeps an older agent message quiet`() {
+        val ledger = AlertLedger()
+        assertTrue(ledger.messages(listOf(message("other", 10, template = "other"))).isEmpty())
+        assertTrue(ledger.messages(listOf(message("old", 2))).isEmpty())
+    }
+
+    @Test fun `message baseline never moves back to older agent pages`() {
+        val ledger = AlertLedger()
+        assertTrue(ledger.messages(listOf(message("new", 10))).isEmpty())
+        assertTrue(ledger.messages(listOf(message("older", 5))).isEmpty())
+        val since = JSONObject(ledger.encode()).getJSONObject("messages").getString("since")
+        assertEquals(Instant.ofEpochSecond(10).toString(), since)
+    }
+
     @Test fun `message live frames and pages share one remembered ID`() {
         val liveFirst = AlertLedger()
         val live = message("live", 1)

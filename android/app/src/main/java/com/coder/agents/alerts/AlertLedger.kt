@@ -79,10 +79,12 @@ internal class AlertLedger(encoded: String? = null) {
             if (isNew && row.unread && since != null && row.created >= since) fresh += row
         }
         val newest = rows.maxOfOrNull { it.created }
+        val newestMessage = rows.filter { it.message }.maxOfOrNull { it.created }
+        // The first page is a quiet baseline across all rows; later pages use agent rows only.
         messagesSince = when {
             since == null -> newest ?: Instant.EPOCH
-            newest == null -> since
-            else -> maxOf(since, newest)
+            newestMessage == null -> since
+            else -> maxOf(since, newestMessage)
         }
         return fresh.sortedBy { it.created }
     }

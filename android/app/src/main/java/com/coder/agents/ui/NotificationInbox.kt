@@ -13,6 +13,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.coder.agents.R
 import com.coder.agents.alerts.AgentAlerts
@@ -26,7 +27,7 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun rememberInboxButton(session: Session, selection: ChatSelection, alerts: AgentAlerts?): @Composable () -> Unit {
     val model = remember(session) {
-        InboxModel(session, onItems = { items, live -> alerts?.messages(items, live, selection.inbox) })
+        InboxModel(session, onItems = { items, live -> alerts?.messages(items, live) })
     }
     val scope = rememberCoroutineScope()
     var revision by remember { mutableIntStateOf(0) }
@@ -36,6 +37,10 @@ internal fun rememberInboxButton(session: Session, selection: ChatSelection, ale
     val count = current?.unread ?: 0
     val busy = model.busy
     if (selection.inbox) {
+        LifecycleStartEffect(alerts) {
+            alerts?.inboxShown(true)
+            onStopOrDispose { alerts?.inboxShown(false) }
+        }
         val context = LocalContext.current
         val title = stringResource(R.string.inbox_title)
         val colors = CoderTheme.colors

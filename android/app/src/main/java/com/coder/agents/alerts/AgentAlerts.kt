@@ -153,9 +153,15 @@ internal class AgentAlerts(
     private var watchEnd: Job? = null
     // The chats on screen, once for each window.
     private val visible = mutableListOf<String>()
+    private var inboxCount = 0
     private val locked get() = prefs.getBoolean(appLockKey, false)
     private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == backgroundMinutesKey) background.schedule()
+        if (key == NotificationKind.NeedsYou.key) {
+            messageLedger.forgetMessages()
+            background.ledger?.forgetMessages()
+            saveLedger()
+        }
         if (key == appLockKey || NotificationKind.entries.any { it.key == key }) {
             background.clear()
             reconcile(redraw = key == appLockKey)
@@ -295,13 +301,17 @@ internal class AgentAlerts(
         }
     }
 
-    fun messages(items: List<InboxItem>, live: Boolean, visible: Boolean) {
+    fun inboxShown(on: Boolean) {
+        inboxCount = (inboxCount + if (on) 1 else -1).coerceAtLeast(0)
+    }
+
+    fun messages(items: List<InboxItem>, live: Boolean) {
         if (AlertReceiver.active !== this) return
         fun fresh(ledger: AlertLedger) = if (live) items.filter(ledger::message) else ledger.messages(items)
         val localFresh = fresh(messageLedger)
         val fresh = background.ledger?.let { fresh(it) } ?: localFresh
         saveLedger()
-        if (!visible) fresh.forEach { display(MessageAlert(it)) }
+        if (inboxCount == 0) fresh.forEach { display(MessageAlert(it)) }
     }
 
     private fun tell(alert: ChatAlert, chimes: Boolean) {
