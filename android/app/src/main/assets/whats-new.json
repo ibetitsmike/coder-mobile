@@ -1,5 +1,11 @@
 [
   {
+    "number": 16,
+    "date": "2026-12-29",
+    "text": "Background checks now find agents that started and finished between two checks.",
+    "try": "Turn on background checks in Settings, close the app and start a short task on the web."
+  },
+  {
     "number": 15,
     "date": "2026-12-29",
     "text": "Sign in with a session token when the browser sign-in does not work or your deployment has no OAuth.",
