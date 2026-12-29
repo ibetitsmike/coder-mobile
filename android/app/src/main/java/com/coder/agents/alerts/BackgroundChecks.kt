@@ -19,6 +19,10 @@ import com.coder.agents.auth.configuredKey
 import com.coder.agents.auth.preferences
 import com.coder.agents.chats.ChatSummary
 import com.coder.agents.workspaces.Workspace
+import com.coder.agents.workspaces.WorkspaceAccess
+import com.coder.agents.workspaces.WorkspaceAction
+import com.coder.agents.workspaces.WorkspaceBuilds
+import com.coder.agents.workspaces.actions
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
@@ -33,12 +37,35 @@ internal val checkIntervals = listOf(15, 30, 60, 120)
 private const val generationKey = "background_generation"
 private const val ledgerKey = "background_ledger"
 private const val maxPendingReads = 3
+private const val retryReadTimeoutMillis = 5_000L
 
 private data class PendingRead(val pending: Pending?)
 
 internal fun deferredChatIds(candidates: List<ChatSummary>, failed: Set<String>): Set<String> =
     candidates.filterIndexed { index, chat -> index >= maxPendingReads || chat.id in failed }
         .mapTo(mutableSetOf()) { it.id }
+
+internal suspend fun retryableBuildIds(
+    rows: List<Workspace>,
+    valid: () -> Boolean = { true },
+    access: suspend (Workspace) -> WorkspaceAccess,
+): Set<String> {
+    val retries = mutableSetOf<String>()
+    withTimeoutOrNull(retryReadTimeoutMillis) {
+        for (row in rows.take(maxPendingReads)) {
+            if (!valid()) break
+            val permissions = try {
+                access(row)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                continue
+            }
+            if (WorkspaceAction.Retry in row.actions(permissions)) retries += row.build.id
+        }
+    }
+    return retries
+}
 
 internal fun SharedPreferences.alertEnabled(kind: NotificationKind) = getBoolean(configuredKey, false) &&
     getBoolean(kind.key, kind.enabled(NotificationChoices()))
@@ -114,10 +141,10 @@ internal class BackgroundChecks(private val context: Context, val account: Accou
         if (!valid()) return
         // Resolve pending questions and plans before publishing. Foreground events can arrive during these reads,
         // so apply the snapshot to the current ledger again only after the last suspension.
+        val preview = AlertLedger(current().ledger?.encode() ?: return)
         val pending = mutableMapOf<String, Pending>()
         var deferred = emptySet<String>()
         if (chats != null && NotificationKind.NeedsYou in kinds) {
-            val preview = AlertLedger(current().ledger?.encode() ?: return)
             val candidates = preview.chats(chats).filter { it.second == NotificationKind.Finishes }.map { it.first }
             val failed = mutableSetOf<String>()
             for (chat in candidates.take(maxPendingReads)) {
@@ -128,9 +155,11 @@ internal class BackgroundChecks(private val context: Context, val account: Accou
             }
             deferred = deferredChatIds(candidates, failed)
         }
+        val api = WorkspaceBuilds(account.origin, send = session::request)
+        val retries = retryableBuildIds(builds?.let(preview::builds).orEmpty(), valid = ::valid, access = api::access)
         currentCoroutineContext().ensureActive()
         if (!valid()) return
-        current().publish(chats, builds, messages, pending, deferred, kinds)
+        current().publish(chats, builds, messages, pending, deferred, retries, kinds)
     }
 
     private fun current() = AlertReceiver.active?.background?.takeIf { it.account === account } ?: this
@@ -141,6 +170,7 @@ internal class BackgroundChecks(private val context: Context, val account: Accou
         messages: List<InboxItem>?,
         pending: Map<String, Pending>,
         deferred: Set<String>,
+        retries: Set<String>,
         kinds: Set<NotificationKind>,
     ) {
         if (AlertReceiver.active == null && chats != null) notifications.clearFinishedWorking(chats)
@@ -152,7 +182,7 @@ internal class BackgroundChecks(private val context: Context, val account: Accou
                 val result = pending[chat.id]
                 add(ChatAlert(turn, result?.question, plan = result?.plan == true))
             }
-            if (builds != null) ledger.builds(builds).forEach { add(BuildAlert(it, false)) }
+            if (builds != null) ledger.builds(builds).forEach { add(BuildAlert(it, it.build.id in retries)) }
             if (NotificationKind.NeedsYou !in kinds) ledger.forgetMessages()
             else if (messages != null) ledger.messages(messages).forEach {
                 if (AlertReceiver.active?.takeIf { it.background === this@BackgroundChecks }?.inboxOpen != true) {

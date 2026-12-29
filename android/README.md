@@ -83,16 +83,16 @@ does not request notification permission. Android may delay or skip checks.
 With network access and notifications allowed, the app compares recent
 owned chats and workspace builds against a quiet first snapshot. A turn that
 began and ended since the last check alerts when its chat was read before and is
-unread now. A check also finds new messages from an agent. Alerts from a check
-have no buttons. Live progress is a foreground feature: two seconds after the
-app leaves the screen, the notification of a working agent changes to **Was
-working at 14:32**. The app does not use a push relay or hold a background
-socket open.
+unread now. A check also finds new messages from an agent. Live progress is a
+foreground feature: two seconds after the app leaves the screen, the
+notification of a working agent changes to **Was working at 14:32**. The app
+does not use a push relay or hold a background socket open.
 
 **Buttons on notifications** (Stop, the answers, Reply and Retry) also work when
-Android has ended the app's process. The app checks first that the agent still
-works, that the same question is still open, or that the failed build is still
-the latest. When nothing went out, the notification stays and says so.
+Android has ended the app's process. Alerts from a check have the answers, Reply
+and Retry too. The app checks first that the agent still works, that the same
+question is still open, or that the failed build is still the latest. When
+nothing went out, the notification stays and says so.
 
 Checks leave the selected deployment alone. Tapping a background alert
 switches to its account, just like selecting that deployment, and respects
