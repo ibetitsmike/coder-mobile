@@ -2774,6 +2774,15 @@ on (#355). This is the rule for both apps. Android already did it.
 - A notification that is just being shown as a banner when the lock is turned on
   can still be read until it goes.
 
+### P95 Android: the browser sign-in checks who answered (2026-12-29)
+
+- An OAuth server can name itself in its answer (`iss`, RFC 9207). When the
+  answer has a name, it must be the one that the deployment gave in its metadata,
+  or the address the user typed. Otherwise the app sends the code nowhere and says
+  that the sign-in was cancelled.
+- When the metadata names another `https` address as the server, the page says so
+  with that address, and no longer that this is not a Coder deployment.
+
 ### P96 Android: limits for streams, and a start that never locks out (2026-12-29)
 
 - One message of a live stream may have 8 MB, as much as one HTTP answer. A
@@ -2788,7 +2797,8 @@ on (#355). This is the rule for both apps. Android already did it.
   deployment at the start, the next start does not open it. A screen offers Try
   Again, Switch Deployment and Sign Out, so the other deployments stay reachable.
   Android's own record of how the app ended decides that, so closing the app by
-  hand does not count.
+  hand does not count. The screen stays until the user chooses, also when Android
+  ends the app meanwhile. After Try Again, two more crashes bring it back.
 
 ### P120 The iPhone app sends the session token only to the API (2026-12-29)
 

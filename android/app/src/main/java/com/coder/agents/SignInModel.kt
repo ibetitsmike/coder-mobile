@@ -693,6 +693,7 @@ internal class SignInModel(application: Application) : AndroidViewModel(applicat
         val code = response?.authorizationCode
         val verifier = original.codeVerifier
         if (data?.data?.buildUpon()?.clearQuery()?.build() != callbackUri.toUri() ||
+            !endpoints.acceptsIssuer(data?.data?.getQueryParameters("iss").orEmpty()) ||
             response?.state != original.state || code.isNullOrBlank() || verifier.isNullOrBlank()
         ) return fail(R.string.sign_in_cancelled)
         viewModelScope.launch {
