@@ -437,7 +437,11 @@ struct ToolCardView: View {
     private var trailingView: some View {
         switch presentation.trailing {
         case .badge(let text, let tone)?:
-            ToolBadge(text: text, tone: tone)
+            if insideReceipt, tone == .error {
+                StepErrorBadge(text: text)
+            } else {
+                ToolBadge(text: text, tone: tone)
+            }
         case .diffStat(let additions, let deletions)?:
             DiffStatText(additions: additions, deletions: deletions)
         case .meta(let text)?:
@@ -635,6 +639,20 @@ struct ToolBadge: View {
 
     private var fill: Color {
         tone == .error ? CoderColor.destructive.opacity(0.14) : CoderColor.surfaceTertiary
+    }
+}
+
+struct StepErrorBadge: View {
+    let text: String
+
+    var body: some View {
+        Text(verbatim: text)
+            .stepMetaStyle(true)
+            .lineLimit(1)
+            .foregroundStyle(CoderColor.gitDeleted)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(CoderColor.destructive.opacity(0.16), in: .rect(cornerRadius: 5))
     }
 }
 

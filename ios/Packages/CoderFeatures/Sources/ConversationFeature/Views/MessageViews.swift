@@ -504,10 +504,18 @@ struct WorkingRow: View {
             : AnyLayout(HStackLayout(spacing: insideReceipt ? StepRowMetrics.iconSpacing : 10))
         layout {
             HStack(spacing: insideReceipt ? StepRowMetrics.iconSpacing : 10) {
-                WorkingSpinner(color: CoderColor.contentLink, size: 16)
-                    .frame(width: insideReceipt ? StepRowMetrics.iconWidth : nil)
+                if insideReceipt {
+                    Image(systemName: "apple.terminal")
+                        .font(.system(size: 15))
+                        .foregroundStyle(CoderColor.contentLink)
+                        .frame(width: StepRowMetrics.iconWidth)
+                } else {
+                    WorkingSpinner(color: CoderColor.contentLink, size: 16)
+                        .frame(width: nil)
+                }
                 Text(description.isEmpty ? L10n.string("live.running") : description)
                     .stepLabelStyle(insideReceipt)
+                    .shimmer(insideReceipt)
                     .foregroundStyle(CoderColor.contentSecondary)
                     .lineLimit(1, atAccessibilitySizes: 3)
                     .layoutPriority(1)
