@@ -2774,6 +2774,15 @@ on (#355). This is the rule for both apps. Android already did it.
 - A notification that is just being shown as a banner when the lock is turned on
   can still be read until it goes.
 
+### P95 Android: the browser sign-in checks who answered (2026-12-29)
+
+- An OAuth server can name itself in its answer (`iss`, RFC 9207). When the
+  answer has a name, it must be the one that the deployment gave in its metadata,
+  or the address the user typed. Otherwise the app sends the code nowhere and says
+  that the sign-in was cancelled.
+- When the metadata names another `https` address as the server, the page says so
+  with that address, and no longer that this is not a Coder deployment.
+
 ### P120 The iPhone app sends the session token only to the API (2026-12-29)
 
 A deployment serves workspace apps on its own origin and passes the

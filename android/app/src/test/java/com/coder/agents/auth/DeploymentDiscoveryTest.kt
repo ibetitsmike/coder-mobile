@@ -8,7 +8,9 @@ import com.coder.agents.testClient
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DeploymentDiscoveryTest {
@@ -96,10 +98,65 @@ class DeploymentDiscoveryTest {
             discover(200 to build, 200 to localMetadata, enteredHost = "localhost"))
     }
 
+    @Test fun `accepts the advertised issuer and the entered origin with or without a trailing slash`() {
+        val direct = discover(200 to build, 200 to metadata) as Discovery.Found
+        assertTrue(direct.endpoints.acceptsIssuer(listOf("https://$host")))
+        assertTrue(direct.endpoints.acceptsIssuer(listOf("https://$host/")))
+
+        val tunnel = discover(200 to build, 200 to localMetadata) as Discovery.Found
+        assertTrue(tunnel.endpoints.acceptsIssuer(listOf(loopback)))
+        assertTrue(tunnel.endpoints.acceptsIssuer(listOf("$loopback/")))
+        assertTrue(tunnel.endpoints.acceptsIssuer(listOf("https://$host")))
+        assertTrue(tunnel.endpoints.acceptsIssuer(listOf("https://$host/")))
+    }
+
+    @Test fun `rejects an issuer from another host port or scheme`() {
+        val endpoints = (discover(200 to build, 200 to metadata) as Discovery.Found).endpoints
+        for (issuer in listOf("https://other.example.com:8443", "https://coder.example.com:9443",
+            "http://coder.example.com:8443")) {
+            assertFalse(issuer, endpoints.acceptsIssuer(listOf(issuer)))
+        }
+    }
+
+    @Test fun `rejects malformed empty and repeated issuer values`() {
+        val endpoints = (discover(200 to build, 200 to metadata) as Discovery.Found).endpoints
+        for (issuer in listOf("not a URL", "")) {
+            assertFalse(issuer, endpoints.acceptsIssuer(listOf(issuer)))
+        }
+        assertFalse(endpoints.acceptsIssuer(listOf("https://$host", "https://$host/")))
+    }
+
+    @Test fun `accepts an answer without an issuer when metadata says it is supported`() {
+        val requiredMetadata = JSONObject(metadata)
+            .put("authorization_response_iss_parameter_supported", true).toString()
+        val required = (discover(200 to build, 200 to requiredMetadata) as Discovery.Found).endpoints
+        assertTrue(required.acceptsIssuer(emptyList()))
+    }
+
+    @Test fun `names another HTTPS issuer without changing the session token origin`() {
+        val cases = listOf(
+            "https://other.example.com:8443" to "other.example.com:8443",
+            "https://coder.example.com:9443" to "coder.example.com:9443",
+            "https://other.example.com:8443/sign-in" to "other.example.com:8443",
+        )
+        for ((issuer, other) in cases) {
+            val foreign = localMetadata.replace(loopback, issuer)
+            val result = discover(200 to build, 200 to foreign) as Failed
+            assertEquals(Failed(Failure.OtherAddress, host, version, other = other), result)
+            assertEquals(deploymentOrigin(host), result.tokenOrigin)
+            assertEquals(Discovery.Attempt("GET /.well-known/oauth-authorization-server", "HTTP 200"), attempt)
+        }
+    }
+
+    @Test fun `keeps an HTTP issuer on the entered host as not a deployment`() {
+        val insecure = localMetadata.replace(loopback, "http://$host")
+        assertEquals(Failed(Failure.NotCoder, host, version), discover(200 to build, 200 to insecure))
+    }
+
     @Test fun `only one unambiguous loopback origin can supply the OAuth paths`() {
         for (other in listOf("localhost.example.com", "127.example.com", "127.0.0.256", "127.0.0", "other.example.com")) {
             val foreign = localMetadata.replace(loopback, "https://$other")
-            assertEquals(other, Failed(Failure.NotCoder, host, version), discover(200 to build, 200 to foreign))
+            assertEquals(other, Failed(Failure.OtherAddress, host, version, other = other), discover(200 to build, 200 to foreign))
         }
         for (invalid in listOf("https://$host", "http://127.0.0.1:3001", "http://user@127.0.0.1:3000",
             "$loopback/oauth2/tokens?query", "$loopback/oauth2/tokens#fragment")) {
