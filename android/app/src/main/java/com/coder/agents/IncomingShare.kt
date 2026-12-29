@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Process
+import android.os.storage.StorageManager
 import com.coder.agents.conversation.DraftFile
 import com.coder.agents.conversation.FileInfo
 import com.coder.agents.conversation.chatFileLimit
@@ -59,6 +60,7 @@ internal class IncomingShare(val text: String, private val uris: List<Uri>, val 
     suspend fun files(context: Context): List<DraftFile>? = withContext(Dispatchers.IO) {
         val copies = mutableListOf<DraftFile>()
         val directory = sharedFiles(context)
+        val storage = context.getSystemService(StorageManager::class.java)
         var copied = 0L
         var done = false
         try {
@@ -68,7 +70,7 @@ internal class IncomingShare(val text: String, private val uris: List<Uri>, val 
                 if (uri.authority?.startsWith(context.packageName) == true) return@withContext null
                 val permission = context.checkUriPermission(uri, Process.myPid(), Process.myUid(), Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 if (permission != PackageManager.PERMISSION_GRANTED) return@withContext null
-                val (draft, bytes) = AttachmentFile(context.contentResolver, uri).copyInto(directory, copied)
+                val (draft, bytes) = AttachmentFile(context.contentResolver, uri).copyInto(directory, copied, storage)
                 copied += bytes
                 copies += draft
             }
@@ -96,13 +98,19 @@ internal fun discardOldShares(context: Context) {
     workspaceShareDirectory(context).deleteRecursively()
 }
 
-private suspend fun AttachmentFile.copyInto(directory: File, before: Long): Pair<DraftFile, Long> {
+private suspend fun AttachmentFile.copyInto(
+    directory: File,
+    before: Long,
+    storage: StorageManager,
+): Pair<DraftFile, Long> {
     val info = describe()
     directory.mkdirs()
     val file = File(directory, UUID.randomUUID().toString())
     try {
         val copied = open().use { input -> file.outputStream().use { output ->
-            copyShared(input, output, before) { directory.usableSpace }
+            copyShared(input, output, before) {
+                storage.getAllocatableBytes(storage.getUuidForPath(directory))
+            }
         } }
         val shared = SharedFile(file, info.copy(size = file.length()))
         // A picture that a chat does not take becomes one that it does, not a file for the workspace.
