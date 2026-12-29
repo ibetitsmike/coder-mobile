@@ -9,6 +9,8 @@ public struct AutomationsService: Sendable {
     public var setEnabled: @Sendable (AutomationRef, Bool) async throws -> Automation
     public var run: @Sendable (AutomationRef) async throws -> AutomationRun
     public var delete: @Sendable (AutomationRef) async throws -> Void
+    public var create: @Sendable (_ organizationID: String, [String: JSONValue]) async throws -> Automation
+    public var edit: @Sendable (AutomationRef, [String: JSONValue]) async throws -> Automation
     public var modelName: @Sendable (_ organizationID: String, _ modelID: String) async throws -> String?
     public var projectName: @Sendable (_ projectID: String) async throws -> String?
 
@@ -20,6 +22,8 @@ public struct AutomationsService: Sendable {
         setEnabled: @escaping @Sendable (AutomationRef, Bool) async throws -> Automation,
         run: @escaping @Sendable (AutomationRef) async throws -> AutomationRun,
         delete: @escaping @Sendable (AutomationRef) async throws -> Void,
+        create: @escaping @Sendable (String, [String: JSONValue]) async throws -> Automation,
+        edit: @escaping @Sendable (AutomationRef, [String: JSONValue]) async throws -> Automation,
         modelName: @escaping @Sendable (String, String) async throws -> String?,
         projectName: @escaping @Sendable (String) async throws -> String?
     ) {
@@ -30,6 +34,8 @@ public struct AutomationsService: Sendable {
         self.setEnabled = setEnabled
         self.run = run
         self.delete = delete
+        self.create = create
+        self.edit = edit
         self.modelName = modelName
         self.projectName = projectName
     }
@@ -55,6 +61,12 @@ public struct AutomationsService: Sendable {
             },
             delete: { ref in
                 _ = try await client.send(API.deleteAutomation(organizationID: ref.organizationID, id: ref.id))
+            },
+            create: { organizationID, body in
+                try await client.send(API.createAutomation(organizationID: organizationID, body: body))
+            },
+            edit: { ref, body in
+                try await client.send(API.editAutomation(organizationID: ref.organizationID, id: ref.id, body: body))
             },
             modelName: { organizationID, modelID in
                 let response = try await client.send(API.getChatModels(organizationID: organizationID))

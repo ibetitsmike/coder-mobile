@@ -84,7 +84,9 @@ public final class AutomationActs {
     private func rejected(
         _ automation: Automation, _ act: AutomationAct, _ error: APIError, status: Int
     ) async -> AutomationActResult {
-        if status == 403 { feed.forgetAccess(of: automation) }
+        if status == 403 {
+            feed.forgetAccess(ownerID: automation.ownerID, organizationID: automation.organizationID)
+        }
         let notDone = AutomationActResult.notDone(act, message: error.message, detail: error.detail)
         guard let found = try? await feed.service.find(automation.ref) else {
             return status == 404 ? .lost(act) : notDone

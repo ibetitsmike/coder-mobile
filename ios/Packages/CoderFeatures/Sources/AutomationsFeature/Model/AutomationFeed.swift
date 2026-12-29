@@ -137,8 +137,8 @@ public final class AutomationFeed {
         results[ref.organizationID] = result
     }
 
-    func forgetAccess(of automation: Automation) {
-        access[Self.accessKey(automation)] = nil
+    func forgetAccess(ownerID: String, organizationID: String) {
+        access["\(ownerID):\(organizationID)"] = nil
     }
 
     public func refresh() async {

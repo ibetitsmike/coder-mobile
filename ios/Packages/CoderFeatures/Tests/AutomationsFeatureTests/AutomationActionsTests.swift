@@ -66,6 +66,8 @@ private actor ActionServiceFake {
             setEnabled: { _, _ in throw URLError(.badServerResponse) },
             run: { _ in throw URLError(.badServerResponse) },
             delete: { _ in throw URLError(.badServerResponse) },
+            create: { _, _ in throw URLError(.badServerResponse) },
+            edit: { _, _ in throw URLError(.badServerResponse) },
             modelName: { _, _ in throw URLError(.badServerResponse) },
             projectName: { _ in throw URLError(.badServerResponse) }
         )

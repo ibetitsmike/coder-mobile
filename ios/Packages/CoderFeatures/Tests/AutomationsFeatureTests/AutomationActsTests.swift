@@ -71,6 +71,8 @@ private actor ActServiceFake {
             setEnabled: { ref, enabled in try await self.setEnabled(ref, enabled) },
             run: { ref in try await self.run(ref) },
             delete: { ref in try await self.delete(ref) },
+            create: { _, _ in throw URLError(.badServerResponse) },
+            edit: { _, _ in throw URLError(.badServerResponse) },
             modelName: { _, _ in throw URLError(.badServerResponse) },
             projectName: { _ in throw URLError(.badServerResponse) }
         )
