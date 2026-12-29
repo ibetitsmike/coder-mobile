@@ -422,7 +422,38 @@ follow `ForkBashTool.tsx` and `forkBashRenderData.ts` in ibetitsmike/coder:
 - A client tool can also be named `bash`. Without a `command` string, or
   without a `description` once it ended, it keeps the generic card.
 - A tool that runs through `bash`, such as `coder tool edit_files`, has no card
-  of its own yet, so its diff does not show.
+  of its own yet, so its diff does not show. A question and a plan do.
+
+#### Questions and plans that an agent sends through `bash` (2026-12-30)
+
+The server keeps a journal of the calls that a `bash` command made. The apps
+follow `forkNestedTools.ts` and `askUserQuestionState.ts` in ibetitsmike/coder
+(issue #367). `shared/fixtures/chat-nested-calls` has the cases.
+
+- **When the apps read it:** for a `bash` call that ended without an error and
+  whose command names `ask_user_question` or `propose_plan`. The server runs
+  these two only as the one command of a call, and the journal has the outcome
+  before the call has its result. So there is no stream, and a chat without such
+  a call sends no request. A 403 or 404 means that the server has no journal,
+  and then nothing changes and nothing is said.
+- **What counts:** the journal decides, not the command. The call has the same
+  message and the same call ID as the `bash` call, its tool is the server's own,
+  and it completed. The copy with the highest `seq` wins. The `bash` call has
+  the same result, so a result that the journal dropped comes from there. When a
+  policy changed the input and the original is gone, nothing shows.
+- **Then it is a question or a plan like any other:** card, "Needs you", alerts,
+  answers from an alert and voice mode.
+- **Async questions:** the server marks a question that does not stop the agent
+  with `async`. It can be answered while the agent works. The answer starts with
+  the line `Answer to ask_user_question call <id>:`, with the ID of the inner
+  call, and the chat does not show that line. Another message leaves the question
+  open; a newer question or clearing the context closes it. This also applies to
+  questions that did not come through `bash`.
+- **Secret questions:** with `secret` set, or with `[REDACTED]` in its place, the
+  apps show the question and say to answer it on the web. They send no answer
+  from the card, an alert or voice mode, because it would be a chat message.
+- **`fork_activity.waits_for_answer`** on an idle chat means "Needs you" in the
+  list, the widget and the alerts, without reading its messages.
 
 ### O18 A pasted session token is the backup sign-in (2026-12-29)
 
