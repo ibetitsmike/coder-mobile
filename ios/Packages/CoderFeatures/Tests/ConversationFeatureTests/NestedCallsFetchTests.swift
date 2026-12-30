@@ -341,6 +341,35 @@ struct NestedCallsFetchTests {
         #expect(recorder.ids == [2])
     }
 
+    @Test func pendingInputHidesAnAsyncQuestionWithAQueuedAnswer() async throws {
+        let chat = try nestedFetchChat()
+        let messages = [
+            nestedFetchUser(), nestedFetchBash(2), nestedFetchResult(3),
+            nestedFetchUser(4), nestedFetchMessage(5, .assistant, [.text(ChatTextPart(text: "Done."))]),
+        ]
+        let service = nestedFetchService(chat: chat, messages: messages, fetch: { _ in
+            .init(calls: [nestedFetchCall(
+                input: nestedFetchQuestionInput, result: nestedFetchTextResult(nestedFetchAsyncQuestion)
+            )])
+        })
+        let queued = ChatQueuedMessage(
+            id: 1, chatID: "c",
+            content: [.text(ChatTextPart(text: asyncAnswerPrefix(nestedFetchRequestID) + "Postgres"))],
+            busyBehavior: .queue, createdAt: Timestamp(date: Date())
+        )
+        var page = ChatMessagesResponse(
+            messages: Array(messages.reversed()), queuedMessages: [queued], hasMore: false
+        )
+        #expect(try await service.pendingInput(in: page) == nil)
+        page.queuedMessages = []
+        guard case .question(let asked)? = try await service.pendingInput(in: page) else {
+            Issue.record("no question")
+            return
+        }
+        #expect(asked.toolID == nestedFetchRequestID)
+        #expect(asked.isAsync)
+    }
+
     @Test func aNewerNestedQuestionPreventsAnOlderRequest() async throws {
         let newerRequestID = "66666666-6666-4666-8666-666666666666"
         let recorder = NestedFetchRecorder()

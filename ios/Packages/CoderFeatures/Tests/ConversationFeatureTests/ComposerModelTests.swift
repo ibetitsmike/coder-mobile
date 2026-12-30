@@ -477,6 +477,18 @@ func textBody(_ text: String, model: String = glmID, busy: String? = nil, planMo
         #expect(!fixture.composer.canEditAnswer(to: form))
     }
 
+    @Test func aQueuedAsyncAnswerDisablesEditingUntilTheQueueDropsIt() async throws {
+        let fixture = try ComposerFixture(queued: [queuedRow(1, asyncAnswerPrefix("question") + "Postgres")])
+        try await fixture.start()
+        defer { fixture.stop() }
+        var form = question
+        form.isAsync = true
+        #expect(!fixture.composer.canEditAnswer(to: form))
+        let store = try #require(fixture.conversation.store)
+        store.batch { $0.setQueuedMessages([]) }
+        #expect(fixture.composer.canEditAnswer(to: form))
+    }
+
     @Test func aSpokenMessageIsSentAsATurnAndLeavesTheDraft() async throws {
         let fixture = try ComposerFixture()
         try await fixture.start()

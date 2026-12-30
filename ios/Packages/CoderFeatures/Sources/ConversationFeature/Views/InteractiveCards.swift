@@ -57,7 +57,7 @@ struct AskUserQuestionCard: View {
     }
 
     private var answers: [QuestionAnswer?] { form.questions.map { chosen[$0] ?? defaultAnswer($0) } }
-    private var responseText: String? { form.previousResponseText ?? submittedText }
+    private var responseText: String? { form.previousResponseText ?? composer?.queuedAnswer(to: form) ?? submittedText }
     private var showsAnswered: Bool { form.status == .completed && responseText != nil }
 
     private var isInteractive: Bool {
@@ -72,6 +72,14 @@ struct AskUserQuestionCard: View {
     }
 
     var body: some View {
+        Group { askUserQuestionBody }
+        .onChange(of: composer?.queuedAnswer(to: form)) { old, new in
+            if old != nil, new == nil { submittedText = nil }
+        }
+    }
+
+    @ViewBuilder
+    private var askUserQuestionBody: some View {
         if let pinnedLimit {
             if isInteractive {
                 pinnedForm(limit: pinnedLimit)

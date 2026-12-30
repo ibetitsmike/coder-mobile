@@ -66,4 +66,13 @@ import Testing
         #expect(info.previewParts == [.skill(source: .org, name: "release-notes"), .text("Also add a changelog entry")])
         #expect(queuedMessagePreviewText(info) == "/org/release-notes Also add a changelog entry")
     }
+
+    @Test func queuedAsyncAnswerPreviewOmitsTheProtocolLine() {
+        let message = ChatQueuedMessage(
+            id: 1, chatID: "c",
+            content: [.text(ChatTextPart(text: asyncAnswerPrefix("q") + "Use Postgres"))],
+            busyBehavior: .queue, createdAt: Timestamp(date: Date())
+        )
+        #expect(queuedMessagePreviewText(QueuedMessageInfo(message)) == "Use Postgres")
+    }
 }

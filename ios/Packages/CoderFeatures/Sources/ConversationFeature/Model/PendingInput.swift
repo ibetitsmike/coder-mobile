@@ -39,12 +39,20 @@ extension ConversationService {
     /// stream, which would mark the chat read (docs/05 point 11).
     public func fetchPendingInput() async throws -> PendingInput? {
         let page = try await fetchMessagesPage(beforeID: nil, fetch: fetchMessages)
-        return try await pendingInput(in: Array(page.messages.reversed()))
+        return try await pendingInput(in: page)
     }
 
-    /// `messages` are oldest first.
-    public func pendingInput(in messages: [ChatMessage]) async throws -> PendingInput? {
-        guard let fetch = fetchNestedCalls else { return ConversationFeature.pendingInput(messages) }
+    /// `page.messages` are newest first, as the server sends them.
+    public func pendingInput(in page: ChatMessagesResponse) async throws -> PendingInput? {
+        let messages = Array(page.messages.reversed())
+        let withoutQueuedAnswer = { (pending: PendingInput?) -> PendingInput? in
+            guard case .question(let question)? = pending, question.isAsync,
+                  queuedAnswer(to: question.toolID, in: page.queuedMessages) != nil else { return pending }
+            return nil
+        }
+        guard let fetch = fetchNestedCalls else {
+            return withoutQueuedAnswer(ConversationFeature.pendingInput(messages))
+        }
         let entries = parseMessagesWithMergedTools(messages)
         let lastUser = entries.lastIndex { $0.message.role == .user }
         let start = lastUser.map { $0 + 1 } ?? entries.startIndex
@@ -60,7 +68,7 @@ extension ConversationService {
             nestedCalls.append(contentsOf: calls)
         }
         let pending = ConversationFeature.pendingInput(messages, nestedCalls: nestedCalls)
-        guard pending == nil, !answeredNil, let lastUser else { return pending }
+        guard pending == nil, !answeredNil, let lastUser else { return withoutQueuedAnswer(pending) }
         var requests = 0
         // A command can name the tool without calling it; this bounds the requests.
         for call in nestedInputCalls(entries[..<lastUser]) {
@@ -70,6 +78,6 @@ extension ConversationService {
             nestedCalls.append(contentsOf: calls)
             if calls.contains(where: { $0.toolID == "builtin:ask_user_question" && $0.state == "completed" }) { break }
         }
-        return ConversationFeature.pendingInput(messages, nestedCalls: nestedCalls)
+        return withoutQueuedAnswer(ConversationFeature.pendingInput(messages, nestedCalls: nestedCalls))
     }
 }

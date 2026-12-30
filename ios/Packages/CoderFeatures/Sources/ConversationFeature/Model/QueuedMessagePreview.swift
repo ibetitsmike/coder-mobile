@@ -14,15 +14,17 @@ struct QueuedMessageInfo: Hashable, Sendable {
     var hookNotices: [String] = []
 
     init(_ message: ChatQueuedMessage) {
-        for part in message.content {
+        for (index, part) in message.content.enumerated() {
             switch part {
             case .file, .workspaceFileReference:
                 attachmentCount += 1
             case .text(let text):
+                let value = index == 0 && (text.origin == nil || text.origin == "user")
+                    ? parseAsyncAnswer(text.text)?.body ?? text.text : text.text
                 // A blank line after a chip still ends the preview's first line.
-                if !text.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                    || (!previewParts.isEmpty && text.text.contains("\n")) {
-                    previewParts.append(.text(text.text))
+                if !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    || (!previewParts.isEmpty && value.contains("\n")) {
+                    previewParts.append(.text(value))
                 }
             case .skillInvocation(let skill):
                 previewParts.append(.skill(source: skill.skillSource, name: skill.skillName))

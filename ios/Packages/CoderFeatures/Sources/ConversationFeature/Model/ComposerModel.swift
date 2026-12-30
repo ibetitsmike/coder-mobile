@@ -737,8 +737,14 @@ public final class ComposerModel {
     /// `AgentChatPageView.tsx:268`).
     public var canSubmitChatTurn: Bool { !isInputDisabled && !isSubmissionPending }
 
+    func queuedAnswer(to form: QuestionForm) -> String? {
+        guard form.isAsync else { return nil }
+        return ConversationFeature.queuedAnswer(to: form.toolID, in: queuedMessages)
+    }
+
     func canEditAnswer(to form: QuestionForm) -> Bool {
         form.status == .completed && form.isOpen && form.previousResponseText == nil && !isInputDisabled && !form.isSecret
+            && queuedAnswer(to: form) == nil
     }
 
     /// `canSend` (`AgentChatInput.tsx:778-784`).

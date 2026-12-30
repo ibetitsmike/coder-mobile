@@ -1,3 +1,4 @@
+import CoderModels
 import Foundation
 
 /// The model and the server read it, so it is not localized.
@@ -20,6 +21,17 @@ func parseAsyncAnswer(_ text: String) -> (toolID: String, body: String)? {
     guard !id.isEmpty else { return nil }
     let bodyStart = rest.index(after: lineEnd)
     return (toolID: String(id), body: String(rest[bodyStart...]))
+}
+
+func queuedAnswer(to toolID: String, in queued: [ChatQueuedMessage]) -> String? {
+    for message in queued {
+        guard !isPendingRowID(message.id),
+              case .text(let part)? = message.content.first,
+              part.origin == nil || part.origin == "user",
+              let answer = parseAsyncAnswer(part.text), answer.toolID == toolID else { continue }
+        return answer.body
+    }
+    return nil
 }
 
 public func answerMessage(_ text: String, toolID: String, isAsync: Bool) -> String {

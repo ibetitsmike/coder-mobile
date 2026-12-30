@@ -35,6 +35,13 @@ private func asyncTestControl(_ id: String, name: String) -> MergedTool {
     MergedTool(id: id, name: name, status: .completed)
 }
 
+private func asyncTestQueued(_ id: Int64, content: [ChatMessagePart]) -> ChatQueuedMessage {
+    ChatQueuedMessage(
+        id: id, chatID: "c", content: content, busyBehavior: .queue,
+        createdAt: Timestamp(date: Date(timeIntervalSince1970: Double(id)))
+    )
+}
+
 private struct NestedCallFixture: Decodable {
     struct OpenQuestion: Decodable {
         let id: String
@@ -114,6 +121,24 @@ private struct NestedCallFixture: Decodable {
     @Test func parseAsyncAnswerKeepsSeveralBodyLines() throws {
         let answer = try #require(parseAsyncAnswer("Answer to ask_user_question call q-1:\nfirst\nsecond\n"))
         #expect(answer.body == "first\nsecond\n")
+    }
+
+    @Test func queuedAnswerFindsOnlyConfirmedUserAnswers() {
+        let answer = asyncAnswerPrefix("q") + "Use Postgres"
+        for origin in [nil, "user"] {
+            let row = asyncTestQueued(1, content: [.text(ChatTextPart(text: answer, origin: origin))])
+            #expect(queuedAnswer(to: "q", in: [row]) == "Use Postgres")
+        }
+        let other = asyncTestQueued(2, content: [.text(ChatTextPart(text: asyncAnswerPrefix("other") + "No"))])
+        #expect(queuedAnswer(to: "q", in: [other]) == nil)
+        let agent = asyncTestQueued(3, content: [.text(ChatTextPart(text: answer, origin: "agent"))])
+        #expect(queuedAnswer(to: "q", in: [agent]) == nil)
+        let pending = asyncTestQueued(maxSafeInteger, content: [.text(ChatTextPart(text: answer))])
+        #expect(queuedAnswer(to: "q", in: [pending]) == nil)
+        let noTextFirst = asyncTestQueued(4, content: [
+            .reasoning(ChatReasoningPart(text: "thinking")), .text(ChatTextPart(text: answer)),
+        ])
+        #expect(queuedAnswer(to: "q", in: [noTextFirst]) == nil)
     }
 }
 
