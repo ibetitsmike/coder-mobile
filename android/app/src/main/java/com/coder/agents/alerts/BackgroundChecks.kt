@@ -189,7 +189,8 @@ internal class BackgroundChecks(private val context: Context, val account: Accou
 
     private fun current() = AlertReceiver.active?.background?.takeIf { it.account === account } ?: this
 
-    private fun activeChatAlert(chat: String): Boolean = routes.token(chat)?.let(notifications::active) != null
+    private fun activeChatAlert(chat: String): Boolean = notifications.activeChatAlert(chat) != null ||
+        routes.token(chat)?.let(notifications::active) != null
 
     private fun publish(
         chats: List<ChatSummary>?,
@@ -249,6 +250,7 @@ internal class BackgroundChecks(private val context: Context, val account: Accou
         }
         save()
         for (alert in posted) {
+            if (alert is ChatAlert && AlertReceiver.active == null) notifications.cancelChatAlert(alert.id)
             routes.remember(alert, notifications::cancelBackground)
             try {
                 notifications.postBackground(alert, prefs.getBoolean(appLockKey, false))

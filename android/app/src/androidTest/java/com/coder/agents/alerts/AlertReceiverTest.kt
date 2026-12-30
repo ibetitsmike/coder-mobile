@@ -39,6 +39,7 @@ import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 
@@ -192,6 +193,42 @@ class AlertReceiverTest {
         awaitAlert(1) { it.tag != tag && it.notification.deleteIntent != null }
         val redrawn = awaitAlert(1, tag) { text(it.notification) == failed }
         assertEquals(failed, text(redrawn.notification))
+    }
+
+    @Test fun activeChatAlertFindsOnlyQuestionAlerts() = runBlocking {
+        if (!manager.areNotificationsEnabled()) return@runBlocking
+        val notifications = AlertNotifications(context, account.host, account)
+        val appAlert = questionAlert()
+        val checkAlert = appAlert.copy(key = UUID.randomUUID().toString())
+        val finishedAlert = appAlert.copy(
+            turn = appAlert.turn.copy(status = ChatStatus.Waiting, kind = NotificationKind.Finishes),
+            question = null,
+        )
+        try {
+            withContext(Dispatchers.Main) { notifications.postBackground(checkAlert, locked = false) }
+            val check = awaitAlert(3, checkAlert.key)
+            assertEquals(chatAlertKey(checkAlert.id), check.notification.extras.getString(alertChatKeyExtra))
+            assertEquals(check.tag, notifications.activeChatAlert(appAlert.id)?.tag)
+            manager.cancel(checkAlert.key, 3)
+            awaitGone(3, checkAlert.key)
+            awaitNotificationQuota()
+            withContext(Dispatchers.Main) {
+                notifications.update(listOf(appAlert), locked = false, changed = appAlert)
+            }
+            val app = awaitAlert(1, appAlert.tag)
+            assertEquals(chatAlertKey(appAlert.id), app.notification.extras.getString(alertChatKeyExtra))
+            assertEquals(app.tag, notifications.activeChatAlert(appAlert.id)?.tag)
+            awaitNotificationQuota()
+            withContext(Dispatchers.Main) {
+                notifications.update(listOf(finishedAlert), locked = false, changed = finishedAlert)
+            }
+            awaitAlert(1, finishedAlert.tag)
+            assertNull(notifications.activeChatAlert(appAlert.id))
+        } finally {
+            manager.cancel(appAlert.tag, 1)
+            manager.cancel(checkAlert.key, 3)
+            manager.cancel(2)
+        }
     }
 
     @Test fun checkAlertUsesDetachedActionsWhileRunning() = runBlocking {

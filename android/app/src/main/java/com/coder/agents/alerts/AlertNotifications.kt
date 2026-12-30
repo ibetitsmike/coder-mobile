@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.os.Bundle
 import android.service.notification.StatusBarNotification
 import android.text.format.DateFormat
 import androidx.core.app.NotificationCompat
@@ -25,6 +26,7 @@ import java.util.UUID
 
 internal const val alertAccountExtra = "alert_account"
 internal const val alertChatExtra = "alert_chat"
+internal const val alertChatKeyExtra = "alert_chat_key"
 internal const val alertWorkspaceExtra = "alert_workspace"
 internal const val alertBuildExtra = "alert_build"
 internal const val alertTagExtra = "alert_tag"
@@ -206,13 +208,31 @@ internal class AlertNotifications(
         else -> body
     }
 
-    private fun builder(alert: Alert) = NotificationCompat.Builder(context, alert.kind.key)
-        .setSmallIcon(R.drawable.ic_notification)
+    private fun builder(alert: Alert) = NotificationCompat.Builder(context, alert.kind.key).apply {
+        if (alert is ChatAlert) {
+            addExtras(Bundle().apply { putString(alertChatKeyExtra, chatAlertKey(alert.id)) })
+        }
+    }.setSmallIcon(R.drawable.ic_notification)
         .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
         .setOnlyAlertOnce(true)
         .setAllowSystemGeneratedContextualActions(false)
         .setGroup(group.takeIf { grouped })
         .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
+
+    fun activeChatAlert(chat: String): StatusBarNotification? = manager.activeNotifications.firstOrNull {
+        (it.id == 1 || it.id == 3) && it.notification.channelId == NotificationKind.NeedsYou.key &&
+            it.notification.extras.getString(alertChatKeyExtra) == chatAlertKey(chat)
+    }
+
+    fun cancelChatAlert(chat: String) {
+        val active = manager.activeNotifications
+        val cancelled = active.filter {
+            it.id == 1 && it.notification.extras.getString(alertChatKeyExtra) == chatAlertKey(chat)
+        }
+        if (cancelled.isEmpty()) return
+        cancelled.forEach { manager.cancel(it.tag, it.id) }
+        cancelSummaryIfLast(active.count { it.id == 1 } - cancelled.size)
+    }
 
     fun update(alerts: Collection<Alert>, locked: Boolean, changed: Alert? = null, watchedUntil: Instant? = null) {
         val wasGrouped = grouped
