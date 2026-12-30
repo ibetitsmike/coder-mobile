@@ -1,9 +1,9 @@
 package com.coder.agents.workspaces
 
 import com.coder.agents.wire.nilUuid
+import com.coder.agents.wire.partTime
 import com.coder.agents.wire.validResourceId
 import java.time.Instant
-import java.time.format.DateTimeParseException
 import org.json.JSONException
 import org.json.JSONObject
 
@@ -173,11 +173,7 @@ internal fun validWorkspaceId(value: String) = validResourceId(value) && value !
 
 internal fun JSONObject.id(key: String) = string(key)?.takeIf(::validWorkspaceId) ?: throw JSONException("Invalid $key")
 
-internal fun JSONObject.time(key: String): Instant? = try {
-    string(key)?.let(Instant::parse)
-} catch (_: DateTimeParseException) {
-    null
-}
+internal fun JSONObject.time(key: String): Instant? = partTime(key)
 
 // The old reason does not explain the new stop time.
 internal fun Workspace.withDeadline(deadline: Instant?) = copy(build = build.copy(deadline = deadline, deadlineChange = null))

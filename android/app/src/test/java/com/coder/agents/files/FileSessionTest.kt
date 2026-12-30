@@ -313,6 +313,132 @@ class FileSessionTest {
         files.close()
     }
 
+    @Test fun `an incomplete line over four mebibytes fails a running request`() = runTest {
+        val socket = FakeFileSocket()
+        val files = session(socket, this)
+        startReady(files, socket)
+        val asking = async {
+            try {
+                files.ask("read", "/tmp".encodeUtf8(), "1", "0")
+                null
+            } catch (e: IOException) {
+                e
+            }
+        }
+        runCurrent()
+        val frame = ByteArray(64 * 1024) { 'x'.code.toByte() }.toByteString()
+        repeat(65) {
+            socket.bytes(frame)
+            runCurrent()
+        }
+        runCurrent()
+        assertTrue(socket.cancellations > 0)
+        assertTrue(asking.await() is IOException)
+        assertTrue(files.closed)
+    }
+
+    @Test fun `an incomplete line over four mebibytes fails startup`() = runTest {
+        val socket = FakeFileSocket()
+        val files = session(socket, this)
+        val starting = async {
+            try {
+                files.start()
+                null
+            } catch (e: IOException) {
+                e
+            }
+        }
+        runCurrent()
+        socket.open()
+        runCurrent()
+        val frame = ByteArray(64 * 1024) { 'x'.code.toByte() }.toByteString()
+        repeat(65) {
+            socket.bytes(frame)
+            runCurrent()
+        }
+        runCurrent()
+        assertTrue(socket.cancellations > 0)
+        assertTrue(starting.await() is IOException)
+        assertTrue(files.closed)
+    }
+
+    @Test fun `an answer over eight mebibytes of values ends the request`() = runTest {
+        val socket = FakeFileSocket()
+        val files = session(socket, this)
+        startReady(files, socket)
+        val asking = async {
+            try {
+                files.ask("ls", "/work".encodeUtf8())
+                null
+            } catch (e: IOException) {
+                e
+            }
+        }
+        runCurrent()
+        val value = "x".repeat(85 * 1024)
+        val lines = buildString {
+            repeat(100) { index -> append("$nonce-1 key$index $value\n") }
+        }
+        socket.bytes(lines)
+        runCurrent()
+        assertTrue(socket.cancellations > 0)
+        assertTrue(asking.await() is IOException)
+        assertTrue(files.closed)
+    }
+
+    @Test fun `an answer with too many fields ends the request`() = runTest {
+        val socket = FakeFileSocket()
+        val files = session(socket, this)
+        startReady(files, socket)
+        val asking = async {
+            try {
+                files.ask("ls", "/work".encodeUtf8())
+                null
+            } catch (e: IOException) {
+                e
+            }
+        }
+        runCurrent()
+        val lines = buildString {
+            repeat(101) { index -> append("$nonce-1 key$index\n") }
+        }
+        socket.bytes(lines)
+        runCurrent()
+        assertTrue(socket.cancellations > 0)
+        assertTrue(asking.await() is IOException)
+        assertTrue(files.closed)
+    }
+
+    @Test fun `an answer with one hundred fields still arrives`() = runTest {
+        val socket = FakeFileSocket()
+        val files = session(socket, this)
+        startReady(files, socket)
+        val asking = async { files.ask("ls", "/work".encodeUtf8()) }
+        runCurrent()
+        val lines = buildString {
+            repeat(100) { index -> append("$nonce-1 key$index\n") }
+            append("$nonce-1 end ok \n")
+        }
+        socket.bytes(lines)
+        runCurrent()
+        assertEquals(FileEnd.Ok, asking.await().end)
+        files.close()
+    }
+
+    @Test fun `an answer line of three mebibytes still arrives`() = runTest {
+        val socket = FakeFileSocket()
+        val files = session(socket, this)
+        startReady(files, socket)
+        val asking = async { files.ask("sum", "/work".encodeUtf8()) }
+        runCurrent()
+        val value = "x".repeat(3 * 1024 * 1024)
+        socket.bytes("$nonce-1 sum $value\n")
+        socket.bytes("$nonce-1 end ok \n")
+        runCurrent()
+        assertEquals(value, asking.await().sum)
+        files.close()
+    }
+
     @Test fun `a second caller waits for the first end`() = runTest {
         val socket = FakeFileSocket()
         val files = session(socket, this)
