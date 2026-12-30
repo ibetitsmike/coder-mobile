@@ -424,7 +424,8 @@ public final class NewChatModel {
     public var pickerWorkspaces: [Workspace] { workspaces ?? [] }
 
     public func isWorkspaceSelectable(_ workspace: Workspace) -> Bool {
-        workspace.id == selectedWorkspaceID || !showsOrganizations || workspace.organizationID == effectiveOrganization?.id
+        !showsOrganizations || workspace.organizationID == effectiveOrganization?.id
+            || workspace.id == storedWorkspaceID && selectedWorkspaceID != nil
     }
 
     /// The organization a workspace created for the draft must be in; nil when
@@ -439,7 +440,10 @@ public final class NewChatModel {
         return nil
     }
 
-    public var selectedWorkspace: Workspace? { workspaceOptions.first { $0.id == selectedWorkspaceID } }
+    public var selectedWorkspace: Workspace? {
+        guard let storedWorkspaceID else { return nil }
+        return workspaceOptions.first { $0.id == storedWorkspaceID }
+    }
 
     var isWorkspaceValidationPending: Bool { storedWorkspaceID != nil && isWorkspacesLoading }
 
