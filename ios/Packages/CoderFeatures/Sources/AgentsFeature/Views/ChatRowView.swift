@@ -155,8 +155,9 @@ struct ChatRowView: View {
 
     @ViewBuilder
     private func subtitleText(_ content: ChatRowContent, tag: String?) -> some View {
-        if tag != nil || content.pullRequest != nil || content.subtitle != nil {
+        if tag != nil || content.pullRequest != nil || content.subtitle != nil || content.showsQuestion {
             HStack(spacing: CoderMetrics.space4) {
+                if content.showsQuestion { OpenQuestionGlyph() }
                 if let tag {
                     // The tag stops at 140 pt, so the subtitle keeps room.
                     CappedWidth(maxWidth: 140) { ProjectTag(name: tag) }
@@ -183,16 +184,13 @@ struct ChatRowView: View {
                 title(content)
                 Spacer(minLength: 0)
                 sharedIcon(content)
+                if needsYou(content), content.showsUnreadDot { marker(content) }
                 time
             }
             HStack(spacing: CoderMetrics.space8) {
                 subtitleLine(content)
                 Spacer(minLength: 0)
-                if content.showsUnreadDot {
-                    unreadDot
-                } else if !movesDiffStat(content), let diffStat = content.diffStat {
-                    DiffStatText(additions: diffStat.additions, deletions: diffStat.deletions)
-                }
+                if needsYou(content) { NeedsYouBadge() } else { marker(content) }
             }
             if movesDiffStat(content), let diffStat = content.diffStat {
                 DiffStatText(additions: diffStat.additions, deletions: diffStat.deletions)
@@ -200,9 +198,12 @@ struct ChatRowView: View {
         }
     }
 
+    private func needsYou(_ content: ChatRowContent) -> Bool { content.status == .requiresAction }
+
     /// At accessibility sizes the title has the row's width, and
     /// the time and the dot go beside the subtitle. Beside the title they
     /// left it a column that broke "workspace" inside the word.
+    /// The badge has its own line too.
     private func accessibilityLines(_ content: ChatRowContent) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             title(content)
@@ -212,6 +213,7 @@ struct ChatRowView: View {
                 Spacer(minLength: 0)
                 trailingColumn(content)
             }
+            if needsYou(content) { NeedsYouBadge() }
             if movesDiffStat(content), let diffStat = content.diffStat {
                 DiffStatText(additions: diffStat.additions, deletions: diffStat.deletions)
             }
@@ -224,31 +226,38 @@ struct ChatRowView: View {
         dynamicTypeSize.isAccessibilitySize && !content.showsUnreadDot
     }
 
+    @ViewBuilder private func marker(_ content: ChatRowContent) -> some View {
+        if content.showsUnreadDot {
+            unreadDot
+        } else if !movesDiffStat(content), let diffStat = content.diffStat {
+            DiffStatText(additions: diffStat.additions, deletions: diffStat.deletions)
+        }
+    }
+
     /// Time on top; the unread dot or the diff stat under it (docs/12 D5),
     /// and the shared icon (docs/06 section 3.6).
     /// On the Duo closed the wider row puts them on one line: the diff stat,
     /// the time, then the unread dot (docs/11 "Duo closed versus iPhone").
     @ViewBuilder
     private func trailingColumn(_ content: ChatRowContent) -> some View {
+        let showsBadge = needsYou(content) && !dynamicTypeSize.isAccessibilitySize
         if isShortCompact {
             HStack(spacing: CoderMetrics.space12) {
                 sharedIcon(content)
-                if !content.showsUnreadDot, !movesDiffStat(content), let diffStat = content.diffStat {
-                    DiffStatText(additions: diffStat.additions, deletions: diffStat.deletions)
-                }
+                if !content.showsUnreadDot { marker(content) }
+                if showsBadge { NeedsYouBadge() }
                 time
                 if content.showsUnreadDot { unreadDot }
             }
         } else {
             VStack(alignment: .trailing, spacing: 5) {
-                time
+                HStack(spacing: 6) {
+                    if showsBadge { marker(content) }
+                    time
+                }
                 HStack(spacing: CoderMetrics.space4) {
                     sharedIcon(content)
-                    if content.showsUnreadDot {
-                        unreadDot
-                    } else if !movesDiffStat(content), let diffStat = content.diffStat {
-                        DiffStatText(additions: diffStat.additions, deletions: diffStat.deletions)
-                    }
+                    if showsBadge { NeedsYouBadge() } else { marker(content) }
                 }
             }
         }

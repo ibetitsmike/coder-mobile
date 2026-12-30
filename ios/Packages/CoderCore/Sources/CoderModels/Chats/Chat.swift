@@ -46,7 +46,7 @@ public struct Chat: Codable, Hashable, Sendable, Identifiable {
     public var warnings: [String]?
     public var clientType: ChatClientType
     public var inlineMCPServers: [InlineMCPServer]?
-    public var children: [Chat]
+    @NullAsEmpty public var children: [Chat]
 
     public struct ForkChatActivity: Codable, Hashable, Sendable {
         public var waitsForAnswer: Bool?
@@ -98,6 +98,17 @@ public struct Chat: Codable, Hashable, Sendable, Identifiable {
         case inlineMCPServers = "inline_mcp_servers"
         case children
     }
+}
+
+extension Chat {
+    /// The status for the user: an idle chat that waits for an answer needs them.
+    /// The server's status stays `status`.
+    public var shownStatus: ChatStatus {
+        status == .waiting && !archived && forkActivity?.waitsForAnswer == true ? .requiresAction : status
+    }
+
+    /// The agent goes on working while its question is open.
+    public var asksWhileWorking: Bool { (status == .running || status == .interrupting) && !archived && forkActivity?.waitsForAnswer == true }
 }
 
 /// `ChatError`: a terminal chat error in persisted chat state or the live stream.

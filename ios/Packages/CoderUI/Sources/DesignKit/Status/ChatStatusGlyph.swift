@@ -16,6 +16,7 @@ public struct ChatStatusAppearance: Equatable, Sendable {
         case spinner
         case checkmark
         case pause
+        case agents
         case triangle
     }
 
@@ -31,7 +32,7 @@ public struct ChatStatusAppearance: Equatable, Sendable {
         case .interrupting:
             self.init(label: DK.string("chat.status.interrupting"), glyph: .pause, color: CoderColor.warning)
         case .requiresAction:
-            self.init(label: DK.string("chat.status.requires_action"), glyph: .pause, color: CoderColor.warning)
+            self.init(label: DK.string("chat.status.requires_action"), glyph: .agents, color: CoderColor.contentPrimary)
         case .error:
             self.init(label: DK.string("chat.status.error"), glyph: .triangle, color: CoderColor.destructive)
         case .paused:
@@ -62,23 +63,53 @@ public struct ChatStatusGlyph: View {
     public var body: some View {
         let staleSpinner = isStatusStale && appearance.glyph == .spinner
         let displayedAppearance = staleSpinner ? ChatStatusAppearance(.waiting) : appearance
+        let accessibilityLabel = displayedAppearance.glyph == .agents ? DK.string("chat.status.needsYou") : displayedAppearance.label
         return Group {
             switch displayedAppearance.glyph {
             case .spinner: WorkingSpinner(color: displayedAppearance.color, size: size)
             case .checkmark: symbol("checkmark", color: displayedAppearance.color)
             case .pause: symbol("pause", color: displayedAppearance.color)
+            case .agents:
+                Image("coder.agents", bundle: .main).resizable().scaledToFit()
+                    .foregroundStyle(displayedAppearance.color).frame(width: size * 0.9, height: size * 0.9)
             case .triangle: symbol("exclamationmark.triangle", color: displayedAppearance.color)
             }
         }
         .frame(width: size, height: size)
         .accessibilityElement()
-        .accessibilityLabel(staleSpinner ? DK.string("chat.status.wasWorking") : displayedAppearance.label)
+        .accessibilityLabel(staleSpinner ? DK.string("chat.status.wasWorking") : accessibilityLabel)
     }
 
     private func symbol(_ name: String, color: Color) -> some View {
         Image(systemName: name)
             .font(.system(size: size * 0.8, weight: .regular))
             .foregroundStyle(color)
+    }
+}
+
+public struct NeedsYouBadge: View {
+    public init() {}
+
+    public var body: some View {
+        Text(DK.string("chat.status.needsYou"))
+            .coderTextStyle(.caption)
+            .foregroundStyle(CoderColor.warning)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 3)
+            .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(CoderColor.surfaceOrange))
+            .lineLimit(1).fixedSize()
+            // The status glyph says it.
+            .accessibilityHidden(true)
+    }
+}
+
+public struct OpenQuestionGlyph: View {
+    public init() {}
+    public var body: some View {
+        Image(systemName: "questionmark.bubble")
+            .font(.system(size: 13))
+            .foregroundStyle(CoderColor.contentSecondary)
+            .accessibilityLabel(DK.string("chat.status.asks"))
     }
 }
 

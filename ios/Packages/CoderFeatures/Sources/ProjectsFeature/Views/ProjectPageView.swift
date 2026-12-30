@@ -583,13 +583,15 @@ struct ProjectChatRow: View {
     var body: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: CoderMetrics.space12) {
-                ChatStatusGlyph(chat.status)
+                ChatStatusGlyph(chat.shownStatus)
+                if chat.asksWhileWorking { OpenQuestionGlyph() }
                 title.fixedSize(horizontal: true, vertical: false)
                 Spacer(minLength: 0)
                 metadata(avatarSize: 26)
             }
             HStack(spacing: CoderMetrics.space12) {
-                ChatStatusGlyph(chat.status)
+                ChatStatusGlyph(chat.shownStatus)
+                if chat.asksWhileWorking { OpenQuestionGlyph() }
                 VStack(alignment: .leading, spacing: CoderMetrics.space4) {
                     title
                     HStack(spacing: CoderMetrics.space8) { metadata(avatarSize: 20) }
@@ -610,6 +612,7 @@ struct ProjectChatRow: View {
     }
 
     @ViewBuilder private func metadata(avatarSize: CGFloat) -> some View {
+        if chat.shownStatus == .requiresAction { NeedsYouBadge() }
         if let indicator = PullRequestIndicator(diffStatus: chat.diffStatus) {
             PullRequestGlyph(indicator)
         }

@@ -142,6 +142,20 @@ struct ProjectsListSectionsTests {
         #expect(list.sections(for: .shared).flatMap(\.rows).map(\.id) == ["p-hers"])
     }
 
+    @Test("Loaded activity marks an idle chat waiting for an answer as needs attention")
+    func loadedActivityWaitingForAnswer() throws {
+        let cache = QueryCache(sleep: { _ in })
+        let projects = [try project("p-1", ownerID: Self.mine)]
+        cache.setData(.chatProjects, as: [ChatProject].self) { _ in projects }
+        var waiting = try chat("c-1", projectID: "p-1", status: "waiting")
+        waiting.forkActivity = try decodeJSON(Chat.ForkChatActivity.self, ["waits_for_answer": true])
+        let knownWaiting = waiting
+        let list = ProjectsListModel(
+            cache: cache, service: makeService(projects: projects), currentUserID: Self.mine, knownChats: { [knownWaiting] }
+        )
+        #expect(list.sections(for: .yours).flatMap(\.rows).map(\.activity) == [.needsAttention])
+    }
+
     @Test("Another summaries error shows the load error, and Retry loads both")
     func summariesError() async throws {
         final class Attempts: @unchecked Sendable {

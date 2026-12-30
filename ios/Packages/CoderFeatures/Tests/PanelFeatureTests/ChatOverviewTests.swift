@@ -160,6 +160,25 @@ struct ChatOverviewTests {
         #expect(result.subagentsTitle == "Subagents \u{00B7} 1 of 2 active")
     }
 
+    @Test func waitingForAnswerSubagentRequestsActionFirst() {
+        var waiting = child("a", "waiting")
+        waiting["fork_activity"] = ["waits_for_answer": true]
+        let chat = makeChat(extra: ["children": [waiting, child("b", "running")]])
+        #expect(overview(chat: chat).shownSubagents.map(\.id) == ["a", "b"])
+        let overridden = overview(chat: chat, overrides: ["a": .waiting])
+        #expect(overridden.subagents[0].status == .requiresAction)
+        #expect(overridden.shownSubagents.map(\.id) == ["a", "b"])
+    }
+
+    @Test func runningSubagentAppliesLiveStatusBeforeShownStatus() {
+        var running = child("a", "running")
+        running["fork_activity"] = ["waits_for_answer": true]
+        let chat = makeChat(extra: ["children": [running]])
+        #expect(overview(chat: chat, overrides: ["a": .waiting]).subagents[0].status == .requiresAction)
+        #expect(overview(chat: chat, overrides: ["a": .running]).subagents[0].status == .running)
+        #expect(overview(chat: chat).subagents[0].status == .running)
+    }
+
     @Test func allIdleSubagentsStillShowTheCount() {
         let result = overview(chat: makeChat(extra: ["children": [child("a", "waiting")]]))
         #expect(result.shownSubagents.map(\.id) == ["a"])

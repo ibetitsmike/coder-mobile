@@ -28,6 +28,12 @@ struct DesignKitTests {
         #expect(ChatStatusAppearance(.unknown("new")) == ChatStatusAppearance(.waiting))
     }
 
+    @Test("Chat status glyphs distinguish action required from paused")
+    func statusGlyphs() {
+        #expect(ChatStatusAppearance(.requiresAction).glyph == .agents)
+        #expect(ChatStatusAppearance(.paused).glyph == .pause)
+    }
+
     @Test("Pull request labels match ChatNodePRIcon and statusConfig")
     func prLabels() {
         #expect(PullRequestIndicator.open.accessibilityLabel == "Pull request open")

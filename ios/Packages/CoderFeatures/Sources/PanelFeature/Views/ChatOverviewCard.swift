@@ -156,6 +156,7 @@ struct InspectorOverview: View {
                 OverviewRow(
                     icon: .status(subagent.status),
                     label: subagent.title.isEmpty ? L10n.string("overview.untitledSubagent") : subagent.title,
+                    detail: subagent.status == .requiresAction ? AnyView(NeedsYouBadge()) : nil,
                     action: onOpenChat.map { open in { open(subagent.id) } }
                 )
                 .surfaceListRow()

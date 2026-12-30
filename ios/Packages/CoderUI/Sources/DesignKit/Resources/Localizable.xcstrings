@@ -12,6 +12,17 @@
         }
       }
     },
+    "chat.status.asks": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "has a question for you"
+          }
+        }
+      }
+    },
     "chat.status.error": {
       "extractionState": "manual",
       "localizations": {
@@ -30,6 +41,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Interrupting"
+          }
+        }
+      }
+    },
+    "chat.status.needsYou": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Needs you"
           }
         }
       }

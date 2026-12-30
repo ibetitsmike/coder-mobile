@@ -237,7 +237,7 @@ public final class ProjectsListModel {
         let chats = knownChats().filter { !$0.archived && $0.parentChatID == nil && $0.ownerID == currentUserID }
         let byProject = Dictionary(grouping: chats.filter { $0.projectID != nil }, by: { $0.projectID ?? "" })
         return byProject.mapValues { chats in
-            if chats.contains(where: { [.requiresAction, .error, .paused].contains($0.status) }) { return .needsAttention }
+            if chats.contains(where: { [.requiresAction, .error, .paused].contains($0.shownStatus) }) { return .needsAttention }
             if chats.contains(where: { $0.status == .running || $0.status == .interrupting }) { return .thinking }
             let unread = chats.filter(\.hasUnread).count
             return unread > 0 ? .unread(unread) : .read(chats.count)

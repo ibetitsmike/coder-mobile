@@ -1195,22 +1195,24 @@ struct WorkspaceChatRow: View {
         Group {
             if dynamicTypeSize.isAccessibilitySize {
                 HStack(alignment: .firstTextBaseline, spacing: CoderMetrics.space12) {
-                    ChatStatusGlyph(chat.status)
+                    ChatStatusGlyph(chat.shownStatus)
                     VStack(alignment: .leading, spacing: CoderMetrics.space4) {
                         title.fixedSize(horizontal: false, vertical: true)
                         summary?.fixedSize(horizontal: false, vertical: true)
+                        if chat.shownStatus == .requiresAction { NeedsYouBadge() }
                         diff
                     }
                     Spacer(minLength: 0)
                 }
             } else {
                 HStack(spacing: CoderMetrics.space12) {
-                    ChatStatusGlyph(chat.status)
+                    ChatStatusGlyph(chat.shownStatus)
                     VStack(alignment: .leading, spacing: 2) {
                         title.lineLimit(1)
                         summary?.lineLimit(1)
                     }
                     Spacer(minLength: 0)
+                    if chat.shownStatus == .requiresAction { NeedsYouBadge() }
                     diff
                 }
             }
