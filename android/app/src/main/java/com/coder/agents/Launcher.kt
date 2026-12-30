@@ -116,13 +116,19 @@ internal object Launcher {
     }
 
     suspend fun accountEnded(context: Context) {
-        if (SavedSessions.get(context).load().active != null) return
-        publication.withLock {
-            apply(context, null)
-            // An empty snapshot with a nonzero revision would make the next bind skip loading.
-            revision = 0L
+        // Account cleanup can cancel the worker that called this, so finish the UI cleanup regardless.
+        withContext(NonCancellable) {
+            runCatching {
+                if (SavedSessions.get(context).load().active == null) {
+                    publication.withLock {
+                        apply(context, null)
+                        // An empty snapshot with a nonzero revision would make the next bind skip loading.
+                        revision = 0L
+                    }
+                }
+            }
+            runCatching { AgentWidget().updateAll(context) }
         }
-        withContext(NonCancellable) { runCatching { AgentWidget().updateAll(context) } }
     }
 
     private suspend fun publish(context: Context, signedIn: SignedIn?) {

@@ -6,7 +6,6 @@ import android.content.Intent
 import android.content.SharedPreferences
 import androidx.compose.runtime.snapshotFlow
 import androidx.core.app.RemoteInput
-import com.coder.agents.Launcher
 import com.coder.agents.R
 import com.coder.agents.auth.Session
 import com.coder.agents.auth.SessionExpired
@@ -121,7 +120,6 @@ class AlertReceiver : BroadcastReceiver() {
         } catch (_: TimeoutCancellationException) {
             ActionResult.Failed
         } catch (_: SessionExpired) {
-            if (AlertReceiver.active == null) Launcher.accountEnded(context)
             ActionResult.Failed
         } catch (e: CancellationException) {
             throw e

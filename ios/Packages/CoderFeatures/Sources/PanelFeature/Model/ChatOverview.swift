@@ -67,7 +67,9 @@ public struct ChatOverview: Equatable, Sendable {
             .sorted { $0.root.localizedCompare($1.root) == .orderedAscending }
         branches = OverviewBranches(chat: chat)
         subagents = (chat?.children ?? []).map { child in
-            Subagent(id: child.id, title: child.title, status: statusOverrides[child.id] ?? child.status)
+            var child = child
+            child.status = statusOverrides[child.id] ?? child.status
+            return Subagent(id: child.id, title: child.title, status: child.shownStatus)
         }
         self.attachments = attachments
         self.attachmentsFailed = attachmentsFailed

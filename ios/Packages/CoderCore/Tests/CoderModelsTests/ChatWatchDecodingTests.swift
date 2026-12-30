@@ -77,6 +77,51 @@ struct ChatWatchDecodingTests {
         #expect(toolCalls[0].args == "{\"dir\":\"Packages\"}")
     }
 
+    @Test("fork_change decodes activity and allows it to be absent")
+    func forkChange() throws {
+        let emptyChat = """
+        {
+            "id":"00000000-0000-0000-0000-000000000000",
+            "organization_id":"00000000-0000-0000-0000-000000000000",
+            "owner_id":"00000000-0000-0000-0000-000000000000",
+            "last_model_config_id":"00000000-0000-0000-0000-000000000000",
+            "title":"",
+            "title_source":"",
+            "title_updated_at":"0001-01-01T00:00:00Z",
+            "status":"",
+            "last_turn_summary":null,
+            "summary":null,
+            "created_at":"0001-01-01T00:00:00Z",
+            "updated_at":"0001-01-01T00:00:00Z",
+            "archived":false,
+            "shared":false,
+            "pin_order":0,
+            "mcp_server_ids":null,
+            "labels":null,
+            "has_unread":false,
+            "client_type":"",
+            "children":null
+        }
+        """
+        let payload = """
+        {"kind":"fork_change","chat":\(emptyChat),"fork_change":{"chat_id":"root","root_chat_id":"root","facets":["activity"],"activity":[{"chat_id":"X","activity":{"active_subagents":0,"background_commands":0,"unanswered_questions":0,"waits_for_answer":true,"working":false,"active":false}}],"activity_read_at":"2026-01-01T00:00:00Z"}}
+        """
+        let event = try WireJSON.decoder.decode(ChatWatchEvent.self, from: Data(payload.utf8))
+        #expect(event.kind == .forkChange)
+        #expect(event.chat.children.isEmpty)
+        let updates = try #require(event.forkChange?.activity)
+        #expect(updates.count == 1)
+        #expect(updates[0].chatID == "X")
+        #expect(updates[0].activity.waitsForAnswer == true)
+
+        var object = try JSONDecoder().decode([String: JSONValue].self, from: Data(payload.utf8))
+        var forkChange = try #require(object["fork_change"]?.objectValue)
+        forkChange["activity"] = nil
+        object["fork_change"] = .object(forkChange)
+        let withoutActivity = try WireJSON.decoder.decode(ChatWatchEvent.self, from: JSONEncoder().encode(object))
+        #expect(withoutActivity.forkChange?.activity == nil)
+    }
+
     @Test("Known event kind raw values round trip")
     func enumRoundTrip() {
         for kind in ChatWatchEventKind.knownCases {

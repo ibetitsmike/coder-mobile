@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.coder.agents.Launcher
+import com.coder.agents.alerts.AlertReceiver
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
@@ -15,6 +17,7 @@ internal class SavedSessions(
     private val read: suspend () -> JSONObject?,
     private val write: suspend (JSONObject?) -> Unit,
     private val removed: suspend (Account) -> Unit,
+    private val ended: suspend () -> Unit = {},
 ) {
     private val file = Mutex()
     private val sessions = mutableMapOf<Account, Session>()
@@ -55,15 +58,26 @@ internal class SavedSessions(
         file.withLock { sessions.remove(session.account, session) }
     }
 
-    suspend fun remove(account: Account) = file.withLock {
-        if (account !in deployments.accounts) return@withLock write(deployments.encode())
-        val next = Deployments(deployments.active?.takeUnless { it === account }, deployments.others - account)
-        sessions.remove(account)
-        deployments = next
+    suspend fun remove(account: Account) {
+        var present = false
         try {
-            removed(account)
+            file.withLock {
+                if (account !in deployments.accounts) {
+                    write(deployments.encode())
+                    return@withLock
+                }
+                present = true
+                val next = Deployments(deployments.active?.takeUnless { it === account }, deployments.others - account)
+                sessions.remove(account)
+                deployments = next
+                try {
+                    removed(account)
+                } finally {
+                    write(next.encode())
+                }
+            }
         } finally {
-            write(next.encode())
+            if (present) ended()
         }
     }
 
@@ -75,9 +89,13 @@ internal class SavedSessions(
             instance?.let { return it }
             val app = context.applicationContext
             val store = CredentialStore(app)
-            return SavedSessions(OAuth(), { store.read(sessionKey) }, { store.write(sessionKey, it) }) {
-                forgetAccount(app, store, it)
-            }.also { instance = it }
+            return SavedSessions(
+                OAuth(),
+                { store.read(sessionKey) },
+                { store.write(sessionKey, it) },
+                { forgetAccount(app, store, it) },
+                { if (AlertReceiver.active == null) Launcher.accountEnded(app) },
+            ).also { instance = it }
         }
     }
 }
